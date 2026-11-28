@@ -50,6 +50,7 @@
               "type": "IsSource"
             }
           },
+          "characteristicDefining": true,
           "functionsFrom": [
             "Library",
             "Hand",
@@ -57,7 +58,8 @@
             "Battlefield",
             "Stack",
             "Exile",
-            "Command"
+            "Command",
+            "Ante"
           ],
           "modifications": [
             {

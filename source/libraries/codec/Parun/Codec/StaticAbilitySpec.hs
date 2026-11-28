@@ -12,6 +12,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -44,7 +45,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
     Common.assertCodec
       s
       codec
-      (StaticAbility.MkStaticAbility Affected.Attached Nothing Set.empty Nothing Nothing (NonEmpty.singleton (Modification.GainKeyword Keyword.Flying)))
+      (StaticAbility.MkStaticAbility Affected.Attached Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainKeyword Keyword.Flying)))
       " {\"affected\":{\"type\":\"Attached\"},\"modifications\":[{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Flying\"}}]} "
   -- Humility's shape: several parts under one affected set (CR 613.6).
   Spec.it s "several parts" $
@@ -57,6 +58,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           Set.empty
           Nothing
           Nothing
+          False
           (Modification.LoseAllAbilities NonEmpty.:| [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 1)) (Just (Quantity.Literal 1)))])
       )
       " {\"affected\":{\"type\":\"Attached\"},\"modifications\":[{\"type\":\"LoseAllAbilities\"},{\"type\":\"SetBasePowerToughness\",\"value\":{\"power\":{\"type\":\"Literal\",\"value\":1},\"toughness\":{\"type\":\"Literal\",\"value\":1}}}]} "
@@ -82,6 +84,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           Set.empty
           Nothing
           Nothing
+          False
           (NonEmpty.singleton (Modification.GainKeyword Keyword.Flying))
       )
       " {\"affected\":{\"type\":\"Attached\"},\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Count\",\"value\":{\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Battlefield\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Forest\"},\"aggregation\":{\"type\":\"Members\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"modifications\":[{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Flying\"}}]} "
@@ -98,6 +101,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           Set.empty
           (Just Duration.UntilEndOfTurn)
           Nothing
+          False
           (NonEmpty.singleton (Modification.GainKeyword Keyword.Flying))
       )
       " {\"affected\":{\"type\":\"Attached\"},\"lingers\":{\"type\":\"UntilEndOfTurn\"},\"modifications\":[{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Flying\"}}]} "
@@ -114,9 +118,26 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           (Set.fromList [Zone.Graveyard, Zone.Stack])
           Nothing
           Nothing
+          False
           (NonEmpty.singleton (Modification.GainKeyword Keyword.Flying))
       )
       " {\"affected\":{\"type\":\"Attached\"},\"functionsFrom\":[\"Graveyard\",\"Stack\"],\"modifications\":[{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Flying\"}}]} "
+  -- CR 604.3a's flag, Stonework Packbeast's shape. Optional for the
+  -- condition's reason.
+  Spec.it s "a characteristic-defining ability" $
+    Common.assertCodec
+      s
+      codec
+      ( StaticAbility.MkStaticAbility
+          (Affected.MatchingAnywhere Filter.IsSource)
+          Nothing
+          Set.empty
+          Nothing
+          Nothing
+          True
+          (NonEmpty.singleton (Modification.CreatureSubtype ChangeMode.InAddition Subtype.Cleric))
+      )
+      " {\"affected\":{\"type\":\"MatchingAnywhere\",\"value\":{\"type\":\"IsSource\"}},\"characteristicDefining\":true,\"modifications\":[{\"type\":\"CreatureSubtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Cleric\"}}]} "
   -- CR 613.1f: the name a LoseNamedAbility removal joins to. Optional for the
   -- condition's reason.
   Spec.it s "a name" $
@@ -129,6 +150,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           Set.empty
           Nothing
           (Just (AbilityName.MkAbilityName (Text.pack "rally")))
+          False
           (NonEmpty.singleton (Modification.GainKeyword Keyword.Flying))
       )
       " {\"affected\":{\"type\":\"Attached\"},\"modifications\":[{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Flying\"}}],\"name\":\"rally\"} "

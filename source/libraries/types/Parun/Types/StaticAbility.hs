@@ -104,6 +104,12 @@ data StaticAbility ability = MkStaticAbility
     -- or Nothing; the same reference Parun.Types.ActivatedAbility.name is, read
     -- by CR 613.1f's Modification.LoseNamedAbility.
     name :: Maybe AbilityName.AbilityName,
+    -- | CR 604.3a: a characteristic-defining ability, which CR 613.3 applies
+    -- before every other effect in its layer. Honoured only while printed (or
+    -- copied or text-acquired): a granted one is ordinary (CR 604.3a(2)).
+    -- Parun.CardSpec's CR 604.3a lint holds every flagged ability to the
+    -- rule's shape.
+    characteristicDefining :: Bool,
     modifications :: NonEmpty.NonEmpty (Modification.Modification ability)
   }
   deriving (Eq, Ord, Show)

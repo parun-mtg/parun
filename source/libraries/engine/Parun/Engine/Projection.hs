@@ -1389,6 +1389,9 @@ data Gathered = MkGathered
     -- it at the wrong layer. Equal to gLayer for a one-part effect.
     gLowest :: Layer,
     gTimestamp :: Timestamp,
+    -- CR 613.3: from a characteristic-defining ability, so applied before
+    -- every other effect in its layer (StaticAbility.characteristicDefining).
+    gDefining :: Bool,
     gModification :: Modification
   }
 
@@ -2566,6 +2569,7 @@ typeChangersGiven functioning gs =
             gLayer = Layer.Type,
             gLowest = Layer.Type,
             gTimestamp = ts,
+            gDefining = False,
             gModification = m
           }
       typeParts = filter ((== Layer.Type) . layer) . NonEmpty.toList
@@ -2748,6 +2752,7 @@ setterPartsOf statics src aff gs =
             gLayer = Layer.Type,
             gLowest = Layer.Type,
             gTimestamp = MkTimestamp 0,
+            gDefining = False,
             gModification = m
           }
       changes = textChangesGiven statics src gs
@@ -2838,6 +2843,7 @@ storedTextCandidates gs =
                       gLayer = Layer.Text,
                       gLowest = Layer.Text,
                       gTimestamp = ContinuousEffect.timestamp eff,
+                      gDefining = False,
                       gModification = m
                     }
               else Nothing
@@ -2873,6 +2879,7 @@ textChangeStaticsGiven functioning gs =
                     gLayer = Layer.Text,
                     gLowest = Layer.Text,
                     gTimestamp = staticTimestampOf permId permObj gs,
+                    gDefining = False,
                     gModification = m
                   }
               | sa <- staticAbilitiesOf permId gs,
@@ -3112,6 +3119,7 @@ gatherGiven stripped waited functioning seed gs =
                   gLayer = layer m,
                   gLowest = layer m,
                   gTimestamp = ContinuousEffect.timestamp eff,
+                  gDefining = False,
                   gModification = m
                 }
          in fmap one (NonEmpty.toList (grantedDefiningParts (ContinuousEffect.modification eff)))
@@ -3345,7 +3353,7 @@ withStaticGrants stripped waited setStripped functioning gs base =
                 else []
             one n (stamp, sa) =
               if functionsFromZone Zone.Battlefield sa
-                then gatherStatic (functioning oid) oid (max (Object.timestamp obj) stamp) [] (const False) n sa
+                then gatherStatic (functioning oid) oid (max (Object.timestamp obj) stamp) [] (const False) n (asGranted sa)
                 else []
          in concat (zipWith fromText [offset ..] text) <> concat (zipWith one [offset + List.genericLength text ..] abilities)
     settle rounds received =
@@ -3517,7 +3525,7 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
                 (removalReaches sa lowest && stripped (StaticAbility.name sa) ((> grantTs) . gTimestamp) permId)
                   || (waitsOnRemoval sa lowest && waited (permId, n))
            in if functionsFromZone Zone.Battlefield sa
-                then fmap ((,) n) (gatherStatic (functioning permId) permId (max (Object.timestamp permObj) grantTs) [] removedAfter n sa)
+                then fmap ((,) n) (gatherStatic (functioning permId) permId (max (Object.timestamp permObj) grantTs) [] removedAfter n (asGranted sa))
                 else []
         grantedParts = concat (zipWith granted [List.genericLength printed ..] (grantedStaticAbilitiesOf permId gs))
      in printedParts printed permObj <> grantedParts
@@ -4045,6 +4053,7 @@ gatherStatic functioning src ts changes removed n sa =
             gLayer = layer m2,
             gLowest = lowest,
             gTimestamp = ts,
+            gDefining = StaticAbility.characteristicDefining sa,
             gModification = m2
           }
       parts = fmap one (NonEmpty.toList ms)
@@ -4053,6 +4062,11 @@ gatherStatic functioning src ts changes removed n sa =
       lives = staticLives functioning changes lowest sa
    in -- Cheap test first: `removed`'s projection is forced only if it matters.
       if not lives || removed lowest then [] else parts
+
+-- CR 604.3a(2): a static ability an effect GRANTS is no characteristic-defining
+-- one, whatever its text, so its effect takes CR 613.7's timestamp order.
+asGranted :: StaticAbility.StaticAbility ability -> StaticAbility.StaticAbility ability
+asGranted sa = sa {StaticAbility.characteristicDefining = False}
 
 -- The parts one printed static ability contributes. CR 612 rewrites each printed
 -- modification first, since grantedDefiningParts then emits engine-minted parts
@@ -4121,6 +4135,7 @@ stickerGathered gs =
             gLayer = lyr,
             gLowest = lyr,
             gTimestamp = StickerPlacement.timestamp placement,
+            gDefining = False,
             gModification = m
           }
       itself oid = Affected.TheseObjects (Set.singleton oid)
@@ -4191,6 +4206,7 @@ counterGathered gs =
                     gLayer = lyr,
                     gLowest = lyr,
                     gTimestamp = Map.findWithDefault (Object.timestamp obj) kind (Object.counterTimestamps obj),
+                    gDefining = False,
                     gModification = m
                   }
               deltaOf kind sign =
@@ -4328,6 +4344,7 @@ bestowGathered gs =
                         gLayer = layer m,
                         gLowest = layer m,
                         gTimestamp = Object.timestamp obj,
+                        gDefining = False,
                         gModification = m
                       }
                 )
@@ -4401,6 +4418,7 @@ designationGathered gs =
                     gLayer = Layer.Ability,
                     gLowest = Layer.Ability,
                     gTimestamp = Object.timestamp obj,
+                    gDefining = False,
                     gModification = Modification.GainKeyword Keyword.Type.Menace
                   }
               ]
@@ -4442,6 +4460,7 @@ castGrantGathered gs =
               gLayer = Layer.Ability,
               gLowest = Layer.Ability,
               gTimestamp = Object.timestamp obj,
+              gDefining = False,
               gModification = Modification.GainKeyword keyword
             }
         | keyword <- Object.castGrants obj
@@ -4476,6 +4495,7 @@ encodedGathered gs =
                     gLayer = Layer.Ability,
                     gLowest = Layer.Ability,
                     gTimestamp = Object.timestamp cardObj,
+                    gDefining = False,
                     gModification = Modification.GainAbility (GrantedAbility.Triggered (Keyword.cipherTrigger card))
                   }
               ]
@@ -5645,9 +5665,8 @@ effectUnits =
 -- characteristic-defining abilities, and a CDA is not a Gathered candidate
 -- (applyCharacteristicPT says why).
 --
--- Clause (c)'s other half needs no test here: layer 7a is the ONLY layer whose
--- units are CDAs and no Modification lands there (Layer), so a pending list
--- holds either all CDAs or none.
+-- Clause (c)'s other half is uDefining: `resolve` orders a layer's CDAs among
+-- themselves before any other unit (CR 613.3), so no dependency crosses the two.
 data Unit = MkUnit
   { -- CR 613.6's memo key; Nothing for a CDA, whose affected set is a fixed id.
     uEffect :: !(Maybe (ObjectId, Natural)),
@@ -5655,6 +5674,8 @@ data Unit = MkUnit
     uAffected :: Affected.Affected,
     -- CR 613.7a: a CDA takes the timestamp of the object it is on (CR 604.3).
     uTimestamp :: Timestamp,
+    -- CR 613.3: from a characteristic-defining ability (gDefining).
+    uDefining :: Bool,
     uReads :: Set Aspect,
     uWrites :: Set Aspect,
     uMovable :: Maybe (Set Aspect),
@@ -5954,6 +5975,7 @@ projectDecidingFrom finish seedOf admits cands =
                             uSource = gSource c,
                             uAffected = gAffected c,
                             uTimestamp = gTimestamp c,
+                            uDefining = gDefining c,
                             uReads = unitReads cs,
                             uWrites = unitWrites cs,
                             uMovable = movableAspects c,
@@ -5974,6 +5996,7 @@ projectDecidingFrom finish seedOf admits cands =
                         uSource = o,
                         uAffected = Affected.TheseObjects (Set.singleton o),
                         uTimestamp = ts,
+                        uDefining = True,
                         uReads = definingReads cda,
                         uWrites = Set.singleton PowerA,
                         uMovable = Nothing,
@@ -6259,10 +6282,19 @@ projectDecidingFrom finish seedOf admits cands =
                                             && (changesText x y || changesMagnitude x y || changesGrant x y)
                                         )
                                  )
-                          ready = filter (\a -> not (any (dependsOnOne a) pending)) pending
+                          -- CR 613.3: the CDAs still pending go first, and CR
+                          -- 613.8a(c) lets a dependency join only two of them,
+                          -- so the scan below runs over that tier alone.
+                          -- data/scenarios'
+                          -- conspiracy-makes-a-later-stonework-packbeast-only-the-chosen-type
+                          -- proves it.
+                          tier = case filter (uDefining . snd) pending of
+                            [] -> pending
+                            defining -> defining
+                          ready = filter (\a -> not (any (dependsOnOne a) tier)) tier
                           -- The dependency edges, built only when the whole round
                           -- is blocked.
-                          edges = Map.fromList (fmap (\a@(i, _) -> (i, fmap fst (filter (dependsOnOne a) pending))) pending)
+                          edges = Map.fromList (fmap (\a@(i, _) -> (i, fmap fst (filter (dependsOnOne a) tier))) tier)
                           reach seen queue = case queue of
                             [] -> seen
                             x : xs ->
@@ -6276,8 +6308,8 @@ projectDecidingFrom finish seedOf admits cands =
                             -- `ready` empty means every remaining effect has an
                             -- outgoing edge, so `cyclic` is never empty and this
                             -- fallback is unreachable; it keeps `minimumBy` total.
-                            [] -> case filter onCycle pending of
-                              [] -> pending
+                            [] -> case filter onCycle tier of
+                              [] -> tier
                               cyclic -> cyclic
                           -- CR 613.7a gives every part of one ability the source
                           -- permanent's timestamp.
@@ -6337,6 +6369,10 @@ projectDecidingFrom finish seedOf admits cands =
                       -- CR 613.7a gives every part of one ability its source's
                       -- timestamp and List.sortOn is stable, so gatherStatic's
                       -- contiguity survives and effectUnits still finds each unit.
+                      --
+                      -- No CR 613.3 tier here: a CDA's set is Matching or
+                      -- MatchingAnywhere, so staticallyMovable sends any layer
+                      -- holding one down `resolve`.
                       let decided2 = List.foldl' remember decided cands
                           applies c = case gEffect c of
                             Nothing -> affectsWith grants bounded (gSource c) oid (gAffected c) gatedSeed gs

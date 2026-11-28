@@ -124,6 +124,7 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
               Set.empty
               Nothing
               Nothing
+              False
               (NonEmpty.singleton (Modification.AssignCombatDamage CombatDamageAmount.EqualToToughness))
           )
       )

@@ -674,6 +674,7 @@ grantsItself keyword =
     Set.empty
     Nothing
     Nothing
+    False
     (NonEmpty.singleton (Modification.GainKeyword keyword))
 
 -- CR 709.4's fixture: two halves that DIFFER on every axis Parun.Engine.Card.merge2
@@ -6639,6 +6640,29 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- state-based action re-reads CR 702.5a against a permanent. Declaring the name
   -- in the granting mode would not rescue it, which is why this is a "reads
   -- nothing" claim rather than a fold into Resolve.slotsOf's ModifyTarget arm.
+  -- CR 604.3 / 604.3a: an ability flagged characteristic-defining, which the
+  -- projection applies first in its layer (CR 613.3), is one: it defines
+  -- only its own subtypes (criteria 1 and 3), unconditionally (criterion 5),
+  -- and functions in every zone (CR 604.3).
+  Spec.it s "CR 604.3a every characteristic-defining static ability has the rule's shape" $ do
+    ps <- S.allPrintings s corpus
+    let flagged = filter StaticAbility.characteristicDefining . Face.staticAbilities
+        definesSubtype m = case m of
+          Modification.CreatureSubtype {} -> True
+          Modification.LandSubtype {} -> True
+          Modification.Subtype {} -> True
+          Modification.AddEveryCreatureSubtype -> True
+          _ -> False
+        shaped sa =
+          StaticAbility.affected sa == Affected.MatchingAnywhere Filter.Type.IsSource
+            && Maybe.isNothing (StaticAbility.condition sa)
+            && StaticAbility.functionsFrom sa == Set.fromList [minBound .. maxBound]
+            && all definesSubtype (StaticAbility.modifications sa)
+        offenders = filter (anyFace (not . all shaped . flagged) . Printing.card) ps
+        abilities = concatMap (overFaces flagged . Printing.card) ps
+    Spec.assertBool s (not (null abilities)) "the pool prints a characteristic-defining static ability"
+    Spec.assertEqWith s "no flagged ability departs from the shape" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertBool s (not (any (\sa -> shaped sa {StaticAbility.functionsFrom = Set.empty}) abilities)) "and one functioning on the battlefield alone is caught"
   Spec.it s "an enchant slot reads no slot, printed or granted" $ do
     ps <- S.allPrintings s corpus
     let reads_ face = Set.unions (fmap (Map.keysSet . Resolve.targetSlotSlots) (enchantSlots face))

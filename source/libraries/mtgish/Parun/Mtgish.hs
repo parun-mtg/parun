@@ -535,6 +535,7 @@ staticAbility affected modifications =
       StaticAbility.functionsFrom = Set.empty,
       StaticAbility.lingers = Nothing,
       StaticAbility.name = Nothing,
+      StaticAbility.characteristicDefining = False,
       StaticAbility.modifications = modifications
     }
 

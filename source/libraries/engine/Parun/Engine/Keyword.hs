@@ -4606,6 +4606,7 @@ whilePaid paid modifications =
       StaticAbility.functionsFrom = Set.empty,
       StaticAbility.lingers = Nothing,
       StaticAbility.name = Nothing,
+      StaticAbility.characteristicDefining = False,
       StaticAbility.modifications = modifications
     }
 
@@ -4650,6 +4651,7 @@ livingMetal =
       StaticAbility.functionsFrom = Set.empty,
       StaticAbility.lingers = Nothing,
       StaticAbility.name = Nothing,
+      StaticAbility.characteristicDefining = False,
       StaticAbility.modifications =
         Modification.CardType ChangeMode.InAddition CardType.Artifact
           NonEmpty.:| [Modification.CardType ChangeMode.InAddition CardType.Creature]
@@ -4686,6 +4688,7 @@ reconfigured =
       StaticAbility.functionsFrom = Set.empty,
       StaticAbility.lingers = Nothing,
       StaticAbility.name = Nothing,
+      StaticAbility.characteristicDefining = False,
       StaticAbility.modifications = NonEmpty.singleton (Modification.LoseCardType CardType.Creature)
     }
 
@@ -4704,6 +4707,7 @@ impendingNotCreature =
       StaticAbility.functionsFrom = Set.empty,
       StaticAbility.lingers = Nothing,
       StaticAbility.name = Nothing,
+      StaticAbility.characteristicDefining = False,
       StaticAbility.modifications = NonEmpty.singleton (Modification.LoseCardType CardType.Creature)
     }
 
