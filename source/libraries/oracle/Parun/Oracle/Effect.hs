@@ -111,8 +111,9 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
 -- one that hasn't been chosen \8212", "Choose one that hasn't been chosen this
 -- turn \8212", and CR 700.2's instruction replaced while a condition holds:
 -- "Choose one. If you have exactly 13 life, you may choose both instead."
--- (Disciple of Perdition), a spell's board condition read with or without "as
--- you cast this spell" (Flame of Anor; See Double prints neither).
+-- (Disciple of Perdition), "choose any number instead" (Inscription of
+-- Insight; CR 107.1c admits zero), a spell's board condition read with or
+-- without "as you cast this spell" (Flame of Anor; See Double prints neither).
 choose :: Target.Context -> ModeMemory.ModeMemory -> ModeSelection.ModeSelection -> Int -> [Text.Text]
 choose context memory selection count = case (memory, selection) of
   (ModeMemory.ObjectLifetime, ModeSelection.ChooseExactly n) -> [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack " that hasn't been chosen \8212"]
@@ -136,6 +137,7 @@ choose context memory selection count = case (memory, selection) of
           widened <- case ChooseInstead.instead ci of
             ModeSelection.ChooseExactly k | k > n -> [Text.pack "choose " <> many k]
             ModeSelection.ChooseBetween b | ChooseBetween.least b == 1, n == 1, toInteger (ChooseBetween.most b) == toInteger count, count > 2 -> [Text.pack "choose one or more"]
+            ModeSelection.ChooseBetween b | ChooseBetween.least b == 0, toInteger (ChooseBetween.most b) == toInteger count, count > 2 -> [Text.pack "choose any number"]
             ModeSelection.ChooseBetween b | ChooseBetween.least b == n, ChooseBetween.most b > n -> [Text.pack "you may choose " <> many (ChooseBetween.most b)]
             _ -> []
           [Text.pack "Choose " <> Prose.cardinal (toInteger n) <> Text.pack ". If " <> words' <> casting <> Text.pack ", " <> widened <> Text.pack " instead."]
