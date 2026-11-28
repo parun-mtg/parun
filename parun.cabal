@@ -3140,6 +3140,7 @@ library types
     Parun.Types.AttackRequirement
     Parun.Types.AttackTarget
     Parun.Types.AttackTargetKind
+    Parun.Types.AttackTense
     Parun.Types.AttackTrigger
     Parun.Types.AttackWindow
     Parun.Types.Audience

@@ -176,7 +176,8 @@ overPlayerRefSlots f ref = case ref of
   PlayerRef.HoldersOfBound holder hop names -> fmap (PlayerRef.HoldersOfBound holder hop) (traverse f names)
   PlayerRef.OwnersOfExiledBy pile slot -> fmap (PlayerRef.OwnersOfExiledBy pile) (f slot)
   PlayerRef.PlayerHostOfBound slot -> fmap PlayerRef.PlayerHostOfBound (f slot)
-  PlayerRef.AttackedByBound slot -> fmap PlayerRef.AttackedByBound (f slot)
+  PlayerRef.AttackedByBound tense slot -> fmap (PlayerRef.AttackedByBound tense) (f slot)
+  PlayerRef.Together refs -> fmap PlayerRef.Together (traverse (overPlayerRefSlots f) refs)
   -- The arm above's namespace, one record over.
   PlayerRef.ChosenPlayerOfBound slot choice -> fmap (`PlayerRef.ChosenPlayerOfBound` choice) (f slot)
   -- The granting resolution's slots, which are the namespace of the effect

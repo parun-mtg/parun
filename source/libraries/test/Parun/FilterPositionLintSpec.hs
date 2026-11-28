@@ -24,6 +24,7 @@ import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
 import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator.Codec
 import qualified Parun.Codec.Modification as Modification.Codec
+import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
 import qualified Parun.Codec.Quantity as Quantity.Codec
 import qualified Parun.Codec.Subtype as Subtype.Codec
 import qualified Parun.Codec.TriggerCondition as TriggerCondition.Codec
@@ -390,6 +391,13 @@ canHostSubjectCounts card =
 -- pairwise combat restriction.
 jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
+
+-- The PlayerRef.Together atoms a face's encoding carries less those that are an
+-- Effect.GainLife's own player.
+strayTogethers :: Face.Face Card.Type.Card -> Int
+strayTogethers face = count (Codec.encode (Face.Codec.codec Card.codec) face) - sum [count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)) | Effect.GainLife gain <- cardAuthoredEffects face]
+  where
+    count = jsonAtoms (Text.pack "Together")
 
 -- Every PlayerRef.AtGrant a face's encoding carries.
 atGrants :: Face.Face Card.Type.Card -> Int
@@ -4205,6 +4213,20 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.ForAsLongAs crowned) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
             }
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
+  -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
+  -- whose arm alone sums a player it names twice into one event (CR 119.3,
+  -- Angel of Destiny's ruling); every other reader would act once per naming.
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain" $ do
+    ps <- S.allPrintings s corpus
+    let offenders = filter (anyFace ((/= 0) . strayTogethers) . Printing.card) ps
+    Spec.assertEqWith s "every Together is a life gain's" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: the same counter over a hand-built face finds one under a
+    -- draw and passes one under a gain.
+    piker <- S.printingOf s registry "Goblin Piker"
+    let together = PlayerRef.Together (PlayerRef.Relative PlayerRelation.You NonEmpty.:| [PlayerRef.Relative PlayerRelation.Opponent])
+        planted effect = (S.combinedFace piker) {Face.triggeredAbilities = [oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.HasCardType CardType.Creature))) effect]}
+    Spec.assertEqWith s "a planted draw is seen" (strayTogethers (planted (Effect.Draw (Draw.MkDraw together (Quantity.Type.Literal 1) Nothing Nothing)))) 1
+    Spec.assertEqWith s "a planted gain is not" (strayTogethers (planted (Effect.GainLife (PlayerQuantity.MkPlayerQuantity together (Quantity.Type.Literal 1))))) 0
   -- Unprinted: a PlayerRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
   -- not reach -- outside a granted triggered ability's trigger, askers and
   -- effects, outside a ModifyTarget's or an entry rider's grant, or in a

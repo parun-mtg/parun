@@ -1,6 +1,7 @@
 module Parun.Types.PlayerRef where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Parun.Types.AttackTense as AttackTense
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Holder as Holder
@@ -166,8 +167,10 @@ data PlayerRef
   | -- | CR 303.4b / 303.4m: the player the object a slot names is attached
     -- to, Paradox Haze's "enchanted player".
     PlayerHostOfBound SlotName.SlotName
-  | -- | CR 508.1b / 508.7: the player the attacking creature a slot names is attacking, Capricopian's "the player this creature is attacking".
-    AttackedByBound SlotName.SlotName
+  | -- | CR 508.1b: the players the creature a slot names is attacking, or attacked
+    -- this turn -- Capricopian's "the player this creature is attacking", Angel of
+    -- Destiny's "each player this creature attacked this turn".
+    AttackedByBound AttackTense.AttackTense SlotName.SlotName
   | -- | HolderOfBound's BAKED half, and runtime-only: the controller or owner of
     -- one particular object, read at each check (CR 611.2b, 108.3, 108.4).
     -- Written by Parun.Engine.Quantity.bakePlayerRef; no card may write it.
@@ -204,6 +207,10 @@ data PlayerRef
     Attacking AttackingPlayers.AttackingPlayers
   | -- | CR 110.1 / 119.1 / 122.1: the players leading or trailing the table on a measure.
     Superlative Superlative.Superlative
+  | -- | CR 119.3: every player each reference names, a player named twice named
+    -- twice -- Angel of Destiny's "you and that player each gain". Only an
+    -- Effect.GainLife's player, Parun.FilterPositionLintSpec's Together sweep.
+    Together (NonEmpty.NonEmpty PlayerRef)
   | -- | CR 102.1 / 802.2: the players holding a role the turn hands out --
     -- Stand or Fall's "for each defending player". PlayerScope's InRole, for a
     -- position that takes a PlayerRef.

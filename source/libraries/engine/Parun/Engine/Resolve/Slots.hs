@@ -541,7 +541,7 @@ playerRefSlots ref = case ref of
   -- Read at arity one for that arm's reason.
   PlayerRef.PlayerHostOfBound slot -> Map.singleton slot SlotArity.One
   -- Read at arity one for that arm's reason.
-  PlayerRef.AttackedByBound slot -> Map.singleton slot SlotArity.One
+  PlayerRef.AttackedByBound _ slot -> Map.singleton slot SlotArity.One
   -- Read at arity one for that arm's reason: a slot naming several objects names
   -- no one chooser.
   PlayerRef.ChosenPlayerOfBound slot _ -> Map.singleton slot SlotArity.One
@@ -550,6 +550,8 @@ playerRefSlots ref = case ref of
   PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers _ slot) -> Map.singleton slot SlotArity.One
   PlayerRef.Superlative _ -> Map.empty
   PlayerRef.InRole _ -> Map.empty
+  -- Each part's reads, joined.
+  PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 
 -- The slots an AffectedPlayers reads. Only Named and AllBut do, and only ever one player.
 affectedPlayersSlots :: AffectedPlayers.AffectedPlayers SlotName -> Map.Map SlotName SlotArity

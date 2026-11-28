@@ -7,6 +7,7 @@ import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AttackTense as AttackTense
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -122,8 +123,20 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
     Common.assertCodec
       s
       PlayerRef.codec
-      (PlayerRef.AttackedByBound (SlotName.MkSlotName (Text.pack "self")))
+      (PlayerRef.AttackedByBound AttackTense.Attacking (SlotName.MkSlotName (Text.pack "self")))
       " {\"type\":\"AttackedByBound\",\"value\":\"self\"} "
+  Spec.it s "AttackedThisTurnByBound" $
+    Common.assertCodec
+      s
+      PlayerRef.codec
+      (PlayerRef.AttackedByBound AttackTense.AttackedThisTurn (SlotName.MkSlotName (Text.pack "self")))
+      " {\"type\":\"AttackedThisTurnByBound\",\"value\":\"self\"} "
+  Spec.it s "Together" $
+    Common.assertCodec
+      s
+      PlayerRef.codec
+      (PlayerRef.Together (PlayerRef.Relative PlayerRelation.You NonEmpty.:| [PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))]))
+      " {\"type\":\"Together\",\"value\":[{\"type\":\"Relative\",\"value\":\"You\"},{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}]} "
   -- CR 614.1c / CR 702.174b: HolderOfBound's shape one record over.
   Spec.it s "ChosenPlayerOfBound" $
     Common.assertCodec
