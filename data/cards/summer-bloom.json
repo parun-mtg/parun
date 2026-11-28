@@ -32,7 +32,10 @@
                         "type": "PlayAdditionalLands",
                         "value": {
                           "type": "Additional",
-                          "value": 3
+                          "value": {
+                            "type": "Literal",
+                            "value": 3
+                          }
                         }
                       },
                       "players": {

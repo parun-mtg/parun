@@ -4,6 +4,7 @@ import qualified Parun.Codec.LandAllowance as LandAllowance
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.LandAllowance as LandAllowance
+import qualified Parun.Types.Quantity as Quantity
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LandAllowance" $ do
@@ -11,8 +12,8 @@ spec s = Spec.describe s "Parun.Codec.LandAllowance" $ do
     Common.assertCodec
       s
       LandAllowance.codec
-      (LandAllowance.Additional 2)
-      " {\"type\":\"Additional\",\"value\":2} "
+      (LandAllowance.Additional (Quantity.Literal 2))
+      " {\"type\":\"Additional\",\"value\":{\"type\":\"Literal\",\"value\":2}} "
   Spec.it s "AnyNumber" $
     Common.assertCodec
       s
