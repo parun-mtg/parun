@@ -143,6 +143,7 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
+import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -1365,6 +1366,9 @@ spellCostsOf face =
     -- A stated foretell cost too (CR 702.143a), cast from exile rather than
     -- hand, so not plainAlternativeCosts': Starnheim Unleashed's {X}{X}{W}.
     <> [cost | Keyword.Foretell (ForetellCost.Stated cost) <- Set.toList (Face.keywordSet face)]
+    -- An optional additional cost too (CR 107.3a, 601.2b): Thieving
+    -- Skydiver's kicker {X} declares the X its enters trigger reads.
+    <> Maybe.mapMaybe (fmap fst . KeywordEngine.optionalCost) (Set.toList (Face.keywordSet face))
     <> Map.elems (Face.modeCosts face)
     -- CR 118.8's choice costs, each option on its own: they are additional costs
     -- of the same CR 601.2f total, so an X in one binds Binding.variableX as
@@ -7622,6 +7626,9 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- Read off the mint rather than named here, so the next such keyword owes
         -- this lint no arm.
         mintedCountersReadX c = any (entryCountersReadX . flip KeywordEngine.mintedReplacementsFor 1) (Map.keys (Face.keywords c))
+        -- CR 702.153a's reader: the copy's loyalty is the X its casualty cost
+        -- announced (Ob Nixilis, the Adversary's "Casualty X").
+        casualtyCopyReadsX c = or [Casualty.copyLoyalty casualty == Just Loyalty.Variable | Keyword.Casualty casualty <- Set.toList (Face.keywordSet c)]
         readsX c =
           Resolve.hasRead StaticRead.ReadsX (Card.allEffects c)
             || Face.loyalty c == Just Loyalty.Variable
@@ -7630,6 +7637,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
             || entryExileReadsX (concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
             || asCopyAmountRead (Quantity.hasRead StaticRead.ReadsX) (concatMap (entryMembers . PrintedReplacement.effect) (Face.replacementEffects c))
             || mintedCountersReadX c
+            || casualtyCopyReadsX c
             || any declaresVariable (announcedGateCostsOf (Face.spell c))
             || modalReadsAnnouncedX (Face.spell c)
             || entersTriggerReadsX c
