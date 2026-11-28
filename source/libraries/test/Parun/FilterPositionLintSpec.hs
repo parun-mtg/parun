@@ -2949,6 +2949,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Moonlit Meditation", 1), -- Mirrormind Crown's token row, through an Aura
         ("Firebreathing", 1), -- an activated pump
         ("Adventuring Gear", 1), -- Firebreathing's pump, from a landfall trigger
+        ("Skyclave Pick-Axe", 1), -- Adventuring Gear's wording
         ("Shiv's Embrace", 1), -- Firebreathing's wording
         ("Blessing", 1), -- Firebreathing's shape, its pump +1/+1
         ("Regeneration", 1), -- a loop whose member its shield names
