@@ -1885,7 +1885,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           ActingPermanent.Self -> Just 1
           ActingPermanent.Matching f -> castOrdinal bearerContext f fromZone caster spell gs
      in case event of
-          GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ castFrom _ _ link) -> case Game.lookupObject spell gs of
+          GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ castFrom _ _ _ link) -> case Game.lookupObject spell gs of
             Nothing -> False
             Just _ ->
               -- Curse of Shaken Faith's "or copies a spell" watches no cast, a

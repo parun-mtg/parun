@@ -1,9 +1,12 @@
 module Parun.Types.SpellWasCast where
 
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -41,6 +44,10 @@ data SpellWasCast = MkSpellWasCast
     -- read it off later -- CR 702.185c's "a spell was warped this turn"
     -- (Quantity.SpellsCastUsingThisTurn).
     castUsing :: Maybe Keyword.Keyword,
+    -- | CR 601.2b: the additional costs announced for it, copied off
+    -- Object.paidCosts as it became cast, for `castUsing`'s reason -- Vine
+    -- Gecko's "the first kicked spell you cast each turn" (CR 702.33d).
+    paidCosts :: Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Natural),
     -- | CR 611.3a: the "as long as" clauses of its granted activated abilities
     -- that did not hold as it became cast, which `characteristics` carries
     -- unasked (Parun.Engine.Projection.View.lapsedGrantsOf).
