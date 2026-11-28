@@ -1,0 +1,15 @@
+module Parun.Types.Happening where
+
+import qualified Parun.Types.AbilityAct as AbilityAct
+
+-- | Which happening to the object it is evaluated against a
+-- Parun.Types.Quantity.TimesThisTurn counts.
+data Happening
+  = -- | What happened to the ability that object is.
+    ToAbility AbilityAct.AbilityAct
+  | -- | CR 701.26a: it became tapped.
+    BecameTapped
+  | -- | CR 508.1a: it was declared as an attacker, which a creature put onto
+    -- the battlefield attacking never was (CR 508.4).
+    Attacked
+  deriving (Eq, Ord, Show)

@@ -1,0 +1,36 @@
+{
+  "description": "CR 603.4: Moraug, Fury of Akoum's landfall checks 'if it's your main phase' as it would trigger, so a land entering at beginning of combat adds no combat and untaps nothing",
+  "note": "Alice puts a Plains onto the battlefield with Growth Spiral at beginning of combat: no trigger goes on the stack, her attacking Bears stays tapped, and there is only one combat.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Moraug, Fury of Akoum", "label": "moraug" },
+          { "card": "Grizzly Bears", "label": "bear", "ready": true },
+          { "card": "Forest", "label": "f1" },
+          { "card": "Island", "label": "i1" }
+        ],
+        "hand": [{ "card": "Growth Spiral", "label": "spiral" }, { "card": "Plains", "label": "plains" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "BeginningOfCombat", "player": "alice", "do": { "Cast": { "object": "$spiral", "mana": ["$f1", "$i1"] } } },
+    { "turn": 1, "step": "BeginningOfCombat", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "BeginningOfCombat", "player": "alice", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "BeginningOfCombat", "player": "alice", "do": { "Answer": { "prompt": "ChooseCardInHand", "with": "$plains" } } },
+    { "turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": { "Count": { "card": "Plains", "count": 1, "player": "alice", "zone": "Battlefield" } } },
+    { "turn": 1, "step": "BeginningOfCombat", "player": "alice", "check": { "View": { "of": "Stack", "is": [] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$bear"] } },
+    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Tapped": { "object": "$bear", "tapped": true } } },
+    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Life": { "player": "bob", "life": 17 } } }
+  ]
+}

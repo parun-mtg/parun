@@ -43,6 +43,7 @@ import qualified Parun.Types.EventTeamTally as EventTeamTally
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -616,8 +617,14 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      Quantity.TimesTappedThisTurn
+      (Quantity.TimesThisTurn Happening.BecameTapped)
       " {\"type\":\"TimesTappedThisTurn\"} "
+  Spec.it s "TimesAttackedThisTurn" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.TimesThisTurn Happening.Attacked)
+      " {\"type\":\"TimesAttackedThisTurn\"} "
   Spec.it s "Convokers" $
     Common.assertCodec
       s
@@ -865,7 +872,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.TimesThisTurn AbilityAct.Resolved)
+      (Quantity.TimesThisTurn (Happening.ToAbility AbilityAct.Resolved))
       " {\"type\":\"TimesThisTurn\",\"value\":\"Resolved\"} "
   -- The Chain Veil's "you activate a loyalty ability of a planeswalker".
   Spec.it s "ActivationsThisTurn" $
