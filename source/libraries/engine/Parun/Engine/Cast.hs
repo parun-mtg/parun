@@ -791,7 +791,7 @@ payableCountedAtGiven modes pcs sources x extra spending narrowing spell pid oid
       -- the printed ones are.
       blind = adjustmentsFor Map.empty
       blindCost = Cost.plusComponents blind substituted
-      (aimable, beyond) = castAimable (Cost.aimingKey pid oid gs blindCost) modes x pid oid gs
+      (aimable, beyond) = castAimable (Cost.aimingKey (Cost.spellSentences pid oid gs) pid oid gs blindCost) modes x pid oid gs
    in if Cost.readsBoundSlot blindCost || Cost.readsTargets spell pid oid gs
         then any (\aiming -> askWith (adjustmentsFor aiming) aiming) aimable || beyond
         else askWith blind Map.empty
@@ -4867,7 +4867,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                       -- total, so offering its routes would offer a half no legal
                       -- aiming pays. Parun.ManaSymbolSpec's "CR 601.2c Dismember at
                       -- a Merfolk under Kopala is priced with its target" proves it.
-                      aimed = Set.toList . Set.fromList $ fmap gatheredFor (Target.aimingsBy Cost.aimedReferent (Cost.aimingKey pid sid announcedBoard announcedAtX) (Target.aimingRanges Nothing (Just pid) sid (Just (Maybe.fromMaybe 0 mAmount)) slots aimedSets announcedBoard) aimedSets)
+                      aimed = Set.toList . Set.fromList $ fmap gatheredFor (Target.aimingsBy Cost.aimedReferent (Cost.aimingKey (Cost.spellSentences pid sid announcedBoard) pid sid announcedBoard announcedAtX) (Target.aimingRanges Nothing (Just pid) sid (Just (Maybe.fromMaybe 0 mAmount)) slots aimedSets announcedBoard) aimedSets)
                       aimedGathers
                         | Cost.readsTargets announcedSpell pid sid announcedBoard && not (null aimed) = aimed
                         | otherwise = [gathered]

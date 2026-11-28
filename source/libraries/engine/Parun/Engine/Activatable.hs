@@ -573,8 +573,9 @@ aimingSomewhere effects costWith aimable stamp named loyalty pid srcId gs payabl
       -- activation.
       slotReading = Cost.readsBoundSlot (costWith blind)
       increasesReadTargets = CostAdjustments.increases (gather candidates) /= CostAdjustments.increases blind
-      -- Targets the cost cannot tell apart are tried once (Cost.aimingSignature).
-      key = Cost.aimingKey pid srcId gs (costWith blind) . Recipient.ToObject
+      -- Targets the cost cannot tell apart are tried once (Cost.aimingSignature),
+      -- no spell sentence applying to an activation.
+      key = Cost.aimingKey [] pid srcId gs (costWith blind) . Recipient.ToObject
    in if slotReading || increasesReadTargets
         then any (\(ranges, sets) -> any (\aiming -> payable (Binding.withAnnouncedTargets (fmap (Set.map Recipient.ToObject) aiming)) (gather (Set.unions (Map.elems aiming)))) (Target.aimingsBy id key ranges sets)) aimable
         else
