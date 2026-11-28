@@ -69,6 +69,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Reversal as Reversal
 import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Engine.Snapshot as Snapshot
@@ -1619,8 +1620,10 @@ asSpellProjected :: PlayerId -> ObjectId -> GameState -> PC.ProjectedCharacteris
 asSpellProjected pid oid gs = Projection.project oid (Game.asSpell pid oid gs)
 
 -- Whether the spell's CR 601.2f adjustments read CR 601.2c's targets -- one of
--- its own cost sentences, by a match (Bury in Books) or a count naming a slot
--- (Fireball), or another object's per-target change
+-- its own cost sentences, by a match (Bury in Books), a count naming a slot
+-- (Fireball) or a condition naming one (Lullmage's Domination's "whose
+-- controller has eight or more cards in their graveyard"), or another object's
+-- per-target change
 -- (PlayerEffect.spellCostReadsTargets) -- so a gate measuring the cost before
 -- them has to search the aimings (Parun.Engine.Cast.payableCostAt).
 --
@@ -1631,8 +1634,17 @@ asSpellProjected pid oid gs = Projection.project oid (Game.asSpell pid oid gs)
 -- `spell` is asSpellProjected's answer on `gs`, as spellAdjustments takes it.
 readsTargets :: PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Bool
 readsTargets spell pid oid gs =
-  any (\sentence -> Maybe.isJust (CostReduction.whichTargets sentence) || not (Set.null (QuantitySlot.slots (CostReduction.perEach sentence)))) (selfSentences spell pid oid gs)
-    || PlayerEffect.spellCostReadsTargets pid oid gs
+  let readsSlots sentence =
+        Maybe.isJust (CostReduction.whichTargets sentence)
+          || not (Set.null (QuantitySlot.slots (CostReduction.perEach sentence)))
+          || conditionReadsSlot sentence
+   in any readsSlots (selfSentences spell pid oid gs)
+        || PlayerEffect.spellCostReadsTargets pid oid gs
+
+-- Whether a cost sentence's CR 601.2f condition names a slot: Lullmage's
+-- Domination's count of the players who control its target.
+conditionReadsSlot :: CostReduction.CostReduction -> Bool
+conditionReadsSlot = not . all (Map.null . Slots.conditionSlots) . CostReduction.condition
 
 -- CR 601.2f's adjustments for an ACTIVATION cost, which CR 602.2b routes
 -- through rule 601.2b-i like a spell's. No commander tax: CR 903.8 taxes
@@ -5400,9 +5412,10 @@ readsBoundSlot = any (\component -> targetComputed component || not (Set.null (S
 --
 -- The readers, each answered here: a cost change's per-target questions
 -- (PlayerEffect.targetQuestions), the spell's own whichTargets sentences
--- (selfReductions), every claim the cost's components make with nothing bound
--- -- membership, and what the object adds towards a threshold; no signature
--- beside a claim reading values (Claim.readsValues) -- and, beside a
+-- (selfReductions; no signature beside a condition naming a slot), every claim
+-- the cost's components make with nothing bound -- membership, and what the
+-- object adds towards a threshold; no signature beside a claim reading values
+-- (Claim.readsValues) -- and, beside a
 -- targetComputed component, whether a permanent is there and its mana value
 -- (fixComputed).
 --
@@ -5424,6 +5437,9 @@ readsBoundSlot = any (\component -> targetComputed component || not (Set.null (S
 aimingSignature :: PlayerId -> ObjectId -> GameState -> Cost Keyword.Type.Keyword -> Maybe (Recipient.Recipient -> ([Integer], [(Activations.Activations, [(Bool, Maybe (Maybe Integer), Claim)], Mana.Yield, ManaCost.ManaCost)]))
 aimingSignature pid oid gs cost
   | not (all onlyExcludesTargets criteria) = Nothing
+  -- A condition reading a slot may ask anything of a target (Lullmage's
+  -- Domination asks its controller's graveyard), so no signature covers it.
+  | any conditionReadsSlot (selfSentences (asSpellProjected pid oid gs) pid oid gs) = Nothing
   -- One excluded slot across the whole cost: aimingsBy fixes each class's
   -- union over the slots and each slot's draw, which settles how many targets
   -- one slot excludes, but not the overlap of two excluded slots beside a third.
