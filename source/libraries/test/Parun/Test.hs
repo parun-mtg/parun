@@ -469,6 +469,7 @@ import qualified Parun.Codec.ForEachSpec
 import qualified Parun.Codec.ForbidAttackSpec
 import qualified Parun.Codec.ForbidBeingBlockedSpec
 import qualified Parun.Codec.ForbiddenActSpec
+import qualified Parun.Codec.ForbiddenPaymentSpec
 import qualified Parun.Codec.ForetellCostSpec
 import qualified Parun.Codec.FormatSpec
 import qualified Parun.Codec.FreeCastSpec
@@ -1710,6 +1711,7 @@ spec s reference corpus = do
   Parun.Codec.GameEventSpec.spec s
   Parun.Codec.GameLossRSpec.spec s
   Parun.Codec.ForbiddenActSpec.spec s
+  Parun.Codec.ForbiddenPaymentSpec.spec s
   Parun.Codec.LimitedActSpec.spec s
   Parun.Codec.GameOutcomeSpec.spec s
   Parun.Codec.GameSettingsSpec.spec s

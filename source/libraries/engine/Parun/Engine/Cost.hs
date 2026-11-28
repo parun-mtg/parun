@@ -3964,7 +3964,13 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
       -- charges less than. Springjack Pasture's "Sacrifice X Goats" is offered
       -- beside no Goat
       -- (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
-      cost = plusComponents adjustments (CostAmount.Engine.substituteAnnounced Binding.variableX 0 printedCost)
+      --
+      -- CR 101.2 / 602.2b: and without what an effect forbids paying toward a
+      -- mana ability (Yasharn, Implacable Earth's life and sacrifices, its
+      -- ruling's Lithoform Blight), CR 118.6's unpayable Nothing where none
+      -- of it is payable, so both readers refuse the route alike.
+      adjusted = plusComponents adjustments (CostAmount.Engine.substituteAnnounced Binding.variableX 0 printedCost)
+      cost = Maybe.fromMaybe adjusted {Cost.mana = Nothing} (withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility (ActivatedAbility.name =<< ability) Nothing ManaNarrowing.none) pid oid gs adjusted)
       -- CR 118.3 asked of the route's OWN mana part, which is the one conjunct
       -- the two readers differ on. Mana.ForSupply models that mana as a DEMAND
       -- instead (Mana.payableResolutionsGiven), so asking it here would both
@@ -4512,11 +4518,13 @@ midPayment capacity measure pcs pid oid cost restrictions ability gs =
 -- above, under `stackedManaActivations`, which both callers owe: each gates an
 -- action CR 601.2a or CR 602.2a puts on the stack before its cost is paid.
 -- The components are asked through canPayComponentGiven over `board`, so
--- their candidate pools read its projection and prohibition sets too.
+-- their candidate pools read its projection and prohibition sets too, after
+-- withoutForbiddenPayments has taken out what `subject` can't pay.
 canPaySomeCompletionGiven :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Mana.Sources -> Snapshot.Snapshot -> PlayerId -> ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural)])]) -> Cost Keyword.Type.Keyword -> GameState -> Bool
-canPaySomeCompletionGiven slots subject spending sources board pid oid total_ substitute cost gs = case Cost.mana cost of
+canPaySomeCompletionGiven slots subject spending sources board pid oid total_ substitute stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
   Nothing -> False
-  Just (ManaCost.MkManaCost symbols) ->
+  Just Cost.MkCost {Cost.mana = Nothing} -> False
+  Just cost@Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost symbols)} ->
     let outside = lifeOwedBy pid gs (Cost.components cost)
         outsideEnergy = energyOwedBy (Cost.components cost)
         claimed = claimsOfGiven board slots pid oid (Cost.components cost) gs
@@ -4565,6 +4573,42 @@ computedLifeOf computed pid gs = case computed of
     fmap Natural.length (Commander.commanderColorIdentity pid gs)
   ComputedLife.CardsInHand ->
     Just (Natural.length (Game.cardsIn Zone.Hand pid gs))
+
+-- CR 101.2 / 601.2h / 602.2b: the cost as `pid` may pay it toward `subject`
+-- under the effects saying they can't make some payment toward it (Karn's
+-- Sylex, Yasharn, Implacable Earth), read on `gs`. Nothing where it can't be
+-- paid at all: it owes life that can't be paid (CR 119.4b), sacrifices its own
+-- source, which can't be sacrificed, or sacrifices every matching permanent
+-- where one can't be. Otherwise each other sacrifice's candidates lose the
+-- permanents that can't be sacrificed, so a land still pays Yasharn's
+-- "sacrifice a creature" (its "nonland permanents"). Yasharn's 2020-09-25
+-- ruling: a cost needing what can't be paid makes the cast or activation
+-- illegal. data/scenarios/yasharn-implacable-earth and
+-- data/scenarios/cant-pay-life prove it.
+withoutForbiddenPayments :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId -> ObjectId -> GameState -> Cost Keyword.Type.Keyword -> Maybe (Cost Keyword.Type.Keyword)
+withoutForbiddenPayments slots subject pid oid gs cost
+  | lifeOwedBy pid gs components > 0 && PlayerEffect.prohibitsPayingLife subject pid gs = Nothing
+  | not (any sacrifices components) = Just cost
+  | otherwise = case PlayerEffect.forbiddenSacrifices subject pid gs of
+      Nothing -> Just cost
+      Just forbidden ->
+        let excluded = Filter.Type.Not (Filter.Type.Or [Filter.Type.IsObject candidate | candidate <- Set.toList (GameState.battlefield gs), forbidden candidate])
+            narrowed component = case component of
+              CostComponent.SacrificeThis
+                | forbidden oid -> Nothing
+              CostComponent.Sacrifice sacrifice -> case Sacrifice.count sacrifice of
+                ObjectCount.Every
+                  | any forbidden (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) gs) -> Nothing
+                  | otherwise -> Just component
+                ObjectCount.Exactly _ -> Just (CostComponent.Sacrifice sacrifice {Sacrifice.whichPermanents = Filter.Type.And [Sacrifice.whichPermanents sacrifice, excluded]})
+              _ -> Just component
+         in (\allowed -> cost {Cost.components = allowed}) <$> traverse narrowed components
+  where
+    components = Cost.components cost
+    sacrifices component = case component of
+      CostComponent.SacrificeThis -> True
+      CostComponent.Sacrifice _ -> True
+      _ -> False
 
 -- CR 601.2f: a computed life cost is fixed to a number once, against the board
 -- as the total cost is determined, so a CR 601.2g mana ability that pays life
@@ -6192,16 +6236,17 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
           else payManaWindowThen perform Set.empty announced subject spending pid announceMana (\gs -> announced <* Monad.guard (not (follows gs))) manaCost
       pure $ do
         (paidMana, substitutes, own) <- settle
-        -- CR 119.4b / 601.2h: life an effect forbids paying toward this
-        -- subject (Karn's Sylex) is an unpayable cost, read on the board the
-        -- window left. The gates refuse it ahead of the cast; this is what
-        -- refuses a cost CR 601.2f added after them (Terror of the Peaks's).
-        -- data/scenarios/cant-pay-life proves it.
-        forbidsLife <- State.gets (\gs -> lifeOwedBy pid gs (Cost.components cost) > 0 && PlayerEffect.prohibitsPayingLife subject pid gs)
-        paidOwn <-
-          if paidMana && not forbidsLife
-            then payComponents perform moment announced slots pid oid (Cost.components cost)
-            else pure Payment.Unpaid
+        -- CR 101.2 / 601.2h: what an effect forbids paying toward this
+        -- subject (Karn's Sylex, Yasharn, Implacable Earth) is taken out on
+        -- the board the window left. The gates refuse it ahead of the cast;
+        -- this is what refuses a cost CR 601.2f added after them (Terror of
+        -- the Peaks's), and what keeps a forbidden permanent out of the
+        -- sacrifice prompt. data/scenarios/cant-pay-life and
+        -- data/scenarios/yasharn-implacable-earth prove it.
+        allowed <- State.gets (\gs -> withoutForbiddenPayments slots subject pid oid gs cost)
+        paidOwn <- case allowed of
+          Just payable | paidMana -> payComponents perform moment announced slots pid oid (Cost.components payable)
+          _ -> pure Payment.Unpaid
         -- The convoking taps are paid as a group of their own so that their
         -- bindings stay apart (CR 702.51c), after the other substitutes. The
         -- payer still picks every permanent in each group, so the order between
@@ -7828,7 +7873,16 @@ payActivation perform inFlight pid oid named cost = do
   -- No slots, by CR 605.1a rather than by this caller's position: a mana ability
   -- "doesn't require a target", so its announcement binds nothing a criterion
   -- could read.
-  outcome <- if paid then payComponents perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid (Cost.components cost) else pure Payment.Unpaid
+  --
+  -- withoutForbiddenPayments on the board the window left, for the reason
+  -- paySubstitutingReadingThen reads it there: Yasharn, Implacable Earth's
+  -- reach into a mana ability past manaActivationsOn's gate, which a Dryad
+  -- Arbor beside Ashnod's Altar passes. Its scenario under
+  -- data/scenarios/yasharn-implacable-earth proves it.
+  allowed <- State.gets (\gs -> withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none) pid oid gs cost)
+  outcome <- case allowed of
+    Just payable | paid -> payComponents perform PaymentMoment.OutsideResolution Nothing Map.empty pid oid (Cost.components payable)
+    _ -> pure Payment.Unpaid
   let settled = case outcome of
         Payment.Paid _ -> paid
         Payment.Unpaid -> False

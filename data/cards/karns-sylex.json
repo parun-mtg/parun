@@ -82,7 +82,13 @@
           "effect": {
             "type": "Cant",
             "value": {
-              "type": "PayLifeToCastOrActivate"
+              "type": "PayToCastOrActivate",
+              "value": {
+                "payment": {
+                  "type": "PayingLife"
+                },
+                "whichKind": "NonManaAbility"
+              }
             }
           },
           "scope": {

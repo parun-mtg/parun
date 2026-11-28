@@ -97,6 +97,7 @@ import qualified Parun.Types.Face as Face
 import Parun.Types.Filter (Filter)
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameOutcome as GameOutcome
@@ -4739,27 +4740,60 @@ prohibitsMore act count pid gs =
         ForbiddenAct.MoreThanEachTurn limited limit -> limited == act && done + count > limit
         ForbiddenAct.GainLife -> False
         ForbiddenAct.LoseLife -> False
-        ForbiddenAct.PayLifeToCastOrActivate -> False
+        ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.BecomeMonarch -> False
    in forbids reaches pid gs
 
 -- CR 119.4b / 601.2h / 602.2b: does an effect say `pid` can't pay life toward
--- the cost `subject` names? Only a spell's and a non-mana ability's (Karn's
--- Sylex): a mana ability's cost, a special action's and CR 118.12's
--- resolution-time payment stay payable, the card's 2022-09-09 rulings. Read by
+-- the cost `subject` names? A spell's, and an activated ability's of the kind
+-- the effect names: Karn's Sylex leaves a mana ability's payable, Yasharn,
+-- Implacable Earth does not (its 2020-09-25 ruling's Lithoform Blight). A
+-- special action's and CR 118.12's resolution-time payment stay payable, Karn's
+-- Sylex's 2022-09-09 rulings and Yasharn's. Read by
 -- Parun.Engine.Mana.canPayCommittingGiven, which every payability question
--- about a cost's life reaches, and by Parun.Engine.Cost.paySubstitutingReadingThen,
--- which refuses the payment itself.
+-- about a cast's or a non-mana activation's life reaches, by
+-- Parun.Engine.Cost.manaActivationsOn for a mana ability's, and by
+-- Parun.Engine.Cost.withoutForbiddenPayments, which refuses the payment itself.
 prohibitsPayingLife :: PaymentSubject.PaymentSubject -> PlayerId -> GameState -> Bool
 prohibitsPayingLife subject pid gs =
-  let toward = case subject of
-        PaymentSubject.Casting _ _ -> True
-        PaymentSubject.Activating _ kind _ _ _ -> kind == AbilityKind.NonManaAbility
-        PaymentSubject.Unlocking _ -> False
-        PaymentSubject.TurningFaceUp _ -> False
-        PaymentSubject.Foretelling _ -> False
-        PaymentSubject.ForNeither -> False
-   in toward && forbids (== ForbiddenAct.PayLifeToCastOrActivate) pid gs
+  let reaches forbidden = case forbidden of
+        ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife which -> paymentReaches which subject
+        ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing _) _ -> False
+        ForbiddenAct.GainLife -> False
+        ForbiddenAct.LoseLife -> False
+        ForbiddenAct.MoreThanEachTurn {} -> False
+        ForbiddenAct.BecomeMonarch -> False
+   in forbids reaches pid gs
+
+-- CR 701.21a / 601.2h / 602.2b: which permanents an effect says `pid` can't
+-- sacrifice toward the cost `subject` names (Yasharn, Implacable Earth's
+-- "nonland permanents"), each Filter read from the row that printed it, as
+-- prohibitsPlayingLand reads CantPlayLands'. Nothing where no effect forbids a
+-- sacrifice toward this subject, so a caller asks nothing per permanent.
+-- prohibitsPayingLife's subjects, for its reasons.
+--
+-- Partially applied: the rows are gathered once for every permanent asked.
+forbiddenSacrifices :: PaymentSubject.PaymentSubject -> PlayerId -> GameState -> Maybe (ObjectId -> Bool)
+forbiddenSacrifices subject pid gs =
+  let rows = [(source, criterion) | (source, PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing criterion) which)) <- applying pid gs, paymentReaches which subject]
+   in case rows of
+        [] -> Nothing
+        _ -> Just (\oid -> any (\(source, criterion) -> matchesObjectFor pid source criterion oid gs) rows)
+
+-- CR 601.2h / 602.2b: whether a PayToCastOrActivate naming this kind of
+-- activated ability (every kind where Nothing) reaches the payment `subject`
+-- names. Every cast; none of CR 116.2's special actions nor CR 118.12's
+-- resolution-time payment, neither casting a spell nor activating an ability.
+paymentReaches :: Maybe AbilityKind.AbilityKind -> PaymentSubject.PaymentSubject -> Bool
+paymentReaches which subject = case subject of
+  PaymentSubject.Casting _ _ -> True
+  PaymentSubject.Activating _ kind _ _ _ -> case which of
+    Nothing -> True
+    Just named -> named == kind
+  PaymentSubject.Unlocking _ -> False
+  PaymentSubject.TurningFaceUp _ -> False
+  PaymentSubject.Foretelling _ -> False
+  PaymentSubject.ForNeither -> False
 
 -- CR 104.2b / 104.3: does an effect say this player can't win, or can't lose,
 -- the game? Read by Parun.Engine.Sba's CR 704.5 losses and Parun.Engine.Resolve.Effect's
