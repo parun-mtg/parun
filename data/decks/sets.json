@@ -274,5 +274,9 @@
   "WOE": {
     "name": "Wilds of Eldraine",
     "releaseDate": "2023-09-08"
+  },
+  "ZNR": {
+    "name": "Zendikar Rising",
+    "releaseDate": "2020-09-25"
   }
 }
