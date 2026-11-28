@@ -65,9 +65,12 @@ data CostReduction = MkCostReduction
     -- own view with the spell as the source -- Bury in Books' "if it targets an
     -- attacking creature". Nothing names no target.
     --
-    -- Apart from 'condition' because the gates that measure a cost before CR
-    -- 601.2c (Parun.Engine.Cast.payableCostAt) have to search the aimings for a
-    -- sentence reading the targets, and this field is how they know one does.
+    -- Apart from 'condition', which reaches a target only through a slot it
+    -- names (Lullmage's Domination), because this is asked of each target
+    -- alone: the gates that measure a cost before CR 601.2c
+    -- (Parun.Engine.Cast.payableCostAt) search the aimings for either, but can
+    -- treat two targets this answers alike as interchangeable
+    -- (Parun.Engine.Cost.aimingSignature).
     -- Parun.Types.CostModifier's @whichTargets@ is the same question asked by
     -- another permanent's effect, of a spell or an activation.
     whichTargets :: Maybe (Filter.Filter Keyword.Keyword),
