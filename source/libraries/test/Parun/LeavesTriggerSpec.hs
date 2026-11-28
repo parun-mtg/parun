@@ -45,6 +45,7 @@ import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -1325,10 +1326,16 @@ becameSlotSpec s registry =
 
 -- The board both pins read: `representativeEntrant` stands on it attached to
 -- `representativeHost`, so a Self Enters' CR 603.6a host is bound for the one
--- representative entry that names it. The Piker on `placed` lends the object.
+-- representative entry that names it, and a Matching Enters' entrant has a
+-- controller. The Piker on `placed` lends the object.
 withRepresentativeEntrant :: GameState.GameState -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withRepresentativeEntrant placed pikerId g = case Game.lookupObject pikerId placed of
-  Just o -> g {GameState.objects = Map.insert representativeEntrant (o {Object.attachedTo = Just (Recipient.ToObject representativeHost)}) (GameState.objects g)}
+  Just o ->
+    Game.insertIntoZone Zone.Battlefield LibraryPosition.Bottom S.alice representativeEntrant $
+      g
+        { GameState.objects = Map.insert representativeEntrant (o {Object.attachedTo = Just (Recipient.ToObject representativeHost)}) (GameState.objects g),
+          GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.printings = Bookkeeping.printings (GameState.bookkeeping placed)}
+        }
   Nothing -> g
 
 -- CR 400.7e's slot under a BYSTANDER's dies trigger, the last of the four
