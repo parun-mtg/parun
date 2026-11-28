@@ -1,0 +1,155 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Blood Moon",
+            "label": "moon"
+          },
+          {
+            "card": "Glorious Anthem",
+            "label": "anthem"
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "label": "ashaya"
+          },
+          {
+            "card": "Stonework Packbeast",
+            "label": "beast"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Allied Assault",
+            "label": "assault"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "WWW",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.3, 613.6, 305.7, 700.8: Stonework Packbeast's characteristic-defining ability applies first in layer 4, so Blood Moon setting the Ashaya-made Forest land to a Mountain leaves it a Cleric, Rogue, Warrior and Wizard, and Allied Assault counts a party of one",
+  "note": "Ashaya makes the Packbeast a Forest land and Blood Moon then sets that land's subtype, taking its rules-text abilities. Its party types had already applied, so they stay and Allied Assault gives +1/+1. Stripping them too would leave it a Beast alone, an empty party and no pump. Glorious Anthem keeps Ashaya, whose power and toughness Blood Moon also takes, alive.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [],
+          "object": "$assault",
+          "targets": [
+            "$beast",
+            "$giant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$giant",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "$beast",
+          "types": [
+            "Artifact",
+            "Creature",
+            "Land"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$beast",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$beast",
+          "subtypes": [
+            "Beast",
+            "Cleric",
+            "Rogue",
+            "Warrior",
+            "Wizard",
+            "Mountain"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
