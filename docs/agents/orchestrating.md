@@ -167,8 +167,8 @@ summary, and its title carries no CR numbers.
   that share an edit site (name it, and read it; if you cannot, they are a
   topic, not one issue). A batch makes no engine change: one made at the end
   of a batch re-reads the whole batch every turn, where its own unit starts
-  from an empty context. A unit with work left files the rest as a new
-  sub-issue ("Implementing a unit").
+  from an empty context. A unit works its whole issue; one that ran long
+  is the cue to size later issues smaller.
 - **Cost** is cache reads: every turn re-reads the whole context, so cost
   grows with the square of a session's length. Each unit measures its own
   and writes it as the PR body's `Cost:` line (`docs/agents/set-by-set.md`,
