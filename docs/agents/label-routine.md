@@ -5,7 +5,7 @@ an issue; the label picks the model.
 
 | Label | Routine | Model |
 | --- | --- | --- |
-| `claude` | "Parun label" (`trig_013io5KgRBG8BH5o7CeWWB7g`) | Opus |
+| `claude` | "Parun label (Opus)" (`trig_013io5KgRBG8BH5o7CeWWB7g`) | Opus |
 | `claude-sonnet` | "Parun label (Sonnet)" (`trig_01ACgAj9AzaRu8UxypcQ9Vyk`) | Sonnet |
 
 Each routine's prompt is the bootstrap below, naming its own label. Everything
@@ -17,11 +17,7 @@ page), and the text below verbatim, in the same PR.
 ## The bootstrap
 
 ```text
-A GitHub event says the "LABEL" label was added to an issue in
-parun-mtg/parun. Never ask a question: nobody is watching this session. Run
-date -u +%s first and keep the result, then read
-docs/agents/label-routine.md in your checkout of the repository and follow
-its "Instructions" section for that issue, "the label" there meaning "LABEL".
+A GitHub event says the `LABEL` label was added to an issue in the `parun-mtg/parun` repo. Never ask a question because nobody is watching this session. Run `date -u +%s` first and keep the result, then read `docs/agents/label-routine.md` in your checkout of the repository and follow its "Instructions" section for that issue, "the label" there meaning "LABEL".
 ```
 
 ## Instructions
