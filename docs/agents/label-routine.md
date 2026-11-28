@@ -43,9 +43,7 @@ Start:
   claude/<issue-number>-<slug>.
 - A slow cold build is expected. Never stop for build time; build, and if
   you're blocked, say what failed.
-- Never stop for turns either until script/session-tokens.sh says so: split
-  a unit only as docs/agents/set-by-set.md's "Implementing a unit" says,
-  never on a projection.
+- Never stop for length either: the issue is sized to finish.
 
 Finish:
 
