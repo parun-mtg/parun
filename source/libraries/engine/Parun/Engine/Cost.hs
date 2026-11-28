@@ -2275,7 +2275,7 @@ componentDemandGrowsWith slot component = case component of
   CostComponent.RemoveCounters remove -> CountersFromPermanents.count remove == ObjectCount.Exactly announced
   CostComponent.PutCountersOnThis _ -> False
   CostComponent.PutCountersOnPayer _ -> False
-  CostComponent.Forage -> False
+  CostComponent.Forage _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.ChooseSubtype _ -> False
@@ -2671,7 +2671,7 @@ componentStatesHiddenQuality component = case component of
   -- Cards, but in PUBLIC zones (CR 400.2) on both halves of rule 701.61a, so the
   -- first conjunct fails -- the Sacrifice and MoveCardsFromGraveyard arms above,
   -- for their reason. Rule 701.61a states no quality either way.
-  CostComponent.Forage -> False
+  CostComponent.Forage _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.ChooseSubtype _ -> False
@@ -3727,7 +3727,7 @@ claimOfGiven board slots pid oid component gs =
         -- graveyard, or one Food off the battlefield -- and a Claim names one axis, so
         -- no single claim describes the component. A FENCE, no card in `data/cards/`
         -- printing two forages in one cost.
-        CostComponent.Forage -> Nothing
+        CostComponent.Forage _ -> Nothing
         CostComponent.FlipCoin -> Nothing
         -- CR 702.174a's choice spends nothing, FlipCoin's answer just above.
         CostComponent.ChooseOpponent _ -> Nothing
@@ -4294,7 +4294,7 @@ uncountedCeiling pid oid claims gs component = case component of
   -- 1, and counted by none of the four totals: `claimOf` states no claim for
   -- this component, so `objectCeiling` has no pool to divide. An UNDERSTATEMENT
   -- -- a graveyard of nine pays three forages -- and the header's safe direction.
-  CostComponent.Forage -> Just 1
+  CostComponent.Forage _ -> Just 1
   -- Nothing, Blight's answer above: nothing in rule 705 bounds how many coins a
   -- player may flip, so the rest of the cost is the bound. A FENCE,
   -- PutCountersOnThis' above.
@@ -4579,8 +4579,9 @@ computedLifeOf computed pid gs = case computed of
 -- Sylex, Yasharn, Implacable Earth), read on `gs`. Nothing where it can't be
 -- paid at all: it owes life that can't be paid (CR 119.4b), sacrifices its own
 -- source, which can't be sacrificed, or sacrifices every matching permanent
--- where one can't be. Otherwise each other sacrifice's candidates lose the
--- permanents that can't be sacrificed, so a land still pays Yasharn's
+-- where one can't be. Otherwise each other sacrifice's candidates, a forage's
+-- Food among them (CR 701.61a), lose the permanents that can't be sacrificed,
+-- so a land still pays Yasharn's
 -- "sacrifice a creature" (its "nonland permanents"). Yasharn's 2020-09-25
 -- ruling: a cost needing what can't be paid makes the cast or activation
 -- illegal. data/scenarios/yasharn-implacable-earth and
@@ -4596,6 +4597,9 @@ withoutForbiddenPayments slots subject pid oid gs cost
             narrowed component = case component of
               CostComponent.SacrificeThis
                 | forbidden oid -> Nothing
+              -- CR 701.61a's Food is a sacrifice too, so only the Foods left
+              -- stay candidates; three graveyard cards still pay it.
+              CostComponent.Forage foods -> Just (CostComponent.Forage (Filter.Type.And [foods, excluded]))
               CostComponent.Sacrifice sacrifice -> case Sacrifice.count sacrifice of
                 ObjectCount.Every
                   | any forbidden (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) gs) -> Nothing
@@ -4608,7 +4612,13 @@ withoutForbiddenPayments slots subject pid oid gs cost
     sacrifices component = case component of
       CostComponent.SacrificeThis -> True
       CostComponent.Sacrifice _ -> True
+      CostComponent.Forage _ -> True
       _ -> False
+
+-- Does a forage cost's Filter admit this Food, read from `oid`'s frame as
+-- every other cost criterion is?
+admitsFood :: PlayerId -> ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> ObjectId -> Bool
+admitsFood pid oid foods gs candidate = Filter.matches (Projection.sourceContext gs (Just pid) oid) (Projection.viewOfObject candidate gs) foods
 
 -- CR 601.2f: a computed life cost is fixed to a number once, against the board
 -- as the total cost is determined, so a CR 601.2g mana ability that pays life
@@ -4675,7 +4685,7 @@ targetComputed component = case component of
   CostComponent.PutCountersOnThis _ -> False
   CostComponent.PutCountersOnPayer _ -> False
   CostComponent.Blight _ -> False
-  CostComponent.Forage -> False
+  CostComponent.Forage _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.MoveThisFrom _ -> False
   CostComponent.ExileThis -> False
@@ -4737,7 +4747,7 @@ announcedRecord component = case component of
   CostComponent.PutCountersOnThis _ -> Nothing
   CostComponent.PutCountersOnPayer _ -> Nothing
   CostComponent.Blight _ -> Just Binding.blightCost
-  CostComponent.Forage -> Nothing
+  CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
   CostComponent.ExileThis -> Nothing
@@ -4804,7 +4814,7 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.PutCountersOnThis _ -> 0
   CostComponent.PutCountersOnPayer _ -> 0
   CostComponent.Blight _ -> 0
-  CostComponent.Forage -> 0
+  CostComponent.Forage _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
   CostComponent.ChooseSubtype _ -> 0
@@ -4865,7 +4875,7 @@ energyOwedByComponent component = case component of
   CostComponent.PutCountersOnThis _ -> 0
   CostComponent.PutCountersOnPayer _ -> 0
   CostComponent.Blight _ -> 0
-  CostComponent.Forage -> 0
+  CostComponent.Forage _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
   CostComponent.ChooseSubtype _ -> 0
@@ -4936,7 +4946,7 @@ countersOwedByComponent component = case component of
   CostComponent.AddLoyaltyToThis _ -> []
   CostComponent.RemoveLoyaltyFromThis _ -> []
   CostComponent.Blight _ -> []
-  CostComponent.Forage -> []
+  CostComponent.Forage _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
   CostComponent.ChooseSubtype _ -> []
@@ -5282,7 +5292,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- reaching an activation through CR 602.2b, so the ability is never offered.
   -- Nothing about `oid`: rule 701.61a's candidates are qualified by the FORAGER's
   -- own graveyard and control, the Blight arm above's shape.
-  CostComponent.Forage -> Forage.canForage pid gs
+  CostComponent.Forage foods -> Forage.canForage (admitsFood pid oid foods gs) pid gs
   -- Always payable: CR 705.1's coin is not one of CR 118.3's resources, so there
   -- is no board on which a player lacks it. The OUTCOME does not enter into it --
   -- a flip the payer goes on to lose pays the cost exactly as a won one does.
@@ -5547,9 +5557,8 @@ criteriaOf component = case component of
   CostComponent.PutCountersOnThis _ -> []
   CostComponent.PutCountersOnPayer _ -> []
   CostComponent.Blight _ -> []
-  -- Rule 701.61a's two candidate sets are the rulebook's own and carry no card
-  -- Filter, so there is no criterion for the lint to sweep.
-  CostComponent.Forage -> []
+  -- The Foods' narrowing, which only withoutForbiddenPayments writes.
+  CostComponent.Forage foods -> [foods]
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
   CostComponent.ChooseSubtype _ -> []
@@ -6713,7 +6722,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- CR 701.61a moves cards from a graveyard to exile, or a Food from the
   -- battlefield to a graveyard, and neither is a library, so the first pass holds
   -- it -- the header's reading.
-  CostComponent.Forage -> False
+  CostComponent.Forage _ -> False
   -- CR 601.2h's RANDOM half: a coin flip (CR 705.1) is a cost involving a
   -- random element, so it is paid after every part that does not.
   CostComponent.FlipCoin -> True
@@ -6850,7 +6859,7 @@ sourceOnly component = case component of
   CostComponent.TapPermanents {} -> Nothing
   CostComponent.RemoveCounters {} -> Nothing
   CostComponent.Blight _ -> Nothing
-  CostComponent.Forage -> Nothing
+  CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
@@ -6940,7 +6949,7 @@ orderSensitive component = case component of
   -- Thornvault Forager is the one card in `data/cards/` printing this
   -- component, and its "{T}, Forage" is asked its order on this answer, though
   -- no board in the suite reads that order.
-  CostComponent.Forage -> True
+  CostComponent.Forage _ -> True
   -- False: CR 705.1's flip spends nothing another part of the same cost could
   -- have spent, the per-player scalars' answer. Alone in CR 601.2h's second pass
   -- on this pool, so `orderObservable` is False either way.
@@ -8664,8 +8673,9 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- The forage BINDS NOTHING: rule 701.61a names neither the cards exiled nor the
   -- Food sacrificed afterwards, so no printing has anything to read.
-  CostComponent.Forage -> do
-    did <- Forage.forage (ManaAbilityPerformer.settle perform) pid oid
+  CostComponent.Forage foods -> do
+    admitted <- State.gets (admitsFood pid oid foods)
+    did <- Forage.forage (ManaAbilityPerformer.settle perform) admitted pid oid
     pure (if did then bindsNothing else Payment.Unpaid)
   -- CR 705.1's flip as a payment, through Event.flipWinLoseCoin so a cost's coin
   -- is the same CR 705.1 event an effect's coin is -- Karplusan Minotaur's own

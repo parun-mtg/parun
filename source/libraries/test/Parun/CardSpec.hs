@@ -3573,7 +3573,7 @@ costComponentFilters component = case component of
   CostComponent.PutCountersOnThis _ -> []
   CostComponent.PutCountersOnPayer _ -> []
   CostComponent.Blight _ -> []
-  CostComponent.Forage -> []
+  CostComponent.Forage _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.MoveThisFrom _ -> []
   CostComponent.ExileThis -> []

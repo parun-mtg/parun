@@ -295,7 +295,7 @@ costMovesLibraryCard component = case component of
   -- CR 701.61a moves cards out of a GRAVEYARD and a Food off the battlefield,
   -- neither of which is a library, so this cost leaves CR 605.1a's clause intact
   -- -- Thornvault Forager's "{T}, Forage: Add two mana" is a mana ability.
-  CostComponent.Forage -> False
+  CostComponent.Forage _ -> False
   -- CR 705.1's coin is not a card and no zone is touched, so this cost leaves
   -- CR 605.1a's clause intact too -- the arm above's answer.
   CostComponent.FlipCoin -> False

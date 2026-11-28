@@ -1634,9 +1634,11 @@ claimPrize :: PlayerId -> Game ()
 claimPrize controller = State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.ClaimPrize controller)))
 
 -- CR 701.61a: the resolving controller forages; the keyword action is
--- Parun.Engine.Forage.forage's, prompts and all.
+-- Parun.Engine.Forage.forage's, prompts and all. Every Food is a candidate:
+-- Yasharn, Implacable Earth's 2020-09-25 ruling leaves a resolving effect's
+-- sacrifice alone.
 forage :: Settle.Settle -> ObjectId -> PlayerId -> Game ()
-forage settle resolving controller = Monad.void (Forage.forage settle controller resolving)
+forage settle resolving controller = Monad.void (Forage.forage settle (const True) controller resolving)
 
 -- CR 701.36a: the resolving controller populates; the keyword action is
 -- Parun.Engine.Populate.populate's, prompt and all.

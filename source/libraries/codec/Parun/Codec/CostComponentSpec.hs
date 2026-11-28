@@ -273,7 +273,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      CostComponent.Forage
+      (CostComponent.Forage (Filter.And []))
       " {\"type\":\"Forage\"} "
   -- CR 705.1 as a cost, nullary on the wire for the arm above's reason: the
   -- rule fixes the whole flip -- Karplusan Minotaur's "Cumulative upkeep--Flip a

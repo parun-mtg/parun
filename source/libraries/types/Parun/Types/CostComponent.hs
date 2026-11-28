@@ -131,10 +131,13 @@ data CostComponent keyword
     -- paying player forages, and can't pay at all where neither half of rule
     -- 701.61a can be carried out (CR 118.3, Parun.Engine.Forage.canForage).
     --
-    -- Nullary, rule 701.61a fixing everything but the forager's own two choices --
-    -- Parun.Types.Effect's Forage arm is the same instruction from the other
-    -- provenance, and Parun.Engine.Forage.forage is the one procedure both reach.
-    Forage
+    -- The Filter narrows the Foods the sacrifice half may take, and only the
+    -- engine writes it: card data decodes to Filter.And [], and
+    -- Parun.Engine.Cost.withoutForbiddenPayments takes out the Foods an effect
+    -- says can't be sacrificed (Yasharn, Implacable Earth). Parun.Types.Effect's
+    -- Forage arm is the same instruction from the other provenance, and
+    -- Parun.Engine.Forage.forage is the one procedure both reach.
+    Forage (Filter.Filter keyword)
   | -- | CR 705.1 as a cost / Karplusan Minotaur's "Cumulative upkeep--Flip a
     -- coin": the paying player flips one coin of CR 705.2's win/lose kind, and
     -- can always pay -- a coin is not one of CR 118.3's resources, so no board
