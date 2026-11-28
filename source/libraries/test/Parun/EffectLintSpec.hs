@@ -80,7 +80,6 @@ import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttachedToBound as AttachedToBound
-import qualified Parun.Types.AttackTense as AttackTense
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -4985,9 +4984,9 @@ namesOneSeat player = case player of
   -- One seat -- HolderOfBound's answer, the host itself a player.
   PlayerRef.PlayerHostOfBound _ -> True
   -- One seat -- the arm above's answer, the attacked player.
-  PlayerRef.AttackedByBound AttackTense.Attacking _ -> True
-  -- A SET -- one creature may attack several players over a turn's combats.
-  PlayerRef.AttackedByBound AttackTense.AttackedThisTurn _ -> False
+  PlayerRef.AttackedByBound Nothing _ -> True
+  -- A SET -- one creature may attack several players over a window's combats.
+  PlayerRef.AttackedByBound (Just _) _ -> False
   -- One seat -- the arm above's answer, baked; unreachable from card
   -- data, Specific's answer.
   PlayerRef.HolderOfObject _ _ -> True

@@ -16,7 +16,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
-import qualified Parun.Types.AttackTense as AttackTense
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -65,8 +65,8 @@ codec =
       -- exiled card's owner".
       Arm.payload "OwnersOfExiledBy" ownersOfExiledBy (uncurry PlayerRef.OwnersOfExiledBy) (\x -> case x of PlayerRef.OwnersOfExiledBy y z -> Just (y, z); _ -> Nothing),
       Arm.payload "PlayerHostOfBound" SlotName.codec PlayerRef.PlayerHostOfBound (\x -> case x of PlayerRef.PlayerHostOfBound y -> Just y; _ -> Nothing),
-      Arm.payload "AttackedByBound" SlotName.codec (PlayerRef.AttackedByBound AttackTense.Attacking) (\x -> case x of PlayerRef.AttackedByBound AttackTense.Attacking y -> Just y; _ -> Nothing),
-      Arm.payload "AttackedThisTurnByBound" SlotName.codec (PlayerRef.AttackedByBound AttackTense.AttackedThisTurn) (\x -> case x of PlayerRef.AttackedByBound AttackTense.AttackedThisTurn y -> Just y; _ -> Nothing),
+      Arm.payload "AttackedByBound" SlotName.codec (PlayerRef.AttackedByBound Nothing) (\x -> case x of PlayerRef.AttackedByBound Nothing y -> Just y; _ -> Nothing),
+      Arm.payload "AttackedThisTurnByBound" SlotName.codec (PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn)) (\x -> case x of PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) y -> Just y; _ -> Nothing),
       Arm.payload "ChosenPlayerOfBound" (Common.tuple SlotName.codec PlayerChoice.codec) (uncurry PlayerRef.ChosenPlayerOfBound) (\x -> case x of PlayerRef.ChosenPlayerOfBound y z -> Just (y, z); _ -> Nothing),
       -- CR 508.6's set, which a card writes: Curse of Vitality names "each
       -- opponent attacking that player".
@@ -95,8 +95,10 @@ tagOf x = case x of
   PlayerRef.HoldersOfBound {} -> "HoldersOfBound"
   PlayerRef.OwnersOfExiledBy {} -> "OwnersOfExiledBy"
   PlayerRef.PlayerHostOfBound {} -> "PlayerHostOfBound"
-  PlayerRef.AttackedByBound AttackTense.Attacking _ -> "AttackedByBound"
-  PlayerRef.AttackedByBound AttackTense.AttackedThisTurn _ -> "AttackedThisTurnByBound"
+  PlayerRef.AttackedByBound Nothing _ -> "AttackedByBound"
+  PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) _ -> "AttackedThisTurnByBound"
+  -- Unprinted: "attacked during its controller's last turn"; no arm decodes it.
+  PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastTurn) _ -> "AttackedLastTurnByBound"
   PlayerRef.HolderOfObject {} -> "HolderOfObject"
   PlayerRef.AtGrant {} -> "AtGrant"
   PlayerRef.ChosenPlayerOfBound {} -> "ChosenPlayerOfBound"

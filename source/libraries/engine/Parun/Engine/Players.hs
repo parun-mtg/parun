@@ -15,7 +15,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.AttackTarget as AttackTarget
-import qualified Parun.Types.AttackTense as AttackTense
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Chosen as Chosen
@@ -283,17 +283,21 @@ namedUncut given gs ref =
         -- CR 508.1b / 508.7: the player the attacker a slot names is attacking,
         -- read live off Combat.attackers. Unanswered while it attacks a
         -- planeswalker or battle, or nothing (Capricopian's ruling).
-        PlayerRef.AttackedByBound AttackTense.Attacking slot ->
+        PlayerRef.AttackedByBound Nothing slot ->
           fmap pure (slotObject given slot >>= (`Map.lookup` Combat.attackers (TurnRegisters.combat (GameState.turn gs))) >>= attackedPlayer)
         -- CR 508.1a / 508.1b: every player the turn's declarations sent the
-        -- object at, in any combat phase (CR 500.8), deduplicated. Declarations
-        -- only, Game.attacked's footing: CR 508.4's creature put onto the
-        -- battlefield attacking never attacked. The id is the object's own, so
-        -- one that changed zones since (CR 400.7) attacked nobody. Angel of
-        -- Destiny's scenarios prove it.
-        PlayerRef.AttackedByBound AttackTense.AttackedThisTurn slot -> do
+        -- object at, in any combat phase (CR 500.8), deduplicated; an attack on
+        -- a planeswalker or battle names nobody. Declarations only,
+        -- Game.attacked's footing: CR 508.4's creature put onto the battlefield
+        -- attacking never attacked. The id is the object's own, so one that
+        -- changed zones since (CR 400.7) attacked nobody. Angel of Destiny's
+        -- scenarios prove each but the deduplication, which no board observes.
+        PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) slot -> do
           oid <- slotObject given slot
           Just (Set.toList (Set.fromList [pid | row <- Foldable.toList (Game.attacksInLog (Turn.eventsThisTurn gs)), AttackerDeclared.attacker row == oid, Just pid <- [attackedPlayer (AttackerDeclared.target row)]]))
+        -- Unprinted: "attacked during its controller's last turn"; no tag decodes
+        -- it (Parun.Codec.PlayerRef), so it names nobody.
+        PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastTurn) _ -> Nothing
         -- CR 611.2b: the arm above, BAKED -- the object named outright, so a
         -- stored duration asks who controls or owns it NOW. Unanswered while the
         -- object is phased out, which CR 702.26b treats as not existing. Proved
