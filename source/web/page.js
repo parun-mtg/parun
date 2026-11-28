@@ -130,6 +130,9 @@ function openSettings(open) {
 settingsButton.addEventListener("click", () => openSettings(settings.hidden));
 document.addEventListener("click", (event) => {
   if (!settings.hidden && !event.target.closest(".chrome, [data-settings]")) openSettings(false);
+  // A click in the card sheet, or on something the page just removed (the
+  // sheet's close button), leaves the log as it was.
+  if (!event.target.isConnected || event.target.closest?.(".sheet-backdrop")) return;
   for (const open of root.querySelectorAll("details.auto-pass[open], details.log[open]")) if (!open.contains(event.target)) open.open = false;
 });
 // The whole log opens below the turn bar (style.css's .log-panel).
@@ -754,7 +757,7 @@ document.addEventListener("keydown", (event) => {
   if (key === "Escape") {
     const levels = root.querySelector("details.auto-pass[open], details.log[open]");
     if (endPeek()) return;
-    if (levels) {
+    if (levels && !root.querySelector(".sheet-backdrop:not(.peek) .sheet")) {
       levels.open = false;
       levels.querySelector("summary").focus();
     } else root.querySelector(".sheet button.close")?.click();
