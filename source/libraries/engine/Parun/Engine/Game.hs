@@ -4938,14 +4938,20 @@ attackTargetKind target = case target of
 wasBlockedThisTurn :: GameState -> ObjectId -> Bool
 wasBlockedThisTurn gs oid = any ((== Just oid) . blockedAttacker . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
--- CR 701.26a: how many times this object became tapped this turn, off the log.
-timesTappedThisTurn :: GameState -> ObjectId -> Integer
-timesTappedThisTurn gs oid = toInteger (length (Seq.filter ((== Just oid) . tappedOf . LoggedEvent.event) (Turn.eventsThisTurn gs)))
+-- CR 608.2i: how many events this turn the reader says happened to this object.
+timesThisTurn :: GameState -> (GameEvent -> Maybe ObjectId) -> ObjectId -> Integer
+timesThisTurn gs happenedTo oid = toInteger (length (Seq.filter ((== Just oid) . happenedTo . LoggedEvent.event) (Turn.eventsThisTurn gs)))
 
 -- The permanent an event records becoming tapped (CR 701.26a).
 tappedOf :: GameEvent -> Maybe ObjectId
 tappedOf event = case event of
   GameEvent.BecameTapped t -> Just (BecameTapped.permanent t)
+  _ -> Nothing
+
+-- The creature an event records being declared as an attacker (CR 508.1a).
+declaredAttackerOf :: GameEvent -> Maybe ObjectId
+declaredAttackerOf event = case event of
+  GameEvent.AttackerDeclared x -> Just (AttackerDeclared.attacker x)
   _ -> Nothing
 
 -- The tap for mana an event records (CR 106.12a).

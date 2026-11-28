@@ -3577,6 +3577,7 @@ library types
     Parun.Types.HandActionIndex
     Parun.Types.HandActionPerformer
     Parun.Types.HandWindowCap
+    Parun.Types.Happening
     Parun.Types.HexproofExemption
     Parun.Types.HiddenZone
     Parun.Types.History

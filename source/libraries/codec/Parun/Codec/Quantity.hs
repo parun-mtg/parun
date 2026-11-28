@@ -54,6 +54,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.ControlWindow as ControlWindow
+import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.PlayerAction as PlayerActionType
 import qualified Parun.Types.PlayerRef as PlayerRefType
 import qualified Parun.Types.Quantity as Quantity
@@ -185,7 +186,10 @@ codec =
       -- one zone wider: the object is the one the quantity is evaluated against,
       -- and the answer comes off the log rather than off that object.
       Arm.nullary "WasBlockedThisTurn" Quantity.WasBlockedThisTurn,
-      Arm.nullary "TimesTappedThisTurn" Quantity.TimesTappedThisTurn,
+      -- The happening is the tag, ControlGained's posture below, so an ability's
+      -- count keeps its own arm.
+      Arm.nullary "TimesTappedThisTurn" (Quantity.TimesThisTurn Happening.BecameTapped),
+      Arm.nullary "TimesAttackedThisTurn" (Quantity.TimesThisTurn Happening.Attacked),
       Arm.nullary "Convokers" Quantity.Convokers,
       -- The window is the tag, Parun.Codec.Scope's OverBound posture.
       Arm.payload "ControlGainedSinceLastUpkeep" PlayerRef.codec (Quantity.ControlGained ControlWindow.SinceLastUpkeep) (\x -> case x of Quantity.ControlGained ControlWindow.SinceLastUpkeep y -> Just y; _ -> Nothing),
@@ -245,7 +249,7 @@ codec =
       -- over CR 602.2a's reserved "thisAbility" slot, and "this turn" is the
       -- log's own extent. The threshold that turns the count into "the third
       -- time" is the Comparison's.
-      Arm.payload "TimesThisTurn" AbilityAct.codec Quantity.TimesThisTurn (\x -> case x of Quantity.TimesThisTurn y -> Just y; _ -> Nothing),
+      Arm.payload "TimesThisTurn" AbilityAct.codec (Quantity.TimesThisTurn . Happening.ToAbility) (\x -> case x of Quantity.TimesThisTurn (Happening.ToAbility y) -> Just y; _ -> Nothing),
       Arm.payload "ActivationsThisTurn" ActivationsThisTurn.codec Quantity.ActivationsThisTurn (\x -> case x of Quantity.ActivationsThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "RollTotalsThisTurn" (RollTotalsThisTurn.codec codec) Quantity.RollTotalsThisTurn (\x -> case x of Quantity.RollTotalsThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "PermanentsDiedThisTurn" Quantity.PermanentsDiedThisTurn,
@@ -388,7 +392,8 @@ tagOf x = case x of
   Quantity.WasAttacking {} -> "WasAttacking"
   Quantity.WasBlocking {} -> "WasBlocking"
   Quantity.WasBlockedThisTurn {} -> "WasBlockedThisTurn"
-  Quantity.TimesTappedThisTurn {} -> "TimesTappedThisTurn"
+  Quantity.TimesThisTurn Happening.BecameTapped -> "TimesTappedThisTurn"
+  Quantity.TimesThisTurn Happening.Attacked -> "TimesAttackedThisTurn"
   Quantity.Convokers {} -> "Convokers"
   Quantity.ControlGained ControlWindow.SinceLastUpkeep _ -> "ControlGainedSinceLastUpkeep"
   Quantity.ControlGained ControlWindow.ThisTurn _ -> "ControlGainedThisTurn"
@@ -411,7 +416,7 @@ tagOf x = case x of
   Quantity.DamageDealtToPlayersThisTurn {} -> "DamageDealtToPlayersThisTurn"
   Quantity.DamageDealtThisTurn {} -> "DamageDealtThisTurn"
   Quantity.SpellsCast {} -> "SpellsCast"
-  Quantity.TimesThisTurn {} -> "TimesThisTurn"
+  Quantity.TimesThisTurn (Happening.ToAbility _) -> "TimesThisTurn"
   Quantity.ActivationsThisTurn {} -> "ActivationsThisTurn"
   Quantity.RollTotalsThisTurn {} -> "RollTotalsThisTurn"
   Quantity.PermanentsDiedThisTurn {} -> "PermanentsDiedThisTurn"

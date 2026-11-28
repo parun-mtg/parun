@@ -2,7 +2,6 @@ module Parun.Types.Quantity where
 
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
-import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledWith
@@ -24,6 +23,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.EventTeamTally as EventTeamTally
+import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -263,11 +263,6 @@ data Quantity
     -- last sentence here: the blocker leaving combat before the death does not
     -- take the answer away.
     WasBlockedThisTurn
-  | -- | CR 701.26a \/ 608.2i: how many times the object this quantity is
-    -- evaluated against became tapped this turn, folded from the turn-scoped
-    -- GameEvent.BecameTapped log -- Captain America, Living Legend's "if it's
-    -- the first time that creature has become tapped this turn".
-    TimesTappedThisTurn
   | -- | CR 702.30a / 110.2 / 608.2h: 1 if the player that reference names came
     -- to control the object this quantity is evaluated against within that
     -- window, else 0.
@@ -331,25 +326,32 @@ data Quantity
   | -- | CR 601.2i / 608.2i: how many spells that player cast during the turn the
     -- tally names (not CR 502.2's active-player count).
     SpellsCast SpellTally.SpellTally
-  | -- | CR 608.2n \/ 608.2i: how many times the ABILITY this quantity is
-    -- evaluated against has resolved this turn, folded from the turn-scoped
-    -- GameEvent.ActivatedAbilityResolved and TriggeredAbilityResolved log and
-    -- counting the resolution asking -- or, at AbilityAct.Activated, how many
-    -- times it has been activated this turn (CR 602.2), off
-    -- TurnRegisters.activationsThisTurn, counting the activation resolving and any
-    -- still on the stack (Dragon Whelp).
+  | -- | CR 608.2i: how many times the happening it names befell the object
+    -- this quantity is evaluated against this turn.
     --
-    -- Aimed at the ability's own object on the stack, which a card reaches
-    -- through AgainstSlot over the reserved "thisAbility" slot -- Ashling the
-    -- Pilgrim's "if this is the third time this ability has resolved this turn".
-    -- Aimed at anything else it reads 0, no other object's Source being a key in
-    -- that log.
+    -- Happening.BecameTapped and Happening.Attacked fold the turn-scoped
+    -- GameEvent.BecameTapped and GameEvent.AttackerDeclared log by ObjectId, so
+    -- CR 400.7's new object starts again at 0 -- Captain America, Living
+    -- Legend's "the first time that creature has become tapped this turn", and
+    -- Moraug, Fury of Akoum's "for each time it has attacked this turn", which
+    -- data/scenarios/moraug-fury-of-akoum-pumps-each-attack-and-adds-an-untapping-combat-on-landfall
+    -- proves.
+    --
+    -- Happening.ToAbility at AbilityAct.Resolved (CR 608.2n) folds the
+    -- GameEvent.ActivatedAbilityResolved and TriggeredAbilityResolved log,
+    -- counting the resolution asking; at AbilityAct.Activated (CR 602.2) it
+    -- reads TurnRegisters.activationsThisTurn, counting the activation resolving
+    -- and any still on the stack (Dragon Whelp). Aimed at the ability's own
+    -- object on the stack, which a card reaches through AgainstSlot over the
+    -- reserved "thisAbility" slot -- Ashling the Pilgrim's "if this is the third
+    -- time this ability has resolved this turn". Aimed at anything else it reads
+    -- 0, no other object's Source being a key in that log.
     --
     -- Parun.ConditionSpec's Ashling the Pilgrim and Rumor Gatherer groups are
     -- what prove the count, and data/scenarios/copy's CR 707.10b cases what prove
     -- rule 707.10b's third sentence here: a copy of the ability counts toward
     -- the same total, the copy keeping the original's Source.
-    TimesThisTurn AbilityAct.AbilityAct
+    TimesThisTurn Happening.Happening
   | -- | CR 602.2 / 608.2i: how many of the turn's activations by that player
     -- match, read off TurnRegisters.activationsThisTurn -- The Chain Veil's "if you
     -- didn't activate a loyalty ability of a planeswalker this turn".

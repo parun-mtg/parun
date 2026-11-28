@@ -1,0 +1,37 @@
+{
+  "description": "CR 613.4c, 608.2i, 603.4, 500.8, 506.1: Moraug, Fury of Akoum gives each creature you control +1/+0 for each time that creature attacked this turn, and a land entering in your main phase adds a combat after it whose beginning untaps your creatures",
+  "note": "Grizzly Bears and the vigilant Alaborn Grenadier attack in the turn's combat and are each 3/2 in the postcombat main, the Bears tapped, while Moraug, which never attacked, stays 6/6: the Grenadier is what tells attacks from taps. The land played there adds a combat whose beginning untaps the Bears, which attacks again as a 4/2. Bob takes 6, then 4.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Moraug, Fury of Akoum", "label": "moraug", "ready": true },
+          { "card": "Grizzly Bears", "label": "bear", "ready": true },
+          { "card": "Alaborn Grenadier", "label": "vigilant", "ready": true }
+        ],
+        "hand": [{ "card": "Mountain", "label": "land" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$bear", "power": 2, "toughness": 2 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$bear", "$vigilant"] } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$bear", "power": 3, "toughness": 2 } } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$vigilant", "power": 3, "toughness": 2 } } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$moraug", "power": 6, "toughness": 6 } } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "check": { "Tapped": { "object": "$bear", "tapped": true } } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 14 } } },
+    { "turn": 1, "step": "PostcombatMain", "player": "alice", "do": { "PlayLand": "$land" } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$bear"] } },
+    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "PowerToughness": { "object": "$bear", "power": 4, "toughness": 2 } } },
+    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "Life": { "player": "bob", "life": 10 } } }
+  ]
+}

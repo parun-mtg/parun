@@ -69,6 +69,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -835,9 +836,6 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- every blocker leaves combat, and a snapshot taken as it dies has lost the
         -- blockers CR 400.7 already deleted along with it.
         Quantity.WasBlockedThisTurn -> fmap (\oid -> if Game.wasBlockedThisTurn gs oid then 1 else 0) mOid
-        -- CR 701.26a counted off the log, the arm above's look-back. Keyed by
-        -- id, so CR 400.7's new object starts again at 0.
-        Quantity.TimesTappedThisTurn -> fmap (Game.timesTappedThisTurn gs) mOid
         -- CR 702.51c off the cast's own record rather than over the board, so a
         -- convoker that has since left still counts (Knight-Errant of Eos). A
         -- permanent still entering is asked as the spell it is becoming (CR
@@ -1079,6 +1077,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.SpellsCast tally -> case yoursOf historyPlayersOf (SpellTally.player tally) of
           Just pids -> Just (toInteger (sum (fmap (\pid -> Map.findWithDefault 0 pid (Game.castsPerPlayer (Game.turnLog (SpellTally.turn tally) (Filter.perspective context) gs))) pids)))
           _ -> Nothing
+        -- CR 701.26a's taps and CR 508.1a's declarations counted off the log,
+        -- WasBlockedThisTurn's look-back. Keyed by id, so CR 400.7's new object
+        -- starts again at 0.
+        Quantity.TimesThisTurn Happening.BecameTapped -> fmap (Game.timesThisTurn gs Game.tappedOf) mOid
+        Quantity.TimesThisTurn Happening.Attacked -> fmap (Game.timesThisTurn gs Game.declaredAttackerOf) mOid
         -- CR 608.2n / 608.2i: how many times the ability this evaluation is aimed at
         -- has resolved this turn, activated or triggered, folded off the turn-scoped
         -- log.
@@ -1116,7 +1119,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- reads its original's, having the same source (CR 707.10b). A
         -- triggered ability reads 0. data/scenarios'
         -- dragon-whelp scenarios are what prove it.
-        Quantity.TimesThisTurn act -> do
+        Quantity.TimesThisTurn (Happening.ToAbility act) -> do
           oid <- mOid
           obj <- Game.lookupObject oid gs <|> Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))
           pure . toInteger $ case act of
@@ -1943,7 +1946,6 @@ talliesWhatHappened quantity = case quantity of
   Quantity.WasAttacking -> False
   Quantity.WasBlocking -> False
   Quantity.WasBlockedThisTurn -> False
-  Quantity.TimesTappedThisTurn -> False
   Quantity.Convokers -> False
   Quantity.ControlGained _ _ -> False
   Quantity.PlayedBy _ -> False

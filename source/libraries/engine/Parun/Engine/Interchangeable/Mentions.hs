@@ -126,6 +126,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
+import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.HistoryRead as HistoryRead
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -1108,7 +1109,6 @@ quantityNames :: (Monoid r) => Asking r -> Quantity.Quantity -> r
 quantityNames asking x =
   let own = case x of
         Quantity.WasBlockedThisTurn -> history asking HistoryRead.Blocks
-        Quantity.TimesTappedThisTurn -> history asking HistoryRead.Taps
         Quantity.Convokers -> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves
         Quantity.AttackersDeclaredThisTurn _ -> history asking HistoryRead.Attacks
         Quantity.AttackersInTheirLastTurn _ -> history asking HistoryRead.Attacks
@@ -1130,9 +1130,11 @@ quantityNames asking x =
         Quantity.DamageDealtToPlayersThisTurn _ -> history asking HistoryRead.Damage
         Quantity.DamageDealtThisTurn _ -> history asking HistoryRead.Damage
         Quantity.SpellsCast tally -> turnHistory asking (SpellTally.turn tally) HistoryRead.Casts
-        Quantity.TimesThisTurn act -> history asking $ case act of
-          AbilityAct.Activated -> HistoryRead.Activations
-          AbilityAct.Resolved -> HistoryRead.Resolutions
+        Quantity.TimesThisTurn happening -> history asking $ case happening of
+          Happening.BecameTapped -> HistoryRead.Taps
+          Happening.Attacked -> HistoryRead.Attacks
+          Happening.ToAbility AbilityAct.Activated -> HistoryRead.Activations
+          Happening.ToAbility AbilityAct.Resolved -> HistoryRead.Resolutions
         Quantity.ActivationsThisTurn _ -> history asking HistoryRead.Activations
         -- TurnRegisters.rollsThisTurn, which Parun.Engine.Fragmented.digest
         -- compares, so no history.
