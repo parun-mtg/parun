@@ -2413,6 +2413,21 @@ drafnasRestorationSpec s registry = Spec.describe s "Drafna's Restoration" $ do
     Spec.assertBool s (S.castable S.alice pairId pair) "CR 601.2f bob and the two cards in his graveyard pay {3}{U} down to {U}"
     Spec.assertBool s (not (S.castable S.alice loneId lone)) "and with one card in each graveyard no player brings two"
 
+-- CR 601.2f: a cost sentence's condition reads CR 601.2c's targets only through
+-- a target slot. Lullmage's Domination's names its target, so the gate searches
+-- the aimings; Bite Down on Crime's names its optional-cost record, which no
+-- aiming changes, so the gate measures once.
+conditionReadsTargetSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+conditionReadsTargetSpec s registry =
+  Spec.describe s "Cost.readsTargets" . Spec.it s "CR 601.2f a condition reads the targets only through a target slot" $ do
+    domination <- S.printingOf s registry "Lullmage's Domination"
+    bite <- S.printingOf s registry "Bite Down on Crime"
+    let readsOf card =
+          let (held, gs) = inMainPhase (S.addHandCard card S.alice (Setup.emptyGame S.bothPlayers))
+           in Cost.readsTargets (Cost.asSpellProjected S.alice held gs) S.alice held gs
+    Spec.assertBool s (readsOf domination) "Lullmage's Domination's condition names its target slot"
+    Spec.assertBool s (not (readsOf bite)) "Bite Down on Crime's names its optional-cost record, no target slot"
+
 -- A (card in hand, board) pair in alice's precombat main phase, with priority.
 inMainPhase :: (ObjectId.ObjectId, GameState.GameState) -> (ObjectId.ObjectId, GameState.GameState)
 inMainPhase (heldId, gs) =
@@ -2885,6 +2900,7 @@ spec s registry = Spec.describe s "Parun.Engine.Cost" $ do
   forensicResearcherSpec s registry
   urgentNecropsySpec s registry
   cleverConcealmentSpec s registry
+  conditionReadsTargetSpec s registry
   drafnasRestorationSpec s registry
   shredMemorySpec s registry
   wideVerdictSpec s registry

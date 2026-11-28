@@ -1621,8 +1621,8 @@ asSpellProjected pid oid gs = Projection.project oid (Game.asSpell pid oid gs)
 
 -- Whether the spell's CR 601.2f adjustments read CR 601.2c's targets -- one of
 -- its own cost sentences, by a match (Bury in Books), a count naming a slot
--- (Fireball) or a condition naming one (Lullmage's Domination's "whose
--- controller has eight or more cards in their graveyard"), or another object's
+-- (Fireball) or a condition naming a target slot (Lullmage's Domination's
+-- "whose controller has eight or more cards in their graveyard"), or another object's
 -- per-target change
 -- (PlayerEffect.spellCostReadsTargets) -- so a gate measuring the cost before
 -- them has to search the aimings (Parun.Engine.Cast.payableCostAt).
@@ -1637,14 +1637,23 @@ readsTargets spell pid oid gs =
   let readsSlots sentence =
         Maybe.isJust (CostReduction.whichTargets sentence)
           || not (Set.null (QuantitySlot.slots (CostReduction.perEach sentence)))
-          || conditionReadsSlot sentence
+          || conditionReadsTarget oid gs sentence
    in any readsSlots (selfSentences spell pid oid gs)
         || PlayerEffect.spellCostReadsTargets pid oid gs
 
--- Whether a cost sentence's CR 601.2f condition names a slot: Lullmage's
--- Domination's count of the players who control its target.
-conditionReadsSlot :: CostReduction.CostReduction -> Bool
-conditionReadsSlot = not . all (Map.null . Slots.conditionSlots) . CostReduction.condition
+-- Whether a cost sentence's CR 601.2f condition names one of the spell's CR
+-- 601.2c target slots: Lullmage's Domination's count of the players who control
+-- its target. Another slot, Bite Down on Crime's optional-cost record, cannot
+-- vary by aiming.
+conditionReadsTarget :: ObjectId -> GameState -> CostReduction.CostReduction -> Bool
+conditionReadsTarget oid gs =
+  let targets = foldMap (Map.keysSet . Card.allTargetSlots) (faceCast oid gs)
+   in not . all (Map.null . (`Map.restrictKeys` targets) . Slots.conditionSlots) . CostReduction.condition
+
+-- The spell's own CR 601.2f cost sentences (selfSentences), as aimingSignature
+-- takes them on the cast road.
+spellSentences :: PlayerId -> ObjectId -> GameState -> [CostReduction.CostReduction]
+spellSentences pid oid gs = selfSentences (asSpellProjected pid oid gs) pid oid gs
 
 -- CR 601.2f's adjustments for an ACTIVATION cost, which CR 602.2b routes
 -- through rule 601.2b-i like a spell's. No commander tax: CR 903.8 taxes
@@ -5412,7 +5421,7 @@ readsBoundSlot = any (\component -> targetComputed component || not (Set.null (S
 --
 -- The readers, each answered here: a cost change's per-target questions
 -- (PlayerEffect.targetQuestions), the spell's own whichTargets sentences
--- (selfReductions; no signature beside a condition naming a slot), every claim
+-- (selfReductions; no signature beside a condition naming a target slot), every claim
 -- the cost's components make with nothing bound -- membership, and what the
 -- object adds towards a threshold; no signature beside a claim reading values
 -- (Claim.readsValues) -- and, beside a
@@ -5434,19 +5443,23 @@ readsBoundSlot = any (\component -> targetComputed component || not (Set.null (S
 -- interchangeable-looking targets apart, so the answer is Nothing and the caller
 -- falls back to every subset. No cost in data/cards/ reads a slot otherwise
 -- (grep of IsBound under additional and activation costs, 2026-10-08).
-aimingSignature :: PlayerId -> ObjectId -> GameState -> Cost Keyword.Type.Keyword -> Maybe (Recipient.Recipient -> ([Integer], [(Activations.Activations, [(Bool, Maybe (Maybe Integer), Claim)], Mana.Yield, ManaCost.ManaCost)]))
-aimingSignature pid oid gs cost
+--
+-- `sentences` are the spell's own (spellSentences) on the cast road and none on
+-- the activation road, where `oid` is the source and its spell's sentences
+-- never apply.
+aimingSignature :: [CostReduction.CostReduction] -> PlayerId -> ObjectId -> GameState -> Cost Keyword.Type.Keyword -> Maybe (Recipient.Recipient -> ([Integer], [(Activations.Activations, [(Bool, Maybe (Maybe Integer), Claim)], Mana.Yield, ManaCost.ManaCost)]))
+aimingSignature sentences pid oid gs cost
   | not (all onlyExcludesTargets criteria) = Nothing
-  -- A condition reading a slot may ask anything of a target (Lullmage's
+  -- A condition reading a target may ask anything of it (Lullmage's
   -- Domination asks its controller's graveyard), so no signature covers it.
-  | any conditionReadsSlot (selfSentences (asSpellProjected pid oid gs) pid oid gs) = Nothing
+  | any (conditionReadsTarget oid gs) sentences = Nothing
   -- One excluded slot across the whole cost: aimingsBy fixes each class's
   -- union over the slots and each slot's draw, which settles how many targets
   -- one slot excludes, but not the overlap of two excluded slots beside a third.
   | Set.size (Set.fromList (concatMap excludedSlots criteria)) > 1 || any ((> 1) . length . excludedSlots) criteria = Nothing
   | otherwise =
       let context = Projection.sourceContext gs (Just pid) oid
-          wanted = Maybe.mapMaybe CostReduction.whichTargets (selfSentences (asSpellProjected pid oid gs) pid oid gs)
+          wanted = Maybe.mapMaybe CostReduction.whichTargets sentences
           claims = claimsOf Map.empty pid oid (Cost.components cost) gs
           computed = any targetComputed (Cost.components cost)
           ofObject r f = maybe 0 f (Recipient.objectOf r)
@@ -5493,8 +5506,8 @@ aimingSignature pid oid gs cost
 -- aimingSignature as the key Parun.Engine.Target.aimingsBy classes targets by:
 -- the target itself where no signature can be given, so the search falls back
 -- to every subset.
-aimingKey :: PlayerId -> ObjectId -> GameState -> Cost Keyword.Type.Keyword -> Recipient.Recipient -> Either Recipient.Recipient ([Integer], [(Activations.Activations, [(Bool, Maybe (Maybe Integer), Claim)], Mana.Yield, ManaCost.ManaCost)])
-aimingKey pid oid gs cost = maybe Left (Right .) (aimingSignature pid oid gs cost)
+aimingKey :: [CostReduction.CostReduction] -> PlayerId -> ObjectId -> GameState -> Cost Keyword.Type.Keyword -> Recipient.Recipient -> Either Recipient.Recipient ([Integer], [(Activations.Activations, [(Bool, Maybe (Maybe Integer), Claim)], Mana.Yield, ManaCost.ManaCost)])
+aimingKey sentences pid oid gs cost = maybe Left (Right .) (aimingSignature sentences pid oid gs cost)
 
 -- What a recipient IS, for aimingsBy: a creature, a planeswalker and a permanent
 -- named generically are one object, so one object answering two slots under two

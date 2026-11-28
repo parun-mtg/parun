@@ -202,7 +202,7 @@
     "step": "PrecombatMain"
   },
   "description": "Lullmage's Domination: costs {3} less to cast if it targets a creature whose controller has eight or more cards in their graveyard; gain control of target creature with mana value X",
-  "note": "Three Islands cast X=3 at bob's Gray Ogre, bob holding eight graveyard cards and alice six ({3}{U}{U}{U} less {3}). On alice's next turn the same three cannot cast it at all: carol's Centaur Courser's controller holds seven, and the Ogre's holds seven (alice, the spell having joined her six), though its owner bob and the opponent bob still hold eight.",
+  "note": "Three Islands cast X=3 at bob's Gray Ogre, bob holding eight graveyard cards and alice six ({3}{U}{U}{U} less {3}). On alice's next turn the same three cannot cast it at all: the Ogre's controller holds seven (alice, the spell having joined her six) though its owner bob holds eight (CR 110.2), and carol's Centaur Courser's controller holds seven.",
   "timeline": [
     {
       "do": {
@@ -248,6 +248,25 @@
       "player": "carol",
       "step": "DeclareAttackers",
       "turn": 3
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$i1",
+            "$i2",
+            "$i3"
+          ],
+          "object": "$second",
+          "targets": [
+            "$ogre"
+          ],
+          "x": 3
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 4
     },
     {
       "player": "alice",
