@@ -1,19 +1,36 @@
-# The label routine
+# The label routines
 
-The prompt of the claude.ai routine "Parun label"
-(`trig_013io5KgRBG8BH5o7CeWWB7g`), which starts a cloud session whenever the
-`claude` label is added to an issue. The routine is the source of truth and
-this file its history: change both in the same PR, the routine through the
-`RemoteTrigger` tool's `update` (or the claude.ai page), and the text below
-verbatim.
+Two claude.ai routines each start a cloud session when their label is added to
+an issue; the label picks the model.
+
+| Label | Routine | Model |
+| --- | --- | --- |
+| `claude` | "Parun label" (`trig_013io5KgRBG8BH5o7CeWWB7g`) | Opus |
+| `claude-sonnet` | "Parun label (Sonnet)" (`trig_01ACgAj9AzaRu8UxypcQ9Vyk`) | Sonnet |
+
+Each routine's prompt is the bootstrap below, naming its own label. Everything
+after the bootstrap lives in this file, which the session reads from its
+checkout of `main`: change it by PR alone. A change to the bootstrap changes
+both routines, through the `RemoteTrigger` tool's `update` (or the claude.ai
+page), and the text below verbatim, in the same PR.
+
+## The bootstrap
 
 ```text
-A GitHub event says the "claude" label was added to an issue in
-parun-mtg/parun. Work that one issue, autonomously, to a merged PR. Never ask a
-question: nobody is watching this session.
+A GitHub event says the "LABEL" label was added to an issue in
+parun-mtg/parun. Never ask a question: nobody is watching this session. Run
+date -u +%s first and keep the result, then read
+docs/agents/label-routine.md in your checkout of the repository and follow
+its "Instructions" section for that issue, "the label" there meaning "LABEL".
+```
+
+## Instructions
+
+Work that one issue, autonomously, to a merged PR.
 
 Start:
-- Note the time (date -u +%s) before anything else; the Cost line needs it.
+
+- The time you noted is your start; the Cost line needs it.
 - Follow CLAUDE.md and CONTRIBUTING.md as written. The local-machine steps
   don't apply here: no primary checkout and no warm build.
 - If the issue names a set tracker or tells you to follow
@@ -23,11 +40,16 @@ Start:
   and missing _scratch prior art is a skipped step.
 - If an open PR already addresses this issue, or it is closed, comment saying
   so and stop.
-- Assign the issue to tfausak.
-- Branch off a fresh origin/main, naming the branch claude/<issue-number>-<slug>.
-- A slow cold build is expected. Never stop for build time; build, and if you're blocked, say what failed.
+- Assign the issue to tfausak. Sometimes the event fires more than once, so
+  if the issue is already assigned, another session is probably already
+  working on it.
+- Branch off a fresh origin/main, naming the branch
+  claude/<issue-number>-<slug>.
+- A slow cold build is expected. Never stop for build time; build, and if
+  you're blocked, say what failed.
 
 Finish:
+
 - Do the self-review and run the tests your change can reach, not the whole
   suite: CI runs that. Read the result before doing anything else; never
   chain a test run with marking ready or enabling auto-merge.
@@ -41,6 +63,7 @@ Finish:
   it names.
 
 Wait:
+
 - Wait with script/wait-pr.sh <PR>, run in the foreground with a timeout
   longer than its three hours or in the background; it exits naming why the
   PR needs you (merged, closed, a merge conflict, failing checks, dropped
@@ -50,14 +73,14 @@ Wait:
   only to resolve a real conflict, then re-run the tests your change can
   reach and read the result.
 - Fix failing checks. For a review comment, verify the claim against the code
-  and data/comprehensive-rules.txt, then fix it or reply saying why not. After
-  a fix, re-arm auto-merge if it was disarmed, then wait again.
+  and data/comprehensive-rules.txt, then fix it or reply saying why not.
+  After a fix, re-arm auto-merge if it was disarmed, then wait again.
 - Stop when the PR has merged. Also stop when the script reports three hours
   of waiting, leaving a comment on the PR with its state.
 
 If blocked:
-- Comment on the issue with what you tried, what stopped you and what is needed,
-  and stop. Push any useful work as a draft PR first, its body carrying the
-  Cost line. Remove the "claude" label from the issue and add "needs-planning",
-  so its state is visible.
-```
+
+- Comment on the issue with what you tried, what stopped you and what is
+  needed, and stop. Push any useful work as a draft PR first, its body
+  carrying the Cost line. Remove the label from the issue and add
+  "needs-planning", so its state is visible.

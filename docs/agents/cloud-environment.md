@@ -2,7 +2,7 @@
 
 The setup script of the claude.ai cloud environment "parun"
 (`env_01NJhY7oBkWmf9enJzj655dH`), which every cloud session on this
-repository starts in, the label routine's (`docs/agents/label-routine.md`)
+repository starts in, both label routines' (`docs/agents/label-routine.md`)
 included. The environment is the source of truth and this file its history:
 change both in the same PR, the environment through the `update_environment`
 tool (or its settings page on claude.ai), and the text below verbatim.

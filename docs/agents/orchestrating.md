@@ -16,12 +16,13 @@ snapshot. No unit edits a file another unit of the set also edits for
 bookkeeping: the set's doc, `docs/sets/<set>.md`, is written once, by the
 finish unit.
 
-The orchestrator dispatches a unit by applying the `claude` label to its
-issue; the session that starts (its prompt is `docs/agents/label-routine.md`)
-opens the PR. The orchestrator owns the
-tracker, which only the census unit also writes (its snapshot), and the body
-of every unlabelled issue. A labelled issue's body belongs to its unit:
-nobody edits it after labelling.
+The orchestrator dispatches a unit by applying a label to its issue, `claude`
+for an Opus session or `claude-sonnet` for a Sonnet one; the session that
+starts (its instructions are `docs/agents/label-routine.md`) opens the PR.
+The owner picks the model per run and unit kind; absent a pick, `claude`.
+The orchestrator owns the tracker, which only the census unit also writes (its
+snapshot), and the body of every unlabelled issue. A labelled issue's body
+belongs to its unit: nobody edits it after labelling.
 
 The units, as sub-issues of the tracker:
 
@@ -183,7 +184,7 @@ summary, and its title carries no CR numbers.
   branch: the queue tests each PR against main. Read a failed job's log
   first: one that died in `Set up job` is not a real failure.
 - **Waiting** is one background `script/wait-issues.sh ISSUE...` over every
-  labelled issue in flight: it exits when one closes or loses the `claude`
+  labelled issue in flight: it exits when one closes or loses its `claude*`
   label, and costs no turns meanwhile. Restart it after each event and stop
   the one it replaces, since a stale waiter re-fires on an issue already
   handled. Never poll by hand or schedule check-ins.
