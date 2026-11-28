@@ -7,7 +7,7 @@ import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
-import qualified Parun.Types.AttackTense as AttackTense
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -123,13 +123,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
     Common.assertCodec
       s
       PlayerRef.codec
-      (PlayerRef.AttackedByBound AttackTense.Attacking (SlotName.MkSlotName (Text.pack "self")))
+      (PlayerRef.AttackedByBound Nothing (SlotName.MkSlotName (Text.pack "self")))
       " {\"type\":\"AttackedByBound\",\"value\":\"self\"} "
   Spec.it s "AttackedThisTurnByBound" $
     Common.assertCodec
       s
       PlayerRef.codec
-      (PlayerRef.AttackedByBound AttackTense.AttackedThisTurn (SlotName.MkSlotName (Text.pack "self")))
+      (PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) (SlotName.MkSlotName (Text.pack "self")))
       " {\"type\":\"AttackedThisTurnByBound\",\"value\":\"self\"} "
   Spec.it s "Together" $
     Common.assertCodec

@@ -1,7 +1,7 @@
 module Parun.Types.PlayerRef where
 
 import qualified Data.List.NonEmpty as NonEmpty
-import qualified Parun.Types.AttackTense as AttackTense
+import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Holder as Holder
@@ -167,10 +167,9 @@ data PlayerRef
   | -- | CR 303.4b / 303.4m: the player the object a slot names is attached
     -- to, Paradox Haze's "enchanted player".
     PlayerHostOfBound SlotName.SlotName
-  | -- | CR 508.1b: the players the creature a slot names is attacking, or attacked
-    -- this turn -- Capricopian's "the player this creature is attacking", Angel of
-    -- Destiny's "each player this creature attacked this turn".
-    AttackedByBound AttackTense.AttackTense SlotName.SlotName
+  | -- | CR 508.1b: the players the creature a slot names is attacking (Nothing,
+    -- Capricopian), or attacked in a window (Angel of Destiny's "this turn").
+    AttackedByBound (Maybe AttackedDuring.AttackedDuring) SlotName.SlotName
   | -- | HolderOfBound's BAKED half, and runtime-only: the controller or owner of
     -- one particular object, read at each check (CR 611.2b, 108.3, 108.4).
     -- Written by Parun.Engine.Quantity.bakePlayerRef; no card may write it.

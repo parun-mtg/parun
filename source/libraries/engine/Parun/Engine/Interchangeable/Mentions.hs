@@ -1070,7 +1070,7 @@ playerRefNames asking x = case x of
   PlayerRef.HoldersOfBound _holder _hop slotNames' -> foldMap (slotNames asking) slotNames'
   PlayerRef.OwnersOfExiledBy _exiledPile slotName -> slotNames asking slotName
   PlayerRef.PlayerHostOfBound slotName -> slotNames asking slotName
-  PlayerRef.AttackedByBound _attackTense slotName -> slotNames asking slotName
+  PlayerRef.AttackedByBound _during slotName -> slotNames asking slotName
   PlayerRef.HolderOfObject _holder objectId -> names asking (== objectId)
   PlayerRef.AtGrant inner -> playerRefNames asking inner
   PlayerRef.ChosenPlayerOfBound slotName choice -> slotNames asking slotName <> playerChoiceNames asking choice
