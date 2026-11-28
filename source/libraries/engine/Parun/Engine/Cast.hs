@@ -5216,7 +5216,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- this spell" quantities read, once the cast is
                               -- finished.
                               State.modify' (fileCastBoard sid)
-                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc castFrom (Object.castUsing =<< Game.lookupObject sid g) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before))) g)
+                              State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc castFrom (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before))) g)
                               -- CR 611.2a: the durations this cast ends (Soul
                               -- Sculptor's), off the spell as it became cast.
                               State.modify' (Expiry.sweep (Expiry.Cast oid sid))

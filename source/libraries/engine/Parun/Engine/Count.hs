@@ -932,7 +932,7 @@ snapshotView viewOf context gs shape event = case event of
   -- which it can -- CR 601.2i's trigger is checked while the spell is still
   -- there. The CHARACTERISTICS, that is: Game.ownerWithLastKnown reads the live object
   -- for the one field a snapshot cannot carry, wherever there still is one.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot from _ lapsed _) -> case shape of
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot from _ paid lapsed _) -> case shape of
     -- CR 601.2a: "that player becomes its controller", so the caster the event
     -- recorded IS the view's controller and Filter.HeldBy Holder.Controller You answers "a
     -- spell you've cast". The view is OF the stack object the cast made, so
@@ -969,7 +969,11 @@ snapshotView viewOf context gs shape event = case event of
       -- is, the snapshot recording no zone -- Spider-Man 2099's "cast a spell this
       -- turn from anywhere other than your hand"
       -- (data/scenarios/spider-man-2099-deals-damage-after-a-land-played-from-the-graveyard.json).
-      castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+      --
+      -- CR 601.2b: the costs announced for it are the event's too, so Vine
+      -- Gecko's "the first kicked spell" sees an earlier kicked cast
+      -- (data/scenarios/vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json).
+      castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
   GameEvent.BecameMonarch _ -> Nothing
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
@@ -2006,6 +2010,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- above, same sentence.
       Filter.unlockedHalves = Set.empty,
       Filter.lockedHalves = Set.empty,
+      -- CR 601.2b: a cost paid is no characteristic, so the snapshot records
+      -- none; the SpellCast arm supplies it off the event, as `castFrom`.
       Filter.paidCosts = Map.empty,
       -- CR 702.104b's record is a field of an OBJECT, which a
       -- ProjectedCharacteristics does not carry -- `designations` above, same
