@@ -1638,9 +1638,10 @@ leavesBattlefieldSpec s registry =
 representativeDeparted :: ObjectId.ObjectId
 representativeDeparted = ObjectId.MkObjectId 1
 
--- The one arrival the pin DOES stock, attached to `representativeHost`: only
--- A Self Enters' second row arrives as it, for CR 603.6a's host, which that arm
--- binds off the live board and so claims only sometimes.
+-- The one arrival the pin DOES stock, attached to `representativeHost`: a
+-- Self Enters' second row arrives as it, for CR 603.6a's host, which that arm
+-- binds off the live board and so claims only sometimes, and a Matching
+-- Enters' row, for its controller.
 representativeEntrant :: ObjectId.ObjectId
 representativeEntrant = ObjectId.MkObjectId 7
 
@@ -1690,12 +1691,13 @@ representativeEvents cond =
    in case cond of
         -- CR 603.6a: an entrant with no object on the pinning board, and one
         -- stocked there attached to a host, so the host is bound for some
-        -- entries only.
+        -- entries only. A Matching entrant is the stocked one, whose
+        -- controller is CR 603.2's "that player".
         TriggerCondition.Enters t -> case EntersTrigger.permanent t of
           ActingPermanent.Self ->
             noTable (moved Zone.Stack Zone.Battlefield)
               NonEmpty.:| [noTable (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))]
-          ActingPermanent.Matching _ -> one (moved Zone.Stack Zone.Battlefield)
+          ActingPermanent.Matching _ -> one (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))
         TriggerCondition.StepBegins (StepBegins.MkStepBegins phase _ _) -> one (GameEvent.StepBegan (StepBegan.MkStepBegan phase S.alice))
         -- CR 603.8: a state trigger matches a game STATE, so no log entry fires
         -- it at all (Event.matchesTrigger's StateIs arm answers False for every

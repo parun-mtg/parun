@@ -337,7 +337,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   (TriggerCondition.PutIntoZone t, GameEvent.CardArrived zc)
     | bindsArrival t -> arrivalBindings t (ZoneChange.object zc)
   -- CR 603.6a: entersSlots' slots, off the entry matched.
-  (TriggerCondition.Enters t, GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _)) -> entersBindings gs t zc
+  (TriggerCondition.Enters t, GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _)) -> entersBindings board gs t zc
   -- CR 708.7 through CR 603.2. A Matching subject binds Pine Walker's "that
   -- creature" (CR 603.2): the permanent that was turned face up, which it
   -- untaps. The bearer is a bystander here -- CR 113.7a's source slot names the
@@ -1311,10 +1311,18 @@ arrivalBindings t arrival = case PutIntoZoneTrigger.batching t of
 -- under Binding.attackingCreature, the slot a declared attacker's is, so CR
 -- 603.1b's "attacks or enters attacking" shares one "that creature" across
 -- both branches: data/cards/arni-metalbrow.json is the reader.
+--
+-- A single entrant's controller is CR 603.2's "that player", under
+-- Binding.triggerPlayer, off the sample the match read: Confounding Conundrum's
+-- "if that player had another land enter ... they return a land" is the
+-- reader. Guaranteed given a match, a permanent always having a controller (CR
+-- 108.4). A OneOrMore batch binds none: its entrants may have several.
 entersSlots :: EntersTrigger.EntersTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 entersSlots t = case EntersTrigger.permanent t of
   ActingPermanent.Self -> (Set.empty, Set.singleton Binding.attachedHost)
-  ActingPermanent.Matching f -> (Set.fromList (Binding.became : [Binding.attackingCreature | entersAttacking t f]), Set.empty)
+  ActingPermanent.Matching f -> case EntersTrigger.batching t of
+    Batching.EachOccurrence -> (Set.fromList (Binding.became : Binding.triggerPlayer : [Binding.attackingCreature | entersAttacking t f]), Set.empty)
+    Batching.OneOrMore -> (Set.singleton Binding.became, Set.empty)
 
 -- Does an Enters trigger name ONE entrant that its Filter requires to be
 -- attacking? Only a conjunct proves it: under Or or Not a match need not be
@@ -1328,11 +1336,14 @@ entersAttacking t f = EntersTrigger.batching t == Batching.EachOccurrence && req
       _ -> False
 
 -- CR 603.6a: entersSlots, stamped off the entry eventBindings was reached past.
-entersBindings :: GameState -> EntersTrigger.EntersTrigger -> ZoneChange.ZoneChange -> Map.Map SlotName.SlotName Binding
-entersBindings gs t zc = case EntersTrigger.permanent t of
+entersBindings :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> EntersTrigger.EntersTrigger -> ZoneChange.ZoneChange -> Map.Map SlotName.SlotName Binding
+entersBindings board gs t zc = case EntersTrigger.permanent t of
   ActingPermanent.Self -> maybe Map.empty (`Binding.setAttachedHost` Map.empty) (Game.hostWithLastKnown entrant gs)
   ActingPermanent.Matching f -> case EntersTrigger.batching t of
-    Batching.EachOccurrence -> (if entersAttacking t f then Binding.setAttackingCreature entrant else id) (Binding.setBecame entrant Map.empty)
+    Batching.EachOccurrence ->
+      maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board gs entrant)
+        . (if entersAttacking t f then Binding.setAttackingCreature entrant else id)
+        $ Binding.setBecame entrant Map.empty
     Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty
   where
     entrant = ZoneChange.object zc
