@@ -425,6 +425,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.PartySize {} -> False
   Quantity.Type.ObjectCounters {} -> False
   Quantity.Type.ObjectCountersOfAnyKind -> False
+  Quantity.Type.CountersMovedThisTurn {} -> False
   Quantity.Type.LettersOnNameStickers _ -> False
   Quantity.Type.NameStickers _ -> False
   Quantity.Type.PowerOfStickers -> False

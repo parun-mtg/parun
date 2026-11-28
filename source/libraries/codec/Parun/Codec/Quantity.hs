@@ -21,6 +21,7 @@ import qualified Parun.Codec.Devotion as Devotion
 import qualified Parun.Codec.DraftNoteTally as DraftNoteTally
 import qualified Parun.Codec.EventTeamTally as EventTeamTally
 import qualified Parun.Codec.Exponentiation as Exponentiation
+import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.InZone as InZone
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
@@ -144,6 +145,8 @@ codec =
       -- whichever one the quantity is evaluated against (Parun.Types.Quantity).
       Arm.payload "ObjectCounters" (CounterKind.codec Keyword.codec) Quantity.ObjectCounters (\x -> case x of Quantity.ObjectCounters y -> Just y; _ -> Nothing),
       Arm.nullary "ObjectCountersOfAnyKind" Quantity.ObjectCountersOfAnyKind,
+      -- CR 122.6: Filter.CountersMovedThisTurn's payload, the same wire spelling.
+      Arm.payload "CountersMovedThisTurn" (Filter.countersMovedThisTurn Keyword.codec) (uncurry Quantity.CountersMovedThisTurn) (\x -> case x of Quantity.CountersMovedThisTurn m k -> Just (m, k); _ -> Nothing),
       -- CR 702.112b's designation, read against the object the quantity is aimed
       -- at, so only the designation is on the wire.
       Arm.payload "HasDesignation" Designation.codec Quantity.HasDesignation (\x -> case x of Quantity.HasDesignation y -> Just y; _ -> Nothing),
@@ -374,6 +377,7 @@ tagOf x = case x of
   Quantity.PartySize {} -> "PartySize"
   Quantity.ObjectCounters {} -> "ObjectCounters"
   Quantity.ObjectCountersOfAnyKind {} -> "ObjectCountersOfAnyKind"
+  Quantity.CountersMovedThisTurn {} -> "CountersMovedThisTurn"
   Quantity.HasDesignation {} -> "HasDesignation"
   Quantity.DesignationValue {} -> "DesignationValue"
   Quantity.StoredResultsOfSameValue {} -> "StoredResultsOfSameValue"

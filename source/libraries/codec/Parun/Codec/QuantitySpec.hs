@@ -28,6 +28,7 @@ import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageTally as DamageTally
@@ -697,6 +698,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       Quantity.ObjectCountersOfAnyKind
       " {\"type\":\"ObjectCountersOfAnyKind\"} "
+  Spec.it s "CountersMovedThisTurn" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.CountersMovedThisTurn (CounterMotion.Put PlayerRelation.You) (Just CounterKind.PlusOnePlusOne))
+      " {\"type\":\"CountersMovedThisTurn\",\"value\":{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"motion\":{\"type\":\"Put\",\"value\":\"You\"}}} "
   -- CR 508.3b, the window as the tag and a PlayerRef alone on the wire, as
   -- ControlGained's is. Rule 702.121a's melee is this combat's Relative arm; the
   -- InSlot arm beside it is the one a recursive decoder could lose a payload

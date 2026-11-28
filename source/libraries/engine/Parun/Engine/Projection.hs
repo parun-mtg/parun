@@ -5523,6 +5523,7 @@ quantityReads q = case q of
   Quantity.Type.PartySize _ -> Set.fromList [Controller, Types, Subtypes]
   Quantity.Type.ObjectCounters _ -> Set.empty
   Quantity.Type.ObjectCountersOfAnyKind -> Set.empty
+  Quantity.Type.CountersMovedThisTurn {} -> Set.empty
   Quantity.Type.LettersOnNameStickers _ -> Set.empty
   Quantity.Type.NameStickers _ -> Set.empty
   Quantity.Type.PowerOfStickers -> Set.empty

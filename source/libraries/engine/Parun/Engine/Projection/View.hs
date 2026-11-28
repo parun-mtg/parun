@@ -252,7 +252,7 @@ viewOfCardLapsed lapsed face =
           -- CR 702.171c relates a creature to a Mount it saddled; the field
           -- above's reason.
           Filter.saddledThisTurn = Set.empty,
-          Filter.countersMovedThisTurn = Set.empty,
+          Filter.countersMovedThisTurn = Map.empty,
           -- CR 120.1: an OBJECT deals damage; the field above's reason.
           Filter.dealtDamageTo = Set.empty,
           Filter.dealtDamageEarlier = Set.empty,

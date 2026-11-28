@@ -34,6 +34,7 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -1076,7 +1077,9 @@ snapshotView viewOf context gs shape event = case event of
   -- snapshot, so a creature the counter killed still had one put on it (the
   -- scenario lasting-tarfire-counts-a-creature-its-counter-killed). The one
   -- placement this event is stands in for the object's whole turn of moves, so
-  -- Filter.CountersMovedThisTurn answers for this putter and this kind alone.
+  -- Filter.CountersMovedThisTurn answers for this putter and this kind alone,
+  -- and Quantity.CountersMovedThisTurn reads this placement's counters alone
+  -- (the scenario iridescent-hornbeetle-counts-each-counter-you-put-on-your-creatures).
   --
   -- CR 122.6: only a placement on the battlefield, an entering object's
   -- included, is "counters put on an object"; a suspended card's time counters
@@ -1088,7 +1091,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved
       | ObjectSnapshot.zone (CountersPlaced.snapshot placed) == Zone.Battlefield ->
           fmap
-            (\view -> (asSnapshotted gs (CountersPlaced.snapshot placed) view) {Filter.countersMovedThisTurn = Set.singleton (Just (CountersPlaced.putter placed), CountersPlaced.kind placed)})
+            (\view -> (asSnapshotted gs (CountersPlaced.snapshot placed) view) {Filter.countersMovedThisTurn = Map.singleton (Just (CountersPlaced.putter placed), CountersPlaced.kind placed) (Natural.Extra.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))})
             (orLastKnown viewOf gs (CountersPlaced.object placed))
       | otherwise -> Nothing
     EventShape.MovedBetween {} -> Nothing
@@ -1113,7 +1116,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.CountersMoved
       | ObjectSnapshot.zone (CounterChange.snapshot change) == Zone.Battlefield ->
           fmap
-            (\view -> (asSnapshotted gs (CounterChange.snapshot change) view) {Filter.countersMovedThisTurn = Set.singleton (Nothing, CounterChange.kind change)})
+            (\view -> (asSnapshotted gs (CounterChange.snapshot change) view) {Filter.countersMovedThisTurn = Map.singleton (Nothing, CounterChange.kind change) (Natural.Extra.minusSaturating (CounterChange.before change) (CounterChange.after change))})
             (orLastKnown viewOf gs (CounterChange.object change))
       | otherwise -> Nothing
     EventShape.MovedBetween {} -> Nothing
@@ -1614,20 +1617,20 @@ saddledThisTurn oid gs =
         _ -> Nothing
    in Set.fromList (Maybe.mapMaybe (saddledByIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- CR 122.6 / 122.6a: which kinds of counters moved on this object this turn,
--- a put beside its putter and a removal beside Nothing. Event.putCounters
--- records a placement that landed nothing as no event, so a counter a
--- replacement removed entirely was never put; Event.removeCounters likewise
--- records no removal of nothing.
-countersMovedThisTurn :: ObjectId -> GameState -> Set.Set (Maybe PlayerId, CounterKind.CounterKind Keyword.Type.Keyword)
+-- CR 122.6 / 122.6a: how many counters of each kind moved on this object
+-- this turn, a put beside its putter and a removal beside Nothing.
+-- Event.putCounters records a placement that landed nothing as no event, so a
+-- counter a replacement removed entirely was never put; Event.removeCounters
+-- likewise records no removal of nothing.
+countersMovedThisTurn :: ObjectId -> GameState -> Map.Map (Maybe PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural
 countersMovedThisTurn oid gs =
   let movedOnIt event = case event of
         GameEvent.CountersPut placed
-          | CountersPlaced.object placed == oid -> Just (Just (CountersPlaced.putter placed), CountersPlaced.kind placed)
+          | CountersPlaced.object placed == oid -> Just ((Just (CountersPlaced.putter placed), CountersPlaced.kind placed), Natural.Extra.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))
         GameEvent.CountersRemoved change
-          | CounterChange.object change == oid -> Just (Nothing, CounterChange.kind change)
+          | CounterChange.object change == oid -> Just ((Nothing, CounterChange.kind change), Natural.Extra.minusSaturating (CounterChange.before change) (CounterChange.after change))
         _ -> Nothing
-   in Set.fromList (Maybe.mapMaybe (movedOnIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+   in Map.fromListWith (+) (Maybe.mapMaybe (movedOnIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 120.1 / 608.2i: whom this object dealt damage to this turn -- every
 -- recipient of a damage event it was the source of, through
@@ -1905,7 +1908,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.crewedThisTurn = Set.empty,
       Filter.convokedThisTurn = Set.empty,
       Filter.saddledThisTurn = Set.empty,
-      Filter.countersMovedThisTurn = Set.empty,
+      Filter.countersMovedThisTurn = Map.empty,
       Filter.dealtDamageTo = Set.empty,
       Filter.dealtDamageEarlier = Set.empty,
       -- CR 302.6 asks about an OBJECT under a player's control; this view

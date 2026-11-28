@@ -479,13 +479,13 @@ data View = MkView
     -- `crewedThisTurn` above's shape and laziness, one keyword over, and a field
     -- of its own so a saddler never satisfies CrewedThisTurn.
     saddledThisTurn :: Set.Set ObjectId.ObjectId,
-    -- CR 122: which kinds of counters moved on this candidate earlier this
-    -- turn, each beside its putter (CR 122.6a) or Nothing for a removal, which
-    -- CR 122 gives no actor? Every GameEvent.CountersPut and
-    -- GameEvent.CountersRemoved naming it, LAZY for `crewedThisTurn`'s reason;
-    -- CountersMovedThisTurn relates the putter to the perspective, which the
+    -- CR 122: how many counters of each kind moved on this candidate earlier
+    -- this turn, each kind beside its putter (CR 122.6a) or Nothing for a
+    -- removal, which CR 122 gives no actor? Every GameEvent.CountersPut and
+    -- GameEvent.CountersRemoved naming it, summed, LAZY for `crewedThisTurn`'s
+    -- reason; countersMoved relates the putter to the perspective, which the
     -- builders that fill this field do not hold.
-    countersMovedThisTurn :: Set.Set (Maybe PlayerId.PlayerId, CounterKind.CounterKind Keyword.Type.Keyword),
+    countersMovedThisTurn :: Map.Map (Maybe PlayerId.PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural,
     -- CR 120.1 / 608.2i: whom did this candidate deal damage to earlier this
     -- turn? Every recipient of a GameEvent.DamageDealt it was the source of,
     -- each beside that event's CR 510 / 608 kind and the recipient's card types
@@ -1216,7 +1216,7 @@ nobodyView =
       crewedThisTurn = Set.empty,
       convokedThisTurn = Set.empty,
       saddledThisTurn = Set.empty,
-      countersMovedThisTurn = Set.empty,
+      countersMovedThisTurn = Map.empty,
       -- CR 120.2: any object can deal damage, but a player is not an object.
       dealtDamageTo = Set.empty,
       dealtDamageEarlier = Set.empty,
@@ -2152,6 +2152,22 @@ contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, sou
 -- filled from the state, the facts about the table a match may ask.
 contextIn :: GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
 contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = GameState.exiledBeforeGame gs, playerCounters = fmap Player.counters (GameState.players gs)}
+
+-- CR 122.6 / 122.6a: how many counters of this kind, or of any kind for
+-- Nothing, moved this way on the candidate earlier this turn, a put's putter
+-- answered against the perspective as IsAttackingPlayer's seat is. The field
+-- holds the candidate's own id's moves, so CR 400.7's new object starts with
+-- none. A put is vacuously 0 for a match no perspective frames; a removal
+-- names no player to frame. Filter.CountersMovedThisTurn asks whether it is
+-- positive, Quantity.CountersMovedThisTurn reads it.
+countersMoved :: Context -> CounterMotion.CounterMotion -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> View -> Natural.Natural
+countersMoved context motion kind view =
+  let moved admits = sum (Map.filterWithKey (\(mover, placed) _ -> all (== placed) kind && admits mover) (countersMovedThisTurn view))
+   in case motion of
+        CounterMotion.Put relation -> case perspective context of
+          Just you -> moved (maybe False (relationHolds context relation you))
+          Nothing -> 0
+        CounterMotion.Removed -> moved Maybe.isNothing
 
 -- | PlayerRelation.holds against the context's perspective, the relation as
 -- 'readRelation' reads it.
@@ -3164,18 +3180,9 @@ matches context view predicate = case predicate of
      in case arrival of
           Just moved -> MovedBetween.to moved == to && (Set.null from || Set.member (MovedBetween.from moved) from) && all enteredUnder under
           Nothing -> False
-  -- CR 122.6 / 122.6a: the same look-back over the counters moved, a put's
-  -- putter answered against the perspective as IsAttackingPlayer's seat is. The
-  -- field holds the candidate's own id's moves, so CR 400.7's new object
-  -- starts with none; a kind of Nothing admits any. A put is vacuously False
-  -- for a match no perspective frames; a removal names no player to frame.
-  Filter.CountersMovedThisTurn motion kind ->
-    let moved admits = any (\(mover, placed) -> all (== placed) kind && admits mover) (countersMovedThisTurn view)
-     in case motion of
-          CounterMotion.Put relation -> case perspective context of
-            Just you -> moved (maybe False (relationHolds context relation you))
-            Nothing -> False
-          CounterMotion.Removed -> moved Maybe.isNothing
+  -- CR 122.6 / 122.6a: the same look-back over the counters moved; see
+  -- countersMoved.
+  Filter.CountersMovedThisTurn motion kind -> countersMoved context motion kind view > 0
   -- CR 702.122c: the same look-back asked of a RELATION rather than of one
   -- subject. A Candidate crewer: the candidate's own field says which Vehicles
   -- it crewed, and the SOURCE on the context says which one the card's "it"

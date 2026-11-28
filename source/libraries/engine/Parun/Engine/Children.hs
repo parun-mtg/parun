@@ -879,6 +879,7 @@ quantityChildren children quantity = case quantity of
   Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally ref kind) -> fmap (\renamed -> Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally renamed kind)) (player children ref)
   Quantity.ObjectCounters kind -> fmap Quantity.ObjectCounters (counterKindChildren children kind)
   Quantity.ObjectCountersOfAnyKind -> pure quantity
+  Quantity.CountersMovedThisTurn motion kind -> fmap (Quantity.CountersMovedThisTurn motion) (traverse (counterKindChildren children) kind)
   Quantity.HasDesignation _ -> pure quantity
   Quantity.DesignationValue _ -> pure quantity
   Quantity.StoredResultsOfSameValue -> pure quantity

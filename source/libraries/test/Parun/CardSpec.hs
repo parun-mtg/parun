@@ -3922,6 +3922,7 @@ quantityKindFilters quantity = case quantity of
   -- The kind-agnostic reading of that same tally: no CounterKind beside it, so
   -- nothing to dig out.
   Quantity.Type.ObjectCountersOfAnyKind -> []
+  Quantity.Type.CountersMovedThisTurn _ kind -> foldMap counterKindFilters kind
   Quantity.Type.LettersOnNameStickers _ -> []
   Quantity.Type.NameStickers _ -> []
   Quantity.Type.PowerOfStickers -> []

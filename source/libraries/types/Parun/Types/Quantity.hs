@@ -16,6 +16,7 @@ import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -173,6 +174,10 @@ data Quantity
   | -- | CR 122.1: how many counters of every kind, summed, are on the object
     -- this quantity is evaluated against.
     ObjectCountersOfAnyKind
+  | -- | CR 122.6: how many counters of that kind, or of any kind for Nothing,
+    -- were moved this way on the object this quantity is evaluated against
+    -- this turn; Filter.CountersMovedThisTurn's amount (Iridescent Hornbeetle).
+    CountersMovedThisTurn CounterMotion.CounterMotion (Maybe (CounterKind.CounterKind Keyword.Keyword))
   | -- | 1 if the object this quantity is evaluated against has that
     -- designation, else 0 -- CR 702.112a's "if it isn't renowned".
     HasDesignation Designation.Designation
