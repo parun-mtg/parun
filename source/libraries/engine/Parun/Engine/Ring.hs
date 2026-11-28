@@ -469,6 +469,7 @@ theRingIsLegendary =
       -- command zone anyway.
       StaticAbility.lingers = Nothing,
       StaticAbility.name = Nothing,
+      StaticAbility.characteristicDefining = False,
       StaticAbility.modifications = NonEmpty.singleton (Modification.AddSupertype Supertype.Legendary)
     }
 

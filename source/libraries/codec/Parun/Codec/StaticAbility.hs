@@ -27,7 +27,8 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 --
 -- CR 113.6b's zone clause is optional and defaults to EMPTY, which is the
 -- ability stating no zone at all: every card written before the field existed
--- encodes byte-for-byte as it did. CR 613.1f's name is optional too.
+-- encodes byte-for-byte as it did. CR 613.1f's name is optional too, and so is
+-- CR 604.3a's characteristic-defining flag, absent meaning False.
 --
 -- The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
@@ -41,6 +42,7 @@ codec abilityCodec = Fields.object $ do
   functionsFrom <- Fields.defaulted "functionsFrom" Set.empty (Common.set Zone.codec) StaticAbility.functionsFrom
   lingers <- Fields.defaulted "lingers" Nothing (Common.maybe Duration.codec) StaticAbility.lingers
   name <- Fields.defaulted "name" Nothing (Common.maybe AbilityNameCodec.codec) StaticAbility.name
+  characteristicDefining <- Fields.defaulted "characteristicDefining" False Common.boolean StaticAbility.characteristicDefining
   modifications <- Fields.required "modifications" (Common.nonEmpty (Modification.codec abilityCodec)) StaticAbility.modifications
   pure
     StaticAbility.MkStaticAbility
@@ -49,5 +51,6 @@ codec abilityCodec = Fields.object $ do
         StaticAbility.functionsFrom = functionsFrom,
         StaticAbility.lingers = lingers,
         StaticAbility.name = name,
+        StaticAbility.characteristicDefining = characteristicDefining,
         StaticAbility.modifications = modifications
       }

@@ -2980,13 +2980,14 @@ triggeredAbilityChildren c (TriggeredAbility.MkTriggeredAbility condition modal 
 
 -- | A static ability's children.
 staticAbilityChildren :: (Applicative f) => AbilityChildren card ability effect f -> StaticAbility.StaticAbility ability -> f (StaticAbility.StaticAbility ability)
-staticAbilityChildren c (StaticAbility.MkStaticAbility affected condition functionsFrom lingers name modifications) =
+staticAbilityChildren c (StaticAbility.MkStaticAbility affected condition functionsFrom lingers name characteristicDefining modifications) =
   StaticAbility.MkStaticAbility
     <$> abilityAffected c affected
     <*> traverse (abilityCondition c) condition
     <*> pure functionsFrom
     <*> traverse (abilityDuration c) lingers
     <*> pure name
+    <*> pure characteristicDefining
     <*> traverse (abilityModification c) modifications
 
 -- | A player static ability's children.

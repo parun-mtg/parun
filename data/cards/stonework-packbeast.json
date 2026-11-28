@@ -53,6 +53,7 @@
               "type": "IsSource"
             }
           },
+          "characteristicDefining": true,
           "functionsFrom": [
             "Library",
             "Hand",

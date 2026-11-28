@@ -2236,7 +2236,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
       _ -> Spec.assertFailure s "Martyrdom grants one activated ability"
     let opponents = granted {ActivatedAbility.activator = Activator.Player (PlayerRef.Relative PlayerRelation.Opponent)}
         resolving = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility (GrantedAbility.Activated opponents)) (ObjectRef.EachMatching creatures) Nothing)))}
-        static = face {Face.staticAbilities = [StaticAbility.MkStaticAbility (Affected.Matching creatures) Nothing Set.empty Nothing Nothing (NonEmpty.singleton (Modification.GainAbility (GrantedAbility.Activated granted)))]}
+        static = face {Face.staticAbilities = [StaticAbility.MkStaticAbility (Affected.Matching creatures) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainAbility (GrantedAbility.Activated granted)))]}
     Spec.assertBool s (not (grantedActivatorOffends face)) "the real Martyrdom is accepted"
     Spec.assertBool s (grantedActivatorOffends resolving) "a resolving grant's activator naming opponents is rejected"
     Spec.assertBool s (grantedActivatorOffends static) "a static grant's activator naming you is rejected"
