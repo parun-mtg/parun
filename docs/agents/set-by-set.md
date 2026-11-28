@@ -6,10 +6,11 @@ otherwise. Rules only: the incidents behind them are in git history.
 
 Three roles. The **orchestrator** runs the set: it reads all of this file and
 `docs/agents/orchestrating.md`, writes the set's issues and dispatches each by
-labelling it `claude`. An **implementer** is the session that label starts:
-it works one issue, from the issue's body alone, and opens the PR closing it;
-it reads "What every unit repeats" and "Implementing a unit". An **auditor**
-is the orchestrator's read-only subagent; it reads "Auditing a unit".
+labelling it `claude` or `claude-sonnet`. An **implementer** is the session
+that label starts: it works one issue, from the issue's body alone, and opens
+the PR closing it; it reads "What every unit repeats" and "Implementing a
+unit". An **auditor** is the orchestrator's read-only subagent; it reads
+"Auditing a unit".
 
 ## What every unit repeats
 

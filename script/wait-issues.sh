@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Wait on issues dispatched with the `claude` label. Usage:
+# Wait on issues dispatched with a `claude` label (`claude` or
+# `claude-sonnet`, docs/agents/label-routine.md). Usage:
 #   script/wait-issues.sh ISSUE...
 # Polls every four minutes and exits 0 as soon as one issue closes ("CLOSED
-# N") or, still open, loses the `claude` label ("UNLABELLED N"): either way
+# N") or, still open, loses its `claude*` label ("UNLABELLED N"): either way
 # the orchestrator has something to read. A failed reading is skipped and
 # retried on the next round.
 set -euo pipefail
