@@ -2220,7 +2220,7 @@ costComponentChildren c component = case component of
   CostComponent.PutCountersOnThis counters -> CostComponent.PutCountersOnThis <$> countersOnThisChildren c counters
   CostComponent.PutCountersOnPayer _ -> pure component
   CostComponent.Blight amount -> CostComponent.Blight <$> costAmountChildren c amount
-  CostComponent.Forage -> pure component
+  CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
   CostComponent.FlipCoin -> pure component
   CostComponent.MoveThisFrom _ -> pure component
   CostComponent.ExileThis -> pure component

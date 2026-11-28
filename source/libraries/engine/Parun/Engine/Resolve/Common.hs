@@ -4014,7 +4014,7 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
   -- CR 701.61a: neither half of forage can be carried out by a player holding
   -- fewer than three cards in their graveyard who controls no Food, which is
   -- Parun.Engine.Forage.canForage. The executing arm reads the same two pools.
-  Effect.Forage -> not (Forage.canForage controller gs)
+  Effect.Forage -> not (Forage.canForage (const True) controller gs)
   -- CR 701.36b states the empty board's outcome outright -- "if you control no
   -- creature tokens when instructed to populate, you won't create a token" -- so
   -- populating is a legal no-op rather than something CR 608.2d refuses.

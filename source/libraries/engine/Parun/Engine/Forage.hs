@@ -69,8 +69,12 @@ foodCandidates pid gs =
 -- 701.61a states no gate of its own the way CR 701.59b does for collecting
 -- evidence; what refuses the offer is CR 608.2d's "the player can't choose an
 -- option that's illegal or impossible".
-canForage :: PlayerId -> GameState.GameState -> Bool
-canForage pid gs = length (exileCandidates pid gs) >= 3 || not (null (foodCandidates pid gs))
+--
+-- `admitted` says which Foods the sacrifice half may take: every one for an
+-- effect's forage, and for a cost's those CR 101.2 leaves sacrificeable
+-- (Parun.Engine.Cost.withoutForbiddenPayments' Yasharn, Implacable Earth).
+canForage :: (ObjectId -> Bool) -> PlayerId -> GameState.GameState -> Bool
+canForage admitted pid gs = length (exileCandidates pid gs) >= 3 || any admitted (foodCandidates pid gs)
 
 -- | CR 701.61a: exile three cards from this player's graveyard, or sacrifice a
 -- Food they control. Answers whether the forage happened -- False is the board
@@ -94,11 +98,14 @@ canForage pid gs = length (exileCandidates pid gs) >= 3 || not (null (foodCandid
 -- for the COST caller too, where the alternative would be Parun.Engine.Cost's
 -- reject-not-repair: rule 701.61a states no way to fail once canForage holds, so
 -- a payment lost to a bad answer would be a refusal the rules do not offer.
-forage :: Settle.Settle -> PlayerId -> ObjectId -> Game Bool
-forage settle pid resolving = do
+--
+-- `admitted` is canForage's: a Food it refuses is not a candidate, so a board
+-- whose only Foods it refuses offers the exile half alone.
+forage :: Settle.Settle -> (ObjectId -> Bool) -> PlayerId -> ObjectId -> Game Bool
+forage settle admitted pid resolving = do
   gs <- State.get
   let cards = exileCandidates pid gs
-      foods = foodCandidates pid gs
+      foods = filter admitted (foodCandidates pid gs)
       canExile = length cards >= 3
       decider = Decide.deciderFor pid gs
   mode <- case (canExile, foods) of

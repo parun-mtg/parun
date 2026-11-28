@@ -27,6 +27,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.Filter as Filter.Type
 
 -- | Tagged rather than bare-nullary from the start: this family grows
 -- payload-carrying constructors (PayLife, Sacrifice), so it is built from
@@ -74,7 +75,12 @@ codec keywordCodec =
       Arm.payload "PutCountersOnThis" (CountersOnThis.codec keywordCodec) CostComponent.PutCountersOnThis (\x -> case x of CostComponent.PutCountersOnThis y -> Just y; _ -> Nothing),
       Arm.payload "PutCountersOnPayer" CountersOnPayer.codec CostComponent.PutCountersOnPayer (\x -> case x of CostComponent.PutCountersOnPayer y -> Just y; _ -> Nothing),
       Arm.payload "Blight" CostAmount.codec CostComponent.Blight (\x -> case x of CostComponent.Blight y -> Just y; _ -> Nothing),
-      Arm.nullary "Forage" CostComponent.Forage,
+      -- Nullary on the wire, DiscardThis's posture: the Foods' Filter is the
+      -- engine's narrowing, which no card prints, so every Filter encodes as the
+      -- bare tag and the wire decodes to the unnarrowed one.
+      (Arm.nullary "Forage" (CostComponent.Forage (Filter.Type.And [])))
+        { Arm.projectValue = \x -> case x of CostComponent.Forage _ -> Just Nothing; _ -> Nothing
+        },
       Arm.nullary "FlipCoin" CostComponent.FlipCoin,
       Arm.payload "MoveThisFrom" MoveThisFrom.codec CostComponent.MoveThisFrom (\x -> case x of CostComponent.MoveThisFrom y -> Just y; _ -> Nothing),
       Arm.nullary "ExileThis" CostComponent.ExileThis,

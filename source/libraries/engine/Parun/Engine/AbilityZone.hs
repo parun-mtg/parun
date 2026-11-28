@@ -240,7 +240,7 @@ zoneOfComponent component = case component of
   -- moves THE OBJECT IT'S ON, and CR 701.61a moves OTHER cards -- the
   -- MoveCardsFromGraveyard arm above's answer, for its reason, and the Food half
   -- is Sacrifice's.
-  CostComponent.Forage -> Nothing
+  CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.ChooseSubtype _ -> Nothing
