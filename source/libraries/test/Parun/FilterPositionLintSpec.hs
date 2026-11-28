@@ -2658,7 +2658,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- trigger's slot counting your Shrines: Go-Shintai of Hidden Cruelty. At
     -- most, against the mana value, in an attack trigger's slot counting your
     -- modified creatures: Unforgiving One. At most, against the mana value, in
-    -- an enters trigger's slot counting your Vampires: Dominating Vampire.
+    -- an enters trigger's slot counting your Vampires: Dominating Vampire. At
+    -- most, against power, in an attack trigger's slot counting your
+    -- Warriors: Goma Fada Vanguard.
     --
     -- Less than, against a count of +1/+1 counters (Filter.HasCounters), on an
     -- ACTIVATED ability whose X CR 602.2b announces: Figure of Destiny Avatar.
@@ -2685,6 +2687,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Squirming Emergence", 1),
         ("Lay Down Arms", 1),
         ("Dominating Vampire", 1),
+        ("Goma Fada Vanguard", 1),
         ("Tameshi, Reality Architect", 1),
         ("Figure of Destiny Avatar", 1),
         ("Chthonian Nightmare", 1),
