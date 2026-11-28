@@ -26,9 +26,12 @@ unit". An **auditor** is the orchestrator's read-only subagent; it reads
 ## Implementing a unit
 
 You hold a build; the issue carries only what is specific to your unit.
-Finish in about 150 turns: nearing that with work left, land what is done,
-file the rest as a new sub-issue of the set's tracker carrying what you
-learned, and say so in the PR.
+Finish in about 150 turns. That is a ceiling, not a plan: count turns with
+`script/session-tokens.sh` over your own transcript (found as for the
+`Cost:` line), never by estimate or by projecting the rest from your pace.
+Only once that count nears 150 with work left, land what is done, file the
+rest as a new sub-issue of the set's tracker carrying what you learned, and
+say so in the PR, giving the count.
 
 ### Distrust the issue
 
