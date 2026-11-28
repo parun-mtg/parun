@@ -2502,10 +2502,13 @@ setLandSubtypeEffectsGiven functioning gs =
 -- Answered per ABILITY, by the index permanentParts gives it. CR 613.6 spares
 -- only an ability that had started applying by the time a strip landed: the
 -- permanent's own setter, the strip itself included, so a land inside its own
--- setter's set keeps that one setter and loses the rest; and its own layer-4
--- ability the setter depends on, Ashaya's. Parun.ProjectionSpec's "CR
--- 305.7/613.6 a land inside its own Mountain set" cases prove the first, and
--- Ashaya's Blood Moon cases the second.
+-- setter's set keeps that one setter and loses the rest; its own layer-4
+-- ability the setter depends on, Ashaya's; and its own characteristic-defining
+-- one, applied first in layer 4 (CR 613.3). Parun.ProjectionSpec's "CR
+-- 305.7/613.6 a land inside its own Mountain set" cases prove the first,
+-- Ashaya's Blood Moon cases the second, and data/scenarios'
+-- blood-moon-leaves-an-ashaya-made-stonework-packbeast-its-party-types the
+-- third.
 liveGiven :: (ObjectId -> Layer -> Condition.Type.Condition -> Bool) -> [SetEffect] -> ObjectId -> GameState -> Natural -> Bool
 liveGiven functioning setEffs oid gs = \n -> not (any (notElem (oid, Just n)) strippers)
   where
@@ -2524,11 +2527,13 @@ liveGiven functioning setEffs oid gs = \n -> not (any (notElem (oid, Just n)) st
     -- CR 613.8a/613.8b: the other layer-4 effects that apply before this setter.
     -- One the setter would strip (a rules-text ability of a land it reaches)
     -- depends on it too, and that loop falls back to timestamps; any other the
-    -- setter merely waits for.
+    -- setter merely waits for. A characteristic-defining one applies first
+    -- whatever its timestamp (CR 613.3), CR 613.8a(c) joining it to no setter:
+    -- a fence, since no printed CDA sits on a land at layer 1.
     firstOf src aff =
       let stamp = fmap Object.timestamp (Game.lookupObject src gs)
           strippedBy c = affectsBase src (gSource c) aff gs && hasLandType (copiableCharacteristics (gSource c) gs)
-          before (c, printed) = not (Maybe.isJust printed && strippedBy c) || maybe True (gTimestamp c <) stamp
+          before (c, printed) = gDefining c || not (Maybe.isJust printed && strippedBy c) || maybe True (gTimestamp c <) stamp
        in filter before changers
     -- Does the setter reach `oid`, a land, once those effects have applied? They
     -- can move it out of reach (Rootpath Purifier) or into it (Ashaya making a
@@ -2541,27 +2546,31 @@ liveGiven functioning setEffs oid gs = \n -> not (any (notElem (oid, Just n)) st
        in if null parts
             then affectsBase src oid aff gs && landWith (setterPartsOf statics src aff gs)
             else affectsGiven (baseView gs) src oid aff (projectWith (<= Layer.Type) parts oid gs) gs && landWith (parts <> setterPartsOf statics src aff gs)
-    -- CR 613.6: an ability of `oid`'s own that applied first because the setter
-    -- depends on it for what it applies to (CR 613.8a) had started applying, so
-    -- the strip does not stop it. Ashaya's own ability is the one, which is what
-    -- keeps her animation standing under Blood Moon.
+    -- CR 613.6: an ability of `oid`'s own that applied first had started
+    -- applying, so the strip does not stop it: one the setter depends on for
+    -- what it applies to (CR 613.8a), Ashaya's, which keeps her animation
+    -- standing under Blood Moon; and a characteristic-defining one (CR 613.3,
+    -- docs/decisions.md's "Whether a land-subtype setter strips a
+    -- characteristic-defining ability that applied first"), Stonework
+    -- Packbeast's.
     spared first src aff =
       let own = Set.toList (Set.fromList [k | (c, Just k) <- first, gSource c == oid])
           partsOf k = [c | (c, Just k') <- first, gSource c == oid, k' == k]
-          dependedOn k = case partsOf k of
+          appliedFirst k = case partsOf k of
             [] -> False
-            ps@(c : _) -> movesSetBy ps (gSource c) (gAffected c) src aff gs
-       in [(oid, Just k) | k <- own, dependedOn k]
+            ps@(c : _) -> any gDefining ps || movesSetBy ps (gSource c) (gAffected c) src aff gs
+       in [(oid, Just k) | k <- own, appliedFirst k]
 
 -- Every layer-4 part of an effect that sets no land's subtype, for liveGiven's CR
 -- 613.8a question. Walked as setLandSubtypeEffectsGiven walks the setters: stored
 -- effects, then each permanent's printed and granted static abilities, under the
 -- same CR 611.3a and CR 612 reads. The index marks a PRINTED ability, the one
--- kind CR 305.7 can strip, numbered as permanentParts numbers it.
+-- kind CR 305.7 can strip, numbered as permanentParts numbers it; gDefining
+-- marks a printed characteristic-defining one, as gatherStatic does.
 typeChangersGiven :: (ObjectId -> Layer -> Condition.Type.Condition -> Bool) -> GameState -> [(Gathered, Maybe Natural)]
 typeChangersGiven functioning gs =
   let statics = textChangeStaticsGiven functioning gs
-      part src ts aff m =
+      part src ts aff defining m =
         MkGathered
           { gEffect = Nothing,
             gSource = src,
@@ -2569,14 +2578,14 @@ typeChangersGiven functioning gs =
             gLayer = Layer.Type,
             gLowest = Layer.Type,
             gTimestamp = ts,
-            gDefining = False,
+            gDefining = defining,
             gModification = m
           }
       typeParts = filter ((== Layer.Type) . layer) . NonEmpty.toList
       keeps sa = not (any setsLandSubtype (StaticAbility.modifications sa)) && functionsFromZone Zone.Battlefield sa
       fromStored eff =
         let m = ContinuousEffect.modification eff
-         in [(part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) m, Nothing) | layer m == Layer.Type, not (setsLandSubtype m)]
+         in [(part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) False m, Nothing) | layer m == Layer.Type, not (setsLandSubtype m)]
       fromPerm permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just obj ->
@@ -2585,12 +2594,12 @@ typeChangersGiven functioning gs =
               printedOf n sa =
                 let parts = staticParts changes sa
                  in if keeps sa && staticLives (functioning permId) changes (minimum (fmap layer parts)) sa
-                      then [(part permId ts (rewriteAffected changes (StaticAbility.affected sa)) m, Just n) | m <- typeParts parts]
+                      then [(part permId ts (rewriteAffected changes (StaticAbility.affected sa)) (StaticAbility.characteristicDefining sa) m, Just n) | m <- typeParts parts]
                       else []
               grantedOf (grantTs, sa) =
                 let parts = staticParts [] sa
                  in if keeps sa && staticLives (functioning permId) [] (minimum (fmap layer parts)) sa
-                      then [(part permId (max (Object.timestamp obj) grantTs) (StaticAbility.affected sa) m, Nothing) | m <- typeParts parts]
+                      then [(part permId (max (Object.timestamp obj) grantTs) (StaticAbility.affected sa) False m, Nothing) | m <- typeParts parts]
                       else []
            in concat (zipWith printedOf [0 ..] (staticAbilitiesOf permId gs)) <> concatMap grantedOf (grantedStaticAbilitiesOf permId gs)
    in concatMap fromStored (StoredEffects.continuousEffects (GameState.stored gs)) <> concatMap fromPerm (abilitySources gs)

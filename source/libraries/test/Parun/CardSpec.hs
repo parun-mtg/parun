@@ -6644,11 +6644,23 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- state-based action re-reads CR 702.5a against a permanent. Declaring the name
   -- in the granting mode would not rescue it, which is why this is a "reads
   -- nothing" claim rather than a fold into Resolve.slotsOf's ModifyTarget arm.
-  -- CR 604.3 / 604.3a: an ability flagged characteristic-defining, which the
-  -- projection applies first in its layer (CR 613.3), is one: it defines
-  -- only its own subtypes (criteria 1 and 3), unconditionally (criterion 5),
-  -- and functions in every zone (CR 604.3).
-  Spec.it s "CR 604.3a every characteristic-defining static ability has the rule's shape" $ do
+  Spec.it s "an enchant slot reads no slot, printed or granted" $ do
+    ps <- S.allPrintings s corpus
+    let reads_ face = Set.unions (fmap (Map.keysSet . Resolve.targetSlotSlots) (enchantSlots face))
+        offenders = filter (anyFace (not . Set.null . reads_) . Printing.card) ps
+        prints field = any (anyFace (not . null . field) . Printing.card) ps
+    -- One guard per road, because a pool with no enchant slot at all would pass
+    -- saying nothing -- and a pool that only PRINTS them would say nothing about
+    -- the granted half.
+    Spec.assertBool s (prints Face.enchant) "the pool prints an enchant slot"
+    Spec.assertBool s (prints grantedEnchantSlots) "the pool grants an enchant slot"
+    Spec.assertEqWith s "no enchant slot names a slot" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 604.3 / 604.3a: a static ability is flagged characteristic-defining,
+  -- which the projection applies first in its layer (CR 613.3), exactly when
+  -- it has the rule's shape: it defines only its own subtypes (criteria 1 and
+  -- 3), unconditionally (criterion 5), and functions in every zone (CR 604.3).
+  -- Both ways, so an unflagged "is also a ..." cannot fall back to timestamps.
+  Spec.it s "CR 604.3a a static ability is characteristic-defining exactly when it has the rule's shape" $ do
     ps <- S.allPrintings s corpus
     let flagged = filter StaticAbility.characteristicDefining . Face.staticAbilities
         definesSubtype m = case m of
@@ -6662,22 +6674,13 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
             && Maybe.isNothing (StaticAbility.condition sa)
             && StaticAbility.functionsFrom sa == Set.fromList [minBound .. maxBound]
             && all definesSubtype (StaticAbility.modifications sa)
-        offenders = filter (anyFace (not . all shaped . flagged) . Printing.card) ps
+        mismatched sa = StaticAbility.characteristicDefining sa /= shaped sa
+        offenders = filter (anyFace (any mismatched . Face.staticAbilities) . Printing.card) ps
         abilities = concatMap (overFaces flagged . Printing.card) ps
     Spec.assertBool s (not (null abilities)) "the pool prints a characteristic-defining static ability"
-    Spec.assertEqWith s "no flagged ability departs from the shape" (fmap (S.nameOf . Printing.card) offenders) []
-    Spec.assertBool s (not (any (\sa -> shaped sa {StaticAbility.functionsFrom = Set.empty}) abilities)) "and one functioning on the battlefield alone is caught"
-  Spec.it s "an enchant slot reads no slot, printed or granted" $ do
-    ps <- S.allPrintings s corpus
-    let reads_ face = Set.unions (fmap (Map.keysSet . Resolve.targetSlotSlots) (enchantSlots face))
-        offenders = filter (anyFace (not . Set.null . reads_) . Printing.card) ps
-        prints field = any (anyFace (not . null . field) . Printing.card) ps
-    -- One guard per road, because a pool with no enchant slot at all would pass
-    -- saying nothing -- and a pool that only PRINTS them would say nothing about
-    -- the granted half.
-    Spec.assertBool s (prints Face.enchant) "the pool prints an enchant slot"
-    Spec.assertBool s (prints grantedEnchantSlots) "the pool grants an enchant slot"
-    Spec.assertEqWith s "no enchant slot names a slot" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no static ability's flag departs from its shape" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertBool s (all (\sa -> mismatched sa {StaticAbility.functionsFrom = Set.empty}) abilities) "and a flagged one functioning on the battlefield alone is caught"
+    Spec.assertBool s (all (\sa -> mismatched sa {StaticAbility.characteristicDefining = False}) abilities) "and an unflagged one with the shape is caught"
   -- CR 118.8 / 601.2b: a choice with ONE option is a mandatory additional cost,
   -- which Face.additionalCosts carries unless it holds MANA -- Water Whip's
   -- waterbend {5}, a CostComponent list having no mana part. The empty choice is
