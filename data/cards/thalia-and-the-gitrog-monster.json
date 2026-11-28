@@ -44,7 +44,10 @@
             "type": "PlayAdditionalLands",
             "value": {
               "type": "Additional",
-              "value": 1
+              "value": {
+                "type": "Literal",
+                "value": 1
+              }
             }
           },
           "scope": {

@@ -1739,7 +1739,10 @@ effectObjectRefs effect =
         -- The scenario capricious-efreet-destroys-one-of-its-still-legal-targets-at-random
         -- reaches RandomAmong.
         Effect.Destroy (Destroy.MkDestroy ref _ _ _ _) -> [([RandomAmong], ref)]
-        Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref _ _ _) -> [(permanentQuestions, ref)]
+        -- The scenario
+        -- nahiris-lithoforming-sacrifices-x-lands-draws-and-plays-x-more-lands-tapped-this-turn
+        -- reaches SeveralPermanents.
+        Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref _ _ _) -> [(SeveralPermanents : permanentQuestions, ref)]
         -- Exhume, Elvish Piper, Commune with the Gods, Elkin Lair, Ghoulraiser,
         -- the Gates' seek, Glorious Protector and Hanweir Battlements ask here.
         Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _) -> [(movedQuestions, ref)]

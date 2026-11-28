@@ -3809,8 +3809,9 @@ defaultLandPlays = 1
 -- states no such rule -- so this is a tally and not a membership test, which is
 -- the opposite posture from protectedFromTargeting above.
 --
--- Saturating addition is not a concern here and the type says why: a Natural
--- cannot overflow, and every summand is one.
+-- Each grant's count is read against its source, maximumHandSize's posture; a
+-- stored row's was fixed as it began (overResolutionQuantities), so Nahiri's
+-- Lithoforming's X outlives its slot.
 --
 -- Nothing is the number raised without bound (Naya's "any number"), which
 -- absorbs every other grant.
@@ -3885,10 +3886,19 @@ landPlaysAllowed pid gs =
         PlayerEffect.RevealsDraw _ -> Nothing
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
-      add total allowance = case allowance of
-        LandAllowance.Additional extra -> fmap (+ extra) total
+      grantFrom (source, effect) = (,) source <$> grantOf effect
+      add total (source, allowance) = case allowance of
+        LandAllowance.Additional extra -> fmap (+ rowQuantity pid source extra gs) total
         LandAllowance.AnyNumber -> Nothing
-   in List.foldl' add (Just defaultLandPlays) (Maybe.mapMaybe (grantOf . snd) (applying pid gs))
+   in List.foldl' add (Just defaultLandPlays) (Maybe.mapMaybe grantFrom (applying pid gs))
+
+-- A row's Quantity read against its source object, from its controller's seat
+-- (or `pid`'s, targetPerspective's fallback); 0 without a source object.
+rowQuantity :: PlayerId -> RowSource -> Quantity.Type.Quantity -> GameState -> Natural
+rowQuantity pid source quantity gs =
+  let you = Maybe.fromMaybe (targetPerspective pid source gs) (RowSource.controller source)
+      valueAt oid = Quantity.evaluate (Projection.fullView gs) (contextFor (Just you) source gs) gs oid quantity
+   in maybe 0 Integer.toNaturalSaturating (RowSource.object source >>= valueAt)
 
 -- CR 701.38a: the one vote every seat casts, before rule 701.38d's extras.
 defaultVotes :: Natural
@@ -4332,10 +4342,7 @@ maximumHandSize :: PlayerId -> GameState -> Maybe Natural
 maximumHandSize pid gs =
   let apply current (source, effect) = case effect of
         PlayerEffect.NoMaximumHandSize -> Nothing
-        PlayerEffect.SetMaximumHandSize limit ->
-          let you = Maybe.fromMaybe (targetPerspective pid source gs) (RowSource.controller source)
-              valueAt oid = Quantity.evaluate (Projection.fullView gs) (contextFor (Just you) source gs) gs oid limit
-           in Just (maybe 0 Integer.toNaturalSaturating (RowSource.object source >>= valueAt))
+        PlayerEffect.SetMaximumHandSize limit -> Just (rowQuantity pid source limit gs)
         PlayerEffect.IncreaseMaximumHandSize extra -> fmap (extra +) current
         PlayerEffect.ReduceMaximumHandSize fewer -> fmap (\limit -> if fewer >= limit then 0 else limit - fewer) current
         PlayerEffect.IncreaseDevotion _ -> current
@@ -5943,6 +5950,7 @@ overResolutionQuantities :: (Applicative f) => (Quantity.Type.Quantity -> f Quan
 overResolutionQuantities f effect = case effect of
   PlayerEffect.ModifyCost modifier ->
     fmap (\each -> PlayerEffect.ModifyCost modifier {CostModifier.perEach = each}) (traverse f (CostModifier.perEach modifier))
+  PlayerEffect.PlayAdditionalLands (LandAllowance.Additional extra) -> PlayerEffect.PlayAdditionalLands . LandAllowance.Additional <$> f extra
   _ -> pure effect
 
 -- overResolutionQuantities read.

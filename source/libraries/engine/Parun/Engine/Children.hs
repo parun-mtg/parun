@@ -302,6 +302,7 @@ import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.KeywordTally as KeywordTally
+import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
@@ -2346,7 +2347,10 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.ModifyCost modifier -> PlayerEffect.ModifyCost <$> costModifierChildren c modifier
   PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost grantedBy onlyFirst cost) ->
     fmap PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost <$> playerDesignator c grantedBy <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> pure cost)
-  PlayerEffect.PlayAdditionalLands _ -> pure effect
+  PlayerEffect.PlayAdditionalLands allowance ->
+    PlayerEffect.PlayAdditionalLands <$> case allowance of
+      LandAllowance.Additional extra -> LandAllowance.Additional <$> playerQuantity c extra
+      LandAllowance.AnyNumber -> pure allowance
   PlayerEffect.NoMaximumHandSize -> pure effect
   PlayerEffect.SetMaximumHandSize limit -> PlayerEffect.SetMaximumHandSize <$> playerQuantity c limit
   PlayerEffect.IncreaseMaximumHandSize _ -> pure effect

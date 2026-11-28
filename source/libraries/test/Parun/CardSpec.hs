@@ -329,6 +329,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.KindStep as KindStep
+import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -4443,9 +4444,10 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.CantCastSpells -> []
   PlayerEffect.CantActivateAbilities f _ -> [f]
   PlayerEffect.CantCastMoreThan f _ -> [f]
-  -- CR 305.2 carries a bare count of extra land plays, not a Filter: it names
-  -- how many lands, never which spells.
-  PlayerEffect.PlayAdditionalLands _ -> []
+  -- CR 305.2's count of extra land plays is a Quantity, whose Filters take the
+  -- row's Context, SetMaximumHandSize's below; it never names which spells.
+  PlayerEffect.PlayAdditionalLands (LandAllowance.Additional extra) -> fmap snd (quantityFilters extra)
+  PlayerEffect.PlayAdditionalLands LandAllowance.AnyNumber -> []
   PlayerEffect.NoMaximumHandSize -> []
   -- CR 402.2's set reads a Quantity, whose Filters (Winter, Misanthropic
   -- Guide's cards in your graveyard) take the row's Context, as a `perEach`'s

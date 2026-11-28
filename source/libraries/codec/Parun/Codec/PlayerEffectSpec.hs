@@ -114,16 +114,16 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.PlayAdditionalLands (LandAllowance.Additional 1))
-      " {\"type\":\"PlayAdditionalLands\",\"value\":{\"type\":\"Additional\",\"value\":1}} "
+      (PlayerEffect.PlayAdditionalLands (LandAllowance.Additional (Quantity.Literal 1)))
+      " {\"type\":\"PlayAdditionalLands\",\"value\":{\"type\":\"Additional\",\"value\":{\"type\":\"Literal\",\"value\":1}}} "
   -- CR 305.2 / Azusa, Lost but Seeking: the OTHER amount, so a codec that
   -- dropped the payload would round-trip one of these and not both.
   Spec.it s "PlayAdditionalLands, Azusa's two" $
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.PlayAdditionalLands (LandAllowance.Additional 2))
-      " {\"type\":\"PlayAdditionalLands\",\"value\":{\"type\":\"Additional\",\"value\":2}} "
+      (PlayerEffect.PlayAdditionalLands (LandAllowance.Additional (Quantity.Literal 2)))
+      " {\"type\":\"PlayAdditionalLands\",\"value\":{\"type\":\"Additional\",\"value\":{\"type\":\"Literal\",\"value\":2}}} "
   -- CR 305.2 / Naya.
   Spec.it s "PlayAdditionalLands, Naya's any number" $
     Common.assertCodec
