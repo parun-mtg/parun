@@ -1658,7 +1658,7 @@ playerRefIsSlotless ref = case ref of
   -- The arm above's answer: the object is named by a slot.
   PlayerRef.PlayerHostOfBound _ -> False
   -- The arm above's answer: the attacker is named by a slot.
-  PlayerRef.AttackedByBound _ -> False
+  PlayerRef.AttackedByBound _ _ -> False
   -- Specific's answer: the baked half names its object outright.
   PlayerRef.HolderOfObject _ _ -> True
   -- The reference it wraps' answer, whose slots it reads as the grant applies.
@@ -1670,6 +1670,8 @@ playerRefIsSlotless ref = case ref of
   -- A fact about the board, Relative's answer: no slot is read.
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
+  -- Slotless when every part is.
+  PlayerRef.Together refs -> all playerRefIsSlotless refs
 
 -- CR 611.2b: replace every PlayerRef.InSlot this quantity names with the baked
 -- PlayerRef.Specific arm, off the players the resolution's bindings name, and
@@ -1741,13 +1743,14 @@ forCandidate pid =
         PlayerRef.HoldersOfBound {} -> ref
         PlayerRef.OwnersOfExiledBy _ _ -> ref
         PlayerRef.PlayerHostOfBound _ -> ref
-        PlayerRef.AttackedByBound _ -> ref
+        PlayerRef.AttackedByBound _ _ -> ref
         PlayerRef.HolderOfObject _ _ -> ref
         PlayerRef.AtGrant _ -> ref
         PlayerRef.ChosenPlayerOfBound _ _ -> ref
         PlayerRef.Attacking _ -> ref
         PlayerRef.Superlative _ -> ref
         PlayerRef.InRole _ -> ref
+        PlayerRef.Together refs -> PlayerRef.Together (fmap substitute refs)
       go =
         Identity.runIdentity
           . Children.quantityChildren
@@ -1803,7 +1806,7 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.PlayerHostOfBound _ -> ref
   -- LEFT STANDING, the arm above's posture: what an attacker attacks is a board
   -- read.
-  PlayerRef.AttackedByBound _ -> ref
+  PlayerRef.AttackedByBound _ _ -> ref
   PlayerRef.HolderOfObject _ _ -> ref
   -- LEFT STANDING: baked as its grant applies (Resolve.Common.bakeAtGrant).
   PlayerRef.AtGrant _ -> ref
@@ -1818,6 +1821,8 @@ bakePlayerRef players objects ref = case ref of
   -- Nothing to bake: the set is read off the live board, Relative's posture.
   PlayerRef.Superlative _ -> ref
   PlayerRef.InRole _ -> ref
+  -- Each part baked as it would be alone.
+  PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
 -- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX (#14

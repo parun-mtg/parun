@@ -2078,9 +2078,13 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
   gs <- State.get
   let viewOf = effectViewOf resolving source legal gs
       context = effectContext gs resolving controller source legal (slotBindings resolving gs)
-      gainers = playerRefPlayers legal resolving source controller gs ref
+      named = playerRefPlayers legal resolving source controller gs ref
+      -- A player PlayerRef.Together names twice gains twice as much as ONE
+      -- event (Angel of Destiny's ruling), not twice.
+      gainers = ListUtils.nubOrd named
+      times pid = toInteger (length (filter (== pid) named))
   Event.simultaneously . Monad.forM_ gainers $ \pid ->
-    case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
+    case fmap (* times pid) (Common.evaluateForRecipient viewOf context gs resolving source pid quantity) of
       Just n
         -- Through Event.resolveLifeGain, CR 614.1's funnel for the gain class,
         -- LoseLife's road above one direction over: a LifeGainR row resizes the

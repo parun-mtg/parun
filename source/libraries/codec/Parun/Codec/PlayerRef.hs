@@ -16,6 +16,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.AttackTense as AttackTense
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -64,7 +65,8 @@ codec =
       -- exiled card's owner".
       Arm.payload "OwnersOfExiledBy" ownersOfExiledBy (uncurry PlayerRef.OwnersOfExiledBy) (\x -> case x of PlayerRef.OwnersOfExiledBy y z -> Just (y, z); _ -> Nothing),
       Arm.payload "PlayerHostOfBound" SlotName.codec PlayerRef.PlayerHostOfBound (\x -> case x of PlayerRef.PlayerHostOfBound y -> Just y; _ -> Nothing),
-      Arm.payload "AttackedByBound" SlotName.codec PlayerRef.AttackedByBound (\x -> case x of PlayerRef.AttackedByBound y -> Just y; _ -> Nothing),
+      Arm.payload "AttackedByBound" SlotName.codec (PlayerRef.AttackedByBound AttackTense.Attacking) (\x -> case x of PlayerRef.AttackedByBound AttackTense.Attacking y -> Just y; _ -> Nothing),
+      Arm.payload "AttackedThisTurnByBound" SlotName.codec (PlayerRef.AttackedByBound AttackTense.AttackedThisTurn) (\x -> case x of PlayerRef.AttackedByBound AttackTense.AttackedThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "ChosenPlayerOfBound" (Common.tuple SlotName.codec PlayerChoice.codec) (uncurry PlayerRef.ChosenPlayerOfBound) (\x -> case x of PlayerRef.ChosenPlayerOfBound y z -> Just (y, z); _ -> Nothing),
       -- CR 508.6's set, which a card writes: Curse of Vitality names "each
       -- opponent attacking that player".
@@ -74,7 +76,10 @@ codec =
       Arm.payload "Superlative" Superlative.codec PlayerRef.Superlative (\x -> case x of PlayerRef.Superlative y -> Just y; _ -> Nothing),
       -- The turn's role holders, which a card writes: Stand or Fall's "for each
       -- defending player".
-      Arm.payload "InRole" TurnRole.codec PlayerRef.InRole (\x -> case x of PlayerRef.InRole y -> Just y; _ -> Nothing)
+      Arm.payload "InRole" TurnRole.codec PlayerRef.InRole (\x -> case x of PlayerRef.InRole y -> Just y; _ -> Nothing),
+      -- Several references together, which a card writes: Angel of Destiny's
+      -- "you and that player".
+      Arm.payload "Together" (Common.nonEmpty codec) PlayerRef.Together (\x -> case x of PlayerRef.Together y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: PlayerRef.PlayerRef -> String
@@ -90,13 +95,15 @@ tagOf x = case x of
   PlayerRef.HoldersOfBound {} -> "HoldersOfBound"
   PlayerRef.OwnersOfExiledBy {} -> "OwnersOfExiledBy"
   PlayerRef.PlayerHostOfBound {} -> "PlayerHostOfBound"
-  PlayerRef.AttackedByBound {} -> "AttackedByBound"
+  PlayerRef.AttackedByBound AttackTense.Attacking _ -> "AttackedByBound"
+  PlayerRef.AttackedByBound AttackTense.AttackedThisTurn _ -> "AttackedThisTurnByBound"
   PlayerRef.HolderOfObject {} -> "HolderOfObject"
   PlayerRef.AtGrant {} -> "AtGrant"
   PlayerRef.ChosenPlayerOfBound {} -> "ChosenPlayerOfBound"
   PlayerRef.Attacking {} -> "Attacking"
   PlayerRef.Superlative {} -> "Superlative"
   PlayerRef.InRole {} -> "InRole"
+  PlayerRef.Together {} -> "Together"
 
 -- | The object-player read keyed by name: which of its players, which object,
 -- and the slot naming the object it starts from.

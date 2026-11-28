@@ -1070,13 +1070,14 @@ playerRefNames asking x = case x of
   PlayerRef.HoldersOfBound _holder _hop slotNames' -> foldMap (slotNames asking) slotNames'
   PlayerRef.OwnersOfExiledBy _exiledPile slotName -> slotNames asking slotName
   PlayerRef.PlayerHostOfBound slotName -> slotNames asking slotName
-  PlayerRef.AttackedByBound slotName -> slotNames asking slotName
+  PlayerRef.AttackedByBound _attackTense slotName -> slotNames asking slotName
   PlayerRef.HolderOfObject _holder objectId -> names asking (== objectId)
   PlayerRef.AtGrant inner -> playerRefNames asking inner
   PlayerRef.ChosenPlayerOfBound slotName choice -> slotNames asking slotName <> playerChoiceNames asking choice
   PlayerRef.Attacking attackingPlayers -> attackingPlayersNames asking attackingPlayers
   PlayerRef.Superlative _ -> mempty
   PlayerRef.InRole _ -> mempty
+  PlayerRef.Together refs -> foldMap (playerRefNames asking) refs
 
 playerStaticAbilityNames :: (Monoid r) => Asking r -> PlayerStaticAbility.PlayerStaticAbility -> r
 playerStaticAbilityNames asking = Const.getConst . Children.playerStaticAbilityChildren (abilityVisitors asking (const mempty) (const mempty) (const mempty))

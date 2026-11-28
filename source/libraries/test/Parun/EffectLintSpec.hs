@@ -80,6 +80,7 @@ import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.AttachTarget as AttachTarget
 import qualified Parun.Types.AttachedToBound as AttachedToBound
+import qualified Parun.Types.AttackTense as AttackTense
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -4985,7 +4986,9 @@ namesOneSeat player = case player of
   -- One seat -- HolderOfBound's answer, the host itself a player.
   PlayerRef.PlayerHostOfBound _ -> True
   -- One seat -- the arm above's answer, the attacked player.
-  PlayerRef.AttackedByBound _ -> True
+  PlayerRef.AttackedByBound AttackTense.Attacking _ -> True
+  -- A SET -- one creature may attack several players over a turn's combats.
+  PlayerRef.AttackedByBound AttackTense.AttackedThisTurn _ -> False
   -- One seat -- the arm above's answer, baked; unreachable from card
   -- data, Specific's answer.
   PlayerRef.HolderOfObject _ _ -> True
@@ -5002,6 +5005,8 @@ namesOneSeat player = case player of
   -- A SET -- Relative Opponent's answer: CR 802.2 names every
   -- defending player.
   PlayerRef.InRole _ -> False
+  -- Several parts, so several seats.
+  PlayerRef.Together _ -> False
 
 -- WHICH opcodes bind a batch is this enumeration and not this paragraph
 -- -- readSingly's posture, in the plural-move lint's spec. An opcode belongs here when

@@ -1,6 +1,7 @@
 module Parun.Engine.Players where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -14,6 +15,8 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.AttackTense as AttackTense
+import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Combat as Combat
@@ -176,7 +179,7 @@ chooseOne chooser source promise =
           else Prompt.ChooseOpponent decider asked source promise offered
    in Game.chooseAmong question chooser
 
--- | The players a PlayerRef names, in PlayerId order, or Nothing where the
+-- | The players a PlayerRef names, in PlayerId order (Together's part by part), or Nothing where the
 -- position cannot answer it. THE one reading of every PlayerRef arm; a caller
 -- with an ordering rule imposes it, and a caller with no use for
 -- "unanswerable" reads Nothing as nobody.
@@ -280,11 +283,17 @@ namedUncut given gs ref =
         -- CR 508.1b / 508.7: the player the attacker a slot names is attacking,
         -- read live off Combat.attackers. Unanswered while it attacks a
         -- planeswalker or battle, or nothing (Capricopian's ruling).
-        PlayerRef.AttackedByBound slot ->
-          let attacked target = case target of
-                AttackTarget.OfPlayer pid -> Just pid
-                _ -> Nothing
-           in fmap pure (slotObject given slot >>= (`Map.lookup` Combat.attackers (TurnRegisters.combat (GameState.turn gs))) >>= attacked)
+        PlayerRef.AttackedByBound AttackTense.Attacking slot ->
+          fmap pure (slotObject given slot >>= (`Map.lookup` Combat.attackers (TurnRegisters.combat (GameState.turn gs))) >>= attackedPlayer)
+        -- CR 508.1a / 508.1b: every player the turn's declarations sent the
+        -- object at, in any combat phase (CR 500.8), deduplicated. Declarations
+        -- only, Game.attacked's footing: CR 508.4's creature put onto the
+        -- battlefield attacking never attacked. The id is the object's own, so
+        -- one that changed zones since (CR 400.7) attacked nobody. Angel of
+        -- Destiny's scenarios prove it.
+        PlayerRef.AttackedByBound AttackTense.AttackedThisTurn slot -> do
+          oid <- slotObject given slot
+          Just (Set.toList (Set.fromList [pid | row <- Foldable.toList (Game.attacksInLog (Turn.eventsThisTurn gs)), AttackerDeclared.attacker row == oid, Just pid <- [attackedPlayer (AttackerDeclared.target row)]]))
         -- CR 611.2b: the arm above, BAKED -- the object named outright, so a
         -- stored duration asks who controls or owns it NOW. Unanswered while the
         -- object is phased out, which CR 702.26b treats as not existing. Proved
@@ -323,6 +332,18 @@ namedUncut given gs ref =
         PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) compared gs leading) (related' (Superlative.among leading))
         -- CR 102.1 / 802.2: read off the turn, PlayerScope.InRole's answer.
         PlayerRef.InRole role -> Just (filter (`elem` Turn.roleHolders role gs) (roster given))
+        -- Every part's players in turn, a player two parts name named twice, so
+        -- Resolve.Arms.Zones.gainLife can sum the gains (Angel of Destiny's
+        -- ruling). Unanswered only where no part answers.
+        PlayerRef.Together refs -> case Maybe.mapMaybe (namedUncut given gs) (NonEmpty.toList refs) of
+          [] -> Nothing
+          found -> Just (concat found)
+
+-- CR 508.1b: the player an attack target is, if it is one.
+attackedPlayer :: AttackTarget.AttackTarget -> Maybe PlayerId
+attackedPlayer target = case target of
+  AttackTarget.OfPlayer pid -> Just pid
+  _ -> Nothing
 
 -- | The players among @roster@ whose measure stands in the superlative's
 -- comparison to every OTHER roster player's, the caller having cut @roster@ to
