@@ -1140,6 +1140,11 @@ placeBorne srcId pending = do
       remembered = Target.rememberedModes memoryKey modal srcId gs
       -- CR 612.1: a text change rewrites the ability, not which ability it is.
       memoryKey = StackedAbility.Triggered (Projection.printedTriggeredAbility srcId gs ability)
+      -- Unprinted: an enters trigger's target filter reading CR 107.3m's X
+      -- through Operand.AmountInSlot, which this gate, judging `bound` without
+      -- the inherited X, would refuse; Parun.CardSpec's "CR 107.3m no card
+      -- reads an enters trigger's X in its target filter" keeps it out of card
+      -- data.
       legal = Set.difference (Target.fillableModes StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Just controller) bound srcId Map.empty modal gs) remembered
       -- CR 603.3c: the instruction as the modes are announced, with its
       -- condition and its computed ceiling read then (Modal.settle). The ceiling

@@ -1806,6 +1806,21 @@ modalReadsAnnouncedX modal =
   selectionReadsX (Modal.selection modal)
     || any (\slot -> countReadsX (TargetSlot.count slot) || any (Set.member Binding.variableX . QuantitySlot.slots) (TargetSlot.amount slot) || any (Set.member Binding.variableX . QuantitySlot.slots) (TargetSlot.divided slot) || any (Set.member Binding.variableX . QuantitySlot.slots) (Resolve.totalCapQuantities (TargetSlot.total slot))) (Modal.allTargetSlots modal)
 
+-- CR 107.3m / 603.3d: does a "when this enters" trigger's target filter read X
+-- through Operand.AmountInSlot? Parun.Engine.Engine.placeBorne's CR 700.2b mode
+-- gate judges the trigger's own bindings, which lack the inherited X, so such a
+-- filter admits nothing there; the slot's `amount` with Operand.EnclosingAmount
+-- (Dune Drifter, Thieving Skydiver) is the spelling that reads it.
+entersTargetFilterReadsX :: Face.Face Card.Type.Card -> Bool
+entersTargetFilterReadsX face =
+  or
+    [ Set.member Binding.variableX (Filter.boundSlots f)
+    | ability <- Face.triggeredAbilities face,
+      TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) <- [TriggeredAbility.condition ability],
+      slot <- Map.elems (Modal.allTargetSlots (TriggeredAbility.modal ability)),
+      f <- Maybe.maybeToList (TargetSlot.filter slot)
+    ]
+
 -- CR 700.2: does this mode count read the announced X?
 selectionReadsX :: ModeSelection.ModeSelection -> Bool
 selectionReadsX selection = case selection of
@@ -7215,6 +7230,21 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (landCostsZero face {Face.manaCost = Just (ManaCost.MkManaCost [])}) "Forgotten Cave costing {0} is rejected"
   -- Unprinted: a life gain's doubler naming an entrant, which
   -- PlayerEffect.moveTriggerings never reads (CR 119.9): the corpus half.
+  -- Unprinted: an enters trigger's target filter reading CR 107.3m's X through
+  -- Operand.AmountInSlot (entersTargetFilterReadsX); Thieving Skydiver doctored
+  -- to that spelling proves the lint is not vacuous.
+  Spec.it s "CR 107.3m no card reads an enters trigger's X in its target filter" $ do
+    ps <- S.allPrintings s corpus
+    skydiver <- S.printingOf s registry "Thieving Skydiver"
+    let face = S.combinedFace skydiver
+        atMostX = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.AmountInSlot Binding.variableX))
+        respell slot = slot {TargetSlot.amount = Nothing, TargetSlot.filter = Just (Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, atMostX])}
+        respellMode mode = mode {Mode.targetSlots = fmap respell (Mode.targetSlots mode)}
+        respellAbility ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (TriggeredAbility.modal ability))}}
+        doctored = face {Face.triggeredAbilities = fmap respellAbility (Face.triggeredAbilities face)}
+    Spec.assertBool s (not (entersTargetFilterReadsX face)) "Thieving Skydiver's EnclosingAmount is accepted"
+    Spec.assertBool s (entersTargetFilterReadsX doctored) "its AmountInSlot X is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace entersTargetFilterReadsX . Printing.card) ps)) []
   Spec.it s "CR 119.9 no card names an entrant for a life gain" $ do
     ps <- S.allPrintings s corpus
     Spec.assertEqWith s "no entrant under GainingLife" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardGainingLifeNamesEntrant . Printing.card) ps)) []
