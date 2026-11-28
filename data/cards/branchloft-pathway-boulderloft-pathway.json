@@ -69,7 +69,7 @@
                             "type": "OfType",
                             "value": {
                               "type": "Colored",
-                              "value": "Red"
+                              "value": "White"
                             }
                           }
                         }
@@ -83,7 +83,7 @@
         }
       ],
       "name": "Boulderloft Pathway",
-      "oracleText": "{T}: Add {R}.",
+      "oracleText": "{T}: Add {W}.",
       "typeLine": {
         "types": [
           "Land"
