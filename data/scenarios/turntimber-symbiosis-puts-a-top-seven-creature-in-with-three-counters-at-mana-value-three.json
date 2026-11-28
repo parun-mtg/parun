@@ -379,7 +379,7 @@
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "object": "Hill Giant"
+          "object": "Hill Giant#2"
         }
       },
       "player": "alice",
@@ -389,7 +389,7 @@
     {
       "check": {
         "PowerToughness": {
-          "object": "Hill Giant",
+          "object": "Hill Giant#2",
           "power": 3,
           "toughness": 3
         }
