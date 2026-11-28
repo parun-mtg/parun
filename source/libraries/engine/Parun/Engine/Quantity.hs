@@ -720,6 +720,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- for a gone object too. An object with no counters at all sums to 0, which is the
         -- answer "it had no counters on it" wants rather than a Nothing.
         Quantity.ObjectCountersOfAnyKind -> fmap (toInteger . sum . Filter.counters) mView
+        -- CR 122.6: the amount Filter.CountersMovedThisTurn asks is positive, off the
+        -- same view, so an InHistory member reads its one placement (Iridescent
+        -- Hornbeetle's "for each +1/+1 counter you've put").
+        Quantity.CountersMovedThisTurn motion kind -> fmap (toInteger . Filter.countersMoved context motion kind) mView
         -- CR 123.6d off the view, ObjectCounters' posture.
         Quantity.LettersOnNameStickers letters -> fmap (\v -> toInteger (sum [NameWords.letterCount letters w | StickerContent.Name w <- Foldable.toList (Filter.stickers v)])) mView
         Quantity.NameStickers test -> fmap (\v -> toInteger (length [w | StickerContent.Name w <- Foldable.toList (Filter.stickers v), passesNameStickerTest (Filter.sourceChosenNumber context) test w])) mView
@@ -1928,6 +1932,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.PartySize _ -> False
   Quantity.ObjectCounters _ -> False
   Quantity.ObjectCountersOfAnyKind -> False
+  Quantity.CountersMovedThisTurn {} -> False
   Quantity.LettersOnNameStickers _ -> False
   Quantity.NameStickers _ -> False
   Quantity.PowerOfStickers -> False

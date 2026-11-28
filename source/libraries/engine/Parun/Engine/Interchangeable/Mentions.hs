@@ -1145,6 +1145,7 @@ quantityNames asking x =
         Quantity.SpellsCastUsingThisTurn _ -> history asking HistoryRead.Casts
         Quantity.PhasesBegunThisTurn _ -> history asking HistoryRead.StepBegins
         Quantity.EnteredThisTurn -> history asking HistoryRead.Entries
+        Quantity.CountersMovedThisTurn _ _ -> history asking HistoryRead.CounterMoves
         Quantity.PlaneswalkedTo _ -> history asking HistoryRead.Planeswalks
         Quantity.EnteredFrom _ -> history asking HistoryRead.Entries
         Quantity.WasCastFrom _ -> history asking HistoryRead.Entries <> history asking HistoryRead.Casts
