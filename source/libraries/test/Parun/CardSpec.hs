@@ -293,6 +293,8 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
+import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
@@ -4572,6 +4574,9 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.ModifyDieRoll modified -> foldMap costFilters (ModifiedRoll.cost modified)
   PlayerEffect.AdditionalVotes _ -> []
   PlayerEffect.AdditionalSurveilCards _ -> []
+  -- CR 701.21a's quality of a permanent no cast or activation may sacrifice
+  -- (Yasharn, Implacable Earth's "nonland permanents").
+  PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing criterion) _) -> [criterion]
   PlayerEffect.Cant _ -> []
   PlayerEffect.RevealsDraw _ -> []
   PlayerEffect.Precluded _ -> []

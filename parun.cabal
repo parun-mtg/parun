@@ -1025,6 +1025,8 @@ library codec
     Parun.Codec.ForbidBeingBlockedSpec
     Parun.Codec.ForbiddenAct
     Parun.Codec.ForbiddenActSpec
+    Parun.Codec.ForbiddenPayment
+    Parun.Codec.ForbiddenPaymentSpec
     Parun.Codec.ForEach
     Parun.Codec.ForEachNumber
     Parun.Codec.ForEachNumberSpec
@@ -3543,6 +3545,7 @@ library types
     Parun.Types.ForbidAttack
     Parun.Types.ForbidBeingBlocked
     Parun.Types.ForbiddenAct
+    Parun.Types.ForbiddenPayment
     Parun.Types.ForEach
     Parun.Types.ForEachNumber
     Parun.Types.ForetellCost

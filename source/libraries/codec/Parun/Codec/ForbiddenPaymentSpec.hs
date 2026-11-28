@@ -1,0 +1,17 @@
+module Parun.Codec.ForbiddenPaymentSpec where
+
+import qualified Parun.Codec.ForbiddenPayment as ForbiddenPayment
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
+
+spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.ForbiddenPayment" $ do
+  Spec.it s "PayingLife" $
+    Common.assertCodec s ForbiddenPayment.codec ForbiddenPayment.PayingLife " {\"type\":\"PayingLife\"} "
+  Spec.it s "Sacrificing" $
+    Common.assertCodec s ForbiddenPayment.codec (ForbiddenPayment.Sacrificing (Filter.Not (Filter.HasCardType CardType.Land))) " {\"type\":\"Sacrificing\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
+  Spec.it s "has a schema" $
+    Common.assertHasSchema s ForbiddenPayment.codec

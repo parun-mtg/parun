@@ -270,6 +270,8 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
+import qualified Parun.Types.ForbiddenAct as ForbiddenAct
+import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromAnywhere as FromAnywhere
@@ -2417,7 +2419,14 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.AdditionalVotes _ -> pure effect
   PlayerEffect.AdditionalSurveilCards _ -> pure effect
   PlayerEffect.PutTappedAsYouCascade filter_ -> PlayerEffect.PutTappedAsYouCascade <$> playerFilter c filter_
-  PlayerEffect.Cant _ -> pure effect
+  PlayerEffect.Cant forbidden -> case forbidden of
+    ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing criterion) which ->
+      (\f -> PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing f) which)) <$> playerFilter c criterion
+    ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife _ -> pure effect
+    ForbiddenAct.GainLife -> pure effect
+    ForbiddenAct.LoseLife -> pure effect
+    ForbiddenAct.MoreThanEachTurn {} -> pure effect
+    ForbiddenAct.BecomeMonarch -> pure effect
   PlayerEffect.Precluded _ -> pure effect
   PlayerEffect.Shows _ -> pure effect
   PlayerEffect.RevealsDraw _ -> pure effect

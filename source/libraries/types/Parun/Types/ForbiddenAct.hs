@@ -1,6 +1,8 @@
 module Parun.Types.ForbiddenAct where
 
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.LimitedAct as LimitedAct
 
 -- | What Parun.Types.PlayerEffect's Cant arm says a player can't do (CR 101.2):
@@ -31,11 +33,13 @@ data ForbiddenAct
     -- replaced one, an offered one and the limit's; data\/scenarios\/dungeon's
     -- Keen-Eared Sentry scenarios prove Venture's.
     MoreThanEachTurn LimitedAct.LimitedAct Natural.Natural
-  | -- | CR 119.4b / 601.2h / 602.2b / Karn's Sylex: paying life toward the cost
-    -- of a spell or of an activated ability that isn't a mana ability.
+  | -- | CR 601.2h / 602.2b / Karn's Sylex, Yasharn, Implacable Earth: making
+    -- this payment toward the cost of a spell, or of an activated ability of
+    -- this kind (every kind where Nothing).
     --
-    -- The scenarios under data\/scenarios\/cant-pay-life prove it.
-    PayLifeToCastOrActivate
+    -- The scenarios under data\/scenarios\/cant-pay-life prove Karn's Sylex's;
+    -- data\/scenarios\/yasharn-implacable-earth prove Yasharn's.
+    PayToCastOrActivate ForbiddenPayment.ForbiddenPayment (Maybe AbilityKind.AbilityKind)
   | -- | CR 726.1 / 101.2 / Jared Carthalion, True Heir.
     BecomeMonarch
   deriving (Eq, Ord, Show)
