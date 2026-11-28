@@ -1,11 +1,8 @@
 {
-  "description": "CR 700.8c, 603.4, 611.2c: at the beginning of combat with a full party, Nimble Trapfinder gives each creature its controller controls a draw on combat damage to a player until end of turn; with its Wizard gone the party is three, nothing triggers, and the last turn's grant has ended",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Nimble Trapfinder",
@@ -47,10 +44,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Mountain",
@@ -82,15 +79,15 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 700.8c, 603.4, 611.2c: at the beginning of combat with a full party, Nimble Trapfinder gives each creature its controller controls a draw on combat damage to a player until end of turn; with its Wizard gone the party is three, nothing triggers, and the last turn's grant has ended",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Island",
@@ -98,45 +95,45 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$tf",
           "$cc"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "CombatDamage",
-      "player": "alice",
       "do": {
         "OrderTriggers": [
           "$tf",
           "$cc"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 15
+          "life": 15,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Island",
@@ -144,34 +141,34 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
-          "object": "$s",
           "mana": [
             "$m"
           ],
+          "object": "$s",
           "targets": [
             "$fw"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 2,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "Count": {
           "card": "Fugitive Wizard",
@@ -179,12 +176,12 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Island",
@@ -192,34 +189,34 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$tf",
           "$cc"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 10
+          "life": 10,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Island",
@@ -227,7 +224,10 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 3
     }
   ]
 }

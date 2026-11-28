@@ -1,11 +1,8 @@
 {
-  "description": "CR 509.1b, 700.8c: Nimble Trapfinder can be blocked after only a non-party creature entered under its controller's control this turn, and can't be blocked once a Warrior did; two party members are no full party, so its combat damage draws nothing",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Nimble Trapfinder",
@@ -54,10 +51,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Wall of Wood",
@@ -83,58 +80,58 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 509.1b, 700.8c: Nimble Trapfinder can be blocked after only a non-party creature entered under its controller's control this turn, and can't be blocked once a Warrior did; two party members are no full party, so its combat damage draws nothing",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$gb",
           "mana": [
             "$f1",
             "$f2",
             null
-          ]
+          ],
+          "object": "$gb"
         }
-      }
-    },
-    {
-      "turn": 1,
+      },
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
+      "do": "Pass",
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Attack": [
           "$tf"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "do": {
         "Block": {
           "$wall": [
             "$tf"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "check": {
         "Blockers": {
           "attacker": "$tf",
@@ -142,65 +139,65 @@
             "$wall"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 3,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$cc",
           "mana": [
             "$f1",
             "$f2",
             "$f3"
-          ]
+          ],
+          "object": "$cc"
         }
-      }
-    },
-    {
-      "turn": 3,
+      },
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "DeclareAttackers",
+      "do": "Pass",
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
       "do": {
         "Attack": [
           "$tf"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "check": {
         "Blockers": {
           "attacker": "$tf",
           "blockers": null
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 18
+          "life": 18,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Island",
@@ -208,7 +205,10 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 3
     }
   ]
 }

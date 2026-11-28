@@ -2724,6 +2724,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Wishing Well", 1),
         ("Sidisi, Regent of the Mire", 1),
         ("Jackdaw Savior", 1),
+        ("Orah, Skyclave Hierophant", 1),
         ("Riveteers Ascendancy", 1),
         ("Clement, the Worrywort", 1),
         ("Invasion of Lorwyn", 1),

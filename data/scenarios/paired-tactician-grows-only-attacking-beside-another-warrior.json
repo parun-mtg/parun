@@ -1,11 +1,8 @@
 {
-  "description": "CR 508.1, 508.3a: Paired Tactician gets a +1/+1 counter only when another Warrior attacks beside it; a non-Warrior co-attacker is not enough, and the Warrior beside it gets none",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Paired Tactician",
@@ -42,10 +39,10 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -65,110 +62,113 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 508.1, 508.3a: Paired Tactician gets a +1/+1 counter only when another Warrior attacks beside it; a non-Warrior co-attacker is not enough, and the Warrior beside it gets none",
   "timeline": [
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$pt",
           "$bears"
         ]
-      }
-    },
-    {
-      "turn": 1,
+      },
+      "player": "alice",
       "step": "DeclareAttackers",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
+      "do": "Pass",
       "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "check": {
         "Counters": {
-          "object": "$pt",
+          "count": 0,
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "count": 0
+          "object": "$pt"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$pt",
           "power": 3,
           "toughness": 2
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 3,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$pt",
           "$cc"
         ]
-      }
-    },
-    {
-      "turn": 3,
+      },
+      "player": "alice",
       "step": "DeclareAttackers",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "DeclareBlockers",
+      "do": "Pass",
       "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
+    },
+    {
       "check": {
         "Counters": {
-          "object": "$pt",
+          "count": 1,
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "count": 1
+          "object": "$pt"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$pt",
           "power": 4,
           "toughness": 3
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 3
     },
     {
-      "turn": 3,
-      "step": "DeclareBlockers",
-      "player": "alice",
       "check": {
         "Counters": {
-          "object": "$cc",
+          "count": 0,
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "count": 0
+          "object": "$cc"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 3
     }
   ]
 }
