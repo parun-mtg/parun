@@ -12,9 +12,9 @@ data Cause = MkCause
     controller :: !PlayerId.PlayerId,
     -- | CR 113.7: its source.
     source :: !ObjectId.ObjectId,
-    -- | CR 702.72c: the family of the source's keyword that represents it,
-    -- for a triggered ability a keyword of the source mints; Nothing for
-    -- every other spell or ability.
+    -- | CR 702.72c / 702.29a: the family of the keyword that represents it,
+    -- for an ability a keyword mints (a champion trigger, a cycling ability);
+    -- Nothing for every other spell or ability.
     keyword :: !(Maybe KeywordFamily.KeywordFamily)
   }
   deriving (Eq, Ord, Show)

@@ -1797,9 +1797,9 @@ replacementRowReads re = case re of
   ReplacementEffect.LifeGainR {} -> ([], [])
   -- The Filter over the permanent; the kind and the floor read no slot.
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
-  -- The pattern is one ControllerRelation; a Filter can only ride the REWRITE, and
-  -- drawRewriteReads below is what reports it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ rewrite) -> drawRewriteReads rewrite
+  -- The cause's source Filter, plus what the REWRITE carries, which
+  -- drawRewriteReads below reports.
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   -- A DrawCountR is one ControllerRelation, one threshold and one nullary rewrite.
   -- DrawR's answer, and for its reason.
   ReplacementEffect.DrawCountR {} -> ([], [])
@@ -2104,7 +2104,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.LifeLossR _ -> []
   ReplacementEffect.LifeGainR _ -> []
   ReplacementEffect.CounterLossR _ -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR _ -> []
   ReplacementEffect.DrawCountR _ -> []
   ReplacementEffect.InstructionR _ -> []
