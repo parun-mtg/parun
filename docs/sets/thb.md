@@ -1,0 +1,111 @@
+# Theros Beyond Death census
+
+The Theros Beyond Death (THB) cards not yet in the pool, and which wait on a
+capability. Derived 2026-11-29 from MTGJSON's set list (AllPrintings of
+2026-11-24) against `data/cards/` at 35ab8b3e (census #10304, tracker
+#10303). The set list is `data/decks/sets/thb/all.txt`, which the suite
+reads, so every card of the set stays in the pool.
+
+THB has 273 whole card names from 348 `normal` and 10 `saga` printings; the
+set list holds the 273. The census counted 227 missing.
+
+| Place | Cards |
+| --- | --- |
+| Translated (census PR) | 48 |
+| Batches #10307 through #10315 | 177 |
+| Capability issues #10305 and #10306 | 2 (2 issues) |
+
+- Trend: the first dry run translated 48 of the 227 missing; 2 cards (2
+  issues) needed a capability.
+- No THB card's whole text is keywords. The translator was not widened: its
+  largest skips were escape, devotion and the `saga` layout, each
+  hand-written per card on pool shapes.
+- Shapes no pool card wrote, first written by one batch and linked as
+  blocking the later ones: the Satyr "This token can't block." token and
+  "your first spell during each opponent's turn" (#10307), printed escape on
+  a noncreature card (#10308), and "sacrifice it unless it escaped"
+  (#10311).
+- The census overturned one capability claim of its own: Ashiok's Erasure
+  went to batch #10307, which sent it back to a capability (below).
+
+## Decks
+
+None is committed: decks are optional, so `data/decks/sets/thb/` holds only
+the set list, 273 names.
+
+## How it went
+
+Finished 2026-11-29.
+
+| Route | Cards | PRs |
+| --- | --- | --- |
+| Translated (census) | 48 | #10316 |
+| Batches | 174 | #10319 (19), #10322 (20), #10326 (20), #10323 (20), #10327 (20), #10317 (20), #10325 (19), #10320 (20), #10329 (16) |
+| Behind a capability | 5 | below |
+
+- Census trend: the first dry run translated 48 of the 227 missing; 2
+  needed a capability. Batches overturned three verdicts: batch 1 sent
+  Ashiok's Erasure to #10318, batch 7 Skophos Maze-Warden to #10324 and
+  batch 9 Wings of Hubris to #10328. All three landed without an engine
+  change: #10318 and #10324 did not reproduce (#10332, #10330), and #10328
+  was a test-side lint change (#10331).
+- Batch remainders: batch 6 (#10312) stopped on Sonnet after 3 of 20 and was
+  rewritten for the 17 left, finished on Opus in the same PR (#10317).
+- Capability issues, hardest first: #10305 Calix, Destiny's Hand (#10334),
+  #10306 Haktos the Unscarred (#10333), #10318 Ashiok's Erasure (#10332),
+  #10324 Skophos Maze-Warden (#10330), #10328 Wings of Hubris (#10331). No
+  two shared an edit site, so all five ran at once.
+- Filed along the way: #10318, #10324, #10328 (batch verdicts, above).
+  Process: #10321 (re-arm auto-merge after a conflict merge, a doc fix after
+  #10319 dropped from the queue).
+- Fix issues: none.
+- Audits: 2 of 5 capability PRs, by subagent; none found a rules defect.
+  Reviewed inline: #10317, #10320, #10325, #10330 and #10331. Skipped the
+  census, six batches and #10332 (card data, scenarios or a lint allowlist
+  entry). Each is recorded on #10303.
+  - #10334: clean; the 75 source-watch durations read as before. Unproven
+    but unobservable: `Mentions`' slot visit, `readsGranter` not seeing a
+    duration slot.
+  - #10333: clean; only Haktos reads `Operand.ChosenNumber`. No lint fences
+    `ChosenNumber` into a baked position, and no card needs one.
+- Elspeth, Undaunted Hero's −2 had no scenario when batch 3 (#10326) added
+  her, Sunlit Hoplite being missing until batch 7 (#10325); the finish adds
+  it.
+- Models: batches on Sonnet at medium effort (`claude-sonnet`); the census,
+  batch 6's remainder, every capability and the finish on Opus (`claude`),
+  whose effort was not recorded. Per batch PR:
+
+  | PR | Batch | Model | Cards | Cache read | Turns | Wall clock |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | #10319 | 1 (#10307) | Sonnet | 19 of 20 | 38.4M | 242 | 30 min |
+  | #10322 | 2 (#10308) | Sonnet | 20 of 20 | 19.5M | 142 | 38 min |
+  | #10326 | 3 (#10309) | Sonnet | 20 of 20 | 31.8M | 205 | 28 min |
+  | #10323 | 4 (#10310) | Sonnet | 20 of 20 | 26.6M | 179 | 45 min |
+  | #10327 | 5 (#10311) | Sonnet | 20 of 20 | 25.5M | 166 | 30 min |
+  | #10317 | 6 (#10312) | Sonnet, then Opus | 3, then 17, of 20 | not recorded, then 15.2M | not recorded, then 112 | not recorded, then 25 min |
+  | #10325 | 7 (#10313) | Sonnet | 19 of 20 | 17.6M | 123 | 25 min |
+  | #10320 | 8 (#10314) | Sonnet | 20 of 20 | 33.6M | 209 | 45 min |
+  | #10329 | 9 (#10315) | Sonnet | 16 of 17 | 26.3M | 186 | 21 min |
+
+- Cost: 313.8M cache read, 2.99M cache write, 1200k output and 2307 turns
+  over all 15 unit PRs' recorded sessions; 436 session-minutes in all.
+  Batch 6's Sonnet session was not recorded. The finish unit's is on its
+  own PR. Wall clock ~7.1h, from the tracker's opening (2026-11-29 10:02
+  UTC) to the last unit's merge (#10334, 2026-11-29 17:09 UTC), then the
+  finish.
+- `data/legalities.json`: regenerated by the finish's `parun ingest`, from
+  MTGJSON of 2026-11-24. It gained 226 rows and lost none: with Ashiok's
+  Erasure's, which #10332 committed, those are the 227 THB names the census
+  counted missing, and every THB name now has one. It restamped no THB card
+  and two out-of-set ones, both kept: Thryx, the Sudden Storm gained Flash's
+  reminder text, which Scryfall prints; Valki, God of Lies // Tibalt, Cosmic
+  Impostor's loyalty costs gained brackets (`[+2]:`). Scryfall prints
+  `+2:`, but its words match, and the brackets are MTGJSON's form, which 157
+  other pool cards' loyalty costs already carry (Elspeth, Undaunted Hero's
+  `[+2]:` among them); the IKO finish's revert left Valki the one exception,
+  so every later ingest restamped it.
+- Owner review:
+  - Wire-format changes: #10334 (`MoveDuration` became an `Arm.tagged`
+    object, was an `Arm.enum` string; `UntilSourceLeavesTheBattlefield` is
+    now `UntilLeavesTheBattlefield`, rewriting 78 pool cards), #10333
+    (`ChosenQuality.Number` gained a `selection`; `Prompt.RandomNumber`).
