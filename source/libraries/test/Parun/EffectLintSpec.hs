@@ -62,6 +62,7 @@ import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AddPhases as AddPhases
@@ -173,6 +174,7 @@ import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.HandAction as HandAction
+import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -311,6 +313,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.Toughness as Toughness
@@ -468,7 +471,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.PlayersDealtDamage {} -> False
   Quantity.Type.DamageDealtToPlayersThisTurn {} -> False
   Quantity.Type.SpellsCast {} -> False
-  Quantity.Type.TimesThisTurn _ -> False
+  Quantity.Type.TimesHappened _ -> False
   Quantity.Type.ActivationsThisTurn _ -> False
   Quantity.Type.RollTotalsThisTurn _ -> False
   Quantity.Type.PermanentsDiedThisTurn -> False
@@ -4536,16 +4539,17 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         cast which = planted (Quantity.Type.SpellsCast (SpellTally.MkSpellTally you which))
         dealt which = planted (Quantity.Type.PlayersDealtDamage (DamageTally.MkDamageTally (DealtDamage.MkDealtDamage you Nothing Nothing) which))
         discarded way which = planted (Quantity.Type.Tallied (TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way (Filter.Type.And []) which)) you)
+        times happening which = planted (Quantity.Type.TimesHappened (TimesHappened.MkTimesHappened happening which))
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap tallyWindowOffends [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame])
-      [False, False, False, False, False, False, False, False]
+      (fmap tallyWindowOffends [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame])
+      [False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
-      (fmap tallyWindowOffends [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn])
-      [True, True, True, True, True, True, True, True, True]
+      (fmap tallyWindowOffends [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn])
+      [True, True, True, True, True, True, True, True, True, True, True, True]
   -- CR 611.2a, swept over the pool. See oncePerEffectOffends.
   Spec.it s "CR 611.2a no card writes OncePerEffect where no stored row carries it" $ do
     ps <- S.allPrintings s corpus
@@ -4682,12 +4686,13 @@ damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> c
 -- turn; any tally but a discard tally this game; a discard tally last turn or
 -- since your last turn, or counting madness's exiles.
 tallyWindowOffends :: Face.Face Card.Type.Card -> Bool
-tallyWindowOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded"] $ \quantity -> case quantity of
+tallyWindowOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
   Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> which == WhichTurn.SinceOwnLastTurn || which == WhichTurn.ThisGame
   Quantity.Type.LifeChanged tally -> LifeTally.turn tally == WhichTurn.SinceOwnLastTurn || LifeTally.turn tally == WhichTurn.ThisGame
   Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
   Quantity.Type.PlayersDealtDamage tally -> DamageTally.turn tally == WhichTurn.ThisGame
   Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> DiscardTally.turn tally == WhichTurn.LastTurn || DiscardTally.turn tally == WhichTurn.SinceOwnLastTurn || DiscardTally.way tally == DiscardWay.ExiledForMadness
+  Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if TimesHappened.happening times == Happening.Mutated then WhichTurn.ThisGame else WhichTurn.ThisTurn)
   _ -> False
 
 -- Does the face write a discard tally this game? The accepting direction's

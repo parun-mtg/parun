@@ -603,7 +603,7 @@ data GameEvent
   | -- | CR 608.2n: an object-borne triggered ability FINISHED resolving and left
     -- the stack, the moment Tom Bombadil's ruling of 2023-06-16 triggers at.
     -- Not TriggeredAbilityResolved, which is filed before the clauses run so
-    -- Quantity.TimesThisTurn counts the resolution asking.
+    -- Quantity.TimesHappened counts the resolution asking.
     TriggeredAbilityFinished AbilityTriggered.AbilityTriggered
   | -- | CR 603.2: a permanent performed a Parun.Types.PermanentAction, with the
     -- reveal it made: CR 701.44a's explore, where the library had a card.

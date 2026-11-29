@@ -1080,6 +1080,8 @@ library codec
     Parun.Codec.HalfUnlockedSpec
     Parun.Codec.HandAction
     Parun.Codec.HandActionSpec
+    Parun.Codec.Happening
+    Parun.Codec.HappeningSpec
     Parun.Codec.HexproofExemption
     Parun.Codec.HexproofExemptionSpec
     Parun.Codec.HiddenZone
@@ -1968,6 +1970,8 @@ library codec
     Parun.Codec.Timed
     Parun.Codec.TimedSpec
     Parun.Codec.Times
+    Parun.Codec.TimesHappened
+    Parun.Codec.TimesHappenedSpec
     Parun.Codec.TimesSpec
     Parun.Codec.Timestamp
     Parun.Codec.TimestampSpec
@@ -4123,6 +4127,7 @@ library types
     Parun.Types.ThrowResult
     Parun.Types.Timed
     Parun.Types.Times
+    Parun.Types.TimesHappened
     Parun.Types.Timestamp
     Parun.Types.TimeTravelChoice
     Parun.Types.Together

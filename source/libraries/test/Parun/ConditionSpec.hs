@@ -4,7 +4,7 @@
 -- Covers Parun.Engine.Condition, Parun.Types.Condition and Parun.Types.Comparison,
 -- including what Condition.holds makes of Parun.Engine.Quantity's IsMonarch,
 -- EnteredThisTurn, EnteredFrom, WasCastFrom, WasToken, WasBlocking,
--- DamageDealtThisTurn, WasBlockedThisTurn and TimesThisTurn.
+-- DamageDealtThisTurn, WasBlockedThisTurn and TimesHappened.
 module Parun.ConditionSpec where
 
 import qualified Data.Foldable as Foldable
@@ -582,7 +582,7 @@ spec s registry = Spec.describe s "Parun.Engine.Condition" $ do
   guidingSpiritSpec s registry
 
 -- CR 608.2n / 608.2i: how many times an ACTIVATED ability has resolved this
--- turn, which Quantity.TimesThisTurn folds off
+-- turn, which Quantity.TimesHappened folds off
 -- GameEvent.ActivatedAbilityResolved.
 --
 -- Ashling the Pilgrim ({1}{R} Legendary Creature -- Elemental Shaman 1/1,

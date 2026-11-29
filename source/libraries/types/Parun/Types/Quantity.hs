@@ -24,7 +24,6 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.EventTeamTally as EventTeamTally
-import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -44,6 +43,7 @@ import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellTally as SpellTally
+import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.VotesReceived as VotesReceived
@@ -332,15 +332,20 @@ data Quantity
     -- tally names (not CR 502.2's active-player count).
     SpellsCast SpellTally.SpellTally
   | -- | CR 608.2i: how many times the happening it names befell the object
-    -- this quantity is evaluated against this turn.
+    -- this quantity is evaluated against during the turns it names; see
+    -- Parun.Types.TimesHappened.
     --
-    -- Happening.BecameTapped and Happening.Attacked fold the turn-scoped
-    -- GameEvent.BecameTapped and GameEvent.AttackerDeclared log by ObjectId, so
+    -- Happening.BecameTapped, Attacked and Mutated fold the GameEvent.BecameTapped,
+    -- AttackerDeclared and PermanentActed Mutate log of those turns
+    -- (Game.turnLog) by ObjectId, so
     -- CR 400.7's new object starts again at 0 -- Captain America, Living
     -- Legend's "the first time that creature has become tapped this turn", and
     -- Moraug, Fury of Akoum's "for each time it has attacked this turn", which
     -- data/scenarios/moraug-fury-of-akoum-pumps-each-attack-and-adds-an-untapping-combat-on-landfall
-    -- proves.
+    -- proves. A merged permanent is the object it was (CR 731.2c), so this
+    -- game's Mutated count is Porcuparrot's "the number of times this creature
+    -- has mutated", whatever else merged with it; data/scenarios/mutate's
+    -- Porcuparrot and Huntmaster Liger cases prove it.
     --
     -- Happening.ToAbility at AbilityAct.Resolved (CR 608.2n) folds the
     -- GameEvent.ActivatedAbilityResolved and TriggeredAbilityResolved log,
@@ -356,7 +361,11 @@ data Quantity
     -- what prove the count, and data/scenarios/copy's CR 707.10b cases what prove
     -- rule 707.10b's third sentence here: a copy of the ability counts toward
     -- the same total, the copy keeping the original's Source.
-    TimesThisTurn Happening.Happening
+    --
+    -- Unprinted: any window but this turn for a happening other than Mutated,
+    -- and any but this game for Mutated; Parun.EffectLintSpec's "no card writes
+    -- a tally window nothing prints" keeps them out of card data.
+    TimesHappened TimesHappened.TimesHappened
   | -- | CR 602.2 / 608.2i: how many of the turn's activations by that player
     -- match, read off TurnRegisters.activationsThisTurn -- The Chain Veil's "if you
     -- didn't activate a loyalty ability of a planeswalker this turn".
@@ -365,7 +374,7 @@ data Quantity
     -- ability this quantity is evaluated against, in its other resolutions,
     -- equal the total -- Free-Range Chicken's "any other total you have rolled
     -- this turn for this ability", aimed through AgainstSlot over
-    -- "thisAbility" as TimesThisTurn is.
+    -- "thisAbility" as TimesHappened is.
     RollTotalsThisTurn (RollTotalsThisTurn.RollTotalsThisTurn Quantity)
   | -- | CR 700.4 \/ 608.2i: how many permanents, of any player, were put into a
     -- graveyard from the battlefield this turn -- gravestorm's count (CR

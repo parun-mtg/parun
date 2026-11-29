@@ -5574,7 +5574,7 @@ quantityReads q = case q of
   Quantity.Type.PlayersDealtDamage _ -> Set.empty
   Quantity.Type.DamageDealtToPlayersThisTurn _ -> Set.empty
   Quantity.Type.SpellsCast _ -> Set.empty
-  Quantity.Type.TimesThisTurn _ -> Set.empty
+  Quantity.Type.TimesHappened _ -> Set.empty
   -- Its Filter asks a past activation's snapshot, never a projection.
   Quantity.Type.ActivationsThisTurn _ -> Set.empty
   -- The log names no aspect; the total is read like any term.

@@ -107,7 +107,12 @@
               "type": "ModifyPowerToughness",
               "value": {
                 "power": {
-                  "type": "TimesAttackedThisTurn"
+                  "type": "TimesHappened",
+                  "value": {
+                    "happening": {
+                      "type": "Attacked"
+                    }
+                  }
                 },
                 "toughness": {
                   "type": "Literal",

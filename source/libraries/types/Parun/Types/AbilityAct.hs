@@ -1,6 +1,6 @@
 module Parun.Types.AbilityAct where
 
--- | Which happening to an ability a Parun.Types.Quantity.TimesThisTurn counts.
+-- | Which happening to an ability a Parun.Types.TimesHappened counts.
 data AbilityAct
   = -- | CR 602.2: it was activated -- Dragon Whelp's "if this ability has been
     -- activated four or more times this turn".

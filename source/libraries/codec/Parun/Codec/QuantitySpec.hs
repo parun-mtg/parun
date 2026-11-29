@@ -6,7 +6,6 @@ import qualified Data.Text as Text
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
-import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
@@ -82,6 +81,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Times as Times
+import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.VotesReceived as VotesReceived
@@ -616,18 +616,6 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       Quantity.WasBlockedThisTurn
       " {\"type\":\"WasBlockedThisTurn\"} "
-  Spec.it s "TimesTappedThisTurn" $
-    Common.assertCodec
-      s
-      Quantity.codec
-      (Quantity.TimesThisTurn Happening.BecameTapped)
-      " {\"type\":\"TimesTappedThisTurn\"} "
-  Spec.it s "TimesAttackedThisTurn" $
-    Common.assertCodec
-      s
-      Quantity.codec
-      (Quantity.TimesThisTurn Happening.Attacked)
-      " {\"type\":\"TimesAttackedThisTurn\"} "
   Spec.it s "Convokers" $
     Common.assertCodec
       s
@@ -882,15 +870,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.SpellsCast SpellTally.MkSpellTally {SpellTally.player = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")), SpellTally.turn = WhichTurn.ThisTurn})
       " {\"type\":\"SpellsCast\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
-  -- CR 608.2n / 602.2 with only the act on the wire: the ability is the one the
-  -- quantity is evaluated against, reached through AgainstSlot over CR 602.2a's
-  -- "thisAbility", and "this turn" is the log's own extent.
-  Spec.it s "TimesThisTurn" $
+  -- Porcuparrot's "the number of times this creature has mutated".
+  Spec.it s "TimesHappened" $
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.TimesThisTurn (Happening.ToAbility AbilityAct.Resolved))
-      " {\"type\":\"TimesThisTurn\",\"value\":\"Resolved\"} "
+      (Quantity.TimesHappened TimesHappened.MkTimesHappened {TimesHappened.happening = Happening.Mutated, TimesHappened.turn = WhichTurn.ThisGame})
+      " {\"type\":\"TimesHappened\",\"value\":{\"happening\":{\"type\":\"Mutated\"},\"turn\":\"ThisGame\"}} "
   -- The Chain Veil's "you activate a loyalty ability of a planeswalker".
   Spec.it s "ActivationsThisTurn" $
     Common.assertCodec

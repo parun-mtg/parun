@@ -3974,7 +3974,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.PlayersDealtDamage _ -> []
   Quantity.Type.DamageDealtToPlayersThisTurn _ -> []
   Quantity.Type.SpellsCast _ -> []
-  Quantity.Type.TimesThisTurn _ -> []
+  Quantity.Type.TimesHappened _ -> []
   -- Its own Filter, which no Count holds and countFilters cannot see.
   Quantity.Type.ActivationsThisTurn tally -> [(Unframed, ActivationsThisTurn.source tally)]
   Quantity.Type.RollTotalsThisTurn tally -> quantityKindFilters (RollTotalsThisTurn.total tally)

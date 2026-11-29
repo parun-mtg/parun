@@ -493,6 +493,7 @@ import qualified Parun.Codec.GraveyardOrderSpec
 import qualified Parun.Codec.GuessSpec
 import qualified Parun.Codec.HalfUnlockedSpec
 import qualified Parun.Codec.HandActionSpec
+import qualified Parun.Codec.HappeningSpec
 import qualified Parun.Codec.HexproofExemptionSpec
 import qualified Parun.Codec.HiddenZoneSpec
 import qualified Parun.Codec.HolderSpec
@@ -915,6 +916,7 @@ import qualified Parun.Codec.TextWordSpec
 import qualified Parun.Codec.TheseDiscardSpec
 import qualified Parun.Codec.ThrowResultSpec
 import qualified Parun.Codec.TimedSpec
+import qualified Parun.Codec.TimesHappenedSpec
 import qualified Parun.Codec.TimesSpec
 import qualified Parun.Codec.TimestampSpec
 import qualified Parun.Codec.TogetherSpec
@@ -1941,6 +1943,8 @@ spec s reference corpus = do
   Parun.Codec.LifeDirectionSpec.spec s
   Parun.Codec.LifeTallySpec.spec s
   Parun.Codec.SpellTallySpec.spec s
+  Parun.Codec.HappeningSpec.spec s
+  Parun.Codec.TimesHappenedSpec.spec s
   Parun.Codec.WhichTurnSpec.spec s
   Parun.Codec.PermanentIsDealtDamageSpec.spec s
   Parun.Codec.PlayerIsDealtDamageSpec.spec s

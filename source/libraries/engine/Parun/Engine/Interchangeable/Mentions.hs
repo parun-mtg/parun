@@ -154,6 +154,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -180,6 +181,7 @@ import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
@@ -1135,9 +1137,10 @@ quantityNames asking x =
         Quantity.DamageDealtToPlayersThisTurn _ -> history asking HistoryRead.Damage
         Quantity.DamageDealtThisTurn _ -> history asking HistoryRead.Damage
         Quantity.SpellsCast tally -> turnHistory asking (SpellTally.turn tally) HistoryRead.Casts
-        Quantity.TimesThisTurn happening -> history asking $ case happening of
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened happening which) -> turnHistory asking which $ case happening of
           Happening.BecameTapped -> HistoryRead.Taps
           Happening.Attacked -> HistoryRead.Attacks
+          Happening.Mutated -> HistoryRead.PermanentActs PermanentAction.Mutate
           Happening.ToAbility AbilityAct.Activated -> HistoryRead.Activations
           Happening.ToAbility AbilityAct.Resolved -> HistoryRead.Resolutions
         Quantity.ActivationsThisTurn _ -> history asking HistoryRead.Activations
