@@ -1,0 +1,184 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Whisper Squad",
+            "label": "a"
+          },
+          {
+            "card": "Swamp",
+            "label": "l1"
+          },
+          {
+            "card": "Swamp",
+            "label": "l2"
+          }
+        ],
+        "library": [
+          {
+            "card": "Whisper Squad",
+            "label": "b"
+          },
+          {
+            "card": "Island",
+            "label": "n0"
+          },
+          {
+            "card": "Island",
+            "label": "n1"
+          },
+          {
+            "card": "Island",
+            "label": "n2"
+          },
+          {
+            "card": "Island",
+            "label": "n3"
+          },
+          {
+            "card": "Island",
+            "label": "n4"
+          },
+          {
+            "card": "Island",
+            "label": "n5"
+          },
+          {
+            "card": "Island",
+            "label": "n6"
+          },
+          {
+            "card": "Island",
+            "label": "n7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "Whisper Squad: alice pays {1}{B} and fetches the second Whisper Squad tapped",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "mana": [
+            "$l1",
+            "$l2"
+          ],
+          "object": "$a"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$b"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$n0",
+            "$n1",
+            "$n2",
+            "$n3",
+            "$n4",
+            "$n5",
+            "$n6",
+            "$n7"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Whisper Squad",
+          "count": 2,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "Whisper Squad#2",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$a",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
