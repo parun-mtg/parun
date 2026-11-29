@@ -72,7 +72,7 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
           MoveToZone.slot = Just (SlotName.MkSlotName (Text.pack "moved")),
           MoveToZone.origin = Just Zone.Exile,
           MoveToZone.placement = LibraryPlacement.Stated LibraryPosition.Top,
-          MoveToZone.duration = Just MoveDuration.UntilSourceLeavesTheBattlefield
+          MoveToZone.duration = Just (MoveDuration.UntilLeavesTheBattlefield Nothing)
         }
-      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\",\"riders\":{\"tapped\":\"Tapped\"},\"slot\":\"moved\",\"origin\":\"Exile\",\"placement\":{\"type\":\"Stated\",\"value\":\"Top\"},\"duration\":\"UntilSourceLeavesTheBattlefield\"} "
+      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\",\"riders\":{\"tapped\":\"Tapped\"},\"slot\":\"moved\",\"origin\":\"Exile\",\"placement\":{\"type\":\"Stated\",\"value\":\"Top\"},\"duration\":{\"type\":\"UntilLeavesTheBattlefield\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s (MoveToZone.codec Common.text)

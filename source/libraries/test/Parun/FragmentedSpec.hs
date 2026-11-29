@@ -224,7 +224,7 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
         exileLink = ExileLink.MkExileLink {ExileLink.source = tombId, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty}
         countered gs = Fragmented.digest gs {GameState.counteredWith = Map.singleton islandId (Set.singleton counterLink)} == Fragmented.digest gs
         exiled gs = Fragmented.digest gs {GameState.exiledWith = Map.singleton islandId exileLink} == Fragmented.digest gs
-        watch = ReturnWatch.MkReturnWatch {ReturnWatch.ending = ReturnEnding.SourceLeaves tombId, ReturnWatch.zone = Zone.Battlefield, ReturnWatch.link = EntryLink.MkEntryLink {EntryLink.source = tombId, EntryLink.acquisition = Acquisition.Own, EntryLink.resolution = tombId}}
+        watch = ReturnWatch.MkReturnWatch {ReturnWatch.ending = ReturnEnding.Leaves tombId, ReturnWatch.zone = Zone.Battlefield, ReturnWatch.link = EntryLink.MkEntryLink {EntryLink.source = tombId, EntryLink.acquisition = Acquisition.Own, EntryLink.resolution = tombId}}
         watched gs = Fragmented.digest gs {GameState.movedUntil = Map.singleton islandId watch} == Fragmented.digest gs
     Spec.assertEqWith s "CR 733.3 a counter link on the Island is a new state" (countered here) False
     Spec.assertEqWith s "CR 733.3 a counter link on the departed Island is no new state" (countered gone) True

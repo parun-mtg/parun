@@ -31,7 +31,9 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "duration": "UntilSourceLeavesTheBattlefield",
+                          "duration": {
+                            "type": "UntilLeavesTheBattlefield"
+                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "target"

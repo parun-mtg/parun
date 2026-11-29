@@ -40,7 +40,9 @@
                       {
                         "type": "PhaseOut",
                         "value": {
-                          "duration": "UntilAPlayerPlaneswalks",
+                          "duration": {
+                            "type": "UntilAPlayerPlaneswalks"
+                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "target"

@@ -2062,8 +2062,8 @@ phaseOut resolving source controller legal payload = do
   -- the phase-out, the test Parun.Engine.MoveDuration.hasHappened shares
   -- with CR 610.3's moves.
   let duration = PhaseOut.duration payload
-      declined = any (\lasting -> MoveDuration.hasHappened lasting resolving source controller gs) duration
-      ending = fmap (\lasting -> MoveDuration.endingOf lasting source controller) duration
+      declined = any (\lasting -> MoveDuration.hasHappened lasting resolving source legal controller gs) duration
+      ending = duration >>= \lasting -> MoveDuration.endingOf lasting source legal controller
       named = Set.fromList (objectRefObjects legal resolving controller source gs (PhaseOut.ref payload))
       after = if declined then gs else Phasing.phaseOutSet controller ending (PhaseOut.phasesIn payload) named gs
       -- Out of Time's "each creature that phased out this way": the named

@@ -1,5 +1,7 @@
 module Parun.Types.MoveDuration where
 
+import qualified Parun.Types.SlotName as SlotName
+
 -- | CR 610.3 / 610.4: the event that ends a zone change or phase-out a card
 -- makes "until" something happens, printed on the effect itself rather than
 -- spelled as a second ability.
@@ -12,11 +14,10 @@ module Parun.Types.MoveDuration where
 -- 610.3b decline the initial move outright when the event has already happened,
 -- and the return is a one-shot effect rather than an ability that uses the stack.
 data MoveDuration
-  = -- | CR 610.3 (Glorious Protector): "until this creature leaves the
-    -- battlefield", said of the ability's own source.
-    UntilSourceLeavesTheBattlefield
+  = -- | CR 610.3: "until [it] leaves the battlefield", of the ability's source (Glorious Protector) or of the object a slot holds (Calix, Destiny's Hand).
+    UntilLeavesTheBattlefield (Maybe SlotName.SlotName)
   | -- | CR 726 (Palace Jailer): "until an opponent becomes the monarch".
     UntilAnOpponentBecomesTheMonarch
   | -- | CR 901.11 (Unyaro): "until a player planeswalks".
     UntilAPlayerPlaneswalks
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Eq, Ord, Show)
