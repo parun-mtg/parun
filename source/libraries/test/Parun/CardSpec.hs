@@ -2755,6 +2755,8 @@ namedTokens =
       -- Overlord of the Hauntwoods's "a tapped colorless land token named
       -- Everywhere that is every basic land type".
       CardName.MkCardName (Text.pack "Everywhere"),
+      -- Everquill Phoenix's "a red artifact token named Feather".
+      CardName.MkCardName (Text.pack "Feather"),
       -- Ginger, Queen of Sweets' "a Gingerbrute token", its reminder text the
       -- card Gingerbrute's.
       CardName.MkCardName (Text.pack "Gingerbrute"),
