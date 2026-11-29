@@ -209,7 +209,11 @@ amounts context q = case q of
         [MkAmount (ForEach f one) ms]
   Quantity.Measure m -> do
     word <- measure m
-    [MkAmount (EqualTo (possessive (self context) <> Text.pack " " <> word)) []]
+    -- Free: a sentence after "it" may return to the name (Krenko, Tin Street
+    -- Kingpin's "put a +1/+1 counter on it, then create ... equal to Krenko's
+    -- power").
+    whose <- self context : [ownName context | self context == Text.pack "it"]
+    [MkAmount (EqualTo (possessive whose <> Text.pack " " <> word)) []]
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.Measure m)) -> do
     word <- measure m
     whose <- target context s
