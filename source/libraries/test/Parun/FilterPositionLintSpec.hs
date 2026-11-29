@@ -15,7 +15,7 @@ import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Parun.CardSpec (Framing (ActivationCostFramed, AffectedSetFramed, AttachDestination, AttachingHostFramed, ChosenSourceFramed, ClauseGateFramed, EntryAttachDestination, HandSweepFramed, InTargetSlot, InterveningFramed, KeywordFramed, ManaRestrictionFramed, MillTallyFramed, MintedTargetSlot, OutsideTheGameFramed, PlayerEffectFramed, RepeatGateFramed, ReplacementRowFramed, ResolutionAmountFramed, SearchFramed, SlotPoolFramed, SlotlessCostFramed, SourceHostFramed, SpentOnFramed, StandingHostFramed, StoredClassFramed, StoredPlayerEffectFramed, TriggerConditionFramed, Unframed), Surveyed, anyFace, cardAuthoredEffects, cardCounts, cardFilters, cardResolutionEffects, conditionFilters, costComponentFilters, counterKindFilters, durationFilters, effectFilters, entryRewriteFilters, filterSlotsReadSingly, framedSlotsReadSingly, keywordFilters, modalFilters, objectRefFilters, oneEffectTrigger, oneFaced, payGateFilters, quantityFilters, replacementEffectFilters, riderFilters, survey, surveyedFace, surveyedFilters, surveyedPool, triggerConditionFilters, turnUpRewriteFilters)
+import Parun.CardSpec (Framing (ActivationCostFramed, AffectedSetFramed, AttachDestination, AttachingHostFramed, ChosenSourceFramed, ClauseGateFramed, EntryAttachDestination, HandSweepFramed, InTargetSlot, InterveningFramed, KeywordFramed, ManaRestrictionFramed, MillTallyFramed, MintedTargetSlot, OutsideTheGameFramed, PlayerEffectFramed, RepeatGateFramed, ReplacementRowFramed, ResolutionAmountFramed, SearchFramed, SlotPoolFramed, SlotlessCostFramed, SourceHostFramed, SpentOnFramed, StandingHostFramed, StoredBlockersFramed, StoredClassFramed, StoredPlayerEffectFramed, TriggerConditionFramed, Unframed), Surveyed, anyFace, cardAuthoredEffects, cardCounts, cardFilters, cardResolutionEffects, conditionFilters, costComponentFilters, counterKindFilters, durationFilters, effectFilters, entryRewriteFilters, filterSlotsReadSingly, framedSlotsReadSingly, keywordFilters, modalFilters, objectRefFilters, oneEffectTrigger, oneFaced, payGateFilters, quantityFilters, replacementEffectFilters, riderFilters, survey, surveyedFace, surveyedFilters, surveyedPool, triggerConditionFilters, turnUpRewriteFilters)
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardType as CardType.Codec
 import qualified Parun.Codec.Face as Face.Codec
@@ -152,6 +152,7 @@ import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.FromReference as FromReference
@@ -356,8 +357,12 @@ sourceFramed framing = case framing of
   -- Unframed's posture, kept when it was split off for CR 205.2a's bound
   -- comparison: refusing the atom only narrows what a card may write.
   SlotPoolFramed -> False
-  -- Matched through a bare Filter.contextFor, Unframed's posture.
+  -- Conservative, Unframed's posture: matched through
+  -- Projection.sourceContext, which reads the source's CR 607.2d choices live,
+  -- not as the resolution saw them (CR 608.2h); the bake fixes only colours.
   StoredClassFramed -> False
+  -- Matched in the attacker's frame (Projection.pairwiseContext).
+  StoredBlockersFramed -> False
   -- Parun.Engine.Resolve.Effect.offerCastOnce pays CastOffer.payingInstead,
   -- which carries this tag, framed by the OFFERED card rather than by the
   -- offering object, so a source-derived atom there is a silent False.
@@ -1584,7 +1589,7 @@ attachedToBoundOffends card =
 -- legitimately have one of.
 controllerRelatesToBoundCounts :: Surveyed -> (Int, Int)
 controllerRelatesToBoundCounts card =
-  let total wanted = sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Itself (atomJson f)) (filter (\(framing, _) -> elem framing [InTargetSlot, AttachDestination, StoredClassFramed, SourceHostFramed, ClauseGateFramed] == wanted) (surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Itself (atomJson f)) (filter (\(framing, _) -> elem framing [InTargetSlot, AttachDestination, StoredClassFramed, StoredBlockersFramed, SourceHostFramed, ClauseGateFramed] == wanted) (surveyedFilters card)))
    in (total True, total False)
 
 -- CR 110.2's shared-controller comparison is answerable only where
@@ -1620,8 +1625,10 @@ hostOfSourceTag = Text.pack "IsHostOfSource"
 hostOfSourceCounts :: Surveyed -> (Int, Int)
 hostOfSourceCounts = chosenValueCounts hostFramed (const False) hostOfSourceTag
 
--- The source-framed positions the host atom is admitted in: narrower than
--- `sourceFramed`, and the four a card in the pool writes it in. A trigger
+-- The source-framed positions the host atom is admitted in, the ones a card
+-- in the pool writes it in. A stored combat restriction's class is read through
+-- Projection.sourceContext, so a source sacrificed as a cost answers the host it
+-- had (CR 608.2h, Wings of Hubris); its blocker half is not. A trigger
 -- condition is outside: CR 704.5n leaves an Equipment unattached on the
 -- battlefield before a CR 603.10a look-back is matched, and "when enchanted
 -- creature leaves the battlefield" is TriggerCondition.Leaves of LeavingPermanent.Attached.
@@ -1632,6 +1639,7 @@ hostFramed framing = case framing of
   InterveningFramed -> True
   PlayerEffectFramed -> True
   ReplacementRowFramed -> True
+  StoredClassFramed -> True
   _ -> False
 
 -- CR 303.4b's "enchanted" is answerable only where Filter.Context.sourceAttachedTo
@@ -3041,7 +3049,8 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Bubble Snare", 1), -- Claustrophobia's entering tap, behind kicker
         ("Aspect of Manticore", 1), -- first strike in the entering trigger, as Super Speed's pump
         ("Starlit Mantle", 1), -- Aquitect's Defenses' entering hexproof
-        ("Dreadful Apathy", 1) -- Cooped Up's wording
+        ("Dreadful Apathy", 1), -- Cooped Up's wording
+        ("Wings of Hubris", 2) -- a stored evasion's class and a delayed sacrifice, the Equipment sacrificed as Carapace's is
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the same atom planted in a SPELL's target slot -- the position a
@@ -3064,6 +3073,12 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- the OFFERED card (Parun.Engine.Resolve.Effect.offerCastOnce), so neither the
     -- host nor a chosen value of the offering object answers there.
     Spec.assertEqWith s "an offer's cost is not source-framed" (sourceFramed SlotlessCostFramed, hostFramed SlotlessCostFramed) (False, False)
+    -- A stored evasion's blocker half is matched in the attacker's frame
+    -- (Projection.pairwiseContext), so it is refused where its class is admitted.
+    wings <- S.printingOf s registry "Wings of Hubris"
+    let evading = Mint.oneMode (Seq.singleton (Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.UntilEndOfTurn Filter.Type.IsHostOfSource buried)))
+        doctored = (S.combinedFace wings) {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.modal = evading}) (Face.activatedAbilities (S.combinedFace wings))}
+    Spec.assertEqWith s "an evasion's blockers asking it are an offence" (hostOfSourceCounts (survey doctored)) (1, 1)
   -- CR 613.4c's "it": the atoms aimed at a quantity's object are answerable only
   -- in a Count's filter or a damage tally's source filter. See evaluatedOffends.
   Spec.it s "CR 613.4c no card asks an evaluated-object atom outside a Count or a damage tally" $ do
@@ -3659,6 +3674,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         (TriggerConditionFramed, [bound]),
         (AttachingHostFramed, [bound]),
         (StoredClassFramed, [bound]),
+        (StoredBlockersFramed, [bound]),
         (ChosenSourceFramed, [bound])
       ]
   -- A comparison against the SOURCE's measures, names (CR 702.60a's ripple) or

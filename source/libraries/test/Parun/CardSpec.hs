@@ -5177,10 +5177,16 @@ blockPermissionFilters permission =
 --     attachment bound at Binding.attachingObject (Eriette, the Beguiler's
 --     "that Aura's mana value").
 --   * StoredClassFramed -- a combat restriction's class a resolution stores
---     (RestrictedCreatures.Matching, ForbidBeingBlocked's pair), baked by
---     Parun.Engine.Resolve.Common.storedClass and then matched through a bare
---     Filter.contextFor. Unframed's answer for every atom but CR 110.2's
+--     (RestrictedCreatures.Matching, AimedAt.permanents, ForbidBeingBlocked's
+--     affected), baked by Parun.Engine.Resolve.Common.storedClass and then
+--     matched through Projection.sourceContext (Parun.Engine.RestrictedCreatures.covered,
+--     Parun.Engine.CombatRestriction's storedEvasions and cantAttackPermanent),
+--     which fills the source's host through CR 608.2h (Wings of Hubris).
+--     Unframed's answer for every other atom but CR 110.2's
 --     Filter.ControllerRelatesToBound, which the bake writes in (Mark for Death).
+--   * StoredBlockersFramed -- ForbidBeingBlocked's blockers, baked as
+--     StoredClassFramed's class is but matched in the ATTACKER's frame
+--     (Projection.pairwiseContext), where the source's host is unknown.
 --   * ChosenSourceFramed -- CR 609.7a's chosen source on a prevention or
 --     redirection effect, matched against each candidate by
 --     Parun.Engine.Resolve.Common.damageSourceCandidates through
@@ -5377,6 +5383,8 @@ data Framing
   | -- | A resolution's stored CR 611.2c combat restriction class. See the
     -- overview above.
     StoredClassFramed
+  | -- | A stored CR 509.1b evasion's blocker class. See the overview above.
+    StoredBlockersFramed
   | -- | CR 609.7a's chosen source. See the overview above.
     ChosenSourceFramed
   -- Bounded and Enum so the framing coverage case below enumerates
@@ -5472,6 +5480,8 @@ sweptForSingularSlots framing = case framing of
   AttachingHostFramed -> True
   -- SWEPT, as it was while Unframed: the split is about CR 110.2's bake.
   StoredClassFramed -> True
+  -- SWEPT, as StoredClassFramed is: the split is about the source's host.
+  StoredBlockersFramed -> True
   -- SWEPT, as it was while Unframed: the split is about CR 607.2d's chosen
   -- values, not about slots.
   ChosenSourceFramed -> True
@@ -5957,7 +5967,7 @@ effectFilters effect = case effect of
     frame Unframed (durationFilters duration) <> restrictedFilters affected <> fmap ((,) StoredClassFramed) (Maybe.maybeToList (aimedAt >>= AimedAt.permanents))
   -- ForbidAttack's Matching arm, read at
   -- Parun.Engine.CombatRestriction.storedEvasions.
-  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) -> frame Unframed (durationFilters duration) <> fmap ((,) StoredClassFramed) [f, barred]
+  Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) -> frame Unframed (durationFilters duration) <> [(StoredClassFramed, f), (StoredBlockersFramed, barred)]
   -- A defender naming players carries no Filter; one naming permanents is an
   -- ObjectRef like the Named attacker.
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration attacker defender) ->
