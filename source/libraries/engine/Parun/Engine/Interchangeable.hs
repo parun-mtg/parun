@@ -337,8 +337,13 @@ representatives pcs gs candidates =
 --     step while the stack holds one. They are read for their damage too
 --     (Game.damageBeforeThisTurn), through the two views objects compares
 --     and through actedOnBy. Each player's own last turn
---     (Game.ownLastTurn) is read for its attacks, by namedByRelation. Nothing
---     else reads them yet; a reader owes a line here.
+--     (Game.ownLastTurn) is read for its attacks, by namedByRelation. Every
+--     one is read, through Game.turnLog ThisGame, for its mutations
+--     (Quantity's TimesHappened Mutated), which are keyed by a merged
+--     permanent still on the battlefield, so Mentions' turnHistory reads
+--     them as a history read; and for its discards (TurnTally.CardsDiscarded),
+--     which count per PLAYER. Nothing else reads them yet; a reader owes a
+--     line here.
 --   * TurnRegisters.permanentsAsTurnBegan is keyed by every permanent, but no
 --     choice this turn can change it and it is read only by a Count over the
 --     whole record, so what two candidates' entries say cannot separate them.
