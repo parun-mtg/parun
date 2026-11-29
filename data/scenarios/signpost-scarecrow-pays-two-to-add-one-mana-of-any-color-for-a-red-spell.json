@@ -82,7 +82,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Signpost Scarecrow's {2} ability turns two generic mana into one mana of a chosen colour",
+  "description": "CR 605.1a, 605.3b, 106.4: Signpost Scarecrow's {2} ability turns two generic mana into one mana of a chosen colour",
   "timeline": [
     {
       "do": {

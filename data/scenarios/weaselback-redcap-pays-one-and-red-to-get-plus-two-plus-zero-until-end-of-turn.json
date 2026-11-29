@@ -82,7 +82,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Weaselback Redcap's {1}{R} ability gives only itself +2/+0, twice for +4/+0, until end of turn",
+  "description": "CR 611.2a, 613.4c: Weaselback Redcap's {1}{R} ability gives only itself +2/+0, twice for +4/+0, until end of turn",
   "timeline": [
     {
       "check": {

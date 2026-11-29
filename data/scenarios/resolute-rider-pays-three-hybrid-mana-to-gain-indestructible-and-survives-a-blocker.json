@@ -124,7 +124,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Resolute Rider's {W/B}{W/B}{W/B} ability gives it indestructible until end of turn, so it survives lethal damage from a blocker while a creature beside it dies",
+  "description": "CR 702.12b, 704.5g: Resolute Rider's {W/B}{W/B}{W/B} ability gives it indestructible until end of turn, so it survives lethal damage from a blocker while a creature beside it dies",
   "timeline": [
     {
       "check": {

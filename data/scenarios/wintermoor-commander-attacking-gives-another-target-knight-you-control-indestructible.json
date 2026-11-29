@@ -101,7 +101,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Whenever Wintermoor Commander attacks, the other Knight its controller targets survives a blocker's lethal damage while an attacking Knight not chosen dies",
+  "description": "CR 508.3a, 702.12b: Whenever Wintermoor Commander attacks, the other Knight its controller targets survives a blocker's lethal damage while an attacking Knight not chosen dies",
   "timeline": [
     {
       "do": {

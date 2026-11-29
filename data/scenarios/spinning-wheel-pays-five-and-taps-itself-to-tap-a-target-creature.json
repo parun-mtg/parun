@@ -118,7 +118,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Spinning Wheel's {5}, {T} ability taps the target creature and only it",
+  "description": "CR 602.2: Spinning Wheel's {5}, {T} ability taps the target creature and only it",
   "timeline": [
     {
       "check": {

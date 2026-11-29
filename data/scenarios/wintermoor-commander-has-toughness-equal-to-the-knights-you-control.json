@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Wintermoor Commander's toughness equals the number of Knights its controller controls, counting itself and not an opponent's Knight or a non-Knight",
+  "description": "CR 604.3, 208.2a: Wintermoor Commander's toughness equals the number of Knights its controller controls, counting itself and not an opponent's Knight or a non-Knight",
   "timeline": [
     {
       "check": {

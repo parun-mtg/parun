@@ -67,7 +67,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Stormfist Crusader's upkeep trigger makes each of three players draw a card and lose 1 life at its controller's upkeep and not at an opponent's",
+  "description": "CR 603.2, 121.1, 119.3: Stormfist Crusader's upkeep trigger makes each of three players draw a card and lose 1 life at its controller's upkeep and not at an opponent's",
   "timeline": [
     {
       "check": {

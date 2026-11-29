@@ -93,7 +93,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Shinechaser gets +1/+1 as long as its controller controls an artifact and another +1/+1 as long as they control an enchantment; an opponent's permanents give nothing",
+  "description": "CR 604.1, 613.4c: Shinechaser gets +1/+1 as long as its controller controls an artifact and another +1/+1 as long as they control an enchantment; an opponent's permanents give nothing",
   "timeline": [
     {
       "check": {

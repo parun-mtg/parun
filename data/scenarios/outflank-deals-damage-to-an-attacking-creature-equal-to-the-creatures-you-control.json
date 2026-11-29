@@ -143,7 +143,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Outflank deals damage to the attacking creature equal to the creatures its caster controls, and a creature not attacking or blocking is no target",
+  "description": "CR 120.3e, 115.1, 506.3: Outflank deals damage to the attacking creature equal to the creatures its caster controls, and a creature not attacking or blocking is no target",
   "timeline": [
     {
       "do": {

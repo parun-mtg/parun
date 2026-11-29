@@ -87,7 +87,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Worthy Knight creates a 1/1 white Human token when its controller casts a Knight spell, not for a non-Knight spell and not for an opponent's own Worthy Knight",
+  "description": "CR 603.2, 111.1: Worthy Knight creates a 1/1 white Human token when its controller casts a Knight spell, not for a non-Knight spell and not for an opponent's own Worthy Knight",
   "timeline": [
     {
       "do": {

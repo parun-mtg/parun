@@ -110,7 +110,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Resolute Rider's {W/B}{W/B} ability gives it lifelink until end of turn, so its combat damage gains its controller life and a creature beside it gains none",
+  "description": "CR 702.15b, 611.2a: Resolute Rider's {W/B}{W/B} ability gives it lifelink until end of turn, so its combat damage gains its controller life and a creature beside it gains none",
   "timeline": [
     {
       "check": {

@@ -94,7 +94,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "When Venerable Knight dies it puts a +1/+1 counter on the target Knight its controller chose, and a non-Knight or an opponent's Knight gets none",
+  "description": "CR 700.4, 603.10a, 122.1: When Venerable Knight dies it puts a +1/+1 counter on the target Knight its controller chose, and a non-Knight or an opponent's Knight gets none",
   "timeline": [
     {
       "do": {

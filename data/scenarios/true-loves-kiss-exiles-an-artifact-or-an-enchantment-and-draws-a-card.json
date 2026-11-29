@@ -68,7 +68,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "True Love's Kiss exiles the target artifact or enchantment, then its caster draws a card; a creature is no target",
+  "description": "CR 115.1, 121.1: True Love's Kiss exiles the target artifact or enchantment, then its caster draws a card; a creature is no target",
   "timeline": [
     {
       "player": "alice",
