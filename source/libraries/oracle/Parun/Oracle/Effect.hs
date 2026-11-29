@@ -847,7 +847,7 @@ joined context predicates = case predicates of
           <> imperativeAnd
     -- Free: two sentences (Afterlife Insurance), "and" (Bad Deal) or, after
     -- an imperative, ", then" (Macabre Waltz) or "and" (Sorcerer's Strongbox).
-    | Predicate.implied p || Predicate.implied q -> apart <> apartRestated <> together <> togetherX <> thenImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
+    | Predicate.implied p || Predicate.implied q -> apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
     -- Free: "and" (Vampiric Feast), two sentences (Soul Shred) or, after an
     -- instruction naming no subject, ", then" (Rust Harvester).
     | otherwise -> together <> apart <> togetherX <> durationFirst <> durationFirstX <> subjectlessThen <> sourceAgain
@@ -889,6 +889,9 @@ joined context predicates = case predicates of
       -- Free: a series, whose last step alone keeps "then" (Curse-Marred
       -- Demon's "put it into your hand, shuffle, then discard a card at random").
       thenImperative = [(Prose.sentence (first <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Maybe.isNothing (Predicate.subject p), Predicate.implied q, first <- clauseText p : serial (clauseText p)]
+      -- Free: a stated subject's clause, then an imperative (Burning Prophet's
+      -- "this creature gets +1/+0 until end of turn, then scry 1").
+      statedThenImperative = [(Prose.sentence (clauseText p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Maybe.isJust (Predicate.subject p), not (Predicate.implied p), Predicate.implied q]
       serial t = [Text.dropEnd 5 before <> rest | let (before, rest) = Text.breakOnEnd (Text.pack ", then ") t, not (Text.null before)]
       andImperative = [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Maybe.isNothing (Predicate.subject p), Predicate.implied q]
       -- Free: an imperative joined to a stated subject (Vampire Gourmand).
