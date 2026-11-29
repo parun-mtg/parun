@@ -5987,8 +5987,8 @@ restoreKeepingLibraryActions before = do
 --
 -- The answer is the residual cost and the SUBSTITUTES APART, rather than one
 -- cost with their components folded in: CR 702.51c's record is of the
--- creatures tapped THIS way, and Binding.tappedPermanent names every permanent
--- any tap component of the cost took (`paySubstituting`).
+-- creatures tapped THIS way, and Binding.tappedPermanent names only what the
+-- cost's own tap components took (`paySubstituting`).
 announceSubstitutions :: ([CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId -> ObjectId -> GameState -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural)])]) -> PlayerId -> ObjectId -> Cost Keyword.Type.Keyword -> Game (Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural)])
 announceSubstitutions substituting pid oid cost = do
   slots <- State.gets (announcedSlots (Just oid))
@@ -6192,8 +6192,8 @@ payReadingThen slots perform began moment subject spending pid oid cost = fmap (
 -- creature the offer can spend.
 --
 -- KEPT APART is the other half, and CR 702.51c's: the record is of the creatures
--- tapped THIS way, where Binding.tappedPermanent names every permanent any tap
--- component of the cost took. The second answer is the slots the CONVOKING
+-- tapped THIS way, where Binding.tappedPermanent names only what the cost's own
+-- tap components took. The second answer is the slots the CONVOKING
 -- substitutes bound alone (`convokes`), and Parun.Engine.Cast reads it.
 --
 -- `earlier` are the mana windows the announcement already ran for OTHER
@@ -6289,6 +6289,12 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
         -- bindings stay apart (CR 702.51c), after the other substitutes. The
         -- payer still picks every permanent in each group, so the order between
         -- the groups decides nothing.
+        --
+        -- The payment's slots are the cost's OWN components' alone: a
+        -- substitute pays the mana cost (CR 702.51a), so "the creature tapped
+        -- to pay this spell's additional cost" never names a convoker.
+        -- data/scenarios/swallow-whole-convoked-grows-only-the-creature-tapped-for-its-additional-cost
+        -- proves it.
         let (convoking, others) = List.partition (convokes . fst) substitutes
         (outcome, substituted) <- case paidOwn of
           Payment.Unpaid -> pure (Payment.Unpaid, Map.empty)
@@ -6300,7 +6306,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
                 paidConvoking <- paySubstitutes convoking
                 pure $ case paidConvoking of
                   Payment.Unpaid -> (Payment.Unpaid, Map.empty)
-                  Payment.Paid convoked -> (mergeBound bound (mergeBound convoked paidOthers), convoked)
+                  Payment.Paid convoked -> (Payment.Paid bound, convoked)
         -- CR 733.3 via 734.1: a payment completing a game choice the caller
         -- may not make again (Parun.Engine.Fragmented.forbidden) is reversed
         -- like an unpaid one, each window its payer's to keep, and noted as
