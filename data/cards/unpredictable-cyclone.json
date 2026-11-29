@@ -1,0 +1,164 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Cycling",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                }
+              ]
+            },
+            "searchFor": null
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Unpredictable Cyclone",
+      "oracleText": "If a cycling ability of another nonland card would cause you to draw a card, instead exile cards from the top of your library until you exile a card that shares a card type with the cycled card. You may cast that card without paying its mana cost. Then put the exiled cards that weren't cast this way on the bottom of your library in a random order.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "DrawR",
+            "value": {
+              "rewrite": {
+                "type": "RunEffects",
+                "value": {
+                  "effects": [
+                    {
+                      "type": "MoveToZone",
+                      "value": {
+                        "ref": {
+                          "type": "TopOfLibraryUntil",
+                          "value": {
+                            "count": {
+                              "type": "Literal",
+                              "value": 1
+                            },
+                            "filter": {
+                              "type": "Shares",
+                              "value": {
+                                "anchor": {
+                                  "type": "Bound",
+                                  "value": {
+                                    "slot": "thatCausingSource"
+                                  }
+                                },
+                                "trait": {
+                                  "type": "CardType"
+                                }
+                              }
+                            },
+                            "player": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          }
+                        },
+                        "slot": "exiled",
+                        "zone": "Exile"
+                      }
+                    },
+                    {
+                      "type": "OfferCast",
+                      "value": {
+                        "offer": {
+                          "withoutPayingManaCost": true
+                        },
+                        "ref": {
+                          "type": "EachCardFromAmong",
+                          "value": {
+                            "filter": {
+                              "type": "Shares",
+                              "value": {
+                                "anchor": {
+                                  "type": "Bound",
+                                  "value": {
+                                    "slot": "thatCausingSource"
+                                  }
+                                },
+                                "trait": {
+                                  "type": "CardType"
+                                }
+                              }
+                            },
+                            "slot": "exiled"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "MoveToZone",
+                      "value": {
+                        "placement": {
+                          "type": "RandomOrder",
+                          "value": "Bottom"
+                        },
+                        "ref": {
+                          "type": "InSlot",
+                          "value": "exiled"
+                        },
+                        "zone": "Library"
+                      }
+                    }
+                  ],
+                  "optional": false
+                }
+              },
+              "sourceFilter": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Land"
+                    }
+                  },
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "IsSource"
+                    }
+                  }
+                ]
+              },
+              "sourceKeyword": "Cycling",
+              "whose": {
+                "type": "You"
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

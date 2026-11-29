@@ -51,7 +51,7 @@ data BecameTarget = MkBecameTarget
     -- scan boundary rather than at the event.
     controller :: PlayerId.PlayerId,
     -- | CR 702.165a: the family of the keyword that represents `source`, for a
-    -- triggered ability a keyword of its source mints (Event.keywordOf);
+    -- triggered or activated ability a keyword mints (Event.keywordOf);
     -- Nothing for every other spell or ability. Captured at the event, for
     -- `controller`'s reason.
     keyword :: Maybe KeywordFamily.KeywordFamily
