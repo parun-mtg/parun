@@ -14,6 +14,7 @@ import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
@@ -93,15 +94,22 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantCastMoreThan (Filter.And []) 1)
+      (PlayerEffect.CantCastMoreThan (Filter.And []) 1 CastsCounted.EachTurn)
       " {\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}} "
   -- CR 601.3 / Phyrexian Censor: the limit counts only matching spells.
   Spec.it s "CantCastMoreThan matching" $
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantCastMoreThan (Filter.Not (Filter.HasSubtype Subtype.Phyrexian)) 1)
+      (PlayerEffect.CantCastMoreThan (Filter.Not (Filter.HasSubtype Subtype.Phyrexian)) 1 CastsCounted.EachTurn)
       " {\"type\":\"CantCastMoreThan\",\"value\":{\"matching\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Phyrexian\"}},\"count\":1}} "
+  -- CR 601.3 / Irencrag Feat: the limit counts only the casts after it began.
+  Spec.it s "CantCastMoreThan counted" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.CantCastMoreThan (Filter.And []) 1 CastsCounted.FromNow)
+      " {\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1,\"counted\":{\"type\":\"FromNow\"}}} "
   -- CR 613.11 / 601.2f / Thalia: the tag Parun.Codec.CostModifier's payload rides.
   Spec.it s "ModifyCost" $
     Common.assertCodec

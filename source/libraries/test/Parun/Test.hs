@@ -180,6 +180,7 @@ import qualified Parun.Codec.CastWindowSpec
 import qualified Parun.Codec.CastingPermissionSpec
 import qualified Parun.Codec.CastingRestrictionSpec
 import qualified Parun.Codec.CastingSpec
+import qualified Parun.Codec.CastsCountedSpec
 import qualified Parun.Codec.CasualtySpec
 import qualified Parun.Codec.ChangeCountSpec
 import qualified Parun.Codec.ChangeModeSpec
@@ -1404,6 +1405,7 @@ spec s reference corpus = do
   Parun.Codec.CastRepetitionSpec.spec s
   Parun.Codec.CardTallySpec.spec s
   Parun.Codec.CastWindowSpec.spec s
+  Parun.Codec.CastsCountedSpec.spec s
   Parun.Codec.ChangeWordSpec.spec s
   Parun.Codec.ChangeTextSpec.spec s
   Parun.Codec.CharacteristicColorsSpec.spec s

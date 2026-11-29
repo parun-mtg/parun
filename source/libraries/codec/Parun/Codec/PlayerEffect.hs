@@ -5,6 +5,7 @@ import qualified Parun.Codec.AlternativeActivationCost as AlternativeActivationC
 import qualified Parun.Codec.BearersTrigger as BearersTrigger
 import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Codec.CastFromZone as CastFromZone
+import qualified Parun.Codec.CastsCounted as CastsCounted
 import qualified Parun.Codec.CombatDeclaration as CombatDeclaration
 import qualified Parun.Codec.CostModifier as CostModifier
 import qualified Parun.Codec.CounterProhibition as CounterProhibition
@@ -42,6 +43,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.CastsCounted as CastsCounted.Type
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 
@@ -74,12 +76,14 @@ codec =
           (,)
             <$> Fields.required "matching" filterCodec fst
             <*> Fields.defaulted "onlyFirst" Nothing (Common.maybe TurnScope.codec) snd
-      -- The filter absent is every spell (Rule of Law).
+      -- The filter absent is every spell, the counted absent every cast this
+      -- turn (Rule of Law).
       castLimit =
         Fields.object $
-          (,)
-            <$> Fields.defaulted "matching" (Filter.Type.And []) filterCodec fst
-            <*> Fields.required "count" Common.natural snd
+          (,,)
+            <$> Fields.defaulted "matching" (Filter.Type.And []) filterCodec (\(x, _, _) -> x)
+            <*> Fields.required "count" Common.natural (\(_, x, _) -> x)
+            <*> Fields.defaulted "counted" CastsCounted.Type.EachTurn CastsCounted.codec (\(_, _, x) -> x)
       -- The keywords absent are none: the next spell gains nothing (CR 611.2f).
       nextSpell =
         Fields.object $
@@ -108,7 +112,7 @@ codec =
         tagOf
         [ Arm.nullary "CantCastSpells" PlayerEffect.CantCastSpells,
           Arm.payload "CantActivateAbilities" activationBan (uncurry PlayerEffect.CantActivateAbilities) (\x -> case x of PlayerEffect.CantActivateAbilities y z -> Just (y, z); _ -> Nothing),
-          Arm.payload "CantCastMoreThan" castLimit (uncurry PlayerEffect.CantCastMoreThan) (\x -> case x of PlayerEffect.CantCastMoreThan y z -> Just (y, z); _ -> Nothing),
+          Arm.payload "CantCastMoreThan" castLimit (\(y, z, w) -> PlayerEffect.CantCastMoreThan y z w) (\x -> case x of PlayerEffect.CantCastMoreThan y z w -> Just (y, z, w); _ -> Nothing),
           Arm.payload "ModifyCost" CostModifier.codec PlayerEffect.ModifyCost (\x -> case x of PlayerEffect.ModifyCost y -> Just y; _ -> Nothing),
           Arm.payload "AlternativeActivationCost" AlternativeActivationCost.codec PlayerEffect.AlternativeActivationCost (\x -> case x of PlayerEffect.AlternativeActivationCost y -> Just y; _ -> Nothing),
           Arm.payload "PlayAdditionalLands" LandAllowance.codec PlayerEffect.PlayAdditionalLands (\x -> case x of PlayerEffect.PlayAdditionalLands y -> Just y; _ -> Nothing),

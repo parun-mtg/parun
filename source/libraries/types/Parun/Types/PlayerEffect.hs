@@ -6,6 +6,7 @@ import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationC
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CounterProhibition as CounterProhibition
@@ -74,10 +75,11 @@ data PlayerEffect
     -- that aren't mana abilities" (whichKind), The Immortal Sun's "loyalty
     -- abilities" (whichLoyalty, CR 606.2).
     CantActivateAbilities (Filter.Filter Keyword.Keyword) (ActivationCriteria.ActivationCriteria Keyword.Keyword)
-  | -- | CR 601.3 / Rule of Law, Phyrexian Censor: this player can't cast more
-    -- than this many matching spells each turn; the Filter names both the spells
-    -- counted and those prohibited, the empty And every spell.
-    CantCastMoreThan (Filter.Filter Keyword.Keyword) Natural.Natural
+  | -- | CR 601.3 / Rule of Law, Phyrexian Censor, Irencrag Feat: this player
+    -- can't cast more than this many matching spells among the casts counted;
+    -- the Filter names both the spells counted and those prohibited, the empty
+    -- And every spell.
+    CantCastMoreThan (Filter.Filter Keyword.Keyword) Natural.Natural CastsCounted.CastsCounted
   | -- | CR 613.11 / 601.2f / 602.2b / Thalia, Heartstone, Drought: matching
     -- spells or activated abilities cost more, less or an additional cost.
     ModifyCost CostModifier.CostModifier
