@@ -295,7 +295,10 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- (Zurgo and Ojutai's "or battle") goes under `became`, the key
   -- `batchPartition` splits it off by, per the card's 2023-04-14 ruling. The
   -- damager joins Binding.combatDamagers, which batchBindings appends into the
-  -- occurrence's "those Dragons".
+  -- occurrence's "those Dragons". The event's amount goes under
+  -- Binding.eventAmount, which batchBindings sums to the damage the
+  -- occurrence's members dealt (CR 120.1): Quartzwood Crasher's "the amount of
+  -- damage those creatures dealt to that player".
   --
   -- Unconditional given a match: that matcher answers False for a damager with
   -- no view or a recipient the trigger does not name, and a permanent's view
@@ -312,6 +315,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
      in maybe id Binding.setTriggerPlayer damaged
           . maybe id Binding.setBecame battle
           . maybe id Binding.setDamagersController controller
+          . Binding.setEventAmount (DamageEvent.amount ev)
           $ Binding.setCombatDamagers (Seq.singleton damager) Map.empty
   -- CR 726.2's "its controller becomes the monarch": the damaging creature,
   -- under the reserved trigger-source slot Effect.BecomeMonarch's
@@ -1772,12 +1776,13 @@ eventBindingSlots cond = case cond of
   -- Decree's "that opponent" reads the first, Feline Sovereign's "that player"
   -- the second. The controller alone for "to one or more players", which names
   -- no one damaged player, and no controller for a filter naming none. The
-  -- damagers always, as a group (Zurgo and Ojutai's "those Dragons"). Under
+  -- damagers always, as a group (Zurgo and Ojutai's "those Dragons"), and
+  -- their damage's amount (Quartzwood Crasher). Under
   -- "or battle" the damaged player is only sometimes bound
   -- (eventBindingSlotsSometimes).
   TriggerCondition.PermanentsDealDamageToPlayer p ->
     Set.fromList
-      ( [Binding.combatDamagers]
+      ( [Binding.combatDamagers, Binding.eventAmount]
           <> [Binding.damagersController | not (PermanentsDealDamageToPlayer.anyController p)]
           <> [Binding.triggerPlayer | not (PermanentsDealDamageToPlayer.oneOrMorePlayers p), not (PermanentsDealDamageToPlayer.orBattle p)]
       )
