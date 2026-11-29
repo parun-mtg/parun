@@ -1,0 +1,86 @@
+{
+  "description": "CR 307.1 / 601.3d: without a permanent with flash, Mutual Destruction is not offered on an opponent's turn",
+  "note": "The board of the scenario without the suffix, Llanowar Elves in place of Ambush Viper: alice holds the same mana and the same creatures to sacrifice.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Llanowar Elves",
+            "label": "flasher",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mutual Destruction",
+            "label": "md"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "Offered",
+          "is": [
+            "Pass",
+            "ActivateManaAbility $flasher",
+            "ActivateManaAbility $s1"
+          ],
+          "player": "alice"
+        }
+      }
+    }
+  ]
+}
