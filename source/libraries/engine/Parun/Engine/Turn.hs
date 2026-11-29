@@ -175,6 +175,21 @@ eventsThisTurn gs
   | Map.null (GameState.parkedTurns gs) = TurnRegisters.events (GameState.turn gs)
   | otherwise = mergedOn LoggedEvent.group (fmap TurnRegisters.events (runningRegisters gs))
 
+-- | CR 506.1 / 511.3: the suffix of eventsThisTurn since the latest beginning
+-- of combat step of GameState.turn's own began (CR 807.4b: another running Grand
+-- Melee turn's combat is not this one); empty outside a combat phase, whose end
+-- CR 511.3 marks.
+eventsThisCombat :: GameState -> Seq LoggedEvent.LoggedEvent
+eventsThisCombat gs =
+  let logged = eventsThisTurn gs
+      combatBegan entry = case LoggedEvent.event entry of
+        GameEvent.StepBegan began -> StepBegan.phase began == Phase.Combat CombatStep.BeginningOfCombat
+        _ -> False
+      ownBegan = List.find combatBegan (List.reverse (Foldable.toList (TurnRegisters.events (GameState.turn gs))))
+   in case TurnRegisters.phase (GameState.turn gs) of
+        Phase.Combat _ -> Seq.reverse (Seq.takeWhileL (\entry -> Just entry /= ownBegan) (Seq.reverse logged))
+        _ -> Seq.empty
+
 -- | CR 103.8: whether the game's first turn is yet to begin: the players
 -- mulligan (CR 103.5) and take opening-hand actions (CR 103.6), the turn
 -- registers waiting at its untap step.
