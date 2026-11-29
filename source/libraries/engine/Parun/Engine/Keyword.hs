@@ -212,6 +212,8 @@ import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.Parity as Parity
+import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
@@ -4869,8 +4871,8 @@ mintedRemovalRestrictionsFor keyword =
 -- `already`, the host's attachments stamped no later than the granter (CR
 -- 613.7e restamps each attach, so that is "already attached when the effect
 -- started to apply").
-grantedBy :: ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe PlayerId -> [ObjectId] -> Keyword -> Keyword
-grantedBy granter chosen colorless subtype cardType you already keyword = case withChoices chosen colorless subtype cardType keyword of
+grantedBy :: ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural -> Maybe PlayerId -> [ObjectId] -> Keyword -> Keyword
+grantedBy granter chosen colorless subtype cardType number you already keyword = case withChoices chosen colorless subtype cardType number keyword of
   Keyword.Protection protection ->
     Keyword.Protection protection {Protection.spares = fmap spare (Protection.spares protection)}
   -- Scotty, Miracle Worker's "Scotty can't be beamed up to cast a spell this
@@ -4895,12 +4897,16 @@ grantedBy granter chosen colorless subtype cardType you already keyword = case w
 -- Guides' "snow landwalk of the chosen type"), with the chosen subtype written
 -- in, and the empty Or, no land at all, where none was chosen. A bare
 -- Filter.HasChosenCardType protection quality with the chosen card type
--- written in, and the empty Or where none was (Serra's Emissary).
+-- written in, and the empty Or where none was (Serra's Emissary). A bare
+-- Filter.ManaValueParity ParityOperand.ChosenParity protection quality with
+-- the parity of the chosen number written in, and the empty Or where none was
+-- (Lavabrink Venturer): unbaked, CR 702.16a's quality is read with the OTHER
+-- object as the filter's source, which chose nothing.
 -- grantedBy's first half, and Parun.Engine.Projection.freezeQuantities' whole
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
 -- by the time the grant is projected.
-withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Keyword -> Keyword
-withChoices chosen colorless subtype cardType keyword = case keyword of
+withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural -> Keyword -> Keyword
+withChoices chosen colorless subtype cardType number keyword = case keyword of
   Keyword.Protection protection
     | Protection.quality protection == Filter.HasChosenColor ->
         Keyword.Protection
@@ -4911,6 +4917,11 @@ withChoices chosen colorless subtype cardType keyword = case keyword of
         Keyword.Protection
           protection
             { Protection.quality = maybe (Filter.Or []) Filter.HasCardType cardType
+            }
+    | Protection.quality protection == Filter.ManaValueParity ParityOperand.ChosenParity ->
+        Keyword.Protection
+          protection
+            { Protection.quality = maybe (Filter.Or []) (\n -> Filter.ManaValueParity (ParityOperand.Printed (if even n then Parity.Even else Parity.Odd))) number
             }
   Keyword.Hexproof (Just Filter.HasChosenColor) -> Keyword.Hexproof (Just baked)
   Keyword.Landwalk criterion -> Keyword.Landwalk (landOf criterion)
