@@ -103,7 +103,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 507.1, 701.17a: at the beginning of combat on its controller's turn, Mindwrack Harpy makes each player mill three cards",
+  "description": "CR 603.2b, 701.17a: at the beginning of combat on its controller's turn, Mindwrack Harpy makes each player mill three cards",
   "timeline": [
     {
       "check": {

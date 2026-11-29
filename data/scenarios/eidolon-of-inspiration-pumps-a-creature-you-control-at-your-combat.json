@@ -81,7 +81,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 507.1, 603.2, 611.2a, 514.2: at the beginning of combat on its controller's turn, Eidolon of Inspiration gives target creature they control +2/+0 until end of turn; it does not trigger on an opponent's turn",
+  "description": "CR 603.2b, 611.2a, 514.2: at the beginning of combat on its controller's turn, Eidolon of Inspiration gives target creature they control +2/+0 until end of turn; it does not trigger on an opponent's turn",
   "timeline": [
     {
       "do": {

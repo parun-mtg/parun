@@ -85,7 +85,7 @@
     ],
     "step": "Upkeep"
   },
-  "description": "CR 503.1a, 122.1a: at the beginning of its controller's upkeep, Victory's Envoy puts a +1/+1 counter on each other creature they control",
+  "description": "CR 603.2b, 122.1a: at the beginning of its controller's upkeep, Victory's Envoy puts a +1/+1 counter on each other creature they control",
   "timeline": [
     {
       "check": {
