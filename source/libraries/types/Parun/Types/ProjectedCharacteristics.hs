@@ -387,6 +387,9 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     tapCounts :: Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)],
     -- | Is this object's loyalty its toughness (Modification.LoyaltyIsToughness)?
     loyaltyIsToughness :: Bool,
+    -- | CR 120.6 / 704.5g: is lethal damage to this creature measured against its
+    -- power (Modification.LethalDamageByPower)? Not copiable (CR 707.2).
+    lethalDamageByPower :: Bool,
     -- | CR 707.2 / 601.2b: the printed additional costs the copiable face
     -- carries (Face.additionalCosts), read by Game.castingFaceOf.
     additionalCosts :: [CostComponent.CostComponent Keyword.Keyword],

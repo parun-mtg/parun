@@ -488,4 +488,7 @@ data Modification ability
   | -- | Planeswalkerificate's "its toughness becomes its loyalty", in no CR rule
     -- (docs/decisions.md, "What a toughness that is loyalty does").
     LoyaltyIsToughness
+  | -- | CR 120.6 / 704.5g: lethal damage to this creature is measured against
+    -- its power rather than its toughness (Zilortha, Strength Incarnate).
+    LethalDamageByPower
   deriving (Eq, Ord, Show)
