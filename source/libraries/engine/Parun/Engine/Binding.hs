@@ -382,6 +382,8 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 --     1/1 green Saproling creature tokens".
 --   * CR 120.3's damage to the bearer -- Coalhauler Swine's "it deals that much
 --     damage to each player".
+--   * CR 603.2c's batch of permanents dealing damage to a player, summed --
+--     Quartzwood Crasher's "the amount of damage those creatures dealt".
 --
 -- No ability bears two conditions, so they can never collide on one object, and
 -- Parun.Engine.Event.Binding.eventBindingSlots is what tells the card lint which of them
