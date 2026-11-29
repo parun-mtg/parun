@@ -49,7 +49,6 @@ import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Combat as Combat
-import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControlMargin as ControlMargin
 import qualified Parun.Types.Convoking as Convoking
@@ -96,7 +95,6 @@ import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
-import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import Parun.Types.PlayerId (PlayerId)
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -110,7 +108,6 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpellWasCast as SpellWasCast
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.Trait as Trait
@@ -1455,6 +1452,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.actedThisTurn = actedThisTurn oid gs,
           Filter.arrivalThisTurn = Game.arrivalThisTurn oid gs,
           Filter.arrivalSinceOwnLastTurn = Game.arrivalSinceOwnLastTurn oid gs,
+          Filter.arrivalThisCombat = Game.arrivalThisCombat oid gs,
           Filter.enteredUnderThisTurn = Game.enteredUnderThisTurn oid (Just (LastKnown.controller lastKnown)) gs,
           -- Zoned as Projection.View.viewOfCharacteristics' is. A regression
           -- fence: no card asks it of an arrival that has left again.
@@ -1638,21 +1636,12 @@ countersMovedThisTurn oid gs =
 -- recipient is the one the damage was finally dealt to, so CR 614.9's
 -- redirection counts against where it landed. Each recipient rides beside the
 -- event's kind (CR 510 / 608), for a card that asks about combat damage alone,
--- and whether the event came during the combat phase in progress: after the
--- latest beginning of combat step of GameState.turn's own began (CR 506.1,
--- 807.4b: another running Grand Melee turn's combat is not this one), and
--- never outside a combat phase, whose end CR 511.3 marks.
+-- and whether the event came during the combat phase in progress
+-- (Turn.eventsThisCombat).
 dealtDamageTo :: ObjectId -> GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType, Bool)
 dealtDamageTo oid gs =
-  let logged = Foldable.toList (Turn.eventsThisTurn gs)
-      events = fmap LoggedEvent.event logged
-      combatBegan entry = case LoggedEvent.event entry of
-        GameEvent.StepBegan began -> StepBegan.phase began == Phase.Combat CombatStep.BeginningOfCombat
-        _ -> False
-      ownBegan = List.find combatBegan (List.reverse (Foldable.toList (TurnRegisters.events (GameState.turn gs))))
-      sinceCombatBegan = case TurnRegisters.phase (GameState.turn gs) of
-        Phase.Combat _ -> length (takeWhile (\entry -> Just entry /= ownBegan) (List.reverse logged))
-        _ -> 0
+  let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+      sinceCombatBegan = Seq.length (Turn.eventsThisCombat gs)
       (beforeCombat, thisCombat) = List.splitAt (length events - sinceCombatBegan) events
       byIt during event = case event of
         GameEvent.DamageDealt ev | DamageEvent.source ev == oid -> fmap (\recipient -> (recipient, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev, during)) (Game.damageRecipient event)
@@ -1902,6 +1891,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- than one -- `leftLibraryThisTurn` above's reason again.
       Filter.arrivalThisTurn = Nothing,
       Filter.arrivalSinceOwnLastTurn = Map.empty,
+      Filter.arrivalThisCombat = Nothing,
       Filter.enteredUnderThisTurn = Nothing,
       -- CR 702.122c relates two OBJECTS, and this view describes a snapshot
       -- rather than one -- `leftLibraryThisTurn` above's reason again.

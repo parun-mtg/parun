@@ -4143,6 +4143,11 @@ enteredUnderThisTurn oid current gs
 arrivalThisTurn :: ObjectId -> GameState -> Maybe MovedBetween.MovedBetween
 arrivalThisTurn oid gs = arrivalIn (Turn.eventsThisTurn gs) oid
 
+-- The same entry, over the combat phase in progress alone (Turn.eventsThisCombat).
+-- Filter.EnteredThisTurn's ThisCombat window reads it.
+arrivalThisCombat :: ObjectId -> GameState -> Maybe MovedBetween.MovedBetween
+arrivalThisCombat oid gs = arrivalIn (Turn.eventsThisCombat gs) oid
+
 -- The same entry, over every turn since each player's own most recent turn
 -- ended (ownLastTurn), the live one included, keyed by each player still in
 -- the game it falls within. A player whose first turn has not ended reads the

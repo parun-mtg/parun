@@ -195,7 +195,7 @@ objects pcs gs a b =
           Filter.Engine.actedThisTurn view,
           -- Paired: the tuple is at its Eq instance's width.
           (Filter.Engine.arrivalThisTurn view, Filter.Engine.enteredUnderThisTurn view),
-          Filter.Engine.arrivalSinceOwnLastTurn view,
+          (Filter.Engine.arrivalSinceOwnLastTurn view, Filter.Engine.arrivalThisCombat view),
           Filter.Engine.crewedThisTurn view,
           Filter.Engine.convokedThisTurn view,
           Filter.Engine.saddledThisTurn view,

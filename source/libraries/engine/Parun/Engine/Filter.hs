@@ -450,12 +450,15 @@ data View = MkView
     -- window turns on the perspective, which the builders that fill this field
     -- do not hold. LAZY for `arrivalThisTurn`'s reason.
     arrivalSinceOwnLastTurn :: Map.Map PlayerId.PlayerId MovedBetween.MovedBetween,
+    -- CR 506.1 / 608.2i: the same arrival over the combat phase in progress
+    -- alone (Game.arrivalThisCombat). LAZY for `arrivalThisTurn`'s reason.
+    arrivalThisCombat :: Maybe MovedBetween.MovedBetween,
     -- CR 110.2 / 608.2i: the player this candidate entered the battlefield
     -- under, if it entered this turn (Game.enteredUnderThisTurn). LAZY for
     -- `arrivalThisTurn`'s reason.
     enteredUnderThisTurn :: Maybe PlayerId.PlayerId,
     -- CR 702.122c: which objects did this candidate crew earlier this turn? The
-    -- same log the three fields above read, and LAZY for their reason -- nothing
+    -- same log the fields above read, and LAZY for their reason -- nothing
     -- forces it unless a Filter contains CrewedThisTurn.
     --
     -- The VEHICLES rather than a Bool, because rule 702.122c's relation has two
@@ -1210,6 +1213,7 @@ nobodyView =
       actedThisTurn = Set.empty,
       arrivalThisTurn = Nothing,
       arrivalSinceOwnLastTurn = Map.empty,
+      arrivalThisCombat = Nothing,
       enteredUnderThisTurn = Nothing,
       -- CR 702.122b crews with a CREATURE, and a player is not one -- CR 506.3
       -- rules the combat fields above out for the same kind of reason.
@@ -3185,6 +3189,7 @@ matches context view predicate = case predicate of
     let arrival = case window of
           EntryWindow.ThisTurn -> arrivalThisTurn view
           EntryWindow.SinceOwnLastTurn -> perspective context >>= \you -> Map.lookup you (arrivalSinceOwnLastTurn view)
+          EntryWindow.ThisCombat -> arrivalThisCombat view
         enteredUnder relation = case (perspective context, enteredUnderThisTurn view) of
           (Just you, Just player) -> relationHolds context relation you player
           _ -> False

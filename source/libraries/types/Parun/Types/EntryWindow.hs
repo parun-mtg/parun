@@ -9,4 +9,7 @@ data EntryWindow
     -- (Game.ownLastTurn) -- Premature Burial's "entered since your last turn
     -- ended".
     SinceOwnLastTurn
+  | -- | CR 506.1 / 511.3: the combat phase in progress (Turn.eventsThisCombat)
+    -- -- Storrev, Devkarin Lich's "put there this combat".
+    ThisCombat
   deriving (Bounded, Enum, Eq, Ord, Show)
