@@ -1,8 +1,10 @@
 module Parun.Codec.ForbiddenAct where
 
 import qualified Parun.Codec.AbilityKind as AbilityKind
+import qualified Parun.Codec.CausedAct as CausedAct
 import qualified Parun.Codec.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Codec.LimitedAct as LimitedAct
+import qualified Parun.Codec.PlayerScope as PlayerScope
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -17,7 +19,8 @@ codec =
       Arm.nullary "LoseLife" ForbiddenAct.LoseLife,
       Arm.payload "MoreThanEachTurn" limit (uncurry ForbiddenAct.MoreThanEachTurn) (\x -> case x of ForbiddenAct.MoreThanEachTurn y z -> Just (y, z); _ -> Nothing),
       Arm.payload "PayToCastOrActivate" payment (uncurry ForbiddenAct.PayToCastOrActivate) (\x -> case x of ForbiddenAct.PayToCastOrActivate y z -> Just (y, z); _ -> Nothing),
-      Arm.nullary "BecomeMonarch" ForbiddenAct.BecomeMonarch
+      Arm.nullary "BecomeMonarch" ForbiddenAct.BecomeMonarch,
+      Arm.payload "CausedTo" caused (uncurry ForbiddenAct.CausedTo) (\x -> case x of ForbiddenAct.CausedTo y z -> Just (y, z); _ -> Nothing)
     ]
   where
     limit =
@@ -30,6 +33,11 @@ codec =
         (,)
           <$> Fields.required "payment" ForbiddenPayment.codec fst
           <*> Fields.defaulted "whichKind" Nothing (Common.maybe AbilityKind.codec) snd
+    caused =
+      Fields.object $
+        (,)
+          <$> Fields.required "act" CausedAct.codec fst
+          <*> Fields.required "cause" PlayerScope.codec snd
 
 tagOf :: ForbiddenAct.ForbiddenAct -> String
 tagOf x = case x of
@@ -38,3 +46,4 @@ tagOf x = case x of
   ForbiddenAct.MoreThanEachTurn {} -> "MoreThanEachTurn"
   ForbiddenAct.PayToCastOrActivate {} -> "PayToCastOrActivate"
   ForbiddenAct.BecomeMonarch -> "BecomeMonarch"
+  ForbiddenAct.CausedTo {} -> "CausedTo"

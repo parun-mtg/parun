@@ -75,6 +75,7 @@ import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastsCounted as CastsCounted
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CostAddition as CostAddition
 import Parun.Types.CostAdjustments (CostAdjustments)
 import qualified Parun.Types.CostAdjustments as CostAdjustments
@@ -4774,6 +4775,7 @@ prohibitsMore act count pid gs =
         ForbiddenAct.LoseLife -> False
         ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.CausedTo {} -> False
    in forbids reaches pid gs
 
 -- CR 119.4b / 601.2h / 602.2b: does an effect say `pid` can't pay life toward
@@ -4791,6 +4793,26 @@ prohibitsPayingLife subject pid gs =
   let reaches forbidden = case forbidden of
         ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife which -> paymentReaches which subject
         ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing _) _ -> False
+        ForbiddenAct.GainLife -> False
+        ForbiddenAct.LoseLife -> False
+        ForbiddenAct.MoreThanEachTurn {} -> False
+        ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.CausedTo {} -> False
+   in forbids reaches pid gs
+
+-- CR 609.1 / 101.2: does an effect say `pid` can't be caused to perform `act`
+-- by a spell or ability `causeController` controls (Tamiyo, Collector of
+-- Tales)? The scope is anchored to `pid`, prohibitsSearching's cause axis. Read
+-- with Scratch.causing's controller by Parun.Engine.Event's sacrifice and
+-- discard funnels, and with the resolving controller ahead of an edict's or a
+-- discard's choice and of CR 118.12's offer (Parun.Engine.Resolve.Common.causablyPaid).
+-- A cost to cast or activate causes nothing (Cost.payComponent), and neither
+-- does CR 514.1's cleanup discard, so Tamiyo's rulings of 2019-05-03 leave both.
+prohibitsBeingCausedTo :: CausedAct.CausedAct -> PlayerId -> PlayerId -> GameState -> Bool
+prohibitsBeingCausedTo act pid causeController gs =
+  let reaches forbidden = case forbidden of
+        ForbiddenAct.CausedTo caused scope -> caused == act && inScope causeController pid gs scope
+        ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.GainLife -> False
         ForbiddenAct.LoseLife -> False
         ForbiddenAct.MoreThanEachTurn {} -> False

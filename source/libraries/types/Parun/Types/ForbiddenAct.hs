@@ -2,12 +2,14 @@ module Parun.Types.ForbiddenAct where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
 import qualified Parun.Types.LimitedAct as LimitedAct
+import qualified Parun.Types.PlayerScope as PlayerScope
 
 -- | What Parun.Types.PlayerEffect's Cant arm says a player can't do (CR 101.2):
--- the restrictions that name an act and nothing else, each asked of the player
--- ahead of the act by Parun.Engine.PlayerEffect.forbids.
+-- the restrictions that name an act, and at most who may not cause it, each
+-- asked of the player ahead of the act by Parun.Engine.PlayerEffect.forbids.
 data ForbiddenAct
   = -- | CR 119.7 / Giant Cindermaw, Platinum Emperion.
     --
@@ -42,4 +44,8 @@ data ForbiddenAct
     PayToCastOrActivate ForbiddenPayment.ForbiddenPayment (Maybe AbilityKind.AbilityKind)
   | -- | CR 726.1 / 101.2 / Jared Carthalion, True Heir.
     BecomeMonarch
+  | -- | CR 609.1 / 101.2 / Tamiyo, Collector of Tales: being caused to perform
+    -- the act by a spell or ability whose controller the scope names, anchored
+    -- to the prohibited player (Parun.Types.CantSearchLibraries' cause).
+    CausedTo CausedAct.CausedAct PlayerScope.PlayerScope
   deriving (Eq, Ord, Show)

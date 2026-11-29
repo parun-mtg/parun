@@ -2443,6 +2443,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.LoseLife -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
+    ForbiddenAct.CausedTo {} -> pure effect
   PlayerEffect.Precluded _ -> pure effect
   PlayerEffect.Shows _ -> pure effect
   PlayerEffect.RevealsDraw _ -> pure effect

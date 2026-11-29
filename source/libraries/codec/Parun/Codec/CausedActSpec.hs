@@ -1,0 +1,13 @@
+module Parun.Codec.CausedActSpec where
+
+import qualified Parun.Codec.CausedAct as CausedAct
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.CausedAct as CausedAct
+
+spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.CausedAct" $ do
+  Spec.it s "Sacrifice" $
+    Common.assertCodec s CausedAct.codec CausedAct.Sacrifice " \"Sacrifice\" "
+  Spec.it s "round trips every constructor" $ Common.assertEnumCodec s CausedAct.codec
+  Spec.it s "has a schema" $ Common.assertHasSchema s CausedAct.codec

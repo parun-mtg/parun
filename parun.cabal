@@ -437,6 +437,8 @@ library codec
     Parun.Codec.Casualty
     Parun.Codec.CasualtySpec
     Parun.Codec.Cause
+    Parun.Codec.CausedAct
+    Parun.Codec.CausedActSpec
     Parun.Codec.CausedBy
     Parun.Codec.ChangeCount
     Parun.Codec.ChangeCountSpec
@@ -3224,6 +3226,7 @@ library types
     Parun.Types.CastWindow
     Parun.Types.Casualty
     Parun.Types.Cause
+    Parun.Types.CausedAct
     Parun.Types.CausedBy
     Parun.Types.ChangeCount
     Parun.Types.ChangeMode

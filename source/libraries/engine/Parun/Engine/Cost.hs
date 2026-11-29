@@ -102,6 +102,7 @@ import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.CastingPermission as CastingPermission
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Chosen as Chosen
@@ -2604,6 +2605,67 @@ combineLoyalty components = case break numbered components of
      in before <> (combined : filter (not . numbered) after)
   where
     numbered = Maybe.isJust . Loyalty.loyaltyAmountOf
+
+-- CR 609.1 / 101.2: the act a component makes its payer perform that an
+-- effect can say a spell or ability can't cause (Parun.Types.CausedAct),
+-- Nothing for every other. Read by Parun.Engine.Resolve.Common for CR 118.12's
+-- offer (Tamiyo, Collector of Tales' ruling of 2019-05-03).
+--
+-- EXHAUSTIVE with no wildcard, statesHiddenQuality's posture.
+causedActOf :: CostComponent.CostComponent keyword -> Maybe CausedAct.CausedAct
+causedActOf component = case component of
+  CostComponent.SacrificeThis -> Just CausedAct.Sacrifice
+  CostComponent.Sacrifice {} -> Just CausedAct.Sacrifice
+  CostComponent.DiscardCards {} -> Just CausedAct.Discard
+  CostComponent.DiscardThis _ -> Just CausedAct.Discard
+  -- CR 701.61a's forage may sacrifice a Food, but may exile instead, so the
+  -- component is payable without the act; Parun.Engine.Event.sacrificeIn
+  -- refuses the Food.
+  CostComponent.Forage _ -> Nothing
+  CostComponent.TapThis -> Nothing
+  CostComponent.UntapThis -> Nothing
+  CostComponent.ExertThis -> Nothing
+  CostComponent.ReturnThis -> Nothing
+  CostComponent.PayLife _ -> Nothing
+  CostComponent.PayComputedLife _ -> Nothing
+  CostComponent.TapForTotalPower {} -> Nothing
+  CostComponent.TapPermanents {} -> Nothing
+  CostComponent.ReturnPermanents {} -> Nothing
+  CostComponent.ExilePermanents {} -> Nothing
+  CostComponent.Unattach _ -> Nothing
+  CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
+  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.AddLoyaltyToThis _ -> Nothing
+  CostComponent.RemoveLoyaltyFromThis _ -> Nothing
+  CostComponent.RemoveCountersFromThis {} -> Nothing
+  CostComponent.RemoveCounters {} -> Nothing
+  CostComponent.PutCountersOnThis {} -> Nothing
+  CostComponent.PutCountersOnPayer {} -> Nothing
+  CostComponent.Blight _ -> Nothing
+  CostComponent.FlipCoin -> Nothing
+  CostComponent.MoveThisFrom _ -> Nothing
+  CostComponent.ExileThis -> Nothing
+  CostComponent.MoveCardsFromGraveyard {} -> Nothing
+  CostComponent.ExileMaterials {} -> Nothing
+  CostComponent.ExileTopFromGraveyard _ -> Nothing
+  CostComponent.PutExiledIntoGraveyard _ -> Nothing
+  CostComponent.CollectEvidence _ -> Nothing
+  CostComponent.CollectEvidenceOfTargets -> Nothing
+  CostComponent.ExileCardsTotalling {} -> Nothing
+  CostComponent.ExileCardsFromHand {} -> Nothing
+  CostComponent.RevealCardsFromHand {} -> Nothing
+  CostComponent.Behold {} -> Nothing
+  CostComponent.BeholdAndExile _ -> Nothing
+  CostComponent.MillCards _ -> Nothing
+  CostComponent.RevealTopOfLibrary _ -> Nothing
+  CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.ChooseOpponent _ -> Nothing
+  CostComponent.ChooseSubtype _ -> Nothing
+  CostComponent.Waterbend _ -> Nothing
+  CostComponent.WaterbendInstead _ -> Nothing
+  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.PayManaCostOf _ -> Nothing
 
 -- CR 118.8c: does this cost include "actions involving cards with a stated
 -- quality in a hidden zone"? What Resolve.offerCast reads to decide whether a
