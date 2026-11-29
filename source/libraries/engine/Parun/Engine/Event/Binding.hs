@@ -2129,7 +2129,7 @@ eventBindingSlotsSometimes cond = case cond of
   TriggerCondition.TurnedFaceUp trigger -> snd (turnedFaceUpSlots (TurnedFaceUpTrigger.permanent trigger))
   -- CR 107.3e's X, which only a discard paying an X ability's cost binds
   -- (eventBindings' Discards arm).
-  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self _ Batching.EachOccurrence) -> Set.singleton Binding.variableX
+  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self _ Batching.EachOccurrence _) -> Set.singleton Binding.variableX
   -- CR 701.62a's cards put into the graveyard, which an empty or one-card
   -- library, or a replacement sending the card elsewhere, leaves without any.
   -- data/cards/paranormal-analyst.json is the reader, and finding nothing there

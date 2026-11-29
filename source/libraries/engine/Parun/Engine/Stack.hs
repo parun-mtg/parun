@@ -308,7 +308,7 @@ resolveOneWith runSubgame = do
 -- and fences: a move stating its origin already misses such an arrival.
 afterMadness :: TriggerCondition.TriggerCondition -> ObjectId -> GameState.GameState -> Game ()
 afterMadness condition exiled before = case condition of
-  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.ExiledForMadness _)
+  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.ExiledForMadness _ _)
     | Maybe.isJust (Game.lookupObject exiled before) -> do
         now <- State.get
         let found arrival = case fmap Object.zone (Game.lookupObject arrival now) of

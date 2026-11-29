@@ -2872,7 +2872,7 @@ conditionPutsSelfInto condition zone = case condition of
   -- CR 701.9a: discarding puts the object in the graveyard, cycling's included
   -- (CR 702.29c). ExiledForMadness falls to the `_`: its keyword-minted
   -- ability is scanned in exile without asking `functionsIn` (`exileCandidate`).
-  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self way _)
+  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self way _ _)
     | way /= DiscardWay.ExiledForMadness -> zone == Zone.Graveyard
   -- CR 603.6's arrival forms, whatever the origin or CR 608.2n's cause.
   TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ to _ _ _) -> zone == to
