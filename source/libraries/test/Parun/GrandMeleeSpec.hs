@@ -36,6 +36,7 @@ import qualified Parun.Types.Action as Action
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LoopTrail as LoopTrail
@@ -394,6 +395,36 @@ spec s registry = Spec.describe s "GrandMelee" $ do
     Spec.assertEqWith s "CR 704.5g the Sage survives on seat 4's turn" (S.onBattlefield sage onFour) True
     Spec.assertEqWith s "CR 601.2i the Zealot counts seat 0's casts on seat 4's turn" (Projection.powerOf zealotId onFour) (Just 4)
 
+  -- CR 601.3 / 807.4b: seat 0 casts two Raging Goblins on marker 1's turn,
+  -- which reaches its cleanup. Seat 4's Irencrag Feat then resolves on marker
+  -- 2's, and marker 1's turn closes, its casts leaving "this turn". Seat 4 may
+  -- still cast only one more spell (the Feat's ruling, 2019-10-04).
+  Spec.it s "CR 601.3 Irencrag Feat counts from it on as another turn closes" $ do
+    forest <- S.printingOf s registry "Forest"
+    mountain <- S.printingOf s registry "Mountain"
+    goblin <- S.printingOf s registry "Raging Goblin"
+    feat <- S.printingOf s registry "Irencrag Feat"
+    let resolve gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
+        castOn pid oid gs = resolve (S.runPure S.identityAnswer gs (S.cast pid oid))
+        main = S.landsFor mountain (seat 0) 2 (untilPhase Phase.PrecombatMain (melee forest 8))
+        (zeroFirst, withZeroFirst) = S.addHandCard goblin (seat 0) main
+        (zeroSecond, withZeroSecond) = S.addHandCard goblin (seat 0) withZeroFirst
+        zeroCast = castOn (seat 0) zeroSecond (castOn (seat 0) zeroFirst withZeroSecond)
+        atCleanup = unitsOf 1 (\r -> TurnRegisters.phase r == Phase.Ending EndingStep.Cleanup && TurnRegisters.turnResume r == TurnResume.AtStepEnd) zeroCast
+        onFour = S.landsFor mountain (seat 4) 6 (unitsOf 2 (\r -> TurnRegisters.phase r == Phase.PrecombatMain) atCleanup)
+        (featId, withFeat) = S.addHandCard feat (seat 4) onFour
+        (fourFirst, withFourFirst) = S.addHandCard goblin (seat 4) withFeat
+        (fourSecond, staged) = S.addHandCard goblin (seat 4) withFourFirst
+        resolved = castOn (seat 4) featId staged
+        closed = Engine.workOn 2 (S.runPure S.identityAnswer (Engine.workOn 1 resolved) (Engine.runUnit False))
+        oneMore = castOn (seat 4) fourFirst closed
+    Spec.assertEqWith s "seat 0's turn is at its cleanup" (fmap TurnRegisters.phase (Map.lookup 1 (GameState.parkedTurns resolved))) (Just (Phase.Ending EndingStep.Cleanup))
+    Spec.assertEqWith s "CR 608.2i this turn holds both turns' casts" (length (Game.castsInLog (Turn.eventsThisTurn resolved))) 3
+    Spec.assertEqWith s "CR 807.4b seat 0's turn has closed, its casts with it" (length (Game.castsInLog (Turn.eventsThisTurn closed))) 1
+    Spec.assertBool s (S.castable (seat 4) fourFirst closed) "CR 601.3 one more spell"
+    Spec.assertEqWith s "the one more resolves" (S.countOnBattlefieldByName (S.printingName goblin) (seat 4) oneMore) 1
+    Spec.assertBool s (not (S.castable (seat 4) fourSecond oneMore)) "CR 601.3 no second"
+
   -- CR 733.3 / 807.4b: each running turn's active player -- seats 0 and 4 --
   -- activates Synthetic Self Tapper, the seat to their left untaps it with
   -- Synthetic Rouser, and both stacks lap in step, one unit at a time. Once
@@ -459,6 +490,16 @@ untilPhase phase gs0 =
           then gs
           else go (budget - 1) (S.runPure S.identityAnswer gs Engine.runStep)
    in go 400 gs0
+
+-- Work marker `n`'s turn alone, a unit at a time, until its registers satisfy
+-- `done`. Bounded at 400 units.
+unitsOf :: Natural -> (TurnRegisters.TurnRegisters -> Bool) -> GameState.GameState -> GameState.GameState
+unitsOf n done gs0 =
+  let go budget gs =
+        if budget <= (0 :: Int) || done (GameState.turn gs)
+          then gs
+          else go (budget - 1) (S.runPure S.identityAnswer gs (Engine.runUnit False))
+   in go 400 (Engine.workOn n gs0)
 
 -- Every running turn's number and marker, the worked one's first.
 runningTurns :: GameState.GameState -> [(Natural, Natural)]

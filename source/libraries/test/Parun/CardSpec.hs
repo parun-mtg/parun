@@ -276,6 +276,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EntryTriggering as EntryTriggering
 import qualified Parun.Types.Equip as Equip
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 import qualified Parun.Types.ExchangeValues as ExchangeValues
@@ -2231,8 +2232,8 @@ cardCastLimitMovable card =
 
 -- Unprinted: a cast limit counted from now anywhere but a resolution's "this
 -- turn" (CR 611.2a), or one card data bakes itself. Only a resolution begins
--- the count (Parun.Engine.PlayerEffect.startCastCount), and the baked offset
--- indexes this turn's log alone.
+-- the count (Parun.Engine.PlayerEffect.startCastCount), and the baked event
+-- group is read against this turn's log alone.
 cardCastLimitCountedOutOfTurn :: Face.Face Card.Type.Card -> Bool
 cardCastLimitCountedOutOfTurn card =
   let printed = fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
@@ -2241,7 +2242,7 @@ cardCastLimitCountedOutOfTurn card =
         PlayerEffect.CantCastMoreThan _ _ c -> Just c
         _ -> Nothing
       baked c = case c of
-        CastsCounted.AfterFirst _ -> True
+        CastsCounted.Since _ -> True
         _ -> False
    in any (maybe False (/= CastsCounted.EachTurn) . counted) printed
         || any (\(duration, effect) -> maybe False (\c -> baked c || (c == CastsCounted.FromNow && duration /= Duration.UntilEndOfTurn)) (counted effect)) resolved
@@ -7390,7 +7391,8 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "no card counts a cast limit from now outside a resolution" $ do
     ps <- S.allPrintings s corpus
     Spec.assertEqWith s "no cast limit counted out of turn" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardCastLimitCountedOutOfTurn . Printing.card) ps)) []
-  -- And the rejecting direction, against Rule of Law misauthored on purpose.
+  -- And the rejecting direction, against Rule of Law and Irencrag Feat
+  -- misauthored on purpose.
   Spec.it s "the lint itself catches a printed cast limit counted from now" $ do
     rule <- S.printingOf s registry "Rule of Law"
     feat <- S.printingOf s registry "Irencrag Feat"
@@ -7402,6 +7404,11 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardCastLimitCountedOutOfTurn face)) "Rule of Law's each turn is accepted"
     Spec.assertBool s (not (cardCastLimitCountedOutOfTurn (S.combinedFace feat))) "Irencrag Feat's one more this turn is accepted"
     Spec.assertBool s (cardCastLimitCountedOutOfTurn doctored) "a printed limit counted from now is rejected"
+    let featFace = S.combinedFace feat
+        featWith duration counted = featFace {Face.spell = Mint.oneMode (Seq.singleton (Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CantCastMoreThan (Filter.Type.And []) 1 counted))))}
+    Spec.assertBool s (not (cardCastLimitCountedOutOfTurn (featWith Duration.UntilEndOfTurn CastsCounted.FromNow))) "the rebuilt Feat is accepted"
+    Spec.assertBool s (cardCastLimitCountedOutOfTurn (featWith Duration.UntilEndOfTurn (CastsCounted.Since EventGroup.first))) "a limit card data bakes is rejected"
+    Spec.assertBool s (cardCastLimitCountedOutOfTurn (featWith (Duration.UntilNextTurnOf (PlayerRef.Relative PlayerRelation.You)) CastsCounted.FromNow)) "a limit counted from now past this turn is rejected"
   -- Unprinted: a CR 602.2 grant to tap another player's permanents for mana
   -- whose CR 106.6 restriction names activations, or a second grant whose
   -- restriction differs (Parun.Engine.Mana's routeAccess and meetRestriction):

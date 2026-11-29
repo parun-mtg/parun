@@ -36,6 +36,7 @@ import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Binding as Binding
@@ -91,6 +92,7 @@ import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
 import qualified Parun.Types.EntryTriggering as EntryTriggering
 import qualified Parun.Types.EntryWindow as EntryWindow
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExtraVotes as ExtraVotes
@@ -644,30 +646,34 @@ storedSource active = RowSource.MkRowSource (Just (ActivePlayerEffect.source act
 -- spells cast before the source was on the battlefield, and a spell later
 -- countered.
 --
--- The first `skipped` of the log's casts are left out: Irencrag Feat's "one
--- more" counts only the casts after it resolved, whatever was cast before
--- (its ruling, 2019-10-04).
-castsMatchingThisTurn :: PlayerId -> RowSource -> Filter Keyword -> Natural -> GameState -> Natural
-castsMatchingThisTurn pid source criterion skipped gs = Natural.length (filter (castMatching pid source criterion gs) (List.genericDrop skipped (Foldable.toList (Game.castsInLog (Turn.eventsThisTurn gs)))))
+-- The casts logged before `since` are left out: Irencrag Feat's "one more"
+-- counts only the casts after it resolved, whatever was cast before (its
+-- ruling, 2019-10-04). A group, not a position in the log: in Grand Melee the
+-- log merges every running turn's, and a turn closing takes its own out
+-- (Parun.GrandMeleeSpec's "CR 601.3 Irencrag Feat counts from it on as another
+-- turn closes").
+castsMatchingThisTurn :: PlayerId -> RowSource -> Filter Keyword -> Maybe EventGroup.EventGroup -> GameState -> Natural
+castsMatchingThisTurn pid source criterion since gs =
+  let logged = Seq.filter (\entry -> all (<= LoggedEvent.group entry) since) (Turn.eventsThisTurn gs)
+   in Natural.length (filter (castMatching pid source criterion gs) (Foldable.toList (Game.castsInLog logged)))
 
--- How many of the turn's casts a cast limit leaves out.
+-- The event group a cast limit counts from, Nothing for the whole turn.
 --
--- Unprinted: a FromNow no resolution baked, which leaves none out. Parun.CardSpec's
--- "no card counts a cast limit from now outside a resolution" keeps it out of
--- card data.
-castsSkipped :: CastsCounted.CastsCounted -> Natural
-castsSkipped counted = case counted of
-  CastsCounted.EachTurn -> 0
-  CastsCounted.FromNow -> 0
-  CastsCounted.AfterFirst n -> n
+-- Unprinted: a FromNow no resolution baked, which counts the whole turn.
+-- Parun.CardSpec's "no card counts a cast limit from now outside a resolution"
+-- keeps it out of card data.
+castsCountedSince :: CastsCounted.CastsCounted -> Maybe EventGroup.EventGroup
+castsCountedSince counted = case counted of
+  CastsCounted.EachTurn -> Nothing
+  CastsCounted.FromNow -> Nothing
+  CastsCounted.Since group -> Just group
 
 -- CR 601.3 / Irencrag Feat's ruling (2019-10-04): a cast limit counted from
--- now begins counting as the effect begins, after every cast the turn's log
--- already holds.
+-- now begins counting as the effect begins, with the next event group.
 startCastCount :: GameState -> PlayerEffect -> PlayerEffect
 startCastCount gs effect = case effect of
   PlayerEffect.CantCastMoreThan criterion limit CastsCounted.FromNow ->
-    PlayerEffect.CantCastMoreThan criterion limit (CastsCounted.AfterFirst (Natural.length (Game.castsInLog (Turn.eventsThisTurn gs))))
+    PlayerEffect.CantCastMoreThan criterion limit (CastsCounted.Since (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)))
   _ -> effect
 
 -- CR 601.2i: did `pid` cast this spell, and did it match `criterion` as it was
@@ -739,7 +745,7 @@ prohibitsCasting pid oid variable gs =
         -- cast limit reads a quality its announcement could move" keeps it out
         -- of card data.
         PlayerEffect.CantCastMoreThan criterion limit counted ->
-          matchesObjectFor pid source criterion oid gs && castsMatchingThisTurn pid source criterion (castsSkipped counted) gs >= limit
+          matchesObjectFor pid source criterion oid gs && castsMatchingThisTurn pid source criterion (castsCountedSince counted) gs >= limit
         PlayerEffect.ModifyCost {} -> False
         PlayerEffect.AlternativeActivationCost {} -> False
         -- CR 305.2 raises how many LANDS may be played, and a land is never
