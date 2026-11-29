@@ -5489,7 +5489,7 @@ apply settle batch applied batchPrevented candidate event =
       -- never by this row again (CR 614.5): a Words of Worship gain stands.
       LifeGainRewrite.DrawInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        drawInstruction settle DrawKind.Other (spentWith candidate applied) pid n
+        causedBy (candidateCause candidate) (drawInstruction settle DrawKind.Other (spentWith candidate applied) pid n)
         pure Nothing
       -- CR 614.6 with CR 119.3: Tainted Remedy's "loses that much life
       -- instead", LifeLossRewrite.GainInstead's arm the other direction. The
@@ -5518,7 +5518,13 @@ apply settle batch applied batchPrevented candidate event =
     --
     -- The life goes to the player the EVENT named, which for the producer in the
     -- pool is the same seat as CR 109.5's "you"; see Parun.Types.DrawRewrite.
-    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> case rewrite of
+    --
+    -- CR 609.1 / 614.1: what a rewrite does in the draw's place is the effect of
+    -- the row's ability (candidateCause), so a draw it substitutes is not the
+    -- replaced draw's cause's: Unpredictable Cyclone's "a cycling ability" does
+    -- not reach it. data/scenarios/unpredictable-cyclone-leaves-standing-*
+    -- prove it.
+    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> asRowEffect candidate $ \replaced -> case rewrite of
       -- Through resolveLifeGain, CR 614.1's funnel for the gain class: the life
       -- this rewrite substitutes for the draw is a life gain event like any
       -- other, so a LifeGainR row resizes it. CR 609.1 / 614.1: it is the
@@ -5581,11 +5587,11 @@ apply settle batch applied batchPrevented candidate event =
             Monad.void (changeZoneReturning settle (ReplacementCandidate.source candidate) Zone.Hand)
             pure Nothing
       -- CR 614.10 / 614.6: Plagiarize's "that player skips that draw and you
-      -- draw a card". The event is left STANDING with the row's controller as
-      -- the drawer, so CR 616.2's next iteration re-collects against it and CR
-      -- 614.5 keeps THIS row off it -- which is the card's own ruling that
-      -- targeting yourself does nothing and loops nowhere. A row with no
-      -- controller leaves the draw skipped, CR 614.6's impossible instruction.
+      -- draw a card". The draw is cancelled and the row's controller draws in
+      -- its place, offered to every row but those already applied (CR 614.5)
+      -- -- which is the card's own ruling that targeting yourself does nothing
+      -- and loops nowhere. A row with no controller leaves the draw skipped, CR
+      -- 614.6's impossible instruction.
       --
       -- The draw's kind carries across, so a turn-based draw handed back to its
       -- own player is still the normal draw Chains of Mephistopheles exempts:
@@ -5593,7 +5599,8 @@ apply settle batch applied batchPrevented candidate event =
       -- two Plagiarizes "cancel each other out".
       DrawRewrite.YouDraw -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        pure ((`ProposedEvent.WouldDraw` drawKind) <$> ReplacementCandidate.controller candidate)
+        Foldable.for_ (ReplacementCandidate.controller candidate) (\you -> drawSeries drawKind settle (spentWith candidate applied) you 1)
+        pure Nothing
       -- CR 614.6: Zur's Weirding's "they reveal it instead. Then any other
       -- player may pay 2 life. If a player does, put that card into its owner's
       -- graveyard. Otherwise, that player draws a card."
@@ -5735,11 +5742,10 @@ apply settle batch applied batchPrevented candidate event =
       -- applies to it, this one does not (its ruling), and a Quantum Riddler whose
       -- condition the discard met does (CR 616.2). The mill is Dredge's above.
       --
-      -- CR 609.1: the discard and the mill are the effect of an ability the
-      -- row's controller controls, never a cost, so Spiritual Focus sees who
-      -- caused the discard.
+      -- CR 609.1: the discard and the mill are an effect, never a cost, so
+      -- Spiritual Focus sees who caused the discard.
       DrawRewrite.DiscardThenDrawOrMill -> do
-        let asEffect = payingOnResolution False . causedBy (candidateCause candidate)
+        let asEffect = payingOnResolution False
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         let held = Game.cardsIn Zone.Hand pid gs
@@ -5796,7 +5802,7 @@ apply settle batch applied batchPrevented candidate event =
       -- under Binding.causingSource, Unpredictable Cyclone's "the cycled card".
       DrawRewrite.RunEffects optional effects -> do
         gs <- State.get
-        let causedFrom = maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) (Scratch.causing (GameState.scratch gs))
+        let causedFrom = maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) replaced
         answer <-
           if optional
             then Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate))
@@ -5853,7 +5859,7 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         let drawers = filter (\p -> p == pid || Just p == ReplacementCandidate.controller candidate) (Game.apnapOrder gs)
-        Monad.forM_ drawers $ \drawer -> drawInstruction settle DrawKind.Other (spentWith candidate applied) drawer 1
+        Monad.forM_ drawers $ \drawer -> causedBy (candidateCause candidate) (drawInstruction settle DrawKind.Other (spentWith candidate applied) drawer 1)
         pure Nothing
     -- Unreachable: `applies` admits DrawCountR only against a draw instruction.
     (ReplacementEffect.DrawCountR {}, _) -> pure (Just event)
@@ -8149,8 +8155,8 @@ resolveCounterLoss settle asOf oid kind n =
 -- CR 609.1: the gain's cause is the spell or ability whose effect is being
 -- performed (Scratch.causing), read live since the gain has not happened yet;
 -- Nothing for combat damage's lifelink, which no spell or ability causes (Rain
--- of Gore's ruling); see docs/decisions.md, "Which life gains a spell or
--- ability causes, for Rain of Gore". The rain-of-gore scenarios in
+-- of Gore's ruling); see docs/decisions.md, "Which spell or ability causes a
+-- gain or a draw a replacement substitutes". The rain-of-gore scenarios in
 -- data/scenarios/life-replacement prove it.
 resolveLifeGain :: Settle.Settle -> PlayerId -> Natural -> Game Natural
 resolveLifeGain settle pid n = do
@@ -8283,7 +8289,7 @@ performRewritten settle candidate event rewrite = case event of
       pure (Just (ProposedEvent.WouldPerform instruction performer pid count))
     InstructionRewrite.DrawInstead -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
-      drawInstruction settle DrawKind.Other Set.empty pid n
+      causedBy (candidateCause candidate) (drawInstruction settle DrawKind.Other Set.empty pid n)
       pure Nothing
     -- Leader, Super-Genius's "instead you draw a card, then that creature
     -- connives" and Twists and Turns' "instead you scry 1, then that creature
@@ -8293,7 +8299,7 @@ performRewritten settle candidate event rewrite = case event of
     -- "you" names nobody, so nothing is performed first.
     InstructionRewrite.PerformFirst first -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
-      Foldable.for_ (ReplacementCandidate.controller candidate) (performOnce settle first)
+      Foldable.for_ (ReplacementCandidate.controller candidate) (causedBy (candidateCause candidate) . performOnce settle first)
       pure (Just event)
     -- Unreachable: Parun.EffectLintSpec's "no card pairs an instruction with
     -- a rewrite the engine cannot carry out" confines RollD20Instead to a
@@ -13030,10 +13036,9 @@ spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
 -- replacement effect cancelled -- so a caller binding the answer binds nothing
 -- rather than binding a card that is not there.
 --
--- Nothing too for a draw a replacement handed to another player (CR 121.6c):
--- the card is drawn, but as a result of the replacement, so the instruction's
--- "reveal it" does not reach it. A rewrite keeping the drawer is Plagiarize
--- aimed at its own controller, which its ruling calls no useful effect.
+-- A draw a replacement hands to another player (Plagiarize) is the first case:
+-- the card is drawn, but as a result of the replacement (CR 121.6c), so the
+-- instruction's "reveal it" does not reach it.
 --
 -- Nothing as well for a player an effect says can't draw (CR 101.2, 121.2b),
 -- asked AHEAD of the proposal: CR 614.17c lets no replacement effect modify an
@@ -13057,17 +13062,7 @@ drawCardSpentReturning kind settle spent pid = do
         -- already done its own work; nothing is left to do here and nothing is
         -- recorded.
         Nothing -> pure Nothing
-        -- Asked again of whoever is left drawing: a row that handed the draw to
-        -- another player (Plagiarize) names one the first question never
-        -- reached. data/scenarios/cant-draw/cr-121-2b-a-draw-taken-in-another-s-place-counts-against-the-taker-s-limit.json
-        -- proves it.
-        Just drawer -> do
-          barred <- prohibited drawer
-          if barred
-            then pure Nothing
-            else do
-              drawn <- performDraw settle drawer
-              pure (if drawer == pid then drawn else Nothing)
+        Just drawer -> performDraw settle drawer
 
 -- The draw itself, once CR 616.1's loop has left it standing. Split out so that
 -- rule 614.11's ordering is visible: the proposal above runs BEFORE the library
@@ -13295,10 +13290,17 @@ payingOnResolution paying body = do
 
 -- CR 609.1 / 614.1: a replacement row's substituted event is the effect of
 -- the ability that made the row, controlled by the row's controller.
--- See docs/decisions.md, "Which life gains a spell or ability causes, for Rain
--- of Gore".
+-- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
+-- replacement substitutes".
 candidateCause :: ReplacementCandidate -> Maybe Cause.Cause
 candidateCause candidate = fmap (\controller -> Cause.MkCause controller (ReplacementCandidate.source candidate) Nothing) (ReplacementCandidate.controller candidate)
+
+-- causedBy for what a replacement row does in an event's place
+-- (candidateCause), `body` handed the replaced event's cause.
+asRowEffect :: ReplacementCandidate -> (Maybe Cause.Cause -> Game a) -> Game a
+asRowEffect candidate body = do
+  replaced <- State.gets (Scratch.causing . GameState.scratch)
+  causedBy (candidateCause candidate) (body replaced)
 
 -- CR 609.1: run `body` as the effect of the spell or ability `cause`
 -- names, or with Nothing as no effect at all -- a cost's payment
