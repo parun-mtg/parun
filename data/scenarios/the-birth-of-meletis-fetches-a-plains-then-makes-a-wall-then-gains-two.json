@@ -1,0 +1,193 @@
+{
+ "description": "CR 714.2 / 714.4: The Birth of Meletis fetches a basic Plains on chapter I, makes a 0/4 Wall on II and gains 2 life on III, then is sacrificed",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "WW",
+    "hand": [
+     {
+      "card": "The Birth of Meletis",
+      "label": "saga"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Plains",
+      "label": "lp"
+     },
+     {
+      "card": "Island",
+      "label": "i2"
+     },
+     {
+      "card": "Island",
+      "label": "i3"
+     },
+     {
+      "card": "Island",
+      "label": "i4"
+     },
+     {
+      "card": "Island",
+      "label": "i5"
+     },
+     {
+      "card": "Island",
+      "label": "i6"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$saga"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "$lp"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "$i1",
+      "$i2",
+      "$i3",
+      "$i4",
+      "$i5",
+      "$i6"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Plains",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Wall Token",
+     "power": 0,
+     "toughness": 4
+    }
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 20
+    }
+   }
+  },
+  {
+   "turn": 5,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 5,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "alice",
+     "life": 22
+    }
+   }
+  },
+  {
+   "turn": 5,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Graveyard",
+     "card": "The Birth of Meletis",
+     "count": 1
+    }
+   }
+  }
+ ]
+}
