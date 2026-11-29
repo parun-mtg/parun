@@ -97,7 +97,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 611.3a, 508.1k: attacking non-Human creatures their controller controls get +1/+0 and trample while Ferocity of the Wilds is out",
+  "description": "CR 611.3a, 508.1k, 702.19b: attacking non-Human creatures their controller controls get +1/+0 and trample while Ferocity of the Wilds is out",
   "note": "the attacking Human (Glory Seeker), the Hill Giant held back, and bob's own attacking Bears on his turn get nothing; the 3/2 trampling Bears blocked by a 1/1 Cadet puts 2 on bob",
   "timeline": [
     {

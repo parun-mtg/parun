@@ -72,7 +72,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2, 603.4, 701.9a, 121.1: whenever Loch Dragon enters or attacks its controller may discard a card, and if they do, draws a card",
+  "description": "CR 603.2, 701.9a, 121.1: whenever Loch Dragon enters or attacks its controller may discard a card, and if they do, draws a card",
   "note": "entering, alice discards Gray Ogre and draws the Forest on top, keeping the Hill Giant; the next turn's attack trigger asks again and declining discards and draws nothing, leaving the Plains in her library",
   "timeline": [
     {

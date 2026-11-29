@@ -7,8 +7,7 @@
         "battlefield": [
           {
             "card": "Bog Naughty",
-            "label": "bog",
-            "ready": true
+            "label": "bog"
           },
           {
             "card": "Swamp",
@@ -23,14 +22,12 @@
             "label": "s3"
           },
           {
-            "card": "Food Token",
-            "label": "food1",
-            "token": true
+            "card": "Golden Egg",
+            "label": "food1"
           },
           {
-            "card": "Food Token",
-            "label": "food2",
-            "token": true
+            "card": "Candy Trail",
+            "label": "food2"
           },
           {
             "card": "Grizzly Bears",
@@ -120,7 +117,8 @@
           "mana": [
             "$s1",
             "$s2",
-            "$s3"
+            "$s3",
+            null
           ]
         }
       },
@@ -157,7 +155,20 @@
     {
       "check": {
         "Count": {
-          "card": "Food Token",
+          "card": "Golden Egg",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Candy Trail",
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"
@@ -230,7 +241,20 @@
     {
       "check": {
         "Count": {
-          "card": "Food Token",
+          "card": "Golden Egg",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Candy Trail",
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"
