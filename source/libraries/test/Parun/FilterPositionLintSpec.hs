@@ -84,6 +84,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCardName as ChooseCardName
@@ -3500,6 +3501,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             -- which this case leaves empty to keep the two apart.
             ("CR 702.82a's per-sacrifice multiplier", holds (entryRewriteFilters (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) Nothing (Quantity.Type.ObjectCounters kind) SacrificeCause.Ordinary)))),
             ("CR 614.1c's as-enters counters", holds (entryRewriteFilters (EntryRewrite.WithCounters (WithCounters.one kind one)))),
+            ("CR 614.1c's as-enters choice of counters", holds (entryRewriteFilters (EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters (WithCounters.MkWithCounters (Map.fromList [(kind, one), (CounterKind.Shield, one)])) 1)))),
             ("CR 614.1e's turn-up counters", holds (turnUpRewriteFilters (TurnUpRewrite.WithCounters (WithCounters.one kind one)))),
             -- The four roads a card writes the kind inside a NUMBER instead, each
             -- reaching a Quantity by its own traversal (#2740). Reading a

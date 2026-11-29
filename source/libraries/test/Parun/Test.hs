@@ -190,6 +190,7 @@ import qualified Parun.Codec.CharacteristicColorsSpec
 import qualified Parun.Codec.CharacteristicPTSpec
 import qualified Parun.Codec.CheckSpec
 import qualified Parun.Codec.ChoiceDistinctSpec
+import qualified Parun.Codec.ChoiceOfCountersSpec
 import qualified Parun.Codec.ChoiceOrdinalSpec
 import qualified Parun.Codec.ChoicesSpec
 import qualified Parun.Codec.ChooseBetweenSpec
@@ -1432,6 +1433,7 @@ spec s reference corpus = do
   Parun.Codec.ChangeCountSpec.spec s
   Parun.Codec.ChangeModeSpec.spec s
   Parun.Codec.ChoiceDistinctSpec.spec s
+  Parun.Codec.ChoiceOfCountersSpec.spec s
   Parun.Codec.ColorlessOptionSpec.spec s
   Parun.Codec.ChoiceOrdinalSpec.spec s
   Parun.Codec.ColorSpec.spec s

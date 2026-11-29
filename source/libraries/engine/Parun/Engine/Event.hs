@@ -122,6 +122,7 @@ import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
@@ -3829,6 +3830,21 @@ apply settle batch applied batchPrevented candidate event =
       EntryRewrite.WithCounters (WithCounters.MkWithCounters counters) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         placeEntryCounters candidate oid counters
+        pure (Just event)
+      -- CR 614.1c: "enters with your choice of ..." (Boot Nipper, Grimdancer).
+      -- The controller picks the kinds one at a time, each pick leaving the
+      -- pool before the next, as the permanent enters, so a copy entering makes
+      -- its own choice. The arm above's funnel places the chosen kinds.
+      EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters (WithCounters.MkWithCounters pool) count) -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        gs <- State.get
+        Foldable.for_ (Projection.controllerOf oid gs) $ \controller -> do
+          let pick 0 _ = pure []
+              pick n offered =
+                Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.EnteringWith oid)) controller offered
+                  >>= maybe (pure []) (\kind -> (kind :) <$> pick (n - 1 :: Natural) (filter (/= kind) offered))
+          chosen <- pick count (Map.keys pool)
+          placeEntryCounters candidate oid (Map.restrictKeys pool (Set.fromList chosen))
         pure (Just event)
       -- CR 614.1c: "[This permanent] enters with [counters] ... and with
       -- [keywords]" -- Voidpouncer's whole sentence, counters and keyword
@@ -7749,8 +7765,9 @@ putOwnCounters oid kind n = do
     Nothing -> pure 0
     Just putter -> putCounters (CounterCause.ByEffect putter) oid kind n
 
--- | CR 614.1c's counter half, placed for both rows that carry one:
--- EntryRewrite.WithCounters' whole payload, and the counters
+-- | CR 614.1c's counter half, placed for every row that carries one:
+-- EntryRewrite.WithCounters' whole payload, the kinds chosen from
+-- EntryRewrite.ChoiceOfCounters' pool, and the counters
 -- EntryRewrite.EntersWith prints beside its grants. Into the pending map
 -- through addEnteringCounters, and NOT a direct write to Object.counters,
 -- because CR 614.16 makes a counter-scaling replacement apply even when the

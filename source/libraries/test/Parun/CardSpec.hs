@@ -150,6 +150,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -4729,6 +4730,8 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- every KIND, the map's keys being CR 122.1b's, any of which may be a whole
   -- Keyword carrying a Filter; see #2728.
   EntryRewrite.WithCounters w -> withCountersFilters w
+  -- The pool the choice is made from, the arm above's map.
+  EntryRewrite.ChoiceOfCounters choice -> withCountersFilters (ChoiceOfCounters.from choice)
   -- BOTH halves of CR 614.1c's grant-bearing sentence: the counters take the
   -- arm above's sweep, and the granted keywords are the option arms' payload
   -- without the choice around it, reached the same way.
@@ -7668,6 +7671,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
             -- counters on it" announces X on the spell and reads it at the entry.
             wc <- case rewrite of
               EntryRewrite.WithCounters w -> [w]
+              EntryRewrite.ChoiceOfCounters choice -> [ChoiceOfCounters.from choice]
               -- The counter half of a grant-bearing sentence takes the same
               -- funnel (Parun.Engine.Event's placeEntryCounters), so an X in it is
               -- read at the entry too.

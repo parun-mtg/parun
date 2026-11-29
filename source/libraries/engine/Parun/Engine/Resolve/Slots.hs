@@ -71,6 +71,7 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
+import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseGroup as ChooseGroup
 import qualified Parun.Types.ChooseNumber as ChooseNumber
@@ -1849,6 +1850,7 @@ entryRewriteReads rewrite = case rewrite of
   -- Context (Parun.Engine.Event's WithCounters arm), so a Quantity.InSlot in one
   -- reads the captured map. The KINDS beside them cannot name a slot.
   EntryRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
+  EntryRewrite.ChoiceOfCounters choice -> ([], Map.elems (WithCounters.counters (ChoiceOfCounters.from choice)))
   -- The counter half is the arm above's answer, and CR 614.1c's granted keywords
   -- name no slot: a keyword may CARRY a Filter (CR 702.14c's landwalk), and that
   -- Filter is judged against the board rather than against a resolution's
@@ -2133,6 +2135,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.ChooseCardNames _ -> []
   EntryRewrite.ChooseCardName _ -> []
   EntryRewrite.WithCounters _ -> []
+  EntryRewrite.ChoiceOfCounters _ -> []
   EntryRewrite.EntersWith _ -> []
   EntryRewrite.UnderControlOf _ -> []
   EntryRewrite.SacrificeAnyNumber _ -> []

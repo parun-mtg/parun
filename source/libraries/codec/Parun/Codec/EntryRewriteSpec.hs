@@ -1,6 +1,7 @@
 module Parun.Codec.EntryRewriteSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Codec.Card as Card
@@ -13,6 +14,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChosenQuality as ChosenQuality
@@ -147,6 +149,13 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.WithCounters (WithCounters.one CounterKind.Loyalty (Quantity.Literal 3)))
       " {\"type\":\"WithCounters\",\"value\":[{\"kind\":{\"type\":\"Loyalty\"},\"count\":{\"type\":\"Literal\",\"value\":3}}]} "
+  -- CR 614.1c: Boot Nipper's choice of one counter kind from a pool of two.
+  Spec.it s "ChoiceOfCounters (Boot Nipper)" $
+    Common.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters (WithCounters.MkWithCounters (Map.fromList [(CounterKind.Keyword Keyword.Deathtouch, Quantity.Literal 1), (CounterKind.Keyword Keyword.Lifelink, Quantity.Literal 1)])) 1))
+      " {\"type\":\"ChoiceOfCounters\",\"value\":{\"count\":1,\"from\":[{\"kind\":{\"type\":\"Keyword\",\"value\":{\"type\":\"Deathtouch\"}},\"count\":{\"type\":\"Literal\",\"value\":1}},{\"kind\":{\"type\":\"Keyword\",\"value\":{\"type\":\"Lifelink\"}},\"count\":{\"type\":\"Literal\",\"value\":1}}]}} "
   -- CR 614.1c: Faerie Squadron's whole clause, counters and keyword in ONE row
   -- (see #3288). A set of keywords, since "with first strike and trample"
   -- (Cetavolver) is one clause naming two.
