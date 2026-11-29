@@ -54,7 +54,9 @@ data BecomesTargetedTrigger = MkBecomesTargetedTrigger
     sourceKeyword :: Maybe KeywordFamily.KeywordFamily,
     -- | CR 115.1b: Just narrows the targeting object to one the Filter admits,
     -- read as it stood when it became a target (Brine Comber's "an Aura
-    -- spell"); Nothing admits any spell or ability.
+    -- spell"); Nothing admits any spell or ability. The targeting object is the
+    -- stack object, so an ability's CR 113.7 source is read through
+    -- Filter.FromSource (Skophos Maze-Warden's "an ability of a land").
     sourceFilter :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)
