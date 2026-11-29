@@ -67,6 +67,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Combat as Combat.Type
@@ -2301,7 +2302,9 @@ jointOffer resolving source controller offer legal committed gate team = do
                         Common.payAgain failed chosen shares id attempt
           case component of
             CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> do
-              let pools = [(payer, Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs) | payer <- team]
+              -- None from a member this resolution can't cause to sacrifice
+              -- (Tamiyo, Collector of Tales).
+              let pools = [(payer, if PlayerEffect.prohibitsBeingCausedTo CausedAct.Sacrifice payer controller gs then [] else Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs) | payer <- team]
                   pool = concatMap snd pools
                   part picked = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (Natural.length picked))) (Filter.Type.And [criterion, among picked]) Set.empty)
               offered (Natural.length pool >= n) $ do
@@ -2365,7 +2368,7 @@ loopOffers runSubgame resolving source controller slot legal members gate = do
         let earlier = Seq.fromList [(p, maybe PayerAnswer.Declined (\(_, cost) -> PayerAnswer.Paid cost Set.empty) taken) | (p, m, taken) <- Foldable.toList acc, m == member]
             teammates = [Cost.lifePart cost | (p, _, Just (_, cost)) <- Foldable.toList acc, p /= payer, elem p (Game.lifeSharers payer gs)]
             owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedBy payer acc) <> teammates))
-        agreed <- Common.payGateAgreed resolving source (PayOffer.ForMember member) earlier payer gate slots owed options
+        agreed <- Common.payGateAgreed resolving source controller (PayOffer.ForMember member) earlier payer gate slots owed options
         pure (payer, member, fmap ((,) slots) agreed)
       -- One payer's offers answered again, in place, each against what was
       -- answered before it; later payers' answers stand, CR 734.1 reversing
@@ -2448,7 +2451,7 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
     -- payer to the choice, so they are asked again (payAgain).
     attempt tried failed = do
       (slots, options) <- State.gets (Common.gateCostOf resolving source controller legal gate)
-      agreed <- Common.payGateAgreed resolving source offer earlier payer gate slots Nothing options
+      agreed <- Common.payGateAgreed resolving source controller offer earlier payer gate slots Nothing options
       case agreed of
         Nothing -> pure (tried, Nothing)
         Just cost -> do

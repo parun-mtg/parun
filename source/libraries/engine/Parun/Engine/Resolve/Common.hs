@@ -5552,7 +5552,16 @@ gateCostOf resolving source controller legal gate gs =
 gateAffordable :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> PlayerId -> PayGate.PayGate -> GameState -> Bool
 gateAffordable resolving source controller legal payer gate gs =
   let (slots, options) = gateCostOf resolving source controller legal gate gs
-   in elem payer (Game.stillPlaying gs) && any (\cost -> Cost.canPayReading slots PaymentSubject.ForNeither payer source cost gs) options
+   in elem payer (Game.stillPlaying gs) && any (\cost -> causablyPaid controller payer gs cost && Cost.canPayReading slots PaymentSubject.ForNeither payer source cost gs) options
+
+-- CR 101.2 / 118.12: whether this resolution, controlled by `controller`, may
+-- cause `payer` to pay `cost`: not where an effect says it can't cause them to
+-- perform one of its components' acts (Tamiyo, Collector of Tales' ruling of
+-- 2019-05-03: "you can't choose to sacrifice or discard"). Asked beside CR
+-- 118.3's affordability, so such an option is never offered.
+causablyPaid :: PlayerId -> PlayerId -> GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+causablyPaid controller payer gs cost =
+  not (any (any (\act -> PlayerEffect.prohibitsBeingCausedTo act payer controller gs) . Cost.causedActOf) (Cost.Type.components cost))
 
 -- CR 118.12a's question, before anything is paid: does this payer take the
 -- offer, and with which option? The option agreed to, Nothing for none. CR
@@ -5568,11 +5577,11 @@ gateAffordable resolving source controller legal payer gate gs =
 -- an optional cost can still be declined. Proved by Parun.ResolveSpec's "CR
 -- 118.12 a choice of costs" group. Both prompts carry `earlier`, what the
 -- payers before this one answered (CR 101.4b).
-payGateAgreed :: ObjectId -> ObjectId -> PayOffer.PayOffer -> Seq.Seq (PlayerId, PayerAnswer.PayerAnswer) -> PlayerId -> PayGate.PayGate -> Map.Map SlotName (Set Recipient) -> Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> Game (Maybe (Cost.Type.Cost Keyword.Type.Keyword))
-payGateAgreed resolving source offer earlier payer gate slots owed options = do
+payGateAgreed :: ObjectId -> ObjectId -> PlayerId -> PayOffer.PayOffer -> Seq.Seq (PlayerId, PayerAnswer.PayerAnswer) -> PlayerId -> PayGate.PayGate -> Map.Map SlotName (Set Recipient) -> Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> Game (Maybe (Cost.Type.Cost Keyword.Type.Keyword))
+payGateAgreed resolving source controller offer earlier payer gate slots owed options = do
   gs <- State.get
   let total cost = maybe cost (`Cost.plus` cost) owed
-      payable = filter (\cost -> Cost.canPayReading slots PaymentSubject.ForNeither payer source (total cost) gs) (NonEmpty.toList options)
+      payable = filter (\cost -> causablyPaid controller payer gs (total cost) && Cost.canPayReading slots PaymentSubject.ForNeither payer source (total cost) gs) (NonEmpty.toList options)
   if notElem payer (Game.stillPlaying gs)
     then pure Nothing
     else do

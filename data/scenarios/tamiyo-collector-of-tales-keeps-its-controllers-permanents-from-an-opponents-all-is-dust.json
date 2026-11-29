@@ -1,0 +1,198 @@
+{
+  "description": "Tamiyo, Collector of Tales: bob's All Is Dust sacrifices his colored permanents but none of alice's",
+  "note": "All Is Dust names each colored permanent itself rather than asking anyone to choose, so only the sacrifice itself can refuse. bob's Hill Giant goes to his graveyard; alice's Grizzly Bears and Tamiyo, both colored, stay.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Tamiyo, Collector of Tales",
+            "label": "tamiyo",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 5
+              }
+            ]
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bear"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "bs1"
+          },
+          {
+            "card": "Swamp",
+            "label": "bs2"
+          },
+          {
+            "card": "Swamp",
+            "label": "bs3"
+          },
+          {
+            "card": "Swamp",
+            "label": "bs4"
+          },
+          {
+            "card": "Swamp",
+            "label": "bs5"
+          },
+          {
+            "card": "Swamp",
+            "label": "bs6"
+          },
+          {
+            "card": "Swamp",
+            "label": "bs7"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "hand": [
+          {
+            "card": "All Is Dust",
+            "label": "dust"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Cast": {
+          "object": "$dust",
+          "mana": [
+            "$bs1",
+            "$bs2",
+            "$bs3",
+            "$bs4",
+            "$bs5",
+            "$bs6",
+            "$bs7"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "Count": {
+          "player": "bob",
+          "zone": "Graveyard",
+          "card": "Hill Giant",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Battlefield",
+          "card": "Grizzly Bears",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Battlefield",
+          "card": "Tamiyo, Collector of Tales",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

@@ -120,6 +120,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.Cause as Cause
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
@@ -11645,6 +11646,10 @@ sacrificeIn settle cause asOf victims = simultaneously $ do
           -- broken, and Parun.Engine.Sba drops a CR 704.5s Saga so CR 704.3's
           -- repeat terminates. This arm is the backstop under both.
           | ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs -> pure ()
+          -- CR 101.2 again, over the player: an effect says the spell or
+          -- ability causing this sacrifice can't cause it (Tamiyo, Collector
+          -- of Tales). The cause is the live one (Scratch.causing).
+          | causedActProhibited CausedAct.Sacrifice pid live gs -> pure ()
           | otherwise -> do
               State.modify' (recordEvent (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed pid oid cause)))
               changeZoneInBatch settle gs oid Zone.Graveyard
@@ -13371,6 +13376,21 @@ resolvingCounterCause pid gs
 discardReturning :: Settle.Settle -> DiscardCause.DiscardCause -> Maybe Natural -> PlayerId -> ObjectId -> Game (Seq.Seq ObjectId)
 discardReturning settle cause announcedX pid oid = do
   before <- State.get
+  -- CR 101.2: an effect says the spell or ability causing this discard can't
+  -- cause it (Tamiyo, Collector of Tales), so nothing moves.
+  if causedActProhibited CausedAct.Discard pid before before then pure Seq.empty else discardPermitted settle cause announcedX pid oid before
+
+-- CR 609.1 / 101.2: does an effect say `pid` can't be caused to perform `act`
+-- by the spell or ability `live` is following (Scratch.causing), judged
+-- against `gs`'s effects? Nothing causing means nothing to prohibit: a cost
+-- to cast or activate, a special action, CR 514.1's cleanup.
+causedActProhibited :: CausedAct.CausedAct -> PlayerId -> GameState -> GameState -> Bool
+causedActProhibited act pid live gs =
+  maybe False (\causing -> PlayerEffect.prohibitsBeingCausedTo act pid (Cause.controller causing) gs) (Scratch.causing (GameState.scratch live))
+
+-- discardReturning past its CR 101.2 refusal, `before` the board it began on.
+discardPermitted :: Settle.Settle -> DiscardCause.DiscardCause -> Maybe Natural -> PlayerId -> ObjectId -> GameState -> Game (Seq.Seq ObjectId)
+discardPermitted settle cause announcedX pid oid before = do
   -- READ BEFORE THE MOVE: CR 400.7 deletes this incarnation, so the hand card's
   -- own keywords are unreadable by the time the funnel returns.
   let madness = Keyword.madnessCosts (Projection.handMintingKeywordsOf oid before)

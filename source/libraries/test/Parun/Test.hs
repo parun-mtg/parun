@@ -182,6 +182,7 @@ import qualified Parun.Codec.CastingRestrictionSpec
 import qualified Parun.Codec.CastingSpec
 import qualified Parun.Codec.CastsCountedSpec
 import qualified Parun.Codec.CasualtySpec
+import qualified Parun.Codec.CausedActSpec
 import qualified Parun.Codec.ChangeCountSpec
 import qualified Parun.Codec.ChangeModeSpec
 import qualified Parun.Codec.ChangeTextSpec
@@ -1719,6 +1720,7 @@ spec s reference corpus = do
   Parun.Codec.ForbiddenActSpec.spec s
   Parun.Codec.ForbiddenPaymentSpec.spec s
   Parun.Codec.LimitedActSpec.spec s
+  Parun.Codec.CausedActSpec.spec s
   Parun.Codec.GameOutcomeSpec.spec s
   Parun.Codec.GameSettingsSpec.spec s
   Parun.Codec.GiftSpec.spec s

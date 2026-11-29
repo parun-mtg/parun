@@ -69,6 +69,7 @@ import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.Connive as Connive.Type
@@ -1958,7 +1959,9 @@ discard settle resolving source controller legal _ (Discard.Counted (CountedDisc
       pickFor victim =
         case Common.evaluateForRecipient viewOf context gs resolving source victim quantity of
           Just n
-            | n > 0 -> do
+            -- CR 101.2: a victim this resolution can't cause to discard
+            -- (Tamiyo, Collector of Tales) is not asked to choose.
+            | n > 0 && not (PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs) -> do
                 let held = Game.cardsIn Zone.Hand victim gs
                     -- `n > 0` above, so the clamp never decides anything here.
                     count = Integer.toNaturalSaturating n
@@ -2014,7 +2017,9 @@ discard settle resolving source controller legal _ (Discard.AnyNumber (AnyNumber
         let candidates = handCardsOf context gs victim filter_
             -- Read against the VICTIM, the Counted arm's count's reason.
             ceiling_ = fmap (maybe 0 Integer.toNaturalSaturating . Common.evaluateForRecipient viewOf context gs resolving source victim) atMost
-        if null candidates || ceiling_ == Just 0
+        -- CR 101.2: nor is a victim this resolution can't cause to discard
+        -- (Tamiyo, Collector of Tales).
+        if null candidates || ceiling_ == Just 0 || PlayerEffect.prohibitsBeingCausedTo CausedAct.Discard victim controller gs
           then pure (victim, [])
           else (,) victim <$> Game.chooseUpTo ceiling_ candidates (Prompt.ChooseAnyNumber (Decide.deciderFor victim gs) victim source AnyNumberOf.ToDiscard candidates ceiling_ Seq.empty)
   doomed <- traverse pickFor victims
@@ -2457,7 +2462,13 @@ playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPl
                 -- "CR 701.21a / 205.2a Fatal Grudge offers each opponent only
                 -- permanents sharing a card type ..." in data/scenarios/resolve
                 -- proves it.
-                let candidates = Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (slotBindings resolving gs)) victim (Just source) filter_ gs
+                --
+                -- None for a victim this resolution can't cause to sacrifice
+                -- (Tamiyo, Collector of Tales), so nothing is asked and the
+                -- instruction falls short below.
+                let candidates
+                      | PlayerEffect.prohibitsBeingCausedTo CausedAct.Sacrifice victim controller gs = []
+                      | otherwise = Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (slotBindings resolving gs)) victim (Just source) filter_ gs
                     decider = Decide.deciderFor victim gs
                     -- `n > 0` above, so the clamp never decides anything here.
                     count = Integer.toNaturalSaturating n
