@@ -1,0 +1,184 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        }
+      ],
+      "name": "Clockwork Servant",
+      "oracleText": "Adamant — When this creature enters, if at least three mana of the same color was spent to cast it, draw a card.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "intervening": {
+            "type": "Any",
+            "value": [
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ManaSpent",
+                    "value": {
+                      "type": "OfType",
+                      "value": {
+                        "manaType": {
+                          "type": "Colored",
+                          "value": "White"
+                        },
+                        "portion": "TotalCost"
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 3
+                  }
+                }
+              },
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ManaSpent",
+                    "value": {
+                      "type": "OfType",
+                      "value": {
+                        "manaType": {
+                          "type": "Colored",
+                          "value": "Blue"
+                        },
+                        "portion": "TotalCost"
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 3
+                  }
+                }
+              },
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ManaSpent",
+                    "value": {
+                      "type": "OfType",
+                      "value": {
+                        "manaType": {
+                          "type": "Colored",
+                          "value": "Black"
+                        },
+                        "portion": "TotalCost"
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 3
+                  }
+                }
+              },
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ManaSpent",
+                    "value": {
+                      "type": "OfType",
+                      "value": {
+                        "manaType": {
+                          "type": "Colored",
+                          "value": "Red"
+                        },
+                        "portion": "TotalCost"
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 3
+                  }
+                }
+              },
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "ManaSpent",
+                    "value": {
+                      "type": "OfType",
+                      "value": {
+                        "manaType": {
+                          "type": "Colored",
+                          "value": "Green"
+                        },
+                        "portion": "TotalCost"
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 3
+                  }
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Gnome"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
