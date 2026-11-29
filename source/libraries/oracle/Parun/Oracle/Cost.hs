@@ -276,10 +276,12 @@ some n fallback p
 
 -- | Free: "another creature or an enchantment" (Skophos Warleader), each
 -- alternative of a disjunction with its own article, as "another creature or
--- enchantment" (Anje's neighbours) shares one.
+-- enchantment" (Anje's neighbours) shares one, and "an artifact or another
+-- creature" (Malevolent Noble), the "other" on the second alternative.
 articled :: Text.Text -> [Text.Text]
 articled one = case Text.splitOn (Text.pack " or ") one of
   [first, second] | Just rest <- Text.stripPrefix (Text.pack "other ") first -> [Text.pack "another " <> rest <> Text.pack " or " <> Prose.article second <> Text.pack " " <> second]
+  [first, second] | Just rest <- Text.stripPrefix (Text.pack "other ") second -> [Prose.article first <> Text.pack " " <> first <> Text.pack " or another " <> rest]
   _ -> []
 
 -- | A cost as the instruction to pay it, in the second person and the third:
