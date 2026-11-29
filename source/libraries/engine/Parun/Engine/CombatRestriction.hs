@@ -718,7 +718,7 @@ amountFrame gs (source, changes, restriction) = case amountOf restriction of
   Just quantity ->
     let rewritten = if null changes then quantity else Projection.rewriteQuantity changes quantity
         amount = Quantity.evaluate (Projection.fullView gs) (Projection.sourceContext gs (Projection.controllerOf source gs) source) gs source rewritten
-     in \context -> context {Filter.slotAmount = amount}
+     in \context -> context {Filter.slotAmount = const amount}
 
 -- Every combat restriction some permanent on the battlefield -- or some object in
 -- the command zone, whose abilities CR 114.4 makes function there -- states right

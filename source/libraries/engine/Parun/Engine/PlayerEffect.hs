@@ -2219,7 +2219,7 @@ amountFramed pid source amount oid gs context = case amount of
   Just quantity ->
     let against = Maybe.fromMaybe oid (RowSource.object source)
         you = contextFor (Just (targetPerspective pid source gs)) source gs
-     in context {Filter.slotAmount = Quantity.evaluate (Projection.fullView gs) you gs against quantity}
+     in context {Filter.slotAmount = const (Quantity.evaluate (Projection.fullView gs) you gs against quantity)}
 
 -- CR 601.2f: how many times a `perEach` cost change applies -- its Quantity read
 -- as the total is determined. ChangeSource reads it against the row's SOURCE

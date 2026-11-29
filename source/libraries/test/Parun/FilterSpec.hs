@@ -584,8 +584,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- announcement that fixes it has not been made.
     Spec.it s "EnclosingAmount narrows nothing until it is announced" $ do
       let atMost = manaValue Comparison.AtMost Operand.EnclosingAmount
-      Spec.assertBool s (Filter.matches (self {Filter.slotAmount = Just 3}) blackCreature atMost) "3 <= 3"
-      Spec.assertBool s (not (Filter.matches (self {Filter.slotAmount = Just 2}) blackCreature atMost)) "3 > 2"
+      Spec.assertBool s (Filter.matches (self {Filter.slotAmount = const (Just 3)}) blackCreature atMost) "3 <= 3"
+      Spec.assertBool s (not (Filter.matches (self {Filter.slotAmount = const (Just 2)}) blackCreature atMost)) "3 > 2"
       Spec.assertBool s (not (Filter.matches self blackCreature atMost)) "no amount stated"
       Spec.assertBool s (Filter.matches (self {Filter.boundUnannounced = True}) blackCreature atMost) "an amount not yet announced"
       Spec.assertBool s (not (Filter.matches (self {Filter.boundUnannounced = True}) noCost atMost)) "but never a candidate with no mana value"

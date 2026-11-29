@@ -6729,7 +6729,7 @@ becomeCopyAs batch candidate asCopy oid = do
       -- operand (Mockingbird's "the amount of mana spent to cast this
       -- creature", read off the entering object, CR 400.7d).
       let context = Replacement.candidateContext gs candidate
-          bounded = context {Filter.slotAmount = AsCopy.amount asCopy >>= Quantity.evaluate (Projection.fullView gs) context gs (ReplacementCandidate.source candidate)}
+          bounded = context {Filter.slotAmount = const (AsCopy.amount asCopy >>= Quantity.evaluate (Projection.fullView gs) context gs (ReplacementCandidate.source candidate))}
           legal = Replacement.legalCopyTargets bounded batch (AsCopy.eligible asCopy) (AsCopy.among asCopy) oid gs
           -- A permanent is asked as one, a card as one from among the rest.
           pick = case AsCopy.among asCopy of

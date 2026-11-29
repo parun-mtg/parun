@@ -449,7 +449,7 @@ printedAbilitiesOf face =
 referenceAdmits :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keyword -> Card.Type.Card -> Bool
 referenceAdmits teams amount predicate card =
   Filter.matches
-    ((Filter.contextFor teams Nothing Nothing) {Filter.slotAmount = amount})
+    ((Filter.contextFor teams Nothing Nothing) {Filter.slotAmount = const amount})
     ((viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card})
     predicate
 
