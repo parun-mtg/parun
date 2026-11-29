@@ -1,0 +1,110 @@
+{
+ "description": "Thassa's Oracle does not win while devotion to blue is below the number of cards in the library",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "UU",
+    "hand": [
+     {
+      "card": "Thassa's Oracle",
+      "label": "oracle"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "l1"
+     },
+     {
+      "card": "Island",
+      "label": "l2"
+     },
+     {
+      "card": "Island",
+      "label": "l3"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$oracle"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardsFromAmong",
+     "with": []
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "$l1",
+      "$l2"
+     ]
+    }
+   }
+  }
+ ],
+ "final": [
+  {
+   "View": {
+    "of": "Result",
+    "is": null
+   }
+  }
+ ]
+}
