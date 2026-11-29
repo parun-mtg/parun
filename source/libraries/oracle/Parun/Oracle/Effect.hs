@@ -822,6 +822,9 @@ joined context predicates = case predicates of
           -- Free: two imperatives joined by "and" (Make It So's "create a 1/1
           -- red Officer creature token and draw two cards").
           <> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Predicate.implied p, Predicate.implied q]
+          -- Free: two imperatives joined by ", then" (Krenko, Tin Street
+          -- Kingpin's "put a +1/+1 counter on ~, then create a number of ...").
+          <> [(Prose.sentence (Predicate.verb p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Predicate.implied p, Predicate.implied q]
           -- Free: a verb both imperatives share, said once (Forbidden
           -- Friendship's "Create a 1/1 ... token with haste and a 1/1 ...
           -- token").
