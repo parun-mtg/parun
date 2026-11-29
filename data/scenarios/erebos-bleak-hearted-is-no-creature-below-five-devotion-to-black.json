@@ -1,0 +1,77 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Erebos, Bleak-Hearted",
+            "label": "erebos"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Phyrexian Obliterator",
+            "label": "bobliterator"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 700.5 / 613.1d: Erebos, Bleak-Hearted isn't a creature as long as its controller's devotion to black is less than five",
+  "note": "Erebos alone is devotion 1 and an Enchantment only; bob's Phyrexian Obliterator ({B}{B}{B}{B}) does not count towards alice's devotion, which an any-player count would push to 5.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "$erebos",
+          "types": [
+            "Enchantment"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
