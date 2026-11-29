@@ -2182,6 +2182,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Kai Winn, Faithless Leader", 2), -- its trigger condition's two disjuncts
         ("Silverquill Silencer", 1), -- its trigger condition
         ("The Clone Saga", 1), -- its delayed trigger's condition, read after the Saga is gone
+        ("Medomai's Prophecy", 1), -- its delayed trigger's condition
         ("Pithing Needle", 1), -- its activation prohibition's affected set
         ("Phyrexian Revoker", 1), -- its activation prohibition's affected set
         ("Petrified Hamlet", 2), -- its activation prohibition's and static ability's affected sets
