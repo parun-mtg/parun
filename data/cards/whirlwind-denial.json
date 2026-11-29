@@ -1,0 +1,84 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Whirlwind Denial",
+      "oracleText": "For each spell and ability your opponents control, counter it unless its controller pays {4}.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "Counter",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "obj"
+                            }
+                          }
+                        }
+                      ],
+                      "payGate": {
+                        "branch": "IfNotPaid",
+                        "cost": {
+                          "mana": [
+                            {
+                              "type": "Generic",
+                              "value": 4
+                            }
+                          ]
+                        },
+                        "payer": {
+                          "type": "HolderOfBound",
+                          "value": {
+                            "holder": "Controller",
+                            "hop": "Itself",
+                            "slot": "obj"
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachOnStack",
+                        "value": {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "Opponent"
+                          }
+                        }
+                      },
+                      "slot": "obj"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}
