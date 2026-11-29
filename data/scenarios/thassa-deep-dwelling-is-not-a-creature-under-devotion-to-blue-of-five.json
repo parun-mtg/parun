@@ -1,0 +1,52 @@
+{
+ "description": "CR 700.5 / 613.1d: Thassa is not a creature while its controller's devotion to blue is under five",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Thassa, Deep-Dwelling",
+      "label": "thassa"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Types": {
+     "object": "$thassa",
+     "types": [
+      "Enchantment"
+     ]
+    }
+   }
+  }
+ ]
+}

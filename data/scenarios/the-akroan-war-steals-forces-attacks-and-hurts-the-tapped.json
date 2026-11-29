@@ -1,0 +1,238 @@
+{
+ "description": "CR 715.3c / 508.1d: The Akroan War steals a creature while it remains, forces the opponent's creatures to attack, and makes each tapped creature, here the attacker, deal damage to itself equal to its power; the Giant returns once the Saga is sacrificed",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "RRRR",
+    "hand": [
+     {
+      "card": "The Akroan War",
+      "label": "saga"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant",
+      "ready": true
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$saga"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$giant"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "View": {
+     "of": "Controller",
+     "object": "$giant",
+     "is": "alice"
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 3,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 3,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 4,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "refuse": {
+    "Attack": []
+   }
+  },
+  {
+   "turn": 4,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": {
+    "Attack": [
+     "$bears"
+    ]
+   }
+  },
+  {
+   "turn": 4,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "do": {
+    "Block": {}
+   }
+  },
+  {
+   "turn": 5,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 5,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 5,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Battlefield",
+     "card": "Hill Giant",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

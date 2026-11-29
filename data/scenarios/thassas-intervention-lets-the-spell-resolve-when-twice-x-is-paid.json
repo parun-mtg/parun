@@ -1,0 +1,137 @@
+{
+ "description": "CR 701.6 / 118: Thassa's Intervention's second mode counters a spell unless its controller pays twice X, which bob pays with two Forests",
+ "board": {
+  "active": "bob",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "UUU",
+    "hand": [
+     {
+      "card": "Thassa's Intervention",
+      "label": "int"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "a1"
+     },
+     {
+      "card": "Island",
+      "label": "a2"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     },
+     {
+      "card": "Forest",
+      "label": "f3"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Llanowar Elves",
+      "label": "elves"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island",
+      "label": "b1"
+     },
+     {
+      "card": "Island",
+      "label": "b2"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "$elves",
+     "mana": [
+      "$f1",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$int",
+     "x": 1,
+     "modes": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "ChooseToPay": {
+     "decision": "Pays",
+     "mana": [
+      "$f2",
+      "$f3"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "check": {
+    "Count": {
+     "player": "bob",
+     "zone": "Graveyard",
+     "card": "Llanowar Elves",
+     "count": 0
+    }
+   }
+  }
+ ]
+}

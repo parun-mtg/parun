@@ -1,0 +1,16 @@
+{
+  "description": "CR 601.2f: Aura spells their controller casts cost {1} less, so Pacifism resolves on {W}",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "W", "battlefield": [{"card": "Transcendent Envoy", "label": "envoy"}], "hand": [{"card": "Pacifism", "label": "pac"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$pac", "targets": ["$bears"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "AttachedTo", "object": "Pacifism", "is": "$bears"}}}
+  ]
+}

@@ -1,0 +1,136 @@
+{
+ "description": "CR 603.2 / 700.2: when an opponent's spell targets Tectonic Giant its controller picks the exile mode and may play the chosen card, here the Mountain, until the end of their next turn",
+ "board": {
+  "active": "bob",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Tectonic Giant",
+      "label": "giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Mountain",
+      "label": "m"
+     },
+     {
+      "card": "Lightning Bolt",
+      "label": "bolt"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "manaPool": "R",
+    "hand": [
+     {
+      "card": "Shock",
+      "label": "shock"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Cast": {
+     "object": "$shock",
+     "targets": [
+      "$giant"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseModes",
+     "with": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardFromAmong",
+     "with": "Mountain"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "PlayLand": "Mountain"
+   }
+  },
+  {
+   "turn": 2,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Mountain",
+     "count": 1
+    }
+   }
+  }
+ ]
+}

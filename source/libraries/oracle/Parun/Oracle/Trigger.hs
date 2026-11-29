@@ -132,6 +132,9 @@ event context creature c = case c of
     opening' <- case one of
       "a land you control" -> ["Landfall \8212 Whenever"]
       "another creature you control" -> recurring <> ["Alliance \8212 Whenever"]
+      -- Constellation (CR 207.2c) is printed on later cards (Triton
+      -- Waverider) and not on older ones (Ajani's Chosen).
+      "an enchantment you control" -> recurring <> ["Constellation \8212 Whenever"]
       _ -> recurring
     [other (opening' <> " " <> subject <> " enters") [(becameSlot, word)]]
   -- A disjunction with a kind described further names each kind in full and
@@ -583,9 +586,9 @@ abilityWord words' = [Text.empty] <> [Text.pack "Hellbent \8212 " | words' == Te
 -- | The ability word (CR 207.2c) Oracle text may print before an ability
 -- this event opens. Free for alliance: printed (Raphael, Tough Turtle) or not
 -- (Corpse Knight). Free for survival: printed (Glimmer Seeker). Free for
--- constellation: printed (Archon of Sun's Grace).
+-- constellation: printed (Pious Wayfarer) or not (Goldenhide Ox's own entry).
 openingWord :: Text.Text -> [Text.Text]
-openingWord opens = [Text.pack "Alliance \8212 " | opens == Text.pack "Whenever another creature you control enters"] <> [Text.pack "Constellation \8212 " | opens == Text.pack "Whenever an enchantment you control enters"] <> [Text.pack "Survival \8212 " | opens == Text.pack "At the beginning of your second main phase"]
+openingWord opens = [Text.pack "Constellation \8212 " | opens == Text.pack "Whenever an enchantment you control enters"] <> [Text.pack "Alliance \8212 " | opens == Text.pack "Whenever another creature you control enters"] <> [Text.pack "Survival \8212 " | opens == Text.pack "At the beginning of your second main phase"]
 
 -- | The ability word (CR 207.2c) Oracle text may print before a spell's, a
 -- triggered or a static ability's effect that reads this. Free for fathomless
