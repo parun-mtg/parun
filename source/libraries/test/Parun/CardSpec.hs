@@ -5536,7 +5536,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Colors _ _ -> []
   ChosenQuality.Subtype {} -> []
   ChosenQuality.CardType _ _ -> []
-  ChosenQuality.Number _ _ -> []
+  ChosenQuality.Number {} -> []
   ChosenQuality.Parity -> []
   ChosenQuality.Word _ -> []
   ChosenQuality.Letter -> []

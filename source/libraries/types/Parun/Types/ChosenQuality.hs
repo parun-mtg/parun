@@ -3,6 +3,7 @@ module Parun.Types.ChosenQuality where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -26,8 +27,10 @@ data ChosenQuality
     Subtype ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct SubtypeFamily.SubtypeFamily (Maybe (NonEmpty.NonEmpty Subtype.Subtype))
   | -- | CR 205.2a: one card type other than the first list's, of the second's where the card lists them, written to Object.chosenCardType (Umori, the Collector; Arachne, Psionic Weaver; Season of Gathering).
     CardType [CardType.CardType] (Maybe (NonEmpty.NonEmpty CardType.CardType))
-  | -- | CR 607.2d: one number from the least through the most, unbounded above where Nothing, replacing the last, written to Object.chosenNumber (Shapeshifter; Fluros of Myra's Marvels).
-    Number Natural.Natural (Maybe Natural.Natural)
+  | -- | CR 607.2d: one number from the least through the most, unbounded above where Nothing, by the chooser or at random, replacing the last, written to Object.chosenNumber (Shapeshifter; Fluros of Myra's Marvels; Haktos the Unscarred).
+    --
+    -- Unprinted: a random number with no most. Parun.Codec.ChosenQuality refuses it.
+    Number Natural.Natural (Maybe Natural.Natural) CardSelection.CardSelection
   | -- | CR 607.2d: odd or even, written to Object.chosenNumber as 0 or 1 for Filter.ManaValueParity to read (Gollum, Riddle Master).
     Parity
   | -- | CR 607.2f / 614.12c: one of the card's words, written to Object.chosenNumber as its 1-based position for a Quantity.ChosenNumber condition to read (Citadel Siege).

@@ -2,6 +2,7 @@ module Parun.Codec.ChosenQuality where
 
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
@@ -15,6 +16,7 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.CardSelection as CardSelection.Type
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -28,7 +30,7 @@ codec =
     [ Arm.payload "Colors" colors (uncurry ChosenQuality.Colors) (\x -> case x of ChosenQuality.Colors range colorless -> Just (range, colorless); _ -> Nothing),
       Arm.payload "Subtype" subtype (\(ordinal, distinct, family, among) -> ChosenQuality.Subtype ordinal distinct family among) (\x -> case x of ChosenQuality.Subtype ordinal distinct family among -> Just (ordinal, distinct, family, among); _ -> Nothing),
       Arm.optionalPayload "CardType" cardType (uncurry ChosenQuality.CardType . Maybe.fromMaybe ([], Nothing)) (\x -> case x of ChosenQuality.CardType [] Nothing -> Just Nothing; ChosenQuality.CardType except among -> Just (Just (except, among)); _ -> Nothing),
-      Arm.payload "Number" number (uncurry ChosenQuality.Number) (\x -> case x of ChosenQuality.Number least most -> Just (least, most); _ -> Nothing),
+      Arm.payload "Number" number (\(least, most, selection) -> ChosenQuality.Number least most selection) (\x -> case x of ChosenQuality.Number least most selection -> Just (least, most, selection); _ -> Nothing),
       Arm.nullary "Parity" ChosenQuality.Parity,
       Arm.payload "Word" (Common.nonEmpty Common.text) ChosenQuality.Word (\x -> case x of ChosenQuality.Word y -> Just y; _ -> Nothing),
       Arm.nullary "Letter" ChosenQuality.Letter,
@@ -56,12 +58,18 @@ codec =
         (,)
           <$> Fields.defaulted "except" [] (Common.list CardType.codec) fst
           <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) snd
-    -- An absent "most" is no maximum ("a number greater than 0").
+    -- An absent "most" is no maximum ("a number greater than 0"), and refused
+    -- at random (ChosenQuality.Number's Unprinted).
     number =
-      Fields.objectWith (\(least, most) -> if maybe False (least >) most then Left (Text.pack "Number: least must not exceed most") else Right (least, most)) $
-        (,)
-          <$> Fields.required "least" Common.natural fst
-          <*> Fields.defaulted "most" Nothing (Common.maybe Common.natural) snd
+      Fields.objectWith numberPrinted $
+        (,,)
+          <$> Fields.required "least" Common.natural (\(l, _, _) -> l)
+          <*> Fields.defaulted "most" Nothing (Common.maybe Common.natural) (\(_, m, _) -> m)
+          <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec (\(_, _, s) -> s)
+    numberPrinted (least, most, selection)
+      | maybe False (least >) most = Left (Text.pack "Number: least must not exceed most")
+      | Maybe.isNothing most && selection == CardSelection.Type.AtRandom = Left (Text.pack "Number: a random number needs a most")
+      | otherwise = Right (least, most, selection)
     exiledCard =
       Fields.object $
         (,)

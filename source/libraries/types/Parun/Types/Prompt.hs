@@ -143,8 +143,9 @@ data Prompt r where
   ChooseConjuredCard :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty CardName.CardName -> Prompt CardName.CardName
   -- | Which number randomness named from the first Natural to the second, each
   -- equally likely: which of the top N places of a library a conjured card goes
-  -- to, 1 being the top (Parun.Types.LibraryDepth.AtRandomInTop), or the number
-  -- an Effect.ChooseNumber at random binds. RandomObject's reasons for carrying
+  -- to, 1 being the top (Parun.Types.LibraryDepth.AtRandomInTop), the number
+  -- an Effect.ChooseNumber at random binds, or a ChosenQuality.Number at random
+  -- (Haktos the Unscarred). RandomObject's reasons for carrying
   -- neither Decider nor PlayerId; asked only for two or more numbers, and the
   -- caller clamps the answer into range.
   RandomNumber :: Natural.Natural -> Natural.Natural -> Prompt Natural.Natural

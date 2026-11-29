@@ -4901,7 +4901,10 @@ grantedBy granter chosen colorless subtype cardType number you already keyword =
 -- Filter.ManaValueParity ParityOperand.ChosenParity protection quality with
 -- the parity of the chosen number written in, and the empty Or where none was
 -- (Lavabrink Venturer): unbaked, CR 702.16a's quality is read with the OTHER
--- object as the filter's source, which chose nothing.
+-- object as the filter's source, which chose nothing. A quality comparing a
+-- measure against Operand.ChosenNumber, bare or under Not, And or Or, with the
+-- chosen number written in, and the empty Or where none was, as Haktos the
+-- Unscarred's ruling (2020-01-24) has it.
 -- grantedBy's first half, and Parun.Engine.Projection.freezeQuantities' whole
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
 -- by the time the grant is projected.
@@ -4923,6 +4926,11 @@ withChoices chosen colorless subtype cardType number keyword = case keyword of
           protection
             { Protection.quality = maybe (Filter.Or []) (\n -> Filter.ManaValueParity (ParityOperand.Printed (if even n then Parity.Even else Parity.Odd))) number
             }
+    | readsChosenNumber (Protection.quality protection) ->
+        Keyword.Protection
+          protection
+            { Protection.quality = maybe (Filter.Or []) (`numberWritten` Protection.quality protection) number
+            }
   Keyword.Hexproof (Just Filter.HasChosenColor) -> Keyword.Hexproof (Just baked)
   Keyword.Landwalk criterion -> Keyword.Landwalk (landOf criterion)
   _ -> keyword
@@ -4932,6 +4940,18 @@ withChoices chosen colorless subtype cardType number keyword = case keyword of
       Filter.And filters -> Filter.And (fmap landOf filters)
       _ -> criterion
     noColor = Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal 0))
+    readsChosenNumber quality = case quality of
+      Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> True
+      Filter.Not inner -> readsChosenNumber inner
+      Filter.And qualities -> any readsChosenNumber qualities
+      Filter.Or qualities -> any readsChosenNumber qualities
+      _ -> False
+    numberWritten n quality = case quality of
+      Filter.Measures (Measures.MkMeasures measure comparison Operand.ChosenNumber) -> Filter.Measures (Measures.MkMeasures measure comparison (Operand.Literal (toInteger n)))
+      Filter.Not inner -> Filter.Not (numberWritten n inner)
+      Filter.And qualities -> Filter.And (fmap (numberWritten n) qualities)
+      Filter.Or qualities -> Filter.Or (fmap (numberWritten n) qualities)
+      _ -> quality
     picked = case colorless of
       Just () -> noColor : fmap Filter.HasColor (Set.toList chosen)
       Nothing -> fmap Filter.HasColor (Set.toList chosen)
