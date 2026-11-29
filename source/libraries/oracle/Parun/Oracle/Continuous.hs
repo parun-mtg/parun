@@ -365,7 +365,11 @@ defining context power toughness pt = do
   a <- Target.amounts context q
   Target.EqualTo e <- [Target.reading a]
   Monad.guard (null (Target.names a))
-  pure (Prose.sentence (Target.possessive (Target.self context) <> Text.pack " " <> subject <> Text.pack " equal to " <> e))
+  -- Free: a count over several card types reads "and/or" (Shambling Suit's
+  -- "artifacts and/or enchantments you control").
+  let sentence = Prose.sentence (Target.possessive (Target.self context) <> Text.pack " " <> subject <> Text.pack " equal to " <> e)
+  let alternative = Text.replace (Text.pack "artifacts and enchantments") (Text.pack "artifacts and/or enchantments") sentence
+  sentence : [alternative | alternative /= sentence]
 
 -- | Static abilities restricting how permanents attack and block (CR
 -- 508.1c, CR 509.1b): "This creature can't block.", "Creatures can't

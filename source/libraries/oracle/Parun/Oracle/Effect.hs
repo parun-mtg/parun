@@ -263,7 +263,12 @@ steps context cs = case cs of
     | Clause.ifTaken d == Just (IfTaken.AnyTaken (NonEmpty.singleton i)) -> do
         (first, ms) <- clause context c
         (body, ns) <- clause (noted context [c]) d {Clause.ifTaken = Nothing}
-        fmap ((first <> Text.pack " If you do, " <> lowered context body, ms <> ns) :) (steps (noted context [c, d]) rest)
+        let low = lowered context body
+            -- Free: another player's action reads "If the player does, they
+            -- draw a card." (Skullknocker Ogre).
+            readings = (Text.pack " If you do, ", low) : [(Text.pack " If the player does, ", Text.replace (Text.pack "that player draws") (Text.pack "they draw") low) | Text.isInfixOf (Text.pack "that player draws") low]
+        (opening, text) <- readings
+        fmap ((first <> opening <> text, ms <> ns) :) (steps (noted context [c, d]) rest)
     | Clause.ifTaken d == Just (IfTaken.NoneTaken (NonEmpty.singleton i)),
       Optionality.Optional (PlayerRef.Relative PlayerRelation.You) _ <- Clause.optionality c,
       c == (unridden c) {Clause.optionality = Clause.optionality c},
