@@ -25,7 +25,7 @@ data PastActivation = MkPastActivation
     -- answers ActivationCriteria.grantedBy, its name whichAbility, its printed
     -- cost CR 606.2's ActivationCriteria.whichLoyalty (The Chain Veil), and the
     -- ability itself
-    -- Quantity.TimesThisTurn's Activated count (Dragon Whelp).
+    -- Quantity.TimesHappened's Activated count (Dragon Whelp).
     ability :: Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     -- | CR 605.1a's side of the ability, for ActivationCriteria.whichKind.
     kind :: AbilityKind.AbilityKind,

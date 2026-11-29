@@ -128,6 +128,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Times as Times
+import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
@@ -1084,14 +1085,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.SpellsCast tally -> case yoursOf historyPlayersOf (SpellTally.player tally) of
           Just pids -> Just (toInteger (sum (fmap (\pid -> Map.findWithDefault 0 pid (Game.castsPerPlayer (Game.turnLog (SpellTally.turn tally) (Filter.perspective context) gs))) pids)))
           _ -> Nothing
-        -- CR 701.26a's taps and CR 508.1a's declarations counted off the log,
-        -- WasBlockedThisTurn's look-back. Keyed by id, so CR 400.7's new object
-        -- starts again at 0.
-        Quantity.TimesThisTurn Happening.BecameTapped -> fmap (Game.timesThisTurn gs Game.tappedOf) mOid
-        Quantity.TimesThisTurn Happening.Attacked -> fmap (Game.timesThisTurn gs Game.declaredAttackerOf) mOid
+        -- CR 701.26a's taps, CR 508.1a's declarations and CR 702.140d's mutations
+        -- counted off the log of the turns named (Game.turnLog), WasBlockedThisTurn's
+        -- look-back. Keyed by id, so CR 400.7's new object starts again at 0, and a
+        -- merged permanent, the object it was (CR 731.2c), keeps its count.
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.tappedOf) mOid
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Attacked which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.declaredAttackerOf) mOid
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.Mutated which) -> fmap (Game.timesIn (Game.turnLog which (Filter.perspective context) gs) Game.mutatedOf) mOid
         -- CR 608.2n / 608.2i: how many times the ability this evaluation is aimed at
-        -- has resolved this turn, activated or triggered, folded off the turn-scoped
-        -- log.
+        -- has resolved during the turns named, activated or triggered, folded off
+        -- their log (Game.turnLog).
         --
         -- Keyed on the object's SOURCE and not on its id, which is the whole of CR
         -- 707.10b's third sentence: a copy of an ability carries the original's
@@ -1126,12 +1129,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- reads its original's, having the same source (CR 707.10b). A
         -- triggered ability reads 0. data/scenarios'
         -- dragon-whelp scenarios are what prove it.
-        Quantity.TimesThisTurn (Happening.ToAbility act) -> do
+        --
+        -- Unprinted: an activation count over any window but this turn, which
+        -- reads this turn's regardless; Parun.EffectLintSpec's "no card writes a
+        -- tally window nothing prints" keeps it out of card data.
+        Quantity.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility act) which) -> do
           oid <- mOid
           obj <- Game.lookupObject oid gs <|> Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))
           pure . toInteger $ case act of
             AbilityAct.Resolved ->
-              length (filter (== Object.source obj) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
+              length (filter (== Object.source obj) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Game.turnLog which (Filter.perspective context) gs))))
             AbilityAct.Activated -> case Object.source obj of
               Source.OfAbility activated ->
                 let this past =
@@ -1155,7 +1162,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
              in Just (toInteger (length (filter counts (Foldable.toList (Turn.activationsThisTurn gs)))))
           _ -> Nothing
         -- CR 706.1 / 608.2i: off TurnRegisters.rollsThisTurn, keyed as
-        -- TimesThisTurn's Resolved count is, by the Source of the ability this
+        -- TimesHappened's Resolved count is, by the Source of the ability this
         -- is aimed at, which a zone change renews (CR 400.7); a copy shares it
         -- (docs/decisions.md, "Whether a copy of an ability rolls for this
         -- ability"). The roller is CR 109.5's "you", the activating player, so
@@ -1973,7 +1980,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.PlayersDealtDamage _ -> True
   Quantity.DamageDealtToPlayersThisTurn _ -> True
   Quantity.SpellsCast _ -> True
-  Quantity.TimesThisTurn _ -> False
+  Quantity.TimesHappened _ -> False
   Quantity.ActivationsThisTurn _ -> True
   Quantity.RollTotalsThisTurn _ -> True
   Quantity.PermanentsDiedThisTurn -> False

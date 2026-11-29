@@ -30,8 +30,13 @@
                                 "type": "AgainstSlot",
                                 "value": {
                                   "quantity": {
-                                    "type": "TimesThisTurn",
-                                    "value": "Resolved"
+                                    "type": "TimesHappened",
+                                    "value": {
+                                      "happening": {
+                                        "type": "ToAbility",
+                                        "value": "Resolved"
+                                      }
+                                    }
                                   },
                                   "slot": "thisAbility"
                                 }

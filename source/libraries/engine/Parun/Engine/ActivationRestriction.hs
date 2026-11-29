@@ -361,7 +361,7 @@ recordActivation srcId ability gs =
 
 -- CR 602.2: log that `pid` began activating an ability of `srcId` aimed at
 -- `targets`, for Parun.Types.CostModifier.onlyNth,
--- Parun.Types.Quantity.TimesThisTurn and Parun.Types.Quantity.ActivationsThisTurn
+-- Parun.Types.Quantity.TimesHappened and Parun.Types.Quantity.ActivationsThisTurn
 -- to count. The source and targets are
 -- snapshotted off `asOf`, the board the activation began on, so
 -- a cost that sacrificed the source still leaves it recorded as it was.

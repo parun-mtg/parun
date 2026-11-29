@@ -56,8 +56,13 @@
                           "type": "AgainstSlot",
                           "value": {
                             "quantity": {
-                              "type": "TimesThisTurn",
-                              "value": "Activated"
+                              "type": "TimesHappened",
+                              "value": {
+                                "happening": {
+                                  "type": "ToAbility",
+                                  "value": "Activated"
+                                }
+                              }
                             },
                             "slot": "thisAbility"
                           }

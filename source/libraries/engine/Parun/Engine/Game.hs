@@ -105,6 +105,8 @@ import qualified Parun.Types.Object as Object
 import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastTurn as PastTurn
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -3875,7 +3877,7 @@ damageBeforeThisTurn gs = foldMap (damageInLog . PastTurn.events) (History.pastT
 -- CR 608.2n: the ABILITY an event describes RESOLVING, if it describes one, as
 -- the Source its object on the stack carried -- the source object and the
 -- ability, which is the pair CR 707.10b counts by. castOf above's shape and
--- placement, and its fold's twin: Parun.Engine.Quantity's TimesThisTurn
+-- placement, and its fold's twin: Parun.Engine.Quantity's TimesHappened
 -- arm counts the entries this returns against the Source of the ability being
 -- asked about.
 abilityResolved :: GameEvent -> Maybe Source.Source
@@ -4955,14 +4957,22 @@ attackTargetKind target = case target of
 wasBlockedThisTurn :: GameState -> ObjectId -> Bool
 wasBlockedThisTurn gs oid = any ((== Just oid) . blockedAttacker . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
--- CR 608.2i: how many events this turn the reader says happened to this object.
-timesThisTurn :: GameState -> (GameEvent -> Maybe ObjectId) -> ObjectId -> Integer
-timesThisTurn gs happenedTo oid = toInteger (length (Seq.filter ((== Just oid) . happenedTo . LoggedEvent.event) (Turn.eventsThisTurn gs)))
+-- CR 608.2i: how many events of a log (turnLog) the reader says happened to
+-- this object.
+timesIn :: Seq.Seq LoggedEvent.LoggedEvent -> (GameEvent -> Maybe ObjectId) -> ObjectId -> Integer
+timesIn events happenedTo oid = toInteger (length (Seq.filter ((== Just oid) . happenedTo . LoggedEvent.event) events))
 
 -- The permanent an event records becoming tapped (CR 701.26a).
 tappedOf :: GameEvent -> Maybe ObjectId
 tappedOf event = case event of
   GameEvent.BecameTapped t -> Just (BecameTapped.permanent t)
+  _ -> Nothing
+
+-- The permanent an event records a mutating creature spell merging with (CR
+-- 702.140d).
+mutatedOf :: GameEvent -> Maybe ObjectId
+mutatedOf event = case event of
+  GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate oid _) -> Just oid
   _ -> Nothing
 
 -- The creature an event records being declared as an attacker (CR 508.1a).

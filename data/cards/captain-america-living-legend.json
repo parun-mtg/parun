@@ -91,7 +91,12 @@
                     "type": "AgainstSlot",
                     "value": {
                       "quantity": {
-                        "type": "TimesTappedThisTurn"
+                        "type": "TimesHappened",
+                        "value": {
+                          "happening": {
+                            "type": "BecameTapped"
+                          }
+                        }
                       },
                       "slot": "thatTappedPermanent"
                     }

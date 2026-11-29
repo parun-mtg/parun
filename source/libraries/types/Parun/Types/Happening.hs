@@ -3,7 +3,7 @@ module Parun.Types.Happening where
 import qualified Parun.Types.AbilityAct as AbilityAct
 
 -- | Which happening to the object it is evaluated against a
--- Parun.Types.Quantity.TimesThisTurn counts.
+-- Parun.Types.TimesHappened counts.
 data Happening
   = -- | What happened to the ability that object is.
     ToAbility AbilityAct.AbilityAct
@@ -12,4 +12,6 @@ data Happening
   | -- | CR 508.1a: it was declared as an attacker, which a creature put onto
     -- the battlefield attacking never was (CR 508.4).
     Attacked
+  | -- | CR 702.140d: a mutating creature spell merged with it.
+    Mutated
   deriving (Eq, Ord, Show)
