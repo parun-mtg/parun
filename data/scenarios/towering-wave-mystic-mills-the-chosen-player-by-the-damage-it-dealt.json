@@ -1,0 +1,13 @@
+{
+  "description": "CR 603.2 / 701.17a: Towering-Wave Mystic's damage trigger mills the chosen player that many cards, the damaged player here",
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Towering-Wave Mystic", "label": "mystic", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Divination"}, {"card": "Lightning Bolt"}, {"card": "Forest"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$mystic"]}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "do": {"ChooseTargets": {"target": ["$bob"]}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "EndOfCombat", "player": "alice", "check": {"View": {"of": "Zone", "player": "bob", "zone": "Graveyard", "is": ["Island#5", "Divination"]}}}
+  ]
+}
