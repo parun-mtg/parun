@@ -36,6 +36,7 @@ import qualified Parun.Types.Action as Action
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
+import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LoopTrail as LoopTrail
@@ -394,6 +395,42 @@ spec s registry = Spec.describe s "GrandMelee" $ do
     Spec.assertEqWith s "CR 704.5g the Sage survives on seat 4's turn" (S.onBattlefield sage onFour) True
     Spec.assertEqWith s "CR 601.2i the Zealot counts seat 0's casts on seat 4's turn" (Projection.powerOf zealotId onFour) (Just 4)
 
+  -- CR 807.4b / Irencrag Feat's ruling (2019-10-04): seat 0 casts two Raging
+  -- Goblins on marker 1's turn. Once that turn's cleanup has begun (so CR
+  -- 514.2 has passed), seat 4's Irencrag Feat resolves on marker 2's turn, and
+  -- then marker 1's turn closes, taking seat 0's casts out of "this turn".
+  -- Seat 4 can still cast only one more spell.
+  Spec.it s "Irencrag Feat counts the casts after it once another running turn closes" $ do
+    forest <- S.printingOf s registry "Forest"
+    mountain <- S.printingOf s registry "Mountain"
+    goblin <- S.printingOf s registry "Raging Goblin"
+    feat <- S.printingOf s registry "Irencrag Feat"
+    let begun = S.landsFor mountain (seat 4) 6 (S.landsFor mountain (seat 0) 2 (S.runPure S.identityAnswer (melee forest 8) Engine.runStep))
+        (zeroFirst, w1) = S.addHandCard goblin (seat 0) begun
+        (zeroSecond, w2) = S.addHandCard goblin (seat 0) w1
+        (featId, w3) = S.addHandCard feat (seat 4) w2
+        (fourFirst, w4) = S.addHandCard goblin (seat 4) w3
+        (fourSecond, staged) = S.addHandCard goblin (seat 4) w4
+        resolve gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
+        castOn pid oid gs = resolve (S.runPure S.identityAnswer gs (S.cast pid oid))
+        inMain pid r = TurnRegisters.phase r == Phase.PrecombatMain && TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just pid
+        fourMain = driveMarker 2 (inMain (seat 4)) staged
+        zeroCast = castOn (seat 0) zeroSecond (castOn (seat 0) zeroFirst (driveMarker 1 (inMain (seat 0)) fourMain))
+        cleaning = driveMarker 1 (\r -> TurnRegisters.phase r == Phase.Ending EndingStep.Cleanup && TurnRegisters.turnResume r == TurnResume.AtStepEnd) zeroCast
+        zeroTurn = TurnRegisters.turnNumber (GameState.turn cleaning)
+        featResolved = castOn (seat 4) featId (Engine.workOn 2 cleaning)
+        closed = Engine.workOn 2 (S.runPure S.identityAnswer (Engine.workOn 1 featResolved) (Engine.runUnit False))
+        oneMore = castOn (seat 4) fourFirst closed
+        goblinName = S.printingName goblin
+    Spec.assertEqWith s "seat 0's turn is in its cleanup step" (TurnRegisters.activePlayer (GameState.turn cleaning)) (seat 0)
+    Spec.assertEqWith s "seat 0 cast two spells" (S.countOnBattlefieldByName goblinName (seat 0) cleaning) 2
+    Spec.assertEqWith s "CR 807.4b seat 0's turn has closed" (List.notElem zeroTurn (fmap fst (runningTurns closed))) True
+    Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn closed)) (seat 4)
+    Spec.assertEqWith s "the Feat left seat 4's hand" (S.countByName (S.printingName feat) (seat 4) closed) 0
+    Spec.assertEqWith s "seat 4 can cast one more spell" (S.castable (seat 4) fourFirst closed) True
+    Spec.assertEqWith s "seat 4 cast it" (S.countOnBattlefieldByName goblinName (seat 4) oneMore) 1
+    Spec.assertEqWith s "CR 601.3 seat 4 cannot cast a second" (S.castable (seat 4) fourSecond oneMore) False
+
   -- CR 733.3 / 807.4b: each running turn's active player -- seats 0 and 4 --
   -- activates Synthetic Self Tapper, the seat to their left untaps it with
   -- Synthetic Rouser, and both stacks lap in step, one unit at a time. Once
@@ -459,6 +496,15 @@ untilPhase phase gs0 =
           then gs
           else go (budget - 1) (S.runPure S.identityAnswer gs Engine.runStep)
    in go 400 gs0
+
+-- Run units of this marker's turn alone, worked, until its registers satisfy
+-- `done`. Bounded at 400 units.
+driveMarker :: Natural -> (TurnRegisters.TurnRegisters -> Bool) -> GameState.GameState -> GameState.GameState
+driveMarker n done = go (400 :: Int) . Engine.workOn n
+  where
+    go budget gs
+      | budget <= 0 || done (GameState.turn gs) = gs
+      | otherwise = go (budget - 1) (Engine.workOn n (S.runPure S.identityAnswer gs (Engine.runUnit False)))
 
 -- Every running turn's number and marker, the worked one's first.
 runningTurns :: GameState.GameState -> [(Natural, Natural)]
