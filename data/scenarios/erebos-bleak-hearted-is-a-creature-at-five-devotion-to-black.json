@@ -1,0 +1,76 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Erebos, Bleak-Hearted",
+            "label": "erebos"
+          },
+          {
+            "card": "Phyrexian Obliterator",
+            "label": "obliterator"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 700.5 / 613.1d: Erebos, Bleak-Hearted is a creature as long as its controller's devotion to black is five or more",
+  "note": "Erebos ({3}{B}, devotion 1) and Phyrexian Obliterator ({B}{B}{B}{B}, devotion 4) make devotion 5, so Erebos is an Enchantment Creature God; the sibling scenario drops the Obliterator and Erebos is no creature.",
+  "timeline": [
+    {
+      "check": {
+        "Types": {
+          "object": "$erebos",
+          "types": [
+            "Creature",
+            "Enchantment"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
