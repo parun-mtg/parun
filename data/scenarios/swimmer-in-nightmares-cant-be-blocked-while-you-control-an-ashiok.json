@@ -1,0 +1,79 @@
+{
+ "description": "CR 509.1b: Swimmer in Nightmares can't be blocked while its controller controls an Ashiok planeswalker; with no Ashiok it is blocked normally",
+ "board": {
+  "active": "alice",
+  "step": "BeginningOfCombat",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Swimmer in Nightmares",
+      "label": "swim",
+      "ready": true
+     },
+     {
+      "card": "Ashiok, Dream Render",
+      "label": "ashiok",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 5
+       }
+      ]
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$swim"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Blockers": {
+     "attacker": "$swim",
+     "blockers": null
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "description": "CR 603.2 / 613.4b: Taranika's attack trigger untaps another creature its controller controls, which is a 4/4 indestructible until end of turn",
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Taranika, Akroan Veteran", "label": "tara", "ready": true}, {"card": "Grizzly Bears", "label": "bears", "tapped": true}], "library": [{"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$tara"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Tapped": {"object": "$bears", "tapped": false}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"PowerToughness": {"object": "$bears", "power": 4, "toughness": 4}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$bears", "keyword": {"type": "Indestructible"}, "count": 1}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Tapped": {"object": "$tara", "tapped": false}}}
+  ]
+}

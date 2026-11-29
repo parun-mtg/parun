@@ -1,0 +1,122 @@
+{
+ "description": "CR 700.2: Thassa's Intervention's first mode looks at the top X cards, puts up to two into hand (here both of X=2) and the rest on the bottom",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "manaPool": "UUUU",
+    "hand": [
+     {
+      "card": "Thassa's Intervention",
+      "label": "int"
+     }
+    ],
+    "library": [
+     {
+      "card": "Mountain",
+      "label": "m"
+     },
+     {
+      "card": "Forest",
+      "label": "f"
+     },
+     {
+      "card": "Island",
+      "label": "i1"
+     },
+     {
+      "card": "Island",
+      "label": "i2"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island",
+      "label": "b1"
+     },
+     {
+      "card": "Island",
+      "label": "b2"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$int",
+     "x": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseCardsFromAmong",
+     "with": [
+      "$m",
+      "$f"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Mountain",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Hand",
+     "card": "Forest",
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Library",
+     "card": "Island",
+     "count": 2
+    }
+   }
+  }
+ ]
+}

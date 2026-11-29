@@ -1,0 +1,16 @@
+{
+  "description": "CR 601.2f: a spell with mana value 5 or greater costs {1} less for Thryx's controller, so Air Elemental resolves on {2}{U}{U}",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "manaPool": "UUUU", "battlefield": [{"card": "Thryx, the Sudden Storm", "label": "thryx"}], "hand": [{"card": "Air Elemental", "label": "air"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$air"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Air Elemental", "power": 4, "toughness": 4}}}
+  ]
+}

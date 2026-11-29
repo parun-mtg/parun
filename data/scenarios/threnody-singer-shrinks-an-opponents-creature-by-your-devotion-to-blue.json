@@ -1,0 +1,14 @@
+{
+  "description": "CR 700.5 / 603.2: Threnody Singer's enters trigger gives the target -X/-0, X the blue mana symbols among alice's permanents",
+  "note": "Air Elemental {3}{U}{U} and the entering Singer {1}{U} make devotion 3, so Hill Giant is 0/3.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "UU", "battlefield": [{"card": "Air Elemental", "label": "air"}], "hand": [{"card": "Threnody Singer", "label": "singer"}], "library": [{"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$singer"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$giant", "power": 0, "toughness": 3}}}
+  ]
+}
