@@ -2957,11 +2957,15 @@ matches context view predicate = case predicate of
     (Just candidate, Just you) -> relationHolds context relation you candidate
     _ -> False
   -- ControlledByRole's two readings, asked of the candidate PLAYER rather than
-  -- an object's controller. Vacuously False for an object candidate.
+  -- an object's controller. Vacuously False for an object candidate. Vantress
+  -- Gargoyle's CR 508.1c gate reads it per defending player; its scenario
+  -- vantress-gargoyle-attacks-only-a-defending-player-with-seven-graveyard-cards
+  -- proves it.
   --
   -- Unprinted: "target defending player", which only some positions' Contexts
   -- would fill; Parun.FilterPositionLintSpec's "CR 508.5 no card writes
-  -- IsPlayerInRole Defending" keeps it out of card data.
+  -- IsPlayerInRole Defending outside a combat restriction" keeps it out of card
+  -- data.
   Filter.IsPlayerInRole role -> case playerIdentity view of
     Just candidate -> List.elem candidate (roleHolders context role)
     Nothing -> False
