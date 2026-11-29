@@ -8,9 +8,8 @@ import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 614.1a / 614.11: how a replacement rewrites a would-draw-a-card event.
 -- Once an arm replaces the draw it does not happen (CR 614.6), so CR 121.4's
--- draw-from-an-empty-library is never attempted. YouDraw leaves a draw
--- standing, by another seat, and OthersMayPayLife leaves it standing when
--- nobody pays.
+-- draw-from-an-empty-library is never attempted. OthersMayPayLife leaves it
+-- standing when nobody pays.
 --
 -- A type rather than a payload-free Parun.Types.ReplacementEffect arm, for
 -- Parun.Types.UntapRewrite's reason: a replacement effect is classified by the
@@ -55,7 +54,7 @@ data DrawRewrite effect
     -- CR 616.1's choice never sees it.
     Dredge Natural.Natural
   | -- | CR 614.10 / 614.6: Plagiarize's "that player skips that draw and you draw
-    -- a card" -- the draw stands, made by the row's controller instead.
+    -- a card" -- the row's controller draws in the skipped draw's place.
     YouDraw
   | -- | CR 614.6 / 101.4: Zur's Weirding's "they reveal it instead. Then any
     -- other player may pay N life. If a player does, put that card into its
