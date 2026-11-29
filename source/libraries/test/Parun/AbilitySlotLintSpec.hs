@@ -32,7 +32,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Parun.CardSpec (anyFace, anyFaceOrMinted, armedReads, cardAuthoredEffects, cardCounts, cardFilters, cardResolutionEffects, collectsEvidenceAsCost, createToken, declaresVariable, delayedDeclarations, discardsAsCost, effectCounts, effectGrants, effectWithNested, exilesCardAsCost, faceModals, grantedAbilities, grantedActivatedAbilities, grantedStaticAbilities, grantedTriggeredAbilities, instantLine, lintMode, mintingSpell, modalActivated, modalClauseConditions, modalSlotsOffend, modificationAbilities, oneEffectActivated, oneEffectTrigger, payGateBound, removesCountersAsCost, sacrificesAsCost, spellCostsOf, triggerConditionSlots, vanillaFace, waterbendsAsCost, withMinted)
+import Parun.CardSpec (anyFace, anyFaceOrMinted, armedReads, cardAuthoredEffects, cardCounts, cardFilters, cardResolutionEffects, collectsEvidenceAsCost, createToken, declaresVariable, delayedDeclarations, discardsAsCost, effectCounts, effectGrants, effectWithNested, exilesCardAsCost, faceModals, grantedAbilities, grantedActivatedAbilities, grantedStaticAbilities, grantedTriggeredAbilities, instantLine, lintMode, mintingSpell, modalActivated, modalClauseConditions, modalSlotsOffend, modificationAbilities, oneEffectActivated, oneEffectTrigger, payGateBound, removesCountersAsCost, sacrificesAsCost, spellCostsOf, triggerConditionSlots, turnedAsCost, vanillaFace, waterbendsAsCost, withMinted)
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.Condition as Condition.Codec
 import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
@@ -476,27 +476,7 @@ activatedAbilityOffendsGiven armed ability =
       chosen = foldMap (Set.singleton . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
    in modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, removed, payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
 
--- The slots this cost's taps or untaps of permanents the payer CHOOSES bind:
--- CR 601.2h's payment binds Binding.tappedPermanent, or
--- Binding.untappedPermanent for an untap (Cost.payComponent's TapPermanents arm,
--- folded on by Activate), so Unerring Sling's "the tapped creature's power" and
--- Benthic Explorers' "that land" are ordinary slot reads.
---
--- CostComponent.TapThis is deliberately not counted: CR 107.5 taps the SOURCE,
--- which CR 113.7's `triggerSource` already names.
---
--- CostComponent.TapForTotalPower is counted by tapsForTotalPowerAsCost below
--- instead, under a slot of its own.
---
--- Not offered on the CAST side (cardOffends below), though Cast.castSpell now
--- folds a payment's slots onto the spell: no printing in `data/cards/` taps as an
--- additional cost to cast, so the exemption would fence nothing. Living Destiny's
--- reveal, Fling's sacrifice and Grab the Prize's discard are among the cast-side
--- payment slots that lint admits.
-turnedAsCost :: Cost.Type.Cost Keyword.Keyword -> Set.Set SlotName.SlotName
-turnedAsCost cost = Set.fromList [Binding.tapStatePermanent (TapPermanents.becoming turned) | CostComponent.TapPermanents turned <- Cost.Type.components cost]
-
--- Does this cost tap permanents to reach a THRESHOLD? turnedAsCost's shape, and the
+-- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's turnedAsCost's shape, and the
 -- same reason one rule over: CR 601.2h's payment binds
 -- Binding.tappedForTotalPower (Cost.payComponent's TapForTotalPower arm, folded on
 -- by Activate), which is CR 702.122b's "crews a Vehicle" relation.

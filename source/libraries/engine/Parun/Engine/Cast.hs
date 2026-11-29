@@ -5117,10 +5117,9 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                               -- effect.
                               --
                               -- Off the CONVOKING substitutes' own bindings
-                              -- (Cost.paySubstituting) rather than the whole
-                              -- payment's, which Binding.tappedPermanent would have
-                              -- shared with a tap the printed cost demanded, or with
-                              -- an artifact tapped for improvise.
+                              -- (Cost.paySubstituting), which the payment's own
+                              -- leave out, and apart from an artifact tapped for
+                              -- improvise.
                               let convokers = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedPermanent (Binding.targetsOf substitutedBindings))))
                               Monad.unless
                                 (Set.null convokers)

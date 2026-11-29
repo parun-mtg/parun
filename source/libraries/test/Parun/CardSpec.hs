@@ -1320,6 +1320,23 @@ sacrificesAsCost =
         _ -> False
    in any isSacrifice . Cost.Type.components
 
+-- The slots this cost's taps or untaps of permanents the payer CHOOSES bind:
+-- CR 601.2h's payment binds Binding.tappedPermanent, or
+-- Binding.untappedPermanent for an untap (Cost.payComponent's TapPermanents arm,
+-- folded on by Activate and Cast), so Unerring Sling's "the tapped creature's power" and
+-- Benthic Explorers' "that land" are ordinary slot reads.
+--
+-- CostComponent.TapThis is deliberately not counted: CR 107.5 taps the SOURCE,
+-- which CR 113.7's `triggerSource` already names.
+--
+-- CostComponent.TapForTotalPower is counted by tapsForTotalPowerAsCost below
+-- instead, under a slot of its own.
+--
+-- Asked of both halves of the lint: Swallow Whole's "the creature tapped to pay
+-- this spell's additional cost" is the cast side's.
+turnedAsCost :: Cost.Type.Cost Keyword.Keyword -> Set.Set SlotName.SlotName
+turnedAsCost cost = Set.fromList [Binding.tapStatePermanent (TapPermanents.becoming turned) | CostComponent.TapPermanents turned <- Cost.Type.components cost]
+
 -- Does this cost DISCARD a card? sacrificesAsCost's shape, for
 -- Binding.discardedCard (Parun.Engine.Cost.payComponent's DiscardThis and
 -- DiscardCards arms), folded on by Parun.Engine.Activate and Parun.Engine.Cast:
@@ -6586,6 +6603,10 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
         --     `exilesCardAsCost`: Parun.Engine.Cast folds it onto the spell, so
         --     Corpse Explosion's "the exiled card's power" is an ordinary slot
         --     read.
+        --   * Binding.tappedPermanent or Binding.untappedPermanent, and only
+        --     when the cost taps or untaps permanents the payer chooses, per
+        --     `turnedAsCost`: Swallow Whole's "the creature tapped to pay this
+        --     spell's additional cost".
         --   * the slot a CR 118.12 cost paid at resolution binds, per
         --     `payGateBound`.
         --   * Binding.printedAlternativeCost, and only when the face prints an
@@ -6617,6 +6638,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
                 if any exilesCardAsCost (spellCostsOf card)
                   then Set.singleton Binding.exiledCard
                   else Set.empty
+              tapped = foldMap turnedAsCost (spellCostsOf card)
               recorded = Set.unions (fmap Cost.announcedRecords (spellCostsOf card))
               chooser =
                 if Face.modeChooser card /= PlayerRelation.You
@@ -6626,7 +6648,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
                 if null (Face.alternativeCosts card)
                   then Set.empty
                   else Set.singleton Binding.printedAlternativeCost
-           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, recorded, chooser, alternative, payGateBound (Face.spell card)]) (Face.spell card)
+           in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, tapped, recorded, chooser, alternative, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = filter (sweeps . Printing.card) ps
         slot = SlotName.MkSlotName (Text.pack "creature")
