@@ -1619,7 +1619,7 @@ chooserRef = Maybe.isJust . questionOf
 -- reached, so this is the fence that keeps a card from loading a combination no
 -- test reaches. A position read through the pure objectRefObjects allows none.
 --
--- A move's: every question but ChosenAmong. The scenario
+-- A move's: every question but ChosenAmong, which only MoveToZone adds. The scenario
 -- ransack-sends-the-chosen-to-the-bottom-and-orders-the-rest reaches
 -- AnyCardsFromAmong,
 -- split-the-party-returns-half-a-target-player-s-creatures-rounded-up
@@ -1746,7 +1746,9 @@ effectObjectRefs effect =
         Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref _ _ _) -> [(SeveralPermanents : permanentQuestions, ref)]
         -- Exhume, Elvish Piper, Commune with the Gods, Elkin Lair, Ghoulraiser,
         -- the Gates' seek, Glorious Protector and Hanweir Battlements ask here.
-        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _) -> [(movedQuestions, ref)]
+        -- ChosenAmong: the scenario
+        -- memory-leak-exiles-the-chosen-nonland-card-of-the-targets-graveyard-or-revealed-hand.
+        Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ _ _ _) -> [(ChosenAmong : movedQuestions, ref)]
         Effect.Draw {} -> []
         Effect.Mill {} -> []
         -- Blackmail's "target player reveals three cards from their hand" asks
