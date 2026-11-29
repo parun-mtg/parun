@@ -1,5 +1,5 @@
 {
- "description": "CR 714.2 / 508.1d: The Akroan War steals a creature while it remains, forces the opponent's creatures to attack, and makes each tapped creature, here the attacker, deal damage to itself equal to its power; the Giant returns once the Saga is sacrificed",
+ "description": "CR 715.3c / 508.1d: The Akroan War steals a creature while it remains, forces the opponent's creatures to attack, and makes each tapped creature, here the attacker, deal damage to itself equal to its power; the Giant returns once the Saga is sacrificed",
  "board": {
   "active": "alice",
   "step": "PrecombatMain",

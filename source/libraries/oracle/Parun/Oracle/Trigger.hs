@@ -132,6 +132,9 @@ event context creature c = case c of
     opening' <- case one of
       "a land you control" -> ["Landfall \8212 Whenever"]
       "another creature you control" -> recurring <> ["Alliance \8212 Whenever"]
+      -- Constellation (CR 207.2c) is printed on later cards (Triton
+      -- Waverider) and not on older ones (Ajani's Chosen).
+      "an enchantment you control" -> recurring <> ["Constellation \8212 Whenever"]
       _ -> recurring
     [other (opening' <> " " <> subject <> " enters") [(becameSlot, word)]]
   -- A disjunction with a kind described further names each kind in full and

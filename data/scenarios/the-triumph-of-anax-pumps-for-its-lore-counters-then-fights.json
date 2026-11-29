@@ -1,5 +1,5 @@
 {
- "description": "CR 714.2 / 122.1: The Triumph of Anax gives a creature trample and +X/+0 for the Saga's lore counters on chapters I-III, then chapter IV makes your creature fight up to one of the opponent's",
+ "description": "CR 715.3c / 122.1: The Triumph of Anax gives a creature trample and +X/+0 for the Saga's lore counters on chapters I-III, then chapter IV makes your creature fight up to one of the opponent's",
  "board": {
   "active": "alice",
   "step": "PrecombatMain",

@@ -31,8 +31,7 @@
             "value": {
               "actor": {
                 "type": "Self"
-              },
-              "recipients": []
+              }
             }
           },
           "modal": {

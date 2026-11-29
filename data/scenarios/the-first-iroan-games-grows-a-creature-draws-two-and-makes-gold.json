@@ -1,5 +1,5 @@
 {
- "description": "CR 714.2: The First Iroan Games makes a Human Soldier, puts three +1/+1 counters on a creature, draws two once you control power 4 or greater, then makes a Gold token",
+ "description": "CR 715.3c: The First Iroan Games makes a Human Soldier, puts three +1/+1 counters on a creature, draws two once you control power 4 or greater, then makes a Gold token",
  "board": {
   "active": "alice",
   "step": "PrecombatMain",

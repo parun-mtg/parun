@@ -92,6 +92,19 @@
      "count": 0
     }
    }
+  },
+  {
+   "turn": 1,
+   "step": "EndStep",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "player": "alice",
+     "zone": "Battlefield",
+     "card": "Grizzly Bears",
+     "count": 1
+    }
+   }
   }
  ]
 }
