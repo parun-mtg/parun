@@ -2668,7 +2668,9 @@ matches context view predicate = case predicate of
   -- above is: a player, or an event snapshot carrying none. An ability on the
   -- stack is NOT that case -- CR 202.3a's 0 is even, and it matches. The
   -- chosen parity is that of sourceChosenNumber, vacuously False where the
-  -- source has chosen none, HasChosenColor's posture.
+  -- source has chosen none, HasChosenColor's posture. A granted bare
+  -- protection quality never reaches it: Parun.Engine.Keyword.withChoices
+  -- bakes the choice out (Lavabrink Venturer).
   Filter.ManaValueParity operand ->
     let wanted = case operand of
           ParityOperand.Printed parity -> Just parity
