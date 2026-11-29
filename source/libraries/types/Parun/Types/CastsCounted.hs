@@ -1,6 +1,6 @@
 module Parun.Types.CastsCounted where
 
-import qualified Numeric.Natural as Natural
+import qualified Parun.Types.EventGroup as EventGroup
 
 -- | CR 601.2i: which of this turn's casts a CR 601.3 cast limit counts.
 data CastsCounted
@@ -8,6 +8,6 @@ data CastsCounted
     EachTurn
   | -- | The casts after the effect began (Irencrag Feat's "one more").
     FromNow
-  | -- | The casts after the first this many in the turn's log: FromNow as baked.
-    AfterFirst Natural.Natural
+  | -- | The casts logged in this event group or later: FromNow as baked.
+    Since EventGroup.EventGroup
   deriving (Eq, Ord, Show)
