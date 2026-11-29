@@ -242,12 +242,19 @@ event context creature c = case c of
         thats = case rest of
           [Filter.Type.Or gs] | all coloured gs -> [Text.pack "spell that's " <> adjectives | Just adjectives <- [Text.stripSuffix (Text.pack " spell") plain]]
           _ -> []
-    one <- plain : thats
+        -- "another spell that has flash" (Slitherwisp): the article fuses with
+        -- "other", and a keyword follows "that has" as well as "with".
+        another = maybe plain (Text.append (Text.pack "another ")) (Text.stripPrefix (Text.pack "other ") plain)
+        thatHas = case Text.breakOn (Text.pack " with ") another of
+          (before, after) | not (Text.null after) -> [before <> Text.pack " that has " <> Text.drop 6 after]
+          _ -> []
+    one <- plain : another : thatHas <> thats
     opening' <- recurring
     -- The rest calls the spell "it" or "that spell" (Reality Is Mine to
     -- Control).
     spell' <- ["it", "that spell"]
-    [other (opening' <> " " <> who <> " " <> Text.unpack (Prose.article one) <> " " <> Text.unpack one) [(thatPlayer, "that player"), (castSpell, spell')]]
+    let articled = if Text.isPrefixOf (Text.pack "another ") one then Text.unpack one else Text.unpack (Prose.article one) <> " " <> Text.unpack one
+    [other (opening' <> " " <> who <> " " <> articled) [(thatPlayer, "that player"), (castSpell, spell')]]
   -- A scheme's (CR 904.9), a phenomenon's (CR 312.5) or a plane's (CR
   -- 701.31d), which its Oracle text picks; the event names the source, which
   -- the rest calls "it" (There Is No Refuge).
