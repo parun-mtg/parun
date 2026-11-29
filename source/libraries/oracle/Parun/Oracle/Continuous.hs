@@ -199,8 +199,15 @@ blockedBy context f = case f of
   -- "by non-Wall creatures" (Flow of Maggots) is not spelled out here: no
   -- pool card prints it beside "except by Walls" (Invisibility).
   Filter.Type.Not g -> fmap (Text.pack " except by " <>) (creatures g)
+  -- "by Knights or Walls" (Rampart Smasher): each creature type names its own
+  -- creatures. Alternatives of other kinds read "black and/or red creatures"
+  -- (Sacred Knight), left to 'creatures'.
+  Filter.Type.Or gs@(_ : _ : _) | all isSubtype gs -> fmap (\parts -> Text.pack " by " <> Prose.listing "or" parts) (traverse creatures gs)
   _ -> fmap (Text.pack " by " <>) (creatures f)
   where
+    isSubtype g = case g of
+      Filter.Type.HasSubtype _ -> True
+      _ -> False
     -- A creature type names them alone, "by Walls", the first of
     -- 'Target.creature''s forms.
     creatures g = do

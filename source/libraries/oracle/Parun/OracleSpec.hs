@@ -1204,6 +1204,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Spark can't be blocked.")) (Oracle.render (combat [unblockable (Filter.And [])]))
     Spec.assertEq s [[Text.pack "Spark can't be blocked by Walls."]] (Oracle.abilities (combat [unblockable (Filter.HasSubtype Subtype.Wall)]))
     Spec.assertEq s (Just (Text.pack "Spark can't be blocked except by Walls.")) (Oracle.render (combat [unblockable (Filter.Not (Filter.HasSubtype Subtype.Wall))]))
+    Spec.assertEq s [[Text.pack "Spark can't be blocked by Knights or Walls."]] (Oracle.abilities (combat [unblockable (Filter.Or [Filter.HasSubtype Subtype.Knight, Filter.HasSubtype Subtype.Wall])]))
     Spec.assertEq s (Just (Text.pack "Spark can't block and can't be blocked.")) (Oracle.render (combat [CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless (Affected.Matching Filter.IsSource) Nothing Nothing Nothing), unblockable (Filter.And [])]))
 
   -- CR 509.1b: a static ability and a "can't be blocked" of the same
