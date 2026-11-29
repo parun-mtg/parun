@@ -77,6 +77,7 @@ spec s registry = Spec.describe s "Companion" $ do
   deckSize s registry
   differentNames s registry
   sharedCardType s registry
+  manaValueCeiling s registry
   repeatedSymbols s registry
   newGames s registry
   mainGameCompanion s registry
@@ -283,6 +284,22 @@ sharedCardType s registry = Spec.describe s "CR 702.139a a shared-card-type cond
         gs = setup revealingAnswer (deckOf umori shared) (deckOf umori ((stone, 1) : shared))
     Spec.assertEqWith s "CR 702.139a: alice's nonland cards are all creatures, the twenty Mountains aside" (companionOf S.alice gs) (fmap OutsideCard.InPool (Map.lookup umori (Bookkeeping.printingIds (GameState.bookkeeping gs))))
     Spec.assertEqWith s "CR 205.2a: bob's Mind Stone is no creature, and his Birds no artifact" (companionOf S.bob gs) Nothing
+
+-- Lurrus of the Dream-Den's "each permanent card in your starting deck has mana
+-- value 2 or less" (CR 702.139a, 202.3). Divination's mana value 3 is exempt,
+-- being no permanent card; bob's Hill Giant is not.
+manaValueCeiling :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaValueCeiling s registry = Spec.describe s "CR 702.139a a mana-value condition" $ do
+  Spec.it s "CR 202.3 permanent cards of mana value 2 or less reveal Lurrus, and Hill Giant beside them does not" $ do
+    lurrus <- S.printingOf s registry "Lurrus of the Dream-Den"
+    mountain <- S.printingOf s registry "Mountain"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    divination <- S.printingOf s registry "Divination"
+    giant <- S.printingOf s registry "Hill Giant"
+    let shared = [(mountain, 20), (bears, 2), (divination, 2)]
+        gs = setup revealingAnswer (deckOf lurrus shared) (deckOf lurrus ((giant, 1) : shared))
+    Spec.assertEqWith s "CR 702.139a: alice's permanent cards are Mountains and Grizzly Bears, and Divination is no permanent card" (companionOf S.alice gs) (fmap OutsideCard.InPool (Map.lookup lurrus (Bookkeeping.printingIds (GameState.bookkeeping gs))))
+    Spec.assertEqWith s "CR 202.3: bob's Hill Giant has mana value 4" (companionOf S.bob gs) Nothing
 
 -- Jegantha, the Wellspring's "no card in your starting deck has more than one of
 -- the same mana symbol in its mana cost" (CR 702.139a, 107.4). Both decks hold
