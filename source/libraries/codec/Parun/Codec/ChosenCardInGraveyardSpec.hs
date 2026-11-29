@@ -1,5 +1,6 @@
 module Parun.Codec.ChosenCardInGraveyardSpec where
 
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.JsonCodec.Common as Common
@@ -7,6 +8,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Measure as Measure
@@ -32,7 +34,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
             ChosenCardInGraveyard.players = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You),
             ChosenCardInGraveyard.filter = Filter.HasCardType CardType.Creature,
             ChosenCardInGraveyard.count = HowMany.one,
-            ChosenCardInGraveyard.total = Nothing
+            ChosenCardInGraveyard.total = Nothing,
+            ChosenCardInGraveyard.differentIn = Set.empty
           }
       )
       " {\"chooser\":{\"type\":\"TheController\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
@@ -48,7 +51,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
             ChosenCardInGraveyard.players = ZoneScope.InSlot (SlotName.MkSlotName (Text.pack "opponent")),
             ChosenCardInGraveyard.filter = Filter.HasCardType CardType.Artifact,
             ChosenCardInGraveyard.count = HowMany.one,
-            ChosenCardInGraveyard.total = Nothing
+            ChosenCardInGraveyard.total = Nothing,
+            ChosenCardInGraveyard.differentIn = Set.empty
           }
       )
       " {\"chooser\":{\"type\":\"TheController\"},\"players\":{\"type\":\"InSlot\",\"value\":\"opponent\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
@@ -63,7 +67,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
             ChosenCardInGraveyard.players = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer),
             ChosenCardInGraveyard.filter = Filter.HasCardType CardType.Land,
             ChosenCardInGraveyard.count = HowMany.Exactly (Quantity.Literal 2),
-            ChosenCardInGraveyard.total = Nothing
+            ChosenCardInGraveyard.total = Nothing,
+            ChosenCardInGraveyard.differentIn = Set.empty
           }
       )
       " {\"chooser\":{\"type\":\"EachInScope\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"AnyPlayer\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":2}}} "
@@ -77,7 +82,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
             ChosenCardInGraveyard.players = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer),
             ChosenCardInGraveyard.filter = Filter.HasCardType CardType.Creature,
             ChosenCardInGraveyard.count = HowMany.UpTo (Just (Quantity.Literal 2)),
-            ChosenCardInGraveyard.total = Nothing
+            ChosenCardInGraveyard.total = Nothing,
+            ChosenCardInGraveyard.differentIn = Set.empty
           }
       )
       " {\"chooser\":{\"type\":\"TheController\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"AnyPlayer\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}}} "
@@ -92,8 +98,25 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardInGraveyard" $ do
             ChosenCardInGraveyard.players = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You),
             ChosenCardInGraveyard.filter = Filter.HasCardType CardType.Creature,
             ChosenCardInGraveyard.count = HowMany.UpTo (Just (Quantity.Literal 2)),
-            ChosenCardInGraveyard.total = Just TotalCap.MkTotalCap {TotalCap.weight = Quantity.Measure Measure.ManaValue, TotalCap.most = Quantity.Literal 4}
+            ChosenCardInGraveyard.total = Just TotalCap.MkTotalCap {TotalCap.weight = Quantity.Measure Measure.ManaValue, TotalCap.most = Quantity.Literal 4},
+            ChosenCardInGraveyard.differentIn = Set.empty
           }
       )
       " {\"chooser\":{\"type\":\"TheController\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}},\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":4}}} "
+  -- Eerie Ultimatum's "with different names": elided when empty, so every
+  -- choice above encodes without it.
+  Spec.it s "MkChosenCardInGraveyard, a differentIn" $
+    Common.assertCodec
+      s
+      ChosenCardInGraveyard.codec
+      ( ChosenCardInGraveyard.MkChosenCardInGraveyard
+          { ChosenCardInGraveyard.chooser = Chooser.TheController,
+            ChosenCardInGraveyard.players = ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You),
+            ChosenCardInGraveyard.filter = Filter.HasCardType CardType.Creature,
+            ChosenCardInGraveyard.count = HowMany.UpTo Nothing,
+            ChosenCardInGraveyard.total = Nothing,
+            ChosenCardInGraveyard.differentIn = Set.singleton DifferentIn.Names
+          }
+      )
+      " {\"chooser\":{\"type\":\"TheController\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\"},\"differentIn\":[\"Names\"]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ChosenCardInGraveyard.codec

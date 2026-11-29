@@ -1206,7 +1206,7 @@ byChooser = Foldable.foldl' join Seq.empty
 
 -- askingObjects' ChosenCardInGraveyard arm.
 chosenCardsInGraveyard :: Map.Map SlotName (Set Recipient) -> ObjectId -> PlayerId -> ObjectId -> ChosenCardInGraveyard.ChosenCardInGraveyard -> Game [ObjectId]
-chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count total) = do
+chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count total differentIn) = do
   gs <- State.get
   let viewOf = effectViewOf resolving source legal gs
       context = effectContext gs resolving controller source legal (slotBindings resolving gs)
@@ -1215,7 +1215,11 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
       -- as Game.pickCounted applies it. Proved by the scenarios "Lively Dirge
       -- returns two creature cards within total mana value 4" and "Lively
       -- Dirge offers no second creature card past total mana value 4".
-      admits = fmap (withinTotal (Quantity.evaluateFor viewOf context gs resolving) amount) total
+      -- Beside it, chosenPermanents' differentIn bound, proved by the Eerie
+      -- Ultimatum scenarios.
+      apart taken oid = length (differing differentIn gs (oid : taken)) == length taken + 1
+      bounds = Foldable.toList (fmap (withinTotal (Quantity.evaluateFor viewOf context gs resolving) amount) total) <> [apart | not (Set.null differentIn)]
+      admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
       -- `made` is every card this pass has taken so far, beside
       -- who took it: CR 101.4b lets a later chooser know them.
       pickExactly made asked n candidates
@@ -4072,7 +4076,7 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
     let placers = playerRefPlayers legal resolving source controller gs player
         named = case ref of
           ObjectRef.ChosenPermanents choice -> chosenCandidates legal resolving controller source gs choice
-          ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ _ _) -> case chooser of
+          ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ _ _ _) -> case chooser of
             Chooser.BoundInSlot slot -> case playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot) of
               [_] -> graveyardCards context legal source controller gs scope filter_
               _ -> []
@@ -4144,7 +4148,7 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
       ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand player filter_ _) ->
         let holders = handChoosers legal resolving source controller gs player
          in not (null holders) && all (\pid -> null (handCardsOf context gs pid filter_)) holders
-      ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count _) ->
+      ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count _ _) ->
         let scoped = Target.zoneScopePlayers (Plane.rangePerspective source controller gs) (Just controller) legal scope gs
             eachScopedEmpty = not (null scoped) && all (\pid -> null (graveyardCardsOf context gs pid filter_)) scoped
          in mustPick count && case chooser of
