@@ -27,6 +27,7 @@
         }
       ],
       "name": "Rubblebelt Rioters",
+      "oracleText": "Haste\nWhenever this creature attacks, it gets +X/+0 until end of turn, where X is the greatest power among creatures you control.",
       "power": {
         "type": "Literal",
         "value": 0

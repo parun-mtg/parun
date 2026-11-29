@@ -37,6 +37,7 @@
         }
       ],
       "name": "Roalesk, Apex Hybrid",
+      "oracleText": "Flying, trample\nWhen Roalesk enters, put two +1/+1 counters on another target creature you control.\nWhen Roalesk dies, proliferate, then proliferate again. (Choose any number of permanents and/or players, then give each another counter of each kind already there. Then do it again.)",
       "power": {
         "type": "Literal",
         "value": 4

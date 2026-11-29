@@ -18,6 +18,7 @@
         }
       ],
       "name": "The Elderspell",
+      "oracleText": "Destroy any number of target planeswalkers. Choose a planeswalker you control. Put two loyalty counters on it for each planeswalker destroyed this way.",
       "spell": {
         "modes": [
           {

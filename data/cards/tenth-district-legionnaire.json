@@ -23,7 +23,7 @@
         }
       ],
       "name": "Tenth District Legionnaire",
-      "oracleText": "x",
+      "oracleText": "Haste\nWhenever you cast a spell that targets this creature, put a +1/+1 counter on this creature, then scry 1.",
       "power": {
         "type": "Literal",
         "value": 2

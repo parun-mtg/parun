@@ -25,6 +25,7 @@
         }
       ],
       "name": "Role Reversal",
+      "oracleText": "Exchange control of two target permanents that share a permanent type.",
       "spell": {
         "modes": [
           {

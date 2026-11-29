@@ -22,6 +22,7 @@
         }
       ],
       "name": "Single Combat",
+      "oracleText": "Each player chooses a creature or planeswalker they control, then sacrifices the rest. Players can't cast creature or planeswalker spells until the end of your next turn.",
       "spell": {
         "modes": [
           {
