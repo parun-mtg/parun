@@ -6599,9 +6599,17 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseCardType decider who oid offered) chooser (filter (`notElem` except) listed)
     Foldable.for_ picked $ \cardType -> State.modify' (Game.recordChoice Chosen.CardType acquisition (const (Just cardType)) oid)
     pure (fmap AnnouncedChoice.MkCardType (Maybe.maybeToList picked))
-  ChosenQuality.Number least most -> do
+  ChosenQuality.Number least most selection -> do
     gs <- State.get
-    answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least most)
+    -- At random nobody chooses, each number from the least through
+    -- the most equally likely; one number leaves nothing to ask.
+    answer <- case (selection, most) of
+      (CardSelection.AtRandom, Just greatest)
+        | least < greatest -> Game.ask (Prompt.RandomNumber least greatest)
+        | otherwise -> pure least
+      -- Unprinted (ChosenQuality.Number): an unbounded random number, which
+      -- Parun.Codec.ChosenQuality refuses; asked as a choice here.
+      _ -> Game.choose (Prompt.ChooseNumber (Decide.deciderFor chooser gs) chooser oid least NumberFloor.Least most)
     let written = max least (maybe id min most answer)
     State.modify' (Game.recordChoice Chosen.Number acquisition (const (Just written)) oid)
     pure [AnnouncedChoice.MkNumber written]
@@ -6679,7 +6687,7 @@ restoreQuality quality acquisition oid before = case quality of
   ChosenQuality.Colors _ _ -> Game.restoreChoice Chosen.Colors acquisition oid before . Game.restoreChoice Chosen.Colorless acquisition oid before
   ChosenQuality.Subtype {} -> Game.restoreChoice Chosen.Subtype acquisition oid before
   ChosenQuality.CardType _ _ -> Game.restoreChoice Chosen.CardType acquisition oid before
-  ChosenQuality.Number _ _ -> Game.restoreChoice Chosen.Number acquisition oid before
+  ChosenQuality.Number {} -> Game.restoreChoice Chosen.Number acquisition oid before
   ChosenQuality.Parity -> Game.restoreChoice Chosen.Number acquisition oid before
   ChosenQuality.Word _ -> Game.restoreChoice Chosen.Number acquisition oid before . Game.restoreChoice Chosen.NumberBy acquisition oid before
   ChosenQuality.Letter -> Game.restoreChoice Chosen.Number acquisition oid before

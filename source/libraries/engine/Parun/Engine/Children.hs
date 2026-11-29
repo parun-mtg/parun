@@ -2657,7 +2657,7 @@ chosenQualityChildren onListed onCards quality = case quality of
   ChosenQuality.Colors _ _ -> pure quality
   ChosenQuality.Subtype ordinal distinct family among -> ChosenQuality.Subtype ordinal distinct family <$> traverse (traverse onListed) among
   ChosenQuality.CardType _ _ -> pure quality
-  ChosenQuality.Number _ _ -> pure quality
+  ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
   ChosenQuality.Word _ -> pure quality
   ChosenQuality.Letter -> pure quality

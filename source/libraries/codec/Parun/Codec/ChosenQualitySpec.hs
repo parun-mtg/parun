@@ -1,10 +1,13 @@
 module Parun.Codec.ChosenQualitySpec where
 
+import qualified Data.Either as Either
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
+import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -40,14 +43,25 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.Number 0 (Just 7))
+      (ChosenQuality.Number 0 (Just 7) CardSelection.ByChoice)
       " {\"type\":\"Number\",\"value\":{\"least\":0,\"most\":7}} "
   Spec.it s "Number with no maximum (Fluros of Myra's Marvels)" $
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.Number 1 Nothing)
+      (ChosenQuality.Number 1 Nothing CardSelection.ByChoice)
       " {\"type\":\"Number\",\"value\":{\"least\":1}} "
+  Spec.it s "Number at random (Haktos the Unscarred)" $
+    Common.assertCodec
+      s
+      ChosenQuality.codec
+      (ChosenQuality.Number 2 (Just 4) CardSelection.AtRandom)
+      " {\"type\":\"Number\",\"value\":{\"least\":2,\"most\":4,\"selection\":\"AtRandom\"}} "
+  Spec.it s "refuses a random Number with no most" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"Number\",\"value\":{\"least\":2,\"selection\":\"AtRandom\"}} ") >>= Codec.decode ChosenQuality.codec))
+      "expected a decode failure"
   Spec.it s "Subtype (Deification)" $
     Common.assertCodec
       s

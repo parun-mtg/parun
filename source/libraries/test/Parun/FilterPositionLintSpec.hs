@@ -1118,7 +1118,7 @@ writesColors quality = case quality of
   ChosenQuality.Colors _ _ -> True
   ChosenQuality.Subtype {} -> False
   ChosenQuality.CardType _ _ -> False
-  ChosenQuality.Number _ _ -> False
+  ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
@@ -1130,7 +1130,7 @@ writesSubtype quality = case quality of
   ChosenQuality.Colors _ _ -> False
   ChosenQuality.Subtype {} -> True
   ChosenQuality.CardType _ _ -> False
-  ChosenQuality.Number _ _ -> False
+  ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
@@ -1142,7 +1142,7 @@ writesCardType quality = case quality of
   ChosenQuality.Colors _ _ -> False
   ChosenQuality.Subtype {} -> False
   ChosenQuality.CardType _ _ -> True
-  ChosenQuality.Number _ _ -> False
+  ChosenQuality.Number {} -> False
   ChosenQuality.Parity -> False
   ChosenQuality.Word _ -> False
   ChosenQuality.Letter -> False
