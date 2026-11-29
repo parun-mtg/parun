@@ -95,7 +95,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.6a, 702.6b: Equip Knight {1} attaches Steelclaw Lance only to a Knight, for one mana",
+  "description": "CR 702.6a, 702.6c: Equip Knight {1} attaches Steelclaw Lance only to a Knight, for one mana",
   "note": "With one mana the Knight is equipped (+2/+2); Grizzly Bears is no legal target of Equip Knight.",
   "timeline": [
     {

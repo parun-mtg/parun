@@ -98,7 +98,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2f, 117.7: The Great Henge costs {X} less to cast, X the greatest power among creatures you control",
+  "description": "CR 601.2f, 118.7: The Great Henge costs {X} less to cast, X the greatest power among creatures you control",
   "note": "Grizzly Bears (power 2) and Hill Giant (power 3) make X=3, so {7}{G}{G} is paid with six mana.",
   "timeline": [
     {

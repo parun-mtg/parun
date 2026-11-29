@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2, 205.4d: The Circle of Loyalty creates a 2/2 white Knight when its controller casts a legendary spell",
+  "description": "CR 603.2, 205.4a: The Circle of Loyalty creates a 2/2 white Knight when its controller casts a legendary spell",
   "note": "Casting the legendary Syr Faren creates one Knight token; only legendary spells do (see the activation scenario for the nonlegendary side).",
   "timeline": [
     {
