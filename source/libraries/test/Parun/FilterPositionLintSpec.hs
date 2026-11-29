@@ -2633,8 +2633,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- cast its source (CR 601.2h); Astelli Reclaimer, whose bound is the
     -- amount of it; Squirming Emergence, whose bound counts the permanent
     -- cards in its controller's graveyard; and Lay Down Arms, whose bound
-    -- counts the Plains its controller controls; and Entrancing Lyre, against
-    -- power, on an ACTIVATED ability.
+    -- counts the Plains its controller controls; Drown in the Loch, in both
+    -- modes, whose bound counts the graveyard of each candidate's controller;
+    -- and Entrancing Lyre, against power, on an ACTIVATED ability.
     --
     -- Exactly, against the mana value: Chthonian Nightmare, Shelob, Dread
     -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Likeness Looter, The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Synthetic Counted, Announced, Wide, Paired, Total and Divided
@@ -2711,6 +2712,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Astelli Reclaimer", 1),
         ("Squirming Emergence", 1),
         ("Lay Down Arms", 1),
+        ("Drown in the Loch", 2),
         ("Dominating Vampire", 1),
         ("Goma Fada Vanguard", 1),
         ("Tameshi, Reality Architect", 1),

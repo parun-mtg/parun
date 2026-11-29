@@ -442,7 +442,7 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
             -- record is the context the evaluation runs in, and the answer is laid
             -- over it. Nothing inside it is what makes that non-circular: no Quantity
             -- arm reads this field.
-            Filter.slotAmount = Nothing,
+            Filter.slotAmount = const Nothing,
             -- False HERE and laid over below, slotAmount's reason one field up: the
             -- answer turns on whether that evaluation came back with a number.
             Filter.boundUnannounced = False,
@@ -509,6 +509,16 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
       -- does too (counted-verdict-counts-a-dead-gauge-from-last-known-information).
       boundView = Projection.viewWithLastKnownAnywhere gs
       evaluated = amount >>= Quantity.evaluate boundView base gs source
+      -- CR 109.4: the bound read for a candidate its controller controls,
+      -- PlayerRef.Candidate standing for that player (Drown in the Loch's
+      -- "its controller's graveyard"); the shared number above for an amount
+      -- that never names the candidate.
+      evaluatedFor controller = case (amount, controller) of
+        (Just quantity, Just pid)
+          | named /= quantity -> Quantity.evaluate boundView base gs source named
+          where
+            named = Quantity.forCandidate pid quantity
+        _ -> evaluated
    in -- CR 202.3 / 601.2c: the slot's own computed bound, evaluated
       -- against the context above and handed to the Measures atom's
       -- EnclosingAmount operand.
@@ -520,7 +530,9 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
       --
       -- Evaluated against the SOURCE (Celestine's "the amount of life YOU gained
       -- this turn" is CR 109.5's you, which `perspective` above carries), never
-      -- against the candidate: the bound is one number for the whole slot.
+      -- against the candidate: the bound is one number for the whole slot, or
+      -- one per controller where the amount names PlayerRef.Candidate
+      -- (`evaluatedFor`).
       --
       -- The source is also what a Quantity.InSlot bound would be read off, and
       -- for a triggered ability that is the wrong object -- CR 113.7 makes it the
@@ -532,14 +544,14 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
       -- A THUNK for sourceMeasures' reason: a slot naming an amount whose filter
       -- never asks pays for no evaluation.
       base
-        { Filter.slotAmount = evaluated,
+        { Filter.slotAmount = evaluatedFor,
           -- CR 601.2b: the slot NAMES a bound and the announcement that would fix it
           -- has not been made -- Stir the Grave's "mana value X or less" at the
           -- castability gate, which runs before its caster names X. Only then, so a
           -- bound the announcement DID make and that still cannot be read stays
           -- vacuously False, and a slot naming no bound at all is untouched.
           -- Filter.boundUnannounced carries the rest of the argument.
-          Filter.boundUnannounced = unannounced && Maybe.isJust amount && Maybe.isNothing evaluated
+          Filter.boundUnannounced = unannounced && Maybe.isJust amount && Maybe.isNothing (evaluatedFor perspective)
         }
 
 -- CR 608.2h asked of a target SLOT: would it admit `host` as that object MOST
@@ -1771,7 +1783,7 @@ membersGauge declared slots slot = do
 -- The value a slot's CR 202.3 computed bound takes under these bindings.
 boundValueUnder :: Maybe AbilityName.AbilityName -> Maybe PlayerId -> Bool -> ObjectId -> GameState -> TargetSlot -> Map SlotName Binding.Type.Binding -> Maybe Integer
 boundValueUnder reader perspective unannounced source gs slot bindings =
-  Filter.slotAmount (slotContext reader perspective unannounced bindings (Game.acquisitionFor reader source gs) source (TargetSlot.amount slot) gs)
+  Filter.slotAmount (slotContext reader perspective unannounced bindings (Game.acquisitionFor reader source gs) source (TargetSlot.amount slot) gs) Nothing
 
 -- How many subsets legalSetsGiven's second pass enumerates for one sibling
 -- before leaving the bound open ("up to three" over seventeen candidates is 834,

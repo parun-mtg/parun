@@ -123,7 +123,10 @@ data PlayerRef
     -- Parun.Engine.Resolve's Effect.Search arm substitutes it there. A duration's
     -- seat is the other position outside a quantity: Sphinx's Decree's "each
     -- opponent can't cast ... during THAT PLAYER's next turn", substituted per
-    -- affected player by Parun.Engine.Expiry.perSeat.
+    -- affected player by Parun.Engine.Expiry.perSeat. A target slot's
+    -- `amount` is the third: Drown in the Loch's "its controller's
+    -- graveyard" is the controller of each candidate the slot judges,
+    -- substituted by Parun.Engine.Target.slotContext.
     --
     -- Undeterminable ANYWHERE ELSE, deliberately: an evaluation aimed at an object
     -- or at nothing has no candidate player, so a card writing this outside a
