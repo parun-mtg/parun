@@ -60,6 +60,8 @@ import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.EventGroup as EventGroup
@@ -3782,6 +3784,7 @@ castsPerPlayer events =
 -- last one (ownLastTurn), then the live log; the whole game before their first
 -- turn has ended (docs/decisions.md, "What "since your last turn ended" spans
 -- before your first turn"), and none for a reading no perspective frames.
+-- ThisGame is every past turn's log, then the live one.
 turnLog :: WhichTurn.WhichTurn -> Maybe PlayerId -> GameState -> Seq.Seq LoggedEvent.LoggedEvent
 turnLog which perspective gs = case which of
   WhichTurn.ThisTurn -> live
@@ -3791,6 +3794,7 @@ turnLog which perspective gs = case which of
   WhichTurn.SinceOwnLastTurn -> case perspective of
     Just you -> foldMap PastTurn.events (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past) <> live
     Nothing -> Seq.empty
+  WhichTurn.ThisGame -> foldMap PastTurn.events past <> live
   where
     past = History.pastTurns (GameState.history gs)
     live = Turn.eventsThisTurn gs
@@ -3800,9 +3804,9 @@ turnLog which perspective gs = case which of
 -- PastTurn.draws, since the log's GameEvent.Drew counts CR 103.5's opening
 -- hands into the first turn's.
 --
--- Unprinted: a draw tally reading WhichTurn.SinceOwnLastTurn;
--- Parun.EffectLintSpec's "no card writes a draw or life tally since your last
--- turn" keeps it out of card data.
+-- Unprinted: a draw tally reading WhichTurn.SinceOwnLastTurn or ThisGame;
+-- Parun.EffectLintSpec's "no card writes a tally window nothing prints" keeps
+-- it out of card data.
 drawsDuring :: WhichTurn.WhichTurn -> Maybe PlayerId -> PlayerId -> GameState -> Natural
 drawsDuring which perspective pid gs = case which of
   WhichTurn.ThisTurn -> live
@@ -3812,6 +3816,7 @@ drawsDuring which perspective pid gs = case which of
   WhichTurn.SinceOwnLastTurn -> case perspective of
     Just you -> sum (fmap drawn (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past)) + live
     Nothing -> 0
+  WhichTurn.ThisGame -> sum (fmap drawn past) + live
   where
     past = History.pastTurns (GameState.history gs)
     drawn = Map.findWithDefault 0 pid . PastTurn.draws
@@ -3960,10 +3965,10 @@ abilityResolved event = case event of
   GameEvent.TriggeredAbilityFinished _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
--- The discarding player an event describes, if it is a discard (CR 701.9a).
+-- The discard an event describes, if it is one (CR 701.9a).
 --
 -- castOf's sibling, and here for its import-graph reason: the caller is
--- Parun.Engine.Quantity's CardsDiscardedThisTurn arm, and Parun.Engine.Event
+-- Parun.Engine.Quantity's CardsDiscarded arm, and Parun.Engine.Event
 -- imports that module's callers rather than the other way about.
 --
 -- The Moved event the same discard files is deliberately not an arm, and the zone
@@ -3973,9 +3978,9 @@ abilityResolved event = case event of
 -- redirected discard still discarded though it never reached a graveyard.
 --
 -- The CAUSE is not consulted, CR 702.29a making a cycled card a discarded one.
-discardOf :: GameEvent -> Maybe PlayerId
+discardOf :: GameEvent -> Maybe Discarded.Discarded
 discardOf event = case event of
-  GameEvent.Discarded (Discarded.MkDiscarded pid _ _ _ _ _) -> Just pid
+  GameEvent.Discarded discarded -> Just discarded
   -- CR 701.9a's discard moves a card OUT of a hand; CR 121.1's draw moves one
   -- in. Opposite directions, and neither event stands in for the other.
   GameEvent.Drew {} -> Nothing
@@ -4061,6 +4066,18 @@ discardOf event = case event of
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
+
+-- | CR 701.9a: does the discard happen the way named? CR 702.29a makes cycling
+-- a discard, so AnyDiscard admits a cycle; Cycled is rule 702.29c's "to pay an
+-- activation cost of a cycling ability"; ExiledForMadness is rule 702.35a's
+-- "this way", read off Discarded.madness rather than the destination, since
+-- Rest in Peace's row chosen over madness's under CR 616.1 exiles the card just
+-- the same. A discard trigger's and a discard tally's one reading.
+discardAdmits :: DiscardWay.DiscardWay -> Discarded.Discarded -> Bool
+discardAdmits way discarded = case way of
+  DiscardWay.AnyDiscard -> True
+  DiscardWay.Cycled -> Discarded.cause discarded == DiscardCause.ToPayCyclingCost
+  DiscardWay.ExiledForMadness -> Maybe.isJust (Discarded.madness discarded)
 
 -- The permanent an event describes ENTERING THE BATTLEFIELD, if it is one. CR
 -- 400.7's zone change with a destination of Zone.Battlefield, which is what the

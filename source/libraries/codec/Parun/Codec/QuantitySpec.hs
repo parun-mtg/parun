@@ -37,6 +37,8 @@ import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
+import qualified Parun.Types.DiscardTally as DiscardTally
+import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.EventTeam as EventTeam
@@ -749,21 +751,29 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.AttackersInTheirLastTurn (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"AttackersInTheirLastTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-  -- CR 701.9a, with a PlayerRef and nothing else on the wire: what is counted is
-  -- the turn-scoped event log. Asmoranomardicadaistinaculdacar's is the Relative
-  -- arm; the InSlot arm beside it is the one a recursive decoder could lose a
-  -- payload through, as OpponentsAttacked's is.
-  Spec.it s "CardsDiscardedThisTurn, relative and from a slot" $ do
+  -- CR 701.9a: any discard this turn omits the way, the filter and the turn.
+  -- Asmoranomardicadaistinaculdacar's is the Relative arm; the InSlot arm
+  -- beside it is the one a recursive decoder could lose a payload through, as
+  -- OpponentsAttacked's is.
+  Spec.it s "CardsDiscarded this turn, relative and from a slot" $ do
+    let anyDiscard = TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally DiscardWay.AnyDiscard (Filter.And []) WhichTurn.ThisTurn)
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.Tallied TurnTally.CardsDiscarded (PlayerRef.Relative PlayerRelation.You))
-      " {\"type\":\"CardsDiscardedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+      (Quantity.Tallied anyDiscard (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"CardsDiscarded\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.Tallied TurnTally.CardsDiscarded (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
-      " {\"type\":\"CardsDiscardedThisTurn\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+      (Quantity.Tallied anyDiscard (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+      " {\"type\":\"CardsDiscarded\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
+  -- CR 702.29c: Yidaro, Wandering Monster's cycles of a named card this game.
+  Spec.it s "CardsDiscarded cycled, named, this game" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally DiscardWay.Cycled (Filter.HasName (CardName.MkCardName (Text.pack "Yidaro, Wandering Monster"))) WhichTurn.ThisGame)) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"CardsDiscarded\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"way\":\"Cycled\",\"filter\":{\"type\":\"HasName\",\"value\":\"Yidaro, Wandering Monster\"},\"turn\":\"ThisGame\"}} "
   -- CR 121.1: this turn's draws omit the turn.
   Spec.it s "CardsDrawn this turn" $
     Common.assertCodec
@@ -786,21 +796,21 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied (TurnTally.ActionsDone (Set.fromList [PlayerAction.Scry, PlayerAction.Surveil])) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"ActionsDoneThisTurn\",\"value\":{\"actions\":[\"Scry\",\"Surveil\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
-  -- CR 700.17, on CardsDiscardedThisTurn's terms. The Caretaker's.
+  -- CR 700.17, a PlayerRef and nothing else on the wire. The Caretaker's.
   Spec.it s "DilemmasFacedThisTurn" $
     Common.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied TurnTally.DilemmasFaced (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"DilemmasFacedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-  -- CR 700.13, on CardsDiscardedThisTurn's terms. Nimble Brigand's.
+  -- CR 700.13, DilemmasFacedThisTurn's terms. Nimble Brigand's.
   Spec.it s "CrimesCommittedThisTurn" $
     Common.assertCodec
       s
       Quantity.codec
       (Quantity.Tallied TurnTally.CrimesCommitted (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CrimesCommittedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-  -- CR 305.2a, on CardsDiscardedThisTurn's terms. Fastbond's excludes no
+  -- CR 305.2a, on DilemmasFacedThisTurn's terms. Fastbond's excludes no
   -- origin, Spider-Man 2099's your hand.
   Spec.it s "LandsPlayedThisTurn" $ do
     Common.assertCodec
@@ -945,7 +955,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       Quantity.SubgamesThisMatch
       " {\"type\":\"SubgamesThisMatch\"} "
-  -- CR 309.7, on CardsDiscardedThisTurn's terms again: a PlayerRef and nothing
+  -- CR 309.7, on DilemmasFacedThisTurn's terms: a PlayerRef and nothing
   -- else. Gloom Stalker writes the Relative You arm, which is the only spelling
   -- any printing uses -- "as long as YOU'VE completed a dungeon"; the InSlot arm
   -- beside it is the recursive-decoder pair the cases above make.

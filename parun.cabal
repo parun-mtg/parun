@@ -3431,6 +3431,7 @@ library types
     Parun.Types.DiscardCause
     Parun.Types.Discarded
     Parun.Types.DiscardSubject
+    Parun.Types.DiscardTally
     Parun.Types.DiscardTrigger
     Parun.Types.DiscardWay
     Parun.Types.Discover

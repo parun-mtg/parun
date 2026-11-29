@@ -98,10 +98,8 @@ import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.DieResult as DieResult
-import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
-import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.Drew as Drew
@@ -1378,15 +1376,11 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
     GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.LeavingFaceDownComponent _) -> False
     GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.FaceDownSpell _) -> False
     _ -> False
-  -- CR 701.9a: a card was discarded, narrowed by the way. CR 702.29a makes
-  -- cycling a discard, so AnyDiscard admits a cycle; it is one Discarded event,
-  -- so CR 702.29d's "only once" holds by construction (TriggerSpec's "CR
-  -- 702.29d cycling a card fires the discard trigger exactly once"). Cycled is
-  -- rule 702.29c's "to pay an activation cost of a cycling ability": an ordinary
-  -- discard of a card with cycling reaches the same funnel and fires nothing.
-  -- ExiledForMadness is rule 702.35a's "this way", read off `Discarded.madness`
-  -- rather than the destination, since Rest in Peace's row chosen over
-  -- madness's under CR 616.1 exiles the card just the same.
+  -- CR 701.9a: a card was discarded, narrowed by the way (Game.discardAdmits).
+  -- A cycle is one Discarded event, so CR 702.29d's "only once" holds by
+  -- construction (TriggerSpec's "CR 702.29d cycling a card fires the discard
+  -- trigger exactly once"); an ordinary discard of a card with cycling reaches
+  -- the same funnel and fires no Cycled trigger.
   --
   -- Self compares the bearer with the CR 400.7 incarnation the event carries,
   -- which is the object the graveyard or exile scan offers. Discarder relates
@@ -1395,16 +1389,12 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   -- leaves the bearer out (Megrim watches someone else's hand), and reads the
   -- Filter off the card with last known information once it has moved on. Batching is `batchScoped`'s, never this arm's.
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject way _) -> case event of
-    GameEvent.Discarded (Discarded.MkDiscarded discarder card cause madness _ _) ->
-      let admitsWay = case way of
-            DiscardWay.AnyDiscard -> True
-            DiscardWay.Cycled -> cause == DiscardCause.ToPayCyclingCost
-            DiscardWay.ExiledForMadness -> Maybe.isJust madness
-       in admitsWay && case subject of
-            DiscardSubject.Self -> card == bearer
-            DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn relation f) ->
-              PlayerRelation.holds (Game.teams gs) relation you discarder
-                && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown card gs card)
+    GameEvent.Discarded discarded@(Discarded.MkDiscarded discarder card _ _ _ _) ->
+      Game.discardAdmits way discarded && case subject of
+        DiscardSubject.Self -> card == bearer
+        DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn relation f) ->
+          PlayerRelation.holds (Game.teams gs) relation you discarder
+            && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown card gs card)
     _ -> False
   -- CR 121.1: a card was DRAWN, by a player the relation admits, and it was that
   -- player's `nth` draw of the turn. The ordinal comes off the event, which

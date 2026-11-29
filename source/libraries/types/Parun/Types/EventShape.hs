@@ -23,7 +23,7 @@ import qualified Parun.Types.Zone as Zone
 -- whenever the question is about a PLAYER or about ONE named object rather than
 -- about a population of objects, since a member of this fold is a Filter view of
 -- an object and the unit counted is an EVENT. Those questions are
--- Parun.Types.Quantity arms instead -- CardsDiscardedThisTurn,
+-- Parun.Types.Quantity arms instead -- CardsDiscarded,
 -- PlayersDealtDamage, EnteredThisTurn, EnteredFrom and WasCastFrom among
 -- them -- each of which reads TurnRegisters.events directly through a
 -- Parun.Engine.Game accessor.

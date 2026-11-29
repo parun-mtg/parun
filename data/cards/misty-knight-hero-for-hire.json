@@ -43,10 +43,12 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "CardsDiscardedThisTurn",
+                            "type": "CardsDiscarded",
                             "value": {
-                              "type": "Relative",
-                              "value": "You"
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
                             }
                           }
                         }

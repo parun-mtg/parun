@@ -104,10 +104,12 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "CardsDiscardedThisTurn",
+                "type": "CardsDiscarded",
                 "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
+                  "player": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
                 }
               },
               "threshold": {

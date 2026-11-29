@@ -206,6 +206,7 @@ import qualified Parun.Types.DieRollR as DieRollR
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardSubject as DiscardSubject
+import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Divide as Divide
@@ -520,6 +521,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
@@ -908,7 +910,8 @@ quantityChildren children quantity = case quantity of
   Quantity.AttackersDeclaredThisCombat -> pure quantity
   Quantity.AttackedInLastTurnOf ref -> fmap Quantity.AttackedInLastTurnOf (player children ref)
   Quantity.AttackersInTheirLastTurn ref -> fmap Quantity.AttackersInTheirLastTurn (player children ref)
-  Quantity.Tallied tally ref -> fmap (Quantity.Tallied tally) (player children ref)
+  -- CR 608.2i: a discard tally's filter is judged of each discarded card.
+  Quantity.Tallied tally ref -> Quantity.Tallied <$> turnTallyChildren tally <*> player children ref
   Quantity.LifeChanged (LifeTally.MkLifeTally ref direction turn) -> fmap (\renamed -> Quantity.LifeChanged (LifeTally.MkLifeTally renamed direction turn)) (player children ref)
   Quantity.PlayersDealtDamage (DamageTally.MkDamageTally dealt turn) -> fmap (\renamed -> Quantity.PlayersDealtDamage (DamageTally.MkDamageTally renamed turn)) (dealtDamageChildren children dealt)
   Quantity.DamageDealtToPlayersThisTurn dealt -> fmap Quantity.DamageDealtToPlayersThisTurn (dealtDamageChildren children dealt)
@@ -941,6 +944,14 @@ quantityChildren children quantity = case quantity of
   Quantity.StationMeasure -> pure quantity
   Quantity.ControllerGranted _ -> pure quantity
   Quantity.AsCast inner -> Quantity.AsCast <$> term children inner
+  where
+    turnTallyChildren tally = case tally of
+      TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) -> fmap (\visited -> TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way visited which)) (nest children f)
+      TurnTally.CardsDrawn _ -> pure tally
+      TurnTally.ActionsDone _ -> pure tally
+      TurnTally.DilemmasFaced -> pure tally
+      TurnTally.CrimesCommitted -> pure tally
+      TurnTally.LandsPlayed _ -> pure tally
 
 -- | A count's children: its scope, the Filter its members are judged by, and
 -- the per-member quantity a Greatest or a Total folds.
