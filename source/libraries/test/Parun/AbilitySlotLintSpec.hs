@@ -2097,7 +2097,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         takeFrom scope =
           Effect.MoveToZone
             ( MoveToZone.MkMoveToZone
-                (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.TheController scope (Filter.Type.HasCardType CardType.Artifact) HowMany.one Nothing))
+                (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.TheController scope (Filter.Type.HasCardType CardType.Artifact) HowMany.one Nothing Set.empty))
                 Zone.Battlefield
                 EntryRiders.defaultValue
                 Nothing

@@ -2916,7 +2916,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     exhume <- S.printingOf s registry "Exhume"
     let anyCard = Filter.Type.HasCardType CardType.Creature
         group = SlotName.MkSlotName (Text.pack "revealed")
-        inGraveyard = ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.TheController (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) anyCard HowMany.one Nothing)
+        inGraveyard = ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard Chooser.TheController (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) anyCard HowMany.one Nothing Set.empty)
         inHand = ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) anyCard HowMany.one Nothing)
         fromAmong = ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong group anyCard HowMany.one Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice)
         atRandom = ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (PlayerRef.Relative PlayerRelation.You) anyCard (Quantity.Type.Literal 1))
@@ -3130,7 +3130,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- Calamity keep that half honest;
   -- so is its differentIn, and Rip, Spawn Hunter keeps that half honest.
   -- Parun.Types.ChosenCardInGraveyard's total is read the same way, and Lively
-  -- Dirge keeps that half honest. Parun.Types.ChosenCardInHand's onePer is
+  -- Dirge keeps that half honest; so is its differentIn, and Eerie Ultimatum
+  -- keeps that half honest. Parun.Types.ChosenCardInHand's onePer is
   -- too, and Only I Know What Awaits keeps that half honest.
   Spec.it s "no chosen card states a total its pick cannot read" $ do
     ps <- S.allPrintings s corpus
@@ -3139,6 +3140,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           _ -> False
         cappedInGraveyard ref = case ref of
           ObjectRef.ChosenCardInGraveyard chosen -> Maybe.isJust (ChosenCardInGraveyard.total chosen)
+          _ -> False
+        apartInGraveyard ref = case ref of
+          ObjectRef.ChosenCardInGraveyard chosen -> not (Set.null (ChosenCardInGraveyard.differentIn chosen))
           _ -> False
         bounded per ref = case ref of
           ObjectRef.ChosenCardFromAmong chosen -> fmap per (ChosenCardFromAmong.onePer chosen) == Just True
@@ -3159,7 +3163,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
                   HowMany.UpTo _ -> Maybe.isJust pileChooser || selection /= CardSelection.ByChoice
                   HowMany.Exactly _ -> True
           ObjectRef.ChosenCardInGraveyard chosen
-            | Maybe.isJust (ChosenCardInGraveyard.total chosen) -> case ChosenCardInGraveyard.count chosen of
+            | Maybe.isJust (ChosenCardInGraveyard.total chosen) || not (Set.null (ChosenCardInGraveyard.differentIn chosen)) -> case ChosenCardInGraveyard.count chosen of
                 HowMany.UpTo _ -> False
                 HowMany.Exactly _ -> True
           ObjectRef.ChosenCardInHand chosen
@@ -3185,6 +3189,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (any (anyFace (any (Maybe.isJust . ChosenPermanents.total) . choices) . Printing.card) ps) "the pool has a card capping a choice of permanents' total"
     Spec.assertBool s (any (anyFace (any capped . refs) . Printing.card) ps) "the pool has a card capping a choice's total"
     Spec.assertBool s (any (anyFace (any cappedInGraveyard . refs) . Printing.card) ps) "the pool has a card capping a graveyard choice's total"
+    Spec.assertBool s (any (anyFace (any apartInGraveyard . refs) . Printing.card) ps) "the pool has a card keeping a graveyard choice's picks apart"
     Spec.assertBool s (any (anyFace (any (bounded byColor) . refs) . Printing.card) ps) "the pool has a card bounding a choice by color"
     Spec.assertBool s (any (anyFace (any (bounded (not . byColor)) . refs) . Printing.card) ps) "the pool has a card bounding a choice by card type"
     Spec.assertBool s (any (anyFace (any boundedInHand . refs) . Printing.card) ps) "the pool has a card bounding a choice from hand"
@@ -4848,7 +4853,7 @@ movesAtMostOne ref = case ref of
   -- -- Fall of the Thran's printed two -- is plural under either
   -- chooser, and a COMPUTED count is plural whatever the board would
   -- make it, TopOfLibrary's reading above and for its reason.
-  ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser _ _ count _) ->
+  ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser _ _ count _ _) ->
     atMostOne count && case chooser of
       Chooser.TheController -> True
       Chooser.EachInScope -> False

@@ -1,6 +1,8 @@
 module Parun.Types.ChosenCardInGraveyard where
 
+import qualified Data.Set as Set
 import qualified Parun.Types.Chooser as Chooser
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
@@ -28,6 +30,10 @@ data ChosenCardInGraveyard = MkChosenCardInGraveyard
     count :: HowMany.HowMany,
     -- | CR 608.2d: the most each chooser's picks may sum to -- Lively Dirge's
     -- "with total mana value 4 or less". Read only beside a count of UpTo.
-    total :: Maybe TotalCap.TotalCap
+    total :: Maybe TotalCap.TotalCap,
+    -- | CR 608.2d: characteristics no two of a chooser's picks share, Eerie
+    -- Ultimatum's "with different names" (CR 201.2b); empty is no such bound.
+    -- Read where the total is. Proved by the Eerie Ultimatum scenarios.
+    differentIn :: Set.Set DifferentIn.DifferentIn
   }
   deriving (Eq, Ord, Show)
