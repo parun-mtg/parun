@@ -118,10 +118,7 @@
       "do": {
         "Cast": {
           "cost": [],
-          "object": "$sw",
-          "targets": [
-            "$giant"
-          ]
+          "object": "$sw"
         }
       },
       "player": "alice",

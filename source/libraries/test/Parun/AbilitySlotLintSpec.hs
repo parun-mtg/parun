@@ -476,8 +476,8 @@ activatedAbilityOffendsGiven armed ability =
       chosen = foldMap (Set.singleton . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
    in modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, removed, payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
 
--- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's turnedAsCost's shape, and the
--- same reason one rule over: CR 601.2h's payment binds
+-- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's
+-- turnedAsCost's shape, and the same reason one rule over: CR 601.2h's payment binds
 -- Binding.tappedForTotalPower (Cost.payComponent's TapForTotalPower arm, folded on
 -- by Activate), which is CR 702.122b's "crews a Vehicle" relation.
 --

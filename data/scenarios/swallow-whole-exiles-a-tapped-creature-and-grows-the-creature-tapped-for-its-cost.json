@@ -80,7 +80,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2h, 608.2b: Swallow Whole exiles a tapped creature and puts a +1/+1 counter on the creature tapped to pay its additional cost",
+  "description": "CR 601.2h, 608.2h: Swallow Whole exiles a tapped creature and puts a +1/+1 counter on the creature tapped to pay its additional cost",
   "note": "Two untapped Grizzly Bears could pay the additional cost, so alice chooses b2; b1 gets no counter.",
   "timeline": [
     {
@@ -102,10 +102,7 @@
           "mana": [
             "$plains"
           ],
-          "object": "$sw",
-          "targets": [
-            "$giant"
-          ]
+          "object": "$sw"
         }
       },
       "player": "alice",
