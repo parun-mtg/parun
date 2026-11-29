@@ -1,0 +1,14 @@
+{
+  "description": "CR 509.1b: Temple Thief can't be blocked by a creature enchanted by an Aura or by an enchantment creature, but an ordinary creature blocks it",
+  "board": {"active": "alice", "step": "BeginningOfCombat", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Temple Thief", "label": "thief", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}, {"card": "Holy Strength", "attached": "bears"}, {"card": "Transcendent Envoy", "label": "envoy"}, {"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$thief"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "refuse": {"Block": {"$bears": ["$thief"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "refuse": {"Block": {"$envoy": ["$thief"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$giant": ["$thief"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Blockers": {"attacker": "$thief", "blockers": ["$giant"]}}}
+  ]
+}

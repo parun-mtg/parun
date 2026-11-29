@@ -1,0 +1,81 @@
+{
+ "description": "CR 509.1b: with no Ashiok planeswalker Swimmer in Nightmares can be blocked",
+ "board": {
+  "active": "alice",
+  "step": "BeginningOfCombat",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Swimmer in Nightmares",
+      "label": "swim",
+      "ready": true
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "battlefield": [
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$swim"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "bob",
+   "do": {
+    "Block": {
+     "$giant": [
+      "$swim"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareBlockers",
+   "player": "alice",
+   "check": {
+    "Blockers": {
+     "attacker": "$swim",
+     "blockers": [
+      "$giant"
+     ]
+    }
+   }
+  }
+ ]
+}
