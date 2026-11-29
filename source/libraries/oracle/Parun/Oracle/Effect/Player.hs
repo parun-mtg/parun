@@ -258,7 +258,9 @@ damagePart context measured group = case group of
           [ (theirs "creature an opponent controls", theirs "creature they control"),
             (theirs "creature or planeswalker an opponent controls", theirs "creature and planeswalker they control")
           ]
-    recipients <- listed : [Text.replace from to listed | (from, to) <- free, Text.isInfixOf from listed]
+    -- A player a trigger already named reads "them" in the damage clause
+    -- (Davriel, Rogue Shadowmage).
+    recipients <- listed : [Text.replace from to listed | (from, to) <- free, Text.isInfixOf from listed] <> [Text.pack "them" | listed == Text.pack "that player"]
     let to = Text.pack "damage to " <> recipients
         counted = case DamagePart.quantity first of
           Quantity.Count _ -> True
