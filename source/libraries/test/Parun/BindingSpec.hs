@@ -67,6 +67,7 @@ sampleSnapshot =
       PC.goadedBy = Set.empty,
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
+      PC.lethalDamageByPower = False,
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
       PC.alternativeCosts = [],

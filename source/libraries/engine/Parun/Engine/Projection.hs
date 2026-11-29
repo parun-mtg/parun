@@ -276,6 +276,7 @@ layer m = case m of
   -- applies after every layer, with CR 613.11's rules-modifying effects.
   Modification.Intensify _ -> Layer.Rules
   Modification.LoyaltyIsToughness -> Layer.Rules
+  Modification.LethalDamageByPower -> Layer.Rules
   -- CR 613.11: goaded is a designation (CR 701.15b), a rules change and not a
   -- characteristic.
   Modification.Goaded _ -> Layer.Rules
@@ -1017,6 +1018,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- nothing.
         Modification.LoyaltyIsToughness ->
           pc {PC.loyaltyIsToughness = True}
+        -- CR 120.6 / 704.5g: a bare marker, read wherever lethal damage is.
+        Modification.LethalDamageByPower ->
+          pc {PC.lethalDamageByPower = True}
         -- CR 701.15b: goaded by the seat freezeQuantities baked at resolution,
         -- or, for a static ability (Koloth, Tribble Hunter), by the source's
         -- controller, derived here as SetControllerToSource derives its
@@ -1145,6 +1149,7 @@ cardTypesAfter m types = case m of
   Modification.TapsCounting {} -> types
   Modification.Intensify _ -> types
   Modification.LoyaltyIsToughness -> types
+  Modification.LethalDamageByPower -> types
   Modification.Goaded _ -> types
   Modification.LandSubtype {} -> types
   Modification.ChosenSubtype {} -> types
@@ -2193,6 +2198,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
         Modification.LoyaltyIsToughness -> Just m
+        Modification.LethalDamageByPower -> Just m
         -- CR 701.15b / 608.2h: the goader is the resolving ability's
         -- controller, the context's perspective, fixed now so a goad
         -- outliving its source keeps it.
@@ -2257,6 +2263,7 @@ quantitiesOf m = case m of
   Modification.AssignCombatDamageAs {} -> []
   Modification.Intensify n -> [n]
   Modification.LoyaltyIsToughness -> []
+  Modification.LethalDamageByPower -> []
   Modification.Goaded _ -> []
 
 -- CR 612.7 / 108.1: the filter over the Oracle card reference this modification
@@ -2313,6 +2320,7 @@ referenceQuery m = case m of
   Modification.AssignCombatDamageAs {} -> Nothing
   Modification.Intensify _ -> Nothing
   Modification.LoyaltyIsToughness -> Nothing
+  Modification.LethalDamageByPower -> Nothing
   Modification.Goaded _ -> Nothing
 
 -- Every filter a live continuous effect asks the reference about
@@ -2411,6 +2419,7 @@ setsLandSubtype m = case m of
   -- Not a characteristic at all.
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.LethalDamageByPower -> False
   Modification.Goaded _ -> False
 
 -- One CR 305.7 subtype-setting effect: its source, the source's static ability
@@ -3855,6 +3864,7 @@ removesAbilities m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.LethalDamageByPower -> False
   Modification.Goaded _ -> False
   Modification.ChangeWord {} -> False
   Modification.ChosenColorWord -> False
@@ -5348,6 +5358,8 @@ modificationWrites m = case m of
   -- Writes PC.intensity, which no Aspect names: no Filter atom reads it.
   Modification.Intensify _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.singleton Keywords
+  -- Writes PC.lethalDamageByPower, which no Filter atom reads.
+  Modification.LethalDamageByPower -> Set.empty
   -- Writes PC.goadedBy, which Filter.IsGoaded reads and Aspect has no finer
   -- grain for than Keywords.
   Modification.Goaded _ -> Set.singleton Keywords
@@ -5426,6 +5438,7 @@ modificationReads m = case m of
   Modification.TapsCounting {} -> Set.empty
   Modification.Intensify n -> quantityReads n
   Modification.LoyaltyIsToughness -> Set.empty
+  Modification.LethalDamageByPower -> Set.empty
   Modification.Goaded _ -> Set.empty
   Modification.LandSubtype {} -> Set.empty
   Modification.ChosenSubtype {} -> Set.empty
@@ -6529,6 +6542,14 @@ powerGiven pcs oid gs = PC.power (projectGiven pcs oid gs)
 toughnessOf :: ObjectId -> GameState -> Maybe Integer
 toughnessOf oid gs = PC.toughness (project oid gs)
 
+-- | CR 120.6 / 704.5g: what the damage marked on this creature is measured
+-- against to be lethal: its toughness, or its power under
+-- Modification.LethalDamageByPower (Zilortha, Strength Incarnate).
+lethalDamageMeasure :: ProjectedCharacteristics -> Maybe Integer
+lethalDamageMeasure pc
+  | PC.lethalDamageByPower pc = PC.power pc
+  | otherwise = PC.toughness pc
+
 -- CR 306.5c: a permanent's loyalty is the number of loyalty counters on it, or
 -- its toughness floored at 0 under Modification.LoyaltyIsToughness
 -- (docs/decisions.md, "What a toughness that is loyalty does"). Zero for an
@@ -7515,6 +7536,7 @@ grantsKeywordWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.LethalDamageByPower -> False
   Modification.Goaded _ -> False
 
 -- Does this modification write a card type or subtype that intrinsicReplacementsOf
@@ -7603,6 +7625,7 @@ grantsMintingType m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.LethalDamageByPower -> False
   Modification.Goaded _ -> False
 
 -- CR 614.1 / 613.1f: does this modification hand its affected objects a quoted
@@ -7702,6 +7725,7 @@ grantsAbilityWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.LethalDamageByPower -> False
   Modification.Goaded _ -> False
 
 -- CR 306.5b / 310.4b: the card types intrinsicReplacementsOf mints a CR 614.1c row

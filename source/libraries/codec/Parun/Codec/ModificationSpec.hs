@@ -478,6 +478,13 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       Modification.LoyaltyIsToughness
       " {\"type\":\"LoyaltyIsToughness\"} "
+  -- CR 120.6: Zilortha, Strength Incarnate's lethal damage by power.
+  Spec.it s "LethalDamageByPower" $
+    Common.assertCodec
+      s
+      codec
+      Modification.LethalDamageByPower
+      " {\"type\":\"LethalDamageByPower\"} "
   -- CR 701.15b: Koloth, Tribble Hunter's "are goaded".
   Spec.it s "Goaded" $
     Common.assertCodec

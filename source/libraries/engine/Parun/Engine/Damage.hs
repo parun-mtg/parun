@@ -141,7 +141,7 @@ tier r = case r of
 -- own answer, which is the last sentence of both CR 702.19b and CR 702.19c: "take
 -- into account ... damage from other creatures that's being assigned during the
 -- same combat damage step". The THRESHOLD stays this creature's own reading of
--- the bar (lethalFrom's toughness-minus-marked, the planeswalker's
+-- the bar (lethalFrom's lethalRemaining, the planeswalker's
 -- loyalty), because that half of the same sentence -- "damage already marked on
 -- the creature" -- is knowable when the division is offered, where the other
 -- half is not settled until the whole step's assignment is announced.
@@ -211,7 +211,7 @@ totalsOf :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient Natural
 totalsOf events = Map.fromListWith (+) (fmap (\ev -> (DamageEvent.target ev, DamageEvent.amount ev)) events)
 
 -- CR 702.19b / 702.2c / 120.4a: what is lethal to this creature from this source:
--- toughness minus marked damage, but only 1 from a source with deathtouch (0 if
+-- lethalRemaining, but only 1 from a source with deathtouch (0 if
 -- the creature is already at lethal: 702.19b and 120.4a take marked damage into
 -- account, and their deathtouch sentences only add to what is lethal or excess).
 -- Read through the projection, the same way the CR 704.5h SBA reads it.
@@ -230,14 +230,16 @@ lethalFrom gs source creature =
 
 -- CR 120.6: how much more damage this creature can take before "the total damage
 -- marked on [it] is greater than or equal to its toughness" -- toughness minus
--- what is already marked, floored at 0. Read through the projection, the same
--- way the CR 704.5g SBA reads it.
+-- what is already marked, floored at 0. Read through the projection the way the
+-- CR 704.5g SBA reads it: Projection.lethalDamageMeasure (power under Zilortha,
+-- Strength Incarnate), and at least 1 while nothing is marked, CR 704.5g's "it
+-- has damage marked on it" (Zilortha's rulings: a 0-power creature).
 lethalRemaining :: GameState -> ObjectId -> Natural
 lethalRemaining gs oid =
   let marked = maybe 0 Object.damage (Game.lookupObject oid gs)
-   in case Projection.toughnessOf oid gs of
+   in case Projection.lethalDamageMeasure (Projection.project oid gs) of
         Nothing -> 0
-        Just t -> Integer.toNaturalSaturating (t - toInteger marked)
+        Just t -> max (if marked > 0 then 0 else 1) (Integer.toNaturalSaturating (t - toInteger marked))
 
 -- CR 510.1b: what an attacking creature assigns its combat damage TO, or Nothing
 -- when it is not currently attacking anything and so assigns none.
