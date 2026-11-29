@@ -78,6 +78,7 @@ spec s registry = Spec.describe s "Companion" $ do
   differentNames s registry
   sharedCardType s registry
   repeatedSymbols s registry
+  tribesAndManaValue s registry
   newGames s registry
   mainGameCompanion s registry
   specialAction s registry
@@ -319,6 +320,35 @@ repeatedSymbols s registry = Spec.describe s "CR 702.139a a repeated-symbol cond
   Spec.it s "CR 107.4 Grizzly Bears' {1}{G} repeats nothing" $ do
     bob <- against "Grizzly Bears"
     Spec.assertBool s (Maybe.isJust bob) "CR 702.139a: {1} and {G} once each"
+
+-- Kaheera, the Orphanguard's "each creature card in your starting deck is a Cat,
+-- Elemental, Nightmare, Dinosaur, or Beast card" and Keruga, the Macrosage's
+-- "only cards with mana value 3 or greater and land cards" (CR 702.139a). Both
+-- decks hold twenty Mountains, which both conditions admit; bob's one extra
+-- card is the only difference.
+tribesAndManaValue :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tribesAndManaValue s registry = Spec.describe s "CR 702.139a a creature-type and a mana-value condition" $ do
+  let reveals companion shared extra = do
+        c <- S.printingOf s registry companion
+        mountain <- S.printingOf s registry "Mountain"
+        added <- S.printingOf s registry extra
+        kept <- traverse (\(name, n) -> (\p -> (p, n)) <$> S.printingOf s registry name) shared
+        let cards = (mountain, 20) : kept
+            gs = setup revealingAnswer (deckOf c cards) (deckOf c ((added, 1) : cards))
+        Spec.assertEqWith s "CR 702.139a: alice's deck meets the condition" (companionOf S.alice gs) (fmap OutsideCard.InPool (Map.lookup c (Bookkeeping.printingIds (GameState.bookkeeping gs))))
+        pure (companionOf S.bob gs)
+  Spec.it s "CR 205.3m a Hill Giant keeps Kaheera back, and the creature types leave other cards alone" $ do
+    bob <- reveals "Kaheera, the Orphanguard" [("Savannah Lions", 2), ("Hunted Nightmare", 2), ("Lightning Bolt", 2)] "Hill Giant"
+    Spec.assertEqWith s "CR 702.139a: a Giant is none of the five types" bob Nothing
+  Spec.it s "CR 205.3m a Dinosaur beside the others still reveals Kaheera" $ do
+    bob <- reveals "Kaheera, the Orphanguard" [("Savannah Lions", 2), ("Hunted Nightmare", 2), ("Lightning Bolt", 2)] "Earthshaker Dreadmaw"
+    Spec.assertBool s (Maybe.isJust bob) "CR 702.139a: a Dinosaur is one of the five types"
+  Spec.it s "CR 202.3 a mana value of two keeps Keruga back" $ do
+    bob <- reveals "Keruga, the Macrosage" [("Hill Giant", 4), ("Serra Angel", 2)] "Grizzly Bears"
+    Spec.assertEqWith s "CR 702.139a: Grizzly Bears is mana value 2" bob Nothing
+  Spec.it s "CR 202.3 a mana value of three reveals Keruga" $ do
+    bob <- reveals "Keruga, the Macrosage" [("Hill Giant", 4), ("Serra Angel", 2)] "Hill Giant"
+    Spec.assertBool s (Maybe.isJust bob) "CR 702.139a: mana value 3 is enough"
 
 -- CR 728.1 / 730.2: a restart and a subgame each start a new game following rule
 -- 103, so CR 103.2a's starting deck is taken again from the cards the new game is
