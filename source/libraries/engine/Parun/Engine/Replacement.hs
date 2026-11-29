@@ -77,6 +77,7 @@ import Parun.Types.Card (Card)
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.Cause as Cause
+import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Condition as Condition.Type
 import Parun.Types.ControllerRelation (ControllerRelation)
@@ -1463,6 +1464,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.ChooseCardNames _ -> True
   EntryRewrite.ChooseCardName _ -> True
   EntryRewrite.WithCounters {} -> True
+  EntryRewrite.ChoiceOfCounters _ -> True
   -- CR 614.1c states no condition of its own: "it enters with flying" is
   -- unconditional, and Faerie Squadron's "if this creature was kicked" is the
   -- CARD's clause, which rides Parun.Types.PrintedReplacement (CR 611.3a) and
@@ -1648,6 +1650,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ChooseCardNames _ -> Nothing
   EntryRewrite.ChooseCardName _ -> Nothing
   EntryRewrite.WithCounters _ -> Nothing
+  EntryRewrite.ChoiceOfCounters _ -> Nothing
   EntryRewrite.EntersWith _ -> Nothing
   EntryRewrite.UnderControlOf _ -> Nothing
   EntryRewrite.SacrificeAnyNumber _ -> Nothing
@@ -2296,6 +2299,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardName _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> ReplacementBucket.Other
   -- CR 616.1e for the arm above's reason, one payload over: what the permanent
   -- enters WITH is neither whose it is, what it copies nor which face is up.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.EntersWith _)) -> ReplacementBucket.Other
@@ -2480,6 +2484,9 @@ readsApplier re = case re of
   -- CR 614.1c's "enters with": the counter kind and count are the effect's own
   -- fields, and they land on the entering object (CR 306.5b's loyalty included).
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> False
+  -- The arm above's fields, chosen among by the ENTERING object's controller,
+  -- read live off the board for ChooseQuality's reason.
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> False
   -- CR 614.1c's "enters with" one payload over: the counters and the keywords are
   -- the effect's own fields, and the CR 611.2 grant the keywords become names the
   -- ENTERING object as both its source and its affected set, so nothing here is
@@ -3247,6 +3254,7 @@ entryAccess gs seat oid = row asEntering
       EntryRewrite.ChooseCardName _ -> mempty
       EntryRewrite.ChooseCardNames _ -> seeingEverything
       EntryRewrite.WithCounters counters -> countsFrom (Just counters)
+      EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
       EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
       EntryRewrite.UnderControlOf _ -> mempty
       EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber criterion _ _ _) -> sacrificing criterion
@@ -3429,6 +3437,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.ChoiceOf _ -> False
     EntryRewrite.ChoiceByCoinFlip _ -> False
     EntryRewrite.WithCounters {} -> False
+    EntryRewrite.ChoiceOfCounters _ -> False
     EntryRewrite.EntersWith _ -> False
     EntryRewrite.UnderControlOf _ -> False
     EntryRewrite.SacrificeAnyNumber {} -> False

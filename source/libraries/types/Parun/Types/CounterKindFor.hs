@@ -9,7 +9,7 @@ data CounterKindFor
     MovedBetween ObjectId.ObjectId ObjectId.ObjectId
   | -- | CR 614.1c: the kind this entering object takes for one card its
     -- as-enters exile took (Frankenstein's Monster's "a +2/+0, +1/+1, or +0/+2
-    -- counter").
+    -- counter"), or one kind of its choice of counters (Boot Nipper).
     EnteringWith ObjectId.ObjectId
   | -- | CR 122.1: the kind among this object's counters it gets one more of
     -- (Dathon, His Heart Open's "choose a counter on target enchantment").

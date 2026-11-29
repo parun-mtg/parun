@@ -1,0 +1,35 @@
+{
+  "description": "CR 614.1c Grimdancer enters with two different chosen counters from among menace, deathtouch and lifelink",
+  "note": "Alice answers menace first; the second offer leaves menace out, so the two counters are different kinds. She answers lifelink, and deathtouch, not chosen, is neither a counter nor a keyword on it.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Swamp", "ready": true },
+          { "card": "Swamp", "ready": true },
+          { "card": "Swamp", "ready": true }
+        ],
+        "hand": [{ "card": "Grimdancer", "label": "dancer" }]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$dancer", "mana": ["Swamp", "Swamp#2", "Swamp#3"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseEntryCounter", "with": { "type": "Keyword", "value": { "type": "Menace" } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "ChooseEntryCounter", "offer": { "options": [{ "type": "Keyword", "value": { "type": "Deathtouch" } }, { "type": "Keyword", "value": { "type": "Lifelink" } }] } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseEntryCounter", "with": { "type": "Keyword", "value": { "type": "Lifelink" } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "Grimdancer", "kind": { "type": "Keyword", "value": { "type": "Menace" } }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "Grimdancer", "kind": { "type": "Keyword", "value": { "type": "Lifelink" } }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "Grimdancer", "kind": { "type": "Keyword", "value": { "type": "Deathtouch" } }, "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "Grimdancer", "keyword": { "type": "Menace" }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "Grimdancer", "keyword": { "type": "Lifelink" }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "Grimdancer", "keyword": { "type": "Deathtouch" }, "count": 0 } } }
+  ]
+}

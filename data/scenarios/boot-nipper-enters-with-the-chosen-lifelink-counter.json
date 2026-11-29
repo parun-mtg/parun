@@ -1,0 +1,31 @@
+{
+  "description": "CR 614.1c Boot Nipper enters with the chosen lifelink counter and no deathtouch counter",
+  "note": "Alice is offered both kinds and answers lifelink, so Boot Nipper has lifelink from its counter (CR 122.1b) and neither a deathtouch counter nor deathtouch.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Swamp", "ready": true },
+          { "card": "Swamp", "ready": true }
+        ],
+        "hand": [{ "card": "Boot Nipper", "label": "nipper" }]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$nipper", "mana": ["Swamp", "Swamp#2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "ChooseEntryCounter", "offer": { "options": [{ "type": "Keyword", "value": { "type": "Deathtouch" } }, { "type": "Keyword", "value": { "type": "Lifelink" } }] } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseEntryCounter", "with": { "type": "Keyword", "value": { "type": "Lifelink" } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "Boot Nipper", "kind": { "type": "Keyword", "value": { "type": "Lifelink" } }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "Boot Nipper", "kind": { "type": "Keyword", "value": { "type": "Deathtouch" } }, "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "Boot Nipper", "keyword": { "type": "Lifelink" }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "Boot Nipper", "keyword": { "type": "Deathtouch" }, "count": 0 } } }
+  ]
+}

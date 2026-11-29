@@ -4,6 +4,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AsCopy as AsCopy
+import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryFlip as EntryFlip
@@ -73,6 +74,9 @@ data EntryRewrite ability effect
     -- printed or minted (CR 306.5b's loyalty, CR 310.4b's defense, CR 715.3a's
     -- lore counter).
     WithCounters WithCounters.WithCounters
+  | -- | CR 614.1c / Boot Nipper, Grimdancer: "[This permanent] enters with your
+    -- choice of ..." counters, its controller picking the kinds as it enters.
+    ChoiceOfCounters ChoiceOfCounters.ChoiceOfCounters
   | -- | CR 614.1c / Faerie Squadron: "[This permanent] enters with [counters] ...
     -- and with [keywords or quoted abilities]", one printed sentence as ONE row
     -- -- the counter half rides in the payload rather than in a WithCounters row

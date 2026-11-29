@@ -455,6 +455,8 @@ library codec
     Parun.Codec.CheckSpec
     Parun.Codec.ChoiceDistinct
     Parun.Codec.ChoiceDistinctSpec
+    Parun.Codec.ChoiceOfCounters
+    Parun.Codec.ChoiceOfCountersSpec
     Parun.Codec.ChoiceOrdinal
     Parun.Codec.ChoiceOrdinalSpec
     Parun.Codec.Choices
@@ -3226,6 +3228,7 @@ library types
     Parun.Types.CharacteristicPT
     Parun.Types.Check
     Parun.Types.ChoiceDistinct
+    Parun.Types.ChoiceOfCounters
     Parun.Types.ChoiceOrdinal
     Parun.Types.Choices
     Parun.Types.ChooseBetween
