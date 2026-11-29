@@ -1675,7 +1675,9 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
         -- cannot be determined is left standing, bakeAmount's posture.
         context = effectContext gs resolving controller source legal (slotBindings resolving gs)
         settle quantity = maybe quantity Quantity.Type.Literal (Quantity.evaluateFor (effectViewOf resolving source legal gs) context gs resolving source quantity)
-        withAmounts = Functor.runIdentity (PlayerEffect.overResolutionQuantities (pure . settle) withPlayers)
+        -- So is where a cast limit counted from now starts, Irencrag
+        -- Feat's "one more" (PlayerEffect.startCastCount).
+        withAmounts = PlayerEffect.startCastCount gs (Functor.runIdentity (PlayerEffect.overResolutionQuantities (pure . settle) withPlayers))
         -- CR 601.2c / 608.2b again, one payload over: a DamagePattern's
         -- `boundRecipient` names the slot this resolution filled, and the
         -- recipient it named is written into `whichRecipient` here --

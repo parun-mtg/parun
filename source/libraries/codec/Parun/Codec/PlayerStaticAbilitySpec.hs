@@ -7,6 +7,7 @@ import qualified Parun.Codec.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -30,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
           PlayerStaticAbility.condition = Nothing,
           PlayerStaticAbility.functionsFrom = Set.empty,
           PlayerStaticAbility.name = Nothing,
-          PlayerStaticAbility.effect = PlayerEffect.CantCastMoreThan (Filter.And []) 1
+          PlayerStaticAbility.effect = PlayerEffect.CantCastMoreThan (Filter.And []) 1 CastsCounted.EachTurn
         }
       " {\"scope\":{\"type\":\"AnyPlayer\"},\"effect\":{\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}}} "
   -- The "as long as" clause (CR 611.3a) round-trips as its own key, and the
@@ -45,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
           PlayerStaticAbility.functionsFrom = Set.empty,
           PlayerStaticAbility.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer (PlayerRef.Relative PlayerRelation.You)) Comparison.Exactly (Quantity.Literal 1))),
           PlayerStaticAbility.name = Nothing,
-          PlayerStaticAbility.effect = PlayerEffect.CantCastMoreThan (Filter.And []) 1
+          PlayerStaticAbility.effect = PlayerEffect.CantCastMoreThan (Filter.And []) 1 CastsCounted.EachTurn
         }
       " {\"scope\":{\"type\":\"AnyPlayer\"},\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"effect\":{\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}}} "
   -- CR 113.6b: a stated zone round-trips as its own key (The Ur-Sphinx).
@@ -58,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
           PlayerStaticAbility.condition = Nothing,
           PlayerStaticAbility.functionsFrom = Set.fromList [Zone.Battlefield, Zone.Command],
           PlayerStaticAbility.name = Nothing,
-          PlayerStaticAbility.effect = PlayerEffect.CantCastMoreThan (Filter.And []) 1
+          PlayerStaticAbility.effect = PlayerEffect.CantCastMoreThan (Filter.And []) 1 CastsCounted.EachTurn
         }
       " {\"scope\":{\"type\":\"AnyPlayer\"},\"functionsFrom\":[\"Battlefield\",\"Command\"],\"effect\":{\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}}} "
   Spec.it s "rejects a zone" $

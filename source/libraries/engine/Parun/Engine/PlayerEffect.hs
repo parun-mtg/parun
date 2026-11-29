@@ -74,6 +74,7 @@ import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingPermission as CastingPermission
+import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.CostAddition as CostAddition
 import Parun.Types.CostAdjustments (CostAdjustments)
 import qualified Parun.Types.CostAdjustments as CostAdjustments
@@ -642,8 +643,32 @@ storedSource active = RowSource.MkRowSource (Just (ActivePlayerEffect.source act
 -- Phyrexian Censor's rulings demand precisely this: the whole turn, including
 -- spells cast before the source was on the battlefield, and a spell later
 -- countered.
-castsMatchingThisTurn :: PlayerId -> RowSource -> Filter Keyword -> GameState -> Natural
-castsMatchingThisTurn pid source criterion gs = Natural.length (filter (castMatching pid source criterion gs) (Foldable.toList (Game.castsInLog (Turn.eventsThisTurn gs))))
+--
+-- The first `skipped` of the log's casts are left out: Irencrag Feat's "one
+-- more" counts only the casts after it resolved, whatever was cast before
+-- (its ruling, 2019-10-04).
+castsMatchingThisTurn :: PlayerId -> RowSource -> Filter Keyword -> Natural -> GameState -> Natural
+castsMatchingThisTurn pid source criterion skipped gs = Natural.length (filter (castMatching pid source criterion gs) (List.genericDrop skipped (Foldable.toList (Game.castsInLog (Turn.eventsThisTurn gs)))))
+
+-- How many of the turn's casts a cast limit leaves out.
+--
+-- Unprinted: a FromNow no resolution baked, which leaves none out. Parun.CardSpec's
+-- "no card counts a cast limit from now outside a resolution" keeps it out of
+-- card data.
+castsSkipped :: CastsCounted.CastsCounted -> Natural
+castsSkipped counted = case counted of
+  CastsCounted.EachTurn -> 0
+  CastsCounted.FromNow -> 0
+  CastsCounted.AfterFirst n -> n
+
+-- CR 601.3 / Irencrag Feat's ruling (2019-10-04): a cast limit counted from
+-- now begins counting as the effect begins, after every cast the turn's log
+-- already holds.
+startCastCount :: GameState -> PlayerEffect -> PlayerEffect
+startCastCount gs effect = case effect of
+  PlayerEffect.CantCastMoreThan criterion limit CastsCounted.FromNow ->
+    PlayerEffect.CantCastMoreThan criterion limit (CastsCounted.AfterFirst (Natural.length (Game.castsInLog (Turn.eventsThisTurn gs))))
+  _ -> effect
 
 -- CR 601.2i: did `pid` cast this spell, and did it match `criterion` as it was
 -- cast? castsMatchingThisTurn above and nthCast below count with it.
@@ -713,8 +738,8 @@ prohibitsCasting pid oid variable gs =
         -- prohibitsAtManaValue's CR 601.2e arm. Parun.CardSpec's "no card's
         -- cast limit reads a quality its announcement could move" keeps it out
         -- of card data.
-        PlayerEffect.CantCastMoreThan criterion limit ->
-          matchesObjectFor pid source criterion oid gs && castsMatchingThisTurn pid source criterion gs >= limit
+        PlayerEffect.CantCastMoreThan criterion limit counted ->
+          matchesObjectFor pid source criterion oid gs && castsMatchingThisTurn pid source criterion (castsSkipped counted) gs >= limit
         PlayerEffect.ModifyCost {} -> False
         PlayerEffect.AlternativeActivationCost {} -> False
         -- CR 305.2 raises how many LANDS may be played, and a land is never

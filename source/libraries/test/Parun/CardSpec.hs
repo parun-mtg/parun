@@ -143,6 +143,7 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
+import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChangeCount as ChangeCount
@@ -2224,9 +2225,26 @@ cardCastLimitMovable card =
         Filter.Type.HasSubtype _ -> True
         _ -> False
       offends effect = case effect of
-        PlayerEffect.CantCastMoreThan criterion _ -> not (fixed criterion)
+        PlayerEffect.CantCastMoreThan criterion _ _ -> not (fixed criterion)
         _ -> False
    in any offends rows
+
+-- Unprinted: a cast limit counted from now anywhere but a resolution's "this
+-- turn" (CR 611.2a), or one card data bakes itself. Only a resolution begins
+-- the count (Parun.Engine.PlayerEffect.startCastCount), and the baked offset
+-- indexes this turn's log alone.
+cardCastLimitCountedOutOfTurn :: Face.Face Card.Type.Card -> Bool
+cardCastLimitCountedOutOfTurn card =
+  let printed = fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card)
+      resolved = [(duration, effect) | Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ effect) <- cardAuthoredEffects card]
+      counted effect = case effect of
+        PlayerEffect.CantCastMoreThan _ _ c -> Just c
+        _ -> Nothing
+      baked c = case c of
+        CastsCounted.AfterFirst _ -> True
+        _ -> False
+   in any (maybe False (/= CastsCounted.EachTurn) . counted) printed
+        || any (\(duration, effect) -> maybe False (\c -> baked c || (c == CastsCounted.FromNow && duration /= Duration.UntilEndOfTurn)) (counted effect)) resolved
 
 -- The CR 106.6 restrictions a face's CR 602.2 grants to tap another player's
 -- permanents for mana carry (Piracy), Nothing for an unrestricted grant.
@@ -4481,7 +4499,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.AlternativeActivationCost _ -> []
   PlayerEffect.CantCastSpells -> []
   PlayerEffect.CantActivateAbilities f _ -> [f]
-  PlayerEffect.CantCastMoreThan f _ -> [f]
+  PlayerEffect.CantCastMoreThan f _ _ -> [f]
   -- CR 305.2's count of extra land plays is a Quantity, whose Filters take the
   -- row's Context, SetMaximumHandSize's below; it never names which spells.
   PlayerEffect.PlayAdditionalLands (LandAllowance.Additional extra) -> fmap snd (quantityFilters extra)
@@ -7362,11 +7380,28 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     censor <- S.printingOf s registry "Phyrexian Censor"
     let face = S.combinedFace censor
         costly effect = case effect of
-          PlayerEffect.CantCastMoreThan _ n -> PlayerEffect.CantCastMoreThan (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.Literal 4))) n
+          PlayerEffect.CantCastMoreThan _ n counted -> PlayerEffect.CantCastMoreThan (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.Literal 4))) n counted
           other -> other
         doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = costly (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (cardCastLimitMovable face)) "Phyrexian Censor's non-Phyrexian spells are accepted"
     Spec.assertBool s (cardCastLimitMovable doctored) "a limit on spells with mana value 4 or greater is rejected"
+  -- Unprinted: a cast limit counted from now outside a resolution's "this
+  -- turn", or baked by card data: the corpus half.
+  Spec.it s "no card counts a cast limit from now outside a resolution" $ do
+    ps <- S.allPrintings s corpus
+    Spec.assertEqWith s "no cast limit counted out of turn" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardCastLimitCountedOutOfTurn . Printing.card) ps)) []
+  -- And the rejecting direction, against Rule of Law misauthored on purpose.
+  Spec.it s "the lint itself catches a printed cast limit counted from now" $ do
+    rule <- S.printingOf s registry "Rule of Law"
+    feat <- S.printingOf s registry "Irencrag Feat"
+    let face = S.combinedFace rule
+        fromNow effect = case effect of
+          PlayerEffect.CantCastMoreThan f n _ -> PlayerEffect.CantCastMoreThan f n CastsCounted.FromNow
+          other -> other
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = fromNow (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardCastLimitCountedOutOfTurn face)) "Rule of Law's each turn is accepted"
+    Spec.assertBool s (not (cardCastLimitCountedOutOfTurn (S.combinedFace feat))) "Irencrag Feat's one more this turn is accepted"
+    Spec.assertBool s (cardCastLimitCountedOutOfTurn doctored) "a printed limit counted from now is rejected"
   -- Unprinted: a CR 602.2 grant to tap another player's permanents for mana
   -- whose CR 106.6 restriction names activations, or a second grant whose
   -- restriction differs (Parun.Engine.Mana's routeAccess and meetRestriction):
