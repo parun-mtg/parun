@@ -1,0 +1,26 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Indatha Crystal", "label": "ind" }],
+        "hand": [{ "card": "Vampire Bats", "label": "bats" }, { "card": "Hill Giant", "label": "giant" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Indatha Crystal taps for {B}, one of its three colours (CR 605.1a)",
+  "note": "Vampire Bats costs {B}: only the Crystal's black mode pays it.",
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$bats", "mana": ["$ind"], "yields": [[{ "manaType": { "type": "Colored", "value": "Black" }, "restriction": null, "retention": "Ordinary", "rider": null, "sourceChoices": null, "tags": [{ "CardType": "Artifact" }] }]] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "card": "Vampire Bats", "count": 1, "player": "alice", "zone": "Battlefield" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Tapped": { "object": "$ind", "tapped": true } } }
+  ]
+}
