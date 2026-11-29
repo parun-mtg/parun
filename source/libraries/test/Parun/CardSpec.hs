@@ -1928,7 +1928,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.LifeLossR {} -> []
   ReplacementEffect.LifeGainR {} -> []
   ReplacementEffect.CounterLossR {} -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR {} -> []
   ReplacementEffect.DrawCountR {} -> []
   ReplacementEffect.InstructionR {} -> []
@@ -2457,6 +2457,7 @@ reservedSlots =
       Binding.handArrival,
       Binding.departedPermanent,
       Binding.sparedPermanent,
+      Binding.causingSource,
       Binding.earthbentLand,
       Binding.airbentObjects,
       Binding.discoveredCards,
@@ -4176,6 +4177,7 @@ modificationFilters amounts modification = case modification of
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
   Modification.LoyaltyIsToughness -> []
+  Modification.LethalDamageByPower -> []
   Modification.Goaded _ -> []
   -- The permanent each keyword's cost sits on, card text like any other.
   Modification.TapsCounting keywords _ -> unframed (Map.elems keywords)
@@ -4869,21 +4871,23 @@ replacementEffectFilters replacementEffect = case replacementEffect of
   -- CR 120.3c: the permanent losing the counters, and the kind, which may
   -- carry a Filter as CounterR's does.
   ReplacementEffect.CounterLossR row -> unframed [CounterLossR.onWhat row] <> counterKindFilters (CounterLossR.whichKind row)
-  -- The pattern is one ControllerRelation; the wish filter a FromOutsideTheGame
-  -- rewrite carries is the one Filter a draw row can hold (Ring of Maʼrûf) beside
-  -- one a KeepOneOfTopThenDraw count reads, and it is CR 400.11c's, so it takes
-  -- the same framing Effect.FromOutsideTheGame's does.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.FromOutsideTheGame payload)) -> outsideTheGameFramed [FromOutsideTheGame.filter payload]
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.GainLife _)) -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.Dredge _)) -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.YouDraw) -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.OthersMayPayLife _)) -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.FromGraveyardOrLose) -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.RevealUntilChosenKind _)) -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.DrawInstead _)) -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.DiscardThenDrawOrMill) -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.KeepOneOfTopThenDraw quantity)) -> quantityFilters quantity
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.RunEffects _ _)) -> []
+  -- The cause's source (Unpredictable Cyclone's "another nonland card"), then
+  -- the rewrite's: the wish filter a FromOutsideTheGame rewrite carries (Ring of
+  -- Maʼrûf) is CR 400.11c's, so it takes the same framing
+  -- Effect.FromOutsideTheGame's does, and a KeepOneOfTopThenDraw count reads one.
+  ReplacementEffect.DrawR row ->
+    unframed (Maybe.maybeToList (DrawR.sourceFilter row)) <> case DrawR.rewrite row of
+      DrawRewrite.FromOutsideTheGame payload -> outsideTheGameFramed [FromOutsideTheGame.filter payload]
+      DrawRewrite.GainLife _ -> []
+      DrawRewrite.Dredge _ -> []
+      DrawRewrite.YouDraw -> []
+      DrawRewrite.OthersMayPayLife _ -> []
+      DrawRewrite.FromGraveyardOrLose -> []
+      DrawRewrite.RevealUntilChosenKind _ -> []
+      DrawRewrite.DrawInstead _ -> []
+      DrawRewrite.DiscardThenDrawOrMill -> []
+      DrawRewrite.KeepOneOfTopThenDraw quantity -> quantityFilters quantity
+      DrawRewrite.RunEffects _ _ -> []
   ReplacementEffect.DrawCountR {} -> []
   ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
   ReplacementEffect.InstructionR {} -> []
@@ -4954,6 +4958,10 @@ printedReplacementFilters :: PrintedReplacement.PrintedReplacement Card.Type.Car
 printedReplacementFilters printedReplacement =
   frame Unframed (foldMap conditionFilters (PrintedReplacement.condition printedReplacement))
     <> frame ReplacementRowFramed (replacementEffectFilters (PrintedReplacement.effect printedReplacement))
+    -- CR 614.1a's instead-effects, a resolution's own positions: the drain runs
+    -- them through Parun.Engine.Resolve.Effect.runCarrying, whose context is
+    -- effectContext's (Unpredictable Cyclone's Shares CardType Bound).
+    <> concatMap effectFilters (replacementRewriteEffects (PrintedReplacement.effect printedReplacement))
     -- CR 614.1a's appended token is a whole card, Create's recursion.
     <> concatMap (overFaces cardFilters) (replacementMintedCards (PrintedReplacement.effect printedReplacement))
 

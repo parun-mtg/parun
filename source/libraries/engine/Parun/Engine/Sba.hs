@@ -207,6 +207,10 @@ zeroLoyalty gs pc oid =
 -- source. A DESTRUCTION -- indestructible-gated (CR 702.12b) and regeneration-
 -- interceptable (CR 701.19a via the Parun.Engine.Event destroy funnel). Excludes 704.5f
 -- (that is zeroToughness), so toughness here is > 0.
+--
+-- The marked damage is measured by Projection.lethalDamageMeasure, so under
+-- Zilortha, Strength Incarnate a creature of power 0 or less dies once any
+-- damage is marked on it, and not before (its rulings).
 destroyedBySba :: GameState -> PC.ProjectedCharacteristics -> ObjectId -> Bool
 destroyedBySba gs pc oid =
   let isCreature = Set.member CardType.Creature (PC.cardTypes pc)
@@ -215,9 +219,9 @@ destroyedBySba gs pc oid =
         Nothing -> False
         Just toughness ->
           toughness > 0
-            && ( ( case Game.lookupObject oid gs of
-                     Nothing -> False
-                     Just obj -> toInteger (Object.damage obj) >= toughness
+            && ( ( case (Game.lookupObject oid gs, Projection.lethalDamageMeasure pc) of
+                     (Just obj, Just measure) -> Object.damage obj > 0 && toInteger (Object.damage obj) >= measure
+                     _ -> False
                  )
                    || woundedByDeathtouch gs oid
                )

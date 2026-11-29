@@ -1388,14 +1388,29 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   -- PlayerRelation.holds (an opponent is CR 102.3's player not on your team),
   -- leaves the bearer out (Megrim watches someone else's hand), and reads the
   -- Filter off the card with last known information once it has moved on. Batching is `batchScoped`'s, never this arm's.
-  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject way _) -> case event of
-    GameEvent.Discarded discarded@(Discarded.MkDiscarded discarder card _ _ _ _) ->
-      Game.discardAdmits way discarded && case subject of
-        DiscardSubject.Self -> card == bearer
-        DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn relation f) ->
-          PlayerRelation.holds (Game.teams gs) relation you discarder
-            && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown card gs card)
-    _ -> False
+  --
+  -- "For the first time each turn" narrows the EVENT (Parun.Types.TriggerFrequency),
+  -- as DealsDamage's does: the turn's first discard the rest of the trigger
+  -- admits is in this event's group, read off the log whether or not the bearer
+  -- was there to see it. Scenarios
+  -- valiant-rescuer-counts-a-cycle-made-before-it-entered-as-the-first and
+  -- rielle-the-everwise-draws-as-many-for-the-first-discard-each-turn-only prove it.
+  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject way _ frequency) ->
+    let admits discarded@(Discarded.MkDiscarded discarder card _ _ _ _) =
+          Game.discardAdmits way discarded
+            && case subject of
+              DiscardSubject.Self -> card == bearer
+              DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn relation f) ->
+                PlayerRelation.holds (Game.teams gs) relation you discarder
+                  && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown card gs card)
+     in case event of
+          GameEvent.Discarded discarded ->
+            admits discarded && case frequency of
+              TriggerFrequency.EveryTime -> True
+              TriggerFrequency.FirstTimeEachTurn ->
+                let matched = if event `elem` groupEvents then groupEvents else [event]
+                 in maybe True (\d -> GameEvent.Discarded d `elem` matched) (Foldable.find admits [d | GameEvent.Discarded d <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn atEvent))])
+          _ -> False
   -- CR 121.1: a card was DRAWN, by a player the relation admits, and it was that
   -- player's `nth` draw of the turn. The ordinal comes off the event, which
   -- Event.drawCard stamped from TurnRegisters.drawsThisTurn as the draw happened;

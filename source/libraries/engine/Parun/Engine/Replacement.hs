@@ -1195,13 +1195,22 @@ matchesPrinted viewOf gs event candidate =
         -- source leaving the battlefield --
         -- which Ring of Ma'rûf's own cost makes it do; see relationHolds and #2662.
         (ReplacementEffect.DrawR pat, ProposedEvent.WouldDraw pid kind) ->
-          matchesPlayer gs candidate (DrawR.whose pat) pid
-            && stocked gs (DrawR.rewrite pat) pid
-            -- CR 504.1: "the first one they draw in each of their draw steps"
-            -- is the drawer's own turn-based draw, for Alhammarret's Archive
-            -- too; see docs/decisions.md, "Which draw is the first one drawn
-            -- in a draw step".
-            && not (DrawR.exceptFirstInDrawStep pat && kind == DrawKind.TurnBased pid)
+          let causing = Scratch.causing (GameState.scratch gs)
+           in matchesPlayer gs candidate (DrawR.whose pat) pid
+                && stocked gs (DrawR.rewrite pat) pid
+                -- CR 504.1: "the first one they draw in each of their draw steps"
+                -- is the drawer's own turn-based draw, for Alhammarret's Archive
+                -- too; see docs/decisions.md, "Which draw is the first one drawn
+                -- in a draw step".
+                && not (DrawR.exceptFirstInDrawStep pat && kind == DrawKind.TurnBased pid)
+                -- CR 609.1: which spell or ability causes the draw, read live
+                -- (Scratch.causing) as ZoneChangePattern.causedBy is: the keyword
+                -- representing it (Unpredictable Cyclone's "a cycling ability", CR
+                -- 702.29a) and its source, off CR 113.7a's last known information,
+                -- since a cycled card is in the graveyard by then ("of another
+                -- nonland card"). A draw nothing causes -- CR 504.1's -- has neither.
+                && all (\family -> any ((== Just family) . Cause.keyword) causing) (DrawR.sourceKeyword pat)
+                && all (\filter_ -> any (\cause -> let oid = Cause.source cause in Filter.matches (candidateContext gs candidate) (Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)) filter_) causing) (DrawR.sourceFilter pat)
         -- CR 121.2a: whose draw INSTRUCTIONS the row watches (CR 109.5's "you"),
         -- and the number it names. Alms Collector's "two or more" is a condition on
         -- the event rather than a rewrite that changes nothing, LifeLossR's third
@@ -2702,44 +2711,44 @@ readsApplier re = case re of
   -- The inner sum is cased, LifeLossR's discipline above for its reason: a
   -- rewrite that DOES read the applier has to be decided here rather than
   -- inheriting this answer.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.GainLife _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.GainLife _)) -> False
   -- The card goes to the player the EVENT named and the filter and the reveal
   -- ride the effect, so GainLife's answer above carries over. The one value this
   -- rewrite reads off the CANDIDATE is `source`, which reaches nothing but the
   -- Filter.Context Event.eligible scans the pool under -- `readsSource`'s
   -- question, not this one.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.FromOutsideTheGame _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.FromOutsideTheGame _)) -> False
   -- The miller is the seat the EVENT named and the count is the effect's own
   -- field, so GainLife's answer above carries over. The card returned rides the
   -- CANDIDATE rather than the effect, which is `readsSource`'s question and not
   -- this one.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.Dredge _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.Dredge _)) -> False
   -- CR 109.5: "you draw a card" -- the drawer is the row's own controller, so
   -- two rows alike in `effect` and unlike in `you` hand the draw to different
   -- seats. DrawCountRewrite.EachDrawOne's answer, and for its reason.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.YouDraw) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ DrawRewrite.YouDraw) -> True
   -- The card revealed is the drawer's and the payers are the players OTHER than
   -- the drawer, both read off the EVENT, and the life is the effect's own field.
   -- GainLife's answer, and for its reason.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.OthersMayPayLife _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
   -- The graveyard searched and the player who loses are both the drawer the
   -- EVENT named. GainLife's answer, and for its reason.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.FromGraveyardOrLose) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ DrawRewrite.FromGraveyardOrLose) -> False
   -- The library walked, the hand reached and the player asked are all the
   -- drawer the EVENT named. GainLife's answer, and for its reason.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
   -- The drawer is the one the EVENT named and the count the effect's own field.
   -- GainLife's answer, and for its reason.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.DrawInstead _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.DrawInstead _)) -> False
   -- CR 609.1: the discard is the row's controller's effect (Event.causedBy), so
   -- two rows under different controllers make different players its cause.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.DiscardThenDrawOrMill) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ DrawRewrite.DiscardThenDrawOrMill) -> True
   -- The looker is the drawer the EVENT named. A baked count reads nothing of the
   -- row; any other is read against its Context, computedAmount's answer.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.KeepOneOfTopThenDraw (Quantity.Type.Literal _))) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.KeepOneOfTopThenDraw _)) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (Quantity.Type.Literal _))) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw _)) -> True
   -- CR 109.5: the effects run under the row's controller, GameLossR's answer.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.RunEffects _ _)) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RunEffects _ _)) -> True
   -- CR 121.2a: "you and that player each draw a card" -- the "you" is the row's
   -- own controller, so two rows alike in `effect` and unlike in `you` hand the
   -- extra card to different seats. LifeLossRewrite.ExileFromTopOfYourLibrary's
@@ -2910,26 +2919,26 @@ computedScaling scaling = case scaling of
 -- source.
 readsSource :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Bool
 readsSource effect = case effect of
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.Dredge _)) -> True
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.GainLife _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.YouDraw) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.Dredge _)) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.GainLife _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ DrawRewrite.YouDraw) -> False
   -- The source only names the offer (Prompt.ChooseToPay); what is paid and where
   -- the card goes do not depend on it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.OthersMayPayLife _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
   -- The source only names the prompt and the queued loss; which cards are offered
   -- and who loses do not depend on it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.FromGraveyardOrLose) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ DrawRewrite.FromGraveyardOrLose) -> False
   -- The source only names the prompt; what is revealed and where it goes do
   -- not depend on it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.DrawInstead _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ DrawRewrite.DiscardThenDrawOrMill) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.DrawInstead _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ DrawRewrite.DiscardThenDrawOrMill) -> False
   -- The source only names the prompt once the count is baked; any other count
   -- is read against it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.KeepOneOfTopThenDraw (Quantity.Type.Literal _))) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.KeepOneOfTopThenDraw _)) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (Quantity.Type.Literal _))) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw _)) -> True
   -- The effects run from the row's source, GameLossR's answer.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.RunEffects _ _)) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.RunEffects _ _)) -> True
   -- CR 616.1: Event.eligible scans the pool under Projection.sourceContext
   -- framed by this candidate's source, so a filter naming any of the source's
   -- characteristics or choices (Filter.readsSourceValues) can offer different
@@ -2942,7 +2951,7 @@ readsSource effect = case effect of
   -- choice, and the answer decides what arrives", "CR 616.1 two Rings' wishes
   -- are not a choice" and "CR 616.1 two wishes sharing a colour with
   -- differently coloured sources are a choice" prove them.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ (DrawRewrite.FromOutsideTheGame payload)) -> Filter.readsSourceValues (FromOutsideTheGame.filter payload)
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.FromOutsideTheGame payload)) -> Filter.readsSourceValues (FromOutsideTheGame.filter payload)
   ReplacementEffect.ZoneChangeR {} -> False
   -- CR 707.5: the object copied is read relative to the source (Essence of the
   -- Wild's "this creature", Infinite Reflection's "enchanted creature"), so

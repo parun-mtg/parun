@@ -1113,6 +1113,16 @@ manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
 departedPermanent :: SlotName
 departedPermanent = SlotName.MkSlotName (Text.pack "thatDepartedPermanent")
 
+-- CR 113.7 / 614.6: the reserved slot under which the source of the spell or
+-- ability causing a draw a DrawRewrite.RunEffects replaced is bound --
+-- Unpredictable Cyclone's "the cycled card". Not a target (nothing was chosen),
+-- so the same CR 608.2b posture and the same "no card's targetSlots may name it"
+-- sweep as `departedPermanent`; its reads are CR 608.2h's last known information
+-- through Parun.Engine.Resolve.Slots.effectViewOf, the cycled card having left
+-- the hand as the cost was paid.
+causingSource :: SlotName
+causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
+
 -- CR 614.1a / 614.6: the reserved slot under which the permanent whose
 -- destruction a DestructionRewrite.RunEffects, or whose untap an
 -- UntapRewrite.RunEffects, replaced is bound -- Crackling Emergence's "that

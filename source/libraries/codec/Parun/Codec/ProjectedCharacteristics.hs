@@ -106,6 +106,7 @@ codec = Fields.object $ do
   goadedBy <- Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) PC.goadedBy
   tapCounts <- Fields.defaulted "tapCounts" Map.empty (Common.keyedList (Common.keyValue TapKeyword.codec (Common.list (Common.keyValue (Filter.codec Keyword.codec) TapCount.codec)))) PC.tapCounts
   loyaltyIsToughness <- Fields.defaulted "loyaltyIsToughness" False Common.boolean PC.loyaltyIsToughness
+  lethalDamageByPower <- Fields.defaulted "lethalDamageByPower" False Common.boolean PC.lethalDamageByPower
   additionalCosts <- Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) PC.additionalCosts
   additionalCostChoices <- Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) PC.additionalCostChoices
   alternativeCosts <- Fields.defaulted "alternativeCosts" [] (Common.list AlternativeCost.codec) PC.alternativeCosts
@@ -171,6 +172,7 @@ codec = Fields.object $ do
         PC.goadedBy = goadedBy,
         PC.tapCounts = tapCounts,
         PC.loyaltyIsToughness = loyaltyIsToughness,
+        PC.lethalDamageByPower = lethalDamageByPower,
         PC.additionalCosts = additionalCosts,
         PC.additionalCostChoices = additionalCostChoices,
         PC.alternativeCosts = alternativeCosts,

@@ -4511,7 +4511,7 @@ handReplacementsOf keywords = [madnessDiscardExile | not (null (madnessCosts key
 graveyardReplacementsOf :: Set Keyword -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
 graveyardReplacementsOf keywords =
   let rowFor keyword = case keyword of
-        Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False (DrawRewrite.Dredge n)))
+        Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False Nothing Nothing (DrawRewrite.Dredge n)))
         _ -> Nothing
    in Maybe.mapMaybe rowFor (Set.toAscList keywords)
 
@@ -8773,7 +8773,7 @@ madnessCast manaCost payload =
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing
             }
-   in Mint.trigger (TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.ExiledForMadness Batching.EachOccurrence)) (Seq.fromList [offer, toGraveyard])
+   in Mint.trigger (TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.ExiledForMadness Batching.EachOccurrence TriggerFrequency.EveryTime)) (Seq.fromList [offer, toGraveyard])
 
 -- CR 702.62a's last sentence: "If you cast a creature spell this way, it gains
 -- haste until you lose control of the spell or the permanent it becomes." The

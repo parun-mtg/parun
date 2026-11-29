@@ -1701,13 +1701,13 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerTookInitiative -> pure condition
   TriggerCondition.SelfRevealedForMiracle -> pure condition
   TriggerCondition.RevealedThisWay (RevealedThisWay.MkRevealedThisWay card timing) -> fmap (\renamed -> TriggerCondition.RevealedThisWay (RevealedThisWay.MkRevealedThisWay renamed timing)) (triggerFilter c card)
-  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject way batching) ->
-    fmap
-      (\renamed -> TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger renamed way batching))
-      ( case subject of
-          DiscardSubject.Self -> pure subject
-          DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
-      )
+  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject way batching frequency) ->
+    (\renamed frequency' -> TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger renamed way batching frequency'))
+      <$> ( case subject of
+              DiscardSubject.Self -> pure subject
+              DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
+          )
+      <*> triggerFrequency c HistoryRead.Discards frequency
   TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth within) -> fmap (TriggerCondition.PlayerDrawsNthCard . PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth) (traverse (stepBeginsChildren c) within)
   TriggerCondition.Attacks trigger -> fmap TriggerCondition.Attacks (attackTriggerChildren c trigger)
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count batching while_) ->
@@ -2593,8 +2593,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR onWhat kind floor_) ->
     fmap ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR <$> replacementFilter c onWhat <*> replacementCounterKind c kind <*> pure floor_)
   -- CR 504.1: "except the first in your draw step" reads the turn's log back to the step's beginning.
-  ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst rewrite) ->
-    fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> drawRewriteChildren c rewrite)
+  ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst sourceKeyword sourceFilter rewrite) ->
+    fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR whose atLeast rewrite) -> fmap ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR <$> replacementWhose c whose <*> pure atLeast <*> pure rewrite)
   ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose rewrite) ->
     fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> instructionRewriteChildren c rewrite)
@@ -3921,6 +3921,7 @@ modificationChildren c modification = case modification of
   Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (`Modification.TapsCounting` count) <$> traverse (modificationFilter c) keywords
   Modification.LoyaltyIsToughness -> pure modification
+  Modification.LethalDamageByPower -> pure modification
   Modification.Goaded _ -> pure modification
   Modification.Intensify quantity -> Modification.Intensify <$> modificationQuantity c quantity
 

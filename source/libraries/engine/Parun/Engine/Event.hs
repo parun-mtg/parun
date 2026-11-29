@@ -84,6 +84,8 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
@@ -5516,7 +5518,7 @@ apply settle batch applied batchPrevented candidate event =
     --
     -- The life goes to the player the EVENT named, which for the producer in the
     -- pool is the same seat as CR 109.5's "you"; see Parun.Types.DrawRewrite.
-    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> case rewrite of
+    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> case rewrite of
       -- Through resolveLifeGain, CR 614.1's funnel for the gain class: the life
       -- this rewrite substitutes for the draw is a life gain event like any
       -- other, so a LifeGainR row resizes it. CR 609.1 / 614.1: it is the
@@ -5789,8 +5791,12 @@ apply settle batch applied batchPrevented candidate event =
       -- CR 614.1a / 614.6: Words of Waste's "each opponent discards a card
       -- instead" has no "may", so nobody is asked and the draw never happens;
       -- data/scenarios/replacement's cr-614-1a-words-of-waste-* proves it.
+      --
+      -- CR 113.7: the source of the spell or ability causing the draw is bound
+      -- under Binding.causingSource, Unpredictable Cyclone's "the cycled card".
       DrawRewrite.RunEffects optional effects -> do
         gs <- State.get
+        let causedFrom = maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) (Scratch.causing (GameState.scratch gs))
         answer <-
           if optional
             then Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate))
@@ -5808,7 +5814,7 @@ apply settle batch applied batchPrevented candidate event =
                             StoredEffects.pendingReplacementEffects (GameState.stored g)
                               Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
                                 { PendingReplacementEffect.effects = effects,
-                                  PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
+                                  PendingReplacementEffect.targets = causedFrom (ReplacementCandidate.slots candidate),
                                   PendingReplacementEffect.controller = controller,
                                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                   PendingReplacementEffect.origin = PendingOrigin.Ordinary
@@ -11301,9 +11307,12 @@ becameTarget announced source kind controller chosen =
 -- has left (CR 113.7a): a backup creature an SBA killed before its trigger
 -- was put on the stack still aims a backup ability, proved by data/scenarios's
 -- mirror-shield-hoplite-copies-a-backup-ability-whose-creature-already-died.
+-- An ACTIVATED ability carries the keyword that minted it (CR 702.29a's
+-- cycling), stamped by Keyword.mintedBy, so it is read off the ability itself.
 -- Nothing for a spell or a non-keyword ability.
 keywordOf :: ObjectId -> GameState -> Maybe KeywordFamily.KeywordFamily
 keywordOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
+  Just (Source.OfAbility minted) -> Keyword.familyOf =<< ActivatedAbility.keyword (ActivatedAbilitySource.ability minted)
   Just (Source.OfTrigger triggered) ->
     Maybe.listToMaybe
       [ family
