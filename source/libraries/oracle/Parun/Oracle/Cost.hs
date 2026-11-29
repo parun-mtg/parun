@@ -267,11 +267,20 @@ some :: Integer -> Filter.Noun -> Filter.Phrase -> [Text.Text]
 some n fallback p
   | n == 1 = do
       one <- Filter.describe Filter.Singular fallback p
-      [maybe (Prose.article one <> Text.pack " " <> one) (Text.pack "another " <>) (Text.stripPrefix (Text.pack "other ") one)]
+      let plain = maybe (Prose.article one <> Text.pack " " <> one) (Text.pack "another " <>) (Text.stripPrefix (Text.pack "other ") one)
+       in plain : articled one
   | n > 1 = do
       many <- Filter.describe Filter.Plural fallback p
       [Prose.cardinal n <> Text.pack " " <> many]
   | otherwise = []
+
+-- | Free: "another creature or an enchantment" (Skophos Warleader), each
+-- alternative of a disjunction with its own article, as "another creature or
+-- enchantment" (Anje's neighbours) shares one.
+articled :: Text.Text -> [Text.Text]
+articled one = case Text.splitOn (Text.pack " or ") one of
+  [first, second] | Just rest <- Text.stripPrefix (Text.pack "other ") first -> [Text.pack "another " <> rest <> Text.pack " or " <> Prose.article second <> Text.pack " " <> second]
+  _ -> []
 
 -- | A cost as the instruction to pay it, in the second person and the third:
 -- ("pay {3}", "pays {3}"), ("sacrifice a Mountain", "sacrifices a

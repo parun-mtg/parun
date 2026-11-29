@@ -1,0 +1,121 @@
+{
+ "description": "CR 603.4, 508.1: Stampede Rider's beginning-of-combat trigger checks its controller's creatures with power 4 or greater on trigger and on resolution",
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Stampede Rider",
+      "label": "a"
+     },
+     {
+      "card": "Craw Wurm"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Stampede Rider",
+      "label": "b"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain",
+  "turn": 1
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$a",
+     "power": 3,
+     "toughness": 4
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "BeginningOfCombat",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$b",
+     "power": 2,
+     "toughness": 3
+    }
+   }
+  }
+ ]
+}
