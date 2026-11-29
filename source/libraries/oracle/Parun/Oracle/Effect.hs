@@ -763,8 +763,17 @@ joined context predicates = case predicates of
   -- (Faithful Mending's "You gain 2 life, draw two cards, then discard two
   -- cards.") or "and" (Demogorgon's Clutches's "discards two cards, mills two
   -- cards, and loses 2 life").
-  p : rest@(_ : _ : _) -> ListUtils.nubOrd (apart <> series)
+  p : rest@(_ : _ : _) -> ListUtils.nubOrd (apart <> series <> spliced)
     where
+      -- Free: three steps comma-spliced, the last opened by ", then" (Inspired
+      -- Ultimatum's "Target player gains 5 life, Inspired Ultimatum deals 5
+      -- damage to any target, then you draw five cards.").
+      spliced =
+        [ (Prose.sentence (clauseText p <> Text.pack ", " <> clauseText q <> Text.pack ", then " <> clauseText r) <> trailing r, allMentions p <> allMentions q <> allMentions r)
+        | null (Predicate.after p),
+          [q, r] <- [rest],
+          null (Predicate.after q)
+        ]
       apart = do
         (first, rest') <- [splitAt 1 predicates, splitAt 2 predicates]
         (text, ms) <- joined context first
