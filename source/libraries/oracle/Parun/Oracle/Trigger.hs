@@ -582,9 +582,10 @@ abilityWord words' = [Text.empty] <> [Text.pack "Hellbent \8212 " | words' == Te
 
 -- | The ability word (CR 207.2c) Oracle text may print before an ability
 -- this event opens. Free for alliance: printed (Raphael, Tough Turtle) or not
--- (Corpse Knight). Free for survival: printed (Glimmer Seeker).
+-- (Corpse Knight). Free for survival: printed (Glimmer Seeker). Free for
+-- constellation: printed (Archon of Sun's Grace).
 openingWord :: Text.Text -> [Text.Text]
-openingWord opens = [Text.pack "Alliance \8212 " | opens == Text.pack "Whenever another creature you control enters"] <> [Text.pack "Survival \8212 " | opens == Text.pack "At the beginning of your second main phase"]
+openingWord opens = [Text.pack "Alliance \8212 " | opens == Text.pack "Whenever another creature you control enters"] <> [Text.pack "Constellation \8212 " | opens == Text.pack "Whenever an enchantment you control enters"] <> [Text.pack "Survival \8212 " | opens == Text.pack "At the beginning of your second main phase"]
 
 -- | The ability word (CR 207.2c) Oracle text may print before a spell's, a
 -- triggered or a static ability's effect that reads this. Free for fathomless
