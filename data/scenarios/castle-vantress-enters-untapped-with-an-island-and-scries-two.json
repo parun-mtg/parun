@@ -38,12 +38,10 @@
             "label": "second"
           },
           {
-            "card": "Forest",
-            "label": "third"
+            "card": "Forest"
           },
           {
-            "card": "Mountain",
-            "label": "fourth"
+            "card": "Mountain"
           }
         ]
       },
