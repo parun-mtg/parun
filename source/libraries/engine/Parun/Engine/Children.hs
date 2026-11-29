@@ -1690,13 +1690,13 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerTookInitiative -> pure condition
   TriggerCondition.SelfRevealedForMiracle -> pure condition
   TriggerCondition.RevealedThisWay (RevealedThisWay.MkRevealedThisWay card timing) -> fmap (\renamed -> TriggerCondition.RevealedThisWay (RevealedThisWay.MkRevealedThisWay renamed timing)) (triggerFilter c card)
-  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject way batching) ->
-    fmap
-      (\renamed -> TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger renamed way batching))
-      ( case subject of
-          DiscardSubject.Self -> pure subject
-          DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
-      )
+  TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject way batching frequency) ->
+    (\renamed frequency' -> TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger renamed way batching frequency'))
+      <$> ( case subject of
+              DiscardSubject.Self -> pure subject
+              DiscardSubject.Discarder acts -> fmap DiscardSubject.Discarder (playerActsOnChildren c acts)
+          )
+      <*> triggerFrequency c HistoryRead.Discards frequency
   TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth within) -> fmap (TriggerCondition.PlayerDrawsNthCard . PlayerDrawsNthCard.MkPlayerDrawsNthCard relation nth) (traverse (stepBeginsChildren c) within)
   TriggerCondition.Attacks trigger -> fmap TriggerCondition.Attacks (attackTriggerChildren c trigger)
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role creature count batching while_) ->
