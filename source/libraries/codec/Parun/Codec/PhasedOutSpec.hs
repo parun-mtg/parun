@@ -56,14 +56,14 @@ spec s = Spec.describe s "Parun.Codec.PhasedOut" $ do
     Common.assertCodec
       s
       PhasedOut.codec
-      (PhasedOut.Until (PlayerId.MkPlayerId 2) (Just (ReturnEnding.SourceLeaves (ObjectId.MkObjectId 6))) Nothing)
-      " {\"type\":\"Until\",\"value\":{\"ending\":{\"type\":\"SourceLeaves\",\"value\":6},\"under\":2}} "
+      (PhasedOut.Until (PlayerId.MkPlayerId 2) (Just (ReturnEnding.Leaves (ObjectId.MkObjectId 6))) Nothing)
+      " {\"type\":\"Until\",\"value\":{\"ending\":{\"type\":\"Leaves\",\"value\":6},\"under\":2}} "
   -- Oubliette: the permanent phases in tapped.
   Spec.it s "Until with a phase-in status" $
     Common.assertCodec
       s
       PhasedOut.codec
-      (PhasedOut.Until (PlayerId.MkPlayerId 5) (Just (ReturnEnding.SourceLeaves (ObjectId.MkObjectId 7))) (Just TapState.Tapped))
-      " {\"type\":\"Until\",\"value\":{\"ending\":{\"type\":\"SourceLeaves\",\"value\":7},\"phasesIn\":\"Tapped\",\"under\":5}} "
+      (PhasedOut.Until (PlayerId.MkPlayerId 5) (Just (ReturnEnding.Leaves (ObjectId.MkObjectId 7))) (Just TapState.Tapped))
+      " {\"type\":\"Until\",\"value\":{\"ending\":{\"type\":\"Leaves\",\"value\":7},\"phasesIn\":\"Tapped\",\"under\":5}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PhasedOut.codec

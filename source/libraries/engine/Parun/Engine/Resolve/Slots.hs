@@ -214,6 +214,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.MoveCounters as MoveCounters
+import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
@@ -1348,7 +1349,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- the word "target" exactly two recipients and resolution reads both.
   Effect.SwitchBlockers slot -> Map.singleton slot SlotArity.Many
   Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks firstSlot secondSlot) -> insertOne firstSlot (oneSlot secondSlot)
-  Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _) -> joinTwo (joinSlots (fmap quantitySlots (riderQuantities riders <> placementQuantities placement))) (riderSlots riders)
+  Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement duration) -> joinTwo (joinTwo (joinSlots (fmap quantitySlots (riderQuantities riders <> placementQuantities placement))) (riderSlots riders)) (foldMap moveDurationSlots duration)
   -- CR 121.1's bound slot is a DEFINITION, not a read: see boundSlots below.
   Effect.Draw (Draw.MkDraw _ quantity _ _) -> quantitySlots quantity
   -- The tally's slot and CR 701.17c's are DEFINITIONS, not reads: see boundSlots
@@ -1517,7 +1518,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The combined back face is literal card data and names no slot; the riders
   -- can (CR 508.4's specified attack), Create's arm's reading.
   Effect.Meld (Meld.MkMeld _ _ riders) -> riderSlots riders
-  Effect.PhaseOut _ -> Map.empty
+  Effect.PhaseOut (PhaseOut.MkPhaseOut _ duration _ _) -> foldMap moveDurationSlots duration
   Effect.AddPhases _ -> Map.empty
   Effect.AddStep _ -> Map.empty
   Effect.EndTurn -> Map.empty
@@ -1677,6 +1678,14 @@ durationPlayerRefs duration = case duration of
   Duration.UntilUsed _ -> []
   -- A criterion's seats are Filter atoms, reached through durationSlots.
   Duration.UntilEvent _ -> []
+
+-- CR 610.3: the one object whose leaving ends the move
+-- (Parun.Engine.MoveDuration.watchedObject).
+moveDurationSlots :: MoveDuration.MoveDuration -> Map.Map SlotName SlotArity
+moveDurationSlots duration = case duration of
+  MoveDuration.UntilLeavesTheBattlefield watched -> foldMap oneSlot watched
+  MoveDuration.UntilAnOpponentBecomesTheMonarch -> Map.empty
+  MoveDuration.UntilAPlayerPlaneswalks -> Map.empty
 
 -- CR 611.2b: only ForAsLongAs carries a Quantity, through its Condition.
 durationSlots :: Duration.Duration -> Map.Map SlotName SlotArity

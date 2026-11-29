@@ -39,8 +39,8 @@ import qualified Parun.Types.Zone as Zone
 -- whose sweep performs rule 610.3's second one-shot effect. Nothing on a card
 -- returns the object, and nothing may: writing the return as a second triggered
 -- ability puts it on the stack, where rule 610.3 gives nobody a window to
--- respond -- see #2626. UntilSourceLeavesTheBattlefield names the SOURCE leaving
--- the battlefield, so that arm belongs on a permanent's ability; a card stating
+-- respond -- see #2626. UntilLeavesTheBattlefield with no slot names the SOURCE
+-- leaving the battlefield, so it belongs on a permanent's ability; a card stating
 -- it on an instant's or sorcery's effect states an event that has already
 -- happened when the spell resolves (CR 608.1 puts the source on the stack), and
 -- every such move is declined. Nothing lints that, as nothing lints the

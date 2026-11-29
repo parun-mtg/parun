@@ -12,13 +12,13 @@ codec :: Codec.Codec ReturnEnding.ReturnEnding
 codec =
   Arm.tagged
     tagOf
-    [ Arm.payload "SourceLeaves" ObjectId.codec ReturnEnding.SourceLeaves (\x -> case x of ReturnEnding.SourceLeaves y -> Just y; _ -> Nothing),
+    [ Arm.payload "Leaves" ObjectId.codec ReturnEnding.Leaves (\x -> case x of ReturnEnding.Leaves y -> Just y; _ -> Nothing),
       Arm.payload "OpponentCrowned" MonarchWatch.codec ReturnEnding.OpponentCrowned (\x -> case x of ReturnEnding.OpponentCrowned y -> Just y; _ -> Nothing),
       Arm.payload "Planeswalked" (Common.maybe EventGroup.codec) ReturnEnding.Planeswalked (\x -> case x of ReturnEnding.Planeswalked y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: ReturnEnding.ReturnEnding -> String
 tagOf x = case x of
-  ReturnEnding.SourceLeaves {} -> "SourceLeaves"
+  ReturnEnding.Leaves {} -> "Leaves"
   ReturnEnding.OpponentCrowned {} -> "OpponentCrowned"
   ReturnEnding.Planeswalked {} -> "Planeswalked"

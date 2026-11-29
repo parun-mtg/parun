@@ -11,12 +11,12 @@ import qualified Parun.Types.ReturnEnding as ReturnEnding
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ReturnEnding" $ do
-  Spec.it s "SourceLeaves" $
+  Spec.it s "Leaves" $
     Common.assertCodec
       s
       ReturnEnding.codec
-      (ReturnEnding.SourceLeaves (ObjectId.MkObjectId 3))
-      " {\"type\":\"SourceLeaves\",\"value\":3} "
+      (ReturnEnding.Leaves (ObjectId.MkObjectId 3))
+      " {\"type\":\"Leaves\",\"value\":3} "
   Spec.it s "OpponentCrowned" $
     Common.assertCodec
       s

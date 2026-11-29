@@ -70,7 +70,9 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "duration": "UntilAnOpponentBecomesTheMonarch",
+                          "duration": {
+                            "type": "UntilAnOpponentBecomesTheMonarch"
+                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "target"

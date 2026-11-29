@@ -53,7 +53,9 @@
                       {
                         "type": "PhaseOut",
                         "value": {
-                          "duration": "UntilSourceLeavesTheBattlefield",
+                          "duration": {
+                            "type": "UntilLeavesTheBattlefield"
+                          },
                           "ref": {
                             "type": "EachMatching",
                             "value": {

@@ -1507,7 +1507,7 @@ direFleetDaredevilSpec s registry = Spec.describe s "DireFleetDaredevil" $ do
 -- Parun.Engine.Expiry.arm bakes only the SEATS a duration names and an
 -- Filter.IsBound left standing there would answer Nothing. The two are
 -- coextensive on this card: the exile's own duration is
--- MoveDuration.UntilSourceLeavesTheBattlefield, so the card stops being exiled
+-- MoveDuration.UntilLeavesTheBattlefield, so the card stops being exiled
 -- exactly when the source stops being on the battlefield, and the other way out
 -- of exile is the cast the permission is granting.
 hostageTakerName, goblinPikerName :: CardName.CardName

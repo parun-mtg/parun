@@ -269,10 +269,11 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- permanent leaves as two cards and both come back.
           let watched = do
                 lasting <- duration
+                ending <- MoveDuration.endingOf lasting source legal controller
                 from <- fmap Object.zone (Game.lookupObject target before)
                 pure
                   ReturnWatch.MkReturnWatch
-                    { ReturnWatch.ending = MoveDuration.endingOf lasting source controller,
+                    { ReturnWatch.ending = ending,
                       ReturnWatch.zone = from,
                       ReturnWatch.link = EntryLink.MkEntryLink source (Game.readingAcquisition resolving source before source) resolving
                     }
@@ -372,12 +373,16 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         -- makes the source one incarnation, so "has it left" is the same
         -- question whichever rule asks it. Glorious Protector's ruling is the
         -- printed statement of it: if it leaves the battlefield before its
-        -- triggered ability resolves, no creatures are exiled.
+        -- triggered ability resolves, no creatures are exiled. A watched
+        -- target is the same question of the slot's object, and Calix,
+        -- Destiny's Hand's ruling the statement: its target enchantment gone
+        -- or otherwise illegal (CR 608.2b), nothing is exiled
+        -- (Parun.Engine.MoveDuration.watchedObject).
         --
         -- Ahead of the GATHER, so the CR 608.2d choice is not put to anybody
         -- either: with nothing able to move, that question has no board behind
         -- it.
-        declined <- State.gets (\gs -> any (\lasting -> MoveDuration.hasHappened lasting resolving source controller gs) duration)
+        declined <- State.gets (\gs -> any (\lasting -> MoveDuration.hasHappened lasting resolving source legal controller gs) duration)
         Monad.unless declined $ do
           -- WHICH objects move, gathered first and moved second, so the CR 608.2d
           -- and CR 401.4 questions between the two steps are asked of the whole

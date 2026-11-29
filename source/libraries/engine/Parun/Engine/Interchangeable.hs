@@ -761,12 +761,12 @@ returnWatchNames :: ReturnWatch.ReturnWatch -> Set.Set ObjectId
 returnWatchNames watch = case watch of
   ReturnWatch.MkReturnWatch ending _zone link -> Set.insert (EntryLink.source link) (endingNames ending)
 
--- The objects an "until" ending names: CR 610.3's and CR 610.4's source, and
+-- The objects an "until" ending names: CR 610.3's and CR 610.4's watched object, and
 -- nothing for a crowning or a planeswalk, whose values are a player and an
 -- event group. Positional for phasedOutNames' reason.
 endingNames :: ReturnEnding.ReturnEnding -> Set.Set ObjectId
 endingNames ending = case ending of
-  ReturnEnding.SourceLeaves source -> Set.singleton source
+  ReturnEnding.Leaves watched -> Set.singleton watched
   ReturnEnding.OpponentCrowned (MonarchWatch.MkMonarchWatch _controller _due) -> Set.empty
   ReturnEnding.Planeswalked _due -> Set.empty
 

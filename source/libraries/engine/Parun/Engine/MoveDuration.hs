@@ -20,6 +20,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.LinkReaders as LinkReaders
@@ -41,11 +42,14 @@ import qualified Parun.Types.Object as Object
 import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.PhasedOut as PhasedOut
 import Parun.Types.PlayerId (PlayerId)
+import Parun.Types.Recipient (Recipient)
+import qualified Parun.Types.Recipient as Recipient
 import Parun.Types.ReturnEnding (ReturnEnding)
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
+import Parun.Types.SlotName (SlotName)
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.Zone as Zone
@@ -68,10 +72,22 @@ hasLeftTheBattlefield oid gs = case Game.lookupObject oid gs of
   Nothing -> True
   Just obj -> Object.zone obj /= Zone.Battlefield
 
+-- | The object whose leaving the battlefield ends a CR 610.3 move: the
+-- source, or the one recipient a slot holds after CR 608.2b's re-validation.
+-- Nothing for a slot holding no object, which Calix, Destiny's Hand's ruling
+-- reads as the event having happened: a target enchantment gone or otherwise
+-- illegal exiles nothing.
+watchedObject :: Maybe SlotName -> ObjectId -> Map.Map SlotName (Set.Set Recipient) -> Maybe ObjectId
+watchedObject watched source legal = case watched of
+  Nothing -> Just source
+  Just slot -> case Map.lookup slot (Binding.oneBySlot legal) of
+    Just (Recipient.ToObject oid) -> Just oid
+    _ -> Nothing
+
 -- | CR 610.3a / 610.3b: has this duration's specified event already happened,
 -- so the move it would make is declined? Asked by the resolver, of the
--- resolving object `resolving` and its `source` and `controller`, before it
--- gathers anything to move.
+-- resolving object `resolving` and its `source`, `legal` slots and
+-- `controller`, before it gathers anything to move.
 --
 -- A crowning is an EVENT, so it is looked for in the log: a GameEvent.BecameMonarch
 -- of an opponent of the controller, logged in or after the event group
@@ -86,9 +102,9 @@ hasLeftTheBattlefield oid gs = case Game.lookupObject oid gs of
 -- cr-610-3b-a-crowning-while-palace-jailers-exile-waits-for-the-stack-keeps-the-creature.json
 -- proves a crowning among the state-based actions before the exile reaches
 -- the stack.
-hasHappened :: MoveDuration -> ObjectId -> ObjectId -> PlayerId -> GameState -> Bool
-hasHappened duration resolving source controller gs = case duration of
-  MoveDuration.Type.UntilSourceLeavesTheBattlefield -> hasLeftTheBattlefield source gs
+hasHappened :: MoveDuration -> ObjectId -> ObjectId -> Map.Map SlotName (Set.Set Recipient) -> PlayerId -> GameState -> Bool
+hasHappened duration resolving source legal controller gs = case duration of
+  MoveDuration.Type.UntilLeavesTheBattlefield watched -> maybe True (`hasLeftTheBattlefield` gs) (watchedObject watched source legal)
   MoveDuration.Type.UntilAnOpponentBecomesTheMonarch -> case Map.lookup resolving (TurnRegisters.stackedIn (GameState.turn gs)) of
     Nothing -> False
     Just since ->
@@ -107,16 +123,17 @@ hasHappened duration resolving source controller gs = case duration of
         (\logged -> LoggedEvent.group logged >= since && isPlaneswalk (LoggedEvent.event logged))
         (Turn.eventsThisTurn gs)
 
--- | The watch a move with this duration arms, for the move's source and the
--- effect's controller. CR 726's watch is armed undischarged whoever holds the
--- crown now, so an opponent who already holds it does not free the object:
--- Palace Jailer's ruling makes the ending a crowning, not a state.
-endingOf :: MoveDuration -> ObjectId -> PlayerId -> ReturnEnding
-endingOf duration source controller = case duration of
-  MoveDuration.Type.UntilSourceLeavesTheBattlefield -> ReturnEnding.SourceLeaves source
+-- | The watch a move with this duration arms, for the move's source, `legal`
+-- slots and the effect's controller; Nothing only where hasHappened declines
+-- the move. CR 726's watch is armed undischarged whoever holds the crown now,
+-- so an opponent who already holds it does not free the object: Palace
+-- Jailer's ruling makes the ending a crowning, not a state.
+endingOf :: MoveDuration -> ObjectId -> Map.Map SlotName (Set.Set Recipient) -> PlayerId -> Maybe ReturnEnding
+endingOf duration source legal controller = case duration of
+  MoveDuration.Type.UntilLeavesTheBattlefield watched -> fmap ReturnEnding.Leaves (watchedObject watched source legal)
   MoveDuration.Type.UntilAnOpponentBecomesTheMonarch ->
-    ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = controller, MonarchWatch.due = Nothing}
-  MoveDuration.Type.UntilAPlayerPlaneswalks -> ReturnEnding.Planeswalked Nothing
+    Just (ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = controller, MonarchWatch.due = Nothing})
+  MoveDuration.Type.UntilAPlayerPlaneswalks -> Just (ReturnEnding.Planeswalked Nothing)
 
 -- | CR 901.11: a planeswalk is a card moved off a planar deck and turned face up.
 isPlaneswalk :: GameEvent.GameEvent -> Bool
@@ -144,19 +161,19 @@ markPlaneswalked gs =
         }
 
 -- | Nothing while this ending's event has not happened; Just the group it
--- happened in otherwise, which is Nothing for a source with no logged
+-- happened in otherwise, which is Nothing for a watched object with no logged
 -- departure. CR 610.3's returns and CR 610.4's phase-ins both read it.
 dueIn :: ReturnEnding -> GameState -> Maybe (Maybe EventGroup)
 dueIn ending gs = case ending of
-  ReturnEnding.SourceLeaves source
-    | hasLeftTheBattlefield source gs -> Just (departedIn source gs)
+  ReturnEnding.Leaves watched
+    | hasLeftTheBattlefield watched gs -> Just (departedIn watched gs)
     | otherwise -> Nothing
   ReturnEnding.OpponentCrowned crowned -> fmap Just (MonarchWatch.due crowned)
   ReturnEnding.Planeswalked due -> fmap Just due
 
 -- | CR 610.3: perform the second one-shot effect for every "until" whose
 -- specified event has happened, returning each object to the zone it came from.
--- A source-leaves watch is read off the board; a crowning watch is marked by
+-- A leaves watch is read off the board; a crowning watch is marked by
 -- Parun.Engine.Monarch.crown with the crowning's event group.
 --
 -- Runs in the settle loop: CR 704.3 makes "whenever a player would get
@@ -168,11 +185,11 @@ dueIn ending gs = case ending of
 --
 -- CR 610.3d: the returns created after one event are one event too, whichever
 -- ending they watched, so every due return is keyed by the event group of
--- its specified event -- the crowning's, or the logged departure of a moved
--- object's source (a GameEvent.Moved, or the GameEvent.LeftTheGame of CR
+-- its specified event -- the crowning's, or the logged departure of the
+-- object a move watches (a GameEvent.Moved, or the GameEvent.LeftTheGame of CR
 -- 800.4a) -- and each group moves as one (Event.changeZonesTogether), earlier
--- events first. Sources with no logged departure return theirs together, after
--- the rest. data/scenarios/simultaneous-moves' Banisher Priest and Palace
+-- events first. Watched objects with no logged departure return theirs
+-- together, after the rest. data/scenarios/simultaneous-moves' Banisher Priest and Palace
 -- Jailer boards prove one register's group, and its concession board a
 -- Jailer's and a Priest's prisoner returning as one, and its Heart-Shaped Herb
 -- board the order across groups: a Priest leaving, then a crowning, with no
@@ -229,7 +246,7 @@ linkArrival gs (link, arrivals) =
     gs
     arrivals
 
--- The event group a source left the battlefield in: the first logged
+-- The event group an object left the battlefield in: the first logged
 -- GameEvent.Moved that took it away, or CR 800.4a's GameEvent.LeftTheGame.
 departedIn :: ObjectId -> GameState -> Maybe EventGroup
 departedIn src gs =

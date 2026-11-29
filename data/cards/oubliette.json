@@ -38,7 +38,9 @@
                       {
                         "type": "PhaseOut",
                         "value": {
-                          "duration": "UntilSourceLeavesTheBattlefield",
+                          "duration": {
+                            "type": "UntilLeavesTheBattlefield"
+                          },
                           "phasesIn": "Tapped",
                           "ref": {
                             "type": "InSlot",

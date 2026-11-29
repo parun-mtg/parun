@@ -970,7 +970,7 @@ modificationNames asking onAbility =
 
 moveDurationNames :: (Monoid r) => Asking r -> MoveDuration.MoveDuration -> r
 moveDurationNames asking x = case x of
-  MoveDuration.UntilSourceLeavesTheBattlefield -> mempty
+  MoveDuration.UntilLeavesTheBattlefield watched -> foldMap (slotNames asking) watched
   MoveDuration.UntilAnOpponentBecomesTheMonarch -> history asking HistoryRead.MonarchChanges
   MoveDuration.UntilAPlayerPlaneswalks -> history asking HistoryRead.Planeswalks
 
