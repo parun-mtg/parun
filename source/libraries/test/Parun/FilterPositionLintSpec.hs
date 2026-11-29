@@ -2747,6 +2747,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("March of Burgeoning Life", 1),
         ("Ensnaring Bridge", 1),
         ("Omnipresence", 1),
+        ("Fires of Invention", 1),
         ("Maralen, Fae Ascendant", 1),
         ("Mockingbird", 1),
         ("Isareth the Awakener", 1),
