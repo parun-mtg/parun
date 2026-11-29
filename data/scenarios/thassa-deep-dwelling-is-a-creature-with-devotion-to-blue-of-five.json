@@ -1,0 +1,59 @@
+{
+ "description": "CR 700.5 / 613.1d: at devotion to blue five Thassa is a creature again",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "battlefield": [
+     {
+      "card": "Thassa, Deep-Dwelling",
+      "label": "thassa"
+     },
+     {
+      "card": "Air Elemental"
+     },
+     {
+      "card": "Air Elemental"
+     }
+    ],
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Types": {
+     "object": "$thassa",
+     "types": [
+      "Creature",
+      "Enchantment"
+     ]
+    }
+   }
+  }
+ ]
+}
