@@ -128,12 +128,16 @@ import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
+import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealDamage as DealDamage
+import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.DiscardTally as DiscardTally
+import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
@@ -298,6 +302,7 @@ import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
+import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.Supertype as Supertype
@@ -4511,20 +4516,31 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
             }
     Spec.assertBool s (not (damageRecipientOffends (planted DamageDirection.DealtBy))) "recipient players beside DealtBy are accepted"
     Spec.assertBool s (damageRecipientOffends (planted DamageDirection.DealtTo)) "recipient players beside DealtTo are rejected"
-  -- CR 608.2i, swept over the pool. See sinceOwnLastTurnTallyOffends.
-  Spec.it s "CR 608.2i no card writes a draw or life tally since your last turn" $ do
+  -- CR 608.2i, swept over the pool. See tallyWindowOffends.
+  Spec.it s "CR 608.2i no card writes a tally window nothing prints" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace sinceOwnLastTurnTallyOffends . Printing.card) ps
-    Spec.assertEqWith s "no draw or life tally reads SinceOwnLastTurn" (fmap (S.nameOf . Printing.card) offenders) []
+    let offenders = filter (anyFace tallyWindowOffends . Printing.card) ps
+    Spec.assertBool s (any (anyFace writesGameDiscardTally . Printing.card) ps) "the pool has a card writing a discard tally this game"
+    Spec.assertEqWith s "every tally reads a window a printing words" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: each tally over each turn.
-  Spec.it s "the lint itself catches a draw or life tally since your last turn" $ do
+  Spec.it s "the lint itself catches a tally window nothing prints" $ do
     let you = PlayerRef.Relative PlayerRelation.You
         planted quantity = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you quantity Nothing Nothing)))}
         drawn which = planted (Quantity.Type.Tallied (TurnTally.CardsDrawn which) you)
         lost which = planted (Quantity.Type.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Lost which))
-    Spec.assertEqWith s "this turn's and last turn's tallies are accepted" (fmap sinceOwnLastTurnTallyOffends [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn]) [False, False, False, False]
-    Spec.assertBool s (sinceOwnLastTurnTallyOffends (drawn WhichTurn.SinceOwnLastTurn)) "a draw tally since your last turn is rejected"
-    Spec.assertBool s (sinceOwnLastTurnTallyOffends (lost WhichTurn.SinceOwnLastTurn)) "a life tally since your last turn is rejected"
+        cast which = planted (Quantity.Type.SpellsCast (SpellTally.MkSpellTally you which))
+        dealt which = planted (Quantity.Type.PlayersDealtDamage (DamageTally.MkDamageTally (DealtDamage.MkDealtDamage you Nothing Nothing) which))
+        discarded way which = planted (Quantity.Type.Tallied (TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way (Filter.Type.And []) which)) you)
+    Spec.assertEqWith
+      s
+      "the printed windows are accepted"
+      (fmap tallyWindowOffends [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame])
+      [False, False, False, False, False, False, False, False]
+    Spec.assertEqWith
+      s
+      "the unprinted windows are rejected"
+      (fmap tallyWindowOffends [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn])
+      [True, True, True, True, True, True, True, True, True]
   -- CR 611.2a, swept over the pool. See oncePerEffectOffends.
   Spec.it s "CR 611.2a no card writes OncePerEffect where no stored row carries it" $ do
     ps <- S.allPrintings s corpus
@@ -4656,13 +4672,24 @@ damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> c
   Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _)) -> True
   _ -> False
 
--- Unprinted: a draw or life tally reading WhichTurn.SinceOwnLastTurn, which
--- Game.drawsDuring and Game.turnLog answer but no printing words (Scryfall,
--- 2026-11-27).
-sinceOwnLastTurnTallyOffends :: Face.Face Card.Type.Card -> Bool
-sinceOwnLastTurnTallyOffends = writesQuantity ["CardsDrawn", "LifeChanged"] $ \quantity -> case quantity of
-  Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> which == WhichTurn.SinceOwnLastTurn
-  Quantity.Type.LifeChanged tally -> LifeTally.turn tally == WhichTurn.SinceOwnLastTurn
+-- Unprinted: a tally window Game.drawsDuring and Game.turnLog answer but no
+-- printing words (Scryfall, 2026-11-29): a draw or life tally since your last
+-- turn; any tally but a discard tally this game; a discard tally last turn or
+-- since your last turn, or counting madness's exiles.
+tallyWindowOffends :: Face.Face Card.Type.Card -> Bool
+tallyWindowOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded"] $ \quantity -> case quantity of
+  Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> which == WhichTurn.SinceOwnLastTurn || which == WhichTurn.ThisGame
+  Quantity.Type.LifeChanged tally -> LifeTally.turn tally == WhichTurn.SinceOwnLastTurn || LifeTally.turn tally == WhichTurn.ThisGame
+  Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
+  Quantity.Type.PlayersDealtDamage tally -> DamageTally.turn tally == WhichTurn.ThisGame
+  Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> DiscardTally.turn tally == WhichTurn.LastTurn || DiscardTally.turn tally == WhichTurn.SinceOwnLastTurn || DiscardTally.way tally == DiscardWay.ExiledForMadness
+  _ -> False
+
+-- Does the face write a discard tally this game? The accepting direction's
+-- witness.
+writesGameDiscardTally :: Face.Face Card.Type.Card -> Bool
+writesGameDiscardTally = writesQuantity ["CardsDiscarded"] $ \quantity -> case quantity of
+  Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> DiscardTally.turn tally == WhichTurn.ThisGame
   _ -> False
 
 -- Does the face write a quantity, encoded under one of these tags, that

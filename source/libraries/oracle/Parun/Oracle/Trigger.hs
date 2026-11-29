@@ -566,6 +566,7 @@ lifeChanged tally =
       WhichTurn.ThisTurn -> "this turn"
       WhichTurn.LastTurn -> "last turn"
       WhichTurn.SinceOwnLastTurn -> "since your last turn"
+      WhichTurn.ThisGame -> "this game"
 
 -- | The ability word (CR 207.2c) Oracle text may print before an ability
 -- whose condition this is. Free for hellbent: printed (Slaughterhouse

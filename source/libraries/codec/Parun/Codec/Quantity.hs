@@ -18,6 +18,7 @@ import qualified Parun.Codec.Daytime as Daytime
 import qualified Parun.Codec.DealtDamage as DealtDamage
 import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.Devotion as Devotion
+import qualified Parun.Codec.DiscardWay as DiscardWay
 import qualified Parun.Codec.DraftNoteTally as DraftNoteTally
 import qualified Parun.Codec.EventTeamTally as EventTeamTally
 import qualified Parun.Codec.Exponentiation as Exponentiation
@@ -55,6 +56,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.ControlWindow as ControlWindow
+import qualified Parun.Types.DiscardTally as DiscardTally
+import qualified Parun.Types.DiscardWay as DiscardWayType
+import qualified Parun.Types.Filter as FilterType
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.PlayerAction as PlayerActionType
 import qualified Parun.Types.PlayerRef as PlayerRefType
@@ -211,14 +215,15 @@ codec =
       Arm.nullary "AttackersDeclaredThisCombat" Quantity.AttackersDeclaredThisCombat,
       Arm.payload "AttackedInLastTurnOf" PlayerRef.codec Quantity.AttackedInLastTurnOf (\x -> case x of Quantity.AttackedInLastTurnOf y -> Just y; _ -> Nothing),
       Arm.payload "AttackersInTheirLastTurn" PlayerRef.codec Quantity.AttackersInTheirLastTurn (\x -> case x of Quantity.AttackersInTheirLastTurn y -> Just y; _ -> Nothing),
-      -- The tally is the tag, as ControlGained's window is: CR 701.9a's discards,
-      -- CR 603.1b's bending verbs, CR 700.17's dilemmas, CR 700.13's crimes and
+      -- The tally is the tag, as ControlGained's window is: CR 603.1b's bending
+      -- verbs, CR 700.17's dilemmas, CR 700.13's crimes and
       -- CR 305.2a's land plays, with only a PlayerRef on the wire
       -- (beside the acts done and the origins a land play is not counted from) for
       -- OpponentsAttackedThisTurn's reason: what is counted comes from the turn's record
       -- rather than from anything the card names, and the turn is the record's
       -- extent rather than a window a card could state.
-      Arm.payload "CardsDiscardedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CardsDiscarded) (\x -> case x of Quantity.Tallied TurnTally.CardsDiscarded y -> Just y; _ -> Nothing),
+      -- CR 701.9a's discards name the way, the card and the turns as well.
+      Arm.payload "CardsDiscarded" cardsDiscardedCodec (uncurry (Quantity.Tallied . TurnTally.CardsDiscarded)) (\x -> case x of Quantity.Tallied (TurnTally.CardsDiscarded tally) ref -> Just (tally, ref); _ -> Nothing),
       -- CR 121.1's draws name the turn as well, SpellsCast's way.
       Arm.payload "CardsDrawn" cardsDrawnCodec (\(which, ref) -> Quantity.Tallied (TurnTally.CardsDrawn which) ref) (\x -> case x of Quantity.Tallied (TurnTally.CardsDrawn which) ref -> Just (which, ref); _ -> Nothing),
       Arm.payload "ActionsDoneThisTurn" actionsDoneCodec (\(acts, ref) -> Quantity.Tallied (TurnTally.ActionsDone acts) ref) (\x -> case x of Quantity.Tallied (TurnTally.ActionsDone acts) ref -> Just (acts, ref); _ -> Nothing),
@@ -226,7 +231,7 @@ codec =
       Arm.payload "CrimesCommittedThisTurn" PlayerRef.codec (Quantity.Tallied TurnTally.CrimesCommitted) (\x -> case x of Quantity.Tallied TurnTally.CrimesCommitted y -> Just y; _ -> Nothing),
       Arm.payload "LandsPlayedThisTurn" landsPlayedCodec (\(excluding, ref) -> Quantity.Tallied (TurnTally.LandsPlayed excluding) ref) (\x -> case x of Quantity.Tallied (TurnTally.LandsPlayed excluding) ref -> Just (excluding, ref); _ -> Nothing),
       -- CR 119.3's life gained, with only a PlayerRef on the wire for
-      -- CardsDiscardedThisTurn's reason above. What is SUMMED is the amounts and
+      -- DilemmasFacedThisTurn's reason above. What is SUMMED is the amounts and
       -- not the events, which is the arm's own reading rather than anything on
       -- the wire.
       Arm.payload "LifeChanged" LifeTally.codec Quantity.LifeChanged (\x -> case x of Quantity.LifeChanged y -> Just y; _ -> Nothing),
@@ -242,7 +247,7 @@ codec =
       -- the quantity is evaluated against, and the turn is the log's extent.
       Arm.payload "DamageDealtThisTurn" ObjectDamage.codec Quantity.DamageDealtThisTurn (\x -> case x of Quantity.DamageDealtThisTurn y -> Just y; _ -> Nothing),
       -- CR 601.2i's tally, with only a PlayerRef on the wire for
-      -- CardsDiscardedThisTurn's reason above -- but read off the handoff snapshot
+      -- DilemmasFacedThisTurn's reason above -- but read off the handoff snapshot
       -- rather than the log, since "last turn" outlives the log it was folded
       -- from. The thresholds that turn the count into "no spells were cast" and
       -- "a player cast two or more" are the Comparison's, not this arm's.
@@ -261,7 +266,7 @@ codec =
       Arm.payload "PhasesBegunThisTurn" PhaseSelector.codec Quantity.PhasesBegunThisTurn (\x -> case x of Quantity.PhasesBegunThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "SubgamesThisMatch" Quantity.SubgamesThisMatch,
       -- CR 309.7's tally, with only a PlayerRef on the wire for
-      -- CardsDiscardedThisTurn's reason above -- read off the player rather than
+      -- DilemmasFacedThisTurn's reason above -- read off the player rather than
       -- the log, since a completion outlives the turn it happened in. The
       -- threshold that turns the count into "you've completed a dungeon" is the
       -- Comparison's, not this arm's.
@@ -275,7 +280,7 @@ codec =
       Arm.payload "DraftNotes" DraftNoteTally.codec Quantity.DraftNotes (\x -> case x of Quantity.DraftNotes y -> Just y; _ -> Nothing),
       -- CR 400.7's entry read against the object the quantity is aimed at, so
       -- there is nothing on the wire: the turn is the log's extent rather than a
-      -- window a card could state, as for CardsDiscardedThisTurn above.
+      -- window a card could state, as for DilemmasFacedThisTurn above.
       Arm.nullary "EnteredThisTurn" Quantity.EnteredThisTurn,
       Arm.payload "PlaneswalkedTo" PlayerRef.codec Quantity.PlaneswalkedTo (\x -> case x of Quantity.PlaneswalkedTo y -> Just y; _ -> Nothing),
       -- CR 400.7's origin zone with the InZone a Count's scope carries -- so
@@ -312,6 +317,17 @@ landsPlayedCodec =
     (,)
       <$> Fields.defaulted "excluding" Set.empty (Common.set Zone.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
+
+-- TurnTally.CardsDiscarded's payload: any discard of any card this turn
+-- unless the card names more, and whose discards.
+cardsDiscardedCodec :: Codec.Codec (DiscardTally.DiscardTally, PlayerRefType.PlayerRef)
+cardsDiscardedCodec =
+  Fields.object $
+    (\ref way f which -> (DiscardTally.MkDiscardTally way f which, ref))
+      <$> Fields.required "player" PlayerRef.codec snd
+      <*> Fields.defaulted "way" DiscardWayType.AnyDiscard DiscardWay.codec (DiscardTally.way . fst)
+      <*> Fields.defaulted "filter" (FilterType.And []) (Filter.codec Keyword.codec) (DiscardTally.filter . fst)
+      <*> Fields.defaulted "turn" WhichTurnType.ThisTurn WhichTurn.codec (DiscardTally.turn . fst)
 
 -- TurnTally.CardsDrawn's payload: which turn, this one unless the card names
 -- another, and whose draws.
@@ -409,7 +425,7 @@ tagOf x = case x of
   Quantity.AttackersDeclaredThisCombat {} -> "AttackersDeclaredThisCombat"
   Quantity.AttackedInLastTurnOf {} -> "AttackedInLastTurnOf"
   Quantity.AttackersInTheirLastTurn {} -> "AttackersInTheirLastTurn"
-  Quantity.Tallied TurnTally.CardsDiscarded _ -> "CardsDiscardedThisTurn"
+  Quantity.Tallied TurnTally.CardsDiscarded {} _ -> "CardsDiscarded"
   Quantity.Tallied TurnTally.CardsDrawn {} _ -> "CardsDrawn"
   Quantity.Tallied TurnTally.ActionsDone {} _ -> "ActionsDoneThisTurn"
   Quantity.Tallied TurnTally.DilemmasFaced _ -> "DilemmasFacedThisTurn"

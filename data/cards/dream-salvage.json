@@ -32,10 +32,12 @@
                         "value": "You"
                       },
                       "quantity": {
-                        "type": "CardsDiscardedThisTurn",
+                        "type": "CardsDiscarded",
                         "value": {
-                          "type": "InSlot",
-                          "value": "target"
+                          "player": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
                         }
                       }
                     }

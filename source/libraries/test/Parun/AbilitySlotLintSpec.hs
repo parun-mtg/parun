@@ -107,6 +107,8 @@ import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.DiscardTally as DiscardTally
+import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
@@ -1649,7 +1651,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a slot read only from inside a number" $ do
     let drawsTally ref =
           Mode.MkMode
-            (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Tallied TurnTally.CardsDiscarded ref) Nothing Nothing)))))
+            (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Tallied (TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally DiscardWay.AnyDiscard (Filter.Type.And []) WhichTurn.ThisTurn)) ref) Nothing Nothing)))))
             Map.empty
     Spec.assertBool
       s

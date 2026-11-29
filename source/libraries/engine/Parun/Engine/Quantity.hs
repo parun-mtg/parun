@@ -58,8 +58,11 @@ import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DevotionColors as DevotionColors
+import qualified Parun.Types.DiscardTally as DiscardTally
+import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.DraftNoteTally as DraftNoteTally
+import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.EventTeamTally as EventTeamTally
 import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -990,7 +993,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- An EMPTY record answers 0 rather than Nothing: nobody having discarded is
         -- an answered question. What is unanswered is only the reference.
         Quantity.Tallied tally ref ->
-          fmap (sum . fmap (\pid -> tallied tally (Filter.perspective context) pid gs)) (historyPlayersOf ref)
+          fmap (sum . fmap (\pid -> tallied viewOf context tally pid gs)) (historyPlayersOf ref)
         -- CR 119.3 / 608.2i: how much life the players the tally names gained or lost
         -- during the turn it names, SUMMED -- a live fold over that turn's log
         -- (Game.turnLog). Summed rather than asked of one player, so "an opponent
@@ -2105,11 +2108,13 @@ controlGainedThisTurn gs pid oid current =
   any ((== pid) . ControlChanged.after) (Game.controlChangesThisTurn oid gs) || Game.enteredUnderThisTurn oid current gs == Just pid
 
 -- | CR 608.2i: how many times this player did what the tally names this turn,
--- or during the turn a draw tally names (Game.drawsDuring, read from the
--- perspective's seat for "since your last turn"). Discards fold TurnRegisters.events, which the turn handoff clears
--- (Engine.beginTurnOf), so the log's extent IS "this turn"; Game.discardOf
--- rather than the Moved event the same discard files, and a cycled card counts
--- (CR 702.29a). Draws read the turn-scoped tally Event keeps per draw; acts
+-- or during the turns a discard or draw tally names (Game.turnLog and
+-- Game.drawsDuring, read from the perspective's seat for "since your last
+-- turn"). Discards fold Game.discardOf rather than the Moved event the same
+-- discard files, a cycled card counting (CR 702.29a) where the way admits it
+-- (Game.discardAdmits); the filter reads the card as that Moved event saw it
+-- leave the hand (CR 608.2i), since Discarded.card is the incarnation that
+-- arrived. Draws read the turn-scoped tally Event keeps per draw; acts
 -- Game.actionsDoneThisTurn's fold, dilemmas and crimes Game.doneThisTurn's.
 --
 -- Land plays read CR 305.2a's own tally, GameState.landsPlayed, which only an
@@ -2119,9 +2124,16 @@ controlGainedThisTurn gs pid oid current =
 -- controller's, on their turn), so dropping the gate leaves the suite green.
 -- Excluding an origin, they fold the log's GameEvent.LandPlayed instead, which
 -- names the zone (CR 305.1).
-tallied :: TurnTally.TurnTally -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState -> Integer
-tallied tally perspective pid gs = case tally of
-  TurnTally.CardsDiscarded -> toInteger (length (filter ((== Just pid) . Game.discardOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
+tallied :: Count.ViewOf -> Filter.Context -> TurnTally.TurnTally -> PlayerId.PlayerId -> GameState -> Integer
+tallied viewOf context tally pid gs = case tally of
+  TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) ->
+    let events = fmap LoggedEvent.event (Foldable.toList (Game.turnLog which perspective gs))
+        leftHand = Map.fromList [(ZoneChange.object (Moved.change moved), event) | event@(GameEvent.Moved moved) <- events]
+        admits discarded =
+          Discarded.player discarded == pid
+            && Game.discardAdmits way discarded
+            && maybe False (\view -> Filter.matches context view f) (Map.lookup (Discarded.card discarded) leftHand >>= Count.snapshotView viewOf context gs (EventShape.MovedFrom Zone.Hand))
+     in toInteger (length (filter admits (Maybe.mapMaybe Game.discardOf events)))
   TurnTally.CardsDrawn which -> toInteger (Game.drawsDuring which perspective pid gs)
   TurnTally.ActionsDone acts -> toInteger (Game.actionsDoneThisTurn acts gs pid)
   TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
@@ -2130,6 +2142,8 @@ tallied tally perspective pid gs = case tally of
     | not (Turn.hasTurnRunning gs pid) -> 0
     | Set.null excluding -> toInteger (Map.findWithDefault 0 pid (GameState.landsPlayed gs))
     | otherwise -> toInteger (length (filter (playedNotFrom excluding pid gs) (Maybe.mapMaybe (landPlayedOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
+  where
+    perspective = Filter.perspective context
 
 -- CR 305.1 / 400.3: was this play `pid`'s, from none of `excluding` as `pid`'s
 -- own zone? A per-player zone is its card's owner's, so a land played from

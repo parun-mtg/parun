@@ -110,6 +110,7 @@ import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
+import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
@@ -297,6 +298,7 @@ turnHistory asking which reading = case which of
   WhichTurn.ThisTurn -> history asking reading
   WhichTurn.LastTurn -> mempty
   WhichTurn.SinceOwnLastTurn -> history asking reading
+  WhichTurn.ThisGame -> history asking reading
 
 -- Whether an atom reading the resolution context -- an enclosing target slot's
 -- amount, an attach's subject, a baked crew or attachment set -- might name the
@@ -1118,7 +1120,9 @@ quantityNames asking x =
         -- GameState.landsPlayed), so no
         -- history; land plays excluding an origin read the log's.
         Quantity.Tallied tally _ -> case tally of
-          TurnTally.CardsDiscarded -> history asking HistoryRead.Discards
+          -- CR 608.2i: a discard tally reads the card off the Moved event
+          -- the discard filed.
+          TurnTally.CardsDiscarded discards -> turnHistory asking (DiscardTally.turn discards) HistoryRead.Discards <> turnHistory asking (DiscardTally.turn discards) HistoryRead.Moves
           TurnTally.CardsDrawn _ -> mempty
           TurnTally.ActionsDone acts -> history asking (HistoryRead.Acts acts)
           TurnTally.DilemmasFaced -> history asking HistoryRead.Dilemmas
