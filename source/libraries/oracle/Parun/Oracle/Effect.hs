@@ -808,6 +808,15 @@ joined context predicates = case predicates of
           -- Free: two imperatives joined by "and" (Make It So's "create a 1/1
           -- red Officer creature token and draw two cards").
           <> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Predicate.implied p, Predicate.implied q]
+          -- Free: a verb both imperatives share, said once (Forbidden
+          -- Friendship's "Create a 1/1 ... token with haste and a 1/1 ...
+          -- token").
+          <> [ (Prose.sentence (Predicate.verb p <> Text.pack " and " <> Text.drop (Text.length word) (Predicate.verb q)) <> trailing q, allMentions p <> Predicate.mentions q)
+             | Predicate.implied p,
+               Predicate.implied q,
+               let word = fst (Text.breakOn (Text.pack " ") (Predicate.verb p)) <> Text.pack " ",
+               Text.isPrefixOf word (Predicate.verb q)
+             ]
           -- Free: ", then you" (Wall Crawl).
           <> [(Prose.sentence ((if Predicate.implied p then Predicate.verb p else clauseText p) <> Text.pack ", then " <> clauseText q) <> trailing q, allMentions p <> allMentions q) | fmap Target.wording (Predicate.subject q) == Just (Text.pack "you")]
           -- Free for one count read twice: "equal to" each time, above, or one
