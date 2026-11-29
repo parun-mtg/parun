@@ -1,0 +1,233 @@
+{
+ "description": "CR 603.3d: Scavenging Harpy's entering trigger targets only a card in an opponent's graveyard",
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Scavenging Harpy",
+      "label": "harpy"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Hill Giant",
+      "label": "mine"
+     }
+    ],
+    "manaPool": "CCB"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Craw Wurm",
+      "label": "wurm"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Lightning Bolt",
+      "label": "bolt"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain",
+  "turn": 1
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$harpy"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "carol",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "refuse": {
+    "ChooseTargets": {
+     "target": [
+      "$mine"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "ChooseTargets": {
+     "target": [
+      "$wurm"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "carol",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Craw Wurm",
+     "count": 1,
+     "player": "bob",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Lightning Bolt",
+     "count": 1,
+     "player": "carol",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Hill Giant",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  }
+ ]
+}

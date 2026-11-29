@@ -1,0 +1,173 @@
+{
+ "description": "CR 611.3a, 702.7: Sunlit Hoplite has first strike only during its controller's turn and gets +1/+0 while its controller controls an Elspeth planeswalker, which an opponent's does not satisfy",
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Sunlit Hoplite",
+      "label": "a"
+     },
+     {
+      "card": "Elspeth, Sun's Champion",
+      "counters": [
+       {
+        "key": {
+         "type": "Loyalty"
+        },
+        "value": 4
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Sunlit Hoplite",
+      "label": "b"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain",
+  "turn": 1
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$a",
+     "keyword": {
+      "type": "FirstStrike"
+     },
+     "count": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Keywords": {
+     "object": "$b",
+     "keyword": {
+      "type": "FirstStrike"
+     },
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$a",
+     "power": 3,
+     "toughness": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$b",
+     "power": 2,
+     "toughness": 1
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Keywords": {
+     "object": "$a",
+     "keyword": {
+      "type": "FirstStrike"
+     },
+     "count": 0
+    }
+   }
+  },
+  {
+   "turn": 2,
+   "step": "Upkeep",
+   "player": "bob",
+   "check": {
+    "Keywords": {
+     "object": "$b",
+     "keyword": {
+      "type": "FirstStrike"
+     },
+     "count": 1
+    }
+   }
+  }
+ ]
+}

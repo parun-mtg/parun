@@ -1,0 +1,218 @@
+{
+ "description": "CR 614.1a, 303.4i: an Aura Storm Herald returned is exiled instead of put into the graveyard when it would leave the battlefield, as state-based actions put it there",
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Storm Herald",
+      "label": "herald"
+     },
+     {
+      "card": "Lightning Bolt",
+      "label": "bolt"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ],
+    "graveyard": [
+     {
+      "card": "Sentinel's Eyes",
+      "label": "eyes"
+     }
+    ],
+    "manaPool": "RRRR"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain",
+  "turn": 1
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$herald"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseLoopMembers",
+     "with": [
+      [
+       "Object",
+       "$eyes"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseAttachment",
+     "with": "$bears"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$bolt",
+     "targets": [
+      "$bears"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Grizzly Bears",
+     "count": 1,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Sentinel's Eyes",
+     "count": 1,
+     "player": "alice",
+     "zone": "Exile"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Sentinel's Eyes",
+     "count": 0,
+     "player": "alice",
+     "zone": "Graveyard"
+    }
+   }
+  }
+ ]
+}
