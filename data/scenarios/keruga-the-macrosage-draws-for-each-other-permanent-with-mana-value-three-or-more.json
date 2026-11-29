@@ -5,8 +5,8 @@
       {
         "battlefield": [
           {
-            "card": "Hill Giant",
-            "label": "giant"
+            "card": "Vampire Nighthawk",
+            "label": "hawk"
           },
           {
             "card": "Grizzly Bears",
@@ -111,7 +111,7 @@
     "step": "PrecombatMain"
   },
   "description": "Keruga draws a card for each other permanent its controller controls with mana value 3 or greater (CR 202.3)",
-  "note": "Alice's Hill Giant (3) and Serra Angel (5) count; her Grizzly Bears (2), lands (0) and bob's Angel do not, and Keruga is not 'other'. So she draws two.",
+  "note": "Alice's Vampire Nighthawk (3) and Serra Angel (5) count; her Grizzly Bears (2), lands (0) and bob's Angel do not, and Keruga is not 'other'. So she draws two.",
   "timeline": [
     {
       "do": {

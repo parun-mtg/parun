@@ -44,18 +44,6 @@
           {
             "card": "Mountain",
             "label": "m1"
-          },
-          {
-            "card": "Mountain",
-            "label": "m2"
-          },
-          {
-            "card": "Mountain",
-            "label": "m3"
-          },
-          {
-            "card": "Mountain",
-            "label": "m4"
           }
         ],
         "hand": [
@@ -88,73 +76,75 @@
             "card": "Island"
           }
         ],
-        "name": "bob"
+        "name": "bob",
+        "manaPool": "RRR"
       }
     ],
     "step": "PrecombatMain"
   },
   "description": "Jubilant Skybonder: each flier alice controls makes opponents' spells targeting it cost {2} more, a non-flier doesn't (CR 601.2f, 702.9)",
-  "note": "Bob's Shock at Serra Angel costs {R}+{2} and at the Bears costs {R}; the granted ability is read for the grantee, not the Skybonder.",
+  "note": "Bob's pool holds exactly three {R}: Shock at Serra Angel costs {R}+{2} and empties it, Shock at the Bears costs {R} from a Mountain; the granted ability is read for the grantee, not the Skybonder.",
   "timeline": [
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
       "do": {
         "Cast": {
-          "mana": [
-            "$m1",
-            "$m2",
-            "$m3",
-            null
-          ],
           "object": "$shock1",
           "targets": [
             "$angel"
+          ],
+          "mana": [
+            null
           ]
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
-      "do": "Pass",
-      "player": "bob",
+      "turn": 1,
       "step": "PrecombatMain",
-      "turn": 1
+      "player": "bob",
+      "do": "Pass"
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
       "check": {
-        "Tapped": {
-          "object": "$m3",
-          "tapped": true
+        "View": {
+          "of": "ManaPool",
+          "player": "bob",
+          "is": []
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
       "do": {
         "Cast": {
-          "mana": [
-            "$m4"
-          ],
           "object": "$shock2",
+          "mana": [
+            "$m1"
+          ],
           "targets": [
             "$bears"
           ]
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
-      "do": "Pass",
-      "player": "bob",
+      "turn": 1,
       "step": "PrecombatMain",
-      "turn": 1
+      "player": "bob",
+      "do": "Pass"
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -162,21 +152,18 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
       "check": {
         "Damage": {
-          "damage": 2,
-          "object": "$angel"
+          "object": "$angel",
+          "damage": 2
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     }
   ]
 }

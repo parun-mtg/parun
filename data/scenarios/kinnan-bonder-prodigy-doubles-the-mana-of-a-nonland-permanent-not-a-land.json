@@ -86,29 +86,29 @@
               "manaType": {
                 "type": "Colorless"
               },
-              "restriction": null,
-              "retention": "Ordinary",
-              "rider": null,
-              "sourceChoices": null,
               "tags": [
                 {
                   "CardType": "Artifact"
                 }
-              ]
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
             },
             {
               "manaType": {
                 "type": "Colorless"
               },
-              "restriction": null,
-              "retention": "Ordinary",
-              "rider": null,
-              "sourceChoices": null,
               "tags": [
                 {
                   "CardType": "Creature"
                 }
-              ]
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
             }
           ],
           "of": "ManaPool",
@@ -137,40 +137,40 @@
               "manaType": {
                 "type": "Colorless"
               },
-              "restriction": null,
-              "retention": "Ordinary",
-              "rider": null,
-              "sourceChoices": null,
               "tags": [
                 {
                   "CardType": "Artifact"
                 }
-              ]
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
             },
             {
               "manaType": {
                 "type": "Colorless"
               },
-              "restriction": null,
-              "retention": "Ordinary",
-              "rider": null,
-              "sourceChoices": null,
               "tags": [
                 {
                   "CardType": "Creature"
                 }
-              ]
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
             },
             {
               "manaType": {
                 "type": "Colored",
                 "value": "Green"
               },
-              "restriction": null,
+              "tags": [],
               "retention": "Ordinary",
+              "restriction": null,
               "rider": null,
-              "sourceChoices": null,
-              "tags": []
+              "sourceChoices": null
             }
           ],
           "of": "ManaPool",

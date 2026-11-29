@@ -8,6 +8,11 @@
             "card": "Labyrinth Raptor",
             "label": "raptor",
             "ready": true
+          },
+          {
+            "card": "Elite Vanguard",
+            "label": "vanguard",
+            "ready": true
           }
         ],
         "library": [
@@ -72,13 +77,14 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Labyrinth Raptor: when it (a menace creature you control) becomes blocked, defending player sacrifices a blocking creature of their choice (CR 509.3a, 701.21)",
-  "note": "Bob blocks the menace Raptor with Hill Giant and Grizzly Bears, keeping Savannah Lions back; he chooses the Bears (not the first candidate), the Lions was never eligible.",
+  "description": "Labyrinth Raptor: when a creature you control with menace (the Raptor) becomes blocked, defending player sacrifices a blocking creature of their choice (CR 509.3a, 701.21)",
+  "note": "Bob blocks the menace Raptor with Hill Giant and Grizzly Bears and alice's Elite Vanguard (no menace) with Savannah Lions; he chooses the Bears for the Raptor's trigger, and the Lions are never sacrificed for the Vanguard.",
   "timeline": [
     {
       "do": {
         "Attack": [
-          "$raptor"
+          "$raptor",
+          "$vanguard"
         ]
       },
       "player": "alice",
@@ -88,11 +94,14 @@
     {
       "do": {
         "Block": {
+          "$giant": [
+            "$raptor"
+          ],
           "$bears": [
             "$raptor"
           ],
-          "$giant": [
-            "$raptor"
+          "$lions": [
+            "$vanguard"
           ]
         }
       },
