@@ -83,6 +83,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastingPermission as CastingPermission
+import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
@@ -144,6 +145,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -884,15 +886,21 @@ cappedWalkCardOffends face =
 
 -- Does this face write an OfChosenSubtype slot Target.announceChosenSubtype
 -- cannot record: on an ability, which would record on its source, or two on
--- one spell mode, which would share one record?
+-- modes one cast can choose together (CR 700.2, a repeated mode's included,
+-- and CR 702.42a's entwine), which would share one record?
 chosenSubtypeCardOffends :: Face.Face Card.Type.Card -> Bool
 chosenSubtypeCardOffends face =
   let chosen slot = case TargetSlot.together slot of
         Just (Together.OfChosenSubtype _) -> True
         _ -> False
       count mode = Map.size (Map.filter chosen (Mode.targetSlots mode))
+      spell = Face.spell face
+      printed = Seq.fromList (fmap ModeIndex.MkModeIndex [0 .. Modal.modeCount spell - 1])
+      entwined = [printed | not (null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face))))]
+      together = Modal.selections (Set.fromList (Foldable.toList printed)) (Modal.selection spell) <> entwined
+      counted picked = sum (fmap count (Maybe.mapMaybe (`Modal.modeAtIndex` spell) (Foldable.toList picked)))
       abilities = drop 1 (faceModals face) <> fmap ActivatedAbility.modal (grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (grantedTriggeredAbilities face)
-   in any ((> 1) . count) (Modal.modes (Face.spell face)) || any (any ((> 0) . count) . Modal.modes) abilities
+   in any ((> 1) . counted) together || any (any ((> 0) . count) . Modal.modes) abilities
 
 abilitySlotLintSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
@@ -1618,6 +1626,14 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         activated = face {Face.spell = Mint.oneMode Seq.empty, Face.activatedAbilities = [modalActivated modes]}
     Spec.assertBool s (not (chosenSubtypeCardOffends face)) "Selective Snare is accepted"
     Spec.assertBool s (chosenSubtypeCardOffends doubled) "two on one spell mode are rejected"
+    let snareMode = Foldable.toList (Modal.modes (Face.spell face))
+        bare = fmap (\m -> m {Mode.targetSlots = Map.empty}) snareMode
+        modal selection = (Face.spell face) {Modal.modes = Seq.fromList (snareMode <> snareMode <> bare), Modal.selection = selection}
+        apart selection = face {Face.spell = modal selection}
+    Spec.assertBool s (not (chosenSubtypeCardOffends (apart (ModeSelection.ChooseExactly 1)))) "one in each of two modes no cast chooses together is accepted"
+    Spec.assertBool s (chosenSubtypeCardOffends (apart (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 3)))) "one in each of two modes chosen together is rejected"
+    Spec.assertBool s (chosenSubtypeCardOffends ((apart (ModeSelection.ChooseExactly 1)) {Face.keywords = Map.singleton (Keyword.Entwine (Cost.Type.MkCost Nothing [])) 1})) "one in each of two entwined modes is rejected"
+    Spec.assertBool s (chosenSubtypeCardOffends (face {Face.spell = (modal (ModeSelection.ChooseExactlyWithRepeats 2)) {Modal.modes = Seq.fromList (snareMode <> bare)}})) "one in a mode chosen twice is rejected"
     Spec.assertBool s (chosenSubtypeCardOffends activated) "one on an activated ability is rejected"
   -- The slot's FOURTH read: a CR 115.1 chooser naming its seat through a
   -- binding (Curse of Inertia's "that attacking player ... of their choice").
