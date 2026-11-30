@@ -3,6 +3,7 @@ module Parun.Codec.EntryPriceSpec where
 import qualified Parun.Codec.EntryPrice as EntryPrice
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Subtype as Subtype
@@ -23,4 +24,10 @@ spec s = Spec.describe s "Parun.Codec.EntryPrice" $ do
       EntryPrice.codec
       (EntryPrice.Behold (Filter.HasSubtype Subtype.Jace))
       " {\"type\":\"Behold\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Jace\"}} "
+  Spec.it s "ReturnToHand (Rescuer Sphinx)" $
+    Common.assertCodec
+      s
+      EntryPrice.codec
+      (EntryPrice.ReturnToHand (Filter.Not (Filter.HasCardType CardType.Land)))
+      " {\"type\":\"ReturnToHand\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s EntryPrice.codec

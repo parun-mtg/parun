@@ -3287,16 +3287,19 @@ entryAccess gs seat oid = row asEntering
               EntryPrice.PayLife _ -> spending [LifeTotals] []
               EntryPrice.Reveal _ -> reading [InHands]
               EntryPrice.Behold _ -> reading [OnBattlefield, InHands]
+              EntryPrice.ReturnToHand filter_ -> leaving InHands (controlledOnEntry seat filter_ gs)
          in paid <> foldMap conditionAccess (OrTapped.unless orTapped) <> countsFrom (OrTapped.counters orTapped)
       EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
       EntryRewrite.EntersTransformed -> mempty
       EntryRewrite.RunEffects _ -> touchesEverything
     reading pools = mempty {records = Set.fromList pools}
     spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
-    sacrificing criterion =
-      let candidates = sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs
-          statics = [Elsewhere | not (all (null . flip Projection.staticAbilitiesOf gs) candidates)]
-       in (spending [OnBattlefield] [InGraveyards]) {adds = Set.fromList (InGraveyards : statics), shared = Set.empty}
+    sacrificing criterion = leaving InGraveyards (sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs)
+    -- The row's controller's own permanents leaving for `to`, taking any static
+    -- abilities they had with them.
+    leaving to candidates =
+      let statics = [Elsewhere | not (all (null . flip Projection.staticAbilitiesOf gs) candidates)]
+       in (spending [OnBattlefield] [to]) {adds = Set.fromList (to : statics), shared = Set.empty}
     -- A count other than a printed number reads the board (Banner of Kinship).
     countsFrom :: Maybe WithCounters.WithCounters -> EntryAccess
     countsFrom = foldMap (\counters -> if all isLiteral (WithCounters.counters counters) then mempty else seeingEverything)
@@ -3796,11 +3799,20 @@ revealableFromHand pid filter_ gs =
 -- lands that are entering at the same time").
 -- theorists-sanctum-co-entering-with-jace-enters-tapped proves the batch half.
 beholdableOnEntry :: PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
-beholdableOnEntry pid filter_ gs =
+beholdableOnEntry pid filter_ gs = revealableFromHand pid filter_ gs <> controlledOnEntry pid filter_ gs
+
+-- The permanents a player controls matching a Filter, on CR 614.12a's board:
+-- beholdableOnEntry's board half, and the permanents an
+-- EntryPrice.ReturnToHand may return. That board is also CR 614.13a's
+-- exclusion, the entering object and its siblings not being on it (Rescuer
+-- Sphinx, WAR ruling: "You may choose only permanents that are already on the
+-- battlefield").
+controlledOnEntry :: PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+controlledOnEntry pid filter_ gs =
   let viewOf = Projection.viewsOf gs
       matching oid = Filter.matches (Filter.contextIn gs Nothing Nothing) (viewOf oid) filter_
       board = GameState.battlefield (Projection.boardAsEntering gs)
-   in revealableFromHand pid filter_ gs <> filter (\oid -> Set.member oid board && matching oid) (List.sort (Projection.controls pid gs))
+   in filter (\oid -> Set.member oid board && matching oid) (List.sort (Projection.controls pid gs))
 
 -- CR 702.38a: the cards a player may reveal from their hand for an amplify
 -- ability -- the ones sharing a creature type with the entering object.
