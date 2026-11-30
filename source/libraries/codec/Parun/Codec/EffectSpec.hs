@@ -1291,7 +1291,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           RepeatIf.MkRepeatIf
             { RepeatIf.process = Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing)),
               RepeatIf.condition = Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "milled"))) Comparison.AtLeast (Quantity.Literal 1)),
-              RepeatIf.ifHolds = Seq.empty
+              RepeatIf.ifHolds = Seq.empty,
+              RepeatIf.across = Set.empty
             }
       )
       " {\"type\":\"RepeatIf\",\"value\":{\"process\":[{\"type\":\"Draw\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}}],\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"milled\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"ifHolds\":[]}} "
