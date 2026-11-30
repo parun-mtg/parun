@@ -326,9 +326,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
       -- where it is rather than letting its controller pick another.
       --
       -- A transformed entry is judged on its back face (CR 712.11a,
-      -- Attach.showingBackFace): Radiant Restraints enchants a player.
+      -- Attach.showingFace): Radiant Restraints enchants a player.
       chosenHost mover riders sofar target = do
-        now <- State.gets (if EntryRiders.transformed riders then Attach.showingBackFace target else id)
+        now <- State.gets (\g -> if EntryRiders.transformed riders then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g)
         let pick selection chooser hosts = case selection of
               CardSelection.ByChoice
                 | null hosts -> pure Nothing
