@@ -4821,10 +4821,10 @@ changeLifeByDelta settle pid delta = do
   if delta < 0
     then do
       settled <- Event.resolveLifeLoss settle LifeLossCause.ByEffect pid (Integer.toNaturalSaturating (negate delta))
-      Event.changeLife pid (negate (toInteger settled))
+      Event.loseLifeTotal LifeLossCause.ByEffect pid settled
     else do
       settled <- Event.resolveLifeGain settle pid (Integer.toNaturalSaturating delta)
-      Event.changeLife pid (toInteger settled)
+      Event.gainLifeTotal pid settled
   after <- State.gets lifeNow
   pure (after - before)
   where
