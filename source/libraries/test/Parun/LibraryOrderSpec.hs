@@ -180,7 +180,7 @@ countersSpec s registry = Spec.describe s "Counters" $ do
 -- CR 701.46a: "'Adapt N' means 'If this permanent has no +1/+1 counters on it,
 -- put N +1/+1 counters on it.'" Sauroform Hybrid prints adapt 4 and nothing
 -- else -- no other ability to reach the counters -- so the SECOND activation
--- isolates the clause gate.
+-- isolates adapt's gate (Effect.Adapt).
 --
 -- The gate is on the EFFECT, not on the activation: the second activation is
 -- legal, is paid for, resolves, and does nothing. `tappedCount` is what keeps

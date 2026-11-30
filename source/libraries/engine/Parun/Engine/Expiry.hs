@@ -260,11 +260,11 @@ arm resolution targets controller source duration gs = case duration of
   Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost) ->
     fmap (\pid -> Expiry.WhenPaid (PaidExpiry.MkPaidExpiry pid cost resolving)) (seatOf reading targets controller gs payer)
   -- CR 611.2a: nothing about the game's clock or a payment is baked in --
-  -- Parun.Engine.PlayerEffect.spentByCast/spentByLandPlay are what end this
-  -- early, matching the stored effect's own Filter against whatever was just
-  -- cast or played, and a delayed trigger's own firing ends it (`firesOnce`).
-  -- Those read only a player effect on PlayerEffect.castUse's axes or a
-  -- delayed trigger, so Parun.EffectLintSpec refuses the duration on every
+  -- Parun.Engine.PlayerEffect.spentByCast/spentByLandPlay/adaptIgnoringCounters
+  -- are what end this early, matching the stored effect's own Filter against
+  -- whatever was just cast, played or adapted, and a delayed trigger's own firing
+  -- ends it (`firesOnce`). Those read only a player effect on
+  -- PlayerEffect.castUse's or adaptUse's axes or a delayed trigger, so Parun.EffectLintSpec refuses the duration on every
   -- other carrier and axis.
   Duration.UntilUsed slot -> Just (Expiry.WhenUsed slot)
   -- CR 611.2a: the seat CR 109.5 reads a cast's criterion from is baked, as

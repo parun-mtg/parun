@@ -171,6 +171,7 @@ zonesFunctionedAgainst itself delayed effect = case effect of
   -- ability functions -- and no ability can print it at all.
   Effect.ExileThisSpell -> Set.empty
   Effect.Bolster _ -> Set.empty
+  Effect.Adapt _ -> Set.empty
   Effect.Amass _ -> Set.empty
   Effect.Blight _ -> Set.empty
   Effect.Earthbend _ -> Set.empty

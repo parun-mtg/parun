@@ -151,8 +151,8 @@ data Expiry
   | -- | CR 611.2a / Quicken, Scout's Warning: ends the moment the effect it
     -- carries is exercised, not at a moment the clock could name. Also ends at
     -- cleanup like AtCleanup, since every printed producer also says "this
-    -- turn"; Parun.Engine.PlayerEffect.spentByCast/spentByLandPlay and a
-    -- delayed trigger's firing (Parun.Engine.Expiry.firesOnce) end it early.
+    -- turn"; Parun.Engine.PlayerEffect.spentByCast/spentByLandPlay, an adapt
+    -- (adaptIgnoringCounters) and a delayed trigger's firing (Parun.Engine.Expiry.firesOnce) end it early.
     -- The slot is Duration.UntilUsed's, carried to the use that binds it.
     WhenUsed (Maybe SlotName.SlotName)
   | -- | CR 611.2a: Duration.UntilEvent, stored. Ends when its event happens,

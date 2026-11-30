@@ -357,6 +357,7 @@ manaProduced effect = case effect of
   Effect.FromOutsideTheGame _ -> Nothing
   Effect.ExileThisSpell -> Nothing
   Effect.Bolster _ -> Nothing
+  Effect.Adapt _ -> Nothing
   Effect.Amass _ -> Nothing
   Effect.Blight _ -> Nothing
   Effect.Earthbend _ -> Nothing
@@ -578,6 +579,7 @@ playerChoice effect = case effect of
   Effect.FromOutsideTheGame _ -> Nothing
   Effect.ExileThisSpell -> Nothing
   Effect.Bolster _ -> Nothing
+  Effect.Adapt _ -> Nothing
   Effect.Amass _ -> Nothing
   Effect.Blight _ -> Nothing
   Effect.Earthbend _ -> Nothing
@@ -850,6 +852,7 @@ movesLibraryCard effect = case effect of
   -- CR 608.2n: the stack to exile, neither of which is a library.
   Effect.ExileThisSpell -> False
   Effect.Bolster _ -> False
+  Effect.Adapt _ -> False
   Effect.Amass _ -> False
   Effect.Blight _ -> False
   Effect.Earthbend _ -> False

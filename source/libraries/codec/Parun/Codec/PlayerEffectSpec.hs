@@ -380,6 +380,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       (PlayerEffect.NextSpell (Filter.And []) [Keyword.Convoke])
       " {\"type\":\"NextSpell\",\"value\":{\"keywords\":[{\"type\":\"Convoke\"}],\"matching\":{\"type\":\"And\",\"value\":[]}}} "
+  -- CR 701.46a / 609.4 / Biomancer's Familiar: the bound target, as a Filter.
+  Spec.it s "AdaptIgnoringCounters" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.AdaptIgnoringCounters (Filter.IsBound (SlotName.MkSlotName (Text.pack "target"))))
+      " {\"type\":\"AdaptIgnoringCounters\",\"value\":{\"type\":\"IsBound\",\"value\":\"target\"}} "
   -- CR 115 / 101.2 / Autumn's Veil: a targeting restriction whose affected set
   -- is a Filter.
   Spec.it s "RestrictTargeting" $

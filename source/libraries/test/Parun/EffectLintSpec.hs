@@ -1329,6 +1329,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.MayTapForMana _ -> False
   PlayerEffect.CantBeCountered _ -> False
   PlayerEffect.NextSpell _ _ -> False
+  PlayerEffect.AdaptIgnoringCounters _ -> False
   PlayerEffect.RestrictTargeting _ -> False
   PlayerEffect.TargetPastHexproof _ -> False
   PlayerEffect.CantCastMatching _ -> False
@@ -1419,6 +1420,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.MayTapForMana _ -> False
   PlayerEffect.CantBeCountered _ -> False
   PlayerEffect.NextSpell _ _ -> False
+  PlayerEffect.AdaptIgnoringCounters _ -> False
   PlayerEffect.RestrictTargeting _ -> False
   PlayerEffect.TargetPastHexproof _ -> False
   PlayerEffect.CantCastMatching _ -> False
@@ -1706,6 +1708,7 @@ effectObjectRefs effect =
         Effect.FromOutsideTheGame {} -> []
         Effect.ExileThisSpell -> []
         Effect.Bolster {} -> []
+        Effect.Adapt {} -> []
         Effect.Amass {} -> []
         Effect.Blight {} -> []
         -- CR 701.66a's "target land you control" is an ordinary read, Detain's arm
@@ -4480,7 +4483,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let offenders = filter (anyFace untilUsedOffends . Printing.card) ps
     Spec.assertBool s (any (anyFace ((/= 0) . spendableUntilUseds) . Printing.card) ps) "the pool has a card writing a spendable UntilUsed"
-    Spec.assertEqWith s "UntilUsed sits only on a player effect a cast or a land play uses up, or a delayed trigger" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "UntilUsed sits only on a player effect a cast, a land play or an adapt uses up, or a delayed trigger" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces rather than card files: one
   -- on a player-effect axis no cast uses up, one on another carrier altogether.
   Spec.it s "the lint itself catches UntilUsed where nothing uses it up" $ do
@@ -4790,8 +4793,9 @@ ownPowerToughnessOffends card =
    in any offends (cardAuthoredEffects card)
 
 -- CR 611.2a: Duration.UntilUsed arms Expiry.WhenUsed, which only
--- Parun.Engine.PlayerEffect.spentByCast and spentByLandPlay end early, and only
--- on a stored player effect PlayerEffect.castUse answers for, and a delayed
+-- Parun.Engine.PlayerEffect.spentByCast, spentByLandPlay and
+-- adaptIgnoringCounters end early, and only on a stored player effect
+-- PlayerEffect.castUse or adaptUse answers for, and a delayed
 -- trigger's firing (CR 603.7b, Parun.Engine.Expiry.firesOnce). Anywhere else it
 -- would last until cleanup, so it offends. Counted against the ENCODED face for
 -- jsonAtoms' reason: a carrier cardAuthoredEffects misses is an offence rather
@@ -4799,12 +4803,15 @@ ownPowerToughnessOffends card =
 untilUsedOffends :: Face.Face Card.Type.Card -> Bool
 untilUsedOffends card = jsonAtoms (Text.pack "UntilUsed") (Codec.encode (Face.Codec.codec Card.Codec.codec) card) /= spendableUntilUseds card
 
--- How many UntilUsed durations this face writes where a cast, a land play or
--- a delayed trigger's firing uses them up.
+-- How many UntilUsed durations this face writes where a cast, a land play, an
+-- adapt or a delayed trigger's firing uses them up.
 spendableUntilUseds :: Face.Face Card.Type.Card -> Int
 spendableUntilUseds card =
   let spendable effect = case effect of
-        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed _) _ playerEffect) -> Maybe.isJust (PlayerEffect.Engine.castUse playerEffect)
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed used) _ playerEffect) ->
+          Maybe.isJust (PlayerEffect.Engine.castUse playerEffect)
+            -- An adapt binds no "that spell" (Parun.Engine.Cast.bindUser).
+            || (Maybe.isNothing used && Maybe.isJust (PlayerEffect.Engine.adaptUse playerEffect))
         -- A delayed trigger binds its own "that spell" off the event it
         -- watches, so a slot here would bind nothing.
         Effect.ArmDelayedTrigger arm -> ArmDelayedTrigger.duration arm == Just (Duration.UntilUsed Nothing)

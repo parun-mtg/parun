@@ -764,6 +764,9 @@ data Effect card ability
     -- controls with the least toughness, or tied for least, then put that many
     -- +1\/+1 counters on it. Choose, not target.
     Bolster Quantity.Quantity
+  | -- | CR 701.46a: "adapt N" -- the effect's source, if it is a permanent with
+    -- no +1\/+1 counters on it, gets N of them (Sauroform Hybrid).
+    Adapt Quantity.Quantity
   | -- | CR 701.47a / 701.71a: "amass [subtype] N" or "empower Jace N", performed
     -- by Parun.Engine.Amass.amass as one procedure that cannot stop early (CR
     -- 701.47b). Choose, not target.
