@@ -56,7 +56,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20, 121.1: Clear the Mind shuffles target player's graveyard into their library, then you draw",
+  "description": "CR 701.24a, 121.1: Clear the Mind shuffles target player's graveyard into their library, then you draw",
   "timeline": [
     {
       "do": {
