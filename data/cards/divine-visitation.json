@@ -1,0 +1,90 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Divine Visitation",
+      "oracleText": "If one or more creature tokens would be created under your control, that many 4/4 white Angel creature tokens with flying and vigilance are created instead.",
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "TokenR",
+            "value": {
+              "matching": {
+                "whatToken": {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "whose": {
+                  "type": "You"
+                }
+              },
+              "plus": {
+                "type": "Instead",
+                "value": [
+                  {
+                    "faces": [
+                      {
+                        "colorIndicator": [
+                          "White"
+                        ],
+                        "keywords": [
+                          {
+                            "type": "Flying"
+                          },
+                          {
+                            "type": "Vigilance"
+                          }
+                        ],
+                        "name": "Angel Token",
+                        "power": {
+                          "type": "Literal",
+                          "value": 4
+                        },
+                        "toughness": {
+                          "type": "Literal",
+                          "value": 4
+                        },
+                        "typeLine": {
+                          "subtypes": [
+                            "Angel"
+                          ],
+                          "types": [
+                            "Creature"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
