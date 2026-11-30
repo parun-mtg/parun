@@ -2891,7 +2891,9 @@ Entries are ordered by the first rule each cites.
   Archive's two (each a new draw, as the Archive's ruling that two Archives
   draw four has it), and Firesong and Sunspeaker credits a white spell with a
   gain substituted for a draw that the Archive, Lich or Plagiarize
-  substituted, whichever order CR 616.1 applies them in. What else a row
+  substituted, whichever order CR 616.1 applies them in. A gain or loss
+  a row's queued instruction makes keeps that cause too (The Darkness
+  Crystal's gain, Enduring Angel's life total). What else a row
   does in an event's place (Chains of Mephistopheles' discard, dredge's mill)
   stays the row's ability's. So is a sacrifice an as-enters row performs
   (devour, Heart of Yavimaya), so Tamiyo, Collector of Tales stops neither
@@ -2905,9 +2907,10 @@ Entries are ordered by the first rule each cites.
   the row's ability's, which makes a chained gain's cause depend on the order
   CR 616.1 applies the replacements in, though CR 614.5 and 614.6 make the
   chain one modified event.
-- **Site**: `Parun.Engine.Event`'s `resolveLifeGain`, `candidateCause` and
-  `substitutedCause`, and for a prevention's additional effect
-  `Parun.Engine.Resolve.Effect`'s `runRider` and
+- **Site**: `Parun.Engine.Event`'s `resolveLifeGain`, `candidateCause`,
+  `substitutedCause` and `lifeCause`, for a queued instruction
+  `Parun.Engine.Resolve.Effect`'s `runDamageRewriteEffect`, and for a
+  prevention's additional effect `Parun.Engine.Resolve.Effect`'s `runRider` and
   `Parun.Engine.Resolve.Common`'s `causeOf`, proved by the scenarios
   `cr-609-1-rain-of-gore-turns-a-lifelink-gain-from-its-controller-s-fight-spell-into-a-loss`,
   `cr-614-1-rain-of-gore-turns-the-gain-words-of-worship-substitutes-for-a-draw-step-draw-into-a`
@@ -2915,6 +2918,11 @@ Entries are ordered by the first rule each cites.
   `firesong-and-sunspeaker-triggers-on-the-gain-words-of-worship-substitutes-for-revitalize-s-draw`
   and
   `firesong-and-sunspeaker-triggers-on-the-life-reverse-damage-gains-from-a-prevented-bolt`,
+  for queued instructions by
+  `firesong-and-sunspeaker-triggers-on-the-darkness-crystal-s-gain-for-a-fateful-absence-kill`,
+  `firesong-and-sunspeaker-triggers-on-enduring-angel-s-gain-for-an-anguished-unmaking-loss`
+  and
+  `rain-of-gore-leaves-the-darkness-crystal-s-gain-for-an-opponent-s-wrath-of-god-kill`,
   for chains by
   `firesong-and-sunspeaker-credits-revitalize-with-words-of-worship-s-gain-for-an-archive-draw`,
   `firesong-and-sunspeaker-credits-revitalize-with-words-of-worship-s-gain-ahead-of-an-archive`,
@@ -2929,7 +2937,7 @@ Entries are ordered by the first rule each cites.
   `tamiyo-collector-of-tales-lets-a-gorger-wurm-an-opponent-exhumes-devour`
   and
   `tamiyo-collector-of-tales-lets-heart-of-yavimaya-sacrifice-a-forest-under-omen-machine`.
-- **Issue**: #5810, #10296, #10402, #10529, #10530, #10535.
+- **Issue**: #5810, #10296, #10402, #10529, #10530, #10534, #10535.
 
 ## A resolving lend takes the lender's abilities as it resolves
 

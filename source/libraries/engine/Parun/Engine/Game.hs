@@ -606,7 +606,8 @@ blankScratch =
       Scratch.rethrowRequested = False,
       Scratch.rerolling = Set.empty,
       Scratch.activating = [],
-      Scratch.replacementAcquisitions = Map.empty
+      Scratch.replacementAcquisitions = Map.empty,
+      Scratch.substituting = Map.empty
     }
 
 -- The history of a game nothing has happened in yet.

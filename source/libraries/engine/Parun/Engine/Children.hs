@@ -97,6 +97,7 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
@@ -3491,13 +3492,14 @@ pendingEntryEffectChildren c (PendingEntryEffect.MkPendingEntryEffect entering c
 
 -- | A pending replacement effect's children: what it runs, in its environment (CR 608.2c).
 pendingReplacementEffectChildren :: (Applicative f) => StoredChildren f -> PendingReplacementEffect.PendingReplacementEffect -> f PendingReplacementEffect.PendingReplacementEffect
-pendingReplacementEffectChildren c (PendingReplacementEffect.MkPendingReplacementEffect effects targets controller source origin) =
+pendingReplacementEffectChildren c (PendingReplacementEffect.MkPendingReplacementEffect effects targets controller source origin replaced) =
   PendingReplacementEffect.MkPendingReplacementEffect
     <$> traverse (storedEffect c) effects
     <*> traverseSlots c (traverseSet (storedRecipient c)) targets
     <*> pure controller
     <*> storedObject c source
     <*> pure origin
+    <*> traverse (\cause -> (\s -> cause {Cause.source = s}) <$> storedObject c (Cause.source cause)) replaced
 
 -- | An expiry's children (CR 611.2a), its payload matched positionally.
 expiryChildren :: (Applicative f) => StoredChildren f -> Expiry.Expiry -> f Expiry.Expiry

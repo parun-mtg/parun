@@ -243,6 +243,7 @@ withoutAnnouncement before entry between closed = do
   rethrowRequested <- one (Scratch.rethrowRequested . GameState.scratch)
   rerolling <- one (Scratch.rerolling . GameState.scratch)
   replacementAcquisitions <- mapOf (Scratch.replacementAcquisitions . GameState.scratch)
+  substituting <- mapOf (Scratch.substituting . GameState.scratch)
   activating <- one (Scratch.activating . GameState.scratch)
   -- Written only once a reversal is over, which no announcement spans.
   undone <- one (Bookkeeping.undone . GameState.bookkeeping)
@@ -331,7 +332,8 @@ withoutAnnouncement before entry between closed = do
               Scratch.rethrowRequested = rethrowRequested,
               Scratch.rerolling = rerolling,
               Scratch.activating = activating,
-              Scratch.replacementAcquisitions = replacementAcquisitions
+              Scratch.replacementAcquisitions = replacementAcquisitions,
+              Scratch.substituting = substituting
             },
         GameState.bookkeeping =
           Bookkeeping.MkBookkeeping

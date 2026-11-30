@@ -150,6 +150,12 @@ data Scratch = MkScratch
     -- runDamageRewriteEffect), which those effects read its links under
     -- (Parun.Engine.Game.readingAcquisition) though one of them makes it a
     -- copy (Olag, Ludevic's Hubris). Empty outside such a drain.
-    replacementAcquisitions :: !(Map.Map ObjectId.ObjectId Acquisition.Acquisition)
+    replacementAcquisitions :: !(Map.Map ObjectId.ObjectId Acquisition.Acquisition),
+    -- | CR 609.1 / 614.1a: keyed to the source of the replacement whose queued
+    -- effects are running (Parun.Engine.Resolve.Effect's
+    -- runDamageRewriteEffect), the cause of the event they substitute for
+    -- (PendingReplacementEffect.replaced), which a life gain or loss they make
+    -- takes (Parun.Engine.Event.lifeCause). Empty outside such a drain.
+    substituting :: !(Map.Map ObjectId.ObjectId Cause.Cause)
   }
   deriving (Eq, Ord, Show)
