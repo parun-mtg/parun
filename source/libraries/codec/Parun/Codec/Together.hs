@@ -1,6 +1,7 @@
 module Parun.Codec.Together where
 
 import qualified Parun.Codec.DifferentIn as DifferentIn
+import qualified Parun.Codec.SubtypeFamily as SubtypeFamily
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Together as Together
@@ -10,7 +11,8 @@ codec =
   Arm.tagged
     tagOf
     [ Arm.nullary "InOneZone" Together.InOneZone,
-      Arm.payload "Differing" DifferentIn.codec Together.Differing (\x -> case x of Together.Differing y -> Just y; _ -> Nothing)
+      Arm.payload "Differing" DifferentIn.codec Together.Differing (\x -> case x of Together.Differing y -> Just y; _ -> Nothing),
+      Arm.payload "OfChosenSubtype" SubtypeFamily.codec Together.OfChosenSubtype (\x -> case x of Together.OfChosenSubtype y -> Just y; _ -> Nothing)
     ]
 
 -- | Total, which is what makes a new constructor an error here rather than a
@@ -19,3 +21,4 @@ tagOf :: Together.Together -> String
 tagOf x = case x of
   Together.InOneZone -> "InOneZone"
   Together.Differing _ -> "Differing"
+  Together.OfChosenSubtype _ -> "OfChosenSubtype"

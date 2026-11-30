@@ -882,6 +882,18 @@ cappedWalkCardOffends :: Face.Face Card.Type.Card -> Bool
 cappedWalkCardOffends face =
   any (any cappedWalkOffends . Modal.modes) (faceModals face <> fmap ActivatedAbility.modal (grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (grantedTriggeredAbilities face))
 
+-- Does this face write an OfChosenSubtype slot Target.announceChosenSubtype
+-- cannot record: on an ability, which would record on its source, or two on
+-- one spell mode, which would share one record?
+chosenSubtypeCardOffends :: Face.Face Card.Type.Card -> Bool
+chosenSubtypeCardOffends face =
+  let chosen slot = case TargetSlot.together slot of
+        Just (Together.OfChosenSubtype _) -> True
+        _ -> False
+      count mode = Map.size (Map.filter chosen (Mode.targetSlots mode))
+      abilities = drop 1 (faceModals face) <> fmap ActivatedAbility.modal (grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (grantedTriggeredAbilities face)
+   in any ((> 1) . count) (Modal.modes (Face.spell face)) || any (any ((> 0) . count) . Modal.modes) abilities
+
 abilitySlotLintSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- The AbilityName half of the D4 dataflow lint (CR 603.7): an
@@ -1592,6 +1604,21 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         alone = Mode.MkMode (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Tap (Tap.plain (ObjectRef.InSlot enchanted)))))) (Map.singleton enchanted apart)
     Spec.assertBool s (not (cappedWalkOffends alone)) "a wide Differing slot alone is accepted"
     Spec.assertBool s (cappedWalkOffends (takedown (Filter.Type.Not (Filter.Type.IsBound enchanted)) [(enchanted, apart)])) "a wide Differing slot beside another is rejected"
+  -- Target.announceChosenSubtype records the caster's choice on the spell,
+  -- once: no printed card writes an OfChosenSubtype slot on an ability, or two
+  -- on one spell.
+  Spec.it s "no card writes an OfChosenSubtype slot outside a spell's one" $ do
+    ps <- S.allPrintings s corpus
+    Spec.assertEqWith s "offenders" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted chosenSubtypeCardOffends . Printing.card) ps)) []
+  Spec.it s "the lint itself catches an OfChosenSubtype slot outside a spell's one" $ do
+    snare <- S.printingOf s registry "Selective Snare"
+    let face = NonEmpty.head (Card.Type.faces (Printing.card snare))
+        modes = Foldable.toList (Modal.modes (Face.spell face))
+        doubled = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\m -> m {Mode.targetSlots = Map.union (Mode.targetSlots m) (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "more"))) (Mode.targetSlots m))}) (Modal.modes (Face.spell face))}}
+        activated = face {Face.spell = Mint.oneMode Seq.empty, Face.activatedAbilities = [modalActivated modes]}
+    Spec.assertBool s (not (chosenSubtypeCardOffends face)) "Selective Snare is accepted"
+    Spec.assertBool s (chosenSubtypeCardOffends doubled) "two on one spell mode are rejected"
+    Spec.assertBool s (chosenSubtypeCardOffends activated) "one on an activated ability is rejected"
   -- The slot's FOURTH read: a CR 115.1 chooser naming its seat through a
   -- binding (Curse of Inertia's "that attacking player ... of their choice").
   -- Unreported, a card could hand its announcement to a player its condition
