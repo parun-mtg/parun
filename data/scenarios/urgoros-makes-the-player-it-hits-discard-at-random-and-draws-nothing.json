@@ -81,7 +81,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 120.2: Urgoros makes the player it deals combat damage to discard a card at random; you draw only if they can't",
+  "description": "CR 510.2: Urgoros makes the player it deals combat damage to discard a card at random; you draw only if they can't",
   "timeline": [
     {
       "do": {

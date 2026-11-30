@@ -73,7 +73,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 120.2: Urgoros draws its controller a card when the player it hit has no card to discard",
+  "description": "CR 510.2: Urgoros draws its controller a card when the player it hit has no card to discard",
   "timeline": [
     {
       "do": {

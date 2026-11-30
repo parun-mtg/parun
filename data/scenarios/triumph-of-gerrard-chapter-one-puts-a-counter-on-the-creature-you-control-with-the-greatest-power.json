@@ -86,7 +86,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 714.2: chapter I puts a +1/+1 counter on target creature you control with the greatest power",
+  "description": "CR 715.3: chapter I puts a +1/+1 counter on target creature you control with the greatest power",
   "timeline": [
     {
       "do": {
