@@ -1,15 +1,13 @@
 {
   "description": "CR 613.1f: under Blood Sun, Forgotten Monument loses the static ability granting other Caves \"{T}, Pay 1 life: Add one mana of any color\", so its Cave taps only for {C}",
-  "note": "Promising Vein cannot pay for Shock; alice's Mountain then does, so the refusal was the mana.",
+  "note": "Promising Vein is offered no yield to choose: it adds {C} unasked and alice pays no life.",
   "board": {"active": "alice", "step": "PrecombatMain", "seats": [
-    {"name": "alice", "hand": [{"card": "Shock", "label": "shock"}], "battlefield": [{"card": "Forgotten Monument"}, {"card": "Promising Vein", "label": "vein"}, {"card": "Mountain", "label": "mountain"}, {"card": "Blood Sun"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "alice", "battlefield": [{"card": "Forgotten Monument"}, {"card": "Promising Vein", "label": "vein"}, {"card": "Blood Sun"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
     {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
   ]},
   "timeline": [
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Cast": {"object": "$shock", "targets": ["$bob"], "mana": ["$vein"]}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 20}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$shock", "targets": ["$bob"], "mana": ["$mountain"]}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 18}}}
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $vein"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colorless"}, "tags": [{"Subtype": "Cave"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "alice", "life": 20}}}
   ]
 }
