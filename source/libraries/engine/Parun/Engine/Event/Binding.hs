@@ -1460,7 +1460,9 @@ turnedFaceUpSlots subject = case subject of
 -- For an Attached subject `became` is instead CR 400.7f's: the AURA's own
 -- incarnation in its owner's graveyard (Screams from Within's "return this
 -- card"), on the floor where a destination is named and sometimes where none
--- is, since CR 800.4a can take the Aura from the game with its host.
+-- is, since CR 800.4a can take the Aura from the game with its host. The
+-- host's CR 400.7e arrival is `departedCard` there, on `became`'s terms for a
+-- Self subject (Journey to Eternity's "return it").
 --
 -- Not implemented: the EQUIPMENT bearer of an Attached subject, which CR 704.5n
 -- leaves standing, so CR 400.7f mints no incarnation for it and the floor
@@ -1488,21 +1490,23 @@ leavesSlots t
       LeavingPermanent.Haunted -> (Set.empty, Set.empty)
   | otherwise = case LeavesTrigger.permanent t of
       LeavingPermanent.Haunted -> (Set.empty, Set.empty)
-      LeavingPermanent.Attached
-        | Set.null destinations -> (Set.singleton Binding.departedPermanent, Set.singleton Binding.became)
-        | otherwise -> (Set.fromList [Binding.became, Binding.departedPermanent], Set.empty)
-      LeavingPermanent.Self -> arrival
+      LeavingPermanent.Attached ->
+        let (always, sometimes) = arrival Binding.departedCard
+         in if Set.null destinations
+              then (Set.insert Binding.departedPermanent always, Set.insert Binding.became sometimes)
+              else (Set.union (Set.fromList [Binding.became, Binding.departedPermanent]) always, sometimes)
+      LeavingPermanent.Self -> arrival Binding.became
       LeavingPermanent.Matching _ -> bystander
       LeavingPermanent.Bound _ -> bystander
       LeavingPermanent.Chosen -> bystander
   where
     destinations = LeavesTrigger.destinations t
     public = fmap (not . Game.isHiddenZone . OwnedZone.zone) (Set.toList destinations)
-    arrival
-      | not (null public) && and public = (Set.singleton Binding.became, Set.empty)
-      | null public || or public = (Set.empty, Set.singleton Binding.became)
+    arrival slot
+      | not (null public) && and public = (Set.singleton slot, Set.empty)
+      | null public || or public = (Set.empty, Set.singleton slot)
       | otherwise = (Set.empty, Set.empty)
-    bystander = let (always, sometimes) = arrival in (Set.union (Set.fromList [Binding.departedPermanent, Binding.triggerPlayer]) always, sometimes)
+    bystander = let (always, sometimes) = arrival Binding.became in (Set.union (Set.fromList [Binding.departedPermanent, Binding.triggerPlayer]) always, sometimes)
 
 -- CR 603.6c: leavesSlots, stamped. `bearerBecame` is the bearer's own CR 400.7f
 -- arrival, which an Attached subject binds as `became` in place of the event's
@@ -1519,18 +1523,18 @@ leavesBindings gs bearerBecame t event
       _ -> Map.empty
   | otherwise = case (LeavesTrigger.permanent t, event) of
       (LeavingPermanent.Haunted, _) -> Map.empty
-      (LeavingPermanent.Attached, GameEvent.Moved m) -> Binding.setDepartedPermanent (ZoneChange.departed (Moved.change m)) aura
+      (LeavingPermanent.Attached, GameEvent.Moved m) -> Binding.setDepartedPermanent (ZoneChange.departed (Moved.change m)) (arrival Binding.departedCard m aura)
       (LeavingPermanent.Attached, GameEvent.LeftTheGame l) -> Binding.setDepartedPermanent (LeftTheGame.object l) aura
-      (LeavingPermanent.Self, GameEvent.Moved m) -> arrival m
+      (LeavingPermanent.Self, GameEvent.Moved m) -> arrival Binding.became m Map.empty
       (LeavingPermanent.Self, _) -> Map.empty
-      (_, GameEvent.Moved m) -> departed (ZoneChange.departed (Moved.change m)) (arrival m)
+      (_, GameEvent.Moved m) -> departed (ZoneChange.departed (Moved.change m)) (arrival Binding.became m Map.empty)
       (_, GameEvent.LeftTheGame l) -> departed (LeftTheGame.object l) Map.empty
       _ -> Map.empty
   where
     aura = maybe Map.empty (`Binding.setBecame` Map.empty) bearerBecame
-    arrival m
-      | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = Map.empty
-      | otherwise = setBecameArrivals m Map.empty
+    arrival slot m
+      | Game.isHiddenZone (ZoneChange.to (Moved.change m)) = id
+      | otherwise = setArrivals slot m
     departed oid = maybe id (Binding.setTriggerPlayer . LastKnown.owner) (Game.lastKnownOf oid gs) . Binding.setDepartedPermanent oid
     group oid = Map.singleton Binding.departedPermanent (Binding.toObjects (Seq.singleton oid))
 
@@ -1589,7 +1593,8 @@ attackCausers board gs bearer you condition event = case condition of
     _ -> Set.empty
   _ -> Set.empty
 
--- CR 400.7e's `became` slot, in the plural CR 713.8c asks for: "if an effect
+-- CR 400.7e's arrival under `slot` (`became`, or an Attached Leaves'
+-- Binding.departedCard), in the plural CR 713.8c asks for: "if an effect
 -- can find the new object that a melded permanent becomes as it leaves the
 -- battlefield, it finds both cards... If that effect causes actions to be taken
 -- upon those cards, the same actions are taken upon each of them."
@@ -1611,18 +1616,18 @@ attackCausers board gs bearer you condition event = case condition of
 -- Cockroaches spend the slot as an ObjectRef, and rule 702.55a's haunt
 -- (Effect.ExileHaunting under a self death) reads it group first. Screams from
 -- Within is NOT among these: its `became` comes from an Attached Leaves, which
--- binds the AURA's own incarnation (`bearerBecame`) rather than the event's
--- arrivals, and no Aura is a meld component.
+-- binds the AURA's own incarnation (`bearerBecame`) there, and no Aura is a meld
+-- component; that form's host arrivals go to Binding.departedCard.
 --
 -- No arrival here is a CR 903.9c command-zone component: that split happens
 -- only under CR 903.9b's replacement, for a move to a hand or a library, and
 -- every arm above that can see such a move binds nothing for a hidden
 -- destination (CR 400.7e). A CR 731.3e split's cards ARE here, in whatever zone
 -- the row sent them: CR 731.3c's effect finds all of the new objects.
-setBecameArrivals :: Moved.Moved -> Map.Map SlotName.SlotName Binding -> Map.Map SlotName.SlotName Binding
-setBecameArrivals m = case Moved.arrivals m of
-  only Seq.:<| Seq.Empty -> Binding.setBecame only
-  every -> Binding.setBecameGroup every
+setArrivals :: SlotName.SlotName -> Moved.Moved -> Map.Map SlotName.SlotName Binding -> Map.Map SlotName.SlotName Binding
+setArrivals slot m = Map.insert slot $ case Moved.arrivals m of
+  only Seq.:<| Seq.Empty -> Binding.toObject only
+  every -> Binding.toObjects every
 
 -- An AbilityWatch watcher's bindings off either event's record: the watched
 -- ability's source under CR 400.7e's slot, its controller (CR 603.3a), and

@@ -2491,6 +2491,7 @@ reservedSlots =
       Binding.facingPlayers,
       Binding.became,
       Binding.handArrival,
+      Binding.departedCard,
       Binding.departedPermanent,
       Binding.sparedPermanent,
       Binding.causingSource,
