@@ -45,6 +45,15 @@ data Marks msg = MkMarks
     seat :: PlayerId.PlayerId -> Maybe (Card.Cue msg)
   }
 
+-- | The marks with every object linked to `oid` either way (Card.linkedTo)
+-- marked "linked", for the board to highlight while `oid`'s sheet is open
+-- or previewed.
+linking :: PlayerView.PlayerView -> ObjectId.ObjectId -> Marks msg -> Marks msg
+linking board oid marks =
+  let lit = Card.linkedTo board oid
+      cue o = let c = object marks o in if Set.member (ObjectView.object o) lit then c {Card.marks = Card.marks c <> ["linked"]} else c
+   in marks {object = cue}
+
 -- | The turn bar: the turn and its step; the phases as a track of icons,
 -- each named for assistive technology and in a tooltip, beside what is
 -- given for after them and the controls given; the current one marked (and

@@ -644,6 +644,7 @@ import qualified Parun.Codec.NumberFloorSpec
 import qualified Parun.Codec.ObjectCountSpec
 import qualified Parun.Codec.ObjectDamageSpec
 import qualified Parun.Codec.ObjectIdSpec
+import qualified Parun.Codec.ObjectLinkSpec
 import qualified Parun.Codec.ObjectRefSpec
 import qualified Parun.Codec.ObjectRestrictionSpec
 import qualified Parun.Codec.ObjectSnapshotSpec
@@ -1692,6 +1693,7 @@ spec s reference corpus = do
   Parun.Codec.EntryLinkSpec.spec s
   Parun.Codec.ExileLinkSpec.spec s
   Parun.Codec.ExileLookerSpec.spec s
+  Parun.Codec.ObjectLinkSpec.spec s
   Parun.Codec.ExileMarkSpec.spec s
   Parun.Codec.ExileMaterialsSpec.spec s
   Parun.Codec.ExilePermanentsSpec.spec s

@@ -13,6 +13,7 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -42,6 +43,7 @@ import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.Player as Player
@@ -153,7 +155,8 @@ seatView pid gs seat = do
 -- object targets, which CR 601.2c / 602.2b / 603.3d announce to every seat;
 -- and what the object has chosen (CR 607.2d), for a seat that sees it, less a
 -- secret choice to all but its chooser and whoever controls them (CR 724.4);
--- and a commander's tax, for every seat (CR 903.8).
+-- its links to other objects (objectLinks); and a commander's tax, for every
+-- seat (CR 903.8).
 objectView :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
 objectView pid gs oid = do
   object <- Game.lookupObject oid gs
@@ -248,8 +251,16 @@ objectView pid gs oid = do
         ObjectView.chosenNumber = chosen Chosen.Number,
         ObjectView.chosenNumberBy = Object.chosenNumberBy object,
         ObjectView.chosenObjects = chosen Chosen.Objects,
+        ObjectView.links = objectLinks gs oid,
         ObjectView.commanderTax = Commander.tax (Object.owner object) oid gs
       }
+
+-- | Every relation of `oid` to another object (Parun.Types.ObjectLink), for
+-- every seat, each only while its other end is still the object it named (CR
+-- 400.7). Linking a face-down card shows nothing of it: the other end words
+-- it by its own view.
+objectLinks :: GameState.GameState -> ObjectId.ObjectId -> Seq.Seq ObjectLink.ObjectLink
+objectLinks gs oid = foldMap (Seq.singleton . ObjectLink.ExiledWith) (Exile.exiledWith oid gs)
 
 -- | CR 731.2: a component of a merged permanent by the face it shows: its
 -- own (ShownComponent.face), a conjured duplicate's name (Object.duplicate),

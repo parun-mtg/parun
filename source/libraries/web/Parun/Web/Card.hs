@@ -16,6 +16,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Codec.ObjectLink as Codec.ObjectLink
 import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Subtype as Subtype
@@ -42,6 +43,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -109,7 +111,7 @@ sickNow view o =
         || any (any (`elem` [CostComponent.TapThis, CostComponent.UntapThis]) . Cost.components . ActivatedAbility.cost) (ProjectedCharacteristics.activatedAbilities c)
 
 -- | The states a tile spells out: attacking, blocking, summoning sick, its
--- designations (marked) and its choices (chosen).
+-- designations (marked), its choices (chosen) and its links (linked).
 states :: PlayerView.PlayerView -> ObjectView.ObjectView -> [Html.Html msg]
 states view o =
   let shown cls label tip = Element.el "span" ["badge", "state", cls] [Element.attr "title" (Text.pack tip)] [Element.string label]
@@ -121,6 +123,7 @@ states view o =
         <> [shown "sick" "Sick" "Summoning sick: can't attack or tap yet (CR 302.6)" | sickNow view o]
         <> [shown "marked" label tip | (label, tip) <- marked o]
         <> [shown "chosen-value" label tip | (label, tip) <- chosen view o]
+        <> [shown "linked" label (Text.unpack tip) | (label, tip) <- linked view o]
 
 -- | The designations an object has, short and spelled out: the
 -- Ring-bearer (CR 701.54b), a Class's level (CR 717.2b), a Room's unlocked
@@ -209,6 +212,55 @@ targetedBy view oid = [Wording.nameOf view item | item <- PlayerView.stack view,
       Recipient.ToObject x -> x == target
       Recipient.ToPlayer _ -> False
       Recipient.ToPile _ -> False
+
+-- | The object at a link's other end (Parun.Types.ObjectLink).
+linkEnd :: ObjectLink.ObjectLink -> ObjectId.ObjectId
+linkEnd link = case link of
+  ObjectLink.ExiledWith oid -> oid
+
+-- | A link's words on the object carrying it, short for a tile and in full,
+-- naming its other end.
+dependentWords :: ObjectLink.ObjectLink -> Text.Text -> (String, Text.Text)
+dependentWords link other = case link of
+  ObjectLink.ExiledWith _ -> ("Exiled", Text.pack "Exiled with " <> other)
+
+-- | A link's words on its other end, short for a tile and in full, naming
+-- every object carrying it.
+holderWords :: ObjectLink.ObjectLink -> [Text.Text] -> (String, Text.Text)
+holderWords link dependents = case link of
+  ObjectLink.ExiledWith _ -> ("Exiling " <> show (length dependents), Text.pack "Exiled with it: " <> Wording.listing dependents)
+
+-- | The objects in the view carrying a link to `oid`, by relation, each with
+-- one of the links.
+linkedFrom :: PlayerView.PlayerView -> ObjectId.ObjectId -> [(ObjectLink.ObjectLink, [ObjectView.ObjectView])]
+linkedFrom view oid =
+  Map.elems $
+    Map.fromListWith
+      (\(_, later) (link, earlier) -> (link, earlier <> later))
+      [ (Codec.ObjectLink.tagOf link, (link, [d]))
+      | d <- Map.elems (Wording.objects view),
+        link <- Foldable.toList (ObjectView.links d),
+        linkEnd link == oid
+      ]
+
+-- | An object's links both ways, short for a tile and in full: its own,
+-- naming their other ends, then those naming it, a relation each. A
+-- face-down card the seat may not look at is "a face-down card" (CR 406.3).
+linked :: PlayerView.PlayerView -> ObjectView.ObjectView -> [(String, Text.Text)]
+linked view o =
+  [dependentWords link (Wording.named view (linkEnd link)) | link <- Foldable.toList (ObjectView.links o)]
+    <> [holderWords link (fmap dependentName ds) | (link, ds) <- linkedFrom view (ObjectView.object o)]
+  where
+    dependentName d
+      | Maybe.isNothing (ObjectView.characteristics d) && Maybe.isNothing (ObjectView.face d) = Text.pack "a face-down card"
+      | otherwise = Wording.nameOf view d
+
+-- | The objects linked to `oid` either way, which the board marks while
+-- `oid`'s sheet is open or previewed.
+linkedTo :: PlayerView.PlayerView -> ObjectId.ObjectId -> Set.Set ObjectId.ObjectId
+linkedTo view oid =
+  Set.fromList (foldMap (fmap linkEnd . Foldable.toList . ObjectView.links) (Map.lookup oid (Wording.objects view)))
+    <> Set.fromList [ObjectView.object d | (_, ds) <- linkedFrom view oid, d <- ds]
 
 -- | What on the stack targets the player, by name.
 targetingPlayer :: PlayerView.PlayerView -> PlayerId.PlayerId -> [Text.Text]
@@ -571,7 +623,7 @@ fullType o = case (ObjectView.ability o, ObjectView.characteristics o) of
         if null (supertypes <> types <> subtypes) then Text.pack "Emblem" else Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)
 
 -- | What the tile cannot fit: tapped, its designations and choices spelled
--- out, what it is attached to, what an ability says and what it targets, and
+-- out, what it is attached to, its links (linked), what an ability says and what it targets, and
 -- the card behind a face-down one.
 status :: Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 status texts view o =
@@ -582,6 +634,7 @@ status texts view o =
     <> [Text.pack tip | (_, tip) <- marked o <> chosen view o]
     <> [Text.pack "Keyword abilities: " <> Text.intercalate (Text.pack ", ") (keywords o) | not (null (keywords o))]
     <> [Text.pack "Attached to " <> Wording.recipientName view r | r <- Maybe.maybeToList (ObjectView.attachedTo o)]
+    <> fmap snd (linked view o)
     <> quoted texts view o
     <> targeting view o
     <> faceDown o

@@ -16,6 +16,7 @@ import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ObjectId as ObjectId
+import qualified Parun.Codec.ObjectLink as ObjectLink
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
@@ -36,7 +37,7 @@ import qualified Parun.Types.ObjectView as ObjectView
 -- anything but an ability on the stack; `targets` is empty for anything but a
 -- spell or ability on the stack with a target; `merged` lists a hidden
 -- component as null; `beneathCopy` is omitted for anything but a permanent a
--- copy effect changed; it and each chosen field are omitted when empty,
+-- copy effect changed; it, `links` and each chosen field are omitted when empty,
 -- Parun.Codec.Object's keys and shapes otherwise.
 codec :: Codec.Codec ObjectView.ObjectView
 codec = Fields.object $ do
@@ -72,6 +73,7 @@ codec = Fields.object $ do
   ownEffects <- Fields.defaulted "ownEffects" Nothing (Common.maybe ProjectedCharacteristics.codec) ObjectView.ownEffects
   merged <- Fields.defaulted "merged" Seq.empty (Common.seq (Common.maybe CardName.codec)) ObjectView.merged
   beneathCopy <- Fields.defaulted "beneathCopy" Nothing (Common.maybe CardName.codec) ObjectView.beneathCopy
+  links <- Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
   commanderTax <- Fields.defaulted "commanderTax" 0 Common.natural ObjectView.commanderTax
   pure
     ObjectView.MkObjectView
@@ -107,5 +109,6 @@ codec = Fields.object $ do
         ObjectView.chosenNumber = chosenNumber,
         ObjectView.chosenNumberBy = chosenNumberBy,
         ObjectView.chosenObjects = chosenObjects,
+        ObjectView.links = links,
         ObjectView.commanderTax = commanderTax
       }

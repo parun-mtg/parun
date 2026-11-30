@@ -3378,6 +3378,13 @@ details.pile[open] {
   outline-offset: 3px;
 }
 
+/* Linked to the card read (Board.linking): exiled with it, or holding it. */
+#app button.card.linked,
+#app .stack-item.linked {
+  outline: 3px dashed var(--band-multi);
+  outline-offset: 3px;
+}
+
 .seat-head.targeted .who {
   outline: 3px solid var(--act);
   outline-offset: 3px;
@@ -3397,7 +3404,8 @@ details.pile[open] {
 }
 
 .badge.marked,
-.badge.chosen-value {
+.badge.chosen-value,
+.badge.linked {
   background: color-mix(in srgb, var(--band-multi) 28%, var(--surface));
   border-color: var(--band-multi);
   color: var(--text);
