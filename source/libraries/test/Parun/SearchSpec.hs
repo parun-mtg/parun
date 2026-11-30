@@ -384,13 +384,13 @@ spec s registry = Spec.describe s "Search" $ do
     treed <- traverse (fmap (fmap spliced) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
     Spec.assertEqWith s "one card spliced, at Bob, in every seed, by the tree" treed (expected <$ treed)
 
-  Spec.it s "CR 702.42a the search bot casting Dream's Grip with three Islands searches it entwined and not" $ do
-    steps <- castLines s =<< castingAtLife s registry ["Dream's Grip"] (replicate 3 "Island") 20
-    Spec.assertEqWith s "both answers searched" (Set.fromList [decision | Search.Entwined decision <- steps]) (Set.fromList [EntwineDecision.Declines, EntwineDecision.Entwines])
+  Spec.it s "CR 702.42a the search bot casting Dream's Grip with two Islands searches it entwined and not" $ do
+    steps <- castLines s =<< castingAtLife s registry ["Dream's Grip"] (replicate 2 "Island") 20
+    Spec.assertEqWith s "both answers searched" (Set.fromList [entwined | Search.Entwined entwined <- steps]) (Set.fromList [EntwineDecision.Declines, EntwineDecision.Entwines])
 
   Spec.it s "CR 702.27a the search bot casting Elvish Fury with five Forests searches it bought back and not" $ do
     steps <- castLines s =<< castingAtLife s registry ["Elvish Fury"] (replicate 5 "Forest") 20
-    Spec.assertEqWith s "both answers searched" (Set.fromList [decision | Search.BoughtBack decision <- steps]) (Set.fromList [BuybackDecision.Declines, BuybackDecision.BuysBack])
+    Spec.assertEqWith s "both answers searched" (Set.fromList [bought | Search.BoughtBack bought <- steps]) (Set.fromList [BuybackDecision.Declines, BuybackDecision.BuysBack])
 
   Spec.it s "CR 702.132a the search bot casting Magma Hellion with seven Mountains searches it asking the opponent to assist and not" $ do
     steps <- castLines s =<< castingAtLife s registry ["Magma Hellion"] (replicate 7 "Mountain") 20
