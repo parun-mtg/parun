@@ -267,7 +267,12 @@ damagePart context measured group = case group of
           Quantity.Count _ -> True
           _ -> False
     text <- case Target.reading a of
-      Target.Stated q -> fmap (<> Text.pack " " <> to) (Target.amount q)
+      Target.Stated q -> do
+        n <- Target.amount q
+        -- Free: each amount spelled out again for the opponents' creatures
+        -- (Dagger Caster).
+        let again = Text.replace (Text.pack "each opponent and each creature an opponent controls") (Text.pack "each opponent and " <> n <> Text.pack " damage to each creature your opponents control")
+        n <> Text.pack " " <> to : [n <> Text.pack " " <> again to | again to /= to]
       Target.ForEach _ _ -> []
       Target.EqualTo e ->
         let later = to <> Text.pack " equal to " <> e

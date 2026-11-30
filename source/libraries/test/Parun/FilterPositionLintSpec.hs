@@ -2317,6 +2317,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Legion's End", 3), -- its battlefield and graveyard exiles' objects and its hand sweep's filter
         ("Maelstrom Pulse", 1), -- its destroy's object
+        ("Deputy of Detention", 1), -- its exile's object
         ("Isle of Vesuva", 1), -- its chaos destroy's object
         ("Legions to Ashes", 1), -- its exile's object
         ("Rat King, Verminister", 1), -- its return's object
@@ -2503,6 +2504,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Soul of Shandalar", 2), -- both abilities' second target slots, Flame Wave's sentence
         ("Cloak and Dagger, Entwined", 1), -- its trigger's second target slot, Soul of Shandalar's shape
         ("Legion's End", 1), -- its exile's object, relative to the target's controller
+        ("Deputy of Detention", 1), -- its exile's object, relative to the target's controller
         ("Run Away Together", 2), -- both target slots, each relative to the other
         ("Kitsune, Dragon's Daughter", 2), -- both target slots, Run Away Together's shape
         ("Trial of Agony", 1), -- its second target slot, Sorrow's Path's shape
