@@ -175,12 +175,15 @@ costsOn attacker target gs =
       -- outlives the object that resolved. Its "you" is the row's controller,
       -- since that object may have left the battlefield; its tag is that object.
       --
-      -- A row's EveryAttack cost, judged once per row rather than once per
-      -- player it applies to, is not implemented (#10433).
+      -- An EveryAttack row (War Tax) protects nobody, so it is read over the
+      -- one player it charges, the attacker's controller (CR 508.1h), and
+      -- counted once per row rather than once per player it applies to.
+      payer = Projection.controllerOf attacker gs
       fromRows pid =
         concatMap
           (\(row, ac) -> foldMap (\source -> fromCostOver (Just pid) (RowSource.controller row) source ac) (RowSource.object row))
-          (filter ((/= AttackCostScope.EveryAttack) . AttackCost.scope . snd) (PlayerEffect.attackCostsOver pid gs))
+          (filter (readOver pid . AttackCost.scope . snd) (PlayerEffect.attackCostsOver pid gs))
+      readOver pid scope = (scope == AttackCostScope.EveryAttack) == (payer == Just pid)
    in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
         <> concatMap fromRows (Map.keys (GameState.players gs))
 

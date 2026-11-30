@@ -40,7 +40,7 @@ data AttackCostScope
   | -- | Baird, Steward of Argive, Norn's Annex, Sphere of Safety, Archangel of
     -- Tithes.
     ControllerAndPlaneswalkers
-  | -- | Oppressive Rays, Exalted Dragon. Every announcement is taxed, whatever
+  | -- | Oppressive Rays, Exalted Dragon, War Tax. Every announcement is taxed, whatever
     -- CR 508.1b named and whoever controls the taxing permanent -- so this arm
     -- reads no controller, where both arms above must have one.
     EveryAttack
