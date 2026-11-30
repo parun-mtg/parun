@@ -162,6 +162,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
@@ -1931,7 +1932,9 @@ effectObjectRefs effect =
         Effect.ChoosePermanents {} -> []
         Effect.ChooseGroup choice -> read_ (Resolve.groupingRefs (ChooseGroup.among choice) <> Foldable.toList (ChooseGroup.about choice))
         Effect.RollDie {} -> []
-        Effect.FlipCoin {} -> []
+        -- CR 705's per-object coins: the objects the coins belong to, read and
+        -- never moved.
+        Effect.FlipCoin flipCoin -> read_ (Maybe.maybeToList (FlipCoin.each flipCoin))
         Effect.TakeExtraTurn {} -> []
         Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> read_ [ref]
         Effect.Ante (Ante.MkAnte _ ref _) -> read_ [ref]
@@ -5086,6 +5089,9 @@ boundPlurally effect = case effect of
   -- ever the singular shape -- not even for "destroy target creature".
   Effect.Destroy (Destroy.MkDestroy _ _ _ mBuried mPermanents) ->
     Maybe.maybeToList mBuried <> Maybe.maybeToList mPermanents
+  -- CR 705's per-object coins: Parun.Engine.Resolve's FlipCoin arm binds
+  -- either side's objects as a group however few, the destruction's shape.
+  Effect.FlipCoin flipCoin | Maybe.isJust (FlipCoin.each flipCoin) -> FlipCoin.slot flipCoin : Maybe.maybeToList (FlipCoin.misses flipCoin)
   -- CR 701.9's look-back slot, the destruction's shape and for its
   -- reason: the counted discard's arm binds the group however few cards
   -- moved, so no ref test and no count test. Psychic Miasma's "if a land

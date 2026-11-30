@@ -2869,7 +2869,8 @@ boundSlots effect = case effect of
   Effect.RollDie rollDie -> Set.singleton (RollDie.slot rollDie) <> foldMap Set.singleton (RollDie.other rollDie) <> foldMap (Set.singleton . RollExtreme.slot) (RollDie.extreme rollDie)
   -- CR 705.2: how many of the instruction's flips the flipping player won (or
   -- how many coins came up heads), and, where the card reads it, how many they
-  -- lost, for a later effect of this resolution to read as Quantity.InSlot.
+  -- lost, for a later effect of this resolution to read as Quantity.InSlot --
+  -- or, where the coins belong to objects, the objects on either side.
   Effect.FlipCoin flipCoin -> Set.singleton (FlipCoin.slot flipCoin) <> foldMap Set.singleton (FlipCoin.misses flipCoin)
   -- Three slots CR 701.8's destruction may define: how many permanents it
   -- ACTUALLY destroyed, for a later "for each ... destroyed this way"; the cards

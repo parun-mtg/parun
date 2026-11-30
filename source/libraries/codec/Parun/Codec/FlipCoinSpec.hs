@@ -6,6 +6,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.FlipCoin as FlipCoin
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
@@ -24,7 +25,8 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
           FlipCoin.reading = CoinReading.Wins,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "flip"),
           FlipCoin.misses = Nothing,
-          FlipCoin.flipper = FlipCoin.defaultFlipper
+          FlipCoin.flipper = FlipCoin.defaultFlipper,
+          FlipCoin.each = Nothing
         }
       " {\"slot\":\"flip\"} "
   Spec.it s "several coins read for their faces" $
@@ -36,7 +38,8 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
           FlipCoin.reading = CoinReading.Heads,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "flip"),
           FlipCoin.misses = Nothing,
-          FlipCoin.flipper = FlipCoin.defaultFlipper
+          FlipCoin.flipper = FlipCoin.defaultFlipper,
+          FlipCoin.each = Nothing
         }
       " {\"count\":{\"type\":\"Literal\",\"value\":5},\"reading\":\"Heads\",\"slot\":\"flip\"} "
   -- Both tallies of one instruction (Mutalith Vortex Beast).
@@ -49,7 +52,8 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
           FlipCoin.reading = CoinReading.Wins,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "won"),
           FlipCoin.misses = Just (SlotName.MkSlotName (Text.pack "lost")),
-          FlipCoin.flipper = FlipCoin.defaultFlipper
+          FlipCoin.flipper = FlipCoin.defaultFlipper,
+          FlipCoin.each = Nothing
         }
       " {\"misses\":\"lost\",\"slot\":\"won\"} "
   -- Mana Clash's second instruction: the target opponent's own flip.
@@ -62,7 +66,22 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
           FlipCoin.reading = CoinReading.Heads,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "theirHeads"),
           FlipCoin.misses = Just (SlotName.MkSlotName (Text.pack "theirTails")),
-          FlipCoin.flipper = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
+          FlipCoin.flipper = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+          FlipCoin.each = Nothing
         }
       " {\"flipper\":{\"type\":\"InSlot\",\"value\":\"target\"},\"misses\":\"theirTails\",\"reading\":\"Heads\",\"slot\":\"theirHeads\"} "
+  -- Rakdos, the Showstopper's: one coin for each object a ref names.
+  Spec.it s "a coin for each object" $
+    Common.assertCodec
+      s
+      FlipCoin.codec
+      FlipCoin.MkFlipCoin
+        { FlipCoin.count = Quantity.Literal 1,
+          FlipCoin.reading = CoinReading.Heads,
+          FlipCoin.slot = SlotName.MkSlotName (Text.pack "heads"),
+          FlipCoin.misses = Just (SlotName.MkSlotName (Text.pack "tails")),
+          FlipCoin.flipper = FlipCoin.defaultFlipper,
+          FlipCoin.each = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "them")))
+        }
+      " {\"each\":{\"type\":\"InSlot\",\"value\":\"them\"},\"misses\":\"tails\",\"reading\":\"Heads\",\"slot\":\"heads\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s FlipCoin.codec
