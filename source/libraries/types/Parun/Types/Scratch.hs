@@ -38,8 +38,8 @@ data Scratch = MkScratch
     -- than an effect (Event.payingOnResolution). False outside one.
     payingOnResolution :: !Bool,
     -- | CR 609.1: the spell or ability whose effect is being
-    -- performed (Event.causedBy), which Moved and Discarded record as their
-    -- cause. Nothing outside one, and inside a cost's payment outside a
+    -- performed (Event.causedBy), which Moved, Discarded and a life change
+    -- record as their cause. Nothing outside one, and inside a cost's payment outside a
     -- resolution (Parun.Engine.Cost.payComponent).
     causing :: !(Maybe Cause.Cause),
     -- | CR 616.1 and Lich's Mirror's ruling: the objects a state-based action

@@ -437,7 +437,7 @@ witherSpec s registry =
       Spec.assertEqWith s "bob lost the two life" (S.lifeOf S.bob after) (Just 18)
       -- CR 119.2's EVENT and not only the total: lifeLostBy skips infect's
       -- diverted damage, and this is what keeps wither out of that skip.
-      Spec.assertEqWith s "a life-loss event was recorded" (elem (GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 2 True (Just LifeLossCause.ByDamage))) (S.eventsOf after)) True
+      Spec.assertEqWith s "a life-loss event was recorded" (elem (GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 2 True (Just LifeLossCause.ByDamage) Nothing)) (S.eventsOf after)) True
       Spec.assertEqWith s "bob has no poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 0
       Spec.assertEqWith
         s

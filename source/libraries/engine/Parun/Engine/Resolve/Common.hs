@@ -2655,7 +2655,13 @@ recordCounteredWith source acquisition logged gs =
 -- an exile as a champion ability's.
 causeOf :: ObjectId -> ObjectId -> PlayerId -> GameState -> Cause.Cause
 causeOf resolving source controller gs =
-  Cause.MkCause {Cause.controller = controller, Cause.source = source, Cause.keyword = Event.keywordOf resolving gs}
+  Cause.MkCause
+    { Cause.controller = controller,
+      Cause.source = source,
+      Cause.keyword = Event.keywordOf resolving gs,
+      -- A mana ability resolves off the stack (CR 605.3b), as no spell does.
+      Cause.kind = if Game.zoneOf resolving gs == Just Zone.Stack then Game.stackObjectKind resolving gs else Nothing
+    }
 
 -- CR 607.2a's link, filed as the instruction that made it finishes: every card
 -- that ARRIVED in exile while the effect ran is filed against that effect's

@@ -572,7 +572,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- An index answers each of these: every position in the offer, equal
   -- entries included.
   Spec.it s "picks any index into the offer" $ do
-    let gained who = GameEvent.LifeGained (LifeChange.MkLifeChange who 4 True Nothing)
+    let gained who = GameEvent.LifeGained (LifeChange.MkLifeChange who 4 True Nothing Nothing)
         shape power = EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty}
         entry source = ReplacementEntry.MkReplacementEntry (ObjectId.MkObjectId source) (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Assemble (Filter.And []) (InstructionRewrite.Scaled (Scaling.Multiply 2))))
     Spec.assertEqWith s "occurrences" (drawn (Prompt.ChooseDelayedTriggerEvent decider S.alice oid (gained S.alice NonEmpty.:| [gained S.bob]))) (Set.fromList [0, 1])

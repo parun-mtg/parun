@@ -245,7 +245,12 @@
                   "value": {
                     "player": 0,
                     "amount": 4,
-                    "first": true
+                    "first": true,
+                    "causedBy": {
+                      "controller": 0,
+                      "source": 15,
+                      "kind": "TriggeredAbility"
+                    }
                   }
                 },
                 {
@@ -253,7 +258,12 @@
                   "value": {
                     "player": 1,
                     "amount": 4,
-                    "first": true
+                    "first": true,
+                    "causedBy": {
+                      "controller": 0,
+                      "source": 15,
+                      "kind": "TriggeredAbility"
+                    }
                   }
                 },
                 {
@@ -261,7 +271,12 @@
                   "value": {
                     "player": 2,
                     "amount": 4,
-                    "first": true
+                    "first": true,
+                    "causedBy": {
+                      "controller": 0,
+                      "source": 15,
+                      "kind": "TriggeredAbility"
+                    }
                   }
                 }
               ],
@@ -303,7 +318,12 @@
                   "value": {
                     "player": 0,
                     "amount": 4,
-                    "first": true
+                    "first": true,
+                    "causedBy": {
+                      "controller": 0,
+                      "source": 15,
+                      "kind": "TriggeredAbility"
+                    }
                   }
                 },
                 {
@@ -311,7 +331,12 @@
                   "value": {
                     "player": 1,
                     "amount": 4,
-                    "first": true
+                    "first": true,
+                    "causedBy": {
+                      "controller": 0,
+                      "source": 15,
+                      "kind": "TriggeredAbility"
+                    }
                   }
                 },
                 {
@@ -319,7 +344,12 @@
                   "value": {
                     "player": 2,
                     "amount": 4,
-                    "first": true
+                    "first": true,
+                    "causedBy": {
+                      "controller": 0,
+                      "source": 15,
+                      "kind": "TriggeredAbility"
+                    }
                   }
                 }
               ],
