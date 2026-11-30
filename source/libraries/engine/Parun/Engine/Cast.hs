@@ -40,6 +40,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
@@ -85,7 +86,6 @@ import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
-import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.ExileLink as ExileLink
@@ -3526,9 +3526,9 @@ spendPlayBudget pid played permission = Monad.forM_ (permission >>= ExilePlayPer
 -- CR 400.7i / 614.1d: a land `pid` plays out of exile or a graveyard under
 -- the card's own permission enters as ExilePlayPermission.landEnters says, as
 -- a replacement effect: one floating EntryR row naming the land
--- (replacementRow), which the move's CarryOver.Played follows onto the
--- permanent, so it competes under CR 616.1 with an "enter untapped" row
--- (Spelunking's ruling, 2023-11-10).
+-- (Parun.Engine.Replacement.replacementRow), which the move's
+-- CarryOver.Played follows onto the permanent, so it competes under CR 616.1
+-- with an "enter untapped" row (Spelunking's ruling, 2023-11-10).
 -- Installed for this play alone, not bound to the card, so the card put onto
 -- the battlefield by anything else enters untapped, as #2398 settled. Its
 -- timestamp, for playLand to drop the row after the move; Nothing where no row
@@ -3549,7 +3549,7 @@ installLandEntry pid oid gs = case Game.lookupObject oid gs of
       ExilePlayPermission.landEnters permission == TapState.Tapped -> do
         let src = ExilePlayPermission.source permission
         live <- State.get
-        let (ts, stamped) = replacementRow src (Maybe.fromMaybe pid (Projection.controllerOf src live)) Binding.playedLand oid (entryRewriting Binding.playedLand (EntryRewrite.EntersTapState TapState.Tapped)) live
+        let (ts, stamped) = Replacement.replacementRow src (Maybe.fromMaybe pid (Projection.controllerOf src live)) Binding.playedLand oid (Replacement.entryRewriting Binding.playedLand (EntryRewrite.EntersTapState TapState.Tapped)) live
         State.put stamped
         pure (Just ts)
   _ -> pure Nothing
@@ -3567,35 +3567,8 @@ installSpellEntry pid permission spell gs = case permission of
   Just held
     | ExilePlayPermission.spellEnters held == TapState.Tapped ->
         let src = ExilePlayPermission.source held
-         in snd (replacementRow src (Maybe.fromMaybe pid (Projection.controllerOf src gs)) Binding.castSpell spell (entryRewriting Binding.castSpell (EntryRewrite.EntersTapState TapState.Tapped)) gs)
+         in snd (Replacement.replacementRow src (Maybe.fromMaybe pid (Projection.controllerOf src gs)) Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell (EntryRewrite.EntersTapState TapState.Tapped)) gs)
   _ -> gs
-
--- CR 614.3: one floating row from `src`, controlled by `controller`, with
--- `slot` bound to `oid`, and the timestamp it was stored at. Uses.Once with
--- expiry Never, since the object it names enters or leaves the stack once and
--- the rider states no duration.
-replacementRow :: ObjectId -> PlayerId -> SlotName.SlotName -> ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState -> (Timestamp.Timestamp, GameState)
-replacementRow src controller slot oid effect gs =
-  let (ts, stamped) = Game.freshTimestamp gs
-      active =
-        ActiveReplacement.MkActiveReplacement
-          { ActiveReplacement.effect = effect,
-            ActiveReplacement.source = src,
-            ActiveReplacement.controller = controller,
-            ActiveReplacement.timestamp = ts,
-            ActiveReplacement.expiry = Expiry.Never,
-            ActiveReplacement.uses = Uses.Once,
-            ActiveReplacement.origin = ReplacementOrigin.Other,
-            ActiveReplacement.condition = Nothing,
-            ActiveReplacement.rider = Nothing,
-            ActiveReplacement.slots = Map.singleton slot (Set.singleton (Recipient.ToObject oid)),
-            ActiveReplacement.choices = SourceContext.choicesOf (Game.acquisitionOf src gs) src gs
-          }
-   in (ts, stamped {GameState.stored = (GameState.stored stamped) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored stamped)}})
-
--- CR 614.1d: rewriting the entry of the object `slot` binds.
-entryRewriting :: SlotName.SlotName -> EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
-entryRewriting slot rewrite = ReplacementEffect.EntryR (EntryR.MkEntryR (Filter.Type.IsBound slot) rewrite)
 
 -- CR 601.3: PlayerEffect.castPermissionOptions for a cast of `oid` out of
 -- `origin`, open without a grant where the card carries a permission of its own
@@ -3871,7 +3844,7 @@ installPermissionEntry :: PlayerId -> Maybe (ObjectId, CastFromZone.CastFromZone
 installPermissionEntry caster permission spell gs = case permission of
   Just (src, grant)
     | Just counters <- CastFromZone.entersWith grant ->
-        snd (replacementRow src caster Binding.castSpell spell (entryRewriting Binding.castSpell (EntryRewrite.WithCounters counters)) gs)
+        snd (Replacement.replacementRow src caster Binding.castSpell spell (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters counters)) gs)
   _ -> gs
 
 -- CR 614.1a / 608.2n / 701.6a: "If a spell cast this way would be put into a
@@ -3898,7 +3871,7 @@ installPermissionExile caster permission spell gs = case permission of
                   ZoneChangePattern.duringResolution = False
                 }
             exile = ZoneChangeR.MkZoneChangeR leaving Zone.Exile False False LibraryPosition.defaultValue False Nothing Seq.empty
-         in snd (replacementRow src caster Binding.castSpell spell (ReplacementEffect.ZoneChangeR exile) gs)
+         in snd (Replacement.replacementRow src caster Binding.castSpell spell (ReplacementEffect.ZoneChangeR exile) gs)
   _ -> gs
 
 -- CR 205.1b / 400.7a: "If you do, it ... is a Vampire in addition to its other

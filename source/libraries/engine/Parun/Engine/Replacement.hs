@@ -5694,3 +5694,30 @@ asPhaseBegin event = case event of
   ProposedEvent.WouldThrow _ -> Nothing
   ProposedEvent.WouldLoseGame {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
+
+-- CR 614.3: one floating row from `src`, controlled by `controller`, with
+-- `slot` bound to `oid`, and the timestamp it was stored at. Uses.Once with
+-- expiry Never, since the object it names enters or leaves the stack once and
+-- the rider states no duration.
+replacementRow :: ObjectId -> PlayerId -> SlotName.SlotName -> ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState -> (Timestamp, GameState)
+replacementRow src controller slot oid effect gs =
+  let (ts, stamped) = Game.freshTimestamp gs
+      active =
+        ActiveReplacement.MkActiveReplacement
+          { ActiveReplacement.effect = effect,
+            ActiveReplacement.source = src,
+            ActiveReplacement.controller = controller,
+            ActiveReplacement.timestamp = ts,
+            ActiveReplacement.expiry = Expiry.Never,
+            ActiveReplacement.uses = Uses.Once,
+            ActiveReplacement.origin = ReplacementOrigin.Other,
+            ActiveReplacement.condition = Nothing,
+            ActiveReplacement.rider = Nothing,
+            ActiveReplacement.slots = Map.singleton slot (Set.singleton (Recipient.ToObject oid)),
+            ActiveReplacement.choices = SourceContext.choicesOf (Game.acquisitionOf src gs) src gs
+          }
+   in (ts, stamped {GameState.stored = (GameState.stored stamped) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored stamped)}})
+
+-- CR 614.1d: rewriting the entry of the object `slot` binds.
+entryRewriting :: SlotName.SlotName -> EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+entryRewriting slot rewrite = ReplacementEffect.EntryR (EntryR.MkEntryR (Filter.Type.IsBound slot) rewrite)

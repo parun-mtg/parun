@@ -2,6 +2,7 @@ module Parun.Types.ManaRiderEffect where
 
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.WithCounters as WithCounters
 
 -- | CR 106.6's second shape, reduced to its payload: WHAT a mana-producing
 -- effect does to the spell or ability its mana is spent on, once the rider's
@@ -48,4 +49,8 @@ data ManaRiderEffect
     -- (Parun.Engine.Event.carryOver), which is what makes it observable at all --
     -- a haste on a spell is nothing.
     GainsKeyword Keyword.Keyword Duration.Duration
+  | -- | CR 614.1d: the permanent the spell the mana paid for becomes enters
+    -- with these additional counters. Guildmages' Forum's "that creature
+    -- enters with an additional +1/+1 counter on it" is the printing.
+    EntersWithCounters WithCounters.WithCounters
   deriving (Eq, Ord, Show)

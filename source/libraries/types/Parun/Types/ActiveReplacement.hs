@@ -117,8 +117,9 @@ data ActiveReplacement = MkActiveReplacement
     -- "that spell"), which a printed Filter cannot do.
     --
     -- EMPTY for a row installed outside a resolution, but for a cast
-    -- permission's entry rider, which names its spell
-    -- (Parun.Engine.Cast.installPermissionEntry): the projection's side of
+    -- permission's entry rider and a mana rider's, which name their spell
+    -- (Parun.Engine.Cast.installPermissionEntry,
+    -- Parun.Engine.ManaRider.granted): the projection's side of
     -- Parun.Engine.Replacement.collect carries none at all, a permanent's static
     -- ability having no resolution behind it.
     --

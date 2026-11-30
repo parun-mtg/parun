@@ -12,13 +12,16 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
@@ -56,11 +59,14 @@ uncounterable oid gs = case Game.lookupObject oid gs of
     let stops rider = case ManaRider.effect rider of
           ManaRiderEffect.CantBeCountered -> matchesCondition oid gs rider
           ManaRiderEffect.GainsKeyword {} -> False
+          ManaRiderEffect.EntersWithCounters {} -> False
      in any (maybe False stops . ManaUnit.rider) (Mana.unwrap (Object.manaSpent object))
 
 -- | CR 106.6a's eager road, and the one CR 611.2 effect in the engine that no
 -- resolution mints: "if the spell or ability creates a continuous effect ... if
 -- the mana is spent, a separate effect is created once for each mana produced".
+-- An EntersWithCounters rider takes the same road as a CR 614.1d replacement
+-- row instead, one per unit too: two Guildmages' Forum mana give two counters.
 -- Called by Parun.Engine.Cost.recordPayment, for the caster's payment and an
 -- assisting player's alike, on the same state CR 400.7d's record is written to.
 --
@@ -91,10 +97,20 @@ granted oid spent gs =
         rider <- ManaUnit.rider unit
         grant <- case ManaRider.effect rider of
           ManaRiderEffect.CantBeCountered -> Nothing
-          ManaRiderEffect.GainsKeyword keyword duration -> Just (keyword, duration)
+          ManaRiderEffect.GainsKeyword keyword duration -> Just (Left (keyword, duration))
+          ManaRiderEffect.EntersWithCounters counters -> Just (Right counters)
         Monad.guard (matchesCondition oid gs rider)
         pure grant
-      mint g (keyword, duration) = case Projection.controllerOf oid g of
+      mint g = either (mintGrant g) (mintEntry g)
+      -- CR 614.1d / 614.12: one floating EntryR row naming the spell, which
+      -- Parun.Engine.Event.reenter follows onto the permanent it becomes, as
+      -- Parun.Engine.Cast.installPermissionEntry's does. A spell that never
+      -- enters (countered, or a mutating spell merging, CR 702.140c) leaves the
+      -- row unread. No controller is mintGrant's unreachable case below.
+      mintEntry g counters = case Projection.controllerOf oid g of
+        Nothing -> g
+        Just controller -> snd (Replacement.replacementRow oid controller Binding.castSpell oid (Replacement.entryRewriting Binding.castSpell (EntryRewrite.WithCounters counters)) g)
+      mintGrant g (keyword, duration) = case Projection.controllerOf oid g of
         -- No controller is no CR 109.5 "you" to arm a duration against.
         -- Unreachable on this road -- the paid-for object is on the stack, and
         -- controllerOf falls back to its owner -- and written out because arm is
