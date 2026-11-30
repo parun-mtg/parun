@@ -1867,7 +1867,7 @@ bakeRowPlayers players =
     one named = case Set.toList named of
       [pid] -> Just pid
       _ -> Nothing
-    bake = Identity.Identity . Filter.bakeBound (Map.mapMaybe one players) Map.empty Map.empty Map.empty
+    bake = Identity.Identity . Filter.bakeBound (Map.mapMaybe one players) Map.empty Map.empty (const Nothing)
     damage =
       Children.MkDamagePatternChildren
         { Children.damageFilter = bake,
@@ -1881,7 +1881,8 @@ bakeRowPlayers players =
 -- CR 611.2c: a combat restriction's stored class, every slot it names baked
 -- (Parun.Engine.Filter.bakeBound) since the slots die with this resolution: its
 -- players, its objects, and the players related to its objects' controllers
--- through the resolution's own CR 608.2h reader (effectContext), and the
+-- through the resolution's own CR 608.2h reader (effectContext), the numbers
+-- its slots hold (Filter.boundOperand, Rumbling Ruin's "that number"), and the
 -- colour its source has chosen (Filter.bakeChosenColors, Skrelv, Defector
 -- Mite). Read live afterwards, so a permanent arriving later is in the class.
 storedClass :: Map.Map SlotName (Set Recipient) -> ObjectId -> PlayerId -> ObjectId -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
@@ -1891,7 +1892,7 @@ storedClass legal resolving controller source gs =
       (Map.union (Binding.playersIn legal) (Binding.playerSlots bindings))
       (Binding.objectsBySlot legal bindings)
       (fmap related (Filter.slotControllers context))
-      Map.empty
+      (Filter.boundOperand context)
   where
     bindings = slotBindings resolving gs
     context = effectContext gs resolving controller source legal bindings

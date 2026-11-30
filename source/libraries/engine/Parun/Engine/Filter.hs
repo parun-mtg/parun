@@ -2297,6 +2297,15 @@ loyaltyOffBattlefield at printed
         Loyalty.Literal n -> toInteger n
         Loyalty.Variable -> 0
 
+-- CR 608.2h: the number an operand reads off this resolution's slots, a bound
+-- object's measure or a slot's amount, for bakeBound to fix before the slot
+-- dies. Nothing for every other operand, which the match reads itself.
+boundOperand :: Context -> Operand.Operand -> Maybe Integer
+boundOperand context operand = case operand of
+  Operand.OfBound bound -> Map.lookup (BoundMeasure.slot bound, BoundMeasure.measure bound) (slotMeasures context)
+  Operand.AmountInSlot slot -> toInteger <$> Map.lookup slot (boundAmounts context)
+  _ -> Nothing
+
 -- What a Measures atom's operand reads: a literal, the candidate's own view, or
 -- a number the Context carries, Nothing where the Context carries none.
 operandValue :: Context -> View -> Operand.Operand -> Maybe Integer
@@ -2304,8 +2313,8 @@ operandValue context view operand = case operand of
   Operand.Literal n -> Just n
   Operand.Own measure -> measureOf measure view
   Operand.OfSource measure -> Map.lookup measure (sourceMeasures context)
-  Operand.OfBound bound -> Map.lookup (BoundMeasure.slot bound, BoundMeasure.measure bound) (slotMeasures context)
-  Operand.AmountInSlot slot -> toInteger <$> Map.lookup slot (boundAmounts context)
+  Operand.OfBound _ -> boundOperand context operand
+  Operand.AmountInSlot _ -> boundOperand context operand
   Operand.EnclosingAmount -> slotAmount context (controller view)
   -- Not one number but one per other candidate, which the Measures arm of
   -- `matches` reads itself.
@@ -3628,7 +3637,7 @@ bakeCost slot object =
   Identity.runIdentity
     . Children.costChildren
       Children.costLeaves
-        { Children.costFilter = Identity.Identity . bakeBound Map.empty (Map.singleton slot (Set.singleton object)) Map.empty Map.empty
+        { Children.costFilter = Identity.Identity . bakeBound Map.empty (Map.singleton slot (Set.singleton object)) Map.empty (const Nothing)
         }
 
 -- CR 603.2: replace every HeldByBound atom whose slot this environment names
@@ -3649,13 +3658,13 @@ bakeCost slot object =
 --
 -- Every nest is descended into, the descent overBoundSlotsWith makes: a slot
 -- named inside one must be baked before the match or it can never be answered.
--- A Measures atom's OfBound operand whose slot and measure `measures` names
--- becomes that literal (CR 608.2h), so a stored prohibition keeps CR 601.3a's
--- lookahead bounded by literals (manaValueThresholds): Living Breakthrough's
--- "the same mana value as that spell". No other slot is substituted: an
--- AmountInSlot operand's slot holds a number the Context carries into the
--- match, and IsControllerOfBound's and HoldsBoundAtLeast's hold objects,
--- answered by Parun.Engine.Count.bakePerspective.
+-- A Measures or HasCounters atom's operand that `measures` answers becomes
+-- that literal (CR 608.2h), so a stored prohibition keeps CR 601.3a's
+-- lookahead bounded by literals (manaValueThresholds) and a stored class keeps
+-- the number its slot died holding (boundOperand): Living Breakthrough's "the
+-- same mana value as that spell", Rumbling Ruin's "that number".
+-- IsControllerOfBound's and HoldsBoundAtLeast's slots hold objects, answered
+-- by Parun.Engine.Count.bakePerspective.
 --
 -- NO DESCENT INTO A KEYWORD, unlike `rewrite` above, and the difference is
 -- load-bearing: HasKeyword compares its keyword against the PROJECTION's keyword
@@ -3663,7 +3672,7 @@ bakeCost slot object =
 -- key the projection can never hold. There is no reading of a card under which a
 -- keyword's own criterion names a trigger's player anyway -- CR 702.14c's
 -- criterion is a land description.
-bakeBound :: Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (PlayerRelation.PlayerRelation -> Set.Set PlayerId.PlayerId) -> Map.Map (SlotName.SlotName, Measure.Measure) Integer -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
+bakeBound :: Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (PlayerRelation.PlayerRelation -> Set.Set PlayerId.PlayerId) -> (Operand.Operand -> Maybe Integer) -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 bakeBound players objects controllers measures predicate = case predicate of
   Filter.HeldByBound holder slot -> maybe predicate (Filter.HeldByPlayer holder) (Map.lookup slot players)
   Filter.OfBoundPlayer slot -> maybe predicate Filter.OfSpecificPlayer (Map.lookup slot players)
@@ -3679,11 +3688,10 @@ bakeBound players objects controllers measures predicate = case predicate of
   -- too: the host is read live as the ability resolves.
   Filter.ControllerRelatesToBound relation Hop.Itself slot -> maybe predicate (\related -> Filter.Or (fmap (Filter.HeldByPlayer Holder.Controller) (Set.toList (related relation)))) (Map.lookup slot controllers)
   Filter.Measures m
-    | Operand.OfBound (BoundMeasure.MkBoundMeasure slot measure) <- Measures.operand m,
-      Just n <- Map.lookup (slot, measure) measures ->
+    | Just n <- measures (Measures.operand m) ->
         Filter.Measures m {Measures.operand = Operand.Literal n}
-  Filter.HasCounters comparison (Operand.OfBound (BoundMeasure.MkBoundMeasure slot measure)) kind
-    | Just n <- Map.lookup (slot, measure) measures ->
+  Filter.HasCounters comparison operand kind
+    | Just n <- measures operand ->
         Filter.HasCounters comparison (Operand.Literal n) kind
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeBound players objects controllers measures)) predicate)
 
