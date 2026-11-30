@@ -45,6 +45,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardIdentity as CardIdentity
@@ -56,6 +57,7 @@ import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Features as Features
 import qualified Parun.Types.Game as Game.Type
@@ -365,9 +367,10 @@ sample (MkPrior prior) memory viewer gs =
 -- 'mistaken' decision the best below the best taken, where one is; every other
 -- prompt answered by the random bot (Game.bot). It searches priority
 -- decisions ('options'), each action beside each 'Line' of answers to the
--- CR 601.2b announcements, announced numbers of targets and choices of
--- targets it leads to, a triggered ability's put on the stack before its next
--- priority decision included ('aimed', 'lined'), and the first declaration of
+-- CR 601.2b announcements, announced numbers of targets, choices of targets
+-- and choice of an assisting player (CR 702.132a) it leads to, a triggered
+-- ability's put on the stack before its next priority decision included
+-- ('aimed', 'lined'), and the first declaration of
 -- attackers ('attacks') and of blockers ('blocks'). The line of the action
 -- taken is kept in `aim` and answers those prompts where it still may, past
 -- each step that lapses ('stepping'). A priority decision it does not search
@@ -383,10 +386,9 @@ sample (MkPrior prior) memory viewer gs =
 -- searched decision starts `clock`, and stops playing out once it runs out
 -- ('spending').
 --
--- Not implemented: searching a line past a buyback, entwine, splice or
--- assist announcement (CR 601.2b, 702.132a), or more than 'widest' lines,
--- past which a line ends at its first choice of targets; the random bot
--- answers the rest (#10553).
+-- Not implemented: searching more than 'widest' lines, past which a line
+-- ends at its first choice of targets; the random bot answers the rest
+-- (#10559).
 search :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Prior -> Game.Play m [Watched] -> Game.Play m Memory -> Aim m -> Game.Play m () -> Clock m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 search registry budget weights prior watched recalled aim breathe clock = Answerer.MkAnswerer $ \asked ->
   let dealing pid = do
@@ -454,6 +456,14 @@ data Step
   | -- | The times an optional additional cost of that keyword's instance is
     -- paid (CR 601.2b, 702.33a).
     Kicked Keyword.Keyword (Maybe KeywordInstance.KeywordInstance) KickerDecision.KickerDecision
+  | -- | Whether the entwine cost is paid (CR 601.2b, 702.42a).
+    Entwined EntwineDecision.EntwineDecision
+  | -- | Whether the buyback cost is paid (CR 601.2b, 702.27a).
+    BoughtBack BuybackDecision.BuybackDecision
+  | -- | The cards spliced onto the spell, in order (CR 601.2b, 702.47a).
+    Spliced [ObjectId.ObjectId]
+  | -- | The player asked to assist, if any (CR 601.2g, 702.132a).
+    Assisted (Maybe PlayerId.PlayerId)
   | -- | The value announced for that variable (CR 601.2b, 107.3a).
     Valued SlotName.SlotName Natural
   | -- | Each slot's announced number of targets (CR 601.2c).
@@ -531,9 +541,11 @@ data Lined r = MkLined [(Step, r)] (Step -> Maybe r) Bool
 
 -- | The prompt's decider, chooser and how a line answers it, where a line
 -- does: a modal choice (Engine.Modal.selections), a cost to cast for, an
--- optional additional cost's times paid, a variable's value (CR 601.2b), an
--- announcement of numbers of targets ('announcements', 'announcing') and a
--- choice of targets ('aims', 'fitting'; CR 601.2c, 603.3d).
+-- optional additional cost's times paid, whether an entwine or a buyback cost
+-- is paid, the cards spliced in each order, a variable's value (CR 601.2b),
+-- an announcement of numbers of targets ('announcements', 'announcing'), a
+-- choice of targets ('aims', 'fitting'; CR 601.2c, 603.3d) and the player
+-- asked to assist, if any (CR 601.2g, 702.132a).
 lined :: Prompt.Prompt r -> Maybe (Decider.Decider, PlayerId.PlayerId, Lined r)
 lined prompt = case prompt of
   Prompt.ChooseModes decider chooser _ legal selection ->
@@ -542,6 +554,18 @@ lined prompt = case prompt of
   Prompt.ChooseKicker decider chooser _ keyword which limit ->
     let paid = fmap KickerDecision.Pays [0 .. Maybe.fromMaybe 1 limit]
      in Just (decider, chooser, MkLined [(Kicked keyword which times, times) | times <- paid] (\step -> case step of Kicked k i (KickerDecision.Pays times) | k == keyword && i == which && maybe True (times <=) limit -> Just (KickerDecision.Pays times); _ -> Nothing) False)
+  Prompt.ChooseEntwine decider chooser _ _ ->
+    let decisions = [EntwineDecision.Declines, EntwineDecision.Entwines]
+     in Just (decider, chooser, MkLined [(Entwined decision, decision) | decision <- decisions] (\step -> case step of Entwined decision | elem decision decisions -> Just decision; _ -> Nothing) False)
+  Prompt.ChooseBuyback decider chooser _ _ ->
+    let decisions = [BuybackDecision.Declines, BuybackDecision.BuysBack]
+     in Just (decider, chooser, MkLined [(BoughtBack decision, decision) | decision <- decisions] (\step -> case step of BoughtBack decision | elem decision decisions -> Just decision; _ -> Nothing) False)
+  Prompt.ChooseSplice decider chooser _ offers ->
+    let spliced = concatMap List.permutations (List.subsequences (fmap fst offers))
+     in Just (decider, chooser, MkLined [(Spliced cards, cards) | cards <- spliced] (\step -> case step of Spliced cards | elem cards spliced -> Just cards; _ -> Nothing) False)
+  Prompt.ChooseAssistant decider chooser _ candidates ->
+    let asked = Nothing : fmap Just (NonEmpty.toList candidates)
+     in Just (decider, chooser, MkLined [(Assisted assistant, assistant) | assistant <- asked] (\step -> case step of Assisted assistant | elem assistant asked -> Just assistant; _ -> Nothing) False)
   Prompt.ChooseCost decider chooser _ candidates _ _ ->
     Just (decider, chooser, MkLined [(Costed candidate, candidate) | candidate <- candidates] (\step -> case step of Costed candidate | elem candidate candidates -> Just candidate; _ -> Nothing) False)
   Prompt.ChooseX decider chooser _ slot least greatest ->
