@@ -119,6 +119,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
@@ -169,6 +170,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RevealCause as RevealCause
+import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
@@ -1121,6 +1123,7 @@ anyTriggerReads event = case event of
   GameEvent.AttackerUnblocked {} -> True
   GameEvent.BlocksDeclared {} -> True
   GameEvent.Revealed {} -> True
+  GameEvent.KeptDrawUnrevealed {} -> True
   GameEvent.Looked {} -> False
   GameEvent.Voted {} -> False
   GameEvent.VotesRevealed {} -> False
@@ -1371,6 +1374,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       under == bearer
         && maybe True (== timing) wanted
         && maybe False (\view -> Filter.matches bearerContext view f) (Projection.viewWithLastKnown card gs card)
+    -- CR 121.8: a card kept face down and paid away unrevealed had no
+    -- characteristics as it was drawn. Only a condition stating OnceCast reads
+    -- it (Sea of Sand's draw trigger); one stating no timing reads a reveal
+    -- (Rowen), and none happened.
+    GameEvent.KeptDrawUnrevealed (KeptDrawUnrevealed.MkKeptDrawUnrevealed _ under) ->
+      under == bearer
+        && wanted == Just RevealTiming.OnceCast
+        && Filter.matches bearerContext Filter.nobodyView f
     GameEvent.Revealed (Revealed.MkRevealed _ _ (RevealCause.ForMiracle _) _) -> False
     GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.Ordinary _) -> False
     GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.LeavingFaceDown _) -> False

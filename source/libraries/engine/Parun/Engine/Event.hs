@@ -228,6 +228,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
+import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
@@ -1551,6 +1552,7 @@ damageOf event = case event of
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -1628,6 +1630,7 @@ damageOf event = case event of
 revealOf :: GameEvent -> Maybe (PlayerId, PC.ProjectedCharacteristics)
 revealOf event = case event of
   GameEvent.Revealed (Revealed.MkRevealed pid _ _ snapshot) -> Just (pid, snapshot)
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -13248,7 +13251,10 @@ takingSpecialAction body = do
 -- 602.2b), so the cards drawn meanwhile turn face up and a reveal they were
 -- offered "as it's being drawn" is offered now, CR 121.9's look included. Only
 -- to a card still in the hand it was drawn into: one paid away as a "discard a
--- card" has left it, and CR 702.94a reveals from the hand.
+-- card" has left it, and CR 702.94a reveals from the hand. For such a card each
+-- draw-time reveal that applied to the draw records that it never showed it
+-- (GameEvent.KeptDrawUnrevealed), which Sea of Sand's nonland trigger reads
+-- (data/scenarios/planechase/cr-121-8-sea-of-sand-loses-life-for-a-card-drawn-face-down-and-discarded-to-the-spell.json).
 turnUpKeptDraws :: Game ()
 turnUpKeptDraws = do
   kept <- State.gets (Scratch.keptFaceDown . GameState.scratch)
@@ -13257,7 +13263,9 @@ turnUpKeptDraws = do
     gs <- State.get
     case Game.lookupObject drawn gs of
       Just obj | Object.zone obj == Zone.Hand -> offerDrawReveals (Object.owner obj) drawn nth RevealTiming.OnceCast
-      _ -> pure ()
+      _ -> Monad.forM_ (Game.ownerWithLastKnown drawn gs) $ \pid ->
+        Monad.forM_ (PlayerEffect.drawReveals pid nth gs) $ \(source, _) ->
+          State.modify' (recordEvent (GameEvent.KeptDrawUnrevealed (KeptDrawUnrevealed.MkKeptDrawUnrevealed pid source)))
 
 -- CR 121.9: the reveals a player's @nth@ draw of a turn is offered "as it's
 -- drawn" -- the drawn card's own miracle on the first (CR 702.94a) and each
@@ -14392,6 +14400,7 @@ abilityTriggeredOf event = case event of
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing

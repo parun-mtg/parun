@@ -110,6 +110,7 @@ import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -650,6 +651,7 @@ movedOf event = case event of
   -- CR 701.20b: a reveal is never a zone change, even when the card is about to
   -- make one.
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -827,6 +829,7 @@ participants event =
         GameEvent.AttackerUnblocked u -> one (AttackerUnblocked.attacker u)
         GameEvent.BlocksDeclared b -> one (BlocksDeclared.blocker b)
         GameEvent.Revealed r -> ([Revealed.card r], [Revealed.player r])
+        GameEvent.KeptDrawUnrevealed k -> player (KeptDrawUnrevealed.player k)
         GameEvent.Looked l -> ([Looked.card l], Set.toList (Looked.audience l))
         GameEvent.Voted v -> ballotParticipants (Voted.ballot v)
         GameEvent.VotesRevealed ballots -> foldMap ballotParticipants ballots
@@ -1671,6 +1674,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Discarded {} -> Map.empty
         GameEvent.Drew {} -> Map.empty
         GameEvent.Revealed {} -> Map.empty
+        GameEvent.KeptDrawUnrevealed {} -> Map.empty
         GameEvent.Looked {} -> Map.empty
         GameEvent.Voted {} -> Map.empty
         GameEvent.VotesRevealed {} -> Map.empty
@@ -1985,6 +1989,7 @@ eventTriggersGiven scope standing events gs =
         -- A reveal is not a cycling, whatever it showed. `revealedInHand` below is
         -- what hangs an ability on the card a reveal names.
         GameEvent.Revealed {} -> Map.empty
+        GameEvent.KeptDrawUnrevealed {} -> Map.empty
         GameEvent.Looked {} -> Map.empty
         GameEvent.Voted {} -> Map.empty
         GameEvent.VotesRevealed {} -> Map.empty
@@ -2224,6 +2229,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.TookInitiative _ -> Map.empty
         GameEvent.MulliganDeclared _ -> Map.empty
         GameEvent.Revealed {} -> Map.empty
+        GameEvent.KeptDrawUnrevealed {} -> Map.empty
         GameEvent.Looked {} -> Map.empty
         GameEvent.Voted {} -> Map.empty
         GameEvent.VotesRevealed {} -> Map.empty
@@ -2339,6 +2345,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.LeavingFaceDown _) -> Map.empty
         GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.LeavingFaceDownComponent _) -> Map.empty
         GameEvent.Revealed (Revealed.MkRevealed _ _ RevealCause.FaceDownSpell _) -> Map.empty
+        GameEvent.KeptDrawUnrevealed {} -> Map.empty
         GameEvent.Looked {} -> Map.empty
         GameEvent.Voted {} -> Map.empty
         GameEvent.VotesRevealed {} -> Map.empty
@@ -4182,6 +4189,7 @@ resnapshot gs without event =
         GameEvent.Looked l -> fmap (\pc -> GameEvent.Looked l {Looked.characteristics = pc}) (rereadBy Projection.projectShown (Looked.card l) (Looked.characteristics l))
         GameEvent.Voted v -> fmap (\b -> GameEvent.Voted v {Voted.ballot = b}) (rereadBallot (Voted.ballot v))
         GameEvent.VotesRevealed ballots -> fmap GameEvent.VotesRevealed (traverse rereadBallot ballots)
+        GameEvent.KeptDrawUnrevealed {} -> Just event
         GameEvent.ChoseSecretly {} -> Just event
         GameEvent.Announced {} -> Just event
         GameEvent.ChoiceRevealed {} -> Just event
