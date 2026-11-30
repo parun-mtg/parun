@@ -1864,6 +1864,7 @@ attackCostsOver pid gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
