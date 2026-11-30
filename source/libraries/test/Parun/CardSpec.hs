@@ -3624,6 +3624,7 @@ costComponentFilters component = case component of
   CostComponent.PayLife _ -> []
   CostComponent.PayComputedLife _ -> []
   CostComponent.DiscardThis _ -> []
+  CostComponent.RevealThis -> []
   CostComponent.PayEnergy _ -> []
   CostComponent.AddLoyaltyToThis _ -> []
   CostComponent.RemoveLoyaltyFromThis _ -> []

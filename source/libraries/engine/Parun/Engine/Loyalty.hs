@@ -67,6 +67,7 @@ loyaltyAmountOf component = case component of
   CostComponent.Unattach _ -> Nothing
   CostComponent.DiscardCards {} -> Nothing
   CostComponent.DiscardThis _ -> Nothing
+  CostComponent.RevealThis -> Nothing
   CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
   CostComponent.PayEnergy _ -> Nothing
   -- Nothing, and this is the LOAD-BEARING arm of the component: CR 606.4's

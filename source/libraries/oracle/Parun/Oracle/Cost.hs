@@ -164,6 +164,7 @@ component self named c = case c of
   CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced _) -> [Text.pack "[\8722X]"]
   CostComponent.ReturnThis -> [Text.pack "Return " <> self <> Text.pack " to its owner's hand"]
   CostComponent.ExileThis -> [Text.pack "Exile " <> self]
+  CostComponent.RevealThis -> [Text.pack "Reveal " <> self <> Text.pack " from your hand"]
   CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
   CostComponent.PayManaCostOf Hop.Itself -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
   CostComponent.PayManaCostOf Hop.Host -> [Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost" | noun <- ["creature", "artifact", "enchantment", "land", "permanent"]]

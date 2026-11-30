@@ -160,6 +160,10 @@ zoneOfComponent component = case component of
   -- reinforce abilities into the projection for every zone -- this is what keeps
   -- a Rustic Clachan on the battlefield from offering its reinforce ability.
   CostComponent.DiscardThis _ -> Just Zone.Hand
+  -- CR 113.6j rather than 113.6m: the reveal moves nothing, but it cannot be paid
+  -- while the card is on the battlefield, so the ability functions where it can
+  -- be, the hand (Tetzimoc, Primal Death).
+  CostComponent.RevealThis -> Just Zone.Hand
   CostComponent.MoveThisFrom move -> Just (MoveThisFrom.zone move)
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing

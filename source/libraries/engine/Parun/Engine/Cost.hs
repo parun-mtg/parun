@@ -2286,6 +2286,7 @@ componentDemandGrowsWith slot component = case component of
   -- One card per discard out of a finite hand, Sacrifice's reason.
   CostComponent.DiscardCards discard -> DiscardCards.count discard == ObjectCount.Exactly announced
   CostComponent.DiscardThis _ -> False
+  CostComponent.RevealThis -> False
   CostComponent.PutCardFromHandOntoBattlefield _ -> False
   CostComponent.AddLoyaltyToThis _ -> False
   -- CR 606.6 measures the announced X against the loyalty counters present, so
@@ -2618,6 +2619,7 @@ causedActOf component = case component of
   CostComponent.Sacrifice {} -> Just CausedAct.Sacrifice
   CostComponent.DiscardCards {} -> Just CausedAct.Discard
   CostComponent.DiscardThis _ -> Just CausedAct.Discard
+  CostComponent.RevealThis -> Nothing
   -- CR 701.61a's forage may sacrifice a Food, but may exile instead, so the
   -- component is payable without the act; Parun.Engine.Event.sacrificeIn
   -- refuses the Food.
@@ -2715,6 +2717,8 @@ componentStatesHiddenQuality component = case component of
   -- The hidden zone WITHOUT a quality: CR 702.29a names the object the cost is
   -- on, so no card is described and the player has none to fail to find.
   CostComponent.DiscardThis _ -> False
+  -- The same, CR 701.20a naming the object the cost is on.
+  CostComponent.RevealThis -> False
   -- Cards, but in a PUBLIC zone (CR 400.2), so the first conjunct fails however
   -- specific the filter is: the battlefield, then the graveyard, then exile.
   CostComponent.Sacrifice {} -> False
@@ -3639,6 +3643,9 @@ claimOfGiven board slots pid oid component gs =
         -- component drawing on the hand.
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every _ _) -> Nothing
         CostComponent.DiscardThis _ -> claim (ClaimAxis.Removal Zone.Hand) itself 1
+        -- Nothing, RevealCardsFromHand's reason below: CR 701.20b leaves the card
+        -- in the hand, so nothing leaves any pool.
+        CostComponent.RevealThis -> Nothing
         -- The same hand pool the two arms above claim, and on the same axis: what the
         -- payment spends is a card leaving the hand, and the battlefield end adds a
         -- permanent rather than competing for one. A FENCE and not proven behaviour --
@@ -4275,6 +4282,7 @@ uncountedCeiling pid oid claims gs component = case component of
   CostComponent.Unattach _ -> Nothing
   CostComponent.DiscardCards {} -> Nothing
   CostComponent.DiscardThis _ -> Nothing
+  CostComponent.RevealThis -> Nothing
   CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
   CostComponent.ExileCardsFromHand {} -> Nothing
   CostComponent.MoveCardsFromGraveyard {} -> Nothing
@@ -4771,6 +4779,7 @@ targetComputed component = case component of
   CostComponent.Unattach _ -> False
   CostComponent.DiscardCards _ -> False
   CostComponent.DiscardThis _ -> False
+  CostComponent.RevealThis -> False
   CostComponent.PutCardFromHandOntoBattlefield _ -> False
   CostComponent.PayEnergy _ -> False
   CostComponent.AddLoyaltyToThis _ -> False
@@ -4833,6 +4842,7 @@ announcedRecord component = case component of
   CostComponent.Unattach _ -> Nothing
   CostComponent.DiscardCards _ -> Nothing
   CostComponent.DiscardThis _ -> Nothing
+  CostComponent.RevealThis -> Nothing
   CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
   CostComponent.PayEnergy _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing
@@ -4900,6 +4910,7 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.Unattach _ -> 0
   CostComponent.DiscardCards {} -> 0
   CostComponent.DiscardThis _ -> 0
+  CostComponent.RevealThis -> 0
   CostComponent.PutCardFromHandOntoBattlefield _ -> 0
   CostComponent.PayEnergy _ -> 0
   CostComponent.AddLoyaltyToThis _ -> 0
@@ -4962,6 +4973,7 @@ energyOwedByComponent component = case component of
   CostComponent.Unattach _ -> 0
   CostComponent.DiscardCards {} -> 0
   CostComponent.DiscardThis _ -> 0
+  CostComponent.RevealThis -> 0
   CostComponent.PutCardFromHandOntoBattlefield _ -> 0
   CostComponent.AddLoyaltyToThis _ -> 0
   CostComponent.RemoveLoyaltyFromThis _ -> 0
@@ -5036,6 +5048,7 @@ countersOwedByComponent component = case component of
   CostComponent.Unattach _ -> []
   CostComponent.DiscardCards {} -> []
   CostComponent.DiscardThis _ -> []
+  CostComponent.RevealThis -> []
   CostComponent.PutCardFromHandOntoBattlefield _ -> []
   CostComponent.PayEnergy _ -> []
   CostComponent.AddLoyaltyToThis _ -> []
@@ -5239,6 +5252,10 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Asked of the zone and the owner rather than of control, CR 108.4 giving a
   -- card in a hand no controller and CR 400.3 putting it in its OWNER's.
   CostComponent.DiscardThis _ -> case Game.lookupObject oid gs of
+    Nothing -> False
+    Just obj -> Object.zone obj == Zone.Hand && Object.owner obj == pid
+  -- CR 701.20a: the same gate, the card revealed being in the payer's hand.
+  CostComponent.RevealThis -> case Game.lookupObject oid gs of
     Nothing -> False
     Just obj -> Object.zone obj == Zone.Hand && Object.owner obj == pid
   -- CR 118.3: payable only while the card is in the paying player's own
@@ -5653,6 +5670,7 @@ criteriaOf component = case component of
   CostComponent.PayLife _ -> []
   CostComponent.PayComputedLife _ -> []
   CostComponent.DiscardThis _ -> []
+  CostComponent.RevealThis -> []
   CostComponent.PayEnergy _ -> []
   CostComponent.AddLoyaltyToThis _ -> []
   CostComponent.RemoveLoyaltyFromThis _ -> []
@@ -6781,6 +6799,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- CR 701.20a shows the cards and CR 701.20b moves none, so the first pass holds it.
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.RevealThis -> False
   -- CR 601.2h's RANDOM half reaches a discard only at random; Parun.CostSpec's
   -- "a random discard is paid after a chosen one" proves it, and the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
@@ -6939,6 +6958,7 @@ sourceOnly component = case component of
   CostComponent.ExileThis -> Just True
   CostComponent.MoveThisFrom _ -> Just True
   CostComponent.DiscardThis _ -> Just True
+  CostComponent.RevealThis -> Just False
   CostComponent.TapThis -> Just False
   CostComponent.UntapThis -> Just False
   CostComponent.ExertThis -> Just False
@@ -7010,6 +7030,9 @@ orderSensitive component = case component of
   CostComponent.Unattach _ -> True
   CostComponent.DiscardCards {} -> True
   CostComponent.DiscardThis _ -> True
+  -- CR 701.20b leaves the card in the hand and changes nothing another part
+  -- pays with.
+  CostComponent.RevealThis -> False
   CostComponent.PutCardFromHandOntoBattlefield _ -> True
   CostComponent.MoveCardsFromGraveyard {} -> True
   CostComponent.ExileMaterials {} -> True
@@ -8434,6 +8457,9 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- CR 107.3e: the X `paidFor` announced rides on the event, which CR 702.29c's
   -- trigger reads (Webstrike Elite's "mana value X").
+  -- CR 602.2a has already revealed the card, and CR 701.20a gives that reveal
+  -- this one's duration, so paying spends nothing (Keyword.ninjutsu's reading).
+  CostComponent.RevealThis -> pure (Payment.Paid Map.empty)
   CostComponent.DiscardThis cause -> do
     announcedX <- State.gets (\g -> paidFor >>= (`Game.lookupObject` g) >>= Binding.amountOf Binding.variableX . Object.bindings)
     arrived <- Event.discardReturning (ManaAbilityPerformer.settle perform) cause announcedX pid oid
