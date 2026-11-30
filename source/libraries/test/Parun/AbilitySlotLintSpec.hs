@@ -32,7 +32,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Parun.CardSpec (anyFace, anyFaceOrMinted, armedReads, cardAuthoredEffects, cardCounts, cardFilters, cardResolutionEffects, collectsEvidenceAsCost, createToken, declaresVariable, delayedDeclarations, discardsAsCost, effectCounts, effectGrants, effectWithNested, exilesCardAsCost, faceModals, grantedAbilities, grantedActivatedAbilities, grantedStaticAbilities, grantedTriggeredAbilities, instantLine, lintMode, mintingSpell, modalActivated, modalClauseConditions, modalSlotsOffend, modificationAbilities, oneEffectActivated, oneEffectTrigger, payGateBound, removesCountersAsCost, sacrificesAsCost, spellCostsOf, triggerConditionSlots, turnedAsCost, vanillaFace, waterbendsAsCost, withMinted)
+import Parun.CardSpec (anyFace, anyFaceOrMinted, armedReads, cardAuthoredEffects, cardCounts, cardFilters, cardReplacementEffects, cardResolutionEffects, collectsEvidenceAsCost, createToken, declaresVariable, delayedDeclarations, discardsAsCost, effectCounts, effectGrants, effectWithNested, exilesCardAsCost, faceModals, grantedAbilities, grantedActivatedAbilities, grantedStaticAbilities, grantedTriggeredAbilities, instantLine, lintMode, mintingSpell, modalActivated, modalClauseConditions, modalSlotsOffend, modificationAbilities, oneEffectActivated, oneEffectTrigger, payGateBound, removesCountersAsCost, sacrificesAsCost, spellCostsOf, triggerConditionSlots, turnedAsCost, vanillaFace, waterbendsAsCost, withMinted)
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.Condition as Condition.Codec
 import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
@@ -181,6 +181,8 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Quantity as Quantity.Type
+import qualified Parun.Types.Replace as Replace
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
@@ -209,6 +211,7 @@ import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- CR 400.1: "each player has their own library, hand, and graveyard. The
@@ -726,9 +729,10 @@ armingTargetSlots card =
 -- dies trigger's own event named -- which no target slot and no Create can
 -- supply.
 --
--- Triggered abilities only, delayed ones included: a spell and an activation
--- are not events, so Parun.Engine.Event.Binding.eventBindings never runs for
--- either and neither can put an event slot in the environment it captures.
+-- Triggered abilities only, delayed ones included, plus a zone-change
+-- redirect's riders: a spell and an activation are not events, so
+-- Parun.Engine.Event.Binding.eventBindings never runs for either and neither
+-- can put an event slot in the environment it captures.
 --
 -- LOOSE about WHICH carrier armed, armingTargetSlots' own caveat and for its
 -- reason: nothing here tracks that, so a delayed ability reading a slot bound by
@@ -752,9 +756,18 @@ armingEventSlots card =
         <> fmap
           (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
           (filter armsAnother (delayedDeclarations card))
+        -- And a ZoneChangeR's riders' that arm one: CR 614.6's modified event
+        -- binds the moved object as it last existed and CR 400.7's new object
+        -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect) before the rider
+        -- arms -- Feather, the Redeemed's return of the exiled card.
+        <> [ Set.fromList [Binding.departedPermanent, Binding.became]
+           | ReplacementEffect.ZoneChangeR zoneChange <- cardReplacementEffects card,
+             arms (concatMap effectWithNested (ZoneChangeR.riders zoneChange))
+           ]
     )
   where
-    armsAnother ability = not (null [() | Effect.ArmDelayedTrigger _ <- concatMap effectWithNested (Modal.allEffects (TriggeredAbility.modal ability))])
+    armsAnother ability = arms (concatMap effectWithNested (Modal.allEffects (TriggeredAbility.modal ability)))
+    arms effects = not (null [() | Effect.ArmDelayedTrigger _ <- effects])
 
 -- The third half: the reserved slot an ACTIVATED arming ability's own cost
 -- bound as it was paid (CR 400.7j), which Parun.Engine.Activate folds onto the
@@ -1229,6 +1242,18 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     let unsacrificed face = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = []}}) (Face.activatedAbilities face)}
     Spec.assertBool s (not (cardOffends guardian)) "a delayed ability reading the activation's sacrificed permanent is accepted"
     Spec.assertBool s (cardOffends (unsacrificed guardian)) "and the same read under a cost sacrificing nothing is caught"
+    -- armingEventSlots' ZoneChangeR half, put to Feather, the Redeemed and the
+    -- same card with its redirect's arming rider stripped.
+    feather <- S.combinedFace <$> S.printingOf s registry "Feather, the Redeemed"
+    let unridden face = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = overModes (TriggeredAbility.modal ability)}) (Face.triggeredAbilities face)}
+        overModes modal = modal {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap stripRiders (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes modal)}
+        stripRiders effect = case effect of
+          Effect.Replace replace
+            | ReplacementEffect.ZoneChangeR zoneChange <- Replace.effect replace ->
+                Effect.Replace replace {Replace.effect = ReplacementEffect.ZoneChangeR zoneChange {ZoneChangeR.riders = Seq.empty}}
+          _ -> effect
+    Spec.assertBool s (not (cardOffends feather)) "a delayed ability reading the card a redirect's rider armed it over is accepted"
+    Spec.assertBool s (cardOffends (unridden feather)) "and the same read under a redirect arming nothing is caught"
     Spec.assertEqWith s "no dangling delayed-ability slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- A delayed ability may not DECLARE a target slot under a name its own card
   -- already DEFINES, because the two would land in one slot and the reader would
