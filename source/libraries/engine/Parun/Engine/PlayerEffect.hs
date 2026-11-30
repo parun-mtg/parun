@@ -778,6 +778,7 @@ prohibitsCasting pid oid variable gs =
         -- spell anyone is more or less allowed to cast.
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         -- CR 615.12 edits what CR 615.1's shields do to a damage event, and CR
@@ -984,6 +985,7 @@ prohibitsPlayingLand pid oid gs =
         -- countering reaches a land play.
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -1063,6 +1065,7 @@ searchPortion pid gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -1162,6 +1165,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -1283,6 +1287,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -1379,6 +1384,7 @@ stateBasedActionDoesntApplyTo action pid oid gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -1493,6 +1499,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -1582,6 +1589,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -1697,6 +1705,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -1782,6 +1791,7 @@ prohibitsAttackingWithCreatures pid gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -1854,6 +1864,7 @@ attackCostsOver pid gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -2691,6 +2702,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.CantBeTargetedBy {} -> Nothing
   PlayerEffect.CantBeCountered _ -> Nothing
   PlayerEffect.NextSpell _ _ -> Nothing
+  PlayerEffect.AdaptIgnoringCounters _ -> Nothing
   PlayerEffect.RestrictTargeting _ -> Nothing
   PlayerEffect.TargetPastHexproof _ -> Nothing
   PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -2973,6 +2985,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.CantBeTargetedBy {} -> Nothing
   PlayerEffect.CantBeCountered _ -> Nothing
   PlayerEffect.NextSpell _ _ -> Nothing
+  PlayerEffect.AdaptIgnoringCounters _ -> Nothing
   PlayerEffect.RestrictTargeting _ -> Nothing
   PlayerEffect.TargetPastHexproof _ -> Nothing
   PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -3421,6 +3434,7 @@ ratherThanManaCost pid oid gs =
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -3512,6 +3526,7 @@ playLandPiles pid gs =
         PlayerEffect.CantBeTargetedBy {} -> []
         PlayerEffect.CantBeCountered _ -> []
         PlayerEffect.NextSpell _ _ -> []
+        PlayerEffect.AdaptIgnoringCounters _ -> []
         PlayerEffect.RestrictTargeting _ -> []
         PlayerEffect.TargetPastHexproof _ -> []
         PlayerEffect.DamageCantBePrevented _ -> []
@@ -3642,6 +3657,7 @@ protectedFromTargeting rows pastHexproof caster source sourceView pid gs =
         -- protects still targets it legally and still resolves.
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -3766,6 +3782,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -3871,6 +3888,7 @@ protectionCarriers gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -3967,6 +3985,7 @@ landPlaysAllowed pid gs =
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -4067,6 +4086,7 @@ votesAllowed pid gs =
         PlayerEffect.MayTapForMana {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
         PlayerEffect.NextSpell {} -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting {} -> Nothing
         PlayerEffect.TargetPastHexproof {} -> Nothing
         PlayerEffect.DamageCantBePrevented {} -> Nothing
@@ -4143,6 +4163,7 @@ offeredExtras pid gs =
         PlayerEffect.MayTapForMana {} -> False
         PlayerEffect.CantBeCountered {} -> False
         PlayerEffect.NextSpell {} -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting {} -> False
         PlayerEffect.TargetPastHexproof {} -> False
         PlayerEffect.DamageCantBePrevented {} -> False
@@ -4220,6 +4241,7 @@ cascadeActions pid gs =
         PlayerEffect.MayTapForMana {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
         PlayerEffect.NextSpell {} -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting {} -> Nothing
         PlayerEffect.TargetPastHexproof {} -> Nothing
         PlayerEffect.DamageCantBePrevented {} -> Nothing
@@ -4296,6 +4318,7 @@ drawReveals pid nth gs =
         PlayerEffect.MayTapForMana {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
         PlayerEffect.NextSpell {} -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting {} -> Nothing
         PlayerEffect.TargetPastHexproof {} -> Nothing
         PlayerEffect.DamageCantBePrevented {} -> Nothing
@@ -4372,6 +4395,7 @@ shownGrants pid gs =
         PlayerEffect.MayTapForMana {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
         PlayerEffect.NextSpell {} -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting {} -> Nothing
         PlayerEffect.TargetPastHexproof {} -> Nothing
         PlayerEffect.DamageCantBePrevented {} -> Nothing
@@ -4491,6 +4515,7 @@ maximumHandSize pid gs =
         PlayerEffect.MayTapForMana _ -> current
         PlayerEffect.CantBeCountered _ -> current
         PlayerEffect.NextSpell _ _ -> current
+        PlayerEffect.AdaptIgnoringCounters _ -> current
         PlayerEffect.RestrictTargeting _ -> current
         PlayerEffect.TargetPastHexproof _ -> current
         PlayerEffect.DamageCantBePrevented _ -> current
@@ -4609,6 +4634,7 @@ unspentManaRows pid gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -4695,6 +4721,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -4792,6 +4819,7 @@ forbids reaches pid gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -4998,6 +5026,7 @@ precludes outcome pid gs =
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
         PlayerEffect.DamageCantBePrevented _ -> False
@@ -5083,6 +5112,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -5261,6 +5291,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.MayTapForMana _ -> False
         -- Theorist's Proxy's marker: it binds the spell this reads, and stops nothing.
         PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.AdaptIgnoringCounters _ -> False
         -- Autumn's Veil's OTHER clause, which CR 115 reads at targeting.
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -5380,6 +5411,7 @@ targetingRestrictions =
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
    in Maybe.mapMaybe restriction
 
 -- CR 115 / 101.2: may a spell or ability of `kind`, whose projection is
@@ -5471,6 +5503,7 @@ hexproofExemptions =
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
    in Maybe.mapMaybe exemption
 
 -- CR 702.11e: may `aimer` target `candidate` as though it didn't have hexproof?
@@ -5576,6 +5609,7 @@ unpreventable gs =
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
@@ -5669,6 +5703,7 @@ unredirectable gs =
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
@@ -5746,6 +5781,7 @@ damageAsThough gs =
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
@@ -5826,6 +5862,7 @@ statedFlips pid gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -5915,6 +5952,7 @@ rollModifiers pid gs =
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
@@ -6018,8 +6056,27 @@ spentGrants useOf pid oid gs =
           && maybe False (\criterion -> matchesObjectFrom (storedSource active) criterion oid gs) (useOf (ActivePlayerEffect.effect active))
    in filter spent (StoredEffects.playerEffects (GameState.stored gs))
 
--- Drop the rows spentByCast / spentByLandPlay named, once the play they were
--- asked about has happened.
+-- CR 701.46a / 609.4: does `oid`, adapting for `pid`, adapt as though it had no
+-- +1\/+1 counters on it, and which one-shot rows does that adapt use up? Every
+-- matching row applies, and ALL matching one-shot rows go together, spentByCast's
+-- reason: each names "the next time", and this is it. Spent whether or not the
+-- adapt puts counters: CR 701.46a makes the whole conditional the adapt.
+adaptIgnoringCounters :: PlayerId -> ObjectId -> GameState -> (Bool, [ActivePlayerEffect.ActivePlayerEffect])
+adaptIgnoringCounters pid oid gs =
+  ( any (\(src, effect) -> maybe False (\criterion -> matchesObjectFrom src criterion oid gs) (adaptUse effect)) (applying pid gs),
+    spentGrants adaptUse pid oid gs
+  )
+
+-- CR 611.2a: the criterion naming the permanents whose ADAPT uses up a one-shot
+-- row on this effect's axis, castUse's counterpart. Parun.EffectLintSpec reads
+-- it beside castUse.
+adaptUse :: PlayerEffect -> Maybe (Filter Keyword)
+adaptUse effect = case effect of
+  PlayerEffect.AdaptIgnoringCounters criterion -> Just criterion
+  _ -> Nothing
+
+-- Drop the rows spentByCast / spentByLandPlay / adaptIgnoringCounters named,
+-- once the play or adapt they were asked about has happened.
 consume :: [ActivePlayerEffect.ActivePlayerEffect] -> GameState -> GameState
 consume rows gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.playerEffects = filter (`notElem` rows) (StoredEffects.playerEffects (GameState.stored gs))}}
 
@@ -6059,6 +6116,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.MayTapForMana _ -> pure effect
   PlayerEffect.CantBeCountered _ -> pure effect
   PlayerEffect.NextSpell _ _ -> pure effect
+  PlayerEffect.AdaptIgnoringCounters _ -> pure effect
   PlayerEffect.RestrictTargeting _ -> pure effect
   PlayerEffect.TargetPastHexproof _ -> pure effect
   PlayerEffect.DamageCantBePrevented _ -> pure effect
@@ -6167,6 +6225,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.MayTapForMana _ -> pure effect
   PlayerEffect.CantBeCountered _ -> pure effect
   PlayerEffect.NextSpell _ _ -> pure effect
+  PlayerEffect.AdaptIgnoringCounters _ -> pure effect
   PlayerEffect.RestrictTargeting _ -> pure effect
   PlayerEffect.TargetPastHexproof _ -> pure effect
   PlayerEffect.DamageCantBePrevented pattern_ -> fmap PlayerEffect.DamageCantBePrevented (f pattern_)

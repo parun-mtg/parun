@@ -161,6 +161,9 @@ data PlayerEffect
     -- 601.2a on (Parun.Types.Object.castGrants), and becomes "that spell" to the
     -- rows its source installed beside it (Parun.Engine.Cast.bindUser).
     NextSpell (Filter.Filter Keyword.Keyword) [Keyword.Keyword]
+  | -- | CR 701.46a / 609.4 / Biomancer's Familiar: a matching permanent adapts
+    -- as though it had no +1\/+1 counters on it.
+    AdaptIgnoringCounters (Filter.Filter Keyword.Keyword)
   | -- | CR 115 / 101.2 / 613.11 / Autumn's Veil: the matching permanents the
     -- players this effect's scope names control can't be the targets of the
     -- restriction's kind of spell or ability.

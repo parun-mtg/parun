@@ -1064,6 +1064,7 @@ effect context e = case e of
   Effect.ExileHandThenDraw {} -> []
   Effect.Proliferate {} -> []
   Effect.Bolster {} -> []
+  Effect.Adapt {} -> []
   Effect.Amass a -> Object.amassed context a
   Effect.Blight {} -> []
   Effect.Earthbend {} -> []

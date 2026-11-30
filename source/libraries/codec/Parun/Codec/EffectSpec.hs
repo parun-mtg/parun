@@ -2743,6 +2743,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Bolster (Quantity.Literal 3))
       " {\"type\":\"Bolster\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
+  -- CR 701.46a: the count alone; the adapter is the source, by the rule.
+  Spec.it s "Adapt" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Adapt (Quantity.Literal 4))
+      " {\"type\":\"Adapt\",\"value\":{\"type\":\"Literal\",\"value\":4}} "
   -- CR 701.47a: the subtype and the count, which are rule 701.47a's two printed
   -- variables. The Army type and the token's other characteristics are the
   -- rulebook's and appear nowhere in card data.

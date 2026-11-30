@@ -48,6 +48,7 @@ import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Populate as Populate
 import qualified Parun.Engine.Projection as Projection
@@ -1396,6 +1397,28 @@ bolster resolving source controller legal quantity = do
         -- replacements get their opportunity.
         Monad.when (n > 0) . Monad.void $
           Event.putCounters (CounterCause.ByEffect controller) bolstered CounterKind.PlusOnePlusOne (Integer.toNaturalSaturating n)
+
+-- CR 701.46a: "adapt N" -- the source, a permanent with no +1/+1 counters on
+-- it, gets N of them; CR 609.4's "as though it had no +1/+1 counters on it"
+-- (Parun.Engine.PlayerEffect.adaptIgnoringCounters) lifts the gate, and the
+-- one-shot rows it reads are used up by this adapt either way. A source that
+-- has left the battlefield adapts nothing (CR 400.7).
+adapt :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Quantity.Type.Quantity -> Game ()
+adapt resolving source controller legal quantity = do
+  gs <- State.get
+  let viewOf = effectViewOf resolving source legal gs
+      context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+      onBattlefield = maybe False ((== Zone.Battlefield) . Object.zone) (Game.lookupObject source gs)
+  case Quantity.evaluateFor viewOf context gs resolving source quantity of
+    Just n | onBattlefield -> do
+      let adapter = Maybe.fromMaybe controller (Projection.controllerOf source gs)
+          (ignoring, spent) = PlayerEffect.adaptIgnoringCounters adapter source gs
+          bare = maybe True ((== 0) . Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject source gs)
+      State.modify (PlayerEffect.consume spent)
+      -- CR 122.6: through the single funnel, bolster's reason.
+      Monad.when ((bare || ignoring) && n > 0) . Monad.void $
+        Event.putCounters (CounterCause.ByEffect controller) source CounterKind.PlusOnePlusOne (Integer.toNaturalSaturating n)
+    _ -> pure ()
 
 -- CR 701.66a: "earthbend N" -- the whole keyword action, whose three
 -- instructions Parun.Engine.Earthbend writes as Effects and this arm runs

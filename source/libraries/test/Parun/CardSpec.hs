@@ -4533,6 +4533,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- spell exactly as a cost modifier's is (Vedalken Orrery's is `And []`).
   PlayerEffect.CastAsThoughItHadFlash f _ -> [f]
   PlayerEffect.NextSpell f _ -> [f]
+  PlayerEffect.AdaptIgnoringCounters f -> [f]
   -- CR 601.1a / 601.3b's play-scoped sibling, the same shape (Scout's Warning's
   -- is HasCardType Creature).
   PlayerEffect.MayPlayAsThoughItHadFlash f -> [f]
@@ -5746,6 +5747,7 @@ effectFilters effect = case effect of
   -- Only the count's Filters: rule 701.39a describes the candidate pool, so no
   -- Filter on the card names it.
   Effect.Bolster quantity -> frame Unframed (quantityFilters quantity)
+  Effect.Adapt quantity -> frame Unframed (quantityFilters quantity)
   -- Only the count's Filters: rule 701.47a describes the candidate pool, so no
   -- Filter on the card names it.
   Effect.Amass (Amass.MkAmass _ quantity _ _) -> frame Unframed (quantityFilters quantity)

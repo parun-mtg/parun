@@ -3984,6 +3984,7 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
   Effect.ChooseCardName {} -> False
   Effect.ChooseQuality _ -> False
   Effect.Bolster {} -> False
+  Effect.Adapt {} -> False
   Effect.Amass {} -> False
   -- CR 701.68b: a player given the choice to blight who cannot put the
   -- counters on a creature they control can't choose to, Blight.canBlight's

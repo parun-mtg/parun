@@ -775,6 +775,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.MoveCounters payload -> Counters.moveCounters resolving source controller legal payload
   Effect.Proliferate payload -> Counters.proliferate source controller legal payload
   Effect.Bolster payload -> Counters.bolster resolving source controller legal payload
+  Effect.Adapt payload -> Counters.adapt resolving source controller legal payload
   Effect.Earthbend payload -> Counters.earthbendArm applyEffectWith runSubgame resolving source controller legal chosen payload
   Effect.Airbend payload -> Counters.airbend applyEffectWith runSubgame resolving source controller legal chosen payload
   Effect.Assimilate payload -> Counters.assimilate applyEffectWith runSubgame resolving source controller legal chosen payload
