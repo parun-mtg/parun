@@ -59,6 +59,10 @@
     "name": "Dominaria United",
     "releaseDate": "2022-09-09"
   },
+  "DOM": {
+    "name": "Dominaria",
+    "releaseDate": "2018-04-27"
+  },
   "DSK": {
     "name": "Duskmourn: House of Horror",
     "releaseDate": "2024-09-27"
