@@ -1,6 +1,7 @@
 module Parun.Types.FlipCoin where
 
 import qualified Parun.Types.CoinReading as CoinReading
+import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -12,10 +13,16 @@ import qualified Parun.Types.SlotName as SlotName
 -- slots the tallies are bound at for a later effect of the same resolution to
 -- read as Parun.Types.Quantity's InSlot.
 --
--- `count` is a Quantity because the printed instructions are not all numerals:
--- Ral Zarek's "flip five coins" is a literal and Flock of Rabid Sheep's "flip X
--- coins" is the announced X. Nothing in rule 705 bounds it. One is the value the
--- codec elides, which is every flip in data/cards/ but the Flock's.
+-- `count` holds a Quantity because the printed instructions are not all
+-- numerals: Ral Zarek's "flip five coins" is a literal and Flock of Rabid
+-- Sheep's "flip X coins" is the announced X. Nothing in rule 705 bounds it. One
+-- is the value the codec elides, which is nearly every flip in data/cards/.
+-- Mirror March's "flip a coin until you lose a flip" fixes no number at all,
+-- which is Parun.Types.FlipCount's other arm.
+--
+-- Unprinted: an until-loss flip read for its faces, which has no loss to stop
+-- at (CR 705.2). Parun.CardSpec's "an until-loss coin flip is a win/lose flip"
+-- keeps it out of card data.
 --
 -- `reading` picks which of CR 705.2's two kinds this is, and so what `slot`
 -- counts: how many of the flips the flipper WON, or how many coins came up
@@ -67,7 +74,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- Construct with BRACE syntax everywhere: positional construction absorbs a new
 -- field in argument order with nothing red (#2009, #2021).
 data FlipCoin = MkFlipCoin
-  { count :: Quantity.Quantity,
+  { count :: FlipCount.FlipCount,
     reading :: CoinReading.CoinReading,
     slot :: SlotName.SlotName,
     misses :: Maybe SlotName.SlotName,
@@ -78,8 +85,8 @@ data FlipCoin = MkFlipCoin
 
 -- | What an instruction flipping ONE coin writes, and the value the codec
 -- elides.
-defaultCount :: Quantity.Quantity
-defaultCount = Quantity.Literal 1
+defaultCount :: FlipCount.FlipCount
+defaultCount = FlipCount.Coins (Quantity.Literal 1)
 
 -- | What CR 705.2's win\/lose flip writes, and the value the codec elides.
 defaultReading :: CoinReading.CoinReading

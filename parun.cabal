@@ -1021,6 +1021,8 @@ library codec
     Parun.Codec.FilterSpec
     Parun.Codec.FlipCoin
     Parun.Codec.FlipCoinSpec
+    Parun.Codec.FlipCount
+    Parun.Codec.FlipCountSpec
     Parun.Codec.FlipOutcome
     Parun.Codec.FlipOutcomeSpec
     Parun.Codec.FloatingCandidate
@@ -3554,6 +3556,7 @@ library types
     Parun.Types.Fight
     Parun.Types.Filter
     Parun.Types.FlipCoin
+    Parun.Types.FlipCount
     Parun.Types.FlipOutcome
     Parun.Types.FloatingCandidate
     Parun.Types.ForageMode

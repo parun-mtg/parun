@@ -32,8 +32,11 @@
                     "type": "FlipCoin",
                     "value": {
                       "count": {
-                        "type": "InSlot",
-                        "value": "X"
+                        "type": "Coins",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "X"
+                        }
                       },
                       "slot": "wins"
                     }
