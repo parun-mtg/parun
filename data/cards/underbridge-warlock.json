@@ -117,7 +117,7 @@
         }
       ],
       "name": "Underbridge Warlock",
-      "oracleText": "Deathtouch\nWhen Underbridge Warlock enters, you get a one-time boon with \"At the beginning of your end step, if three or more creatures died this turn, each opponent loses 5 life and you gain 5 life.\"\nAt the beginning of your end step, if you have a boon, you mill three cards, draw a card, and lose 2 life.",
+      "oracleText": "Deathtouch\nWhen this creature enters, you get a one-time boon with \"At the beginning of your end step, if three or more creatures died this turn, each opponent loses 5 life and you gain 5 life.\"\nAt the beginning of your end step, if you have a boon, you mill three cards, draw a card, and lose 2 life.",
       "power": {
         "type": "Literal",
         "value": 5

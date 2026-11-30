@@ -749,8 +749,8 @@ keptPrefix = Text.pack "keptByCopy"
 
 -- CR 400.7j: the reserved slot under which the cards a DiscardThis or
 -- DiscardCards COST payment discarded are bound, as the objects they became in
--- the graveyard -- Calim, Djinn Emperor's "return Calim from your graveyard to
--- the battlefield tapped" after "Discard Calim", Necromancer's Stockpile's "the
+-- the graveyard -- Calim, Djinn Emperor's "return this card from your graveyard
+-- to the battlefield tapped" after "Discard this card", Necromancer's Stockpile's "the
 -- discarded card". exiledCard's route and posture: the new incarnation, so every
 -- read is CURRENT information, and unbound where the card did not arrive in a
 -- public zone.
