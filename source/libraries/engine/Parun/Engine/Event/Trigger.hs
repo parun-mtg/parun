@@ -1397,6 +1397,18 @@ batchScoped condition = case condition of
 eventGroups :: [LoggedEvent.LoggedEvent] -> [NonEmpty.NonEmpty LoggedEvent.LoggedEvent]
 eventGroups = NonEmpty.groupBy (\a b -> LoggedEvent.group a == LoggedEvent.group b)
 
+-- CR 609.7a: an Attached Leaves trigger's Binding.departedCard, the host's CR
+-- 400.7e new object, kept only where the ability reads it. Journey to
+-- Eternity's "return it" refers to that card; Screams from Within's text never
+-- names it, so bound unread it would be a source the ability refers to
+-- (Resolve.Common.referredToSources). The scenario
+-- cr-609-7a-an-aura-s-dies-trigger-refers-to-the-host-s-card-only-if-it-returns-it
+-- proves it.
+hostArrivalIfRead :: TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
+hostArrivalIfRead ability
+  | Map.member Binding.departedCard (Slots.triggeredAbilitySlots ability) = id
+  | otherwise = Map.delete Binding.departedCard
+
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
 -- or Nothing where it triggers once. An ability that reads CR 603.2b's "that
 -- player" (Binding.triggerPlayer) through its effects, targets or CR 603.4
@@ -2469,7 +2481,7 @@ eventTriggersGiven scope standing events gs =
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers (Binding.triggeredCostRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.union (Binding.triggeredCostRecord bindings) (eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event)) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.union (Binding.triggeredCostRecord bindings) (hostArrivalIfRead ab (eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event))) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names (docs/decisions.md,

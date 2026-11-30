@@ -1120,7 +1120,8 @@ departedPermanent = SlotName.MkSlotName (Text.pack "thatDepartedPermanent")
 -- battlefield". That form's `became` is the Aura's own CR 400.7f incarnation,
 -- so the host's needs a second name; every other form's host arrival IS
 -- `became`. Reserved and not a target, `became`'s posture; a group for a
--- melded host (CR 713.8c), Event.Binding.setArrivals' shape.
+-- melded host (CR 713.8c), Event.Binding.setArrivals' shape. Kept only for an
+-- ability that reads it (CR 609.7a, Event.Trigger.hostArrivalIfRead).
 departedCard :: SlotName
 departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 
