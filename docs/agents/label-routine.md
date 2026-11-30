@@ -59,8 +59,8 @@ Finish:
   marking it ready, add a "Cost:" line to its body: the "total" row of
   script/session-tokens.sh over your own transcript (the newest
   ~/.claude/projects/*/*.jsonl, and its subagents/ directory if any), and the
-  wall clock since you started. If no
-  transcript is reachable, say that and what you looked for; never estimate.
+  wall clock since you started. If no transcript is reachable, say that and
+  what you looked for; never estimate.
 - Mark the PR ready and enable auto-merge with gh pr merge --auto. The repo
   uses a merge queue. Never run the whole suite: if CI fails, run the cases
   it names.
