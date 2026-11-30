@@ -9,6 +9,7 @@ import qualified Parun.Codec.Modification as Modification
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -111,8 +112,15 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     Common.assertCodec
       s
       codec
-      Modification.LoseAllAbilities
+      (Modification.LoseAllAbilities Nothing)
       " {\"type\":\"LoseAllAbilities\"} "
+  -- layer 6, CR 605.1 (Blood Sun).
+  Spec.it s "LoseAllAbilities naming the kind lost" $
+    Common.assertCodec
+      s
+      codec
+      (Modification.LoseAllAbilities (Just AbilityKind.NonManaAbility))
+      " {\"type\":\"LoseAllAbilities\",\"value\":\"NonManaAbility\"} "
   -- layer 6, CR 123.7a (Pin Collection).
   Spec.it s "GainAbilitiesOfStickers carries the stickered objects" $
     Common.assertCodec

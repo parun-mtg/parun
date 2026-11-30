@@ -1,6 +1,7 @@
 module Parun.Codec.Modification where
 
 import qualified Data.Typeable as Typeable
+import qualified Parun.Codec.AbilityKind as AbilityKind
 import qualified Parun.Codec.AbilityName as AbilityName
 import qualified Parun.Codec.CardAbilities as CardAbilities
 import qualified Parun.Codec.CardName as CardName
@@ -107,7 +108,7 @@ codec abilityCodec =
           Arm.payload "GainCardAbilities" CardAbilities.codec Modification.GainCardAbilities (\x -> case x of Modification.GainCardAbilities y -> Just y; _ -> Nothing),
           Arm.payload "GainLentKeyword" LentKeyword.codec Modification.GainLentKeyword (\x -> case x of Modification.GainLentKeyword y -> Just y; _ -> Nothing),
           Arm.payload "GainAbilitiesOfStickers" (Filter.codec Keyword.codec) Modification.GainAbilitiesOfStickers (\x -> case x of Modification.GainAbilitiesOfStickers y -> Just y; _ -> Nothing),
-          Arm.nullary "LoseAllAbilities" Modification.LoseAllAbilities,
+          Arm.optionalPayload "LoseAllAbilities" AbilityKind.codec Modification.LoseAllAbilities (\x -> case x of Modification.LoseAllAbilities y -> Just y; _ -> Nothing),
           Arm.payload "LoseNamedAbility" AbilityName.codec Modification.LoseNamedAbility (\x -> case x of Modification.LoseNamedAbility y -> Just y; _ -> Nothing),
           Arm.payload "LoseKeyword" Keyword.codec Modification.LoseKeyword (\x -> case x of Modification.LoseKeyword y -> Just y; _ -> Nothing),
           Arm.payload "LoseKeywordFamily" KeywordFamily.codec Modification.LoseKeywordFamily (\x -> case x of Modification.LoseKeywordFamily y -> Just y; _ -> Nothing),

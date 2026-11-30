@@ -210,7 +210,7 @@ layer m = case m of
   Modification.GainCardAbilities _ -> Layer.Ability
   Modification.GainLentKeyword _ -> Layer.Ability
   Modification.GainAbilitiesOfStickers _ -> Layer.Ability
-  Modification.LoseAllAbilities -> Layer.Ability
+  Modification.LoseAllAbilities _ -> Layer.Ability
   -- CR 613.1f again, and the same layer as the wipe above: what differs is the
   -- SCOPE of the removal, never when it applies.
   Modification.LoseNamedAbility _ -> Layer.Ability
@@ -666,56 +666,65 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               granted = [grant | p <- Map.foldrWithKey holding [] (GameState.objects gs), Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker p) gs], grant <- stickerGrants sticker]
            in List.foldl' (flip (applyModification textBoxOf viewOf src stamp gs oid unitTypes affected)) pc granted
         -- CR 604.3: a CDA is a static ability, so this loses it too.
-        Modification.LoseAllAbilities ->
-          pc
-            { PC.keywords = Map.empty,
-              -- data/scenarios/agatha-s-soul-cauldron-s-lent-keyword-ability-is-lost-with-all-abilities.json
-              -- proves it.
-              PC.lentKeywords = [],
-              PC.characteristicPT = Nothing,
-              PC.definesChosenColor = False,
-              PC.activatedAbilities = [],
-              PC.replacementEffects = [],
-              PC.triggeredAbilities = [],
-              -- A GRANTED player ability goes in CR 613.7 order, which only the
-              -- fold knows; the copiable ones are gated outside it
-              -- (abilityRemoval).
-              PC.grantedPlayerAbilities = [],
-              -- The same for a granted cost reduction. Unproven: no test wipes
-              -- a card carrying a granted one.
-              PC.grantedCostReductions = [],
-              -- The same for a granted alternative cost. Unproven: no test
-              -- wipes a card carrying a granted one.
-              PC.grantedAlternativeCosts = [],
-              -- The same for a granted mana-spending permission. Unproven: no
-              -- test wipes a card carrying a granted one.
-              PC.grantedSpendManaAsThough = [],
-              -- The same for a granted static ability: only an EARLIER grant is
-              -- gone. Unproven: no card in data/cards/ grants a static ability
-              -- to a permanent an ability wipe reaches.
-              PC.grantedStaticAbilities = [],
-              -- The same for a granted rule ability. Unproven: no card in
-              -- data/cards/ grants one to a permanent an ability wipe reaches.
-              PC.grantedRuleAbilities = mempty,
-              -- CR 305.6's intrinsic mana ability has no list here to empty, so
-              -- the removal is recorded instead and read back by
-              -- Parun.Engine.Subtype.intrinsicManaOf.
-              PC.lostAllAbilities = True,
-              -- CR 113.6g: a spell's own "can't be countered" and "can't be
-              -- copied" go too; the scenarios patriars-humiliation/cr-113-6g-*
-              -- prove the first.
-              PC.counterability = Counterability.Counterable,
-              PC.copyability = Copyability.Copyable,
-              -- CR 702.5a makes enchant an ability, so CR 613.1f's removal takes
-              -- it with the rest. Unproven: Humility reaches only creatures, and
-              -- though Titania's Song and Tamiyo's Compleation wipe noncreature
-              -- permanents, dropping this line leaves the suite green.
-              PC.enchant = [],
-              -- CR 601.3's permission is an ability too; the scenario
-              -- kethis-the-hidden-hand-permission-is-lost-to-a-later-yixlid-jailer
-              -- proves it.
-              PC.castingPermissions = []
-            }
+        --
+        -- `kind` narrows the removal to one side of CR 605.1 (Blood Sun). An
+        -- activated or triggered ability is judged by ManaAbility's CR 605.1a
+        -- and 605.1b; every other list here holds no mana ability, so it goes
+        -- with the non-mana ones. The scenarios blood-sun/* prove it.
+        Modification.LoseAllAbilities kind ->
+          let loses = losesKind kind
+              nonMana = loses AbilityKind.NonManaAbility
+              wiped :: (Monoid a) => a -> a
+              wiped xs = if nonMana then mempty else xs
+           in pc
+                { PC.keywords = wiped (PC.keywords pc),
+                  -- data/scenarios/agatha-s-soul-cauldron-s-lent-keyword-ability-is-lost-with-all-abilities.json
+                  -- proves it.
+                  PC.lentKeywords = wiped (PC.lentKeywords pc),
+                  PC.characteristicPT = if nonMana then Nothing else PC.characteristicPT pc,
+                  PC.definesChosenColor = not nonMana && PC.definesChosenColor pc,
+                  PC.activatedAbilities = filter (not . loses . ManaAbility.activatedKind) (PC.activatedAbilities pc),
+                  PC.replacementEffects = wiped (PC.replacementEffects pc),
+                  PC.triggeredAbilities = filter (not . loses . ManaAbility.triggeredKind) (PC.triggeredAbilities pc),
+                  -- A GRANTED player ability goes in CR 613.7 order, which only the
+                  -- fold knows; the copiable ones are gated outside it
+                  -- (abilityRemoval).
+                  PC.grantedPlayerAbilities = wiped (PC.grantedPlayerAbilities pc),
+                  -- The same for a granted cost reduction. Unproven: no test wipes
+                  -- a card carrying a granted one.
+                  PC.grantedCostReductions = wiped (PC.grantedCostReductions pc),
+                  -- The same for a granted alternative cost. Unproven: no test
+                  -- wipes a card carrying a granted one.
+                  PC.grantedAlternativeCosts = wiped (PC.grantedAlternativeCosts pc),
+                  -- The same for a granted mana-spending permission. Unproven: no
+                  -- test wipes a card carrying a granted one.
+                  PC.grantedSpendManaAsThough = wiped (PC.grantedSpendManaAsThough pc),
+                  -- The same for a granted static ability: only an EARLIER grant is
+                  -- gone. Unproven: no card in data/cards/ grants a static ability
+                  -- to a permanent an ability wipe reaches.
+                  PC.grantedStaticAbilities = wiped (PC.grantedStaticAbilities pc),
+                  -- The same for a granted rule ability. Unproven: no card in
+                  -- data/cards/ grants one to a permanent an ability wipe reaches.
+                  PC.grantedRuleAbilities = wiped (PC.grantedRuleAbilities pc),
+                  -- CR 305.6's intrinsic mana ability has no list here to empty, so
+                  -- the removal is recorded instead and read back by
+                  -- Parun.Engine.Subtype.intrinsicManaOf.
+                  PC.lostAbilities = Set.union (Set.filter loses (Set.fromList [minBound .. maxBound])) (PC.lostAbilities pc),
+                  -- CR 113.6g: a spell's own "can't be countered" and "can't be
+                  -- copied" go too; the scenarios patriars-humiliation/cr-113-6g-*
+                  -- prove the first.
+                  PC.counterability = if nonMana then Counterability.Counterable else PC.counterability pc,
+                  PC.copyability = if nonMana then Copyability.Copyable else PC.copyability pc,
+                  -- CR 702.5a makes enchant an ability, so CR 613.1f's removal takes
+                  -- it with the rest. Unproven: Humility reaches only creatures, and
+                  -- though Titania's Song and Tamiyo's Compleation wipe noncreature
+                  -- permanents, dropping this line leaves the suite green.
+                  PC.enchant = wiped (PC.enchant pc),
+                  -- CR 601.3's permission is an ability too; the scenario
+                  -- kethis-the-hidden-hand-permission-is-lost-to-a-later-yixlid-jailer
+                  -- proves it.
+                  PC.castingPermissions = wiped (PC.castingPermissions pc)
+                }
         -- CR 613.1f layer 6, the wipe above narrowed to one name: every ability
         -- the card gave this name goes, and every other ability stays. A Licid
         -- keeps "Enchanted creature has flying" while losing the ability that
@@ -1135,7 +1144,7 @@ cardTypesAfter m types = case m of
   Modification.GainCardAbilities _ -> types
   Modification.GainLentKeyword _ -> types
   Modification.GainAbilitiesOfStickers _ -> types
-  Modification.LoseAllAbilities -> types
+  Modification.LoseAllAbilities _ -> types
   Modification.LoseNamedAbility _ -> types
   Modification.LoseKeyword _ -> types
   Modification.LoseKeywordFamily _ -> types
@@ -1305,7 +1314,7 @@ ruleAbilitiesOf oid gs = maybe (copiableRuleAbilitiesOf oid gs) PC.ruleAbilities
 specialActionsOf :: ObjectId -> GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 specialActionsOf oid gs = case maybe (copiableSpecialActionsOf oid gs) PC.specialActions (fullTextOf oid gs) of
   [] -> []
-  actions -> if PC.lostAllAbilities (project oid gs) then [] else actions
+  actions -> if Set.member AbilityKind.NonManaAbility (PC.lostAbilities (project oid gs)) then [] else actions
 
 -- CR 612.1: the word swaps a reader outside the fold applies to what
 -- ruleAbilitiesOf, specialActionsOf or PlayerEffect.playerAbilitiesOf handed
@@ -2142,7 +2151,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.GainCardAbilities _ -> Just m
         Modification.GainLentKeyword _ -> Just m
         Modification.GainAbilitiesOfStickers _ -> Just m
-        Modification.LoseAllAbilities -> Just m
+        Modification.LoseAllAbilities _ -> Just m
         Modification.LoseNamedAbility _ -> Just m
         Modification.LoseKeyword _ -> Just m
         Modification.LoseKeywordFamily _ -> Just m
@@ -2227,7 +2236,7 @@ quantitiesOf m = case m of
   Modification.GainCardAbilities _ -> []
   Modification.GainLentKeyword _ -> []
   Modification.GainAbilitiesOfStickers _ -> []
-  Modification.LoseAllAbilities -> []
+  Modification.LoseAllAbilities _ -> []
   Modification.LoseNamedAbility _ -> []
   Modification.LoseKeyword _ -> []
   -- Carries a KeywordFamily, which is payload-free and nests nothing at all.
@@ -2289,7 +2298,7 @@ referenceQuery m = case m of
   Modification.GainCardAbilities _ -> Nothing
   Modification.GainLentKeyword _ -> Nothing
   Modification.GainAbilitiesOfStickers _ -> Nothing
-  Modification.LoseAllAbilities -> Nothing
+  Modification.LoseAllAbilities _ -> Nothing
   Modification.LoseNamedAbility _ -> Nothing
   Modification.LoseKeyword _ -> Nothing
   Modification.LoseKeywordFamily _ -> Nothing
@@ -2396,7 +2405,7 @@ setsLandSubtype m = case m of
   -- CR 612 swaps one word for another inside rules text; it sets no subtype.
   Modification.ChangeWord {} -> False
   Modification.ChosenColorWord -> False
-  Modification.LoseAllAbilities -> False
+  Modification.LoseAllAbilities _ -> False
   Modification.LoseNamedAbility _ -> False
   Modification.LoseKeyword _ -> False
   Modification.LoseKeywordFamily _ -> False
@@ -3793,7 +3802,7 @@ grantedRuleAbilities gs =
 -- False.
 removesAbilities :: Modification -> Bool
 removesAbilities m = case m of
-  Modification.LoseAllAbilities -> True
+  Modification.LoseAllAbilities _ -> True
   -- CR 613.1f: a removal that names one ability is a removal all the same, so CR
   -- 613.9's first Example, a grant and a removal in timestamp order, sees it too.
   Modification.LoseNamedAbility _ -> True
@@ -3881,12 +3890,21 @@ removesAbilities m = case m of
   Modification.SetController _ -> False
   Modification.SetControllerToSource -> False
 
+-- | CR 613.1f / 605.1: does a "loses all abilities" naming `kind` take an
+-- ability of kind `k`? Every kind where it names none.
+losesKind :: Maybe AbilityKind.AbilityKind -> AbilityKind.AbilityKind -> Bool
+losesKind kind k = case kind of
+  Nothing -> True
+  Just only -> only == k
+
 -- CR 613.1f: does this modification remove EVERY ability the gates below ask
 -- about? A named removal does not: it reaches only the ability carrying its
 -- name (removesNamed), and a player or rule ability carries none.
 wipesAbilities :: Modification -> Bool
 wipesAbilities m = case m of
   Modification.LoseNamedAbility _ -> False
+  -- None of those abilities is a mana ability (CR 605.1).
+  Modification.LoseAllAbilities kind -> losesKind kind AbilityKind.NonManaAbility
   _ -> removesAbilities m
 
 -- CR 613.1f: is this a removal of the ability named `name`?
@@ -4944,7 +4962,7 @@ filterReads f = case f of
   -- subtypes. Those are layer 4 (CR 613.1d), so a subtype write moves the
   -- answer of every kind but NonManaAbility: Blood Moon's LandSubtype gives a
   -- nonbasic the Mountain ability it did not have. CR 613.1f's layer-6 wipe
-  -- reaches the intrinsic ability too (ProjectedCharacteristics.lostAllAbilities)
+  -- reaches the intrinsic ability too (ProjectedCharacteristics.lostAbilities)
   -- through Keywords, which this row already declares. The Subtypes read for
   -- that intrinsic ability is a REGRESSION FENCE rather than a proved
   -- behaviour: no card in data/cards/ writes a mana-ability kind of this atom
@@ -5270,7 +5288,7 @@ modificationWrites m = case m of
   Modification.GainCardAbilities _ -> Set.singleton Keywords
   Modification.GainLentKeyword _ -> Set.singleton Keywords
   Modification.GainAbilitiesOfStickers _ -> Set.singleton Keywords
-  Modification.LoseAllAbilities -> Set.singleton Keywords
+  Modification.LoseAllAbilities _ -> Set.singleton Keywords
   -- Writes ProjectedCharacteristics.activatedAbilities, which Aspect has no finer
   -- grain for than Keywords -- Filter.HasActivatedAbility, the atom that
   -- reads it, declares Keywords among its reads. A REGRESSION FENCE rather than
@@ -5403,7 +5421,7 @@ modificationReads m = case m of
   Modification.GainLentKeyword _ -> Set.empty
   -- The objects whose stickers it reads; a sticker itself is no Aspect.
   Modification.GainAbilitiesOfStickers stickered -> filterReads stickered
-  Modification.LoseAllAbilities -> Set.empty
+  Modification.LoseAllAbilities _ -> Set.empty
   -- Carries a name, which is not a Quantity: a grant and a removal of one
   -- ability are independent, the later winning (CR 613.9's first example).
   -- Parun.ActivateSpec's "CR 602.5c two Gliding Licids give the Locus two
@@ -6964,7 +6982,7 @@ stunCounters oid gs = case Game.lookupObject oid gs of
 -- keyed on the PROJECTED card type and reads the PROJECTED loyalty, a copiable
 -- value under CR 707.2 (CR 707.5). Minting AFTER the layer fold puts the intrinsic
 -- rows -- CR 306.5b's, CR 310.4b's and CR 715.3's -- outside the lists a CR
--- 613.1f wipe empties, so each reads PC.lostAllAbilities instead, as
+-- 613.1f wipe empties, so each reads Set.member AbilityKind.NonManaAbility (PC.lostAbilities instead), as
 -- Parun.Engine.Subtype.intrinsicManaOf does; riot, being a keyword, is
 -- inside the fold. The scenario
 -- gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty
@@ -6983,7 +7001,7 @@ intrinsicReplacementsOf :: Natural -> Natural -> Maybe Keyword.Type.Keyword -> P
 intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
   ( -- CR 614.1c: the entering object is the ability's own source, so the pattern
     -- is Filter.IsSource.
-    if Set.member CardType.Planeswalker (PC.cardTypes pc) && not (PC.lostAllAbilities pc)
+    if Set.member CardType.Planeswalker (PC.cardTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
       then
         fmap
           ( \printed ->
@@ -7009,7 +7027,7 @@ intrinsicReplacementsOf announcedX phyrexianLifePaid castUsing pc =
     -- CR 310.4b's intrinsic defense counters -- CR 306.5b's clause one rule
     -- number over, keyed on the projected card type and lost the same way.
     -- Unproven: no card in data/cards/ strips a battle as it enters.
-    <> ( if Set.member CardType.Battle (PC.cardTypes pc) && not (PC.lostAllAbilities pc)
+    <> ( if Set.member CardType.Battle (PC.cardTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
            then
              fmap
                (\(Defense.MkDefense n) -> ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.WithCounters (WithCounters.one CounterKind.Defense (Quantity.Type.Literal (toInteger n))))))
@@ -7495,7 +7513,7 @@ grantsKeywordWhere p m = case m of
   Modification.GainLentKeyword lent -> p (LentKeyword.keyword lent)
   -- The sticker data is not in the modification, so True over-approximates.
   Modification.GainAbilitiesOfStickers _ -> True
-  Modification.LoseAllAbilities -> False
+  Modification.LoseAllAbilities _ -> False
   Modification.LoseNamedAbility _ -> False
   -- Take keywords AWAY, which is the opposite of what this asks.
   Modification.LoseKeyword _ -> False
@@ -7590,7 +7608,7 @@ grantsMintingType m = case m of
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
   Modification.GainAbilitiesOfStickers _ -> False
-  Modification.LoseAllAbilities -> False
+  Modification.LoseAllAbilities _ -> False
   Modification.LoseNamedAbility _ -> False
   Modification.LoseKeyword _ -> False
   Modification.LoseKeywordFamily _ -> False
@@ -7696,7 +7714,7 @@ grantsAbilityWhere p m = case m of
   Modification.GainLentKeyword _ -> False
   -- The sticker data is not in the modification, so True over-approximates.
   Modification.GainAbilitiesOfStickers _ -> True
-  Modification.LoseAllAbilities -> False
+  Modification.LoseAllAbilities _ -> False
   Modification.LoseNamedAbility _ -> False
   Modification.LoseKeyword _ -> False
   Modification.LoseKeywordFamily _ -> False

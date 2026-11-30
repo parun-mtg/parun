@@ -10,6 +10,7 @@ import qualified Parun.Codec.ProjectedCharacteristics as PC
 import qualified Parun.Codec.RuleAbilitiesSpec as RuleAbilitiesSpec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AlternativeCost as AlternativeCost
@@ -117,7 +118,7 @@ testCharacteristics =
       PC.ruleAbilities = RuleAbilitiesSpec.testRuleAbilities,
       -- True rather than the default, so an arm that dropped the field would not
       -- round trip to the same JSON.
-      PC.lostAllAbilities = True,
+      PC.lostAbilities = Set.fromList [AbilityKind.ManaAbility, AbilityKind.NonManaAbility],
       PC.barredKeywords = Set.singleton (KeywordDesignator.OfKeyword Keyword.Shroud),
       PC.lentKeywords = [LentKeyword.MkLentKeyword {LentKeyword.keyword = Keyword.Flanking, LentKeyword.instances = 2, LentKeyword.lender = AbilityName.MkAbilityName (Text.pack "acquiredFrom7"), LentKeyword.triggered = True, LentKeyword.restrictions = []}],
       PC.hasFullText = True,
@@ -195,7 +196,7 @@ testCharacteristicsJson =
     <> "\"ruleAbilities\":"
     <> RuleAbilitiesSpec.testRuleAbilitiesJson
     <> ","
-    <> "\"lostAllAbilities\":true,"
+    <> "\"lostAbilities\":[\"ManaAbility\",\"NonManaAbility\"],"
     <> "\"barredKeywords\":[{\"type\":\"OfKeyword\",\"value\":{\"type\":\"Shroud\"}}],"
     <> "\"lentKeywords\":[{\"keyword\":{\"type\":\"Flanking\"},\"instances\":2,\"lender\":\"acquiredFrom7\",\"triggered\":true}],"
     <> "\"hasFullText\":true,"
@@ -264,7 +265,7 @@ minimalCharacteristics =
       PC.enchant = [],
       PC.castingPermissions = [],
       PC.ruleAbilities = mempty,
-      PC.lostAllAbilities = False,
+      PC.lostAbilities = Set.empty,
       PC.barredKeywords = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,

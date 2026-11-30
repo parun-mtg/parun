@@ -2201,7 +2201,7 @@ theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
 
 licidSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 licidSpec s registry = Spec.describe s "Licid" $ do
-  -- The discrimination against Modification.LoseAllAbilities, which is the arm
+  -- The discrimination against (Modification.LoseAllAbilities Nothing), which is the arm
   -- that already existed: the two agree about the ability that was REMOVED and
   -- disagree about the one that was KEPT. So the assertion that separates them is
   -- the FLYING one, read off the enchanted creature, and it comes first.
@@ -2237,7 +2237,7 @@ licidSpec s registry = Spec.describe s "Licid" $ do
         Spec.assertBool s (Set.member lic (GameState.battlefield after)) "and CR 704.5m leaves it alone: its host is one its enchant ability admits"
   -- The SCOPE of the removal, as a pair of boards differing in exactly one thing:
   -- the NAME the removal carries. Gliding Licid's own resolution cannot show this
-  -- -- Modification.LoseAllAbilities in place of the named arm is observably
+  -- -- (Modification.LoseAllAbilities Nothing) in place of the named arm is observably
   -- identical on that board, since the Licid's other printed ability is a static
   -- one that CR 613.6 spares from a layer-6 strip (Projection.permanentParts'
   -- `removed`) and the enchant the same sentence grants carries a later timestamp

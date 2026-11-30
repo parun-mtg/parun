@@ -49,7 +49,7 @@ spec s = Spec.describe s "Parun.Codec.ContinuousEffect" $ do
         { ContinuousEffect.source = ObjectId.MkObjectId 4,
           ContinuousEffect.timestamp = Timestamp.MkTimestamp 5,
           ContinuousEffect.expiry = Expiry.Never,
-          ContinuousEffect.modification = Modification.LoseAllAbilities,
+          ContinuousEffect.modification = Modification.LoseAllAbilities Nothing,
           ContinuousEffect.affected = Affected.Matching (Filter.HasCardType CardType.Artifact)
         }
       " {\"source\":4,\"timestamp\":5,\"expiry\":{\"type\":\"Never\"},\"modification\":{\"type\":\"LoseAllAbilities\"},\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}}} "

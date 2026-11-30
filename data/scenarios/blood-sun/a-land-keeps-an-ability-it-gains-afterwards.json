@@ -1,0 +1,13 @@
+{
+  "description": "CR 613.7: an ability a land gains after Blood Sun entered has the later timestamp, so the land keeps it",
+  "note": "Bob casts Jump on his Dryad Arbor under Blood Sun: it has flying.",
+  "board": {"active": "bob", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Blood Sun"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "manaPool": "U", "hand": [{"card": "Jump", "label": "jump"}], "battlefield": [{"card": "Dryad Arbor", "label": "arbor"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$jump"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Keywords": {"object": "$arbor", "keyword": {"type": "Flying"}, "count": 1}}}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "CR 614.12: a land enters under Blood Sun, so its enters-tapped replacement and its enters trigger are gone before they apply, and its mana ability stays",
+  "note": "Bob plays Crumbling Vestige: it enters untapped, adds no mana, and with his Mountain pays for a Lightning Strike.",
+  "board": {"active": "bob", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Blood Sun"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "hand": [{"card": "Crumbling Vestige", "label": "vestige"}, {"card": "Lightning Strike", "label": "strike"}], "battlefield": [{"card": "Mountain", "label": "mountain"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"PlayLand": "$vestige"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Stack", "is": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "ManaPool", "player": "bob", "is": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Tapped": {"object": "Crumbling Vestige", "tapped": false}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Cast": {"object": "$strike", "targets": ["$alice"], "mana": ["Crumbling Vestige", "$mountain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"Life": {"player": "alice", "life": 17}}}
+  ]
+}
