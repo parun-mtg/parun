@@ -923,15 +923,29 @@ watchOf gs =
    in MkWatch
         { watchSample = sample,
           watchStanding = standing,
-          watchHolders =
-            Set.unions
-              [ holders (Trigger.onBattlefieldOf sample),
-                holders (Trigger.standingGraveyards standing),
-                holders (Trigger.standingExile standing),
-                holders (Trigger.standingStated standing),
-                holders (Trigger.standingCommand standing)
-              ]
+          watchHolders = Set.unions (fmap holders (watchedSources sample standing))
         }
+
+-- Every object a Watch scans for CR 605.1b's abilities, by zone.
+watchedSources :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> Trigger.Standing -> [Map.Map ObjectId (PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))])]
+watchedSources sample standing =
+  [ Trigger.onBattlefieldOf sample,
+    Trigger.standingGraveyards standing,
+    Trigger.standingExile standing,
+    Trigger.standingStated standing,
+    Trigger.standingCommand standing
+  ]
+
+-- CR 601.2g: could a triggered mana ability (CR 605.1b) on this board move a
+-- card to or from a library while a cost is paid? Asked of the abilities alone,
+-- whoever holds them and whatever fires them, so it over-admits: a mill, or a
+-- draw no route of the payer's fires, answers True, and CR 734.1 reverses the
+-- payment that then falls short.
+mayDrawMidPayment :: GameState -> Bool
+mayDrawMidPayment gs =
+  let draws ability = ManaAbility.mayBeTriggeredManaAbility ability && any ManaAbility.movesLibraryCard (Modal.allEffects (TriggeredAbility.modal ability))
+   in any (any (any (draws . snd) . snd)) (watchedSources (Trigger.battlefieldCandidates gs) (Trigger.standingOf gs))
+        || any (draws . DelayedTrigger.ability) (StoredEffects.delayedTriggers (GameState.stored gs))
 
 -- Whether one clause of a mana option adds mana by CR 701.10f's doubling
 -- (ManaProduction.Pooled), whose yield is the pool it is added to.
