@@ -15,7 +15,7 @@
         }
       ],
       "name": "Static Discharge",
-      "oracleText": "Starting intensity 3\nThis sorcery deals damage equal to its intensity to any target. Then cards you own named Static Discharge intensify by 1.",
+      "oracleText": "Starting intensity 3\nStatic Discharge deals damage equal to its intensity to any target.\nCards you own named Static Discharge intensify.",
       "spell": {
         "modes": [
           {

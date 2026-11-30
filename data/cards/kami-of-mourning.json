@@ -15,7 +15,7 @@
         }
       ],
       "name": "Kami of Mourning",
-      "oracleText": "Whenever this creature enters, target creature you control or creature card in your graveyard perpetually gains \"Whenever a creature you control with greater mana value than this card dies, return this card from your graveyard to the battlefield tapped.\"",
+      "oracleText": "When this creature enters, target creature you control or creature card in your graveyard perpetually gains \"When a creature you control with greater mana value than this card dies, return this card from your graveyard to the battlefield tapped.\"",
       "power": {
         "type": "Literal",
         "value": 3
