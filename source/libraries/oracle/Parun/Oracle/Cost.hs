@@ -33,6 +33,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -154,9 +155,8 @@ component self named c = case c of
            others <- [other, Prose.article other <> Text.pack " " <> other]
          ]
   CostComponent.Blight (CostAmount.Fixed n) -> [Text.pack ("Blight " <> show n)]
-  -- Each PlayerCounterKind constructor is named for its counter's word.
   CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
-    fmap (Text.pack "Get " <>) (counted (Text.toLower (Text.pack (show kind)) <> Text.pack " ") (toInteger n))
+    fmap (Text.pack "Get " <>) (counted (playerCounterWord kind <> Text.pack " ") (toInteger n))
   -- A loyalty symbol, its minus a minus sign (CR 107.7, CR 606.4).
   CostComponent.AddLoyaltyToThis 0 -> [Text.pack "[0]"]
   CostComponent.AddLoyaltyToThis n -> [Text.pack ("[+" <> show n <> "]")]
@@ -254,6 +254,16 @@ counterWord named kind = case kind of
       | n < 0 = Text.pack (show n)
       | other < 0 = Text.pack "-0"
       | otherwise = Text.pack "+0"
+
+-- | A player counter's kind as the word before "counter": "poison" (CR 122.1).
+playerCounterWord :: PlayerCounterKind.PlayerCounterKind -> Text.Text
+playerCounterWord kind = Text.pack $ case kind of
+  PlayerCounterKind.Energy -> "energy"
+  PlayerCounterKind.Ticket -> "ticket"
+  PlayerCounterKind.Poison -> "poison"
+  PlayerCounterKind.Rad -> "rad"
+  PlayerCounterKind.Experience -> "experience"
+  PlayerCounterKind.Point -> "point"
 
 -- | One object of a filter, named as a card: "land card", "Shrine card".
 singular :: (k -> [Text.Text]) -> Filter.Noun -> Filter.Type.Filter k -> [Text.Text]
