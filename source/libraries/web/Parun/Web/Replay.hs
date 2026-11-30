@@ -206,7 +206,7 @@ view :: Frame -> Html.Html Event
 view frame =
   let asked = question frame >>= \r -> if Question.seat (Request.question r) == viewer frame then Just r {Request.view = board frame} else Nothing
       logged = snd (readOn (earlier frame) (Maybe.maybeToList (board frame)))
-   in Element.el "main" (["game", "replay"] <> ["playing" | playing frame && position frame < positions frame]) [] $
+   in Element.el "main" (["game", "replay"] <> ["autoplaying" | playing frame && position frame < positions frame]) [] $
         foldMap (\b -> [Board.turnBar [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view readOnly (written frame) b]) (board frame))]
           <> foldMap (Board.hand readOnly) (board frame)
