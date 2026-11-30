@@ -119,8 +119,13 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseCardFromAmong",
-          "with": "Giant Spider"
+          "prompt": "ChooseLoopMembers",
+          "with": [
+            [
+              "Object",
+              "$spider"
+            ]
+          ]
         }
       },
       "player": "alice",

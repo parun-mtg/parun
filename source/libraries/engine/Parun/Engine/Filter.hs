@@ -1575,9 +1575,10 @@ data Context = MkContext
     -- CR 115.1 / 707.10e: whether the spell or ability a slot holds could have
     -- this object as its every target, for CouldBeTargetedBy. Supplied
     -- by the caller, this module holding no game state and no targeting, and
-    -- by CR 603.4's two checks alone (Parun.Engine.Resolve.Slots.framedByRetargets);
-    -- `const (const False)` elsewhere, and Parun.FilterPositionLintSpec's "CR
-    -- 603.4 no card asks CouldBeTargetedBy outside an intervening if" keeps a
+    -- by CR 603.4's two checks and a resolution's effectContext
+    -- (Parun.Engine.Resolve.Slots.framedByRetargets); `const (const False)`
+    -- elsewhere, and Parun.FilterPositionLintSpec's "CR 603.4 no card asks
+    -- CouldBeTargetedBy outside an intervening if or an effect's ref" keeps a
     -- card out of those. LAZY for slotAmount's reason.
     slotCouldTarget :: SlotName.SlotName -> Recipient.Recipient -> Bool,
     -- CR 702.122d / 702.196b / 101.2: per keyword cost part, the objects an

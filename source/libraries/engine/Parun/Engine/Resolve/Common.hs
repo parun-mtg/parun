@@ -2885,10 +2885,18 @@ copyOnStackOf source = case source of
 -- TWO SEATS: the ref is the effect's text, read from `controller`, and rule
 -- 707.10e's "legal target" is the copy's, judged from `copier`, its controller.
 -- A REGRESSION FENCE: Ivy's copier is the effect's controller.
-copyStatedTargets :: PlayerId -> PlayerId -> ObjectId -> ObjectId -> Map.Map SlotName (Set Recipient) -> ObjectId -> ObjectRef -> Game [Map.Map SlotName (Set Recipient)]
-copyStatedTargets controller copier resolving source legal original newRef = do
+--
+-- The COPY'S target, judged off `unminted`, the board with the copy not yet
+-- created: a characteristic the original has from a non-copiable effect (CR
+-- 707.2) is not the copy's, so Beamsplitter Mage's ruling "if the copy can't
+-- target the chosen creature, the copy isn't created" holds. The scenario
+-- "CR 707.10e Beamsplitter Mage makes no copy that can't target its choice"
+-- proves it.
+copyStatedTargets :: PlayerId -> PlayerId -> ObjectId -> ObjectId -> Map.Map SlotName (Set Recipient) -> (GameState -> (ObjectId, GameState)) -> ObjectRef -> Game [Map.Map SlotName (Set Recipient)]
+copyStatedTargets controller copier resolving source legal unminted newRef = do
   gs <- State.get
-  let picks = copyRetargets copier original gs (objectRefRecipients legal resolving controller source gs newRef)
+  let (copy, board) = unminted gs
+      picks = copyRetargets copier copy board (objectRefRecipients legal resolving controller source gs newRef)
   chosen <- Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who resolving) copier (Maybe.mapMaybe (Recipient.objectOf . fst) picks)
   pure $ case picks of
     [(_, slots)] -> [slots]

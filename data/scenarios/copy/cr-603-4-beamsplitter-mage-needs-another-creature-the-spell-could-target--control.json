@@ -30,6 +30,12 @@
         "name": "alice"
       },
       {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
         "name": "bob"
       },
       {
@@ -59,6 +65,13 @@
         "object": "$mongoose",
         "power": 2,
         "toughness": 1
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "$bears",
+        "power": 2,
+        "toughness": 2
       }
     },
     {

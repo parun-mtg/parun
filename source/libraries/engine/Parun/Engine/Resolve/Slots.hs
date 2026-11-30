@@ -3764,38 +3764,41 @@ resolvingBindings resolving gs = case Game.lookupObject resolving gs of
 -- positions this fills is Parun.FilterPositionLintSpec, not this function.
 effectContext :: GameState -> ObjectId -> PlayerId -> ObjectId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName Binding.Type.Binding -> Filter.Context
 effectContext gs resolving controller source legal bindings =
-  Projection.framedBySlots
-    gs
-    (Binding.recipientsBySlot legal bindings)
-    -- CR 607.2d: the SOURCE's choices (CR 113.7), read LIVE for the group
-    -- half's reason: CR 608.2c has the clauses carried out in order, so the
-    -- name an earlier clause chose is part of the state a later one is read
-    -- against -- Petra Sphinx's "if that card has the chosen name" over the
-    -- card its own reveal bound. CR 608.2h's last-known reader is inside
-    -- choicesOf, for the source that has already left (Conjurer's Ban).
-    -- Brass Herald's "creature cards of the chosen type revealed this way" is
-    -- the chosen subtype's proof (Parun.ResolveSpec). CR 607.5: only the choices
-    -- of the abilities the resolving one came with (Game.readingAcquisition).
-    (Projection.framedWith (SourceContext.choicesOf (Game.readingAcquisition resolving source gs source) source gs) source gs (Filter.contextIn gs (Just controller) (Just source)))
-      { -- CR 608.2c: the numbers earlier clauses of THIS resolution stamped on
-        -- slots, for the Filter.Measures operand that compares a candidate
-        -- against one (AmountInSlot) -- Localized Destruction's "power equal to
-        -- the amount of {E} paid this way". Live off the resolving object, the
-        -- group half's own read, so a clause reads what the clause before it bound.
-        Filter.boundAmounts = Map.mapMaybe Binding.Type.amount bindings,
-        Filter.slotStickers = Map.mapMaybe Binding.Type.sticker bindings,
-        Filter.slotVotes = Map.mapMaybe Binding.Type.votes bindings,
-        -- CR 607.5: the resolving ability's own name, so what it means by
-        -- "exiled with" its source is its own pair's. A REGRESSION FENCE: no
-        -- ability in data/cards/ an object can acquire reads a quantity or a
-        -- filter of its pile as it resolves; its EachCardInExiledPile is
-        -- objectRefObjects' own resolvingAbilityName read.
-        Filter.reader = resolvingAbilityName resolving gs,
-        -- CR 107.2 / 208.3: an amount over a noncreature's missing power or
-        -- toughness reads 0 for that operand (Drizzt Do'Urden made an
-        -- enchantment by One with the Stars).
-        Filter.zeroMissingPowerToughness = True
-      }
+  -- CR 115.1's "could target", for Beamsplitter Mage's "choose one of those
+  -- creatures" (framedByRetargets).
+  framedByRetargets gs bindings $
+    Projection.framedBySlots
+      gs
+      (Binding.recipientsBySlot legal bindings)
+      -- CR 607.2d: the SOURCE's choices (CR 113.7), read LIVE for the group
+      -- half's reason: CR 608.2c has the clauses carried out in order, so the
+      -- name an earlier clause chose is part of the state a later one is read
+      -- against -- Petra Sphinx's "if that card has the chosen name" over the
+      -- card its own reveal bound. CR 608.2h's last-known reader is inside
+      -- choicesOf, for the source that has already left (Conjurer's Ban).
+      -- Brass Herald's "creature cards of the chosen type revealed this way" is
+      -- the chosen subtype's proof (Parun.ResolveSpec). CR 607.5: only the choices
+      -- of the abilities the resolving one came with (Game.readingAcquisition).
+      (Projection.framedWith (SourceContext.choicesOf (Game.readingAcquisition resolving source gs source) source gs) source gs (Filter.contextIn gs (Just controller) (Just source)))
+        { -- CR 608.2c: the numbers earlier clauses of THIS resolution stamped on
+          -- slots, for the Filter.Measures operand that compares a candidate
+          -- against one (AmountInSlot) -- Localized Destruction's "power equal to
+          -- the amount of {E} paid this way". Live off the resolving object, the
+          -- group half's own read, so a clause reads what the clause before it bound.
+          Filter.boundAmounts = Map.mapMaybe Binding.Type.amount bindings,
+          Filter.slotStickers = Map.mapMaybe Binding.Type.sticker bindings,
+          Filter.slotVotes = Map.mapMaybe Binding.Type.votes bindings,
+          -- CR 607.5: the resolving ability's own name, so what it means by
+          -- "exiled with" its source is its own pair's. A REGRESSION FENCE: no
+          -- ability in data/cards/ an object can acquire reads a quantity or a
+          -- filter of its pile as it resolves; its EachCardInExiledPile is
+          -- objectRefObjects' own resolvingAbilityName read.
+          Filter.reader = resolvingAbilityName resolving gs,
+          -- CR 107.2 / 208.3: an amount over a noncreature's missing power or
+          -- toughness reads 0 for that operand (Drizzt Do'Urden made an
+          -- enchantment by One with the Stars).
+          Filter.zeroMissingPowerToughness = True
+        }
 
 -- effectContext with `slot` naming `oid` alone, for an effect applied once per
 -- object -- CR 701.10b's "that creature" under ModifyTarget's `each`. Re-framed
@@ -4271,8 +4274,9 @@ lastKnownOriginal original gs = case (Game.lookupObject original gs, Map.lookup 
 
 -- CR 603.4 with CR 115.1 / 707.10e: `context` framed so Filter.CouldBeTargetedBy
 -- asks copyRetargets' question of the object a slot of these bindings holds, so
--- an intervening "if" and the copy it guards (Beamsplitter Mage's "other
--- creatures that spell could target") cannot disagree. Judged from the
+-- an intervening "if" and the choice it guards (Beamsplitter Mage's "other
+-- creatures that spell could target ... choose one of those creatures") cannot
+-- disagree: both checks and effectContext frame through here. Judged from the
 -- original's controller (CR 109.5), copyForEachTargets' seat, and off its last
 -- known information where it has left the stack (CR 608.2h).
 framedByRetargets :: GameState -> Map.Map SlotName Binding.Type.Binding -> Filter.Context -> Filter.Context

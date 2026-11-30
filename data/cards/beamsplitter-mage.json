@@ -136,40 +136,57 @@
                   {
                     "effects": [
                       {
-                        "type": "CopyStackObject",
+                        "type": "ForEach",
                         "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "thatSpell"
-                          },
-                          "targets": {
-                            "type": "Stated",
-                            "value": {
-                              "type": "EachMatching",
+                          "body": [
+                            {
+                              "type": "CopyStackObject",
                               "value": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "IsSource"
-                                    }
+                                "ref": {
+                                  "type": "InSlot",
+                                  "value": "thatSpell"
+                                },
+                                "targets": {
+                                  "type": "Stated",
+                                  "value": {
+                                    "type": "InSlot",
+                                    "value": "chosen"
                                   }
-                                ]
+                                }
                               }
                             }
-                          }
+                          ],
+                          "members": "One",
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                },
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsSource"
+                                  }
+                                },
+                                {
+                                  "type": "CouldBeTargetedBy",
+                                  "value": "thatSpell"
+                                }
+                              ]
+                            }
+                          },
+                          "slot": "chosen"
                         }
                       }
                     ]
