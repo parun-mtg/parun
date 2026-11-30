@@ -1903,6 +1903,7 @@ entryRewriteReads rewrite = case rewrite of
           EntryPrice.PayLife _ -> ([], waived)
           EntryPrice.Reveal filter_ -> ([filter_], waived)
           EntryPrice.Behold filter_ -> ([filter_], waived)
+          EntryPrice.ReturnToHand filter_ -> ([filter_], waived)
   -- The cap, a Quantity read at the entry as the WithCounters arm's is.
   EntryRewrite.PayAnyLife cap -> ([], Foldable.toList cap)
   EntryRewrite.EntersTransformed -> ([], [])

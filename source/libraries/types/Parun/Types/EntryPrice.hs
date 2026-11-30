@@ -5,7 +5,8 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
 -- | What CR 614.1c's "as this enters, you may [price]. If you don't, it enters
--- tapped" asks for -- the payload of Parun.Types.EntryRewrite's OrTapped arm.
+-- tapped" asks for, or "if you do" buys -- the payload of
+-- Parun.Types.EntryRewrite's OrTapped arm.
 data EntryPrice
   = -- | CR 119.4: pay N life (Razorgrass Field).
     PayLife Natural.Natural
@@ -13,4 +14,7 @@ data EntryPrice
     Reveal (Filter.Filter Keyword.Keyword)
   | -- | CR 701.4a: behold a matching object (Theorist's Sanctum).
     Behold (Filter.Filter Keyword.Keyword)
+  | -- | CR 614.13a: return a matching permanent you control to its owner's hand
+    -- (Rescuer Sphinx).
+    ReturnToHand (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)

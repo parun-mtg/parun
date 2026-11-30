@@ -4860,6 +4860,21 @@ apply settle batch applied batchPrevented candidate event =
                   | List.elem shown candidates ->
                       Monad.when (fmap Object.zone (Game.lookupObject shown gs) == Just Zone.Hand) (reveal RevealCause.Ordinary controller shown) >> bought
                 _ -> declined
+            -- CR 614.13a: the behold's board and posture, the chosen permanent
+            -- returned HERE, inside the entry, so the counter it buys is on the
+            -- permanent as it enters and nobody acts between (Rescuer Sphinx's
+            -- rulings). Through changeZone, so the move meets its own CR 616.1
+            -- loop. data/scenarios/rescuer-sphinx-* prove the return, the
+            -- decline and the board with nothing to return; the filter on the
+            -- answer is the Reveal arm's regression fence.
+            EntryPrice.ReturnToHand filter_ -> do
+              let candidates = Replacement.controlledOnEntry controller filter_ gs
+              answer <- case NonEmpty.nonEmpty candidates of
+                Nothing -> pure Nothing
+                Just offered -> Game.choose (Prompt.ChooseRevealOnEntry (Decide.deciderFor controller gs) controller oid offered)
+              case answer of
+                Just returned | List.elem returned candidates -> changeZone settle returned Zone.Hand >> bought
+                _ -> declined
         pure (Just event)
       -- CR 614.1c / 119.4: "As this enters, pay any amount of life" (Phyrexian
       -- Processor), at most the cap where one is printed (Nameless Race), the

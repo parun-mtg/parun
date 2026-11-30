@@ -2675,6 +2675,7 @@ entryPriceChildren c price = case price of
   EntryPrice.PayLife _ -> pure price
   EntryPrice.Reveal filter_ -> EntryPrice.Reveal <$> replacementFilter c filter_
   EntryPrice.Behold filter_ -> EntryPrice.Behold <$> replacementFilter c filter_
+  EntryPrice.ReturnToHand filter_ -> EntryPrice.ReturnToHand <$> replacementFilter c filter_
 
 -- | What a damage replacement or prevention does (CR 614.1a, 615.1a).
 damageRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> DamageRewrite.DamageRewrite effect -> f (DamageRewrite.DamageRewrite effect)
