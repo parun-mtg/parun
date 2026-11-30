@@ -874,16 +874,26 @@ trigger n = case Node.tag n of
   "WhenAPlayerRollsThePlanarDie" -> rollsPlanarDie Nothing
   "WhenAPlayerRollsABlankOnThePlanarDie" -> rollsPlanarDie (Just PlanarDieFace.Blank)
   -- CR 603.1b: several events, the rest of the ability naming only what
-  -- every one of them names.
+  -- every one of them names: whichever slot the event that fired bound
+  -- (Ornery Goblin's "that creature", the attacker or the blocker).
   "Or" -> do
     events <- Node.argument n >>= Common.asArray >>= traverse (Node.node Monad.>=> trigger)
     case fmap (bindings . snd) events of
-      first : rest -> Right (TriggerCondition.AnyOf (fmap fst events), outermost {bindings = List.foldl' Map.intersection first rest})
+      first : rest -> Right (TriggerCondition.AnyOf (fmap fst events), outermost {bindings = List.foldl' (\a b -> Map.mapMaybe id (Map.intersectionWith either' a b)) first rest})
       [] -> Node.untranslated n
   "AtTheBeginningOfTheEndStep" -> Right (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))), outermost)
   _ -> Node.untranslated n
   where
-    bound pairs = outermost {bindings = Map.fromList pairs}
+    bound pairs = outermost {bindings = Map.fromList (fmap (fmap pure) pairs)}
+    -- A name two events bind to different slots names both, each empty
+    -- unless its event fired; never the source's slot, which no event
+    -- empties.
+    either' a b
+      | a == b = Just a
+      | elem Oracle.Target.selfSlot slots = Nothing
+      | otherwise = Just (NonEmpty.appendList a (NonEmpty.filter (`notElem` a) b))
+      where
+        slots = a <> b
     rollsPlanarDie face = do
       relation <- Node.argument n >>= players
       Monad.unless (relation == PlayerRelation.You) (Node.untranslated n)
@@ -1042,7 +1052,9 @@ singlePlayer value = case Node.node value of
 -- names ("Trigger_ThatPlayer").
 data Context = MkContext
   { references :: Map.Map String SlotName.SlotName,
-    bindings :: Map.Map String SlotName.SlotName,
+    -- | What the trigger event's names stand for: one slot, or several
+    -- under a disjunction of events, only the one that fired bound.
+    bindings :: Map.Map String (NonEmpty.NonEmpty SlotName.SlotName),
     -- | The player "each player" instructions are addressed to, one at a
     -- time, which mtgish calls "ActionPlayer".
     actor :: Maybe PlayerRef.PlayerRef,
@@ -1053,6 +1065,12 @@ data Context = MkContext
     manaChoice :: Maybe Int
   }
   deriving (Eq, Show)
+
+-- | The one slot a binding names, if it names one.
+onlySlot :: NonEmpty.NonEmpty SlotName.SlotName -> Maybe SlotName.SlotName
+onlySlot slots = case slots of
+  s NonEmpty.:| [] -> Just s
+  _ -> Nothing
 
 -- | An ability's context before its trigger event or targets name anything.
 outermost :: Context
@@ -1627,7 +1645,8 @@ permanent context value = do
     "HostPermanent" -> Right (ObjectRef.EachMatching Filter.IsHostOfSource)
     t
       | Just s <- Map.lookup t (references context) -> Right (ObjectRef.InSlot s)
-      | Just s <- Map.lookup t (bindings context) -> Right (ObjectRef.InSlot s)
+      | Just s <- Map.lookup t (bindings context) >>= onlySlot -> Right (ObjectRef.InSlot s)
+      | Just ss <- Map.lookup t (bindings context) -> Right (ObjectRef.AllOf (fmap ObjectRef.InSlot ss))
     _ -> Node.untranslated n
 
 -- | Several permanents an instruction names: the targets of a slot, or
@@ -1661,7 +1680,7 @@ player context value = do
         _ -> Node.untranslated n
     t
       | Just s <- Map.lookup t (references context) -> Right (PlayerRef.InSlot s)
-      | Just s <- Map.lookup t (bindings context) -> Right (PlayerRef.InSlot s)
+      | Just s <- Map.lookup t (bindings context) >>= onlySlot -> Right (PlayerRef.InSlot s)
     _ -> Node.untranslated n
 
 -- | What is dealt damage (CR 120.1): something a slot names, you, or each
@@ -1775,7 +1794,7 @@ atom context n = case Node.tag n of
   "ControlledByAPlayer" -> do
     who <- Node.child n
     case (Node.tag who, fmap Node.node (Node.args who)) of
-      ("SinglePlayer", Just (Right p)) | Just s <- Map.lookup (Node.tag p) (references context <> bindings context) -> Right (Filter.HeldByBound Holder.Controller s)
+      ("SinglePlayer", Just (Right p)) | Just s <- Map.lookup (Node.tag p) (references context <> Map.mapMaybe onlySlot (bindings context)) -> Right (Filter.HeldByBound Holder.Controller s)
       _ -> fmap (Filter.HeldBy Holder.Controller . ControllerRelation.Related) (Node.argument n >>= players)
   -- "Another": other than the source, or than an object a slot names.
   "Other" -> do
