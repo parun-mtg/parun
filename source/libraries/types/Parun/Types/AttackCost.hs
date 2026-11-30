@@ -37,6 +37,10 @@ import qualified Parun.Types.PerCreature as PerCreature
 -- player's "you" covers is the `scope` field below, and Parun.Engine.AttackCost
 -- charges an attack exactly when its CR 508.1b announcement falls inside it.
 --
+-- A resolution installs one for a duration through Parun.Types.PlayerEffect's
+-- CostToAttack (Forbidding Spirit): the scope is then judged against the player
+-- the row applies to, and its "you" is the row's controller.
+--
 -- Gathered LIVE from the battlefield on every read and never captured, the
 -- posture all five siblings take -- so a Ghostly Prison leaving the battlefield
 -- lifts its cost with nothing to unwind. CR 508.1h's "locked in" is the one

@@ -2,6 +2,7 @@ module Parun.Codec.PlayerEffect where
 
 import qualified Parun.Codec.ActivationCriteria as ActivationCriteria
 import qualified Parun.Codec.AlternativeActivationCost as AlternativeActivationCost
+import qualified Parun.Codec.AttackCost as AttackCost
 import qualified Parun.Codec.BearersTrigger as BearersTrigger
 import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Codec.CastFromZone as CastFromZone
@@ -154,6 +155,7 @@ codec =
           Arm.payload "YouChoose" CombatDeclaration.codec PlayerEffect.YouChoose (\x -> case x of PlayerEffect.YouChoose y -> Just y; _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.nullary "CantAttackWithCreatures" PlayerEffect.CantAttackWithCreatures,
+          Arm.payload "CostToAttack" AttackCost.codec PlayerEffect.CostToAttack (\x -> case x of PlayerEffect.CostToAttack y -> Just y; _ -> Nothing),
           Arm.payload "CantCastMatching" filterCodec PlayerEffect.CantCastMatching (\x -> case x of PlayerEffect.CantCastMatching y -> Just y; _ -> Nothing),
           Arm.nullary "CastOnlyAtSorcerySpeed" PlayerEffect.CastOnlyAtSorcerySpeed,
           Arm.nullary "MayForetellDuringAnyTurn" PlayerEffect.MayForetellDuringAnyTurn,
@@ -221,6 +223,7 @@ tagOf x = case x of
   PlayerEffect.YouChoose {} -> "YouChoose"
   PlayerEffect.ExilesFoundWhileSearching {} -> "ExilesFoundWhileSearching"
   PlayerEffect.CantAttackWithCreatures {} -> "CantAttackWithCreatures"
+  PlayerEffect.CostToAttack {} -> "CostToAttack"
   PlayerEffect.CantCastMatching {} -> "CantCastMatching"
   PlayerEffect.PutTappedAsYouCascade {} -> "PutTappedAsYouCascade"
   PlayerEffect.CastOnlyAtSorcerySpeed {} -> "CastOnlyAtSorcerySpeed"

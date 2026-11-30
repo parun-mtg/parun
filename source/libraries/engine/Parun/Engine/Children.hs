@@ -2324,6 +2324,8 @@ data PlayerEffectChildren f = MkPlayerEffectChildren
     playerKeyword :: Keyword.Keyword -> f Keyword.Keyword,
     -- | A creature type an effect adds to a spell (CR 205.3m).
     playerCreatureSubtype :: Subtype.Subtype -> f Subtype.Subtype,
+    -- | A cost to attack an effect installs (CR 508.1h), whole.
+    playerAttackCost :: AttackCost.AttackCost -> f AttackCost.AttackCost,
     -- | The events the engine looks back over to apply the effect.
     playerLooksBack :: HistoryRead.HistoryRead -> f ()
   }
@@ -2347,6 +2349,7 @@ playerEffectLeaves =
       playerDamage = pure,
       playerKeyword = pure,
       playerCreatureSubtype = pure,
+      playerAttackCost = pure,
       playerLooksBack = const (pure ())
     }
 
@@ -2415,6 +2418,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures -> pure effect
+  PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
   PlayerEffect.CantCastMatching filter_ -> PlayerEffect.CantCastMatching <$> playerFilter c filter_
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
