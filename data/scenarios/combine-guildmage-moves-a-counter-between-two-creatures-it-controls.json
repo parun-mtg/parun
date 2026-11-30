@@ -80,7 +80,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.34 / 122.1: Combine Guildmage's second ability moves a +1/+1 counter from target creature its controller controls onto another target creature they control",
+  "description": "CR 122.5: Combine Guildmage's second ability moves a +1/+1 counter from target creature its controller controls onto another target creature they control",
   "note": "The counter leaves Alice's Grizzly Bears for her Hill Giant; Bob's Elvish Mystic, which she does not control, is no legal target.",
   "timeline": [
     {

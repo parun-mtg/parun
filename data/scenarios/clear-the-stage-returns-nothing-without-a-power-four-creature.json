@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2c / 700.4: Clear the Stage gives -3/-3, and returns a creature card only if its controller controls a creature with power 4 or greater",
+  "description": "CR 608.2c: Clear the Stage gives -3/-3, and returns a creature card only if its controller controls a creature with power 4 or greater",
   "note": "Alice controls only a Grizzly Bears (power 2), so the second clause does nothing: her other Grizzly Bears stays in the graveyard; Bob's Hill Giant still dies.",
   "timeline": [
     {

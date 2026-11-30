@@ -68,7 +68,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.4 / 601.2: Dovin's Acuity gains 2 life and draws when it enters, and its controller may return it to hand when they cast an instant spell during their main phase",
+  "description": "CR 603.2: Dovin's Acuity gains 2 life and draws when it enters, and its controller may return it to hand when they cast an instant spell during their main phase",
   "note": "Alice casts a Lightning Bolt in her main phase and returns the Acuity to her hand.",
   "timeline": [
     {

@@ -91,7 +91,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20a / 701.24g: Dovin, Grand Arbiter's -7 looks at the top ten cards of its controller's library, puts three of them into their hand and the rest on the bottom in a random order",
+  "description": "CR 608.2c: Dovin, Grand Arbiter's -7 looks at the top ten cards of its controller's library, puts three of them into their hand and the rest on the bottom in a random order",
   "note": "Alice takes three of the ten Islands and Forests she looks at; the other seven go under her single Mountain.",
   "timeline": [
     {
