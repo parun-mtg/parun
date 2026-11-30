@@ -1577,7 +1577,7 @@ candidateFillable :: Map.Map SlotName.SlotName Binding.Type.Binding -> PlayerId 
 candidateFillable seed pid oid name proposed candidate =
   targetable seed (CandidateCost.keyword candidate) pid oid name (proposedFor pid oid (CandidateCost.keyword candidate) proposed)
 
--- CR 601.2b / 601.2c / 601.2e: where a target's bound reads the X (Stir the
+-- CR 601.2b / 601.2c / 601.2e: where a target reads the X (Stir the
 -- Grave's "mana value X or less"), the unseeded targets admit every recipient
 -- some X could reach, and the cost some other X may pay, so a candidate is
 -- castable only at an X where both hold: of the cost's own values (`costXs`,

@@ -62,6 +62,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Object as Object
 import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
@@ -688,22 +689,31 @@ breakpointXs offsets mCeiling floorX gs compared =
       values = [v | readOf <- compared, oid <- Map.keys (GameState.objects gs), Just v <- [readOf (viewOf oid)]]
    in [n | v <- values, offset <- offsets, Just n <- [Integer.toNatural (v + offset)], n > floorX, all (n <=) mCeiling]
 
--- Does a target slot's computed bound (TargetSlot.amount) read CR 601.2b's X
--- (Sidisi, Regent of the Mire's "mana value X plus 1", Blighted Nightmare's
--- "mana value X or less")?
+-- Does a target slot read CR 601.2b's X, through its computed bound
+-- (TargetSlot.amount: Sidisi, Regent of the Mire's "mana value X plus 1",
+-- Blighted Nightmare's "mana value X or less") or in its filter (xReads: Aryel,
+-- Knight of Windgrace's "power X or less")?
 boundReadsX :: Modal.Type.Modal card ability -> Bool
-boundReadsX = any (any (maybe False (Set.member Binding.variableX . QuantitySlot.allSlots) . TargetSlot.amount) . Mode.targetSlots) . Modal.Type.modes
+boundReadsX = any (any readsX . Mode.targetSlots) . Modal.Type.modes
+  where
+    readsX slot = maybe False (Set.member Binding.variableX . QuantitySlot.allSlots) (TargetSlot.amount slot) || not (null (xReads slot))
+
+-- The numbers a target slot's filter compares against X itself
+-- (Filter.comparedReads of Operand.AmountInSlot X).
+xReads :: TargetSlot.TargetSlot -> [Filter.View -> Maybe Integer]
+xReads = foldMap (Filter.comparedReads (Operand.AmountInSlot Binding.variableX)) . TargetSlot.filter
 
 -- The values of X activatableGiven asks an activation at, and Cast.fillableXs
--- a spell: the cost's own (`costXs`, either module's gateXs), and where a target's bound reads the X (boundReadsX),
--- also every X at which that bound meets a compared number of some object
--- (Filter.enclosingReads): each such value, the one before it and the one
--- after it, which reach the pool's bounds of X, X plus 1 and less than X. In
--- ascending order; costXs holds the floor.
+-- a spell: the cost's own (`costXs`, either module's gateXs), and where a
+-- target reads the X (boundReadsX), also every X at which that bound or X
+-- meets a compared number of some object (Filter.comparedReads): each such
+-- value, the one before it and the one after it, which reach the pool's bounds
+-- of X, X plus 1 and less than X. In ascending order; costXs holds the floor.
 boundXs :: Maybe Natural -> Natural -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> [Natural] -> [Natural]
 boundXs mCeiling floorX modal gs costXs
   | boundReadsX modal =
-      let compared = concatMap (foldMap Filter.enclosingReads . TargetSlot.filter) (concatMap (Map.elems . Mode.targetSlots) (Modal.Type.modes modal))
+      let slots = concatMap (Map.elems . Mode.targetSlots) (Modal.Type.modes modal)
+          compared = concatMap (\slot -> foldMap (Filter.comparedReads Operand.EnclosingAmount) (TargetSlot.filter slot) <> xReads slot) slots
        in Set.toAscList (Set.fromList (costXs <> breakpointXs [-1, 0, 1] mCeiling floorX gs compared))
   | otherwise = costXs
 
@@ -792,14 +802,15 @@ activatableGiven pools sources pid srcId ability gs =
       mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
       floorX = leastX pid srcId ability gs
       payableAt aimableUnder x = payableCostAtGiven rows aimableUnder sources (Target.board pools) x (ActivatedAbility.keyword ability) (ActivatedAbility.name ability) (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs) pid srcId
-      -- CR 602.2b / 601.2c: where a target's bound reads the X (Sidisi,
-      -- Regent of the Mire's "mana value X plus 1"), the unseeded targets
+      -- CR 602.2b / 601.2c: where a target reads the X (Sidisi, Regent of
+      -- the Mire's "mana value X plus 1"; boundReadsX), the unseeded targets
       -- above admit every recipient some X could reach, and the cost some
       -- other X may pay, so the activation is legal only at an X where both
       -- hold: each is asked at that X. The activate scenarios "Sidisi is not
-      -- offered where no X pays the sacrifice and names a target" and
+      -- offered where no X pays the sacrifice and names a target",
       -- "Blighted Nightmare is not offered where every target is past the X
-      -- bound" prove it.
+      -- bound" and "Aryel, Knight of Windgrace is not offered where no X
+      -- makes a target legal" prove it.
       legalAt cost x
         | boundReadsX modal =
             let (fillableUnder, aimableUnder) = announcement (Map.singleton Binding.variableX (Binding.toAmount x))

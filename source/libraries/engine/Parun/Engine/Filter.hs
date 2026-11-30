@@ -4513,16 +4513,16 @@ operandReadsSource operand = case operand of
   Operand.YourCounters _ -> False
   Operand.ChosenNumber -> True
 
--- The numbers a target slot's Filter compares against its computed bound
--- (Operand.EnclosingAmount), each as its reader off a candidate's view, for
--- Parun.Engine.Activatable.boundXs: a Measures atom's measure and a HasCounters
--- atom's count of its kind.
-enclosingReads :: Filter.Filter Keyword.Type.Keyword -> [View -> Maybe Integer]
-enclosingReads = Const.getConst . reads_
+-- The numbers a target slot's Filter compares against `operand` (its computed
+-- bound, Operand.EnclosingAmount, or CR 601.2b's X, Operand.AmountInSlot), each
+-- as its reader off a candidate's view, for Parun.Engine.Activatable.boundXs: a
+-- Measures atom's measure and a HasCounters atom's count of its kind.
+comparedReads :: Operand.Operand -> Filter.Filter Keyword.Type.Keyword -> [View -> Maybe Integer]
+comparedReads operand = Const.getConst . reads_
   where
     reads_ predicate = case predicate of
-      Filter.Measures measures | Measures.operand measures == Operand.EnclosingAmount -> Const.Const [measureOf (Measures.measure measures)]
-      Filter.HasCounters _ Operand.EnclosingAmount kind -> Const.Const [countersOf kind]
+      Filter.Measures measures | Measures.operand measures == operand -> Const.Const [measureOf (Measures.measure measures)]
+      Filter.HasCounters _ counted kind | counted == operand -> Const.Const [countersOf kind]
       _ -> Children.filterChildren (Children.descending reads_) predicate
 
 -- The slots a Filter READS: `slotArities`' keys, which
