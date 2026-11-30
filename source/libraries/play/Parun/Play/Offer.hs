@@ -24,6 +24,7 @@ import qualified Parun.Codec.ManaSymbol as Codec.ManaSymbol
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.StoredResult as Codec.StoredResult
+import qualified Parun.Codec.Subtype as Codec.Subtype
 import qualified Parun.Codec.TextWord as Codec.TextWord
 import qualified Parun.Codec.WordFamily as Codec.WordFamily
 import qualified Parun.Codec.Zone as Codec.Zone
@@ -114,12 +115,13 @@ pileName draw =
    in Text.pack (if foretold then "A foretold card" else "A face-down exiled pile") <> nth
 
 -- | A word an offer spells an option with: a yes or no as one
--- (Parun.Types.OptionalDecision), a tag joining words (BuysBack) as words, and
--- anything else, a card's name say, as itself.
+-- (Parun.Types.OptionalDecision), a subtype as printed, a tag joining words
+-- (BuysBack) as words, and anything else, a card's name say, as itself.
 tagName :: Text.Text -> Text.Text
 tagName t
   | t == Text.pack "Exercises" = Text.pack "Yes"
   | t == Text.pack "Declines" = Text.pack "No"
+  | Just subtype <- decoded Codec.Subtype.codec (R.Text t) = Subtype.subtypeWord subtype
   | Text.all (\c -> Char.isAsciiUpper c || Char.isAsciiLower c) t,
     Text.any Char.isAsciiUpper (Text.drop 1 t) =
       capitalised (Wording.spaced t)

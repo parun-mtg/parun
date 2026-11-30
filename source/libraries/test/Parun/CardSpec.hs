@@ -29,7 +29,6 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
 import qualified Parun.Codec.CastOffer as CastOffer
-import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -56,8 +55,6 @@ import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as SubtypeEngine
-import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
@@ -2892,20 +2889,9 @@ tokenNameOffends token
   | Set.member Supertype.Legendary (TypeLine.supertypes (Face.typeLine token)) = False
   | Set.member (Face.name token) namedTokens = False
   | otherwise =
-      case traverse printedWord (TypeLine.subtypes (Face.typeLine token)) of
-        Left _ -> True
-        Right subtypes ->
-          notElem
-            (CardName.unwrap $ Face.name token)
-            (fmap (\ordering -> Text.unwords (ordering <> [Text.pack "Token"])) (List.permutations subtypes))
-  where
-    -- The subtype as PRINTED, which the codec's tag is not: CR 205.3m's Time
-    -- Lord is two words and its Assembly-Worker punctuated, where each tag is
-    -- one bare identifier. Engine.Subtype.creatureTypeWord is that list; a
-    -- subtype of another family has no entry there and its tag is the word.
-    printedWord subtype = case SubtypeEngine.creatureTypeWord subtype of
-      Just word -> Right word
-      Nothing -> Common.asText (Codec.encode Subtype.codec subtype)
+      notElem
+        (CardName.unwrap $ Face.name token)
+        (fmap (\ordering -> Text.unwords (ordering <> [Text.pack "Token"])) (List.permutations (fmap SubtypeEngine.subtypeWord (TypeLine.subtypes (Face.typeLine token)))))
 
 -- CR 702.16h's "protection from each [characteristic]", which a card file writes
 -- expanded, one Keyword.Protection per quality, and so carries no mark of: the
