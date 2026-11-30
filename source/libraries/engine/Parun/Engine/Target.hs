@@ -2699,6 +2699,11 @@ totalRefused counting slot picked gs = case TargetSlot.total slot of
 -- TotalCap.weight's read for one target: against that object's own
 -- projection, a player weighing nothing. A negative weight is unobserved, no
 -- card capping a target set by anything but mana value (CR 202.3).
+--
+-- Unprinted: a weight comparing against its controller's number (CR 109.5)
+-- would need the slot's perspective here; Parun.FilterPositionLintSpec's "CR
+-- 109.5 no card compares against a player's number outside a contextIn
+-- position" keeps it out of card data.
 weighing :: GameState -> Quantity -> Recipient -> Integer
 weighing gs weight recipient = case Recipient.objectOf recipient of
   Nothing -> 0

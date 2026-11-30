@@ -252,6 +252,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
+import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -587,15 +588,35 @@ yoursCounts card =
       total keep = sum (fmap (filterAtoms yoursTag . snd) (filter (keep . fst) (surveyedFilters card)))
    in (total admitted, total (not . admitted))
 
--- An operand outside an admitted position, one reading the permanents a player
--- controls (no Context carries them), or the traversal and the codec
--- disagreeing about how many the card holds.
+-- An operand outside an admitted position, one in a target slot's total
+-- weight (Parun.Engine.Target.weighing reads it under no perspective), one
+-- reading the permanents a player controls (no Context carries them), or the
+-- traversal and the codec disagreeing about how many the card holds.
 yoursOffends :: Surveyed -> Bool
 yoursOffends card =
   let (framed, elsewhere) = yoursCounts card
       encoded = Codec.encode (Face.Codec.codec Card.codec) (surveyedFace card)
       permanents = Codec.encode Operand.Codec.codec (Operand.Yours PlayerMeasure.PermanentsControlled)
-   in elsewhere /= 0 || occurrences permanents encoded /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
+   in elsewhere /= 0 || occurrences permanents encoded /= 0 || sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
+
+-- Every encoded target slot's total weight (Parun.Types.TotalCap.weight).
+slotWeights :: Value.Value -> [Value.Value]
+slotWeights value = case value of
+  Value.Object o ->
+    let pairs = Object.unwrap o
+        named k v = case v of
+          Value.Object inner -> [Pair.value p | p <- Object.unwrap inner, String.unwrap (Pair.name p) == Text.pack k]
+          _ -> []
+        slots v = case v of
+          Value.Object inner -> fmap Pair.value (Object.unwrap inner)
+          _ -> []
+        here = [weight | held <- named value "targetSlots", slot <- slots held, total <- named slot "total", weight <- named total "weight"]
+     in here <> concatMap (slotWeights . Pair.value) pairs
+  Value.Array a -> concatMap slotWeights (Array.unwrap a)
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
 
 -- How many copies of `needle` sit in a resolved "can't be blocked" row's
 -- BLOCKER filter -- the "blockers" of a "ForbidBeingBlocked" payload -- which
@@ -5197,8 +5218,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 109.5: a player's counters and life total are on the Context only
   -- where Filter.contextIn built it; a trigger condition and a mode's target
   -- slot (Parun.Engine.Target.admittedGiven) are framed so, and a static
-  -- ability's affected set (Filter.contextFor) is not. The permanents a player
-  -- controls are on no Context, so no position admits them.
+  -- ability's affected set (Filter.contextFor) is not, nor is a target slot's
+  -- total weight (Target.weighing). The permanents a player controls are on no
+  -- Context, so no position admits them.
   Spec.it s "CR 109.5 no card compares against a player's number outside a contextIn position" $ do
     Spec.assertEqWith s "the operand is written only in an admitted position" [S.nameOf (Printing.card p) | (p, faces) <- pool, any yoursOffends faces] []
     mizzix <- S.printingOf s registry "Mizzix of the Izmagnus"
@@ -5212,6 +5234,14 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just permanents))) Seq.empty
             }
     Spec.assertEqWith s "and one comparing against the permanents you control is rejected" (yoursOffends (survey retargeted)) True
+    let lifeTotal = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours PlayerMeasure.LifeTotal))
+        weight = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) lifeTotal Aggregation.Members)
+        weighed =
+          (S.combinedFace hope)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) ((TargetSlot.required Pool.Creatures Nothing) {TargetSlot.total = Just (TotalCap.MkTotalCap weight (Quantity.Type.Literal 6))})) Seq.empty
+            }
+    Spec.assertEqWith s "and one in a target slot's total weight is rejected" (yoursCounts (survey weighed), yoursOffends (survey weighed)) ((1, 0), True)
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.Yours (PlayerMeasure.CountersOf PlayerCounterKind.Experience)))
         planted =
