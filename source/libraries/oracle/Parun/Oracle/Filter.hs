@@ -59,6 +59,22 @@ data Number
 phrase :: Filter.Filter k -> (k -> [Text.Text]) -> [Phrase]
 phrase = phraseJoining Plain
 
+-- | Whether a filter is a supertype or its absence: the adjective Oracle text
+-- puts before "permanent that's" (Bounty Agent), where other conjuncts
+-- qualify the type list's last word ("another creature or artifact you
+-- control").
+isSupertypeFilter :: Filter.Filter k -> Bool
+isSupertypeFilter f = case f of
+  Filter.HasSupertype _ -> True
+  Filter.Not (Filter.HasSupertype _) -> True
+  _ -> False
+
+-- | Whether a filter is a disjunction.
+isDisjunction :: Filter.Filter k -> Bool
+isDisjunction f = case f of
+  Filter.Or _ -> True
+  _ -> False
+
 -- | Whether a filter excludes the object a slot names.
 unbound :: Filter.Filter k -> Bool
 unbound f = case f of
@@ -88,6 +104,18 @@ phraseJoining joining f named = case f of
     | [_, _] <- filter unbound fs -> do
         parts <- traverse (\g -> phraseJoining joining g named) (filter (not . unbound) fs)
         pure (List.foldl' merge (adjective (Text.pack "third")) parts)
+  -- A type list qualifying the whole phrase, not its last word: "legendary
+  -- permanent that's an artifact, creature, or enchantment" (Bounty Agent).
+  Filter.And fs
+    | ([Filter.Or ts], rest@(_ : _)) <- List.partition isDisjunction fs,
+      Just types@(_ : _ : _) <- traverse cardTypeOf ts,
+      Nothing <- permanentCard (Set.fromList types),
+      Just (initNames, lastName) <- List.unsnoc (fmap (cardType Singular) types),
+      all isSupertypeFilter rest -> do
+        parts <- traverse (\g -> phraseJoining joining g named) rest
+        let article = if Text.take 1 (Text.concat (take 1 (initNames <> [lastName]))) `Text.isInfixOf` Text.pack "aeiou" then "an " else "a "
+            listed = Text.intercalate (Text.pack ", ") initNames <> Text.pack ", or " <> lastName
+        pure (List.foldl' merge (noun (Text.pack "permanent") (Just (Text.pack "permanents"))) (parts <> [qualifier (Text.pack "that's " <> Text.pack article <> listed) (Text.pack "that are " <> listed)]))
   Filter.And fs -> do
     parts <- traverse (\g -> phraseJoining joining g named) fs
     pure (List.foldl' merge empty parts)
