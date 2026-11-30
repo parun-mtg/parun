@@ -2065,7 +2065,7 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
             -- same player at the same life survives 3 damage and dies to
             -- Stronghold Discipline's 3.
             settled <- Event.resolveLifeLoss settle cause pid (Integer.toNaturalSaturating n)
-            Event.changeLife pid (negate (toInteger settled))
+            Event.loseLifeTotal cause pid settled
             pure settled
       _ -> pure 0
   -- Rule 702.101a's "the total life lost this way", written where a later
@@ -2101,7 +2101,7 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
         -- gain and the SETTLED amount is what moves the total.
         | n > 0 -> do
             settled <- Event.resolveLifeGain settle pid (Integer.toNaturalSaturating n)
-            Event.changeLife pid (toInteger settled)
+            Event.gainLifeTotal pid settled
       _ -> pure ()
 
 -- CR 701.12c: both sides reach each other's PREVIOUS total, so both deltas are
@@ -2227,8 +2227,9 @@ exchangeValues settle resolving source controller legal (ExchangeValues.MkExchan
       Monad.forM_ ((>>) <$> oneWrite otherValue <*> otherWrite oneValue) Event.simultaneously
 
 -- CR 119.5: a DELTA per player against that player's own current total, so one
--- seat may gain while another loses. Through Event.changeLife rather than a raw
--- write to Player.life, for the sake of the log the rule describes.
+-- seat may gain while another loses. Through Event.loseLifeTotal and
+-- gainLifeTotal rather than a raw write to Player.life, for the sake of the log
+-- the rule describes.
 --
 -- Evaluated ONCE PER RECIPIENT, a card being able to name a number that is each
 -- recipient's own (Biorhythm). Every evaluation and delta is read off `gs`, the

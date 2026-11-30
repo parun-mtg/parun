@@ -33,6 +33,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MatchScope as MatchScope
 import Parun.Types.ObjectId (ObjectId)
@@ -96,9 +97,9 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
            in gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.sharedTeamLife = shared}}}
         started shared = S.runPure S.identityAnswer (teamed shared) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) NonEmpty.:| [(S.bob, commanderDeck), (S.carol, commanderDeck)]))
         lives gs = (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)
-        struck = S.runPure S.identityAnswer (started True) (Event.changeLife S.bob (-7))
+        struck = S.runPure S.identityAnswer (started True) (Event.loseLifeTotal LifeLossCause.ByEffect S.bob 7)
         poisoned = S.settleSba (S.addPlayerCounter PlayerCounterKind.Poison 10 S.carol struck)
-        felled = S.settleSba (S.runPure S.identityAnswer struck (Event.changeLife S.bob (-53)))
+        felled = S.settleSba (S.runPure S.identityAnswer struck (Event.loseLifeTotal LifeLossCause.ByEffect S.bob 53))
     Spec.assertEqWith s "CR 904.13b alice starts at 60, and bob and carol at their shared 60" (lives (started True)) (Just 60, Just 60, Just 60)
     Spec.assertEqWith s "CR 810.9 bob's loss of 7 is carol's too" (lives struck) (Just 60, Just 53, Just 53)
     Spec.assertEqWith s "CR 904.13c carol loses at ten poison and bob plays on" (Game.stillPlaying poisoned) [S.alice, S.bob]

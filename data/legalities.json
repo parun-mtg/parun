@@ -5035,6 +5035,7 @@
     "Follow the Tracks": {"brawl":"Legal","competitivebrawl":"Legal","gladiator":"Legal","historic":"Legal","timeless":"Legal"},
     "Fomori Nomad": {"commander":"Legal","duel":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","predh":"Legal","vintage":"Legal"},
     "Fomori Vault": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","pioneer":"Legal","standard":"Legal","standardbrawl":"Legal","timeless":"Legal","vintage":"Legal"},
+    "Font of Agonies": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
     "Font of Magic": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","vintage":"Legal"},
     "Font of Progress": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pioneer":"Legal","timeless":"Legal","vintage":"Legal"},
     "Food Chain": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Banned","gladiator":"Legal","historic":"Banned","legacy":"Legal","oathbreaker":"Legal","predh":"Legal","premodern":"Legal","timeless":"Legal","vintage":"Legal"},

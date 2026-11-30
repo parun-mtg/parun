@@ -1901,68 +1901,87 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- Parun.Engine.Event.flipOneCoin, before the comparison here sees the face at
 -- all, which is why a statement of heads alone still loses this flip against a
 -- call of tails.
-flipCoinArm :: (Game Result -> Settle.Settle) -> Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> FlipCoin.FlipCoin -> Game ()
-flipCoinArm settleWith runSubgame resolving source controller legal flipCoin = do
+flipCoinArm :: (Game Result -> Settle.Settle) -> Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> FlipCoin.FlipCoin -> Game ()
+flipCoinArm settleWith runSubgame resolving source controller legal chosen flipCoin = do
   gs <- State.get
   let viewOf = effectViewOf resolving source legal gs
       context = effectContext gs resolving controller source legal (slotBindings resolving gs)
-      -- How many coins the instruction flips, read ONCE before the first of
-      -- them: the number is part of the instruction, and re-reading it per coin
-      -- would let a count over the board flip a different number than the
-      -- instruction named. CR 107.2's posture for a quantity that cannot be
-      -- evaluated: no coins at all.
-      coins = Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source (FlipCoin.count flipCoin)))
       flippers = Common.apnapPlayersOf (FlipCoin.flipper flipCoin) legal resolving source controller gs
+  -- The objects the coins belong to, swept ONCE before the first coin (CR
+  -- 608.2h), so a coin's object is fixed before any coin is flipped.
+  owners <- traverse (Common.askingObjects Common.Present Nothing resolving source controller legal chosen) (FlipCoin.each flipCoin)
+  -- How many coins the instruction flips, read ONCE before the first of
+  -- them: the number is part of the instruction, and re-reading it per coin
+  -- would let a count over the board flip a different number than the
+  -- instruction named. CR 107.2's posture for a quantity that cannot be
+  -- evaluated: no coins at all. One per object where the coins belong to
+  -- objects.
+  let coins = case owners of
+        Just objects -> List.genericLength objects
+        Nothing -> Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source (FlipCoin.count flipCoin)))
   -- CR 705.3's statements, read once per flipper for the whole instruction
   -- rather than per coin -- Parun.Engine.Coin.statementsFor says why Edgar's
   -- "the first time you flip one or more coins each turn" makes that the
   -- difference.
   let flipsOf flipper = do
         statements <- Coin.statementsFor (Just flipper)
-        Foldable.foldlM (flipOnce flipper statements) (0 :: Natural) [1 .. coins]
-      flipOnce flipper statements acc _ = do
-        hit <- case FlipCoin.reading flipCoin of
-          -- CR 705.2's win/lose flip, whole: the call, the flip, the
-          -- comparison and the CR 705.1 event all belong to
-          -- Event.flipWinLoseCoin, which is also the road a COST'S flip takes.
-          -- That module's haddock argues the order of the two questions, and
-          -- data/scenarios/coin/cr-705-2-only-the-flipping-player-calls-*.json
-          -- proves it by what the engine ASKED rather than by anything the board
-          -- shows.
-          CoinReading.Wins -> Event.flipWinLoseCoin (settleWith runSubgame) flipper statements
-          -- CR 705.2's first sentence: the effect cares only about the face, so
-          -- no Prompt.CallCoin is asked -- "no player wins or loses a coin flip
-          -- for this kind of effect", so there is no call to make and nothing
-          -- for a CR 724 controller to usurp. The flip is recorded with no
-          -- outcome, which is what keeps rule 705.2's first sentence honest
-          -- against TriggerCondition's two coin-flip conditions, neither of
-          -- which matches an outcome of Nothing; see
-          -- Parun.Types.CoinFlipped. CR 705.3's second clause is the exception
-          -- the rule itself names, Parun.Engine.Event's entry road verbatim: an
-          -- effect may state that a player WINS a flip that would ordinarily
-          -- have no winner.
-          --
-          -- Where Pokey, the Scallywagg rolled instead, the face the roll is
-          -- read as counts and no CR 705.1 event is recorded; where it then
-          -- flipped a coin for that d20, the coin is called
-          -- (Event.settleCoins).
-          CoinReading.Heads -> do
-            (face, _) <- Event.flipOneCoin (settleWith runSubgame) (Just flipper) Nothing statements
-            pure (face == Just CoinFace.Heads)
-        pure (if hit then acc + 1 else acc)
-  -- Bound AFTER every coin, since the slot tallies all of one instruction's flips.
-  tally <- sum <$> traverse flipsOf flippers
-  State.modify' (Common.bindAmountSlot resolving source (FlipCoin.slot flipCoin) tally)
-  -- The flips that did NOT match, off the same coins. WHICH sentence of CR
-  -- 705.2 that is depends on the reading: for a win/lose flip it is
-  -- "otherwise, the player loses the flip", and for one that cares only about
-  -- the face it is the first sentence's tails, where no player wins or loses
-  -- at all. Either way it is the complement of the tally above, so the two are
-  -- bound from one set of flips rather than one being re-derived from the
-  -- count. Parun.CoinSpec's Mutalith Vortex Beast group proves a lost flip
-  -- reaches the loser and a won one does not.
-  Foldable.for_ (FlipCoin.misses flipCoin) $ \misses ->
-    State.modify' (Common.bindAmountSlot resolving source misses (coins * List.genericLength flippers - tally))
+        traverse (const (flipOnce flipper statements)) [1 .. coins]
+      flipOnce flipper statements = case FlipCoin.reading flipCoin of
+        -- CR 705.2's win/lose flip, whole: the call, the flip, the
+        -- comparison and the CR 705.1 event all belong to
+        -- Event.flipWinLoseCoin, which is also the road a COST'S flip takes.
+        -- That module's haddock argues the order of the two questions, and
+        -- data/scenarios/coin/cr-705-2-only-the-flipping-player-calls-*.json
+        -- proves it by what the engine ASKED rather than by anything the board
+        -- shows.
+        CoinReading.Wins -> Event.flipWinLoseCoin (settleWith runSubgame) flipper statements
+        -- CR 705.2's first sentence: the effect cares only about the face, so
+        -- no Prompt.CallCoin is asked -- "no player wins or loses a coin flip
+        -- for this kind of effect", so there is no call to make and nothing
+        -- for a CR 724 controller to usurp. The flip is recorded with no
+        -- outcome, which is what keeps rule 705.2's first sentence honest
+        -- against TriggerCondition's two coin-flip conditions, neither of
+        -- which matches an outcome of Nothing; see
+        -- Parun.Types.CoinFlipped. CR 705.3's second clause is the exception
+        -- the rule itself names, Parun.Engine.Event's entry road verbatim: an
+        -- effect may state that a player WINS a flip that would ordinarily
+        -- have no winner.
+        --
+        -- Where Pokey, the Scallywagg rolled instead, the face the roll is
+        -- read as counts and no CR 705.1 event is recorded; where it then
+        -- flipped a coin for that d20, the coin is called
+        -- (Event.settleCoins).
+        CoinReading.Heads -> do
+          (face, _) <- Event.flipOneCoin (settleWith runSubgame) (Just flipper) Nothing statements
+          pure (face == Just CoinFace.Heads)
+  -- Bound AFTER every coin, since the slots read all of one instruction's flips.
+  outcomes <- traverse flipsOf flippers
+  case owners of
+    Nothing -> do
+      let tally = List.genericLength (concatMap (filter id) outcomes) :: Natural
+      State.modify' (Common.bindAmountSlot resolving source (FlipCoin.slot flipCoin) tally)
+      -- The flips that did NOT match, off the same coins. WHICH sentence of CR
+      -- 705.2 that is depends on the reading: for a win/lose flip it is
+      -- "otherwise, the player loses the flip", and for one that cares only about
+      -- the face it is the first sentence's tails, where no player wins or loses
+      -- at all. Either way it is the complement of the tally above, so the two are
+      -- bound from one set of flips rather than one being re-derived from the
+      -- count. Parun.CoinSpec's Mutalith Vortex Beast group proves a lost flip
+      -- reaches the loser and a won one does not.
+      Foldable.for_ (FlipCoin.misses flipCoin) $ \misses ->
+        State.modify' (Common.bindAmountSlot resolving source misses (coins * List.genericLength flippers - tally))
+    -- The objects whose coin hit and missed, the same two readings of the same
+    -- coins, as groups on `resolving`: Destroy's `permanents` shape, which
+    -- slotGroup reads off live GameState. Nothing is bound for an empty side,
+    -- so a later "destroy each creature whose coin comes up tails" finds an
+    -- unbound slot and does nothing (CR 101.3). The scenario
+    -- rakdos-the-showstopper-destroys-each-creature-whose-coin-comes-up-tails
+    -- proves which creature each coin is.
+    Just objects -> do
+      let sided want = ListUtils.nubOrd [object | flips <- outcomes, (object, hit) <- zip objects flips, hit == want]
+          bindSide slot members = Monad.unless (null members) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList members)))
+      bindSide (FlipCoin.slot flipCoin) (sided True)
+      Foldable.for_ (FlipCoin.misses flipCoin) (`bindSide` sided False)
 
 controlPlayerNext :: PlayerId -> Map.Map SlotName (Set Recipient) -> ControlPlayerNext.ControlPlayerNext -> Game ()
 controlPlayerNext controller legal next =

@@ -1743,7 +1743,7 @@ chargeForLostMana settle gs losses =
   Event.simultaneously . Monad.forM_ (Map.toList (Map.filter (/= 0) losses)) $ \(pid, lost) ->
     Monad.when (PlayerEffect.losesLifeForUnspentMana pid gs) $ do
       settled <- Event.resolveLifeLoss settle LifeLossCause.ByEffect pid lost
-      Event.changeLife pid (negate (toInteger settled))
+      Event.loseLifeTotal LifeLossCause.ByEffect pid settled
 
 -- CR 514.2: "all 'until end of turn' and 'this turn' effects end", during the
 -- cleanup step. A unit's retention is such an effect, so it ends here -- and the
