@@ -4607,8 +4607,20 @@ canPaySomeCompletionGiven :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipi
 canPaySomeCompletionGiven slots subject spending sources board pid oid total_ substitute stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
   Nothing -> False
   Just Cost.MkCost {Cost.mana = Nothing} -> False
-  Just cost@Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost symbols)} ->
-    let outside = lifeOwedBy pid gs (Cost.components cost)
+  Just permitted@Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost symbols)} ->
+    let -- CR 601.2g-h: the mana abilities activated before the payment may draw
+        -- the cards a discard then spends (CR 605.1b), so a hand too short for
+        -- one is no bar while Mana.mayDrawMidPayment holds; CR 734.1 reverses
+        -- the payment if it stays short. Only a discard stating no quality: the
+        -- drawn card is face down (CR 121.8). Asked only once the components fail.
+        cost =
+          if not (null symbols) && any discardsAnyCards (Cost.components permitted) && not (componentsPayableGiven board slots pid oid (Cost.components permitted) gs) && Mana.mayDrawMidPayment gs
+            then permitted {Cost.components = filter (not . discardsAnyCards) (Cost.components permitted)}
+            else permitted
+        discardsAnyCards component = case component of
+          CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _) -> not (Filter.statesAQuality criterion)
+          _ -> False
+        outside = lifeOwedBy pid gs (Cost.components cost)
         outsideEnergy = energyOwedBy (Cost.components cost)
         claimed = claimsOfGiven board slots pid oid (Cost.components cost) gs
         -- CR 702.51b's and CR 702.66b's substitutes come with components of
