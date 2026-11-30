@@ -47,9 +47,7 @@ data ConjureCards card
     -- cards.
     Duplicate ObjectRef.ObjectRef
   | -- | A card of the Oracle card reference (CR 108.1) the filter admits (Fear
-    -- of Change\'s "conjure a duplicate of a random creature card with mana value
-    -- X"). A "duplicate" of a card outside the game is that card: nothing of the
-    -- game\'s is on it to copy.
+    -- of Change\'s "conjure a random creature card with mana value X").
     Reference FromReference.FromReference
   deriving (Eq, Ord, Show)
 

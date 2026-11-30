@@ -458,9 +458,9 @@ spec s registry = Spec.describe s "Parun.Conjure" $ do
           (1, 0)
   -- Fear of Change ({G}{U} Enchantment Creature -- Nightmare, 2/3, "When this
   -- creature enters or dies, exile another creature you control. If you do,
-  -- conjure a duplicate of a random creature card with mana value X onto the
-  -- battlefield, where X is 2 plus the exiled creature's mana value."), Oracle
-  -- text verified on Scryfall 2026-09-24. The REFERENCE pick (CR 108.1): no card
+  -- conjure a random creature card with mana value X onto the battlefield,
+  -- where X is 2 plus the exiled creature's mana value."), Oracle text verified
+  -- on Scryfall 2026-11-30. The REFERENCE pick (CR 108.1): no card
   -- is written out, and the candidates come off the interpreter's registry.
   --
   -- The reference is a fixture of four, so the filter has something to refuse
