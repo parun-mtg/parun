@@ -228,6 +228,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
+import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
@@ -506,7 +507,7 @@ sampleControl = do
 -- log's clearing at turn handoff makes it "of the turn".
 --
 -- A loss carries its cause (Parun.Types.LifeLossCause); a gain carries none.
--- Either carries the spell or ability causing it (CR 609.1, Scratch.causing),
+-- Either carries the spell or ability causing it (CR 609.1, lifeCause),
 -- which Firesong and Sunspeaker's "a white instant or sorcery spell causes you
 -- to gain life" reads, the instruction's gain (CR 119.3) and a lifelink
 -- source's (CR 120.3f) alike.
@@ -519,7 +520,20 @@ lifeGained = lifeChanged LifeDirection.Gained Nothing
 
 lifeChanged :: LifeDirection.LifeDirection -> Maybe LifeLossCause.LifeLossCause -> PlayerId -> Natural -> GameState -> GameEvent
 lifeChanged direction cause pid amount gs =
-  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause, LifeChange.causedBy = Scratch.causing (GameState.scratch gs)})
+  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause, LifeChange.causedBy = lifeCause gs})
+
+-- CR 609.1 / 614.1a: the cause of a life gain or loss being made: the spell or ability
+-- whose effect is being performed (Scratch.causing), or for one a
+-- replacement's queued effects make, the cause of the event they substitute
+-- for (Scratch.substituting), so The Darkness Crystal's gain in place of a
+-- death Wrath of God causes is Wrath of God's. See docs/decisions.md, "Which spell
+-- or ability causes a gain or a draw a replacement substitutes".
+lifeCause :: GameState -> Maybe Cause.Cause
+lifeCause gs = case Scratch.causing scratch of
+  Just causing | Just replaced <- Map.lookup (Cause.source causing) (Scratch.substituting scratch) -> Just replaced
+  causing -> causing
+  where
+    scratch = GameState.scratch gs
 
 lifeChangeEvent :: LifeDirection.LifeDirection -> LifeChange.LifeChange -> GameEvent
 lifeChangeEvent direction = case direction of
@@ -1551,6 +1565,7 @@ damageOf event = case event of
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -1628,6 +1643,7 @@ damageOf event = case event of
 revealOf :: GameEvent -> Maybe (PlayerId, PC.ProjectedCharacteristics)
 revealOf event = case event of
   GameEvent.Revealed (Revealed.MkRevealed pid _ _ snapshot) -> Just (pid, snapshot)
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -3606,7 +3622,8 @@ apply settle batch applied batchPrevented candidate event =
                                   Map.insert Binding.departedPermanent (Set.singleton (Recipient.ToObject (ZoneChange.departed zc))) (ReplacementCandidate.slots candidate),
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider
+                                PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                               }
                       }
                 }
@@ -5225,7 +5242,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                                PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                               }
                       }
                 }
@@ -5476,10 +5494,11 @@ apply settle batch applied batchPrevented candidate event =
       -- The seat is the one the EVENT named, which for the producer is CR 109.5's
       -- "you" as well: its pattern is LifeLossPattern's Related You.
       --
-      -- CR 609.1 / 614.1: caused as substitutedCause says.
+      -- CR 609.1 / 614.1: caused as substitutedCause says, of the loss's
+      -- cause read live (lifeCause), WouldLoseLife carrying none.
       LifeLossRewrite.GainInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        gainCause <- State.gets (substitutedCause candidate . Scratch.causing . GameState.scratch)
+        gainCause <- State.gets (substitutedCause candidate . lifeCause)
         settled <- resolveLifeGainSpent settle (spentWith candidate applied) gainCause pid n
         causedBy gainCause (gainLifeTotal pid settled)
         pure Nothing
@@ -5497,6 +5516,7 @@ apply settle batch applied batchPrevented candidate event =
       LifeLossRewrite.TransformSourceOrLose total -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         turned <- transformSource (ReplacementCandidate.source candidate)
+        replacedLoss <- State.gets lifeCause
         let you = PlayerRef.Relative PlayerRelation.You
             effects =
               Seq.singleton (Effect.Type.SetLifeTotal (PlayerQuantity.MkPlayerQuantity you (Quantity.Type.Literal (toInteger total))))
@@ -5507,7 +5527,8 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.targets = Map.empty,
                   PendingReplacementEffect.controller = pid,
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                  PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                  PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                  PendingReplacementEffect.replaced = replacedLoss
                 }
         State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) Seq.|> queued}})
         pure Nothing
@@ -5544,9 +5565,10 @@ apply settle batch applied batchPrevented candidate event =
       -- instruction, which Quantum Riddler and Alms Collector reach (CR 616.2),
       -- one card at a time (CR 121.2), each draw replaceable in its own right but
       -- never by this row again (CR 614.5): a Words of Worship gain stands.
+      -- Caused as substitutedCause says, of the gain's cause.
       LifeGainRewrite.DrawInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        causedBy (candidateCause candidate) (drawInstruction settle DrawKind.Other (spentWith candidate applied) pid n)
+        causedBy (substitutedCause candidate cause) (drawInstruction settle DrawKind.Other (spentWith candidate applied) pid n)
         pure Nothing
       -- CR 614.6 with CR 119.3: Tainted Remedy's "loses that much life
       -- instead", LifeLossRewrite.GainInstead's arm the other direction. The
@@ -5554,11 +5576,11 @@ apply settle batch applied batchPrevented candidate event =
       -- resolveLifeLoss, so a LifeLossR row resizes it and the settled amount
       -- is what loseLifeTotal records as GameEvent.LifeLost. Rows already applied
       -- are spent (CR 614.5), kept because the CR states it: no pool card
-      -- turns that loss back into a gain. Caused as substitutedCause says.
+      -- turns that loss back into a gain. Caused as substitutedCause says, of
+      -- the gain's cause.
       LifeGainRewrite.LoseInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        lossCause <- State.gets (substitutedCause candidate . Scratch.causing . GameState.scratch)
-        causedBy lossCause $ do
+        causedBy (substitutedCause candidate cause) $ do
           settled <- resolveLifeLossSpent settle Nothing (spentWith candidate applied) LifeLossCause.ByEffect pid n
           loseLifeTotal LifeLossCause.ByEffect pid settled
         pure Nothing
@@ -5579,10 +5601,8 @@ apply settle batch applied batchPrevented candidate event =
     -- pool is the same seat as CR 109.5's "you"; see Parun.Types.DrawRewrite.
     --
     -- CR 609.1 / 614.1: what a rewrite does in the draw's place is the effect of
-    -- the row's ability (candidateCause), so a draw it substitutes is not the
-    -- replaced draw's cause's: Unpredictable Cyclone's "a cycling ability" does
-    -- not reach it. data/scenarios/unpredictable-cyclone-leaves-standing-*
-    -- prove it. A gain it substitutes is substitutedCause's instead.
+    -- the row's ability (candidateCause), but a gain or a draw it substitutes
+    -- is substitutedCause's, of the replaced draw's cause.
     (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> asRowEffect candidate $ \replaced -> case rewrite of
       -- Through resolveLifeGain, CR 614.1's funnel for the gain class: the life
       -- this rewrite substitutes for the draw is a life gain event like any
@@ -5659,7 +5679,7 @@ apply settle batch applied batchPrevented candidate event =
       -- two Plagiarizes "cancel each other out".
       DrawRewrite.YouDraw -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Foldable.for_ (ReplacementCandidate.controller candidate) (\you -> drawSeries drawKind settle (spentWith candidate applied) you 1)
+        Foldable.for_ (ReplacementCandidate.controller candidate) (\you -> causedBy (substitutedCause candidate replaced) (drawSeries drawKind settle (spentWith candidate applied) you 1))
         pure Nothing
       -- CR 614.6: Zur's Weirding's "they reveal it instead. Then any other
       -- player may pay 2 life. If a player does, put that card into its owner's
@@ -5732,7 +5752,8 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.targets = Map.empty,
                   PendingReplacementEffect.controller = pid,
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                  PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                  PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                  PendingReplacementEffect.replaced = replaced
                 }
             queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) Seq.|> loss}}
         Monad.unless (any (`elem` Game.zoneMembers Zone.Hand pid after) arrived) (State.modify' queue)
@@ -5792,7 +5813,7 @@ apply settle batch applied batchPrevented candidate event =
       -- draw belongs to, takes the two (CR 616.2).
       DrawRewrite.DrawInstead n -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        drawInstruction settle DrawKind.Other (spentWith candidate applied) pid n
+        causedBy (substitutedCause candidate replaced) (drawInstruction settle DrawKind.Other (spentWith candidate applied) pid n)
         pure Nothing
       -- CR 614.1a / 701.9a: Chains of Mephistopheles' "that player discards a
       -- card instead. If the player discards a card this way, they draw a card.
@@ -5820,7 +5841,7 @@ apply settle batch applied batchPrevented candidate event =
         discarded <- asEffect (maybe (pure Seq.empty) (discardReturning settle DiscardCause.ByEffect Nothing pid) picked)
         if null discarded
           then asEffect (Monad.void (millFrom settle pid 1))
-          else drawInstruction settle DrawKind.Other (spentWith candidate applied) pid 1
+          else causedBy (substitutedCause candidate replaced) (drawInstruction settle DrawKind.Other (spentWith candidate applied) pid 1)
         pure Nothing
       -- CR 614.1a / 701.20e: Aladdin's Lamp. Run here rather than queued, so the
       -- inner draw is offered only to the rows CR 614.5 leaves it (a second Lamp,
@@ -5848,7 +5869,7 @@ apply settle batch applied batchPrevented candidate event =
           _ -> pure rest
         Monad.forM_ (reverse ordered) $ \oid ->
           changeZoneAttaching settle Nothing Set.empty oid Zone.Library LibraryPosition.Bottom Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False CarryOver.NotCarried False Seq.empty
-        drawInstruction settle DrawKind.Other (spentWith candidate applied) pid 1
+        causedBy (substitutedCause candidate replaced) (drawInstruction settle DrawKind.Other (spentWith candidate applied) pid 1)
         pure Nothing
       -- CR 614.10: Island Sanctuary's "instead you may skip that draw. If you do,
       -- [these effects]". The decider is the drawer, Dredge's posture; declining
@@ -5885,7 +5906,8 @@ apply settle batch applied batchPrevented candidate event =
                                   PendingReplacementEffect.targets = causedFrom (ReplacementCandidate.slots candidate),
                                   PendingReplacementEffect.controller = controller,
                                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                  PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                                  PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                  PendingReplacementEffect.replaced = replaced
                                 }
                         }
                   }
@@ -5921,7 +5943,8 @@ apply settle batch applied batchPrevented candidate event =
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         let drawers = filter (\p -> p == pid || Just p == ReplacementCandidate.controller candidate) (Game.apnapOrder gs)
-        Monad.forM_ drawers $ \drawer -> causedBy (candidateCause candidate) (drawInstruction settle DrawKind.Other (spentWith candidate applied) drawer 1)
+            drawCause = substitutedCause candidate (Scratch.causing (GameState.scratch gs))
+        Monad.forM_ drawers $ \drawer -> causedBy drawCause (drawInstruction settle DrawKind.Other (spentWith candidate applied) drawer 1)
         pure Nothing
     -- Unreachable: `applies` admits DrawCountR only against a draw instruction.
     (ReplacementEffect.DrawCountR {}, _) -> pure (Just event)
@@ -6047,7 +6070,8 @@ apply settle batch applied batchPrevented candidate event =
                             PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                            PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                            PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                            PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                           }
                   }
             }
@@ -6079,7 +6103,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                                PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                               }
                       }
                 }
@@ -6332,7 +6357,8 @@ apply settle batch applied batchPrevented candidate event =
                                     PendingReplacementEffect.targets = Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate))) (ReplacementCandidate.slots candidate),
                                     PendingReplacementEffect.controller = decider,
                                     PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                    PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                                    PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                    PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                                   },
                               PendingSkipEffect.extraTurns = GameState.extraTurns gs,
                               PendingSkipEffect.turnMarkers = GameState.turnMarkers gs,
@@ -6478,7 +6504,8 @@ apply settle batch applied batchPrevented candidate event =
                             PendingReplacementEffect.targets = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid)),
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = oid,
-                            PendingReplacementEffect.origin = PendingOrigin.AsTransforms
+                            PendingReplacementEffect.origin = PendingOrigin.AsTransforms,
+                            PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                           }
                   }
             }
@@ -7655,7 +7682,8 @@ queueInstead candidate oid effects =
                             $ ReplacementCandidate.slots candidate,
                         PendingReplacementEffect.controller = controller,
                         PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                        PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                        PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                        PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                       }
               }
         }
@@ -8224,14 +8252,14 @@ resolveCounterLoss settle asOf oid kind n =
 -- `settle` is drawSeries', for the draws Lich makes in the gain's place.
 --
 -- CR 609.1: the gain's cause is the spell or ability whose effect is being
--- performed (Scratch.causing), read live since the gain has not happened yet;
+-- performed (lifeCause), read live since the gain has not happened yet;
 -- Nothing for combat damage's lifelink, which no spell or ability causes (Rain
 -- of Gore's ruling); see docs/decisions.md, "Which spell or ability causes a
 -- gain or a draw a replacement substitutes". The rain-of-gore scenarios in
 -- data/scenarios/life-replacement prove it.
 resolveLifeGain :: Settle.Settle -> PlayerId -> Natural -> Game Natural
 resolveLifeGain settle pid n = do
-  cause <- State.gets (Scratch.causing . GameState.scratch)
+  cause <- State.gets lifeCause
   resolveLifeGainSpent settle Set.empty cause pid n
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its
@@ -8358,19 +8386,24 @@ performRewritten settle candidate event rewrite = case event of
     InstructionRewrite.SetTo count -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
       pure (Just (ProposedEvent.WouldPerform instruction performer pid count))
+    -- Eligeth, Crossroads Augur's "draw that many cards instead", caused as
+    -- substitutedCause says.
     InstructionRewrite.DrawInstead -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
-      causedBy (candidateCause candidate) (drawInstruction settle DrawKind.Other Set.empty pid n)
+      drawCause <- State.gets (substitutedCause candidate . Scratch.causing . GameState.scratch)
+      causedBy drawCause (drawInstruction settle DrawKind.Other Set.empty pid n)
       pure Nothing
     -- Leader, Super-Genius's "instead you draw a card, then that creature
     -- connives" and Twists and Turns' "instead you scry 1, then that creature
     -- explores": the row's controller (CR 109.5) performs the first
     -- instruction once, as an instruction of its own that rows may replace,
     -- then the instruction stands as it was. With no controller the row's
-    -- "you" names nobody, so nothing is performed first.
+    -- "you" names nobody, so nothing is performed first. The first
+    -- instruction is caused as substitutedCause says.
     InstructionRewrite.PerformFirst first -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
-      Foldable.for_ (ReplacementCandidate.controller candidate) (causedBy (candidateCause candidate) . performOnce settle first)
+      firstCause <- State.gets (substitutedCause candidate . Scratch.causing . GameState.scratch)
+      Foldable.for_ (ReplacementCandidate.controller candidate) (causedBy firstCause . performOnce settle first)
       pure (Just event)
     -- Unreachable: Parun.EffectLintSpec's "no card pairs an instruction with
     -- a rewrite the engine cannot carry out" confines RollD20Instead to a
@@ -13243,7 +13276,10 @@ takingSpecialAction body = do
 -- 602.2b), so the cards drawn meanwhile turn face up and a reveal they were
 -- offered "as it's being drawn" is offered now, CR 121.9's look included. Only
 -- to a card still in the hand it was drawn into: one paid away as a "discard a
--- card" has left it, and CR 702.94a reveals from the hand.
+-- card" has left it, and CR 702.94a reveals from the hand. For such a card each
+-- draw-time reveal that applied to the draw records that it never showed it
+-- (GameEvent.KeptDrawUnrevealed), which Sea of Sand's nonland trigger reads
+-- (data/scenarios/planechase/cr-121-8-sea-of-sand-loses-life-for-a-card-drawn-face-down-and-discarded-to-the-spell.json).
 turnUpKeptDraws :: Game ()
 turnUpKeptDraws = do
   kept <- State.gets (Scratch.keptFaceDown . GameState.scratch)
@@ -13252,7 +13288,9 @@ turnUpKeptDraws = do
     gs <- State.get
     case Game.lookupObject drawn gs of
       Just obj | Object.zone obj == Zone.Hand -> offerDrawReveals (Object.owner obj) drawn nth RevealTiming.OnceCast
-      _ -> pure ()
+      _ -> Monad.forM_ (Game.ownerWithLastKnown drawn gs) $ \pid ->
+        Monad.forM_ (PlayerEffect.drawReveals pid nth gs) $ \(source, _) ->
+          State.modify' (recordEvent (GameEvent.KeptDrawUnrevealed (KeptDrawUnrevealed.MkKeptDrawUnrevealed pid source)))
 
 -- CR 121.9: the reveals a player's @nth@ draw of a turn is offered "as it's
 -- drawn" -- the drawn card's own miracle on the first (CR 702.94a) and each
@@ -13371,16 +13409,16 @@ payingOnResolution paying body = do
 
 -- CR 609.1 / 614.1: a replacement row's substituted event is the effect of
 -- the ability that made the row, controlled by the row's controller; a
--- substituted life gain or loss is substitutedCause's.
+-- substituted life gain, loss or draw is substitutedCause's.
 -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
 -- replacement substitutes".
 candidateCause :: ReplacementCandidate -> Maybe Cause.Cause
 candidateCause candidate = fmap (\controller -> Cause.MkCause controller (ReplacementCandidate.source candidate) Nothing Nothing) (ReplacementCandidate.controller candidate)
 
--- CR 614.1a / 609.1: the cause of a life gain or loss a replacement row
--- substitutes, given the replaced event's (Scratch.causing as it was
--- proposed): the spell or ability that caused the replaced event, else the
--- row's (candidateCause).
+-- CR 614.5 / 614.6 / 609.1: the cause of a life gain, loss or draw a
+-- replacement row substitutes, given the replaced event's: the spell or
+-- ability that caused the replaced event, through any chain of replacements,
+-- else the row's (candidateCause).
 -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
 -- replacement substitutes".
 substitutedCause :: ReplacementCandidate -> Maybe Cause.Cause -> Maybe Cause.Cause
@@ -14387,6 +14425,7 @@ abilityTriggeredOf event = case event of
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing

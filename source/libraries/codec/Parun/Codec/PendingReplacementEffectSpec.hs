@@ -7,6 +7,7 @@ import qualified Data.Text as Text
 import qualified Parun.Codec.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PendingOrigin as PendingOrigin
@@ -14,6 +15,7 @@ import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffec
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
@@ -29,7 +31,8 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
           PendingReplacementEffect.targets = Map.singleton (SlotName.MkSlotName (Text.pack "creature")) (Set.singleton (Recipient.ToObject (ObjectId.MkObjectId 5))),
           PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
-          PendingReplacementEffect.origin = PendingOrigin.Ordinary
+          PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+          PendingReplacementEffect.replaced = Nothing
         }
       " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"creature\":[{\"type\":\"ToObject\",\"value\":5}]},\"controller\":1,\"source\":3} "
   -- CR 400.7: a ZoneChangeR rider's flag, written only when set.
@@ -42,8 +45,23 @@ spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
           PendingReplacementEffect.targets = Map.empty,
           PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
           PendingReplacementEffect.source = ObjectId.MkObjectId 3,
-          PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider
+          PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
+          PendingReplacementEffect.replaced = Nothing
         }
       " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3,\"origin\":\"ZoneChangeRider\"} "
+  -- CR 609.1 / 614.1a: the replaced event's cause, written only when set.
+  Spec.it s "a queued rider substituting for an event a spell caused" $
+    Common.assertCodec
+      s
+      PendingReplacementEffect.codec
+      PendingReplacementEffect.MkPendingReplacementEffect
+        { PendingReplacementEffect.effects = Seq.fromList [Effect.Proliferate Nothing],
+          PendingReplacementEffect.targets = Map.empty,
+          PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
+          PendingReplacementEffect.source = ObjectId.MkObjectId 3,
+          PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
+          PendingReplacementEffect.replaced = Just (Cause.MkCause (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) Nothing (Just StackObjectKind.Spell))
+        }
+      " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{},\"controller\":1,\"source\":3,\"origin\":\"ZoneChangeRider\",\"replaced\":{\"controller\":0,\"source\":7,\"kind\":\"Spell\"}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PendingReplacementEffect.codec

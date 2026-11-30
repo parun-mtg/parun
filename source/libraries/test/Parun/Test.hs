@@ -513,6 +513,7 @@ import qualified Parun.Codec.InstructionRSpec
 import qualified Parun.Codec.InstructionRewriteSpec
 import qualified Parun.Codec.InterveningCheckSpec
 import qualified Parun.Codec.JoinAttackSpec
+import qualified Parun.Codec.KeptDrawUnrevealedSpec
 import qualified Parun.Codec.KeywordCostPartSpec
 import qualified Parun.Codec.KeywordCostRestrictionSpec
 import qualified Parun.Codec.KeywordCountSpec
@@ -1208,9 +1209,12 @@ import qualified Parun.Web.LinkSpec
 import qualified Parun.Web.LoadingSpec
 import qualified Parun.Web.LobbySpec
 import qualified Parun.Web.ManaSpec
+import qualified Parun.Web.NavigateSpec
 import qualified Parun.Web.RejoinSpec
 import qualified Parun.Web.ReplaySpec
 import qualified Parun.Web.RouteSpec
+import qualified Parun.Web.ScenarioSpec
+import qualified Parun.Web.SeatSpec
 import qualified Parun.Web.WireSpec
 import qualified Parun.WebQuestionSpec
 import qualified Parun.ZeptoSpec
@@ -1630,6 +1634,7 @@ spec s reference corpus = do
   Parun.Codec.DrawRSpec.spec s
   Parun.Codec.DrawSpec.spec s
   Parun.Codec.DrewSpec.spec s
+  Parun.Codec.KeptDrawUnrevealedSpec.spec s
   Parun.Codec.DungeonRoomSpec.spec s
   Parun.Codec.DurationEventSpec.spec s
   Parun.Codec.DurationSpec.spec s
@@ -2459,6 +2464,9 @@ spec s reference corpus = do
   Parun.Web.RejoinSpec.spec s
   Parun.Web.ReplaySpec.spec s
   Parun.Web.RouteSpec.spec s
+  Parun.Web.NavigateSpec.spec s
+  Parun.Web.ScenarioSpec.spec s
+  Parun.Web.SeatSpec.spec s
   Parun.Web.WireSpec.spec s
   Parun.WebQuestionSpec.spec s registry
   Parun.WebQuestionSpec.corpusSpec s registry

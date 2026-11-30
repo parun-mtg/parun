@@ -1049,6 +1049,13 @@ settleWith runSubgame =
 -- none where it went to a hidden one (CR 400.7e's posture). An "as this
 -- transforms" row's (PendingOrigin.AsTransforms) is part of the transform, so
 -- the transform's event is sampled again after it (Event.resampleTransformed).
+--
+-- CR 609.1 / 614.1a: a life gain or loss the effects make is the replaced
+-- event's cause's (PendingReplacementEffect.replaced, Scratch.substituting), so
+-- Firesong and Sunspeaker sees Fateful Absence cause the life The Darkness
+-- Crystal gains. The scenario
+-- firesong-and-sunspeaker-triggers-on-the-darkness-crystal-s-gain-for-a-fateful-absence-kill
+-- proves it.
 runDamageRewriteEffect :: Game Result -> PendingReplacementEffect.PendingReplacementEffect -> Game ()
 runDamageRewriteEffect runSubgame pending = do
   gs <- State.get
@@ -1061,13 +1068,17 @@ runDamageRewriteEffect runSubgame pending = do
       src = PendingReplacementEffect.source pending
       outer = Scratch.replacementAcquisitions (GameState.scratch gs)
       frozen acquisitions g = g {GameState.scratch = (GameState.scratch g) {Scratch.replacementAcquisitions = acquisitions}}
+      wasSubstituting = Scratch.substituting (GameState.scratch gs)
+      substituting s g = g {GameState.scratch = (GameState.scratch g) {Scratch.substituting = s}}
   -- CR 607.5: the effects read the source's links as the abilities it had as
   -- they began, so Olag, Ludevic's Hubris's counters, put after it becomes a
   -- copy, still count the cards exiled with it. data/scenarios/
   -- ludevic-necrogenius-transforms-into-olag-a-copy-of-a-chosen-exiled-creature-card.json
   -- is the proof.
   State.modify' (frozen (Map.insert src (Game.acquisitionOf src gs) outer))
+  State.modify' (substituting (Map.alter (const (PendingReplacementEffect.replaced pending)) src wasSubstituting))
   Monad.void (Event.payingOnResolution False (runCarrying runSubgame src (PendingReplacementEffect.controller pending) Map.empty targets (PendingReplacementEffect.effects pending)))
+  State.modify' (substituting wasSubstituting)
   State.modify' (frozen outer)
   Monad.when (PendingReplacementEffect.origin pending == PendingOrigin.AsTransforms) (State.modify' (Event.resampleTransformed src))
 
@@ -1965,17 +1976,22 @@ performManaAbilityEffects runSubgame source reader controller bound effects = do
   -- object, because there is no ability object carrying them:
   -- Parun.Engine.Activate.activateAbility stamps them for every ability that does
   -- go on the stack.
-  runCarrying
-    runSubgame
-    source
-    controller
-    ( Map.fromList
-        [ (Binding.triggerSource, Set.singleton (Recipient.ToObject source)),
-          (Binding.you, Set.singleton (Recipient.ToPlayer controller))
-        ]
-    )
-    bound
-    (fmap (Projection.carryingDelayed reader source gs) effects)
+  --
+  -- CR 605.3b: performed as no outer effect (Event.causedBy Nothing), so one
+  -- activated while its own permanent's ability resolves causes what it does
+  -- as a mana ability, not as that ability (Common.causeOf's `riding`).
+  Event.causedBy Nothing $
+    runCarrying
+      runSubgame
+      source
+      controller
+      ( Map.fromList
+          [ (Binding.triggerSource, Set.singleton (Recipient.ToObject source)),
+            (Binding.you, Set.singleton (Recipient.ToPlayer controller))
+          ]
+      )
+      bound
+      (fmap (Projection.carryingDelayed reader source gs) effects)
 
 -- CR 608.2c: run instructions that have no stack object in printed order, with
 -- `holder` both resolving and source (CR 113.7), carrying what each one binds

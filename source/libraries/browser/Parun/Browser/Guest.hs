@@ -25,6 +25,7 @@ import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
+import qualified Parun.Web.Seat as Seat
 
 -- | The game as seat `seat`, over `channel`, data channel `link`, to the
 -- host: each request answered on the page at the auto-pass level kept in
@@ -38,7 +39,7 @@ import qualified Parun.Web.Screen as Screen
 -- connect.
 play :: Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> PlayerId.PlayerId -> Ending.Seen -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp levelRef channel link rejoin seat seen leave = do
-  seatRef <- IORef.newIORef . Hotseat.newSeat seat seen =<< IORef.readIORef levelRef
+  seatRef <- IORef.newIORef . Seat.newSeat seat seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Hotseat.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
     decidingRef <- IORef.newIORef Nothing
@@ -50,29 +51,29 @@ play page lookUp levelRef channel link rejoin seat seen leave = do
         conceded asked = False <$ concede asked
         -- The clocks as the host says they read, the seat's own running
         -- until it answers.
-        clocked deciding banks = Clock.getMonotonicTime >>= \at -> IORef.modifyIORef' seatRef (\s -> s {Hotseat.clocks = Web.Clock.heard at deciding banks})
+        clocked deciding banks = Clock.getMonotonicTime >>= \at -> IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.heard at deciding banks})
         local banks request = do
           IORef.writeIORef decidingRef Nothing
           clocked seat banks
           answered <- Browser.heeding page link (Hotseat.exchange lookUp page seatRef leave conceded request)
           at <- Clock.getMonotonicTime
-          IORef.modifyIORef' seatRef (\s -> s {Hotseat.clocks = Web.Clock.stop at (Hotseat.clocks s)})
+          IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
           pure (Monad.join answered)
         -- While the host's game goes on, the page stays live, waiting on
         -- that seat, or every other before the host names one.
-        others state = [SeatView.player s | request <- Maybe.maybeToList (Hotseat.current state), shown <- Maybe.maybeToList (Request.view request), s <- PlayerView.seats shown, SeatView.player s /= seat]
+        others state = [SeatView.player s | request <- Maybe.maybeToList (Seat.current state), shown <- Maybe.maybeToList (Request.view request), s <- PlayerView.seats shown, SeatView.player s /= seat]
         loop = do
           deciding <- IORef.readIORef decidingRef
           heard <- Hotseat.awaiting lookUp page seatRef leave concede (\state -> maybe (others state) pure deciding) (Link.receive channel)
           case heard of
             Nothing -> do
               back <- rejoin
-              if back then loop else Ending.endingOf Ending.MkStopped [Text.pack "The game stopped: the connection to the host closed."] Text.empty seat False . Hotseat.sighted <$> IORef.readIORef seatRef
+              if back then loop else Ending.endingOf Ending.MkStopped [Text.pack "The game stopped: the connection to the host closed."] Text.empty seat False . Seat.sighted <$> IORef.readIORef seatRef
             Just message -> do
               answered <- Link.guest local message
               case answered of
                 Link.MkReply reply -> Link.send channel reply >> loop
-                Link.MkWaitingOn other shown depth banks -> IORef.writeIORef decidingRef (Just other) >> clocked other banks >> IORef.modifyIORef' seatRef (Hotseat.stand seat shown depth) >> loop
+                Link.MkWaitingOn other shown depth banks -> IORef.writeIORef decidingRef (Just other) >> clocked other banks >> IORef.modifyIORef' seatRef (Seat.stand seat shown depth) >> loop
                 -- The host's, which holds what this page did not see: the
                 -- killing blow, and the game before a reload.
                 Link.MkEnded ending -> pure ending

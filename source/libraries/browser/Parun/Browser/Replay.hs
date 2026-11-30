@@ -18,29 +18,21 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import Numeric.Natural (Natural)
 import qualified Parun.Browser as Browser
-import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Interpreter as Interpreter
-import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
-import qualified Parun.Types.Card as Card
-import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Entrant as Entrant
-import qualified Parun.Types.Label as Label
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Scenario as Scenario.Type
-import qualified Parun.Types.ScenarioFailure as ScenarioFailure
-import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Replay as Web.Replay
+import qualified Parun.Web.Scenario as Web.Scenario
 import qualified Parun.Web.Screen as Screen
 import qualified Text.Read as Read
 
@@ -55,13 +47,7 @@ listing = do
   themes <- Load.manifestPath >>= fmap Load.parseManifest . ByteString.readFile
   titles <- Load.titlesPath >>= Exception.try . ByteString.readFile
   let described = either (const Map.empty) (Either.fromRight Map.empty . Load.parseTitles) (titles :: Either Exception.IOException ByteString.ByteString)
-  pure (themes, described, fmap (nameOf root) paths)
-
--- | A path's name beneath the root, less its extension.
-nameOf :: FilePath -> FilePath -> Text.Text
-nameOf root path =
-  let beneath = Text.pack (drop (length root + 1) path)
-   in Maybe.fromMaybe beneath (Text.stripSuffix (Text.pack ".json") beneath)
+  pure (themes, described, fmap (Web.Scenario.nameOf root) paths)
 
 -- | The scenario named (a file name beneath data/scenarios, less its
 -- extension), or why it does not decode.
@@ -99,7 +85,7 @@ viewer page moved registry name played scenario given = do
   resumable <- IORef.newIORef Scenario.keeping
   furthest <- IORef.newIORef 0
   let count = Natural.length (Scenario.Type.timeline scenario)
-      labelled = seatsOf scenario
+      labelled = Web.Scenario.seatsOf scenario
       names = foldMap History.seatNames played
       seats = Web.Replay.seatsNamed names labelled
       -- A game finished here names its seats by who played them; a
@@ -154,7 +140,7 @@ viewer page moved registry name played scenario given = do
             through <$ IORef.modifyIORef' logs (Map.insert (viewing, s) through)
       go playing at stop viewing reading = do
         earlier <- earlierOf viewing at
-        let frame = (frameOf lookUp (lineNames viewing) name scenario seats count playing at stop viewing reading) {Web.Replay.earlier = earlier, Web.Replay.outcome = outcome, Web.Replay.kept = fmap History.key played}
+        let frame = (Web.Scenario.frameOf lookUp (lineNames viewing) name scenario seats count playing at stop viewing reading) {Web.Replay.earlier = earlier, Web.Replay.outcome = outcome, Web.Replay.kept = fmap History.key played}
         Browser.display page . fmap Screen.MkReplay $ Web.Replay.view frame
         (tapped, value) <- awaiting
         let moveTo target = if target == at then go playing at stop viewing Nothing else reach target >>= \next -> go (playing && target < count) target next viewing Nothing
@@ -188,35 +174,3 @@ viewer page moved registry name played scenario given = do
 -- player's device, named by when it ended (History.fileName).
 downloadPlayed :: Text.Text -> History.Game -> IO ()
 downloadPlayed k game = Browser.download (History.fileName game) =<< Browser.playedScenario k
-
--- | Each seat's deck as a replay names it, in seating order: a game
--- finished here's as its match-up did (History.deck), a scenario's by the
--- name its list gives it (DeckList.nameOf), else by the seat's label.
-placesOf :: Maybe History.Game -> Scenario.Type.Scenario -> [Text.Text]
-placesOf played scenario = case (played, Scenario.Type.start scenario) of
-  (Just game, _) | length (History.seats game) == length labels -> fmap History.deck (History.seats game)
-  (_, Start.FromDecks _ entrants _) -> [Maybe.fromMaybe (Label.unwrap (Entrant.name entrant)) (DeckList.nameOf (Text.unlines (Entrant.deck entrant))) | entrant <- Foldable.toList entrants]
-  _ -> fmap (\label -> Label.unwrap label <> Text.pack ", as the board stands") labels
-  where
-    labels = Scenario.seatsOf scenario
-
--- | Each seat and the name the scenario gives it, in seating order.
-seatsOf :: Scenario.Type.Scenario -> [(PlayerId.PlayerId, Text.Text)]
-seatsOf = zip (fmap PlayerId.MkPlayerId [0 ..]) . fmap Label.unwrap . Scenario.seatsOf
-
--- | What the page shows of a stop, each seat named in its entry's line as
--- `names` names it by its label, stepping on by itself where `playing`.
-frameOf :: (CardName.CardName -> Either e (Maybe Card.Card)) -> Map.Map Text.Text Text.Text -> Text.Text -> Scenario.Type.Scenario -> [(PlayerId.PlayerId, Text.Text)] -> Natural -> Bool -> Natural -> Either ScenarioFailure.ScenarioFailure Stop.Stop -> PlayerId.PlayerId -> Maybe Web.Card.Reading -> Web.Replay.Frame
-frameOf lookUp names name scenario seats count playing at stop seen reading =
-  let base = Web.Replay.MkFrame name (Scenario.Type.description scenario) seats seen at count (Web.Replay.turnStarts (Foldable.toList (Scenario.Type.timeline scenario))) playing Nothing Web.Replay.unread Text.empty 0 Nothing Nothing Nothing reading Map.empty Nothing
-      shown board = base {Web.Replay.board = Just board, Web.Replay.written = Web.Card.written lookUp board}
-   in case stop of
-        Left failure -> base {Web.Replay.failure = Just (Scenario.render failure)}
-        Right reached@(Stop.MkBefore _ timed asked) ->
-          let board = PlayerView.Engine.viewFor seen (Stop.state reached)
-           in (shown board)
-                { Web.Replay.depth = Protocol.depthOf asked,
-                  Web.Replay.entryLine = Just (Web.Replay.lineOf names (PlayerView.begun board) (Protocol.requestFor asked) timed),
-                  Web.Replay.question = Protocol.requestFor asked
-                }
-        Right reached@(Stop.MkEnded _) -> shown (PlayerView.Engine.viewFor seen (Stop.state reached))

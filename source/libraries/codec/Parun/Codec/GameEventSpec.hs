@@ -70,6 +70,7 @@ import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -234,6 +235,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.Revealed (Revealed.MkRevealed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (RevealCause.ForMiracle (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []})) ProjectedCharacteristicsSpec.testCharacteristics))
       ("{\"type\":\"Revealed\",\"value\":{\"player\":0,\"card\":7,\"cause\":{\"type\":\"ForMiracle\",\"value\":{\"mana\":[]}},\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> "}}")
+  Spec.it s "KeptDrawUnrevealed" $
+    Common.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.KeptDrawUnrevealed (KeptDrawUnrevealed.MkKeptDrawUnrevealed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7)))
+      " {\"type\":\"KeptDrawUnrevealed\",\"value\":{\"player\":0,\"under\":7}} "
   Spec.it s "Looked" $
     Common.assertCodec
       s

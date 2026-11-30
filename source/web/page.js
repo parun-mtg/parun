@@ -345,7 +345,7 @@ function tickClocks() {
 }
 setInterval(tickClocks, 250);
 
-// A replay playing by itself (Parun.Web.Replay's "playing") presses its
+// A replay playing by itself (Parun.Web.Replay's "autoplaying") presses its
 // next step a second after each position shows, holding while a card is
 // open over the table; the engine stops it at the end.
 const playInterval = 1000;
@@ -353,11 +353,11 @@ let playTimer = null;
 function playOn() {
   clearTimeout(playTimer);
   playTimer = null;
-  if (root.querySelector("main.replay.playing") === null) return;
+  if (root.querySelector("main.replay.autoplaying") === null) return;
   playTimer = setTimeout(() => {
     playTimer = null;
     if (openSheet()) return;
-    root.querySelector('main.replay.playing .step-buttons button[aria-label="Next position"]:not(:disabled)')?.click();
+    root.querySelector('main.replay.autoplaying .step-buttons button[aria-label="Next position"]:not(:disabled)')?.click();
   }, playInterval);
 }
 

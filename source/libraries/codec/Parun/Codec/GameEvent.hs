@@ -44,6 +44,7 @@ import qualified Parun.Codec.Expended as Expended
 import qualified Parun.Codec.Exploited as Exploited
 import qualified Parun.Codec.FacedDilemma as FacedDilemma
 import qualified Parun.Codec.HalfUnlocked as HalfUnlocked
+import qualified Parun.Codec.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Codec.LandPlayed as LandPlayed
 import qualified Parun.Codec.LeftTheGame as LeftTheGame
 import qualified Parun.Codec.LifeChange as LifeChange
@@ -112,6 +113,7 @@ codec =
       Arm.payload "AttackerUnblocked" AttackerUnblocked.codec GameEvent.AttackerUnblocked (\x -> case x of GameEvent.AttackerUnblocked y -> Just y; _ -> Nothing),
       Arm.payload "BlocksDeclared" BlocksDeclared.codec GameEvent.BlocksDeclared (\x -> case x of GameEvent.BlocksDeclared y -> Just y; _ -> Nothing),
       Arm.payload "Revealed" Revealed.codec GameEvent.Revealed (\x -> case x of GameEvent.Revealed y -> Just y; _ -> Nothing),
+      Arm.payload "KeptDrawUnrevealed" KeptDrawUnrevealed.codec GameEvent.KeptDrawUnrevealed (\x -> case x of GameEvent.KeptDrawUnrevealed y -> Just y; _ -> Nothing),
       Arm.payload "Looked" Looked.codec GameEvent.Looked (\x -> case x of GameEvent.Looked y -> Just y; _ -> Nothing),
       Arm.payload "Voted" Voted.codec GameEvent.Voted (\x -> case x of GameEvent.Voted y -> Just y; _ -> Nothing),
       Arm.payload "VotesRevealed" (Common.seq Ballot.codec) GameEvent.VotesRevealed (\x -> case x of GameEvent.VotesRevealed y -> Just y; _ -> Nothing),
@@ -203,6 +205,7 @@ tagOf x = case x of
   GameEvent.AttackerUnblocked {} -> "AttackerUnblocked"
   GameEvent.BlocksDeclared {} -> "BlocksDeclared"
   GameEvent.Revealed {} -> "Revealed"
+  GameEvent.KeptDrawUnrevealed {} -> "KeptDrawUnrevealed"
   GameEvent.Looked {} -> "Looked"
   GameEvent.Voted {} -> "Voted"
   GameEvent.ChoseSecretly {} -> "ChoseSecretly"

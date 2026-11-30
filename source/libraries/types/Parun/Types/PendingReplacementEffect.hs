@@ -7,6 +7,7 @@ import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
@@ -44,6 +45,12 @@ data PendingReplacementEffect = MkPendingReplacementEffect
     source :: ObjectId.ObjectId,
     -- | Which kind of replacement queued the row, for what the drain does
     -- besides running the effects.
-    origin :: PendingOrigin.PendingOrigin
+    origin :: PendingOrigin.PendingOrigin,
+    -- | CR 609.1 / 614.1a: the cause of the event the row replaced
+    -- (Scratch.causing as it was proposed), which a life gain or loss the
+    -- effects make takes (Parun.Engine.Resolve.Effect.runDamageRewriteEffect).
+    -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
+    -- replacement substitutes".
+    replaced :: Maybe Cause.Cause
   }
   deriving (Data.Data, Eq, Ord, Show)

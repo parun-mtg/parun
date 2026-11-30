@@ -1122,6 +1122,8 @@ library codec
     Parun.Codec.InZoneSpec
     Parun.Codec.JoinAttack
     Parun.Codec.JoinAttackSpec
+    Parun.Codec.KeptDrawUnrevealed
+    Parun.Codec.KeptDrawUnrevealedSpec
     Parun.Codec.Keyword
     Parun.Codec.KeywordCostPart
     Parun.Codec.KeywordCostPartSpec
@@ -3623,6 +3625,7 @@ library types
     Parun.Types.InterveningCheck
     Parun.Types.InZone
     Parun.Types.JoinAttack
+    Parun.Types.KeptDrawUnrevealed
     Parun.Types.Key
     Parun.Types.Keyword
     Parun.Types.KeywordCostPart
@@ -4258,12 +4261,14 @@ library web
     containers ^>={0.7, 0.8},
     parun:codec,
     parun:engine,
+    parun:exceptions,
     parun:extra,
     parun:json,
     parun:json-codec,
     parun:oracle,
     parun:play,
     parun:registry,
+    parun:scenario,
     parun:spec,
     parun:types,
     parun:uri,
@@ -4314,6 +4319,8 @@ library web
     Parun.Web.Log
     Parun.Web.Mana
     Parun.Web.ManaSpec
+    Parun.Web.Navigate
+    Parun.Web.NavigateSpec
     Parun.Web.Patch
     Parun.Web.Question
     Parun.Web.Rejoin
@@ -4322,7 +4329,11 @@ library web
     Parun.Web.ReplaySpec
     Parun.Web.Route
     Parun.Web.RouteSpec
+    Parun.Web.Scenario
+    Parun.Web.ScenarioSpec
     Parun.Web.Screen
+    Parun.Web.Seat
+    Parun.Web.SeatSpec
     Parun.Web.Wire
     Parun.Web.WireSpec
 

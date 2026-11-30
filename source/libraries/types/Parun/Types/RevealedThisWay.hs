@@ -19,9 +19,9 @@ import qualified Parun.Types.RevealTiming as RevealTiming
 -- characteristics as it is drawn, so no name for its later reveal to answer with.
 -- For the same reason Sea of Sand's "draws a nonland card" is AsDrawn's nonland
 -- card or any OnceCast one (data/scenarios/planechase/cr-121-8-sea-of-sand-*).
---
--- Not implemented: a card kept face down and paid away from the hand before the
--- cast is never revealed, so that nonland trigger misses it (#10070).
+-- OnceCast also reads a kept card paid away unrevealed
+-- (GameEvent.KeptDrawUnrevealed); a condition stating no timing reads only a
+-- reveal.
 data RevealedThisWay = MkRevealedThisWay
   { card :: Filter.Filter Keyword.Keyword,
     timing :: Maybe RevealTiming.RevealTiming

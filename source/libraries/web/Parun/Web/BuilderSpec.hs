@@ -13,11 +13,17 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Web.Builder as Builder
 import qualified Parun.Web.CardIndex as CardIndex
+import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Lobby as Lobby
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Builder" $ do
+  Spec.describe s "setsNamed" $ do
+    Spec.it s "names each set by its release, newest first, else by its code" $ do
+      let releases = Map.fromList [(Text.pack "M19", DeckBrowser.MkRelease (Text.pack "Core Set 2019") (Text.pack "2018-07-13")), (Text.pack "DOM", DeckBrowser.MkRelease (Text.pack "Dominaria") (Text.pack "2018-04-27"))]
+      Spec.assertEq s (Builder.setsNamed releases (fmap Text.pack ["dom", "zzz", "m19", "aaa"])) [(Text.pack "m19", Text.pack "Core Set 2019"), (Text.pack "dom", Text.pack "Dominaria"), (Text.pack "aaa", Text.pack "AAA"), (Text.pack "zzz", Text.pack "ZZZ")]
+
   Spec.describe s "update" $ do
     Spec.it s "adds and removes a copy at a time, dropping a card at none" $ do
       let added = tap (Builder.MkAdd DeckList.Main bolt) (tap (Builder.MkAdd DeckList.Main bolt) fresh)

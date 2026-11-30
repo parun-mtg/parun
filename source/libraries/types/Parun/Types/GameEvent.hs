@@ -42,6 +42,7 @@ import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
@@ -248,6 +249,9 @@ data GameEvent
     -- -- an effect's, a cost's, an activation's from a hidden zone (CR 602.2a), a
     -- trigger's -- is the card's Parun.Types.Object.revealed windows.
     Revealed Revealed.Revealed
+  | -- | CR 121.8: a card drawn face down left its hand before the cast was
+    -- done, so a draw-time reveal never showed it; never a reveal (CR 701.20a).
+    KeptDrawUnrevealed KeptDrawUnrevealed.KeptDrawUnrevealed
   | -- | CR 701.20e: a card was looked at, shown to its audience alone; never a
     -- reveal (CR 701.20a).
     Looked Looked.Looked
