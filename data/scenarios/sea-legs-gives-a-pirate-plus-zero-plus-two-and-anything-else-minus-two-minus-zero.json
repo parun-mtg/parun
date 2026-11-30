@@ -1,0 +1,81 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Storm Fleet Sprinter",
+            "label": "pirate",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "attached": "pirate",
+            "card": "Sea Legs",
+            "label": "legs1"
+          },
+          {
+            "attached": "bears",
+            "card": "Sea Legs",
+            "label": "legs2"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.4c: Sea Legs gives +0/+2 to a Pirate and -2/-0 to anything else",
+  "note": "Two Sea Legs: one on a Pirate (Storm Fleet Sprinter 2/2 becomes 2/4), one on a non-Pirate (Grizzly Bears 2/2 becomes 0/2).",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$pirate",
+          "power": 2,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": 0,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
