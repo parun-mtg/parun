@@ -9,11 +9,10 @@
 -- Prison says "attacking YOU", Sphere of Safety "attacking you or planeswalkers
 -- you control" -- rather than from any rule about costs.
 --
--- The only reader of Parun.Types.AttackCost. Parun.Engine.Combat asks for COSTS
--- and never learns which card wrote one -- each cost is tagged with the
--- PERMANENT it is printed on, or the object whose resolution installed it
--- (costsOn below), which is an id and not an identity: Combat pays what the tag
--- names and never reads its text.
+-- Parun.Engine.Combat asks this module for COSTS and never learns which card
+-- wrote one -- each cost is tagged with the PERMANENT it is printed on, or the
+-- object whose resolution installed it (costsOn below), which is an id and not
+-- an identity: Combat pays what the tag names and never reads its text.
 module Parun.Engine.AttackCost where
 
 import Data.Map.Strict (Map)
@@ -171,7 +170,7 @@ costsOn attacker target gs =
           && Projection.affectsFramed (\context -> context {Filter.perspective = you}) grants (Projection.fullViewGiven Map.empty grants gs) source attacker (AttackCost.subject ac) view gs
           then fmap ((,) source) (shareOf you source ac)
           else []
-      -- CR 611.2c: a cost a resolution installed over a player (Forbidding
+      -- CR 611.2a: a cost a resolution installed over a player (Forbidding
       -- Spirit's "until your next turn"), which protects that player and
       -- outlives the object that resolved. Its "you" is the row's controller,
       -- since that object may have left the battlefield; its tag is that object.
