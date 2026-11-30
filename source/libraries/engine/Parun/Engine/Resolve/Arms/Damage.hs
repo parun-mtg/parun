@@ -1936,8 +1936,12 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
   -- statement reaches").
   --
   -- Unprinted: a statement that the flipper wins every flip makes an
-  -- until-loss flip CR 104.4b's loop, which is not detected. Edgar's is the
-  -- only statement in data/cards/, and it is spent on the turn's first flip.
+  -- until-loss flip CR 104.4b's loop, which is not detected; Parun.CardSpec's
+  -- "a stated coin flip is the turn's first" keeps it out of card data.
+  --
+  -- Unprinted: an until-loss flip by anyone but its controller (every printing
+  -- says "you"). Parun.CardSpec's "an until-loss coin flip is a win/lose flip
+  -- by its controller" keeps it out of card data.
   let flipsOf flipper = case fixed of
         Just coins -> do
           statements <- Coin.statementsFor (Just flipper)

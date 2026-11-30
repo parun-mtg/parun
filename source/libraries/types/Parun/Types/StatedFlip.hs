@@ -20,7 +20,8 @@ data StatedFlip = MkStatedFlip
     -- ruling says so, and rule 705.3's last sentence is what allows it.
     wins :: Bool,
     -- | Edgar's "the FIRST time you flip one or more coins each turn". False
-    -- states every flip. Plain card text narrowing the statement, with no
+    -- states every flip, which no card prints: Parun.CardSpec's "a stated coin
+    -- flip is the turn's first". Plain card text narrowing the statement, with no
     -- comprehensive rule behind it -- Parun.Types.TriggerFrequency says the same
     -- of the trigger side of that phrase.
     --
