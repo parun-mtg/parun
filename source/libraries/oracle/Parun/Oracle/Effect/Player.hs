@@ -243,8 +243,8 @@ each ref = case ref of
 -- player", or damage equal to a number the second context reads. Free:
 -- "equal to" after the recipients (Rockslide Ambush) or before them (Soul's
 -- Fire), after first for a count and before first for anything else. Damage
--- "for each" object counted is not spelled out here: grep "deals [0-9X]+
--- damage to [^.]* for each" over data/cards, 2026-10-22, finds no count.
+-- "for each" object counted reads "1 damage to target opponent for each
+-- creature card in your graveyard" (Lotleth Giant).
 damagePart :: Target.Context -> Target.Context -> [DamagePart.DamagePart] -> [(Text.Text, [SlotName.SlotName])]
 damagePart context measured group = case group of
   first : _ -> do
@@ -273,6 +273,7 @@ damagePart context measured group = case group of
         -- (Dagger Caster).
         let again = Text.replace (Text.pack "each opponent and each creature an opponent controls") (Text.pack "each opponent and " <> n <> Text.pack " damage to each creature your opponents control")
         n <> Text.pack " " <> to : [n <> Text.pack " " <> again to | again to /= to]
+      Target.ForEach 1 each' -> [Text.pack "1 " <> to <> Text.pack " for each " <> each']
       Target.ForEach _ _ -> []
       Target.EqualTo e ->
         let later = to <> Text.pack " equal to " <> e
