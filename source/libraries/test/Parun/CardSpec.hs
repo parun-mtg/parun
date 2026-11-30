@@ -4586,6 +4586,12 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.YouChoose _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures -> []
+  -- CR 508.1h: the taxed creatures, a counted share's and an "as long as"'s
+  -- Filters, as ruleAbilitiesFilters reads a printed cost's.
+  PlayerEffect.CostToAttack cost ->
+    affectedFilters (AttackCost.subject cost)
+      <> fmap snd (perCreatureFilters (AttackCost.perAttacker cost))
+      <> foldMap (fmap snd . conditionFilters) (AttackCost.while cost)
   -- CR 601.3a's Filter half, which is exactly a quality of the spell (Damping
   -- Engine's "artifact, creature, or enchantment spells").
   PlayerEffect.CantCastMatching f -> [f]
