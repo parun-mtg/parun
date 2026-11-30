@@ -29,7 +29,8 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- them" but Ancestral Memories', Animal Magnetism's and the "up to" ones --
 -- writes neither. @total@, @onePer@ and @pileChooser@ are elided rather than
 -- written null, @differentIn@ rather than written empty, @faceUpPile@ rather
--- than written false, and @selection@ rather than written ByChoice.
+-- than written false, @selection@ rather than written ByChoice, and @rest@
+-- rather than written false.
 codec :: Codec.Codec ChosenCardFromAmong.ChosenCardFromAmong
 codec = Fields.object $ do
   slot <- Fields.required "slot" SlotName.codec ChosenCardFromAmong.slot
@@ -42,6 +43,7 @@ codec = Fields.object $ do
   pileChooser <- Fields.defaulted "pileChooser" Nothing (Common.maybe PlayerRef.codec) ChosenCardFromAmong.pileChooser
   faceUpPile <- Fields.defaulted "faceUpPile" False Common.boolean ChosenCardFromAmong.faceUpPile
   selection <- Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChosenCardFromAmong.selection
+  rest <- Fields.defaulted "rest" False Common.boolean ChosenCardFromAmong.rest
   pure
     ChosenCardFromAmong.MkChosenCardFromAmong
       { ChosenCardFromAmong.slot = slot,
@@ -53,5 +55,6 @@ codec = Fields.object $ do
         ChosenCardFromAmong.chooser = chooser,
         ChosenCardFromAmong.pileChooser = pileChooser,
         ChosenCardFromAmong.faceUpPile = faceUpPile,
-        ChosenCardFromAmong.selection = selection
+        ChosenCardFromAmong.selection = selection,
+        ChosenCardFromAmong.rest = rest
       }
