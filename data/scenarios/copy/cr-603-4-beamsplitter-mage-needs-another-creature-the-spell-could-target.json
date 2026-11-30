@@ -26,6 +26,12 @@
         "name": "alice"
       },
       {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
         "name": "bob"
       },
       {
@@ -51,6 +57,13 @@
       }
     },
     {
+      "PowerToughness": {
+        "object": "$bears",
+        "power": 2,
+        "toughness": 2
+      }
+    },
+    {
       "View": {
         "is": [],
         "of": "Stack"
@@ -64,7 +77,10 @@
           "mana": [
             "$forest"
           ],
-          "object": "$growth"
+          "object": "$growth",
+          "targets": [
+            "$mage"
+          ]
         }
       },
       "player": "alice",
