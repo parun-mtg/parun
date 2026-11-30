@@ -27,7 +27,8 @@ belongs to its unit: nobody edits it after labelling.
 The units, as sub-issues of the tracker:
 
 - **Census**: one, first.
-- **Batch**: about 20 expressible cards, a contiguous run in name order.
+- **Batch**: about 20 expressible cards: the set's new shapes (batch 1), or
+  a contiguous run in name order.
 - **Capability**: one missing capability and the cards waiting on it.
 - **Fix**: an audit finding on a merged unit.
 - **Finish**: one, last, filed when everything else is closed.
@@ -83,10 +84,12 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    an issue". Classify cheaply: start from `parun translate --set SET --out
    DIR`'s rejections, judge whether the DSL expresses the blocking node (a
    pool card using it is the evidence), and Scryfall-verify only the
-   capability cards. A shape several batches need and no pool card has yet
-   (a token, a keyword's wording) goes in the first batch, with as much of
-   it as that batch can carry; each later batch needing it names that batch
-   in its body and is linked as blocked by it. Then append the census snapshot to the tracker's body:
+   capability cards. Batch 1 takes every card using a shape no pool card
+   has yet (an ability word, a token, a keyword's wording) that another of
+   the set's cards also needs, or one card per shape where that is more than
+   about 20. The rest are name runs. A run needing a batch-1 shape names it in
+   its body and is linked as blocked by batch 1, and no run blocks another,
+   so every run is labellable once batch 1 merges. Then append the census snapshot to the tracker's body:
    the date, the count per place, and the two trend numbers (the first dry
    run's translations, and the cards needing a capability).
 3. **Fan out** ("Mechanics"). Batches first: they overturn census verdicts
@@ -151,7 +154,7 @@ summary, and its title carries no CR numbers.
   issue with an open blocker.
 - **Shared edit sites serialize.** Two issues that edit the same function or
   constructor are never in flight together: link the later as blocked by
-  the earlier, so the toposort orders them. A batch takes a contiguous run in
+  the earlier, so the toposort orders them. A run batch takes a contiguous run in
   name order, so batches meet only at their ends in a sorted list.
 - **Hot lists are one file per entry.** A list every card PR edits is a
   directory of empty marker files, so parallel PRs touch different paths:
@@ -247,7 +250,11 @@ Every unit issue but the finish ends with **Footer**.
 > one, or comment on the open one) and the PR says so. This unit is card
 > data, scenarios and renderer wording only: a card that needs a change under
 > `source/libraries/` outside `oracle/` is such a card, however small the
-> change, and "fold it in" does not apply. Reuse: MERGED.
+> change, and "fold it in" does not apply. A card leaves as a remainder only
+> if you tried writing it with today's DSL and it needs an engine change; the
+> PR names what you tried. Before filing, grep the pool for a card already
+> writing the clause you are stuck on, and write it that way if one does.
+> Reuse: MERGED.
 
 **Capability** is a `gap` issue in the project's usual form, plus: the
 SETNAME cards needing it (Oracle text fetched DATE), the census's one-line
