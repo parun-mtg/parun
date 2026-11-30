@@ -716,6 +716,7 @@ import qualified Parun.Codec.PlayBudgetSpec
 import qualified Parun.Codec.PlayPermissionOriginSpec
 import qualified Parun.Codec.PlayerActionSpec
 import qualified Parun.Codec.PlayerActsOnSpec
+import qualified Parun.Codec.PlayerActsTriggerSpec
 import qualified Parun.Codec.PlayerChoiceSpec
 import qualified Parun.Codec.PlayerControlSpec
 import qualified Parun.Codec.PlayerCounterKindSpec
@@ -1938,6 +1939,7 @@ spec s reference corpus = do
   Parun.Codec.PlaneswalkedFromSpec.spec s
   Parun.Codec.PlayAsCopySpec.spec s
   Parun.Codec.PlayerActionSpec.spec s
+  Parun.Codec.PlayerActsTriggerSpec.spec s
   Parun.Codec.PlayerChoiceSpec.spec s
   Parun.Codec.PlayerControlSpec.spec s
   Parun.Codec.PlayerCounterKindSpec.spec s

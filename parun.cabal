@@ -1551,6 +1551,8 @@ library codec
     Parun.Codec.PlayerActionSpec
     Parun.Codec.PlayerActsOn
     Parun.Codec.PlayerActsOnSpec
+    Parun.Codec.PlayerActsTrigger
+    Parun.Codec.PlayerActsTriggerSpec
     Parun.Codec.PlayerChoice
     Parun.Codec.PlayerChoiceSpec
     Parun.Codec.PlayerControl
@@ -3880,6 +3882,7 @@ library types
     Parun.Types.PlayerActed
     Parun.Types.PlayerAction
     Parun.Types.PlayerActsOn
+    Parun.Types.PlayerActsTrigger
     Parun.Types.PlayerChoice
     Parun.Types.PlayerControl
     Parun.Types.PlayerCounterKind
