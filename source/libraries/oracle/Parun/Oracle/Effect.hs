@@ -347,7 +347,9 @@ clause context c
       (body, ms) <- clause renamed c {Clause.condition = Nothing}
       -- Free: "also" before instructions that add to the ones before them
       -- (Dark Dabbling).
-      opened <- [lowered context body, Text.pack "also " <> lowered context body]
+      -- "also" may follow a subject the sentences before called "it" (Goblin
+      -- Barrage's "it also deals 4 damage").
+      opened <- [lowered context body, Text.pack "also " <> lowered context body] <> [Text.pack "it also " <> rest | Just rest <- [Text.stripPrefix (Text.pack "it ") (lowered context body)]]
       -- Free: the condition trails the instructions instead (Old-Growth
       -- Educator's "put two +1/+1 counters on it if you gained life this
       -- turn"), with no ability word, which the triggered ability then heads.
