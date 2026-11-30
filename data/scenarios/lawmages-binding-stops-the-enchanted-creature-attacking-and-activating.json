@@ -78,7 +78,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.? Lawmage's Binding: enchanted creature can't attack or block and its activated abilities (a mana ability too) can't be activated",
+  "description": "Lawmage's Binding: the enchanted creature can't attack or block and its activated abilities (a mana ability too) can't be activated",
   "timeline": [
     {
       "player": "bob",
