@@ -56,14 +56,6 @@
   "note": "The Spirit resolves on alice's turn 1, so 'until your next turn' must outlive that turn: bob's Piker owes {2} on turn 2 and attacks free on turn 4. A third Forest keeps the payment a choice.",
   "timeline": [
     {
-      "do": {
-        "Attack": []
-      },
-      "player": "alice",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
       "check": {
         "Count": {
           "card": "Forbidding Spirit",
@@ -102,6 +94,17 @@
         "Answer": {
           "prompt": "ChooseManaSource",
           "with": "$f1"
+        }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
         }
       },
       "player": "bob",
@@ -151,6 +154,14 @@
       },
       "player": "bob",
       "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
       "turn": 2
     },
     {
@@ -214,6 +225,14 @@
       },
       "player": "bob",
       "step": "DeclareAttackers",
+      "turn": 4
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
       "turn": 4
     }
   ]
