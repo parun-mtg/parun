@@ -1394,6 +1394,8 @@ library codec
     Parun.Codec.ObjectDamageSpec
     Parun.Codec.ObjectId
     Parun.Codec.ObjectIdSpec
+    Parun.Codec.ObjectLink
+    Parun.Codec.ObjectLinkSpec
     Parun.Codec.ObjectRef
     Parun.Codec.ObjectRefSpec
     Parun.Codec.ObjectRestriction
@@ -3787,6 +3789,7 @@ library types
     Parun.Types.ObjectCount
     Parun.Types.ObjectDamage
     Parun.Types.ObjectId
+    Parun.Types.ObjectLink
     Parun.Types.ObjectRef
     Parun.Types.ObjectRestriction
     Parun.Types.ObjectSnapshot

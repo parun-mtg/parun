@@ -361,6 +361,7 @@ recalled view oid = case Map.lookup oid (objects view) of
         ObjectView.chosenNumber = Map.empty,
         ObjectView.chosenNumberBy = Map.empty,
         ObjectView.chosenObjects = Map.empty,
+        ObjectView.links = Seq.empty,
         ObjectView.commanderTax = 0
       }
 

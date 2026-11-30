@@ -89,18 +89,22 @@ looksAt pid oid gs looker = case looker of
 -- through this, so the live read and the sample it feeds cannot disagree about
 -- who that is.
 --
--- The battlefield test is a REGRESSION FENCE rather than proven behaviour: the
--- rule names a PERMANENT (CR 110.1) and CR 108.4 gives a controller to nothing
--- else, but dropping the test leaves the suite green. Nothing observes it, since
--- a hideaway permanent that leaves the battlefield lands in a zone where CR
--- 108.4 answers its OWNER -- who, hideaway having instructed that same player to
--- look at the card before exiling it face down, is already an
--- ExileLooker.ThePlayer of it.
+-- The rule names a PERMANENT (CR 110.1) and CR 108.4 gives a controller to
+-- nothing else, so it asks `exiledWith`, which answers only one on the
+-- battlefield.
 exilerController :: ObjectId -> GameState.GameState -> Maybe PlayerId
-exilerController oid gs = do
+exilerController oid gs = exiledWith oid gs >>= (`View.controllerOf` gs)
+
+-- | CR 607.2a: the permanent a card is exiled with, while that permanent is
+-- still on the battlefield as the object that exiled it (CR 400.7); a spell's
+-- link and a departed source's answer Nothing. Parun.PlayerViewSpec's "CR
+-- 607.2a / 400.7 a card exiled with a permanent that has left links to
+-- nothing" proves the battlefield test.
+exiledWith :: ObjectId -> GameState.GameState -> Maybe ObjectId
+exiledWith oid gs = do
   exiler <- fmap ExileLink.source (Map.lookup oid (GameState.exiledWith gs))
   Monad.guard (Set.member exiler (GameState.battlefield gs))
-  View.controllerOf exiler gs
+  pure exiler
 
 -- | CR 406.3's second sentence, as a SAMPLE: "once a player is allowed to look at
 -- a card exiled face down, that player may continue to look at that card until

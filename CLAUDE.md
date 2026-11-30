@@ -346,6 +346,11 @@ to agents as written. What it doesn't say:
     too unless `restartGame` or `subgameStateFrom` names it; only a board
     field the rebuild carries belongs there.
 
+    A NEW RELATION keyed by `ObjectId` (a `GameState` map, an `Object`
+    field naming another object) gets a `Parun.Types.ObjectLink`
+    constructor, built in `Parun.Engine.PlayerView.objectLinks`, or a line
+    in tracker #10180 saying why no seat sees it.
+
     A RECORD UPDATE keeps the old value of a field you added, so a descent
     that rebuilds a record drops it: grep `{ SomeRecord.field = ` and say in
     the PR which you checked. A walk built on a `Parun.Engine.Children`

@@ -9,6 +9,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -85,6 +86,7 @@ import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -98,11 +100,13 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as Reply
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
@@ -114,6 +118,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Web.Board as Web.Board
 import qualified Parun.Web.Card as Web.Card
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -403,6 +408,74 @@ spec s registry = Spec.describe s "PlayerView" $ do
     let (_, gs) = S.addObjectIn Zone.Exile piker S.alice (Setup.emptyGame S.bothPlayers)
         exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid gs))
     Spec.assertBool s (all (Maybe.isJust . ObjectView.characteristics) (exiled S.bob) && not (null (exiled S.bob))) "bob sees it"
+  -- CR 607.2a: Banisher Priest's link, on both ends and to both seats, gone
+  -- with the Priest (CR 400.7).
+  Spec.it s "CR 607.2a a card exiled with Banisher Priest links to it until the Priest leaves" $ do
+    plains <- S.printingOf s registry "Plains"
+    priestCard <- S.printingOf s registry "Banisher Priest"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (victim, withGiant) = S.addPermanent giant S.bob (Setup.emptyGame S.bothPlayers)
+        (spell, staged) = S.addHandCard priestCard S.alice (S.landsFor plains S.alice 3 withGiant)
+        aimed = (== Just victim) . Recipient.objectOf
+        exiled = S.runPure (aimedAt aimed) (S.runPure (aimedAt aimed) (primedMain staged) (S.cast S.alice spell)) Engine.priorityLoop
+        plain = Web.Board.MkMarks (\o -> Web.Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
+        priest = List.find ((== Just (S.printingName priestCard)) . fmap S.nameOf . (`Game.cardOf` exiled)) (Set.toList (GameState.battlefield exiled))
+    case priest of
+      Nothing -> Spec.assertFailure s "the Priest should be on the battlefield"
+      Just priestId -> do
+        Monad.forM_ [S.alice, S.bob] $ \pid -> do
+          let view = PlayerView.viewFor pid exiled
+              seat = Text.unpack (Wording.player pid) <> ": "
+              held = foldMap SeatView.exile (seatOf S.bob view)
+              sheet oid = foldMap (Web.Card.status Map.empty view) (List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view <> held))
+          Spec.assertEqWith s (seat <> "the Giant links to the Priest") (fmap ObjectView.links held) [Seq.singleton (ObjectLink.ExiledWith priestId)]
+          Spec.assertBool s (all (elem (Text.pack "Exiled with Banisher Priest") . sheet . ObjectView.object) held && not (null held)) (seat <> "the Giant's sheet names the Priest")
+          Spec.assertBool s (elem (Text.pack "Exiled with it: Hill Giant") (sheet priestId)) (seat <> "the Priest's sheet names the Giant")
+          Spec.assertEqWith s (seat <> "a hover on the Priest lights the Giant") (Web.Card.linkedTo view priestId) (Set.fromList (fmap ObjectView.object held))
+          Spec.assertEqWith s (seat <> "and the board marks its tile") (fmap (Web.Card.marks . Web.Board.object (Web.Board.linking view priestId plain)) held) [["linked"]]
+        let gone = S.runPure S.identityAnswer (S.runPure S.identityAnswer exiled (Event.destroy Settle.none Regenerability.Regenerable [priestId])) Engine.priorityLoop
+            linksIn view = foldMap (Foldable.toList . ObjectView.links) (Map.elems (Wording.objects view))
+        Spec.assertEqWith s "CR 400.7 once the Priest leaves, no object links to anything" (linksIn (PlayerView.viewFor S.bob gone)) []
+  -- A dead source's link shows nothing: Oblivion Ring destroyed, its return
+  -- trigger not yet resolved, leaves the card in exile with no link.
+  Spec.it s "CR 607.2a / 400.7 a card exiled with a permanent that has left links to nothing" $ do
+    plains <- S.printingOf s registry "Plains"
+    ring <- S.printingOf s registry "Oblivion Ring"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (victim, withGiant) = S.addPermanent giant S.bob (Setup.emptyGame S.bothPlayers)
+        (spell, staged) = S.addHandCard ring S.alice (S.landsFor plains S.alice 3 withGiant)
+        aimed = (== Just victim) . Recipient.objectOf
+        exiled = S.runPure (aimedAt aimed) (S.runPure (aimedAt aimed) (primedMain staged) (S.cast S.alice spell)) Engine.priorityLoop
+        ringId = List.find ((== Just (S.printingName ring)) . fmap S.nameOf . (`Game.cardOf` exiled)) (Set.toList (GameState.battlefield exiled))
+        held gs = foldMap SeatView.exile (seatOf S.bob (PlayerView.viewFor S.bob gs))
+    case ringId of
+      Nothing -> Spec.assertFailure s "the Ring should be on the battlefield"
+      Just ringOid -> do
+        let destroyed = S.runPure S.identityAnswer exiled (Event.destroy Settle.none Regenerability.Regenerable [ringOid])
+        Spec.assertEqWith s "while the Ring lives, the Giant links to it" (fmap ObjectView.links (held exiled)) [Seq.singleton (ObjectLink.ExiledWith ringOid)]
+        Spec.assertEqWith s "once it has left, the Giant, still in exile, links to nothing" (fmap ObjectView.links (held destroyed)) [Seq.empty]
+  -- CR 702.75a / 406.3: hideaway's face-down card keeps its link, and the
+  -- land names it only as a face-down card to a seat that may not look at it.
+  Spec.it s "CR 702.75a a card hidden by Windbrisk Heights links to it, and bob's view of the land names it only as face down" $ do
+    heights <- S.printingOf s registry "Windbrisk Heights"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let stocked = foldr (\_ g -> snd (S.addLibraryCard piker S.alice g)) (Setup.emptyGame S.bothPlayers) [1 .. (4 :: Int)]
+        (_, staged) = S.addHandCard heights S.alice stocked
+        hiding :: Prompt.Prompt r -> r
+        hiding p = case p of
+          Prompt.ChooseCardFromAmong _ _ _ offered -> NonEmpty.head offered
+          _ -> S.playLandAnswer p
+        played = S.runPure hiding (primedMain staged) Engine.priorityLoop
+        land = List.find ((== Just (S.printingName heights)) . fmap S.nameOf . (`Game.cardOf` played)) (Set.toList (GameState.battlefield played))
+    case land of
+      Nothing -> Spec.assertFailure s "Windbrisk Heights should be on the battlefield"
+      Just landId -> do
+        let hidden pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid played))
+            sheet pid = foldMap (Web.Card.status Map.empty (PlayerView.viewFor pid played)) (List.find ((== landId) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor pid played)))
+        Spec.assertEqWith s "bob sees a face-down card" (fmap ObjectView.characteristics (hidden S.bob)) [Nothing]
+        Spec.assertEqWith s "and its link to the land" (fmap ObjectView.links (hidden S.bob)) [Seq.singleton (ObjectLink.ExiledWith landId)]
+        Spec.assertBool s (elem (Text.pack "Exiled with it: a face-down card") (sheet S.bob)) ("bob's sheet of the land: " <> show (sheet S.bob))
+        Spec.assertBool s (elem (Text.pack "Exiled with it: a face-down card (Goblin Piker)") (sheet S.alice)) ("alice's, who looked: " <> show (sheet S.alice))
   Spec.it s "CR 205.3 a type line shows its subtypes as printed, in the web client and to a play seat" $ do
     mine <- S.printingOf s registry "Urza's Mine"
     prototype <- S.printingOf s registry "Arcbound Prototype"

@@ -32,6 +32,10 @@
 # write `{}`, which is what this hint asks for.
 - ignore: {name: "Use record patterns", within: [Parun.Engine.Resolve.Slots.objectRefQuantities, Parun.Engine.Resolve.Slots.objectRefPlayerRefs]}
 
+# A sum with one constructor so far that gains one per relation (#10180).
+- ignore: {name: "Use newtype instead of data", within: [Parun.Types.ObjectLink]}
+- ignore: {name: "Use lambda", within: [Parun.Codec.ObjectLink]}
+
 # Restricted functions. Partial ones stay legal in tests, where blowing up at
 # runtime is the same as failing.
 - functions:

@@ -18,6 +18,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -102,6 +103,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
     Common.assertCodec s ObjectView.codec hidden {ObjectView.merged = Seq.fromList [Just (CardName.MkCardName (Text.pack "Silent Arbiter")), Nothing]} (init hiddenJson <> ",\"merged\":[\"Silent Arbiter\",null]}")
   Spec.it s "CR 707.2 a permanent a copy effect changed" $
     Common.assertCodec s ObjectView.codec hidden {ObjectView.beneathCopy = Just (CardName.MkCardName (Text.pack "Shore Leave Planet"))} (init hiddenJson <> ",\"beneathCopy\":\"Shore Leave Planet\"}")
+  Spec.it s "CR 607.2a a card exiled with a permanent" $
+    Common.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (init hiddenJson <> ",\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]}")
   Spec.it s "CR 903.8 a commander's tax" $
     Common.assertCodec s ObjectView.codec hidden {ObjectView.commanderTax = 4} (init hiddenJson <> ",\"commanderTax\":4}")
   Spec.it s "has a schema" $ Common.assertHasSchema s ObjectView.codec
@@ -123,6 +126,7 @@ hidden =
       ObjectView.ownEffects = Nothing,
       ObjectView.merged = Seq.empty,
       ObjectView.beneathCopy = Nothing,
+      ObjectView.links = Seq.empty,
       ObjectView.ability = Nothing,
       ObjectView.targets = [],
       ObjectView.summoningSick = False,

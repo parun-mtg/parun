@@ -533,10 +533,14 @@ viewerOf request = maybe (Question.seat (Request.question request)) PlayerView.v
 
 -- | The game screen around a prompt's contents: the turn bar carrying the
 -- auto-pass control, the clocks and the controls given, the table, the
--- hand, and the side column (side).
+-- hand, and the side column (side); the objects linked to the card read
+-- marked on the table (Board.linking).
 table :: Request.Request -> Screen -> Html.Html Event -> [Html.Html Event] -> Board.Marks Event -> [Html.Html Event] -> Html.Html Event
-table request screen passing controls marks prompt =
+table request screen passing controls given prompt =
   let board = Request.view request
+      marks = case (board, reading screen) of
+        (Just b, Just r) -> Board.linking b (Card.object r) given
+        _ -> given
    in Element.el "main" ["game"] [] $
         foldMap (\b -> [Board.turnBar [passing] (seatChip (naming screen) b <> subgameChip (Request.depth request) <> Clock.view (viewerOf request) (naming screen) (clocks screen) <> controls) b]) board
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view marks (written screen) b]) board)]
