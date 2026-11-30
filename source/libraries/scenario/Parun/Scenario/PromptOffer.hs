@@ -248,6 +248,12 @@ offerOf namer gs prompt = case prompt of
     CounterSpread.FromAmong -> amounts namer prompt (Just source) [] (Just n, Just n) carried
     CounterSpread.FromAmongAtLeast -> amounts namer prompt (Just source) [] (Just n, Nothing) carried
     CounterSpread.FromAmongAtMost -> amounts namer prompt (Just source) [] (Nothing, Just n) carried
+  -- CR 122.1 / 608.2d: the same for each kind each player carries.
+  Prompt.ChoosePlayerCounterRemoval _ _ source spread n carried -> case spread of
+    CounterSpread.FromOne -> amounts namer prompt (Just source) [("fromOne", R.Boolean True)] (Just n, Just n) carried
+    CounterSpread.FromAmong -> amounts namer prompt (Just source) [] (Just n, Just n) carried
+    CounterSpread.FromAmongAtLeast -> amounts namer prompt (Just source) [] (Just n, Nothing) carried
+    CounterSpread.FromAmongAtMost -> amounts namer prompt (Just source) [] (Nothing, Just n) carried
   -- CR 122.5: the object the counters move off and onto, and each kind's tally,
   -- at least one in all where the card says one or more.
   Prompt.ChooseMovedCounters _ _ off onto kinds -> amounts namer prompt Nothing [("off", object namer off), ("onto", object namer onto)] (Nothing, Nothing) kinds

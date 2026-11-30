@@ -147,6 +147,7 @@ encode p answer = case p of
   Prompt.ChooseDistribution {} -> Response.ChoseDistribution answer
   Prompt.ChooseDivision {} -> Response.ChoseDivision answer
   Prompt.ChooseMixedCounterRemoval {} -> Response.ChoseMixedCounterRemoval answer
+  Prompt.ChoosePlayerCounterRemoval {} -> Response.ChosePlayerCounterRemoval answer
   Prompt.ChooseVote {} -> Response.ChoseVote answer
   Prompt.ChoosePaidEnergy {} -> Response.ChosePaidEnergy answer
   Prompt.ChooseNumber {} -> Response.ChoseNumber answer
@@ -450,6 +451,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.ChooseMixedCounterRemoval {} -> case response of
     Response.ChoseMixedCounterRemoval division -> Just division
+    _ -> Nothing
+  Prompt.ChoosePlayerCounterRemoval {} -> case response of
+    Response.ChosePlayerCounterRemoval division -> Just division
     _ -> Nothing
   Prompt.ChooseVote {} -> case response of
     Response.ChoseVote choice -> Just choice
@@ -1046,6 +1050,7 @@ defaultAnswer p = case p of
   -- The same by permanent and kind, off the first permanent alone under a
   -- spread FromOne, whose offer holds only permanents carrying the count.
   Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered -> Cost.fillMixedInOrder spread owed offered
+  Prompt.ChoosePlayerCounterRemoval _ _ _ spread owed offered -> Cost.fillMixedInOrder spread owed offered
   -- CR 701.38a: every listed choice is a legal vote, and so is none where it
   -- is offered.
   Prompt.ChooseVote _ _ _ candidates abstain -> if abstain then Nothing else Just (NonEmpty.head candidates)

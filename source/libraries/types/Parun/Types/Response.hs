@@ -50,6 +50,7 @@ import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Recipient as Recipient
@@ -270,6 +271,8 @@ data Response
   | -- | CR 122.1: the division by permanent AND kind a paying or resolving
     -- player chose where the removal names no kind.
     ChoseMixedCounterRemoval (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
+  | -- | CR 122.1: ChoseMixedCounterRemoval by player rather than permanent.
+    ChosePlayerCounterRemoval (Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural))
   | -- | CR 701.38a / 701.38b: the object, word or player one player voted
     -- for, Nothing for no ballot where Parun.Types.Vote's upToOne allows it.
     --

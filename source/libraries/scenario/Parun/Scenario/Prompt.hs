@@ -67,6 +67,7 @@ kindOf prompt = Text.pack $ case prompt of
   Prompt.ChooseDistribution {} -> "ChooseDistribution"
   Prompt.ChooseDivision {} -> "ChooseDivision"
   Prompt.ChooseMixedCounterRemoval {} -> "ChooseMixedCounterRemoval"
+  Prompt.ChoosePlayerCounterRemoval {} -> "ChoosePlayerCounterRemoval"
   Prompt.ChooseVote {} -> "ChooseVote"
   -- The names scenario files answer these by, one per CounterKindFor.
   Prompt.ChooseCounterKind _ _ for _ -> case for of

@@ -34,6 +34,7 @@ import qualified Parun.Codec.OptionalDecision as Codec.OptionalDecision
 import qualified Parun.Codec.OutsideCard as Codec.OutsideCard
 import qualified Parun.Codec.PaymentDecision as Codec.PaymentDecision
 import qualified Parun.Codec.PileDraw as Codec.PileDraw
+import qualified Parun.Codec.PlayerCounterKind as Codec.PlayerCounterKind
 import qualified Parun.Codec.PrintingId as Codec.PrintingId
 import qualified Parun.Codec.Reference as Codec.Reference
 import qualified Parun.Codec.Reply as Codec.Reply
@@ -482,6 +483,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseDistribution {} -> mapOf object natural
   Prompt.ChooseDivision {} -> mapOf recipient natural
   Prompt.ChooseMixedCounterRemoval {} -> mapOf object (mapOf counterKind natural)
+  Prompt.ChoosePlayerCounterRemoval {} -> mapOf player (mapOf (viaCodec Codec.PlayerCounterKind.codec) natural)
   Prompt.ChooseAttachment {} -> object
   Prompt.ChooseTurnUpAttachment {} -> viaCodec Codec.OptionalDecision.codec
   -- CR 734.1: at CR 601.2b's announcement, one past the offer is its

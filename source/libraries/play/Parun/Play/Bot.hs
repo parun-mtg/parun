@@ -214,6 +214,8 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- CR 122.1 / 601.2h / 608.2d: the same by permanent and kind.
   Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered ->
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesMixedRemoval spread owed offered) (fmap Cost.unflattenMixed (removals (Cost.flattenMixed offered))))
+  Prompt.ChoosePlayerCounterRemoval _ _ _ spread owed offered ->
+    pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesMixedRemoval spread owed offered) (fmap Cost.unflattenMixed (removals (Cost.flattenMixed offered))))
   -- CR 608.2d: every division of the amount, each share at least one.
   Prompt.ChooseDistribution _ _ _ total candidates ->
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Common.distributes total candidates) (divisions (NonEmpty.toList candidates) total))

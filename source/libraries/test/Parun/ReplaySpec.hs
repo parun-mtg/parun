@@ -94,6 +94,7 @@ import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -1920,6 +1921,14 @@ combatReplaySpec s =
           Spec.assertEqWith s "a division by kind round trips" (Replay.decode p (Replay.encode p division)) (Just division)
           -- Discriminating: fails if the mixed prompt shares a one-kind response.
           Spec.assertEqWith s "and a one-kind division transcript does not decode as one" (Replay.decode p (Response.ChoseCounterRemovalAmong (Map.singleton a 3))) Nothing
+        -- CR 122.1 / 608.2d, the same by player (Price of Betrayal).
+        Spec.it s "ChoosePlayerCounterRemoval round-trips through the transcript" $ do
+          let offered = Map.singleton S.bob (Map.fromList [(PlayerCounterKind.Poison, 4 :: Natural.Natural), (PlayerCounterKind.Energy, 2)])
+              p = Prompt.ChoosePlayerCounterRemoval decider S.alice oid CounterSpread.FromAmongAtMost 5 offered
+              division = Map.singleton S.bob (Map.fromList [(PlayerCounterKind.Poison, 4 :: Natural.Natural), (PlayerCounterKind.Energy, 1)])
+          Spec.assertEqWith s "a division by player and kind round trips" (Replay.decode p (Replay.encode p division)) (Just division)
+          -- Discriminating: fails if it shares the permanents' mixed response.
+          Spec.assertEqWith s "and a permanents' division transcript does not decode as one" (Replay.decode p (Response.ChoseMixedCounterRemoval Map.empty)) Nothing
         -- CR 701.61a: which half of forage the forager took is a decision, so it
         -- has to survive a transcript like any other.
         Spec.it s "ChooseForage round-trips through the transcript" $ do

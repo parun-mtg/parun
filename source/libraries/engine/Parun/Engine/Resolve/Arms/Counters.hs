@@ -137,6 +137,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -635,6 +636,9 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
   let viewOf = effectViewOf resolving source legal gs
       context = effectContext gs resolving controller source legal (slotBindings resolving gs)
       permanents = objectRefObjects legal resolving controller source gs fromRef
+      slotPlayers = case fromRef of
+        ObjectRef.InSlot slot -> [pid | Recipient.ToPlayer pid <- Set.toList (Map.findWithDefault Set.empty slot legal)]
+        _ -> []
       decider = Decide.deciderFor controller gs
       asked quantity = case Quantity.evaluateFor viewOf context gs resolving source quantity of
         Just n | n > 0 -> Integer.toNaturalSaturating n
@@ -671,24 +675,46 @@ removeCountersAmong resolving source controller legal (RemoveCountersAmong.MkRem
     -- kind with nothing to divide.
     WhichCounters.OfAnyKind -> do
       let offered = Common.removableAmong gs which permanents
-          divideMixed spread owed fallback = do
+          -- CR 122.1: a player the slot names carries counters too (Price of
+          -- Betrayal's "or opponent"), divided through the player prompt.
+          carried = Map.filter (not . Map.null) (Map.fromList [(pid, Map.filter (> 0) (Player.counters player)) | pid <- slotPlayers, Just player <- [Map.lookup pid (GameState.players gs)]])
+          -- An answer that does not add up takes the default division, the
+          -- one-kind arm's posture: none under a ceiling or a floor of zero.
+          divideMixed spread owed = do
             division <- case Cost.onlyMixedDivision spread owed offered of
               Just only -> pure only
               Nothing -> do
                 answer <- Game.choose (Prompt.ChooseMixedCounterRemoval decider controller source spread owed offered)
-                pure (if Cost.dividesMixedRemoval spread owed offered answer then answer else fallback)
+                pure (if Cost.dividesMixedRemoval spread owed offered answer then answer else Cost.fillMixedInOrder spread owed offered)
             let flat = Cost.flattenMixed division
             Monad.forM_ (Map.toList flat) (\((permanent, kind), taken) -> Event.removeCounters permanent kind taken)
             pure (sum flat)
+          takeFromPlayers division = Foldable.foldlM (\total ((pid, kind), taken) -> (total +) <$> State.state (Game.removePlayerCounters kind pid taken)) 0 (Map.toList (Cost.flattenMixed division))
+          dividePlayers spread owed = do
+            division <- case Cost.onlyMixedDivision spread owed carried of
+              Just only -> pure only
+              Nothing -> do
+                answer <- Game.choose (Prompt.ChoosePlayerCounterRemoval decider controller source spread owed carried)
+                pure (if Cost.dividesMixedRemoval spread owed carried answer then answer else Cost.fillMixedInOrder spread owed carried)
+            takeFromPlayers division
+          -- Unprinted: one division across a permanent and a player a slot
+          -- names at once; the permanents' share is divided first and the
+          -- players' out of what is left.
+          divideAll spread owed = do
+            fromPermanents <- if Map.null offered then pure 0 else divideMixed spread owed
+            let left = case spread of
+                  CounterSpread.FromAmongAtLeast -> owed
+                  _ -> owed - min owed fromPermanents
+            fromPlayers <- if Map.null carried then pure 0 else dividePlayers spread left
+            pure (fromPermanents + fromPlayers)
       case count of
-        RemovalCount.AnyNumber -> divideMixed CounterSpread.FromAmongAtLeast 0 Map.empty
-        RemovalCount.UpTo quantity -> divideMixed CounterSpread.FromAmongAtMost (asked quantity) Map.empty
+        RemovalCount.AnyNumber -> divideAll CounterSpread.FromAmongAtLeast 0
+        RemovalCount.UpTo quantity -> divideAll CounterSpread.FromAmongAtMost (asked quantity)
         RemovalCount.All -> do
           Monad.forM_ (Map.toList offered) (\(permanent, kinds) -> Monad.forM_ (Map.toList kinds) (uncurry (Event.removeCounters permanent)))
-          pure (sum (fmap sum offered))
-        -- An answer that does not add up takes the default division, the
-        -- one-kind arm's posture.
-        RemovalCount.Exactly quantity -> divideMixed CounterSpread.FromAmong (asked quantity) (Cost.fillMixedInOrder CounterSpread.FromAmong (asked quantity) offered)
+          fromPlayers <- takeFromPlayers carried
+          pure (sum (fmap sum offered) + fromPlayers)
+        RemovalCount.Exactly quantity -> divideAll CounterSpread.FromAmong (asked quantity)
   -- Bound even where nothing came off, Effect.RemoveCounters' posture.
   Monad.forM_ mTally $ \tally -> State.modify' (Common.bindAmountSlot resolving source tally removed)
 
