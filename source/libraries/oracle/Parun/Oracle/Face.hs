@@ -48,7 +48,7 @@ token named card = case Card.faces card of
         let line = Face.typeLine face
         names <- traverse Filter.subtype (TypeLine.subtypes line)
         subtypes <- case Text.stripSuffix (Text.pack " Token") (CardName.unwrap (Face.name face)) of
-          Just prefix | List.sort (Text.words prefix) == List.sort names -> [Text.words prefix]
+          Just prefix | List.sort (Text.words prefix) == List.sort (concatMap Text.words names) -> [Text.words prefix]
           _ -> []
         -- In any order: the face keeps none, and Oracle lists Hornet Queen's
         -- tokens' "flying and deathtouch" where the key order is the reverse.

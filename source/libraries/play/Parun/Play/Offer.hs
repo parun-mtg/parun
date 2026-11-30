@@ -24,11 +24,11 @@ import qualified Parun.Codec.ManaSymbol as Codec.ManaSymbol
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.StoredResult as Codec.StoredResult
+import qualified Parun.Codec.Subtype as Codec.Subtype
 import qualified Parun.Codec.TextWord as Codec.TextWord
 import qualified Parun.Codec.WordFamily as Codec.WordFamily
 import qualified Parun.Codec.Zone as Codec.Zone
 import qualified Parun.Engine.ManaAbility as ManaAbility
-import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.TextWord as TextWord.Engine
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
@@ -37,6 +37,7 @@ import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Printed as Printed
 import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DieResult as DieResult
@@ -113,12 +114,13 @@ pileName draw =
    in Text.pack (if foretold then "A foretold card" else "A face-down exiled pile") <> nth
 
 -- | A word an offer spells an option with: a yes or no as one
--- (Parun.Types.OptionalDecision), a tag joining words (BuysBack) as words, and
--- anything else, a card's name say, as itself.
+-- (Parun.Types.OptionalDecision), a subtype as printed, a tag joining words
+-- (BuysBack) as words, and anything else, a card's name say, as itself.
 tagName :: Text.Text -> Text.Text
 tagName t
   | t == Text.pack "Exercises" = Text.pack "Yes"
   | t == Text.pack "Declines" = Text.pack "No"
+  | Just subtype <- decoded Codec.Subtype.codec (R.Text t) = Printed.subtypeWord subtype
   | Text.all (\c -> Char.isAsciiUpper c || Char.isAsciiLower c) t,
     Text.any Char.isAsciiUpper (Text.drop 1 t) =
       capitalised (Wording.spaced t)
@@ -412,8 +414,8 @@ unitName :: ManaUnit.ManaUnit -> Text.Text
 unitName unit =
   let notes =
         [Text.pack "from a snow source" | Set.member ProductionTag.Snow (ManaUnit.tags unit)]
-          <> [Text.pack ("from a " <> show st) | ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)]
-          <> [Text.pack "from " <> article (Text.toLower (Text.pack (show ct))) | ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)]
+          <> [Text.pack "from a " <> Printed.subtypeWord st | ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)]
+          <> [Text.pack "from " <> article (Text.toLower (Printed.cardTypeWord ct)) | ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)]
           <> [Text.pack "kept until end of turn" | ManaUnit.retention unit == ManaRetention.UntilEndOfTurn]
           <> [Text.pack "kept until end of combat" | ManaUnit.retention unit == ManaRetention.UntilEndOfCombat]
           <> [Text.pack "restricted" | Maybe.isJust (ManaUnit.restriction unit)]
@@ -452,7 +454,7 @@ entryName view entry
   | Maybe.isJust (Protocol.field "action" entry) = actionName view entry
   | Just place <- Protocol.field "place" entry = modifierName view entry place
   | Just shape <- decoded Codec.EntryOption.codec entry =
-      Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap (Text.pack . show) (Set.toList (EntryOption.subtypes shape)))
+      Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Printed.subtypeWord (Set.toList (EntryOption.subtypes shape)))
   | Just event <- decoded Codec.GameEvent.codec entry =
       Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
   | Maybe.isJust (Protocol.field "source" entry) = sourcedName Text.empty view entry
@@ -595,5 +597,5 @@ swapAllowed offer from to = Maybe.fromMaybe False $ do
 -- | A word a text change swaps, as Oracle text prints it.
 wordName :: TextWord.TextWord -> Text.Text
 wordName word = case word of
-  TextWord.ColorWord c -> Text.toLower (Text.pack (show c))
-  TextWord.SubtypeWord s -> Maybe.fromMaybe (Text.pack (show s)) (Subtype.creatureTypeWord s)
+  TextWord.ColorWord c -> Text.toLower (Printed.colorWord c)
+  TextWord.SubtypeWord s -> Printed.subtypeWord s

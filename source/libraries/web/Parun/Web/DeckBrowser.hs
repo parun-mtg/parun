@@ -20,6 +20,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Printed as Printed
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ManaCost as ManaCost
@@ -426,7 +427,7 @@ kinds = [("Creatures", MkCreature), ("Other spells", MkSpell), ("Lands", MkLand)
 
 -- | A colour's name.
 colourName :: Color.Color -> String
-colourName = show
+colourName = Text.unpack . Printed.colorWord
 
 -- | A colour's toggle, its mana symbol named by the colour, pressed when
 -- `on`, sending `msg`.

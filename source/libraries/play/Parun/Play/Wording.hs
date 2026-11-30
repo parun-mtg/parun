@@ -21,6 +21,7 @@ import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
+import qualified Parun.Printed as Printed
 import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -268,9 +269,9 @@ characteristicLines c =
     <> foldMap (\d -> [Text.pack ("Defense " <> show (Defense.unwrap d))]) (ProjectedCharacteristics.defense c)
   where
     title = [Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c))) | not (Set.null (ProjectedCharacteristics.names c))]
-    supertypes = fmap (Text.pack . show) (Set.toList (ProjectedCharacteristics.supertypes c))
-    types = fmap (Text.pack . show) (Set.toList (ProjectedCharacteristics.cardTypes c))
-    subtypes = fmap (Text.pack . show) (Subtype.inPrintedOrder c)
+    supertypes = fmap Printed.supertypeWord (Set.toList (ProjectedCharacteristics.supertypes c))
+    types = fmap Printed.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
+    subtypes = fmap Printed.subtypeWord (Subtype.inPrintedOrder c)
     loyalty l = case l of
       Loyalty.Literal n -> Text.pack (show n)
       Loyalty.Variable -> Text.pack "X"
@@ -281,11 +282,21 @@ counterName kind = case kind of
   CounterKind.PlusOnePlusOne -> Text.pack "+1/+1"
   CounterKind.MinusOneMinusOne -> Text.pack "-1/-1"
   -- CR 122.1b: a keyword counter by its keyword, as Oracle text prints it.
-  CounterKind.Keyword k | word : _ <- Oracle.Keyword.keywordWord Text.empty k -> word
+  CounterKind.Keyword k -> Text.unwords (take 1 (Oracle.Keyword.keywordWord Text.empty k))
   CounterKind.UnsafePowerToughness p t -> Text.pack (signed p <> "/" <> signed t)
   -- CR 122.1: a named kind by the name the card prints.
   CounterKind.Named name -> CounterName.unwrap name
-  other -> Text.unwords (Text.words (spaced (Text.pack (show other))))
+  CounterKind.Loyalty -> Text.pack "loyalty"
+  CounterKind.Lore -> Text.pack "lore"
+  CounterKind.Defense -> Text.pack "defense"
+  CounterKind.Time -> Text.pack "time"
+  CounterKind.Fade -> Text.pack "fade"
+  CounterKind.Age -> Text.pack "age"
+  CounterKind.Shield -> Text.pack "shield"
+  CounterKind.Finality -> Text.pack "finality"
+  CounterKind.Stun -> Text.pack "stun"
+  CounterKind.Level -> Text.pack "level"
+  CounterKind.Hone -> Text.pack "hone"
   where
     signed n = (if n < 0 then "-" else "+") <> show (abs n)
 
@@ -704,12 +715,12 @@ event reader view logged = case LoggedEvent.event logged of
   GameEvent.TookInitiative pid -> said [acts reader pid "takes the initiative"]
   GameEvent.Voted v -> said [ballot (Voted.ballot v)]
   GameEvent.VotesRevealed ballots -> said [Text.pack "The votes are revealed:", listing (fmap ballot (Foldable.toList ballots))]
-  GameEvent.ChoseSecretly c -> said [subject reader (SecretChoice.player (ChoseSecretly.choice c)), Text.pack "secretly", conjugated reader (SecretChoice.player (ChoseSecretly.choice c)) "chooses", Maybe.fromMaybe (Text.pack (show (SecretChoice.subtype (ChoseSecretly.choice c)))) (Subtype.creatureTypeWord (SecretChoice.subtype (ChoseSecretly.choice c)))]
-  GameEvent.ChoiceRevealed c -> said [acts reader (SecretChoice.player c) "reveals the chosen", Maybe.fromMaybe (Text.pack (show (SecretChoice.subtype c))) (Subtype.creatureTypeWord (SecretChoice.subtype c))]
+  GameEvent.ChoseSecretly c -> said [subject reader (SecretChoice.player (ChoseSecretly.choice c)), Text.pack "secretly", conjugated reader (SecretChoice.player (ChoseSecretly.choice c)) "chooses", Printed.subtypeWord (SecretChoice.subtype (ChoseSecretly.choice c))]
+  GameEvent.ChoiceRevealed c -> said [acts reader (SecretChoice.player c) "reveals the chosen", Printed.subtypeWord (SecretChoice.subtype c)]
   GameEvent.Announced a -> said [acts reader (Announced.player a) "chooses", announcement (Announced.choice a), Text.pack "for", name (Announced.object a)]
   GameEvent.AbilityCountered c -> said [name (Countering.countered c), Text.pack "is countered"]
   GameEvent.CountersPut c -> said [acts reader (CountersPlaced.putter c) "puts", counters (CountersPlaced.after c `less` CountersPlaced.before c) (CountersPlaced.kind c), Text.pack "on", name (CountersPlaced.object c)]
-  GameEvent.PlayerCountersPut c -> said [acts reader (PlayerCountersPlaced.putter c) "puts", count (PlayerCountersPlaced.after c `less` PlayerCountersPlaced.before c) (Char.toLower <$> show (PlayerCountersPlaced.kind c) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective reader (PlayerCountersPlaced.player c)]
+  GameEvent.PlayerCountersPut c -> said [acts reader (PlayerCountersPlaced.putter c) "puts", count (PlayerCountersPlaced.after c `less` PlayerCountersPlaced.before c) (Text.unpack (Printed.playerCounterWord (PlayerCountersPlaced.kind c)) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective reader (PlayerCountersPlaced.player c)]
   GameEvent.CountersRemoved c ->
     let n = CounterChange.before c `less` CounterChange.after c
      in said [counters n (CounterChange.kind c), Text.pack (if n == 1 then "is removed from" else "are removed from"), name (CounterChange.object c)]
@@ -766,10 +777,10 @@ event reader view logged = case LoggedEvent.event logged of
     lower = Text.toLower . Text.pack . show
     -- CR 608.2d: what an announced choice chose.
     announcement choice = case choice of
-      AnnouncedChoice.MkColors colors -> listing (fmap lower (Set.toList colors))
+      AnnouncedChoice.MkColors colors -> listing (fmap (Text.toLower . Printed.colorWord) (Set.toList colors))
       AnnouncedChoice.MkColorless -> Text.pack "colorless"
-      AnnouncedChoice.MkSubtype subtype -> Maybe.fromMaybe (Text.pack (show subtype)) (Subtype.creatureTypeWord subtype)
-      AnnouncedChoice.MkCardType cardType -> lower cardType
+      AnnouncedChoice.MkSubtype subtype -> Printed.subtypeWord subtype
+      AnnouncedChoice.MkCardType cardType -> Text.toLower (Printed.cardTypeWord cardType)
       AnnouncedChoice.MkNumber n -> Text.pack (show n)
       AnnouncedChoice.MkParity parity -> lower parity
       AnnouncedChoice.MkWord word -> word

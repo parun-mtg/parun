@@ -4,12 +4,12 @@
 module Parun.Oracle.Filter where
 
 import qualified Control.Monad as Monad
-import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Printed as Printed
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -325,25 +325,22 @@ disjunction joining ps
 -- | A card type's name, in lower case as rules text uses it.
 cardType :: Number -> CardType.CardType -> Text.Text
 cardType number t =
-  let name = Text.toLower (Text.pack (show t))
+  let name = Text.toLower (Printed.cardTypeWord t)
    in case number of
         Singular -> name
         Plural -> pluralOf name
 
 -- | A colour's name, as an adjective.
 color :: Color.Color -> Text.Text
-color c = Text.toLower (Text.pack (show c))
+color c = Text.toLower (Printed.colorWord c)
 
 -- | A supertype's name, as an adjective.
 supertype :: Supertype.Supertype -> Text.Text
-supertype s = Text.toLower (Text.pack (show s))
+supertype s = Text.toLower (Printed.supertypeWord s)
 
--- | A subtype's name, for the ones whose name is a single word; a name of more
--- than one word is not spelled out here yet.
+-- | A subtype's name, as its type line prints it.
 subtype :: Subtype.Subtype -> [Text.Text]
-subtype s =
-  let name = Text.pack (show s)
-   in [name | Text.length (Text.filter Char.isUpper name) == 1]
+subtype s = [Printed.subtypeWord s]
 
 -- | An English plural.
 pluralOf :: Text.Text -> Text.Text

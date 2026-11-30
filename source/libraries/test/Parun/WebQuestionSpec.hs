@@ -299,6 +299,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (boxed Nothing) "a box"
     Spec.assertBool s (Maybe.isNothing (found Nothing "" "Zombie")) "not a button each"
     Spec.assertEqWith s "typed, then tapped" (chosen "zom" "Zombie") (Just Subtype.Zombie)
+    Spec.assertEqWith s "a punctuated one as printed" (chosen "assembly" "Assembly-Worker") (Just Subtype.AssemblyWorker)
     Spec.assertBool s (Maybe.isNothing (found Nothing "zom" "Angel")) "filtered out"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" id=\"combo-first\">Rat</button>") (Html.toText (page Nothing "RAT"))) "Enter takes the exact match"
     Spec.assertBool s (Maybe.isJust (found Nothing "rat" "Pirate")) "a match within"
@@ -1542,6 +1543,16 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
         Spec.assertEqWith s "the tile" (Card.typeLine o) (Text.pack "Elf Druid")
         Spec.assertEqWith s "the sheet" (Card.fullType o) (Text.pack "Creature \8212 Elf Druid")
       other -> Spec.assertFailure s ("expected the Clone beside the Elves, got " <> show (length other))
+
+  Spec.it s "CR 205.3i / 205.3m a type line prints Urza's and Assembly-Worker as the cards do" $ do
+    mine <- S.printingOf s registry "Urza's Mine"
+    worker <- S.printingOf s registry "Mine Worker"
+    let (mineId, one) = S.addPermanent mine S.alice (Setup.emptyGame S.bothPlayers)
+        (workerId, board) = S.addPermanent worker S.alice one
+        view = PlayerView.viewFor S.alice board
+        sheet oid = [(Card.fullType o, foldMap Wording.characteristicLines (ObjectView.characteristics o)) | o <- PlayerView.Type.battlefield view, ObjectView.object o == oid]
+    Spec.assertEqWith s "Urza's Mine" (sheet mineId) [(Text.pack "Land \8212 Urza's Mine", [Text.pack "Urza's Mine", Text.pack "Land \8212 Urza's Mine"])]
+    Spec.assertEqWith s "Mine Worker" (sheet workerId) [(Text.pack "Artifact Creature \8212 Assembly-Worker", [Text.pack "Mine Worker {2}", Text.pack "Artifact Creature \8212 Assembly-Worker", Text.pack "2/1"])]
 
   Spec.it s "CR 205.4d a legendary tile wears a crown, and Shore Leave Planet's nonlegendary copy of one does not" $ do
     -- Entry 5 follows the copy ability's resolution.

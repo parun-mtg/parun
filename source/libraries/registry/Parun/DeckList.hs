@@ -32,6 +32,7 @@ import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Ingest as Ingest
+import qualified Parun.Printed as Printed
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -221,7 +222,11 @@ heading section = case section of
   Side -> Text.pack "Sideboard"
   Companion -> Text.pack "Companion"
   Commander -> Text.pack "Commander"
-  Supplementary sideDeck -> Text.pack (show sideDeck <> " Deck")
+  Supplementary sideDeck -> Text.pack $ case sideDeck of
+    SideDeck.Attraction -> "Attraction Deck"
+    SideDeck.Contraption -> "Contraption Deck"
+    SideDeck.Planar -> "Planar Deck"
+    SideDeck.Scheme -> "Scheme Deck"
   Conspiracies -> Text.pack "Conspiracies"
   Dungeons -> Text.pack "Dungeons"
   Vanguard -> Text.pack "Vanguard"
@@ -662,7 +667,7 @@ render table header listed =
         DraftNote.Number n -> line (n, name)
         DraftNote.Color color -> braced name "color" (colorLetter color)
         DraftNote.Name named -> braced name "name" (CardName.unwrap named)
-        DraftNote.CreatureType subtype -> braced name "type" (Maybe.fromMaybe (Text.pack (show subtype)) (Subtype.creatureTypeWord subtype))
+        DraftNote.CreatureType subtype -> braced name "type" (Printed.subtypeWord subtype)
         DraftNote.Player pid -> braced name "player" (Text.pack (show (PlayerId.unwrap pid + 1)))
       once = Map.fromSet (const (1 :: Natural.Natural))
       contents section = case section of

@@ -10,6 +10,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Printed as Printed
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
@@ -154,9 +155,8 @@ component self named c = case c of
            others <- [other, Prose.article other <> Text.pack " " <> other]
          ]
   CostComponent.Blight (CostAmount.Fixed n) -> [Text.pack ("Blight " <> show n)]
-  -- Each PlayerCounterKind constructor is named for its counter's word.
   CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
-    fmap (Text.pack "Get " <>) (counted (Text.toLower (Text.pack (show kind)) <> Text.pack " ") (toInteger n))
+    fmap (Text.pack "Get " <>) (counted (Printed.playerCounterWord kind <> Text.pack " ") (toInteger n))
   -- A loyalty symbol, its minus a minus sign (CR 107.7, CR 606.4).
   CostComponent.AddLoyaltyToThis 0 -> [Text.pack "[0]"]
   CostComponent.AddLoyaltyToThis n -> [Text.pack ("[+" <> show n <> "]")]

@@ -11,6 +11,7 @@ import qualified Data.Text as Text
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Printed as Printed
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -117,10 +118,8 @@ pileOf e
 -- subtypes, if any.
 typeWords :: TypeLine.TypeLine -> Text.Text
 typeWords line =
-  let shown :: (Show a) => a -> Text.Text
-      shown = Text.pack . show
-      front = fmap shown (Set.toList (TypeLine.supertypes line)) <> fmap shown (Set.toList (TypeLine.types line))
-   in Text.unwords (front <> (if null (TypeLine.subtypes line) then [] else Text.pack "\x2014" : fmap shown (TypeLine.subtypes line)))
+  let front = fmap Printed.supertypeWord (Set.toList (TypeLine.supertypes line)) <> fmap Printed.cardTypeWord (Set.toList (TypeLine.types line))
+   in Text.unwords (front <> (if null (TypeLine.subtypes line) then [] else Text.pack "\x2014" : fmap Printed.subtypeWord (TypeLine.subtypes line)))
 
 -- | How many entries match, and the first `most` of them: those whose name
 -- starts with the text, then those with it in a face's name, then those

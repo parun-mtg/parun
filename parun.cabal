@@ -2183,6 +2183,7 @@ library engine
   build-depends:
     containers ^>={0.7, 0.8},
     parun:extra,
+    parun:printed,
     parun:types,
     text ^>=2.1.3,
     transformers ^>=0.6.1,
@@ -2597,12 +2598,13 @@ library json-schema
     Parun.JsonSchema.ValidateSpec
 
 -- A card's Oracle text: rendering it from card data, and normalising it for
--- comparison. Depends on the types alone (and the base-only spec), so neither
--- it nor the engine depends on the other.
+-- comparison. Depends on the types and their printed words alone (and the
+-- base-only spec), so neither it nor the engine depends on the other.
 library oracle
   import: library
   build-depends:
     containers ^>={0.7, 0.8},
+    parun:printed,
     parun:spec,
     parun:types,
     text ^>=2.1.3,
@@ -2667,6 +2669,7 @@ library play
     parun:interpreter,
     parun:json-codec,
     parun:oracle,
+    parun:printed,
     parun:registry,
     parun:scenario,
     parun:spec,
@@ -2707,6 +2710,20 @@ library play
     Parun.Play.Search
     Parun.Play.Wording
 
+-- The word a card prints for each of the rulebook's closed lists (card types,
+-- subtypes, colours, counters), on the types alone so that the engine and the
+-- Oracle renderer share one spelling.
+library printed
+  import: library
+  build-depends:
+    parun:types,
+    text ^>=2.1.3,
+
+  hs-source-dirs: source/libraries/printed
+  -- cabal-gild: discover source/libraries/printed
+  exposed-modules:
+    Parun.Printed
+
 -- The registry provides a way to load and cache card data from disk.
 library registry
   import: library
@@ -2720,6 +2737,7 @@ library registry
     parun:json,
     parun:json-codec,
     parun:oracle,
+    parun:printed,
     parun:slug,
     parun:trustworthy,
     parun:types,
@@ -2818,6 +2836,7 @@ library test
     parun:mtgish,
     parun:oracle,
     parun:play,
+    parun:printed,
     parun:registry,
     parun:scenario,
     parun:slug,
@@ -4262,6 +4281,7 @@ library web
     parun:json-codec,
     parun:oracle,
     parun:play,
+    parun:printed,
     parun:registry,
     parun:spec,
     parun:types,
