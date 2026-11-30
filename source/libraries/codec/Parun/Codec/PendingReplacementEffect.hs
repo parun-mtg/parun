@@ -3,6 +3,7 @@
 module Parun.Codec.PendingReplacementEffect where
 
 import qualified Parun.Codec.Card as Card
+import qualified Parun.Codec.Cause as Cause
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.ObjectId as ObjectId
@@ -25,11 +26,13 @@ codec = Fields.object $ do
   controller <- Fields.required "controller" PlayerId.codec PendingReplacementEffect.controller
   source <- Fields.required "source" ObjectId.codec PendingReplacementEffect.source
   origin <- Fields.defaulted "origin" PendingOrigin.Ordinary PendingOrigin.codec PendingReplacementEffect.origin
+  replaced <- Fields.defaulted "replaced" Nothing (Common.maybe Cause.codec) PendingReplacementEffect.replaced
   pure
     PendingReplacementEffect.MkPendingReplacementEffect
       { PendingReplacementEffect.effects = effects,
         PendingReplacementEffect.targets = targets,
         PendingReplacementEffect.controller = controller,
         PendingReplacementEffect.source = source,
-        PendingReplacementEffect.origin = origin
+        PendingReplacementEffect.origin = origin,
+        PendingReplacementEffect.replaced = replaced
       }

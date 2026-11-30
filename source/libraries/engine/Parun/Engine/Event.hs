@@ -506,7 +506,7 @@ sampleControl = do
 -- log's clearing at turn handoff makes it "of the turn".
 --
 -- A loss carries its cause (Parun.Types.LifeLossCause); a gain carries none.
--- Either carries the spell or ability causing it (CR 609.1, Scratch.causing),
+-- Either carries the spell or ability causing it (CR 609.1, lifeCause),
 -- which Firesong and Sunspeaker's "a white instant or sorcery spell causes you
 -- to gain life" reads, the instruction's gain (CR 119.3) and a lifelink
 -- source's (CR 120.3f) alike.
@@ -519,7 +519,20 @@ lifeGained = lifeChanged LifeDirection.Gained Nothing
 
 lifeChanged :: LifeDirection.LifeDirection -> Maybe LifeLossCause.LifeLossCause -> PlayerId -> Natural -> GameState -> GameEvent
 lifeChanged direction cause pid amount gs =
-  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause, LifeChange.causedBy = Scratch.causing (GameState.scratch gs)})
+  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause, LifeChange.causedBy = lifeCause gs})
+
+-- CR 609.1 / 614.1a: the cause of a life gain or loss being made: the spell or ability
+-- whose effect is being performed (Scratch.causing), or for one a
+-- replacement's queued effects make, the cause of the event they substitute
+-- for (Scratch.substituting), so The Darkness Crystal's gain in place of a
+-- death Wrath of God causes is Wrath of God's. See docs/decisions.md, "Which spell
+-- or ability causes a gain or a draw a replacement substitutes".
+lifeCause :: GameState -> Maybe Cause.Cause
+lifeCause gs = case Scratch.causing scratch of
+  Just causing | Just replaced <- Map.lookup (Cause.source causing) (Scratch.substituting scratch) -> Just replaced
+  causing -> causing
+  where
+    scratch = GameState.scratch gs
 
 lifeChangeEvent :: LifeDirection.LifeDirection -> LifeChange.LifeChange -> GameEvent
 lifeChangeEvent direction = case direction of
@@ -3606,7 +3619,8 @@ apply settle batch applied batchPrevented candidate event =
                                   Map.insert Binding.departedPermanent (Set.singleton (Recipient.ToObject (ZoneChange.departed zc))) (ReplacementCandidate.slots candidate),
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider
+                                PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                               }
                       }
                 }
@@ -5225,7 +5239,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                                PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                               }
                       }
                 }
@@ -5476,10 +5491,11 @@ apply settle batch applied batchPrevented candidate event =
       -- The seat is the one the EVENT named, which for the producer is CR 109.5's
       -- "you" as well: its pattern is LifeLossPattern's Related You.
       --
-      -- CR 609.1 / 614.1: caused as substitutedCause says.
+      -- CR 609.1 / 614.1: caused as substitutedCause says, of the loss's
+      -- cause read live (lifeCause), WouldLoseLife carrying none.
       LifeLossRewrite.GainInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        gainCause <- State.gets (substitutedCause candidate . Scratch.causing . GameState.scratch)
+        gainCause <- State.gets (substitutedCause candidate . lifeCause)
         settled <- resolveLifeGainSpent settle (spentWith candidate applied) gainCause pid n
         causedBy gainCause (gainLifeTotal pid settled)
         pure Nothing
@@ -5497,6 +5513,7 @@ apply settle batch applied batchPrevented candidate event =
       LifeLossRewrite.TransformSourceOrLose total -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         turned <- transformSource (ReplacementCandidate.source candidate)
+        replacedLoss <- State.gets lifeCause
         let you = PlayerRef.Relative PlayerRelation.You
             effects =
               Seq.singleton (Effect.Type.SetLifeTotal (PlayerQuantity.MkPlayerQuantity you (Quantity.Type.Literal (toInteger total))))
@@ -5507,7 +5524,8 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.targets = Map.empty,
                   PendingReplacementEffect.controller = pid,
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                  PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                  PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                  PendingReplacementEffect.replaced = replacedLoss
                 }
         State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) Seq.|> queued}})
         pure Nothing
@@ -5554,10 +5572,11 @@ apply settle batch applied batchPrevented candidate event =
       -- resolveLifeLoss, so a LifeLossR row resizes it and the settled amount
       -- is what loseLifeTotal records as GameEvent.LifeLost. Rows already applied
       -- are spent (CR 614.5), kept because the CR states it: no pool card
-      -- turns that loss back into a gain. Caused as substitutedCause says.
+      -- turns that loss back into a gain. Caused as substitutedCause says, of
+      -- the gain's own cause.
       LifeGainRewrite.LoseInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        lossCause <- State.gets (substitutedCause candidate . Scratch.causing . GameState.scratch)
+        let lossCause = substitutedCause candidate cause
         causedBy lossCause $ do
           settled <- resolveLifeLossSpent settle Nothing (spentWith candidate applied) LifeLossCause.ByEffect pid n
           loseLifeTotal LifeLossCause.ByEffect pid settled
@@ -5732,7 +5751,8 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.targets = Map.empty,
                   PendingReplacementEffect.controller = pid,
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                  PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                  PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                  PendingReplacementEffect.replaced = replaced
                 }
             queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) Seq.|> loss}}
         Monad.unless (any (`elem` Game.zoneMembers Zone.Hand pid after) arrived) (State.modify' queue)
@@ -5885,7 +5905,8 @@ apply settle batch applied batchPrevented candidate event =
                                   PendingReplacementEffect.targets = causedFrom (ReplacementCandidate.slots candidate),
                                   PendingReplacementEffect.controller = controller,
                                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                  PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                                  PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                  PendingReplacementEffect.replaced = replaced
                                 }
                         }
                   }
@@ -6047,7 +6068,8 @@ apply settle batch applied batchPrevented candidate event =
                             PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                            PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                            PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                            PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                           }
                   }
             }
@@ -6079,7 +6101,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                                PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                               }
                       }
                 }
@@ -6332,7 +6355,8 @@ apply settle batch applied batchPrevented candidate event =
                                     PendingReplacementEffect.targets = Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate))) (ReplacementCandidate.slots candidate),
                                     PendingReplacementEffect.controller = decider,
                                     PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                    PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                                    PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                                    PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                                   },
                               PendingSkipEffect.extraTurns = GameState.extraTurns gs,
                               PendingSkipEffect.turnMarkers = GameState.turnMarkers gs,
@@ -6478,7 +6502,8 @@ apply settle batch applied batchPrevented candidate event =
                             PendingReplacementEffect.targets = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid)),
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = oid,
-                            PendingReplacementEffect.origin = PendingOrigin.AsTransforms
+                            PendingReplacementEffect.origin = PendingOrigin.AsTransforms,
+                            PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                           }
                   }
             }
@@ -7655,7 +7680,8 @@ queueInstead candidate oid effects =
                             $ ReplacementCandidate.slots candidate,
                         PendingReplacementEffect.controller = controller,
                         PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                        PendingReplacementEffect.origin = PendingOrigin.Ordinary
+                        PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                        PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
                       }
               }
         }
@@ -8224,14 +8250,14 @@ resolveCounterLoss settle asOf oid kind n =
 -- `settle` is drawSeries', for the draws Lich makes in the gain's place.
 --
 -- CR 609.1: the gain's cause is the spell or ability whose effect is being
--- performed (Scratch.causing), read live since the gain has not happened yet;
+-- performed (lifeCause), read live since the gain has not happened yet;
 -- Nothing for combat damage's lifelink, which no spell or ability causes (Rain
 -- of Gore's ruling); see docs/decisions.md, "Which spell or ability causes a
 -- gain or a draw a replacement substitutes". The rain-of-gore scenarios in
 -- data/scenarios/life-replacement prove it.
 resolveLifeGain :: Settle.Settle -> PlayerId -> Natural -> Game Natural
 resolveLifeGain settle pid n = do
-  cause <- State.gets (Scratch.causing . GameState.scratch)
+  cause <- State.gets lifeCause
   resolveLifeGainSpent settle Set.empty cause pid n
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its
@@ -13378,8 +13404,7 @@ candidateCause :: ReplacementCandidate -> Maybe Cause.Cause
 candidateCause candidate = fmap (\controller -> Cause.MkCause controller (ReplacementCandidate.source candidate) Nothing Nothing) (ReplacementCandidate.controller candidate)
 
 -- CR 614.1a / 609.1: the cause of a life gain or loss a replacement row
--- substitutes, given the replaced event's (Scratch.causing as it was
--- proposed): the spell or ability that caused the replaced event, else the
+-- substitutes, given the replaced event's as it was proposed: the spell or ability that caused the replaced event, else the
 -- row's (candidateCause).
 -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
 -- replacement substitutes".

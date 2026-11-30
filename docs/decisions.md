@@ -2884,8 +2884,10 @@ Entries are ordered by the first rule each cites.
   loss a replacement substitutes for an event a spell or ability caused is
   that spell's or ability's; for one nothing caused (a draw step draw) it is
   the effect of the ability that made the row (CR 609.1, 614.1), controlled
-  by the row's controller. A draw a replacement substitutes is the row's
-  ability's, so Unpredictable Cyclone applies to neither Plagiarize's nor the
+  by the row's controller. So is a gain or loss the row's queued
+  instruction makes (The Darkness Crystal's gain, Enduring Angel's life
+  total), though what else it does is the row's. A draw a replacement
+  substitutes is the row's ability's, so Unpredictable Cyclone applies to neither Plagiarize's nor the
   Archive's. So is a sacrifice an as-enters row performs (devour, Heart of
   Yavimaya), so Tamiyo, Collector of Tales stops neither when an opponent's
   spell puts the permanent onto the battlefield. A prevention's additional
@@ -2896,16 +2898,23 @@ Entries are ordered by the first rule each cites.
   reading every substituted gain as the row's, which Firesong and Sunspeaker's
   ruling refutes for a spell's instruction; and carrying the replaced cause to
   a substituted draw, which no ruling extends that one to.
-- **Site**: `Parun.Engine.Event`'s `resolveLifeGain`, `candidateCause` and
-  `substitutedCause`, and for a prevention's additional effect
-  `Parun.Engine.Resolve.Effect`'s `runRider` and
+- **Site**: `Parun.Engine.Event`'s `resolveLifeGain`, `candidateCause`,
+  `substitutedCause` and `lifeCause`, for a queued instruction
+  `Parun.Engine.Resolve.Effect`'s `runDamageRewriteEffect`, and for a
+  prevention's additional effect `Parun.Engine.Resolve.Effect`'s `runRider` and
   `Parun.Engine.Resolve.Common`'s `causeOf`, proved by the scenarios
   `cr-609-1-rain-of-gore-turns-a-lifelink-gain-from-its-controller-s-fight-spell-into-a-loss`,
   `cr-614-1-rain-of-gore-turns-the-gain-words-of-worship-substitutes-for-a-draw-step-draw-into-a`
   and
   `firesong-and-sunspeaker-triggers-on-the-gain-words-of-worship-substitutes-for-revitalize-s-draw`
   and
-  `firesong-and-sunspeaker-triggers-on-the-life-reverse-damage-gains-from-a-prevented-bolt`,
+  `firesong-and-sunspeaker-triggers-on-the-life-reverse-damage-gains-from-a-prevented-bolt`
+  and
+  `firesong-and-sunspeaker-triggers-on-the-darkness-crystal-s-gain-for-a-fateful-absence-kill`
+  and
+  `firesong-and-sunspeaker-triggers-on-enduring-angel-s-gain-for-an-anguished-unmaking-loss`
+  and
+  `rain-of-gore-leaves-the-darkness-crystal-s-gain-for-an-opponent-s-wrath-of-god-kill`,
   and for draws by
   `unpredictable-cyclone-leaves-standing-a-draw-plagiarize-takes-from-a-cycling-opponent`
   and
@@ -2914,7 +2923,7 @@ Entries are ordered by the first rule each cites.
   `tamiyo-collector-of-tales-lets-a-gorger-wurm-an-opponent-exhumes-devour`
   and
   `tamiyo-collector-of-tales-lets-heart-of-yavimaya-sacrifice-a-forest-under-omen-machine`.
-- **Issue**: #5810, #10296, #10402, #10529, #10530.
+- **Issue**: #5810, #10296, #10402, #10529, #10530, #10534.
 
 ## A resolving lend takes the lender's abilities as it resolves
 
