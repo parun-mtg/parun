@@ -1,0 +1,14 @@
+{
+  "description": "CR 613.1d / 613.1f / 305.6: Urborg, Tomb of Yawgmoth's type change applies in layer 4, before Blood Sun removes its ability in layer 6, so another land is still a Swamp and taps for {B}",
+  "note": "Alice's Mountain pays for Disfigure, killing bob's Grizzly Bears.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "hand": [{"card": "Disfigure", "label": "disfigure"}], "battlefield": [{"card": "Urborg, Tomb of Yawgmoth"}, {"card": "Mountain", "label": "mountain"}, {"card": "Blood Sun"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$mountain", "subtypes": ["Mountain", "Swamp"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$disfigure", "targets": ["$bears"], "mana": ["$mountain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1}}}
+  ]
+}

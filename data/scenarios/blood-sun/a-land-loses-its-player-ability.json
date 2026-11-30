@@ -1,0 +1,12 @@
+{
+  "description": "CR 613.1f / 514.1: under Blood Sun, Reliquary Tower loses \"You have no maximum hand size\", so its controller discards to seven at cleanup",
+  "note": "Alice holds eight cards at her cleanup step and discards one; Reliquary Tower's player ability would otherwise have kept all eight.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "hand": [{"card": "Island", "label": "extra"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "battlefield": [{"card": "Reliquary Tower"}, {"card": "Blood Sun"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "timeline": [
+    {"turn": 1, "step": "Cleanup", "player": "alice", "do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$extra"]}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Island", "count": 7}}}
+  ]
+}
