@@ -1,0 +1,142 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Kumena, Tyrant of Orazca",
+            "label": "k",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "gb",
+            "ready": true
+          },
+          {
+            "card": "Coral Merfolk",
+            "label": "m1",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Gray Ogre",
+            "label": "ogre"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 509.1b, 602.2: tapping another untapped Merfolk as a cost makes Kumena unblockable this turn",
+  "note": "Alice taps Coral Merfolk; bob's Gray Ogre may block her Grizzly Bears but not Kumena.",
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$k",
+          "taps": [
+            "$m1"
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": {
+        "Attack": [
+          "$k",
+          "$gb"
+        ]
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "refuse": {
+        "Block": {
+          "$ogre": [
+            "$k"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "do": {
+        "Block": {
+          "$ogre": [
+            "$gb"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "check": {
+        "Tapped": {
+          "object": "$m1",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "check": {
+        "Blockers": {
+          "attacker": "$gb",
+          "blockers": [
+            "$ogre"
+          ]
+        }
+      }
+    }
+  ]
+}
