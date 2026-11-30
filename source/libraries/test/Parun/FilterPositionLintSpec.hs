@@ -24,6 +24,7 @@ import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
 import qualified Parun.Codec.Keyword as Keyword.Codec
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator.Codec
 import qualified Parun.Codec.Modification as Modification.Codec
+import qualified Parun.Codec.Operand as Operand.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
 import qualified Parun.Codec.Quantity as Quantity.Codec
 import qualified Parun.Codec.Subtype as Subtype.Codec
@@ -206,6 +207,7 @@ import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -566,6 +568,28 @@ triggerConditionAtoms needle value = case value of
   Value.Null _ -> 0
   Value.Boolean _ -> 0
   Value.Number _ -> 0
+
+-- The CR 109.5 player-number operand's tag, spelled once.
+yoursTag :: Text.Text
+yoursTag = Text.pack "Yours"
+
+-- How many Yours operands a card writes where Filter.contextIn frames the
+-- match (a trigger condition, a mode's target slot), and how many elsewhere.
+yoursCounts :: Surveyed -> (Int, Int)
+yoursCounts card =
+  let admitted framing = elem framing [TriggerConditionFramed, InTargetSlot]
+      total keep = sum (fmap (filterAtoms yoursTag . snd) (filter (keep . fst) (surveyedFilters card)))
+   in (total admitted, total (not . admitted))
+
+-- An operand outside an admitted position, one reading the permanents a player
+-- controls (no Context carries them), or the traversal and the codec
+-- disagreeing about how many the card holds.
+yoursOffends :: Surveyed -> Bool
+yoursOffends card =
+  let (framed, elsewhere) = yoursCounts card
+      encoded = Codec.encode (Face.Codec.codec Card.codec) (surveyedFace card)
+      permanents = Codec.encode Operand.Codec.codec (Operand.Yours PlayerMeasure.PermanentsControlled)
+   in elsewhere /= 0 || occurrences permanents encoded /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
 
 -- How many copies of `needle` sit in a resolved "can't be blocked" row's
 -- BLOCKER filter -- the "blockers" of a "ForbidBeingBlocked" payload -- which
@@ -5150,18 +5174,26 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
       (chosenValueOffends isLastExiledWithSourceCounts isLastExiledWithSourceTag (survey planted), isLastExiledWithSourceCounts (survey planted))
       (True, (0, 1))
 
-  -- CR 122.1: a player's counters are on the Context only where
-  -- Filter.contextIn built it; a trigger condition is framed so, and a
-  -- static ability's affected set (Filter.contextFor) is not.
-  Spec.it s "CR 122.1 no card compares against a player's counters outside a trigger condition" $ do
-    let needle = Value.String (String.MkString (Text.pack "YourCounters"))
-        encoded = Codec.encode (Face.Codec.codec Card.codec) . surveyedFace
-        counts c = let e = encoded c in (triggerConditionAtoms needle e, occurrences needle e - triggerConditionAtoms needle e)
-    Spec.assertEqWith s "the operand is written only in a trigger condition" [S.nameOf (Printing.card p) | (p, faces) <- pool, any ((/= 0) . snd . counts) faces] []
+  -- CR 109.5: a player's counters and life total are on the Context only
+  -- where Filter.contextIn built it; a trigger condition and a mode's target
+  -- slot (Parun.Engine.Target.admittedGiven) are framed so, and a static
+  -- ability's affected set (Filter.contextFor) is not. The permanents a player
+  -- controls are on no Context, so no position admits them.
+  Spec.it s "CR 109.5 no card compares against a player's number outside a contextIn position" $ do
+    Spec.assertEqWith s "the operand is written only in an admitted position" [S.nameOf (Printing.card p) | (p, faces) <- pool, any yoursOffends faces] []
     mizzix <- S.printingOf s registry "Mizzix of the Izmagnus"
-    Spec.assertEqWith s "Mizzix's is in its trigger condition" (counts (survey (S.combinedFace mizzix))) (1, 0)
+    Spec.assertEqWith s "Mizzix's is in its trigger condition" (yoursCounts (survey (S.combinedFace mizzix))) (1, 0)
+    hope <- S.printingOf s registry "Blazing Hope"
+    Spec.assertEqWith s "Blazing Hope's is in its target slot" (yoursCounts (survey (S.combinedFace hope))) (1, 0)
+    let permanents = Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Yours PlayerMeasure.PermanentsControlled))
+        retargeted =
+          (S.combinedFace hope)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just permanents))) Seq.empty
+            }
+    Spec.assertEqWith s "and one comparing against the permanents you control is rejected" (yoursOffends (survey retargeted)) True
     piker <- S.printingOf s registry "Goblin Piker"
-    let atom = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.YourCounters PlayerCounterKind.Experience))
+    let atom = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.GreaterThan (Operand.Yours (PlayerMeasure.CountersOf PlayerCounterKind.Experience)))
         planted =
           (S.combinedFace piker)
             { Face.staticAbilities =
@@ -5175,7 +5207,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     (NonEmpty.singleton Modification.LoseAllAbilities)
                 ]
             }
-    Spec.assertEqWith s "and one in an affected set is seen" (counts (survey planted)) (0, 1)
+    Spec.assertEqWith s "and one in an affected set is seen" (yoursCounts (survey planted), yoursOffends (survey planted)) ((0, 1), True)
   -- CR 106.3: a unit records only the subtypes Mana.taggedSubtypes and card
   -- types Mana.taggedCardTypes list, so a card asking about mana from any other
   -- would read 0 for every payment.
