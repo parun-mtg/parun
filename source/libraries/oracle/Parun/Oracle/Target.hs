@@ -411,7 +411,21 @@ object context determiner ref = case ref of
               text <- Filter.describe Filter.Singular permanent p
               [MkReference (Text.pack "each " <> text <> Text.pack " other than ~") [] Filter.Plural []]
             _ -> []
-       in whole <> apart <> conjoined <> otherThan
+          -- "each other creature you control that's a Fungus or Saproling"
+          -- (Sporecrown Thallid) for the creature types joined by "or".
+          thatsA = case f of
+            Filter.Type.And fs
+              | (kinds@(Filter.Type.Or ds@(_ : _ : _)) : _) <- [g | g@(Filter.Type.Or _) <- fs] -> do
+                  ps <- traverse (\g -> Filter.phrase g (keyword context)) ds
+                  Monad.guard (all (\k -> null (Filter.adjectives k) && null (Filter.qualifiers k)) ps)
+                  ones <- traverse (Filter.describe Filter.Singular permanent) ps
+                  q <- Filter.phrase (Filter.Type.And (filter (/= kinds) fs)) (keyword context)
+                  Monad.guard (not (null (Filter.nouns q)))
+                  let that = Filter.MkQualifier (Text.pack "that's " <> Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones) (Text.pack "that are " <> Prose.listing "or" ones)
+                  text <- Filter.describe Filter.Singular permanent (Filter.merge q (Filter.MkPhrase [] [] [that]))
+                  [MkReference (Text.pack "each " <> text) [] Filter.Plural []]
+            _ -> []
+       in whole <> apart <> conjoined <> otherThan <> thatsA
     All -> do
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p
