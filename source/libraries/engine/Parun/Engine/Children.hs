@@ -2246,7 +2246,6 @@ costComponentChildren c component = case component of
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
   CostComponent.FlipCoin -> pure component
   CostComponent.MoveThisFrom _ -> pure component
-  CostComponent.ExileThis -> pure component
   CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n criterion end players) -> fmap CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard <$> costAmountChildren c n <*> costFilter c criterion <*> pure end <*> pure players)
   CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach) -> fmap CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore <$> costFilter c criterion <*> traverse (costFilter c) oneEach)
   CostComponent.ExileTopFromGraveyard criterion -> CostComponent.ExileTopFromGraveyard <$> costFilter c criterion

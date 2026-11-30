@@ -6,7 +6,10 @@
           "cost": {
             "components": [
               {
-                "type": "ExileThis"
+                "type": "MoveThisFrom",
+                "value": {
+                  "zone": "Battlefield"
+                }
               }
             ],
             "mana": []

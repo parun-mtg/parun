@@ -290,8 +290,9 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       CostComponent.FlipCoin
       " {\"type\":\"FlipCoin\"} "
-  -- CR 406.2's halves: the two that name the object the cost is on, one per
-  -- zone, and the one that names a count and a criterion.
+  -- CR 406.2's halves: the one that names the object the cost is on, from a
+  -- graveyard or off the battlefield, and the one that names a count and a
+  -- criterion.
   Spec.it s "MoveThisFrom" $ do
     Common.assertCodec
       s
@@ -303,12 +304,11 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.LibraryBottom))
       " {\"type\":\"MoveThisFrom\",\"value\":{\"destination\":\"LibraryBottom\",\"zone\":\"Graveyard\"}} "
-  Spec.it s "ExileThis" $
     Common.assertCodec
       s
       codec
-      CostComponent.ExileThis
-      " {\"type\":\"ExileThis\"} "
+      (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.LibraryBottom))
+      " {\"type\":\"MoveThisFrom\",\"value\":{\"destination\":\"LibraryBottom\",\"zone\":\"Battlefield\"}} "
   Spec.it s "MoveCardsFromGraveyard" $
     Common.assertCodec
       s

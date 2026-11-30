@@ -96,7 +96,6 @@ loyaltyAmountOf component = case component of
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
-  CostComponent.ExileThis -> Nothing
   CostComponent.MoveCardsFromGraveyard {} -> Nothing
   CostComponent.ExileMaterials {} -> Nothing
   CostComponent.ExileTopFromGraveyard _ -> Nothing
