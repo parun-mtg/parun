@@ -10,6 +10,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 
 -- | CR 615.5: a prevention effect's ADDITIONAL EFFECT, waiting on the shield that
 -- carries it -- Test of Faith's "for each 1 damage prevented this way, put a
@@ -37,6 +38,11 @@ import qualified Parun.Types.SlotName as SlotName
 -- Parun.Types.ActiveReplacement.source: CR 400.7 replaced the installing spell
 -- long ago.
 --
+-- `kind` is what the installing object resolved as (CR 112.1 / 113.3), Nothing
+-- for a static ability's: the rider is that spell's or ability's instruction
+-- (CR 615.5, 609.1), so what it does is caused by it though it left the stack
+-- (Parun.Engine.Resolve.Effect.runPreventionRider).
+--
 -- What is NOT here is the prevented amount: that is a property of the
 -- APPLICATION rather than of the shield, so it rides Parun.Types.Prevention, and
 -- Parun.Engine.Resolve.Effect.runPreventionRider publishes it through
@@ -47,6 +53,7 @@ data PreventionRider = MkPreventionRider
   { effects :: Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     targets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
     controller :: PlayerId.PlayerId,
-    source :: ObjectId.ObjectId
+    source :: ObjectId.ObjectId,
+    kind :: Maybe StackObjectKind.StackObjectKind
   }
   deriving (Eq, Ord, Show)

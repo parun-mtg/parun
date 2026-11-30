@@ -2871,7 +2871,7 @@ Entries are ordered by the first rule each cites.
   draw "a cycling ability of another nonland card would cause you to" make. Is
   a draw another replacement substitutes for a cycling draw (Plagiarize's,
   Alhammarret's Archive's two) one?
-- **Rules**: CR 609.1, 614.1, 119.10, 120.3f, 702.15b, 616.1; CR of
+- **Rules**: CR 609.1, 614.1, 615.5, 119.10, 120.3f, 702.15b, 616.1; CR of
   2026-11-06. Rain of Gore's ruling (2013-04-15) excludes combat damage from a
   lifelink creature and says nothing of noncombat damage or of replacement
   effects. Firesong and Sunspeaker's ruling (2018-04-27) makes a spell the
@@ -2897,11 +2897,15 @@ Entries are ordered by the first rule each cites.
   ruling refutes for a spell's instruction; and carrying the replaced cause to
   a substituted draw, which no ruling extends that one to.
 - **Site**: `Parun.Engine.Event`'s `resolveLifeGain`, `candidateCause` and
-  `substitutedCause`, proved by the scenarios
+  `substitutedCause`, and for a prevention's additional effect
+  `Parun.Engine.Resolve.Effect`'s `runRider` and
+  `Parun.Engine.Resolve.Common`'s `causeOf`, proved by the scenarios
   `cr-609-1-rain-of-gore-turns-a-lifelink-gain-from-its-controller-s-fight-spell-into-a-loss`,
   `cr-614-1-rain-of-gore-turns-the-gain-words-of-worship-substitutes-for-a-draw-step-draw-into-a`
   and
-  `firesong-and-sunspeaker-triggers-on-the-gain-words-of-worship-substitutes-for-revitalize-s-draw`,
+  `firesong-and-sunspeaker-triggers-on-the-gain-words-of-worship-substitutes-for-revitalize-s-draw`
+  and
+  `firesong-and-sunspeaker-triggers-on-the-life-reverse-damage-gains-from-a-prevented-bolt`,
   and for draws by
   `unpredictable-cyclone-leaves-standing-a-draw-plagiarize-takes-from-a-cycling-opponent`
   and
@@ -2910,8 +2914,7 @@ Entries are ordered by the first rule each cites.
   `tamiyo-collector-of-tales-lets-a-gorger-wurm-an-opponent-exhumes-devour`
   and
   `tamiyo-collector-of-tales-lets-heart-of-yavimaya-sacrifice-a-forest-under-omen-machine`.
-  Reverse Damage's gain is not implemented (#10530).
-- **Issue**: #5810, #10296, #10402, #10529.
+- **Issue**: #5810, #10296, #10402, #10529, #10530.
 
 ## A resolving lend takes the lender's abilities as it resolves
 

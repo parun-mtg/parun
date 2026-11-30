@@ -8,6 +8,7 @@ import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.Recipient as Recipient
+import qualified Parun.Codec.StackObjectKind as StackObjectKind
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -23,10 +24,12 @@ codec = Fields.object $ do
   targets <- Fields.required "targets" (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) PreventionRider.targets
   controller <- Fields.required "controller" PlayerId.codec PreventionRider.controller
   source <- Fields.required "source" ObjectId.codec PreventionRider.source
+  kind <- Fields.defaulted "kind" Nothing (Common.maybe StackObjectKind.codec) PreventionRider.kind
   pure
     PreventionRider.MkPreventionRider
       { PreventionRider.effects = effects,
         PreventionRider.targets = targets,
         PreventionRider.controller = controller,
-        PreventionRider.source = source
+        PreventionRider.source = source,
+        PreventionRider.kind = kind
       }

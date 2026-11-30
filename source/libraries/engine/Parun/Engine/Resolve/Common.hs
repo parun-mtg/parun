@@ -1626,11 +1626,11 @@ castableCopy caster original = do
         pure (Just copyId)
 
 -- CR 615.5: a shield's additional effect, baked with the installing
--- resolution's chosen targets, CR 109.5's "you" and CR 113.7's source, the
--- environment the rider runs in long after that resolution is gone. Nothing for
--- a shield with no rider.
-preventionRider :: Map.Map SlotName (Set Recipient) -> PlayerId -> ObjectId -> Seq.Seq (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Maybe PreventionRider.PreventionRider
-preventionRider chosen controller source riderEffects =
+-- resolution's chosen targets, CR 109.5's "you", CR 113.7's source and what
+-- it resolves as, the environment the rider runs in long after that
+-- resolution is gone. Nothing for a shield with no rider.
+preventionRider :: Map.Map SlotName (Set Recipient) -> PlayerId -> ObjectId -> Maybe StackObjectKind.StackObjectKind -> Seq.Seq (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Maybe PreventionRider.PreventionRider
+preventionRider chosen controller source kind riderEffects =
   if Seq.null riderEffects
     then Nothing
     else
@@ -1639,7 +1639,8 @@ preventionRider chosen controller source riderEffects =
           { PreventionRider.effects = riderEffects,
             PreventionRider.targets = chosen,
             PreventionRider.controller = controller,
-            PreventionRider.source = source
+            PreventionRider.source = source,
+            PreventionRider.kind = kind
           }
 
 -- CR 615.3: install one floating damage row, for a duration. Shared by
@@ -2653,15 +2654,35 @@ recordCounteredWith source acquisition logged gs =
 --
 -- CR 702.72c's half is the keyword, Event.keywordOf's, so "championed" reads
 -- an exile as a champion ability's.
+--
+-- CR 615.5 / 609.1: off the stack, an instruction of the effect being
+-- performed (Scratch.causing) from the same source and controller keeps its
+-- kind, so a prevention's additional effect, run as its installing spell's
+-- (Resolve.Effect.runPreventionRider), stays that spell's instruction. The
+-- scenario firesong-and-sunspeaker-triggers-on-the-life-reverse-damage-gains-from-a-prevented-bolt
+-- proves it.
 causeOf :: ObjectId -> ObjectId -> PlayerId -> GameState -> Cause.Cause
 causeOf resolving source controller gs =
   Cause.MkCause
     { Cause.controller = controller,
       Cause.source = source,
       Cause.keyword = Event.keywordOf resolving gs,
-      -- A mana ability resolves off the stack (CR 605.3b), as no spell does.
-      Cause.kind = if Game.zoneOf resolving gs == Just Zone.Stack then Game.stackObjectKind resolving gs else Nothing
+      Cause.kind = onStackKind resolving gs <|> riding
     }
+  where
+    riding = case Scratch.causing (GameState.scratch gs) of
+      Just outer
+        | resolving == source,
+          Cause.source outer == source,
+          Cause.controller outer == controller ->
+            Cause.kind outer
+      _ -> Nothing
+
+-- CR 112.1 / 113.3: what `resolving` resolves as, a spell or an ability on
+-- the stack; Nothing off it, as a mana ability resolves (CR 605.3b) and no
+-- spell does.
+onStackKind :: ObjectId -> GameState -> Maybe StackObjectKind.StackObjectKind
+onStackKind resolving gs = if Game.zoneOf resolving gs == Just Zone.Stack then Game.stackObjectKind resolving gs else Nothing
 
 -- CR 607.2a's link, filed as the instruction that made it finishes: every card
 -- that ARRIVED in exile while the effect ran is filed against that effect's

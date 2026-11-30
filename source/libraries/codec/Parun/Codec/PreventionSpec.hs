@@ -62,7 +62,8 @@ spec s = Spec.describe s "Parun.Codec.Prevention" $ do
                       (SlotName.MkSlotName (Text.pack "target"))
                       (Set.singleton (Recipient.ToCreature (ObjectId.MkObjectId 7))),
                   PreventionRider.controller = PlayerId.MkPlayerId 1,
-                  PreventionRider.source = ObjectId.MkObjectId 9
+                  PreventionRider.source = ObjectId.MkObjectId 9,
+                  PreventionRider.kind = Nothing
                 }
         }
       ( " {\"by\":{\"type\":\"OfFloating\",\"value\":{\"source\":5,\"timestamp\":6}}"

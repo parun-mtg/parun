@@ -30,7 +30,8 @@ spec s = Spec.describe s "Parun.Codec.ActiveLaterPayment" $ do
               { PreventionRider.effects = Seq.fromList [Effect.Proliferate Nothing],
                 PreventionRider.targets = Map.empty,
                 PreventionRider.controller = PlayerId.MkPlayerId 1,
-                PreventionRider.source = ObjectId.MkObjectId 9
+                PreventionRider.source = ObjectId.MkObjectId 9,
+                PreventionRider.kind = Nothing
               },
           ActiveLaterPayment.createdAt = Timestamp.MkTimestamp 7,
           ActiveLaterPayment.expiry = Expiry.AtCleanup
