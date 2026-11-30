@@ -1,0 +1,33 @@
+{
+  "description": "CR 611.2a / 613.1d / 613.4b: Karn, the Great Creator's +1 makes up to one target noncreature artifact an artifact creature with power and toughness each equal to its mana value until its controller's next turn",
+  "note": "Bob's Icy Manipulator is a 4/4 artifact creature through the rest of alice's turn and all of bob's, when it attacks alice, and an artifact only again on alice's next turn.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }],
+        "battlefield": [
+          { "card": "Karn, the Great Creator", "label": "karn", "counters": [{ "key": { "type": "Loyalty" }, "value": 5 }] }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }],
+        "battlefield": [{ "card": "Icy Manipulator", "label": "icy" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$karn", "ability": 0, "targets": ["$icy"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Types": { "object": "$icy", "types": ["Artifact", "Creature"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$icy", "power": 4, "toughness": 4 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$karn", "kind": { "type": "Loyalty" }, "count": 6 } } },
+    { "turn": 2, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": ["$icy"] } },
+    { "turn": 2, "step": "DeclareAttackers", "player": "bob", "do": { "Answer": { "prompt": "ChooseAttackTarget", "with": ["Player", "alice"] } } },
+    { "turn": 2, "step": "PostcombatMain", "player": "bob", "check": { "Life": { "player": "alice", "life": 16 } } },
+    { "turn": 3, "step": "Upkeep", "player": "alice", "check": { "Types": { "object": "$icy", "types": ["Artifact"] } } }
+  ]
+}
