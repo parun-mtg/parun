@@ -2926,6 +2926,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             ("Soul Shatter", 1),
             ("Tariff", 1),
             ("Topple", 1), -- a target slot
+            ("Triumph of Gerrard", 3), -- a target slot per chapter
             ("Summon: Valefor", 1),
             ("The Dining Car", 1),
             ("Will of the Abzan", 1),
