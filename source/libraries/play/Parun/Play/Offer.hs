@@ -29,7 +29,6 @@ import qualified Parun.Codec.TextWord as Codec.TextWord
 import qualified Parun.Codec.WordFamily as Codec.WordFamily
 import qualified Parun.Codec.Zone as Codec.Zone
 import qualified Parun.Engine.ManaAbility as ManaAbility
-import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.TextWord as TextWord.Engine
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
@@ -63,6 +62,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StoredResult as StoredResult
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
 import qualified Text.Read as Read
 

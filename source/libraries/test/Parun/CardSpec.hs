@@ -2891,7 +2891,7 @@ tokenNameOffends token
   | otherwise =
       notElem
         (CardName.unwrap $ Face.name token)
-        (fmap (\ordering -> Text.unwords (ordering <> [Text.pack "Token"])) (List.permutations (fmap SubtypeEngine.subtypeWord (TypeLine.subtypes (Face.typeLine token)))))
+        (fmap (\ordering -> Text.unwords (ordering <> [Text.pack "Token"])) (List.permutations (fmap Subtype.subtypeWord (TypeLine.subtypes (Face.typeLine token)))))
 
 -- CR 702.16h's "protection from each [characteristic]", which a card file writes
 -- expanded, one Keyword.Protection per quality, and so carries no mark of: the
