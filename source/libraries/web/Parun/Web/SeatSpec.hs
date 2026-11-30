@@ -1,0 +1,130 @@
+module Parun.Web.SeatSpec where
+
+import qualified Data.Either as Either
+import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
+import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
+import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectView as ObjectView
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.Question as Question
+import qualified Parun.Types.Reply as R
+import qualified Parun.Types.Request as Request
+import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Ending as Ending
+import qualified Parun.Web.Question as Web.Question
+import qualified Parun.Web.Seat as Seat
+
+spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Web.Seat" $ do
+  let you = PlayerId.MkPlayerId 0
+      them = PlayerId.MkPlayerId 1
+      fresh = Seat.newSeat you Ending.unseen Web.Question.MkStandard
+      -- The view logs a heading for its turn, unread by a new seat.
+      shown = PlayerViewSpec.testView
+      -- An object only the board shows.
+      object = ObjectId.MkObjectId 42
+      permanent = ObjectViewSpec.hidden {ObjectView.object = object}
+      board = shown {PlayerView.battlefield = [permanent]}
+      asking seat view = Request.MkRequest view (Question.MkQuestion seat (Text.pack "Priority") R.Null Nothing Nothing) Nothing 0
+      lookUp :: CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)
+      lookUp = const (Right Nothing)
+      text = Either.fromRight [] (Web.Card.oracle lookUp permanent)
+
+  Spec.describe s "newSeat" $ do
+    Spec.it s "faces and plays only its seat, at that level, untimed" $ do
+      Spec.assertEqWith s "facing" (Seat.facing fresh) (Just you)
+      Spec.assertEqWith s "yours" (Seat.yours fresh) (Set.singleton you)
+      Spec.assertEqWith s "handed" (Seat.handed fresh) False
+      Spec.assertEqWith s "level" (Seat.level fresh) Web.Question.MkStandard
+      Spec.assertEqWith s "current" (Seat.current fresh) Nothing
+
+    Spec.it s "counts what was seen already as read" $ do
+      let rejoined = Seat.newSeat you (Ending.see shown Ending.unseen) Web.Question.MkStandard
+      Spec.assertEqWith s "logged" (Seq.length (Seat.loggedFor you rejoined)) 1
+      Spec.assertEqWith s "fresh" (Seat.freshOf you rejoined) 0
+
+  Spec.describe s "witness" $ do
+    Spec.it s "logs the view's unread entries for its seat, fresh since it last answered" $ do
+      let seen = Seat.witness shown fresh
+      Spec.assertEqWith s "logged" (Seat.loggedFor you seen) (Ending.loggedFor you (Ending.see shown Ending.unseen))
+      Spec.assertEqWith s "fresh" (Seat.freshOf you seen) 1
+      Spec.assertEqWith s "others" (Seat.freshOf them seen) 0
+
+  Spec.describe s "current" $ do
+    Spec.it s "shows the request last asked" $ do
+      let request = asking you (Just shown)
+      Spec.assertEq s (Seat.current (Seat.keepAsked request fresh)) (Just request)
+
+    Spec.it s "shows the game as it stands since, asking nothing, at its depth" $ do
+      let stood = Seat.stand you board 2 (Seat.keepAsked (asking you (Just shown)) fresh)
+      Spec.assertEqWith s "view" (Seat.current stood >>= Request.view) (Just board)
+      Spec.assertEqWith s "kind" (fmap (Question.kind . Request.question) (Seat.current stood)) (Just Text.empty)
+      Spec.assertEqWith s "depth" (fmap Request.depth (Seat.current stood)) (Just 2)
+
+    Spec.it s "shows a request asked after the game stood instead" $ do
+      let request = asking you (Just shown)
+      Spec.assertEq s (Seat.current (Seat.keepAsked request (Seat.stand you board 0 fresh))) (Just request)
+
+    Spec.it s "shows nothing kept for another seat" $ do
+      Spec.assertEq s (Seat.current (Seat.stand them board 0 (Seat.keepAsked (asking them (Just shown)) fresh))) Nothing
+
+  Spec.describe s "naming" $ do
+    Spec.it s "names the seat only where the screen is handed or plays more than one" $ do
+      Spec.assertEqWith s "alone" (Seat.naming you fresh) False
+      Spec.assertEqWith s "handed" (Seat.naming you fresh {Seat.handed = True}) True
+      Spec.assertEqWith s "two" (Seat.naming you fresh {Seat.yours = Set.fromList [you, them]}) True
+      Spec.assertEqWith s "not played here" (Seat.naming them fresh {Seat.yours = Set.fromList [you, PlayerId.MkPlayerId 2]}) False
+
+  Spec.describe s "readingOf" $ do
+    Spec.it s "reads a card the request's board shows, pinned if tapped" $ do
+      Spec.assertEqWith s "pinned" (Seat.readingOf lookUp (asking you (Just board)) object True) (Just (Web.Card.MkReading object text True))
+      Spec.assertEqWith s "previewed" (fmap Web.Card.pinned (Seat.readingOf lookUp (asking you (Just board)) object False)) (Just False)
+
+    Spec.it s "reads nothing the board does not show" $ do
+      Spec.assertEqWith s "absent" (Seat.readingOf lookUp (asking you (Just board)) (ObjectId.MkObjectId 99) True) Nothing
+      Spec.assertEqWith s "no board" (Seat.readingOf lookUp (asking you Nothing) object True) Nothing
+
+  Spec.describe s "reread" $ do
+    let reading = Web.Card.MkReading object text True
+    Spec.it s "draws only the reading where nothing was drawn" $ do
+      Spec.assertEq s (Seat.onScreen (Seat.reread (Just reading) fresh)) (Just (Nothing, Web.Question.blank {Web.Question.reading = Just reading}))
+
+    Spec.it s "keeps the request and the rest of the screen drawn" $ do
+      let request = asking you (Just board)
+          drawn = fresh {Seat.onScreen = Just (Just request, Web.Question.blank {Web.Question.fresh = 3})}
+      Spec.assertEq s (Seat.onScreen (Seat.reread (Just reading) drawn)) (Just (Just request, Web.Question.blank {Web.Question.fresh = 3, Web.Question.reading = Just reading}))
+
+  Spec.describe s "readOn" $ do
+    Spec.it s "reads on the card last drawn while the board still shows it" $ do
+      let request = asking you (Just board)
+          drawn = Seat.reread (Just (Web.Card.MkReading object [] True)) fresh {Seat.onScreen = Just (Just request, Web.Question.blank)}
+      Spec.assertEqWith s "shown" (Seat.readOn lookUp request drawn) (Just (Web.Card.MkReading object text True))
+      Spec.assertEqWith s "gone" (Seat.readOn lookUp (asking you (Just shown)) drawn) Nothing
+
+    Spec.it s "reads nothing where nothing was drawn" $ do
+      Spec.assertEq s (Seat.readOn lookUp (asking you (Just board)) fresh) Nothing
+
+  Spec.describe s "watchedScreen" $ do
+    Spec.it s "shows the seat's log, its level and whether it is named" $ do
+      let seen = (Seat.witness shown fresh) {Seat.level = Web.Question.MkAutoPass, Seat.handed = True}
+          screen = Seat.watchedScreen lookUp you seen [] board
+      Spec.assertEqWith s "logged" (Web.Question.logged screen) (Seat.loggedFor you seen)
+      Spec.assertEqWith s "fresh" (Web.Question.fresh screen) 1
+      Spec.assertEqWith s "level" (Web.Question.level screen) Web.Question.MkAutoPass
+      Spec.assertEqWith s "naming" (Web.Question.naming screen) True
+      Spec.assertEqWith s "written" (Web.Question.written screen) (Web.Card.written lookUp board)
+
+  Spec.describe s "keepAsked" $ do
+    Spec.it s "keeps the request each seat was last asked" $ do
+      let mine = asking you (Just shown)
+          theirs = asking them (Just board)
+      Spec.assertEq s (Seat.latest (Seat.keepAsked theirs (Seat.keepAsked mine fresh))) (Map.fromList [(you, mine), (them, theirs)])
