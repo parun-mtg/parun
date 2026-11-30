@@ -264,9 +264,9 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     -- where `cheap` cannot see it -- a life total, a tapped Island, the order
     -- of the two Islands' timestamps -- is each a new state.
     let build gs0 =
-          let (first, gs1) = S.addPermanent island S.alice gs0
-              (second, gs2) = S.addPermanent island S.alice gs1
-           in (first, second, gs2)
+          let (a, gs1) = S.addPermanent island S.alice gs0
+              (b, gs2) = S.addPermanent island S.alice gs1
+           in (a, b, gs2)
         empty = Setup.emptyGame S.bothPlayers
         later = empty {GameState.bookkeeping = (GameState.bookkeeping empty) {Bookkeeping.nextObjectId = ObjectId.MkObjectId 100, Bookkeeping.nextTimestamp = Timestamp.MkTimestamp 100}}
         (first, second, here) = build empty
