@@ -1930,6 +1930,8 @@ library codec
     Parun.Codec.Taking
     Parun.Codec.TakingSpec
     Parun.Codec.Tap
+    Parun.Codec.TapCause
+    Parun.Codec.TapCauseSpec
     Parun.Codec.TapCount
     Parun.Codec.TapCountSpec
     Parun.Codec.TapForMana

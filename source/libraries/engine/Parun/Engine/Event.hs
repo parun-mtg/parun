@@ -1440,7 +1440,7 @@ tap cause tapper oid = do
           Monad.when (turnsUpBefore TurnUpEvent.BecomesTapped oid before) (turnFaceUpByStatus oid)
           gs <- State.get
           State.put
-            . recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped oid tapper))
+            . recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped oid tapper cause))
             $ gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
     _ -> pure ()
 
