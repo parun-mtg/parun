@@ -392,6 +392,11 @@ project-specific rules it doesn't cover:
 - One type per module under `Parun.Types.<TypeName>`, holding the type and its
   instances only; cross-type logic lives in other `Parun.*` modules.
 
+- A type reachable from `GameState`, `Action` or `Announcement` derives
+  `Data.Data` (with `DeriveDataTypeable`): loop detection walks it
+  (`Parun.Engine.Fragmented.renumbered`), and the parent's deriving fails
+  without it.
+
 - A constructor's haddock is ONE line saying what it means, plus its CR
   citation --- not the rule's text, an example or its history. Only two things
   earn more: an elision paragraph (what is NOT implemented, with its issue)
