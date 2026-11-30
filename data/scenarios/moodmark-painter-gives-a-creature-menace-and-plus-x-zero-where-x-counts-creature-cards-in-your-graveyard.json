@@ -111,7 +111,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.110a, 611.2a: Moodmark Painter's enter trigger gives target creature menace and +X/+0 until end of turn, X being the creature cards in its controller's graveyard",
+  "description": "CR 702.111b, 611.2a: Moodmark Painter's enter trigger gives target creature menace and +X/+0 until end of turn, X being the creature cards in its controller's graveyard",
   "note": "Two creature cards, a land and an instant in the graveyard: only the creature cards count.",
   "timeline": [
     {
