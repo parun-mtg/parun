@@ -3536,7 +3536,7 @@ copiedCastUsing castUsing = case castUsing of
 -- The BARE tag, Parun.Engine.Cast's castBestowed shape: the two sites that drop
 -- the slots are CR 601.2c's announcement (Parun.Engine.Cast.targetable and
 -- castProposed) and CR 608.2b's re-read
--- (Parun.Engine.Resolve.Common.targetSlotsOf), so a cast that announced no target
+-- (Parun.Engine.Resolve.Slots.targetSlotsOf), so a cast that announced no target
 -- and a resolution that expects none cannot disagree. CR 707.10 carries the tag
 -- onto a copy (copiedCastUsing above), so a copy of an overloaded spell is
 -- targetless too.

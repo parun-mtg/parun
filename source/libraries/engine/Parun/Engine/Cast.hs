@@ -4687,7 +4687,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   -- targets", so CR 601.2c announces none -- read off the tag
                   -- stamped one step up rather than off the face, which prints
                   -- the word "target" either way (Parun.Types.Keyword's
-                  -- Overload). Parun.Engine.Resolve.Common.targetSlotsOf drops
+                  -- Overload). Parun.Engine.Resolve.Slots.targetSlotsOf drops
                   -- the same slots at CR 608.2b.
                   slots =
                     if Keyword.castOverloaded castFor

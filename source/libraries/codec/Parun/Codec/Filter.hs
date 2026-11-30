@@ -145,6 +145,7 @@ codec keywordCodec =
       Arm.payload "TargetsPlayer" PlayerRelation.codec Filter.TargetsPlayer (\x -> case x of Filter.TargetsPlayer y -> Just y; _ -> Nothing),
       Arm.payload "IsBound" SlotName.codec Filter.IsBound (\x -> case x of Filter.IsBound y -> Just y; _ -> Nothing),
       Arm.nullary "IsTarget" Filter.IsTarget,
+      Arm.payload "CouldBeTargetedBy" SlotName.codec Filter.CouldBeTargetedBy (\x -> case x of Filter.CouldBeTargetedBy y -> Just y; _ -> Nothing),
       Arm.payload "ControllerRelatesToBound" relatesToBound (\(r, h, y) -> Filter.ControllerRelatesToBound r h y) (\x -> case x of Filter.ControllerRelatesToBound r h y -> Just (r, h, y); _ -> Nothing),
       Arm.payload "HasChosenName" NameChooser.codec Filter.HasChosenName (\x -> case x of Filter.HasChosenName y -> Just y; _ -> Nothing),
       Arm.nullary "HasChosenColor" Filter.HasChosenColor,
@@ -400,6 +401,7 @@ tagOf x = case x of
   Filter.TargetsPlayer {} -> "TargetsPlayer"
   Filter.IsBound {} -> "IsBound"
   Filter.IsTarget {} -> "IsTarget"
+  Filter.CouldBeTargetedBy {} -> "CouldBeTargetedBy"
   Filter.ControllerRelatesToBound {} -> "ControllerRelatesToBound"
   Filter.HasChosenName {} -> "HasChosenName"
   Filter.HasChosenColor {} -> "HasChosenColor"

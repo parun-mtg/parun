@@ -23,7 +23,6 @@ import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Blight as Blight
-import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Combat as Combat
@@ -49,11 +48,10 @@ import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
-import Parun.Engine.Resolve.Slots (attackedBy, battlefieldMatching, boundSlots, chosenCandidates, effectContext, effectObjectRefs, effectPlayerRefs, effectViewOf, graveyardCardsOf, handCardsOf, hiddenCardsOf, legalMany, legalOne, matchingFromAmong, objectRefObjects, playerRefPlayers, playerRefSlots, replacementRowSlots, resolutionReads, resolvingAbilityName, resolvingKind, slotBindings, slotGroup)
+import Parun.Engine.Resolve.Slots (attackedBy, battlefieldMatching, boundSlots, chosenCandidates, copyRetargets, effectContext, effectObjectRefs, effectPlayerRefs, effectViewOf, graveyardCardsOf, handCardsOf, hiddenCardsOf, lastKnownOriginal, legalMany, legalOne, matchingFromAmong, objectRefObjects, playerRefPlayers, playerRefSlots, replacementRowSlots, resolutionReads, resolvingAbilityName, resolvingKind, slotBindings, slotGroup, stackTargetSlots, targetsOnStack)
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Sba as Sba
@@ -166,7 +164,6 @@ import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
-import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordTally as KeywordTally
@@ -270,7 +267,6 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
-import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TotalCap as TotalCap
@@ -395,41 +391,6 @@ bakeTokenCharacteristics eval card =
             Face.toughness = fmap (Toughness.MkToughness . bake . Toughness.unwrap) (Face.toughness face)
           }
    in card {Card.Type.faces = fmap bakeFace (Card.Type.faces card)}
-
--- CR 608.2b: a target can stop being legal because an effect changed the spell's
--- text, so the re-check measures the spell's own slots with CR 612.1's changes
--- applied. Off the face rather than off modesOf, which has no room for CR
--- 303.4a's enchant slot. Both readers -- the fizzle test and resolveSpellWith's
--- per-effect skip -- go through this, so they cannot disagree.
-targetSlotsOf :: Object.Object -> ObjectId -> GameState -> Face.Face Card.Type.Card -> Map.Map SlotName TargetSlot.TargetSlot
-targetSlotsOf obj oid gs face =
-  if Keyword.castOverloaded (Object.castUsing obj)
-    then
-      -- CR 702.96b: a spell cast for its overload cost "won't require any
-      -- targets", so CR 608.2b has nothing to re-read. The announcement dropped
-      -- the same slots (Parun.Engine.Cast.castProposed), so this is agreement
-      -- rather than a second reading.
-      --
-      -- A REGRESSION FENCE rather than a proved line: the announcement leaves
-      -- the slot unbound, so every reader here already answers the same with the
-      -- printed map -- mutating this arm away leaves Parun.CastSpec's Overload
-      -- group green. stackTargetSlots' copy road (CR 707.10d's retarget) is what
-      -- would observe it, and no test copies an overloaded spell.
-      Map.empty
-    else
-      -- CR 608.2b: a "for each opponent" slot is re-judged per copy it bound.
-      Target.boundCopies (Map.keysSet (Object.bindings obj)) $
-        fmap
-          (Projection.rewriteTargetSlot (Projection.textChangesAffecting oid gs))
-          -- CR 303.4a's slot comes off the PROJECTION and not off `face`, which is
-          -- the only reading that sees a granted enchant ability -- CR 702.103b
-          -- gives a spell cast bestowed one, and its printed face declares none. A
-          -- printed Aura's projection is seeded from that same printed list, so
-          -- this is the wider read rather than a different one.
-          --
-          -- CR 702.47d's slots ride beside the face's: the spliced text is the
-          -- spell's own (CR 702.47c), so its targets are re-checked with the rest.
-          (Map.union (Card.modesTargetSlotsGiven (Projection.enchantOf oid gs) (Object.mutating obj) (Binding.modesOf (Object.bindings obj)) face) (Game.splicedTargetSlots obj gs))
 
 -- CR 608.2c: one clause's instructions, in written order, carrying the one thing
 -- a later instruction can ask about an earlier one -- whether it HAPPENED. CR
@@ -2902,121 +2863,6 @@ copyOnStackOf source = case source of
   Source.OfToken _ -> Nothing
   Source.OfEmblem _ -> Nothing
 
--- The TARGETS a spell or ability on the stack currently has, per slot. Every
--- recipient-valued binding restricted to the slots the object actually declares
--- a target in: Binding.targetsOf reports the reserved ones too -- CR 109.5's
--- `you` above all -- and CR 115.10b says outright that "you" indicates no
--- target. Restricted for legalSlot's own reason as well: a slot declaring no
--- target was never targeted, so CR 608.2b has nothing to re-check there.
---
--- Read off the LIVE bindings rather than off what an announcement chose, which
--- is what makes it answer for a copy whose targets CR 707.10c has just changed.
-targetsOnStack :: ObjectId -> GameState -> Map.Map SlotName (Set Recipient)
-targetsOnStack oid gs =
-  Maybe.fromMaybe Map.empty $ do
-    obj <- Game.lookupObject oid gs
-    pure (Map.restrictKeys (Binding.targetsOf (Object.bindings obj)) (Map.keysSet (stackTargetSlots obj oid gs)))
-
--- CR 601.2c: the target slots an object on the stack declares, for whichever of
--- CR 707.10's three nouns it is. A CLASSIFICATION off the object's Source, like
--- copyOnStackOf above and never which card it is.
---
--- A card-backed object reads its face (targetSlotsOf over Projection.spellFaceOf,
--- whose spell text is the copiable one, CR 707.2). An ability has no
--- card behind it -- CR 113.1c makes it an object in its own right, and
--- Game.cardOf answers Nothing for one -- so its slots come off the modal its
--- Source carries, which is where Parun.Engine.Activate announced them against and
--- where Parun.Engine.Stack's two ability arms read its modes at resolution.
---
--- CR 612.1's rewrite (Projection.rewriteTargetSlot) is applied on the card-backed
--- half alone, and that is agreement rather than an omission this reader makes:
--- the two roads an ability's slots already travel -- Parun.Engine.Activate's
--- announcement and Parun.Engine.Stack's resolution -- read the modal unrewritten,
--- so a rewrite here would describe a slot neither of them announced. Whenever CR
--- 612 does have to reach an ability on the stack, all three move together.
-stackTargetSlots :: Object.Object -> ObjectId -> GameState -> Map.Map SlotName TargetSlot.TargetSlot
-stackTargetSlots obj oid gs =
-  let chosen = Binding.modesOf (Object.bindings obj)
-      fromFace = maybe Map.empty (targetSlotsOf obj oid gs) (Projection.spellFaceOf oid gs)
-      -- CR 603.2's player slots baked in, off the object's OWN bindings -- the
-      -- map Parun.Engine.Engine.placeBorne baked with as the ability went on the
-      -- stack, and which CR 707.10 copied onto a copy verbatim. Not optional:
-      -- Filter.HeldByBound answers False wherever `matches` reaches it
-      -- with no slotPlayers entry, so an unbaked slot admits nobody, and CR 707.10c's prompt would then be
-      -- elided as "settled" while the copy silently kept the original's target
-      -- (Questing Beast's "that player" under Lithoform Engine).
-      baked = Target.bakeModal (Binding.playerSlots (Object.bindings obj))
-      -- The per-player copies the announcement bound, as CR 608.2b reads them. A
-      -- REGRESSION FENCE: no test copies or re-targets a per-player ability.
-      copies = Target.boundCopies (Map.keysSet (Object.bindings obj))
-   in case Object.source obj of
-        Source.OfAbility a -> copies (Modal.modesTargetSlots chosen (baked (ActivatedAbility.modal (ActivatedAbilitySource.ability a))))
-        Source.OfTrigger t -> copies (Modal.modesTargetSlots chosen (baked (TriggeredAbility.modal (TriggeredAbilitySource.ability t))))
-        Source.OfInherentTrigger t -> copies (Modal.modesTargetSlots chosen (baked (TriggeredAbility.modal (InherentTriggerSource.ability t))))
-        Source.OfCard _ -> fromFace
-        Source.OfSpellCopy _ -> fromFace
-        Source.OfCardCopy _ -> fromFace
-        Source.OfMeld _ -> fromFace
-        Source.OfMerge _ -> fromFace
-        Source.OfToken _ -> fromFace
-        Source.OfEmblem _ -> fromFace
-
--- CR 707.10d and CR 707.10e's shared test, and the whole of what either rule
--- leaves to arithmetic: for each candidate, the target maps the copy would carry
--- if EVERY instance of the word "target" named that candidate. A candidate that
--- cannot fill them all is dropped, which is rule 707.10d's last sentence -- "if
--- that player or object isn't a legal target for each instance of the word
--- 'target', a copy isn't created for that player or object" -- and rule
--- 707.10e's "the copy isn't created", the same test with one candidate.
---
--- A slot the original filled with TWO targets keeps nobody, and that is the
--- rule rather than a shortcut: every one of the copy's targets must be the same
--- object, and one object cannot fill two instances of "target" in one slot.
---
--- Legality is measured against the ORIGINAL -- the copy does not exist yet --
--- and from `perspective`'s seat, which each caller names. Rule 707.10c's own
--- derivation, with the same seed: the slots being written are dropped from the
--- environment, so a sibling read is not answered off the target it is about to
--- replace.
---
--- A candidate is a player or an object (CR 115.1), matched against the offered
--- recipients by referent, since the pool that offers a permanent tags it
--- (Recipient.ToCreature) where the ref that named it did not.
---
--- An original that has left the stack is read as it last existed (CR 608.2h),
--- through lastKnownOriginal below.
-copyRetargets :: PlayerId -> ObjectId -> GameState -> [Recipient] -> [(Recipient, Map.Map SlotName (Set Recipient))]
-copyRetargets perspective original live candidates = Maybe.fromMaybe [] $ do
-  let gs = lastKnownOriginal original live
-  obj <- Game.lookupObject original gs
-  let slots = stackTargetSlots obj original gs
-      current = targetsOnStack original gs
-      seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
-      fresh = Target.legalSets (resolvingKind original gs) (resolvingAbilityName original gs) (Just perspective) False seed original slots gs
-      takes candidate slot = Set.filter (Recipient.sameReferent candidate) (Map.findWithDefault Set.empty slot fresh)
-      pick candidate =
-        let chosen = Map.mapWithKey (\slot _ -> takes candidate slot) current
-         in if not (Map.null current)
-              && and (Map.elems (Map.map ((== 1) . Set.size) current))
-              && and (Map.elems (Map.map ((== 1) . Set.size) chosen))
-              && Target.jointlyCoherent (resolvingKind original gs) (resolvingAbilityName original gs) (Just perspective) seed original slots chosen gs
-              then Just (candidate, chosen)
-              else Nothing
-  pure (Maybe.mapMaybe pick candidates)
-
--- CR 608.2h: the board with a copy's ORIGINAL as it last existed. A spell that
--- has left the stack is put back into the object map off Snapshots.stackArchive,
--- in no zone's list, so every live reader of its face, slots, targets and
--- controller answers its last known information while nothing else on the board
--- can see it. A live original answers the board unchanged. Parun.CopySpec's "CR
--- 608.2h the copy is made even when the Growth was countered first" (Ivy,
--- Gleeful Spellthief) and "CR 608.2h Zada still copies a Growth countered while
--- the trigger waited" prove the stated and the for-each roads.
-lastKnownOriginal :: ObjectId -> GameState -> GameState
-lastKnownOriginal original gs = case (Game.lookupObject original gs, Map.lookup original (Snapshots.stackArchive (GameState.snapshots gs))) of
-  (Nothing, Just obj) -> gs {GameState.objects = Map.insert original obj (GameState.objects gs)}
-  _ -> gs
-
 -- CR 707.10e: ONE copy, every one of whose targets is the player or object the
 -- effect names. Answers the empty list where "the copy isn't created", so the
 -- copy does not exist rather than existing and being countered for an illegal
@@ -3087,7 +2933,7 @@ copyStackSubjects legal resolving controller source gs ref =
 --
 -- The candidates are the card's own description, an ObjectRef.AllOf where it
 -- names players and objects together (Radiate's "each other permanent or
--- player"), narrowed by the rule's "could target" -- copyRetargets above,
+-- player"), narrowed by the rule's "could target" -- Parun.Engine.Resolve.Slots.copyRetargets,
 -- whose test rule 707.10e shares.
 --
 -- Less what the original already targets, which is the printed "OTHER": every

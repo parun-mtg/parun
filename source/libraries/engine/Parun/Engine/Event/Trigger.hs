@@ -3983,7 +3983,7 @@ interveningHolds live pending =
             -- creature is red" asks the source's CR 303.4b host and Tablet of the
             -- Guilds' "the chosen colors" its CR 607.2d choices. Stack's CR 608.2a
             -- re-check builds the same record so the two checks cannot disagree.
-            (Projection.framedByBindings gs bindings (Projection.sourceContext gs (Just (PendingTrigger.controller pending)) oid) {Filter.boundAmounts = Condition.inheritedX (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs})
+            (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContext gs (Just (PendingTrigger.controller pending)) oid)) {Filter.boundAmounts = Condition.inheritedX (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs})
             gs
             oid
             cond

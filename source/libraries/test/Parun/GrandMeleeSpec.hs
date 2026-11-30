@@ -25,7 +25,7 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Resolve.Common as Resolve
+import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Turn as Turn
@@ -271,7 +271,7 @@ spec s registry = Spec.describe s "GrandMelee" $ do
         (counterId, staged) = S.addHandCard counterspell (seat 3) (S.landsFor island (seat 3) 2 fourCast)
         ((_, countered), offered) = State.runState (Engine.runGame recordTargets staged (S.cast (seat 3) counterId)) []
         counterspells = filter (Set.member (CardName.MkCardName (Text.pack "Counterspell")) . (`Projection.namesOf` countered)) (Game.allStacks countered)
-        aimed = foldMap (Foldable.fold . (`Resolve.targetsOnStack` countered)) counterspells
+        aimed = foldMap (Foldable.fold . (`Slots.targetsOnStack` countered)) counterspells
     Spec.assertEqWith s "a Shock is on each stack" (fmap length [TurnRegisters.stack (GameState.turn zeroCast), TurnRegisters.stack (GameState.turn fourCast), Game.allStacks staged]) [1, 1, 2]
     Spec.assertEqWith s "CR 807.5b nobody was asked for a target" offered []
     Spec.assertEqWith s "CR 807.5b the Counterspell aims at seat 4's Shock" aimed (Set.fromList (fmap Recipient.ToObject (TurnRegisters.stack (GameState.turn fourCast))))

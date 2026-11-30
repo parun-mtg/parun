@@ -1572,6 +1572,14 @@ data Context = MkContext
     -- in a wish's filter" is what keeps a card out of that position, and
     -- Parun.OutsideTheGameSpec proves the atom answers nothing there.
     slotObjects :: Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId),
+    -- CR 115.1 / 707.10e: whether the spell or ability a slot holds could have
+    -- this object as its every target, for CouldBeTargetedBy. Supplied
+    -- by the caller, this module holding no game state and no targeting, and
+    -- by CR 603.4's two checks alone (Parun.Engine.Resolve.Slots.framedByRetargets);
+    -- `const (const False)` elsewhere, and Parun.FilterPositionLintSpec's "CR
+    -- 603.4 no card asks CouldBeTargetedBy outside an intervening if" keeps a
+    -- card out of those. LAZY for slotAmount's reason.
+    slotCouldTarget :: SlotName.SlotName -> Recipient.Recipient -> Bool,
     -- CR 702.122d / 702.196b / 101.2: per keyword cost part, the objects an
     -- effect in force says can't pay it, for the one atom that asks
     -- (CantPayKeywordCost). Supplied by the caller for sourceMeasures' reason --
@@ -2153,7 +2161,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerCounters = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerCounters = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -2860,6 +2868,8 @@ matches context view predicate = case predicate of
     (Nothing, Nothing) -> False
   -- IsBound over the announcement's every target at once (Binding.announcedTargets).
   Filter.IsTarget -> matches context view (Filter.IsBound Binding.announcedTargets)
+  -- An object alone: no card asks it of a player view.
+  Filter.CouldBeTargetedBy slot -> maybe False (slotCouldTarget context slot . Recipient.ToObject) (identity view)
   -- CR 110.2 compared across two of one announcement's targets, and under
   -- Hop.Itself the one atom here that is vacuously TRUE rather than False: a slot the context has no key
   -- for is one nothing has named yet, and a relation with only one party to it
@@ -3833,6 +3843,7 @@ manaValueThresholds predicate = case predicate of
   Filter.TargetsPlayer _ -> []
   Filter.IsBound _ -> []
   Filter.IsTarget -> []
+  Filter.CouldBeTargetedBy _ -> []
   Filter.ControllerRelatesToBound {} -> []
   Filter.HasChosenName {} -> []
   Filter.HasChosenColor -> []
@@ -4023,6 +4034,7 @@ statesAQuality predicate = case predicate of
   Filter.TargetsPlayer _ -> True
   Filter.IsBound _ -> True
   Filter.IsTarget -> True
+  Filter.CouldBeTargetedBy _ -> True
   Filter.ControllerRelatesToBound {} -> True
   -- CR 701.23b's "stated quality" for HasName's reason, one indirection along: the
   -- description is a card name whichever way the name was arrived at, so a search
@@ -4230,6 +4242,7 @@ readsSourceValues predicate = case predicate of
   Filter.TargetsPlayer _ -> False
   Filter.IsBound _ -> False
   Filter.IsTarget -> False
+  Filter.CouldBeTargetedBy _ -> False
   Filter.ControllerRelatesToBound {} -> False
   Filter.HasChosenName {} -> True
   Filter.HasChosenColor -> True
@@ -4378,6 +4391,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.TargetsPlayer {} -> False
   Filter.IsBound {} -> False
   Filter.IsTarget {} -> False
+  Filter.CouldBeTargetedBy {} -> False
   Filter.ControllerRelatesToBound {} -> False
   Filter.HasChosenName {} -> False
   Filter.HasChosenColor {} -> False
