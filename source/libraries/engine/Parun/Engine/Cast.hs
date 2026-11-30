@@ -4056,13 +4056,12 @@ clauseAppliesForCandidate castFor paid clause = case Clause.condition clause of
     | otherwise -> True
 
 -- CR 702.33g's "that part of the ability includes any targets": the target slot
--- NAMES one clause's own effects read, Slots.slotsOf's ordinary walk narrowed to
--- a single clause rather than Resolve.modeSlots' whole-mode fold. Payer, asker
--- and branch-chooser positions are not walked -- no printing in the pool names a
--- declared target slot from one of those, and CR 702.33g's own text is about the
--- ability's targets, not its resolution-time riders.
+-- NAMES one clause reads, Slots.clauseSlots rather than Resolve.modeSlots'
+-- whole-mode fold. Its payer, asker and branch chooser are that part too: Risk
+-- Factor's target opponent is named by its asker alone, and dropping it left
+-- the "may" asked of nobody.
 clauseTargetSlotNames :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set SlotName.SlotName
-clauseTargetSlotNames clause = Map.keysSet (Slots.joinSlots (fmap Slots.slotsOf (Foldable.toList (Clause.effects clause))))
+clauseTargetSlotNames = Map.keysSet . Slots.clauseSlots
 
 -- One target slot's OWN read of a SIBLING slot -- its pool's ZoneScope (Dwell on
 -- the Past's "their graveyard"), its filter's IsBound and the atoms beside it

@@ -38,7 +38,7 @@
                           },
                           "ref": {
                             "type": "InSlot",
-                            "value": "target"
+                            "value": "thoseWhoMay"
                           }
                         }
                       ]
