@@ -980,6 +980,7 @@ snapshotView viewOf context gs shape event = case event of
   -- an EventShape to match against.
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   -- A reveal DOES carry a characteristics snapshot, as the two arms above do,
   -- and is still Nothing here: no EventShape names revealing. This becomes a
   -- real view the day one does (#162).

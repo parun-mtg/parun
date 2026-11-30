@@ -69,6 +69,7 @@ revealedNow oid gs =
 witnessed :: PlayerId -> LoggedEvent.LoggedEvent -> Visibility.Visibility
 witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.Revealed _ -> Visibility.Visible
+  GameEvent.KeptDrawUnrevealed {} -> Visibility.Visible
   GameEvent.Looked looked -> visibleIf (Set.member pid (Looked.audience looked))
   GameEvent.Voted voted -> visibleIf (Set.member pid (Voted.audience voted))
   GameEvent.VotesRevealed _ -> Visibility.Visible

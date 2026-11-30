@@ -1122,6 +1122,8 @@ library codec
     Parun.Codec.InZoneSpec
     Parun.Codec.JoinAttack
     Parun.Codec.JoinAttackSpec
+    Parun.Codec.KeptDrawUnrevealed
+    Parun.Codec.KeptDrawUnrevealedSpec
     Parun.Codec.Keyword
     Parun.Codec.KeywordCostPart
     Parun.Codec.KeywordCostPartSpec
@@ -3623,6 +3625,7 @@ library types
     Parun.Types.InterveningCheck
     Parun.Types.InZone
     Parun.Types.JoinAttack
+    Parun.Types.KeptDrawUnrevealed
     Parun.Types.Key
     Parun.Types.Keyword
     Parun.Types.KeywordCostPart

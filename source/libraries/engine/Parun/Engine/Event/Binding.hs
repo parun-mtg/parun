@@ -81,6 +81,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import Parun.Types.GameEvent (GameEvent)
 import qualified Parun.Types.GameEvent as GameEvent
 import Parun.Types.GameState (GameState)
+import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
@@ -435,6 +436,9 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- of Sand's "that player").
   (TriggerCondition.RevealedThisWay _, GameEvent.Revealed revealed) ->
     Binding.setTriggerPlayer (Revealed.player revealed) (Map.singleton Binding.revealedCard (Binding.toObject (Revealed.card revealed)))
+  -- The drawer alone when no reveal showed the card (CR 121.8).
+  (TriggerCondition.RevealedThisWay _, GameEvent.KeptDrawUnrevealed unrevealed) ->
+    Binding.setTriggerPlayer (KeptDrawUnrevealed.player unrevealed) Map.empty
   -- CR 701.62a's "a card you put into your graveyard this way" (Paranormal
   -- Analyst): the graveyard incarnations the event carries, under CR 400.7e's
   -- `became` -- one as the single binding, several (a CR 701.40f refusal sends

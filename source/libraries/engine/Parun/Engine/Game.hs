@@ -3673,6 +3673,7 @@ castOf event = case event of
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -3908,6 +3909,7 @@ abilityResolved event = case event of
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -4010,6 +4012,7 @@ discardOf event = case event of
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -4288,6 +4291,7 @@ movedChange event = case event of
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -4411,6 +4415,7 @@ damageDealt event = case event of
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing
@@ -4717,6 +4722,7 @@ lifeChangeOf direction event = case event of
   GameEvent.TookInitiative _ -> Nothing
   GameEvent.MulliganDeclared _ -> Nothing
   GameEvent.Revealed {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
   GameEvent.VotesRevealed {} -> Nothing

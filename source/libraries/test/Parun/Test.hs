@@ -513,6 +513,7 @@ import qualified Parun.Codec.InstructionRSpec
 import qualified Parun.Codec.InstructionRewriteSpec
 import qualified Parun.Codec.InterveningCheckSpec
 import qualified Parun.Codec.JoinAttackSpec
+import qualified Parun.Codec.KeptDrawUnrevealedSpec
 import qualified Parun.Codec.KeywordCostPartSpec
 import qualified Parun.Codec.KeywordCostRestrictionSpec
 import qualified Parun.Codec.KeywordCountSpec
@@ -1630,6 +1631,7 @@ spec s reference corpus = do
   Parun.Codec.DrawRSpec.spec s
   Parun.Codec.DrawSpec.spec s
   Parun.Codec.DrewSpec.spec s
+  Parun.Codec.KeptDrawUnrevealedSpec.spec s
   Parun.Codec.DungeonRoomSpec.spec s
   Parun.Codec.DurationEventSpec.spec s
   Parun.Codec.DurationSpec.spec s

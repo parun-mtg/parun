@@ -657,6 +657,7 @@ event reader view logged = case LoggedEvent.event logged of
   GameEvent.StepBegan {} -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.CardArrived {} -> Nothing
+  GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.AttackersDeclared {} -> Nothing
   GameEvent.BecameAttacked {} -> Nothing
   GameEvent.AttackerBlocked {} -> Nothing
