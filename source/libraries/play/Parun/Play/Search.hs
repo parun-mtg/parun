@@ -386,7 +386,7 @@ sample (MkPrior prior) memory viewer gs =
 -- Not implemented: searching a line past a buyback, entwine, splice or
 -- assist announcement (CR 601.2b, 702.132a), or more than 'widest' lines,
 -- past which a line ends at its first choice of targets; the random bot
--- answers the rest (#9488).
+-- answers the rest (#10553).
 search :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Prior -> Game.Play m [Watched] -> Game.Play m Memory -> Aim m -> Game.Play m () -> Clock m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 search registry budget weights prior watched recalled aim breathe clock = Answerer.MkAnswerer $ \asked ->
   let dealing pid = do
