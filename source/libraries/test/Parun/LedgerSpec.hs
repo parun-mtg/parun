@@ -29,6 +29,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeChange as LifeChange
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -96,7 +97,7 @@ spec s registry = Spec.describe s "Ledger" $ do
   Spec.it s "CR 119.3: a life change through its funnel is accounted for" $ do
     plains <- S.printingOf s registry "Plains"
     let before = S.landsInPlay plains 0
-        after = S.runPure S.identityAnswer before (Event.changeLife S.alice (-3) >> Event.changeLife S.bob 2)
+        after = S.runPure S.identityAnswer before (Event.loseLifeTotal LifeLossCause.ByEffect S.alice 3 >> Event.gainLifeTotal S.bob 2)
     Spec.assertEqWith s "no discrepancy" (Ledger.discrepancies before after) []
   Spec.it s "CR 119.3: a life change with no event is named" $ do
     plains <- S.printingOf s registry "Plains"
@@ -106,15 +107,15 @@ spec s registry = Spec.describe s "Ledger" $ do
   Spec.it s "CR 119.9: a record of 0 life is named" $ do
     plains <- S.printingOf s registry "Plains"
     let before = S.landsInPlay plains 0
-        none = GameEvent.LifeGained LifeChange.MkLifeChange {LifeChange.player = S.alice, LifeChange.amount = 0, LifeChange.first = True}
+        none = GameEvent.LifeGained LifeChange.MkLifeChange {LifeChange.player = S.alice, LifeChange.amount = 0, LifeChange.first = True, LifeChange.cause = Nothing}
         after = Event.recordEvent none before
     Spec.assertEqWith s "the idle gain" (Ledger.discrepancies before after) [Discrepancy.MkIdleEvent none]
   Spec.it s "CR 810.9: one member's loss moves the team's shared total" $ do
-    let after = S.runPure S.identityAnswer sharedLife (Event.changeLife S.alice (-4))
+    let after = S.runPure S.identityAnswer sharedLife (Event.loseLifeTotal LifeLossCause.ByEffect S.alice 4)
     Spec.assertEqWith s "the teammate's total moved too" (S.lifeOf S.bob after) (Just 16)
     Spec.assertEqWith s "no discrepancy" (Ledger.discrepancies sharedLife after) []
   Spec.it s "CR 810.9: a loss written to one member alone is named at the teammate" $ do
-    let lost = LifeChange.MkLifeChange {LifeChange.player = S.alice, LifeChange.amount = 4, LifeChange.first = True}
+    let lost = LifeChange.MkLifeChange {LifeChange.player = S.alice, LifeChange.amount = 4, LifeChange.first = True, LifeChange.cause = Just LifeLossCause.ByEffect}
         alone = sharedLife {GameState.players = Map.adjust (\p -> p {Player.life = Player.life p - 4}) S.alice (GameState.players sharedLife)}
         after = Event.recordEvent (GameEvent.LifeLost lost) alone
     Spec.assertEqWith s "the teammate named" (Ledger.discrepancies sharedLife after) [Discrepancy.MkLife S.bob 16 20]

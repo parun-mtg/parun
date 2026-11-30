@@ -504,9 +504,18 @@ sampleControl = do
 -- stamped, so they fire once (Intermediate Chirography's and Vanguard Seraph's
 -- rulings, "your first life-losing event", "your first life-gaining event"). The
 -- log's clearing at turn handoff makes it "of the turn".
-lifeChanged :: LifeDirection.LifeDirection -> PlayerId -> Natural -> GameState -> GameEvent
-lifeChanged direction pid amount gs =
-  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs)})
+--
+-- A loss carries its cause (Parun.Types.LifeLossCause); a gain carries none.
+lifeLost :: LifeLossCause.LifeLossCause -> PlayerId -> Natural -> GameState -> GameEvent
+lifeLost cause = lifeChanged LifeDirection.Lost (Just cause)
+
+-- `lifeLost`'s other direction.
+lifeGained :: PlayerId -> Natural -> GameState -> GameEvent
+lifeGained = lifeChanged LifeDirection.Gained Nothing
+
+lifeChanged :: LifeDirection.LifeDirection -> Maybe LifeLossCause.LifeLossCause -> PlayerId -> Natural -> GameState -> GameEvent
+lifeChanged direction cause pid amount gs =
+  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause})
 
 lifeChangeEvent :: LifeDirection.LifeDirection -> LifeChange.LifeChange -> GameEvent
 lifeChangeEvent direction = case direction of
@@ -1084,10 +1093,14 @@ mostLifePayable pid gs
 --
 -- `settle` is drawSeries', for the draws Lich makes in place of the gain Strong,
 -- the Brutish Thespian makes in the payment's place.
+--
+-- The loss it records is the settled one, carrying ByPayment, which is what
+-- Font of Agonies counts: docs/decisions.md, "How much life a replaced payment
+-- pays".
 payLife :: Settle.Settle -> PlayerId -> Natural -> Game ()
 payLife settle pid n = do
   settled <- resolveLifeLoss settle LifeLossCause.ByPayment pid n
-  changeLife pid (negate (toInteger settled))
+  loseLifeTotal LifeLossCause.ByPayment pid settled
 
 -- CR 110.5b: stamp a tap status onto an entering permanent, the write shared
 -- by EntryRewrite.EntersTapState (CR 614.1d), by the declining half of
@@ -5464,7 +5477,7 @@ apply settle batch applied batchPrevented candidate event =
       LifeLossRewrite.GainInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         settled <- resolveLifeGainSpent settle (spentWith candidate applied) (candidateCause candidate) pid n
-        changeLife pid (toInteger settled)
+        gainLifeTotal pid settled
         pure Nothing
       -- CR 614.6 with CR 701.27a / 119.5: Enduring Angel's "instead transform
       -- this creature and your life total becomes 3. Then if this creature
@@ -5535,13 +5548,13 @@ apply settle batch applied batchPrevented candidate event =
       -- instead", LifeLossRewrite.GainInstead's arm the other direction. The
       -- gain never happens; the loss is an effect's (ByEffect), through
       -- resolveLifeLoss, so a LifeLossR row resizes it and the settled amount
-      -- is what changeLife records as GameEvent.LifeLost. Rows already applied
+      -- is what loseLifeTotal records as GameEvent.LifeLost. Rows already applied
       -- are spent (CR 614.5), kept because the CR states it: no pool card
       -- turns that loss back into a gain.
       LifeGainRewrite.LoseInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         settled <- resolveLifeLossSpent settle Nothing (spentWith candidate applied) LifeLossCause.ByEffect pid n
-        changeLife pid (negate (toInteger settled))
+        loseLifeTotal LifeLossCause.ByEffect pid settled
         pure Nothing
     -- Unreachable: `applies` admits LifeGainR only against WouldGainLife.
     (ReplacementEffect.LifeGainR {}, _) -> pure (Just event)
@@ -5572,7 +5585,7 @@ apply settle batch applied batchPrevented candidate event =
       DrawRewrite.GainLife n -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         settled <- resolveLifeGainSpent settle (spentWith candidate applied) (candidateCause candidate) pid n
-        changeLife pid (toInteger settled)
+        gainLifeTotal pid settled
         pure Nothing
       -- CR 400.11c through the same CR 614.6 cancellation: Ring of Ma'rûf's
       -- "instead put a card you own from outside the game into your hand". The
@@ -12947,23 +12960,29 @@ endOfGameReveals gs = case concatMap (leavingReveals gs) (Map.keys (GameState.ob
   [] -> gs
   revealed -> simultaneouslyPure (\g -> List.foldl' (flip recordEvent) g revealed) gs
 
--- CR 119.3: move one player's life total by this much, and record the CR 608.2i
--- event of the matching sign. The write LoseLife, GainLife, ExchangeLifeTotals
--- and payLife share; the total itself moves in Game.adjustLife, which every life
+-- CR 119.3: lower one player's life total by this much, and record the CR
+-- 608.2i loss carrying its cause (CR 119.4's ByPayment is what Font of Agonies'
+-- "whenever you pay life" reads). The write LoseLife, ExchangeLifeTotals and
+-- payLife share; the total itself moves in Game.adjustLife, which every life
 -- write goes through for CR 810.9's shared team total.
 --
--- In this module rather than beside those opcodes because a REPLACEMENT gains
--- life too -- Words of Worship's DrawRewrite.GainLife -- and Parun.Engine.Resolve
--- is above this one, so an arm of `apply` could not have called it there.
+-- In this module rather than beside those opcodes because a REPLACEMENT loses
+-- and gains life too -- Words of Worship's DrawRewrite.GainLife -- and
+-- Parun.Engine.Resolve is above this one, so an arm of `apply` could not have
+-- called it there.
 --
--- A zero delta writes nothing at all: CR 119.9 says so for the gain side, and the
--- loss side takes the same posture.
-changeLife :: PlayerId -> Integer -> Game ()
-changeLife pid delta =
-  Monad.when (delta /= 0) . State.modify' $ \gs ->
-    recordEvent
-      (lifeChanged (if delta > 0 then LifeDirection.Gained else LifeDirection.Lost) pid (Integer.toNaturalSaturating (abs delta)) gs)
-      (Game.adjustLife pid delta gs)
+-- Zero writes nothing at all: CR 119.9 says so for the gain side, and the loss
+-- side takes the same posture.
+loseLifeTotal :: LifeLossCause.LifeLossCause -> PlayerId -> Natural -> Game ()
+loseLifeTotal cause pid n =
+  Monad.when (n /= 0) . State.modify' $ \gs ->
+    recordEvent (lifeLost cause pid n gs) (Game.adjustLife pid (negate (toInteger n)) gs)
+
+-- CR 119.3: loseLifeTotal's other direction, a gain.
+gainLifeTotal :: PlayerId -> Natural -> Game ()
+gainLifeTotal pid n =
+  Monad.when (n /= 0) . State.modify' $ \gs ->
+    recordEvent (lifeGained pid n gs) (Game.adjustLife pid (toInteger n) gs)
 
 -- CR 121.1, one card at a time per CR 121.2, with CR 614's say first (CR 121.6).
 -- An empty library records the failed draw, which CR 704.5b makes a loss at the

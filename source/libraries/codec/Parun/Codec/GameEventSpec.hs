@@ -74,6 +74,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
@@ -359,15 +360,15 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.LifeLost (LifeChange.MkLifeChange (PlayerId.MkPlayerId 1) 2 True))
-      " {\"type\":\"LifeLost\",\"value\":{\"player\":1,\"amount\":2,\"first\":true}} "
+      (GameEvent.LifeLost (LifeChange.MkLifeChange (PlayerId.MkPlayerId 1) 2 True (Just LifeLossCause.ByEffect)))
+      " {\"type\":\"LifeLost\",\"value\":{\"player\":1,\"amount\":2,\"first\":true,\"cause\":\"ByEffect\"}} "
   -- CR 119.3's other direction. A DIFFERENT tag from LifeLost above and the same
   -- payload shape, so the two must never decode to each other.
   Spec.it s "LifeGained" $
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.LifeGained (LifeChange.MkLifeChange (PlayerId.MkPlayerId 1) 2 True))
+      (GameEvent.LifeGained (LifeChange.MkLifeChange (PlayerId.MkPlayerId 1) 2 True Nothing))
       " {\"type\":\"LifeGained\",\"value\":{\"player\":1,\"amount\":2,\"first\":true}} "
   -- CR 122.6. The two counts are BEFORE then AFTER, in that order, which CR
   -- 715.2b's threshold crossing needs to be able to tell apart.

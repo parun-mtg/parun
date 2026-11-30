@@ -1740,14 +1740,19 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   -- damage's loss"). A batch trigger matches when any admitted player's loss
   -- is the amount (docs/decisions.md, "One opponent losing exactly the amount
   -- is enough").
-  TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction relation scope _ frequency exactly) ->
-    let admits (LifeChange.MkLifeChange pid amount first) =
+  --
+  -- A cause is the loss's own (Event.lifeLost): Font of Agonies' "whenever you
+  -- pay life" is CR 119.4's ByPayment, which a damage or an effect's loss
+  -- does not carry.
+  TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction relation scope _ frequency exactly whichCause) ->
+    let admits (LifeChange.MkLifeChange pid amount first cause) =
           PlayerRelation.holds (Game.teams gs) relation you pid
             && Turn.duringRunningTurn scopeNamed gs Nothing scope you
             && case frequency of
               TriggerFrequency.EveryTime -> True
               TriggerFrequency.FirstTimeEachTurn -> first
             && Maybe.maybe True (== amount) exactly
+            && Maybe.maybe True ((== cause) . Just) whichCause
      in case (direction, event) of
           (LifeDirection.Gained, GameEvent.LifeGained change) -> admits change
           (LifeDirection.Lost, GameEvent.LifeLost change) -> admits change

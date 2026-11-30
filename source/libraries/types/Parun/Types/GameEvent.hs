@@ -274,9 +274,9 @@ data GameEvent
     -- stack rather than moving it, so there is no Moved event beside this one, and
     -- Baral, Chief of Compliance's "counters A SPELL" must not see it.
     AbilityCountered Countering.Countering
-  | -- | CR 119.3: a player LOST LIFE, and how much -- greater than 0, every
-    -- producer guarding its own zero so that neither CR 702.179d's speed increase
-    -- nor a "whenever an opponent loses life" fires on nothing.
+  | -- | CR 119.3: a player LOST LIFE, how much and by what cause -- greater than
+    -- 0, every producer guarding its own zero so that neither CR 702.179d's speed
+    -- increase nor a "whenever an opponent loses life" fires on nothing.
     --
     -- Recorded at all three places life leaves a player, which is a fact about
     -- the RULES rather than about plumbing: CR 119.3's instructed loss, CR 119.2's
