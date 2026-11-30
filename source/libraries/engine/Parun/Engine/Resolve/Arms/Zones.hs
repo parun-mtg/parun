@@ -1437,6 +1437,12 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- run's outcome into the next: Timesifter's tied players, whom the scenarios
 -- named timesifter prove.
 --
+-- The payload's `across` slots are joined over every run as the loop ends,
+-- ForEach's CR 608.2c reading, for an instruction after it: Demonlord
+-- Belzenlok's "each card put into your hand this way" counts every run's card,
+-- which data/scenarios/demonlord-belzenlok-deals-one-damage-for-every-card-it-put-into-your-hand.json
+-- proves. Every other slot keeps the last run's: Timesifter's leaders.
+--
 -- The condition's views carry Filter.View.hasEntryHost, which no other reader
 -- fills (Attach.hasEntryHost).
 --
@@ -1451,15 +1457,20 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- Thieves' Auction scenarios with a stranded Aura the condition and the
 -- refusal.
 repeatIf :: (Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> Set SlotName -> Seq.Seq (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()) -> Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> RepeatIf.RepeatIf (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()
-repeatIf applyLoopBody runSubgame resolving source controller legal chosen (RepeatIf.MkRepeatIf process condition ifHolds) = do
+repeatIf applyLoopBody runSubgame resolving source controller legal chosen (RepeatIf.MkRepeatIf process condition ifHolds across) = do
   let bound = foldMap boundSlots (process <> ifHolds)
-  rescope <- State.gets (Common.rescopeRun resolving (foldMap boundSlots process))
+      bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
+  gs0 <- State.get
+  let rescope = Common.rescopeRun resolving (foldMap boundSlots process) gs0
+      beforeLoop = Map.restrictKeys (bindingsOf gs0) across
+      -- What this run bound of the joined slots, against what the loop started from.
+      produced gs = Map.differenceWith (\now before -> if now == before then Nothing else Just now) (Map.restrictKeys (bindingsOf gs) across) beforeLoop
   outer <- State.gets (Bookkeeping.repeatPicks . GameState.bookkeeping)
   -- What the loop binds is read off its own bindings, not the announcement's
   -- copy of a slot bound before it, which would shadow every later run's.
   let legal' = Map.withoutKeys legal bound
       apply = applyLoopBody runSubgame resolving source controller legal' chosen bound
-      run previous = do
+      run previous runs = do
         State.modify' rescope
         here <- State.gets Fragmented.digest
         before <- State.get
@@ -1473,6 +1484,7 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
         State.put before {GameState.bookkeeping = (GameState.bookkeeping before) {Bookkeeping.repeatPicks = Just (RepeatPicks.MkRepeatPicks Map.empty refused)}}
         apply process
         gs <- State.get
+        let runs' = produced gs : runs
         -- The ONE object a run's instruction bound sits in its binding's
         -- `targets`, which effectContext reads only through the map it is
         -- handed, so the run's own names join it here, as Effect.ForEach's
@@ -1480,11 +1492,14 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
         let seen = Map.union legal' (Map.restrictKeys (Binding.targetsOf (slotBindings resolving gs)) bound)
             context = effectContext gs resolving controller source seen (slotBindings resolving gs)
             viewOf oid = fmap (\view -> view {Filter.hasEntryHost = Attach.hasEntryHost oid gs}) (effectViewOf resolving source seen gs oid)
-        Monad.when (Condition.holds viewOf context gs source condition) $ do
-          apply ifHolds
-          lap <- State.gets (Bookkeeping.repeatPicks . GameState.bookkeeping)
-          run (fmap ((,) here) lap)
-  run Nothing
+        if Condition.holds viewOf context gs source condition
+          then do
+            apply ifHolds
+            lap <- State.gets (Bookkeeping.repeatPicks . GameState.bookkeeping)
+            run (fmap ((,) here) lap) runs'
+          else pure runs'
+  runs <- run Nothing []
+  State.modify' (Common.overHolderBindings resolving (Map.union (Map.unionsWith Common.joinAcross (reverse runs))))
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 
 draw :: Settle.Settle -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Draw.Draw -> Game ()

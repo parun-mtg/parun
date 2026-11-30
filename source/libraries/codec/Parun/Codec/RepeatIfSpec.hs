@@ -1,6 +1,7 @@
 module Parun.Codec.RepeatIfSpec where
 
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.RepeatIf as RepeatIf
 import qualified Parun.JsonCodec.Codec as Codec
@@ -28,8 +29,22 @@ spec s = Spec.describe s "Parun.Codec.RepeatIf" $ do
       ( RepeatIf.MkRepeatIf
           { RepeatIf.process = Seq.fromList [Text.pack "create", Text.pack "mill"],
             RepeatIf.condition = Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "milled"))) Comparison.AtLeast (Quantity.Literal 1)),
-            RepeatIf.ifHolds = Seq.singleton (Text.pack "counter")
+            RepeatIf.ifHolds = Seq.singleton (Text.pack "counter"),
+            RepeatIf.across = Set.empty
           }
       )
       " {\"process\":[\"create\",\"mill\"],\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"milled\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"ifHolds\":[\"counter\"]} "
+  -- Demonlord Belzenlok's shape: a slot joined across runs.
+  Spec.it s "MkRepeatIf with across" $
+    Common.assertCodec
+      s
+      codec
+      ( RepeatIf.MkRepeatIf
+          { RepeatIf.process = Seq.singleton (Text.pack "exile"),
+            RepeatIf.condition = Condition.Compares (Compares.MkCompares (Quantity.InSlot (SlotName.MkSlotName (Text.pack "put"))) Comparison.AtLeast (Quantity.Literal 1)),
+            RepeatIf.ifHolds = Seq.empty,
+            RepeatIf.across = Set.singleton (SlotName.MkSlotName (Text.pack "put"))
+          }
+      )
+      " {\"process\":[\"exile\"],\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"put\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"ifHolds\":[],\"across\":[\"put\"]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec
