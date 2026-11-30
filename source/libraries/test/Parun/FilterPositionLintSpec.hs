@@ -937,6 +937,27 @@ hasEntryHostOffends card =
   let (framed, unframedCount) = hasEntryHostCounts card
    in unframedCount /= 0 || framed + unframedCount /= jsonAtoms hasEntryHostTag (Codec.encode (Face.Codec.codec Card.codec) (surveyedFace card))
 
+-- The CR 603.4 could-target tag, spelled once.
+couldBeTargetedByTag :: Text.Text
+couldBeTargetedByTag = Text.pack "CouldBeTargetedBy"
+
+-- How many could-target atoms this card carries in a triggered ability's
+-- intervening "if", and how many anywhere else. The second number is the
+-- offence.
+couldBeTargetedByCounts :: Surveyed -> (Int, Int)
+couldBeTargetedByCounts card =
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms couldBeTargetedByTag f) (filter (\(framing, _) -> (framing == InterveningFramed) == wanted) (surveyedFilters card)))
+   in (total True, total False)
+
+-- Filter.CouldBeTargetedBy is answerable only where
+-- Parun.Engine.Resolve.Slots.framedByRetargets fills Filter.Context's
+-- slotCouldTarget, which is CR 603.4's two checks; anywhere else it is a silent
+-- False. canAttachToSubjectOffends' two offences.
+couldBeTargetedByOffends :: Surveyed -> Bool
+couldBeTargetedByOffends card =
+  let (framed, unframedCount) = couldBeTargetedByCounts card
+   in unframedCount /= 0 || framed + unframedCount /= jsonAtoms couldBeTargetedByTag (Codec.encode (Face.Codec.codec Card.codec) (surveyedFace card))
+
 -- The CR 205.2a subject's-host tag, spelled once.
 hostOfSubjectCardTypeTag :: Text.Text
 hostOfSubjectCardTypeTag = Text.pack "HostOfSubjectHasCardType"
@@ -2163,6 +2184,19 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching Filter.Type.HasEntryHost) Nothing]}
     Spec.assertBool s (hasEntryHostOffends (survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (hasEntryHostCounts (survey restricted)) (1, 1)
+  -- CR 115.1's "could target": answerable only in an intervening "if", whose
+  -- context framedByRetargets fills. See couldBeTargetedByOffends for the two
+  -- offences.
+  Spec.it s "CR 603.4 no card asks CouldBeTargetedBy outside an intervening if" $ do
+    let offenders = fmap fst (filter (any couldBeTargetedByOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only in an intervening if" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atom is framed by its intervening if" couldBeTargetedByCounts [("Beamsplitter Mage", 1)]
+    -- The lint's own proof: the same atom in a static restriction's affected set.
+    mage <- S.printingOf s registry "Beamsplitter Mage"
+    let face = S.combinedFace mage
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldBeTargetedBy (SlotName.MkSlotName (Text.pack "thatSpell")))) Nothing]}
+    Spec.assertBool s (couldBeTargetedByOffends (survey restricted)) "the atom in an affected set offends"
+    Spec.assertEqWith s "counted outside the admitted position" (couldBeTargetedByCounts (survey restricted)) (1, 1)
   -- CR 201.4's chosen name is CR 701.3a's atom in nearly the same frame:
   -- answerable only where the resolution's own context is built
   -- (Parun.Engine.Resolve.Slots.effectContext), and a silent False everywhere

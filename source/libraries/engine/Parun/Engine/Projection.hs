@@ -4719,6 +4719,8 @@ filterReads f = case f of
   -- Reads an IDENTITY, which CR 109.3 does not count as a characteristic.
   Filter.Type.IsBound _ -> Set.empty
   Filter.Type.IsTarget -> Set.empty
+  -- Never in a layer effect's filter (CR 603.4's lint), so it reads no aspect.
+  Filter.Type.CouldBeTargetedBy _ -> Set.empty
   -- Reads the CANDIDATE's controller: the bound object's controller, or its
   -- HOST's under Hop.Host, arrives on the Context, already projected.
   Filter.Type.ControllerRelatesToBound {} -> Set.singleton Controller
@@ -5111,6 +5113,7 @@ filterReadsPeers f = case f of
   Filter.Type.TargetsPlayer _ -> False
   Filter.Type.IsBound _ -> False
   Filter.Type.IsTarget -> False
+  Filter.Type.CouldBeTargetedBy _ -> False
   -- The bound object's controller arrives on the Context, filled by
   -- Parun.Engine.Target.slotContext, and under Hop.Host its HOST's, filled by
   -- Parun.Engine.Resolve.Slots.effectContext -- no peer projection is read here.

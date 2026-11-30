@@ -645,6 +645,8 @@ filterChildren children predicate = case predicate of
   -- MANY: the whole bound set, so a group is every one of its members.
   Filter.IsBound name -> fmap Filter.IsBound (slot children SlotArity.Many name)
   Filter.IsTarget -> pure predicate
+  -- ONE: the slot holds the one spell or ability whose targets are asked of.
+  Filter.CouldBeTargetedBy name -> fmap Filter.CouldBeTargetedBy (slot children SlotArity.One name)
   -- MANY: under a host hop, a group answers with every member's host's
   -- controller.
   Filter.ControllerRelatesToBound relation hop name -> fmap (Filter.ControllerRelatesToBound relation hop) (slot children SlotArity.Many name)

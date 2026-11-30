@@ -230,6 +230,10 @@ data Filter keyword
     -- qualifier, of the damage's source as it dealt it (Imodane, the
     -- Pyrohammer's "that creature"), whatever its target slots are named.
     IsTarget
+  | -- | CR 115.1 / 707.10e: the spell or ability this slot holds could have the
+    -- candidate as its every target (Beamsplitter Mage's "other creatures that
+    -- spell could target").
+    CouldBeTargetedBy SlotName.SlotName
   | -- | CR 110.2 asked of TWO objects: the candidate's controller stands in this
     -- relation (CR 102.2 / 102.3) to the controller of the object this slot
     -- holds, or under Hop.Host of the permanent that object is attached to (CR

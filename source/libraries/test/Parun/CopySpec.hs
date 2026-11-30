@@ -1630,7 +1630,7 @@ ivySpec s registry =
             (growthId, g3) = S.addHandCard growth S.bob g2
         pure (ivyId, spiderId, growthId, g3)
       -- What each object on the stack targets, top first, read live off its
-      -- bindings the way Parun.Engine.Resolve.Common.targetsOnStack does, less CR
+      -- bindings the way Parun.Engine.Resolve.Slots.targetsOnStack does, less CR
       -- 201.5's reserved self slot, the sibling helper's reason.
       stackTargets gs = fmap (\oid -> Set.toList (Foldable.fold (Map.elems (Map.delete Binding.triggerSource (Binding.targetsOf (maybe Map.empty Object.bindings (Game.lookupObject oid gs))))))) (TurnRegisters.stack (GameState.turn gs))
    in Spec.describe s "Parun.Engine.Copy" $ do

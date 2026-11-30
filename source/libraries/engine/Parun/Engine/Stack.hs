@@ -28,6 +28,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
+import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Affected as Affected
@@ -352,7 +353,7 @@ interveningStillHolds gs obj srcId trigger =
     (Projection.viewWithLastKnownAnywhere gs)
     -- CR 607.5: the choices of the abilities the trigger came with, which it
     -- froze as it went on the stack, whatever its source has since become.
-    (Projection.framedByBindings gs (Object.bindings obj) (Projection.framedWith (SourceContext.choicesOf (Maybe.fromMaybe (Game.acquisitionOf srcId gs) (Game.frozenAcquisition (Object.source obj))) srcId gs) srcId gs (Filter.contextIn gs (Just (Object.owner obj)) (Just srcId))) {Filter.boundAmounts = Condition.inheritedX trigger srcId gs})
+    (Slots.framedByRetargets gs (Object.bindings obj) (Projection.framedByBindings gs (Object.bindings obj) (Projection.framedWith (SourceContext.choicesOf (Maybe.fromMaybe (Game.acquisitionOf srcId gs) (Game.frozenAcquisition (Object.source obj))) srcId gs) srcId gs (Filter.contextIn gs (Just (Object.owner obj)) (Just srcId)))) {Filter.boundAmounts = Condition.inheritedX trigger srcId gs})
     gs
     srcId
 

@@ -3114,7 +3114,7 @@ activationCost oid gs = do
 -- CR 112.1 / 113.3b / 113.3c: which of CR 115.1's three kinds a spell or ability
 -- is, off its KIND (its Source) alone, isSpell's and isAbility's reading
 -- without their zone conjunct: CR 608.2h's last-known original
--- (Parun.Engine.Resolve.Common.lastKnownOriginal) is asked too. Nothing for an
+-- (Parun.Engine.Resolve.Slots.lastKnownOriginal) is asked too. Nothing for an
 -- object that is neither, and for an unknown id.
 stackObjectKind :: ObjectId -> GameState -> Maybe StackObjectKind.StackObjectKind
 stackObjectKind oid gs = case fmap Object.source (lookupObject oid gs) of

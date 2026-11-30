@@ -31,7 +31,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import Parun.Engine.Resolve.Effect (applyEffectWith, payGatePaid, settleWith)
-import Parun.Engine.Resolve.Slots (boundSlots, effectContext, resolvingAbilityName, resolvingKind, slotsAreExhaustive, slotsOf)
+import Parun.Engine.Resolve.Slots (boundSlots, effectContext, resolvingAbilityName, resolvingKind, slotsAreExhaustive, slotsOf, targetSlotsOf)
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Natural as Natural
@@ -302,7 +302,7 @@ targetsAllIllegal oid gs = case Game.lookupObject oid gs of
   Just obj -> case Projection.spellFaceOf oid gs of
     Nothing -> False
     Just face ->
-      let slots = Common.targetSlotsOf obj oid gs face
+      let slots = targetSlotsOf obj oid gs face
           chosen = Binding.targetsOf (Object.bindings obj)
           legalSlot slot recipients = case Map.lookup slot slots of
             Nothing -> recipients
@@ -333,7 +333,7 @@ resolveSpellWith runSubgame oid = do
       Just face ->
         -- CR 608.2b/700.2c: re-validate only the CHOSEN modes' slots.
         let chosenSelection = Binding.modesOf (Object.bindings obj)
-            slots = Common.targetSlotsOf obj oid gs face
+            slots = targetSlotsOf obj oid gs face
             -- CR 700.2d: the slots the MODES own, the spliced text's among them
             -- (CR 702.47d) -- `slots` minus CR 303.4a's enchant slot. The spliced
             -- half is a REGRESSION FENCE: no effect names a slot under its

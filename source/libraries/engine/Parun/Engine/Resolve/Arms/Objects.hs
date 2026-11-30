@@ -42,7 +42,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
-import Parun.Engine.Resolve.Slots (battlefieldMatching, conditionSlots, effectContext, effectViewOf, legalOne, matchingFromAmong, objectRefObjects, overRelations, playerEffectFilterSlots, playerRefPlayers, replacementRowSlots, resolvingAbilityName, slotBindings, slotGroup)
+import Parun.Engine.Resolve.Slots (battlefieldMatching, conditionSlots, effectContext, effectViewOf, legalOne, matchingFromAmong, objectRefObjects, overRelations, playerEffectFilterSlots, playerRefPlayers, replacementRowSlots, resolvingAbilityName, slotBindings, slotGroup, targetsOnStack)
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Turn as Turn
@@ -1038,7 +1038,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
           -- 707.10's "a copy of a spell is itself a spell" and "a copy of an
           -- ability is itself an ability".
           gsCopied <- State.get
-          Event.becameTarget gsCopied copyId kind copier (Common.targetsOnStack copyId gsCopied)
+          Event.becameTarget gsCopied copyId kind copier (targetsOnStack copyId gsCopied)
           -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
           -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
           Monad.when (kind == StackObjectKind.Spell) (State.modify' (Event.recordEvent (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId))))

@@ -312,6 +312,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.IsTarget
       " {\"type\":\"IsTarget\"} "
+  Spec.it s "CouldBeTargetedBy" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.CouldBeTargetedBy (SlotName.MkSlotName (Text.pack "thatSpell")))
+      " {\"type\":\"CouldBeTargetedBy\",\"value\":\"thatSpell\"} "
   Spec.it s "Shares Name Bound" $
     Common.assertCodec
       s
