@@ -720,11 +720,15 @@ modified context m more = do
   case lasting of
     Nothing -> [Predicate.MkPredicate (Just who) (change <> defined) [] [] Nothing False]
     -- Free: the duration ends the sentence (Giant Growth) or opens it
-    -- (Aspirant's Ascent).
+    -- (Aspirant's Ascent), and a "for each" stands before it (Naya
+    -- Charger) or after it (Ral's Staticaster).
     Just period ->
       [ Predicate.MkPredicate (Just who) (change <> Text.pack " " <> period <> defined) [] [] Nothing False,
         Predicate.MkPredicate Nothing (period <> Text.pack ", " <> Target.wording who <> Text.pack " " <> change <> defined) [] (Target.mentions who) Nothing False
       ]
+        <> [ Predicate.MkPredicate (Just who) (change <> defined <> Text.pack " " <> period) [] [] Nothing False
+           | Text.isPrefixOf (Text.pack " for each ") defined
+           ]
 
 -- | One sentence and the next, as the context's breaks allow, or the next
 -- opened by "Then", which leaves the card's name capitalised. Free: "Then"
