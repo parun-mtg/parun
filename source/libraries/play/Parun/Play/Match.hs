@@ -178,8 +178,8 @@ data Played = MkPlayed
     plays :: [Search.Watched],
     -- | The memories kept (Search.remembering).
     memories :: Map.Map PlayerId.PlayerId Search.Memory,
-    -- | Each search bot's line kept (Search.keptBy).
-    aims :: Map.Map PlayerId.PlayerId Search.Line,
+    -- | Each search bot's aiming kept (Search.keptBy).
+    aims :: Map.Map PlayerId.PlayerId Search.Aiming,
     -- | The positions kept ('positioning').
     positions :: Seq.Seq Position.Position
   }
