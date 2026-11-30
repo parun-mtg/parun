@@ -2,7 +2,7 @@
 -- entries, replayed over an earlier state, must give the later state for the
 -- fields audited here, and each entry must be a real transition (CR 603.2e,
 -- 603.2g). Each happening keeps its own funnel (Parun.Engine.Event's `tap`,
--- `changeLife`, `putCounters`, `attachVia`); this checks the funnels after the
+-- `loseLifeTotal`, `putCounters`, `attachVia`); this checks the funnels after the
 -- fact, so a write that skips its record, or a record of a change that did not
 -- happen, shows by name.
 --

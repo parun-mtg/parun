@@ -69,7 +69,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 508.1h/611.2c Forbidding Spirit's trigger taxes an attack on alice and on her planeswalker {2} each, after the Spirit has died",
+  "description": "CR 508.1h/611.2a Forbidding Spirit's trigger taxes an attack on alice and on her planeswalker {2} each, after the Spirit has died",
   "note": "The Spirit resolves on bob's turn, so his attack falls inside 'until your next turn'; Lightning Bolt kills it before combat, so the cost is the stored effect's and not a static ability's. Four Forests pay exactly the two {2} shares.",
   "timeline": [
     {

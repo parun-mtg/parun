@@ -4682,7 +4682,7 @@ damageDealtThisTurn direction admits gs oid =
 -- EVENTS, which is the right unit for a trigger and the wrong one for a total.
 --
 -- CR 119.9's zero is not fenced here, because nothing files one: the write every
--- gain goes through (Parun.Engine.Event.changeLife) skips a zero delta, and
+-- gain goes through (Parun.Engine.Event.gainLifeTotal) skips a zero, and
 -- Parun.Engine.Damage's lifelink record guards its own amount.
 lifeChangeOf :: LifeDirection.LifeDirection -> GameEvent -> Maybe (PlayerId, Natural)
 lifeChangeOf direction event = case event of
@@ -4774,7 +4774,7 @@ lifeChangeOf direction event = case event of
   GameEvent.TriggeredAbilityFinished _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
   where
-    toward side (LifeChange.MkLifeChange pid amount _) = if side == direction then Just (pid, amount) else Nothing
+    toward side (LifeChange.MkLifeChange pid amount _ _) = if side == direction then Just (pid, amount) else Nothing
 
 -- CR 119.3 / 608.2i: how much life this player gained or lost during the turn
 -- this log holds (turnLog). The log fold lifeChangeOf exists for.

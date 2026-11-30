@@ -71,6 +71,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.LifeChange as LifeChange
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
@@ -212,7 +213,7 @@ spec s registry = Spec.describe s "Play" $ do
             GameEvent.CoinFlipped (CoinFlipped.MkCoinFlipped S.alice (Just True)),
             poison S.alice S.alice 1,
             poison S.bob S.alice 2,
-            GameEvent.LifeLost (LifeChange.MkLifeChange S.alice 2 True)
+            GameEvent.LifeLost (LifeChange.MkLifeChange S.alice 2 True (Just LifeLossCause.ByEffect))
           ]
         view = PlayerView.viewFor S.alice (witnessing (inOneGroup logged) gs)
     Spec.assertEqWith
