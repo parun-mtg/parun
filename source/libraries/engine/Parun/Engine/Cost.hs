@@ -3440,13 +3440,13 @@ dividesRemovalAtLeast least offered division = sum division >= least && withinOf
 withinOffer :: (Ord key) => Map.Map key Natural -> Map.Map key Natural -> Bool
 withinOffer offered = and . Map.mapWithKey (\candidate taken -> taken <= Map.findWithDefault 0 candidate offered)
 
--- A division by permanent AND kind, flattened to one key per pair so that
+-- A division by permanent (or player) AND kind, flattened to one key per pair so that
 -- `fillInOrder` and `withinOffer` read it as they read a one-kind division.
-flattenMixed :: Map.Map ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural) -> Map.Map (ObjectId, CounterKind.CounterKind Keyword.Type.Keyword) Natural
+flattenMixed :: (Ord holder, Ord kind) => Map.Map holder (Map.Map kind Natural) -> Map.Map (holder, kind) Natural
 flattenMixed division = Map.fromList [((candidate, kind), taken) | (candidate, kinds) <- Map.toList division, (kind, taken) <- Map.toList kinds, taken > 0]
 
 -- `flattenMixed`'s inverse.
-unflattenMixed :: Map.Map (ObjectId, CounterKind.CounterKind Keyword.Type.Keyword) Natural -> Map.Map ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural)
+unflattenMixed :: (Ord holder, Ord kind) => Map.Map (holder, kind) Natural -> Map.Map holder (Map.Map kind Natural)
 unflattenMixed flat = Map.fromListWith Map.union [(candidate, Map.singleton kind taken) | ((candidate, kind), taken) <- Map.toList flat, taken > 0]
 
 -- The division of a mixed removal the rules leave no choice in, where there is
@@ -3455,7 +3455,7 @@ unflattenMixed flat = Map.fromListWith Map.union [(candidate, Map.singleton kind
 -- permanent alone); under a ceiling (FromAmongAtMost), nothing where nothing is
 -- offered or the ceiling is zero. Parun.Engine.Replay's default answer is
 -- `fillMixedInOrder`.
-onlyMixedDivision :: CounterSpread.CounterSpread -> Natural -> Map.Map ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural) -> Maybe (Map.Map ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural))
+onlyMixedDivision :: (Ord holder, Ord kind) => CounterSpread.CounterSpread -> Natural -> Map.Map holder (Map.Map kind Natural) -> Maybe (Map.Map holder (Map.Map kind Natural))
 onlyMixedDivision spread owed offered = case spread of
   CounterSpread.FromAmongAtLeast
     | sum flat == owed -> Just offered
@@ -3475,7 +3475,7 @@ onlyMixedDivision spread owed offered = case spread of
 -- `fillInOrder` for a division by permanent and kind; under a spread FromOne,
 -- off the first permanent offered alone, and under a ceiling, nothing, the
 -- answer Prompt.ChooseCounterRemovalUpTo defaults to.
-fillMixedInOrder :: CounterSpread.CounterSpread -> Natural -> Map.Map ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural) -> Map.Map ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural)
+fillMixedInOrder :: (Ord holder, Ord kind) => CounterSpread.CounterSpread -> Natural -> Map.Map holder (Map.Map kind Natural) -> Map.Map holder (Map.Map kind Natural)
 fillMixedInOrder spread owed offered = unflattenMixed (fillInOrder owed (flattenMixed from))
   where
     from = case spread of
@@ -3488,7 +3488,7 @@ fillMixedInOrder spread owed offered = unflattenMixed (fillInOrder owed (flatten
 -- names offered and carrying what it takes, the whole `owed` exactly (at least
 -- `owed` under FromAmongAtLeast, at most under FromAmongAtMost), and under
 -- FromOne off a single permanent.
-dividesMixedRemoval :: CounterSpread.CounterSpread -> Natural -> Map.Map ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural) -> Map.Map ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural) -> Bool
+dividesMixedRemoval :: (Ord holder, Ord kind) => CounterSpread.CounterSpread -> Natural -> Map.Map holder (Map.Map kind Natural) -> Map.Map holder (Map.Map kind Natural) -> Bool
 dividesMixedRemoval spread owed offered division =
   withinOffer (flattenMixed offered) flat && case spread of
     CounterSpread.FromOne -> sum flat == owed && Set.size (Set.map fst (Map.keysSet flat)) <= 1

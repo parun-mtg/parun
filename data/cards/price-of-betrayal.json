@@ -1,0 +1,81 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Price of Betrayal",
+      "oracleText": "Remove up to five counters from target artifact, creature, planeswalker, or opponent.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "RemoveCountersAmong",
+                    "value": {
+                      "count": {
+                        "type": "UpTo",
+                        "value": {
+                          "type": "Literal",
+                          "value": 5
+                        }
+                      },
+                      "from": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "kind": {
+                        "type": "OfAnyKind"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Artifact"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Planeswalker"
+                    },
+                    {
+                      "type": "IsPlayer",
+                      "value": "Opponent"
+                    }
+                  ]
+                },
+                "pool": {
+                  "type": "PermanentsAndPlayers"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}
