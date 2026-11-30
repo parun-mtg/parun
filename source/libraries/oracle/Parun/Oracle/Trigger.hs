@@ -594,11 +594,12 @@ openingWord opens = [Text.pack "Constellation \8212 " | opens == Text.pack "When
 -- triggered or a static ability's effect that reads this. Free for fathomless
 -- descent: printed (Chupacabra Echo, Song of Stupefaction, Terror Tide) or not
 -- (Cloud of Darkness, under its flavor word). Free for undergrowth: printed
--- (Moodmark Painter) or not.
+-- (Kraul Foragers, Lotleth Giant) or not, over a count of the creature cards in
+-- your graveyard.
 effectWord :: Text.Text -> [Text.Text]
 effectWord effect =
   [Text.pack "Fathomless descent \8212 " | Text.isInfixOf (Text.pack "the number of permanent cards in your graveyard") effect]
-    <> [Text.pack "Undergrowth \8212 " | any (`Text.isInfixOf` effect) [Text.pack "creature cards in your graveyard", Text.pack "creature card in your graveyard"]]
+    <> [Text.pack "Undergrowth \8212 " | any (`Text.isInfixOf` effect) [Text.pack "creature card in your graveyard", Text.pack "creature cards in your graveyard"]]
 
 -- | Whether the condition is the source's own status ("this creature is
 -- attacking"), as 'counted' reads it, after which the source is "it".

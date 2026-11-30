@@ -32,7 +32,7 @@ import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
 import qualified Parun.Types.PlacesSticker as PlacesSticker
 import qualified Parun.Types.PlanarDieTrigger as PlanarDieTrigger
-import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerExpends as PlayerExpends
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
@@ -332,8 +332,9 @@ data TriggerCondition
     -- PermanentAction.Exert triggers would each see both exerts (#4946).
     PermanentActs PermanentActsTrigger.PermanentActsTrigger
   | -- | CR 603.2: "whenever [a player] <acts>", the actor read against CR
-    -- 109.5's "you" (Matoya, Archon Elder; Synthetic Blight Chronicler).
-    PlayerActs (PlayerActed.PlayerActed PlayerRelation.PlayerRelation)
+    -- 109.5's "you", every time or the first time each turn (Matoya, Archon
+    -- Elder; Whispering Snitch).
+    PlayerActs PlayerActsTrigger.PlayerActsTrigger
   | -- | CR 123.3: Wee Champion's "whenever you place a sticker".
     PlacesSticker PlacesSticker.PlacesSticker
   deriving (Eq, Ord, Show)

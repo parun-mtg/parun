@@ -156,6 +156,7 @@ import qualified Parun.Types.PlanarDieTrigger as PlanarDieTrigger
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
+import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerExpends as PlayerExpends
@@ -2532,11 +2533,26 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   -- moment it is recorded (Parun.Types.PlayerAction), and several of them --
   -- CR 701.22d, 701.25d, 701.54d, 701.68d -- say it fires even where some or
   -- all of the action was impossible.
-  TriggerCondition.PlayerActs watched -> case Game.actOf event of
-    Just acted ->
-      PlayerActed.action acted == PlayerActed.action watched
-        && PlayerRelation.holds (Game.teams gs) (PlayerActed.player watched) you (PlayerActed.player acted)
-    Nothing -> False
+  --
+  -- "For the first time each turn" narrows the EVENT (Parun.Types.TriggerFrequency),
+  -- as Discards' does: no act the rest of the trigger admits is in the turn's
+  -- log ahead of this event's group, read whether or not the bearer was there
+  -- to see it (Whispering Snitch's ruling of 2018-10-05). A count rather than
+  -- Discards' search, since two surveils by one player are equal events.
+  -- Scenarios whispering-snitch-fires-on-the-first-surveil-each-turn-only and
+  -- whispering-snitch-does-not-fire-when-a-surveil-before-it-entered-was-the-first
+  -- prove it.
+  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched frequency) ->
+    let admits e = case Game.actOf e of
+          Just acted ->
+            PlayerActed.action acted == PlayerActed.action watched
+              && PlayerRelation.holds (Game.teams gs) (PlayerActed.player watched) you (PlayerActed.player acted)
+          Nothing -> False
+        matched = if event `elem` groupEvents then groupEvents else [event]
+     in admits event && case frequency of
+          TriggerFrequency.EveryTime -> True
+          TriggerFrequency.FirstTimeEachTurn ->
+            length (filter (admits . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn atEvent))) <= length (filter admits matched)
   -- CR 603.9: a player lost the game. The scope reads the loser against CR
   -- 109.5's "you", the ability's controller -- PlayerActs' shape -- and a
   -- a NamedBySource against the bearer (CR 607.2d). Game.teams is read

@@ -36,6 +36,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Times as Times
@@ -608,10 +609,12 @@ described context slot =
           from <- graveyard scope (TargetSlot.together slot)
           apart <- differing (TargetSlot.together slot)
           both card (Filter.merge p (Filter.MkPhrase [] [card] (apart <> [from])))
-        (Pool.Creatures, _) | Just (Together.Differing _) <- TargetSlot.together slot -> do
-          p <- filtered
-          apart <- differing (TargetSlot.together slot)
-          creature (Filter.merge p (Filter.MkPhrase [] [] apart)) >>= both (noun "creature")
+        (Pool.Creatures, _)
+          | Just together <- TargetSlot.together slot,
+            together /= Together.InOneZone -> do
+              p <- filtered
+              apart <- differing (TargetSlot.together slot)
+              creature (Filter.merge p (Filter.MkPhrase [] [] apart)) >>= both (noun "creature")
         _ | Maybe.isJust (TargetSlot.together slot) -> []
         (Pool.AnyTarget, Just _) -> filtered >>= both (Filter.MkNoun Text.empty Nothing)
         (Pool.Creatures, _) -> filtered >>= creature >>= both (noun "creature")
@@ -686,11 +689,16 @@ graveyard scope together = case scope of
   ZoneScope.Scoped (PlayerScope.Related PlayerRelation.Opponent) -> [Filter.MkQualifier (Text.pack "from an opponent's graveyard") (Text.pack "from an opponent's graveyard")]
   _ -> []
 
--- | What keeps a slot's targets apart (Filter.apart).
+-- | What keeps a slot's targets apart (Filter.apart), or what they have in
+-- common: "of the creature type of your choice" (Selective Snare).
 differing :: Maybe Together.Together -> [[Filter.Qualifier]]
 differing together = case together of
   Just (Together.Differing axis) -> [[Filter.apart axis]]
+  Just (Together.OfChosenSubtype SubtypeFamily.CreatureType) -> [[Filter.MkQualifier chosenType chosenType]]
+  Just (Together.OfChosenSubtype _) -> []
   _ -> [[]]
+  where
+    chosenType = Text.pack "of the creature type of your choice"
 
 -- | The noun a description of cards ends in.
 card :: Filter.Noun

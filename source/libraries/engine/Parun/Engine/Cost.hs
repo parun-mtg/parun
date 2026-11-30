@@ -7309,11 +7309,12 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
 --
 -- CR 106.6a's eagerly created effects go up beside the record and on the same
 -- state, since this is where the units spent are known:
--- ManaRider.granted mints one continuous effect per unit whose rider the
--- paid-for object matches (Generator Servant), and armSpendTriggers arms each
--- unit's spend trigger (Pyromancer's Goggles). AFTER the record, so that the
--- condition is matched on the board CR 400.7d has already described -- a rider
--- clause reading the payment would otherwise see none.
+-- ManaRider.granted mints one continuous effect or entry row per unit whose
+-- rider the paid-for object matches (Generator Servant, Guildmages' Forum),
+-- and armSpendTriggers arms each unit's spend trigger (Pyromancer's Goggles).
+-- AFTER the record, so that the condition is matched on the board CR 400.7d
+-- has already described -- a rider clause reading the payment would otherwise
+-- see none.
 recordPayment :: ObjectId -> Mana.Type.Mana -> GameState -> GameState
 recordPayment sid spent gs =
   let add o = o {Object.manaSpent = Mana.Type.MkMana (Mana.Type.unwrap (Object.manaSpent o) <> Mana.Type.unwrap spent)}

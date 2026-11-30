@@ -720,11 +720,15 @@ modified context m more = do
   case lasting of
     Nothing -> [Predicate.MkPredicate (Just who) (change <> defined) [] [] Nothing False]
     -- Free: the duration ends the sentence (Giant Growth) or opens it
-    -- (Aspirant's Ascent).
+    -- (Aspirant's Ascent), and a "for each" stands before it (Naya
+    -- Charger) or after it (Ral's Staticaster).
     Just period ->
       [ Predicate.MkPredicate (Just who) (change <> Text.pack " " <> period <> defined) [] [] Nothing False,
         Predicate.MkPredicate Nothing (period <> Text.pack ", " <> Target.wording who <> Text.pack " " <> change <> defined) [] (Target.mentions who) Nothing False
       ]
+        <> [ Predicate.MkPredicate (Just who) (change <> defined <> Text.pack " " <> period) [] [] Nothing False
+           | Text.isPrefixOf (Text.pack " for each ") defined
+           ]
 
 -- | One sentence and the next, as the context's breaks allow, or the next
 -- opened by "Then", which leaves the card's name capitalised. Free: "Then"
@@ -850,7 +854,7 @@ joined context predicates = case predicates of
           <> imperativeAnd
     -- Free: two sentences (Afterlife Insurance), "and" (Bad Deal) or, after
     -- an imperative, ", then" (Macabre Waltz) or "and" (Sorcerer's Strongbox).
-    | Predicate.implied p || Predicate.implied q -> apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
+    | Predicate.implied p || Predicate.implied q -> apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> statedAndImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
     -- Free: "and" (Vampiric Feast), two sentences (Soul Shred) or, after an
     -- instruction naming no subject, ", then" (Rust Harvester).
     | otherwise -> together <> apart <> togetherX <> durationFirst <> durationFirstX <> subjectlessThen <> sourceAgain
@@ -896,6 +900,9 @@ joined context predicates = case predicates of
       -- "this creature gets +1/+0 until end of turn, then scry 1").
       statedThenImperative = [(Prose.sentence (clauseText p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Maybe.isJust (Predicate.subject p), not (Predicate.implied p), Predicate.implied q]
       serial t = [Text.dropEnd 5 before <> rest | let (before, rest) = Text.breakOnEnd (Text.pack ", then ") t, not (Text.null before)]
+      -- Free: an imperative joined to the "you" of a stated clause (Izoni,
+      -- Thousand-Eyed's "You gain 1 life and draw a card").
+      statedAndImperative = [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | fmap Target.wording (Predicate.subject p) == Just (Text.pack "you"), not (Predicate.implied p), Predicate.implied q]
       andImperative = [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Maybe.isNothing (Predicate.subject p), Predicate.implied q]
       -- Free: an imperative joined to a stated subject (Vampire Gourmand).
       imperativeAnd = [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q) | Predicate.implied p, not (Predicate.implied q)]
