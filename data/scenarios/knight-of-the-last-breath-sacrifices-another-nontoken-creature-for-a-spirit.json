@@ -82,20 +82,8 @@
     "step": "PrecombatMain"
   },
   "description": "Knight of the Last Breath: {3}, sacrifice another nontoken creature makes a 1/1 Spirit; its tokens and itself are no fodder",
+  "note": "Bears is the only legal sacrifice (the token and the Knight are excluded), so the engine asks nothing.",
   "timeline": [
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseSacrifices",
-          "with": [
-            "$bears"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
     {
       "do": {
         "Activate": {
