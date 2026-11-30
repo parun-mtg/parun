@@ -365,13 +365,15 @@ sample (MkPrior prior) memory viewer gs =
 -- 'mistaken' decision the best below the best taken, where one is; every other
 -- prompt answered by the random bot (Game.bot). It searches priority
 -- decisions ('options'), each action beside each 'Line' of answers to the
--- CR 601.2b announcements, announced numbers of targets and first choice of
--- targets it leads to ('aimed', 'lined'), and the first declaration of
+-- CR 601.2b announcements, announced numbers of targets and choices of
+-- targets it leads to, a triggered ability's put on the stack before its next
+-- priority decision included ('aimed', 'lined'), and the first declaration of
 -- attackers ('attacks') and of blockers ('blocks'). The line of the action
 -- taken is kept in `aim` and answers those prompts where it still may, past
 -- each step that lapses ('stepping'). A priority decision it does not search
 -- is the random bot's over the 'options' alone; a payment taps a source
--- 'paymentSource' finds needed and nothing past what covers the cost. Past
+-- 'paymentSource' finds needed and nothing past what covers the cost
+-- ('paymentAnswer'). Past
 -- its own mana sources and pool there, it reads the whole game only through
 -- 'sample', which deals
 -- every card its seat cannot see now and does not remember by the memory
@@ -382,9 +384,9 @@ sample (MkPrior prior) memory viewer gs =
 -- ('spending').
 --
 -- Not implemented: searching a line past a buyback, entwine, splice or
--- assist announcement (CR 601.2b, 702.132a), more than 'widest' lines, or any
--- choice of targets but the first an action leads to; the random bot answers
--- them (#9488).
+-- assist announcement (CR 601.2b, 702.132a), or more than 'widest' lines,
+-- past which a line ends at its first choice of targets; the random bot
+-- answers the rest (#10553).
 search :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Prior -> Game.Play m [Watched] -> Game.Play m Memory -> Aim m -> Game.Play m () -> Clock m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 search registry budget weights prior watched recalled aim breathe clock = Answerer.MkAnswerer $ \asked ->
   let dealing pid = do
@@ -428,10 +430,17 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
             Just choices <- NonEmpty.nonEmpty (blocks candidates attacked) -> do
               deal <- dealing pid
               best Engine.resumeTurnBasedAction pid deal choices Blocked
-        Prompt.ChooseManaSource _ pid cost sources _
-          | Just source <- paymentSource pid cost sources (Asked.game asked) -> pure (Just source)
-        Prompt.ChooseExtraManaSource {} -> pure Nothing
+        prompt | Just (_, answer) <- paymentAnswer prompt (Asked.game asked) -> pure answer
         _ -> Answerer.unwrap (Game.bot registry) asked
+
+-- | The payer and the search bot's answer to a payment prompt in `gs`: the
+-- source 'paymentSource' finds needed, where it finds one, and no source past
+-- what covers the cost (CR 601.2g, 605.3a).
+paymentAnswer :: Prompt.Prompt r -> GameState.GameState -> Maybe (PlayerId.PlayerId, r)
+paymentAnswer prompt gs = case prompt of
+  Prompt.ChooseManaSource _ pid cost sources _ -> fmap (\source -> (pid, Just source)) (paymentSource pid cost sources gs)
+  Prompt.ChooseExtraManaSource _ pid _ -> Just (pid, Nothing)
+  _ -> Nothing
 
 -- | What a choice of targets takes: each slot's targets (CR 601.2c).
 type Targets = Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
@@ -475,47 +484,56 @@ keptBy :: (Monad m) => m (Map.Map PlayerId.PlayerId Line) -> ((Map.Map PlayerId.
 keptBy kept keep pid = MkAim {held = Game.underneath (fmap (Map.lookup pid) kept), hold = Game.underneath . keep . (`Map.alter` pid) . const}
 
 -- | `pid`'s priority action searched: beside each 'Line' it leads to in
--- `world` ('linesAfter'), where there are two to 'widest', else alone.
+-- `world` ('linesAfter'), through every choice of targets where there are two
+-- to 'widest', else through the first where there are, else alone.
 aimed :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> NonEmpty.NonEmpty (Action.Action, Maybe Line)
-aimed pid world action = case Maybe.mapMaybe NonEmpty.nonEmpty (take (widest + 1) (linesAfter pid action world)) of
-  first : second : rest | length rest + 2 <= widest -> fmap ((,) action . Just) (first NonEmpty.:| second : rest)
-  _ -> pure (action, Nothing)
+aimed pid world action =
+  let within through = case Maybe.mapMaybe NonEmpty.nonEmpty (take (widest + 1) (linesAfter through pid action world)) of
+        first : second : rest | length rest + 2 <= widest -> Just (first NonEmpty.:| second : rest)
+        _ -> Nothing
+   in maybe (pure (action, Nothing)) (fmap ((,) action . Just)) (within Nothing <|> within (Just 1))
 
 -- | Every line of answers `pid` gives once taking `action` at the priority
 -- decision restarted in `world` (Engine.resumePriority), a spell's or an
 -- ability's (CR 601.2b, 601.2c, 602.2b, 603.3d): each answer to each prompt
--- 'lined' offers that `pid` decides for themselves, every concession prompt
--- answered Continues, a line ending at its first choice of targets or at any
--- other prompt, a prompt offering none ending it there.
-linesAfter :: PlayerId.PlayerId -> Action.Action -> GameState.GameState -> [[Step]]
-linesAfter pid action world =
-  let go :: Bool -> [Step] -> Program.Program (Asked.Asked GameState.GameState) a -> [[Step]]
-      go acted taken program = case program of
+-- 'lined' offers that `pid` decides for themselves, each payment of theirs
+-- answered as 'paymentAnswer' answers it, every concession prompt answered
+-- Continues, a line ending at its choice of targets numbered `through`, where
+-- given, or at any other prompt, a prompt offering none ending it there.
+linesAfter :: Maybe Natural -> PlayerId.PlayerId -> Action.Action -> GameState.GameState -> [[Step]]
+linesAfter through pid action world =
+  let go :: Bool -> Maybe Natural -> [Step] -> Program.Program (Asked.Asked GameState.GameState) a -> [[Step]]
+      go acted left taken program = case program of
         Program.Then asked k -> case Asked.prompt asked of
-          Prompt.Concede _ -> go acted taken (k Concession.Continues)
-          Prompt.ChooseAction _ holder _ | holder == pid && not acted -> go True taken (k action)
+          Prompt.Concede _ -> go acted left taken (k Concession.Continues)
+          Prompt.ChooseAction _ holder _ | holder == pid && not acted -> go True left taken (k action)
           prompt
             | acted,
-              Just (decider, chooser, MkLined offers _ ends) <- lined prompt,
+              Just (decider, chooser, MkLined offers _ aiming) <- lined prompt,
               chooser == pid && Decider.unwrap decider == pid,
               _ : _ <- offers ->
-                if ends
-                  then [reverse (step : taken) | (step, _) <- offers]
-                  else foldMap (\(step, answer) -> go acted (step : taken) (k answer)) offers
+                let after = if aiming then fmap (`Natural.minusSaturating` 1) left else left
+                 in if after == Just 0
+                      then [reverse (step : taken) | (step, _) <- offers]
+                      else foldMap (\(step, answer) -> go acted after (step : taken) (k answer)) offers
+            | acted,
+              Just (payer, answer) <- paymentAnswer prompt (Asked.game asked),
+              payer == pid ->
+                go acted left taken (k answer)
           _ -> [reverse taken]
         Program.Return _ -> [reverse taken]
-   in go False [] (State.runStateT Engine.resumePriority world)
+   in go False through [] (State.runStateT Engine.resumePriority world)
 
 -- | How a line answers a prompt: every answer it may give, as the random bot
 -- gives them (Bot.bot), each beside its step; the answer a kept step gives it,
--- where the step may; and whether the line ends there.
+-- where the step may; and whether it is a choice of targets.
 data Lined r = MkLined [(Step, r)] (Step -> Maybe r) Bool
 
 -- | The prompt's decider, chooser and how a line answers it, where a line
 -- does: a modal choice (Engine.Modal.selections), a cost to cast for, an
 -- optional additional cost's times paid, a variable's value (CR 601.2b), an
 -- announcement of numbers of targets ('announcements', 'announcing') and a
--- choice of targets, which ends it ('aims', 'fitting'; CR 601.2c).
+-- choice of targets ('aims', 'fitting'; CR 601.2c, 603.3d).
 lined :: Prompt.Prompt r -> Maybe (Decider.Decider, PlayerId.PlayerId, Lined r)
 lined prompt = case prompt of
   Prompt.ChooseModes decider chooser _ legal selection ->
