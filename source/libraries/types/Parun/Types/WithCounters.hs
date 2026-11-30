@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.WithCounters where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
@@ -31,7 +34,7 @@ import qualified Parun.Types.Quantity as Quantity
 newtype WithCounters = MkWithCounters
   { counters :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The one-kind row every keyword and every intrinsic ability mints: vanishing's
 -- time counters (CR 702.63a), fading's fade counters (CR 702.32a), modular's

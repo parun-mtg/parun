@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LostPermanent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.SlotName as SlotName
 
@@ -14,4 +17,4 @@ data LostPermanent
   | -- | CR 603.10d: any permanent matching the filter, taken by a player the
     -- relation admits (Zidane, Tantalus Thief).
     Matching PlayerActsOn.PlayerActsOn
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

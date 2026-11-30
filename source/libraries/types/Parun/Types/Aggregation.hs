@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Aggregation where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Trait as Trait
 
@@ -48,4 +51,4 @@ data Aggregation quantity
     -- is what proves the three aggregations come apart: two exiled cards of
     -- unequal mana value read differently under Members, Greatest and this.
     Total quantity
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

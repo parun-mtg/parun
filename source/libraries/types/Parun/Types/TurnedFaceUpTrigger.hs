@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnedFaceUpTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -15,7 +18,7 @@ data TurnedFaceUpTrigger = MkTurnedFaceUpTrigger
     -- bearer's controller: Growing Dread's "whenever you turn".
     player :: PlayerRelation.PlayerRelation
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "When this permanent is turned face up", by anyone. The codec's defaults.
 defaultValue :: TurnedFaceUpTrigger

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Cycling where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Filter as Filter
 
@@ -20,4 +23,4 @@ data Cycling keyword = MkCycling
   { cost :: Cost.Cost keyword,
     searchFor :: Maybe (Filter.Filter keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostChange where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -14,4 +17,4 @@ data CostChange
   | -- | CR 601.2f / 118.8's additional costs applied from another effect
     -- (Drought, Brutal Suppression).
     Add CostAddition.CostAddition
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

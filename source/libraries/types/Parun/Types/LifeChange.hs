@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeChange where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.LifeLossCause as LifeLossCause
@@ -20,4 +23,4 @@ data LifeChange = MkLifeChange
     -- combat damage lifelink gain).
     causedBy :: Maybe Cause.Cause
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

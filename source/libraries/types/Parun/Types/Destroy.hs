@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Destroy where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.SlotName as SlotName
@@ -43,4 +46,4 @@ data Destroy = MkDestroy
     buried :: Maybe SlotName.SlotName,
     permanents :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

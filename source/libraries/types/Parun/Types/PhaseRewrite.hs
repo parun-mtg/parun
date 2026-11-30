@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PhaseRewrite where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 
 -- | CR 614.10 / 614.1b: what a skip does with the step, phase or turn it
@@ -12,4 +15,4 @@ data PhaseRewrite effect
   | -- | CR 614.10b: "you may skip that step instead. If you do, [these effects]"
     -- (Fasting, Time Vault), queued on Parun.Types.GameState's pendingSkipEffects.
     MaySkipFor (Seq.Seq effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

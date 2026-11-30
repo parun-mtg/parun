@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MoveThisFrom where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Zone as Zone
 
@@ -13,4 +16,4 @@ data MoveThisFrom = MkMoveThisFrom
     -- Agent: the bottom of its owner's library.
     destination :: GraveyardCostDestination.GraveyardCostDestination
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

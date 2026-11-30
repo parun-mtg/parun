@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SearchDestination where
+
+import qualified Data.Data as Data
 
 -- | CR 701.23: where a search puts what it finds. The searching rule says only
 -- how to find a card; every card that searches then says what happens to it.
@@ -85,4 +89,4 @@ data SearchDestination
     Top
   | -- | Rhystic Tutor's "put that card into your hand", unrevealed (CR 701.23e).
     Hand
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

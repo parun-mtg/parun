@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DeckLimit where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | How many cards of a card's own name a deck may hold, as the card itself
@@ -9,4 +12,4 @@ data DeckLimit
     UpTo Natural.Natural
   | -- | "A deck can have any number of cards named ~." (CR 100.2a)
     AnyNumber
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

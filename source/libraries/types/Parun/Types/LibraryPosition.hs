@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LibraryPosition where
+
+import qualified Data.Data as Data
 
 -- | CR 401.2's "single face-down pile" is an ORDERED one -- players "can't ...
 -- change the order of cards in a library" -- so a card put into a library
@@ -19,7 +23,7 @@ module Parun.Types.LibraryPosition where
 data LibraryPosition
   = Top
   | Bottom
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)
 
 -- | The position a move that says nothing about one uses.
 --

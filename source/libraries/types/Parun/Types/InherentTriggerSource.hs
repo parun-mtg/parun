@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.InherentTriggerSource where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.PlayerId as PlayerId
@@ -21,4 +24,4 @@ data InherentTriggerSource = MkInherentTriggerSource
   { controller :: PlayerId.PlayerId,
     ability :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

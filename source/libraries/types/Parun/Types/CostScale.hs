@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostScale where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Color as Color
 
 -- | CR 601.2f: how many times an effect's added components join the cost it is
@@ -28,4 +31,4 @@ data CostScale
     -- Parun.Engine.ManaSymbolText.symbolColors is the shared classifier that makes
     -- all three fall out.
     PerColoredSymbol Color.Color
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SideDeck where
+
+import qualified Data.Data as Data
 
 -- | A supplementary deck a player brings beside their library, which begins
 -- the game in the command zone rather than among the deck's cards. One
@@ -16,4 +20,4 @@ data SideDeck
     Planar
   | -- | CR 904.3: the scheme deck.
     Scheme
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaAmong where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ManaType as ManaType
@@ -12,4 +15,4 @@ data ManaAmong = MkManaAmong
   { types :: Set.Set ManaType.ManaType,
     spread :: ColorSpread.ColorSpread
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

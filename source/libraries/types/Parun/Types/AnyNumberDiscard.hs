@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AnyNumberDiscard where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
@@ -20,4 +23,4 @@ data AnyNumberDiscard = MkAnyNumberDiscard
     -- per-player "that many" narrows it by Filter.HeldByRecipient Owner.
     discarded :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

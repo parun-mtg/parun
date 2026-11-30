@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StaticAbility where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
@@ -112,4 +115,4 @@ data StaticAbility ability = MkStaticAbility
     characteristicDefining :: Bool,
     modifications :: NonEmpty.NonEmpty (Modification.Modification ability)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

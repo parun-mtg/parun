@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MovedBetween where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Zone as Zone
 
 -- | The zone pair an event shape matches: where the object left, and where it
@@ -11,4 +14,4 @@ data MovedBetween = MkMovedBetween
   { from :: Zone.Zone,
     to :: Zone.Zone
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

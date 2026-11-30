@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryController where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | Whose control a permanent an effect puts onto the battlefield enters under
@@ -12,4 +15,4 @@ data EntryController
   | -- | CR 110.2a's "unless the effect states otherwise": each object's owner --
     -- undying's and persist's "under its owner's control".
     Owner
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

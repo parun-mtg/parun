@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NamedCopySource where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.FromReference as FromReference
@@ -21,4 +24,4 @@ data NamedCopySource
     -- (Maelstrom Archangel Avatar's "a random card with the same mana cost as
     -- that creature").
     SameManaCostAs ObjectRef.ObjectRef FromReference.FromReference
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

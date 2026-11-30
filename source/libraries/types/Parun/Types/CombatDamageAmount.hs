@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CombatDamageAmount where
+
+import qualified Data.Data as Data
 
 -- | What a creature assigns in place of its power's combat damage. Ordered so
 -- the greater wins over any timestamp (docs/decisions.md, "Whether assigning no
@@ -11,4 +15,4 @@ data CombatDamageAmount
     EqualToToughness
   | -- | CR 510.1a: none at all (Orcish Squatters).
     NoCombatDamage
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

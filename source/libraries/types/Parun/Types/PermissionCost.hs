@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermissionCost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaCost as ManaCost
 
 -- | CR 118.9: the alternative cost a CR 601.3 permission states for the card it
@@ -17,4 +20,4 @@ data PermissionCost
   | -- | CR 118.9 / 119.4: "pay life equal to its mana value rather than paying
     -- its mana cost" (Nashi, Moon Sage's Scion), read off the face being cast.
     PayLifeManaValue
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

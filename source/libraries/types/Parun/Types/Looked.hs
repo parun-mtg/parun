@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Looked where
 
+import qualified Data.Data as Data
 import Data.Set (Set)
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -14,4 +17,4 @@ data Looked = MkLooked
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,
     audience :: Set PlayerId.PlayerId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

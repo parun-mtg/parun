@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerStaticAbility where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Condition as Condition
@@ -58,4 +61,4 @@ data PlayerStaticAbility = MkPlayerStaticAbility
     name :: Maybe AbilityName.AbilityName,
     effect :: PlayerEffect.PlayerEffect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

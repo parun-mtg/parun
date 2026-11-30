@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MovedKinds where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Quantity as Quantity
@@ -136,7 +139,7 @@ data MovedKinds
   | -- | Takesies' "move up to one counter from each permanent": one counter of
     -- one kind the player picks, or none at all (CR 122.5).
     UpToOneChosen
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The count the card asks for, for a caller that reads every Quantity an
 -- effect holds. 'Nothing' under 'Every' and 'EveryOfKind', which ask for a tally

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CausedBy where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -28,4 +31,4 @@ data CausedBy condition = MkCausedBy
     sourceFilter :: Maybe (Filter.Filter Keyword.Keyword),
     condition :: condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

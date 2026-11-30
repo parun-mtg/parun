@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Counter where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SlotName as SlotName
@@ -49,4 +52,4 @@ data Counter = MkCounter
     sources :: Maybe SlotName.SlotName,
     instead :: Maybe CounterDestination.CounterDestination
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

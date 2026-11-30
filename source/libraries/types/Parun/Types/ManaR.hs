@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaR where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -21,4 +24,4 @@ data ManaR = MkManaR
     amount :: ManaScale.ManaScale,
     atLeast :: Maybe Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

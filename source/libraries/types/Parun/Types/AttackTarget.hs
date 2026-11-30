@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackTarget where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -26,4 +29,4 @@ data AttackTarget
     -- its protector is a defending player, so a Siege's own controller can attack
     -- it (CR 310.12a puts the protector among the controller's opponents).
     OfBattle ObjectId.ObjectId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

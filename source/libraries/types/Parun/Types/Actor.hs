@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Actor where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | Which end of a relation atom acted: the candidate, the evaluation's source,
@@ -19,4 +22,4 @@ data Actor
     -- Unprinted: a crewer naming a slot; Parun.FilterPositionLintSpec's "CR
     -- 702.122c no card names a slot as a crewer" keeps it out of card data.
     InSlot SlotName.SlotName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

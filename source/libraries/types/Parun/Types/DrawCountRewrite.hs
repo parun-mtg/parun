@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DrawCountRewrite where
+
+import qualified Data.Data as Data
 
 -- | CR 121.2a / 614.1a: how a replacement rewrites an instruction to draw cards,
 -- applied before any of the individual draws (CR 616.1g).
@@ -10,4 +14,4 @@ data DrawCountRewrite
   = -- | CR 614.1a: Alms Collector's "instead you and that player each draw a
     -- card" -- the row's controller and the instructed player each draw one.
     EachDrawOne
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

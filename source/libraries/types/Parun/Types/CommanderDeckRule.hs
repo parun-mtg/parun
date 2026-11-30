@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CommanderDeckRule where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -12,4 +15,4 @@ data CommanderDeckRule
     AnyColorIdentity (Filter.Filter Keyword.Keyword)
   | -- | Matching cards' identity may add one colour the deck chooses (CR 903.5e).
     ChosenExtraColor (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BlockProducer where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 
@@ -14,4 +17,4 @@ data BlockProducer
   | -- | CR 509.3b: an effect made a creature already on the battlefield block,
     -- with the attacker's blockers just after it (CR 509.3e's other comparand).
     ByEffect (Set.Set ObjectId.ObjectId)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

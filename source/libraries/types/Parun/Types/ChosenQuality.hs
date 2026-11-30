@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChosenQuality where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -39,4 +42,4 @@ data ChosenQuality
     Letter
   | -- | CR 607.2d: one card of the pile the Filter matches, replacing the last, written to its ExileLink.chosen (Koh, the Face Stealer).
     ExiledCard ExiledPile.ExiledPile (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

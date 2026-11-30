@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CastFromZone where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CostComponent as CostComponent
@@ -82,4 +85,4 @@ data CastFromZone = MkCastFromZone
     -- both.
     outsideTheGame :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

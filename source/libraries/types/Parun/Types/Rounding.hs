@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Rounding where
+
+import qualified Data.Data as Data
 
 -- | CR 107.1a: which way a calculation that could yield a fraction is rounded.
 --
@@ -17,4 +21,4 @@ module Parun.Types.Rounding where
 data Rounding
   = Up
   | Down
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

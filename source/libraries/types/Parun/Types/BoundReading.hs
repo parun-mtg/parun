@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BoundReading where
+
+import qualified Data.Data as Data
 
 -- | Which incarnation of a bound object Parun.Types.Scope's OverBound counts and
 -- Parun.Types.Filter's HoldsBoundAtLeast reads the holder of.
@@ -9,4 +13,4 @@ data BoundReading
     -- read by last known information; Flood of Tears' "nontoken permanents you
     -- control" returned to hand.
     BeforeMove
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

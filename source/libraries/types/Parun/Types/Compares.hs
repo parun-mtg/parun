@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Compares where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Quantity as Quantity
 
@@ -27,4 +30,4 @@ data Compares = MkCompares
     comparison :: Comparison.Comparison,
     threshold :: Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

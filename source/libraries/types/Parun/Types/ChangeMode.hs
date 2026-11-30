@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChangeMode where
+
+import qualified Data.Data as Data
 
 -- | CR 105.3 / 205.1a / 205.1b: whether the colours or subtypes an effect gives
 -- replace the object's existing ones or join them ("in addition to its other
@@ -8,4 +12,4 @@ data ChangeMode
     Replace
   | -- | CR 105.3 / 205.1b: the new values join the old (Painter's Servant, Urborg).
     InAddition
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

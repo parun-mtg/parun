@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Timestamp where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 613.7: within a layer, continuous effects apply in timestamp order. A
@@ -16,4 +19,4 @@ import qualified Numeric.Natural as Natural
 newtype Timestamp = MkTimestamp
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeTally where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -11,4 +14,4 @@ data LifeTally = MkLifeTally
     direction :: LifeDirection.LifeDirection,
     turn :: WhichTurn.WhichTurn
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

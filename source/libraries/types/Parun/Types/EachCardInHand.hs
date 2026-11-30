@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EachCardInHand where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -35,4 +38,4 @@ data EachCardInHand = MkEachCardInHand
   { hands :: ZoneScope.ZoneScope,
     filter :: Maybe (Filter.Filter Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

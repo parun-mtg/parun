@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Format where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Types.DraftBooster as DraftBooster
@@ -17,4 +20,4 @@ data Format = MkFormat
     -- for every other format.
     boosters :: Set.Set DraftBooster.DraftBooster
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

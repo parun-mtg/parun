@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -14,4 +17,4 @@ data EntryR ability effect = MkEntryR
   { matching :: Filter.Filter Keyword.Keyword,
     rewrite :: EntryRewrite.EntryRewrite ability effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

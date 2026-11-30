@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamageRewrite where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CounterKind as CounterKind
@@ -191,4 +194,4 @@ data DamageRewrite effect
   | -- | CR 614.1a / 701.69a: the event still happens, and the row's own
     -- permanent's marked damage is healed first (Wolverine, Fierce Fighter).
     HealSourceFirst
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

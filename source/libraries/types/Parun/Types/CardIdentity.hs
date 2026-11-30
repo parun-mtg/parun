@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CardIdentity where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -11,4 +14,4 @@ data CardIdentity = MkCardIdentity
     -- | CR 108.3: who started the game with it, or brought it in.
     startingOwner :: PlayerId.PlayerId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

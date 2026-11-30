@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RestrictedCreatures where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -25,4 +28,4 @@ data RestrictedCreatures named
     -- so it reaches permanents that were not on the battlefield when it began.
     -- Bad Wolf Bay's entry prohibition matches cards in exile.
     Matching (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

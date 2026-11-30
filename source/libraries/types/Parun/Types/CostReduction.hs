@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostReduction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.Filter as Filter
@@ -83,4 +86,4 @@ data CostReduction = MkCostReduction
     -- "costs {2} more", which joins Parun.Types.CostAdjustments.increases whole.
     direction :: CostDirection.CostDirection
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

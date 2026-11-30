@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ShownCards where
+
+import qualified Data.Data as Data
 
 -- | CR 401.5 / 400.2 / 708.5: which of a player's hidden cards a standing grant
 -- shows.
@@ -9,4 +13,4 @@ data ShownCards
     TopOfLibrary
   | -- | CR 708.5: each face-down creature the player controls.
     FaceDownCreatures
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

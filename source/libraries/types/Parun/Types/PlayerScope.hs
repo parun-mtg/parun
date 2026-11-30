@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerScope where
 
+import qualified Data.Data as Data
 import Data.Set (Set)
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackedDuring as AttackedDuring
@@ -66,4 +69,4 @@ data PlayerScope
   | -- | CR 508.1b / 508.5: the players who, in the window, attacked the perspective or a
     -- permanent of one of these kinds the perspective then defended.
     AttackedYou AttackedDuring.AttackedDuring (Set AttackTargetKind.AttackTargetKind)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

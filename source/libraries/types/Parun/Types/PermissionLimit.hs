@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermissionLimit where
+
+import qualified Data.Data as Data
 
 -- | CR 601.3: how often a permission an effect grants may be used. Johann,
 -- Apprentice Sorcerer's "Once each turn, you may cast an instant or sorcery
@@ -47,4 +51,4 @@ data PermissionLimit
     -- "no card writes OncePerEffect where no stored row carries it" keeps a
     -- card from writing one.
     OncePerEffect
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

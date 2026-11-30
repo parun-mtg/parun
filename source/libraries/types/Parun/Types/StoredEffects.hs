@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StoredEffects where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
 import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
@@ -105,4 +108,4 @@ data StoredEffects = MkStoredEffects
     -- CR 603.10 sample is retaken after them. Empty at every priority window.
     pendingEntryEffects :: Seq.Seq PendingEntryEffect.PendingEntryEffect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

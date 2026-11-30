@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Grouping where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.SlotName as SlotName
 
@@ -10,4 +13,4 @@ data Grouping
   | -- | CR 700.3: the piles an earlier instruction of this resolution bound
     -- under these slots, in order (Raging River's "left" and "right").
     Piles (NonEmpty.NonEmpty SlotName.SlotName)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

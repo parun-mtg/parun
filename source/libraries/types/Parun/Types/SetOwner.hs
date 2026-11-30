@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SetOwner where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -11,4 +14,4 @@ data SetOwner = MkSetOwner
     -- | What changes owner.
     ref :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

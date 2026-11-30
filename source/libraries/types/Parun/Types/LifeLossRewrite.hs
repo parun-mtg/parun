@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeLossRewrite where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Scaling as Scaling
 
@@ -67,4 +70,4 @@ data LifeLossRewrite
   | -- | CR 614.1a / 701.27a / 119.5: transform the row's source and set the
     -- player's life total to this, and they lose if it did not turn (Enduring Angel).
     TransformSourceOrLose Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

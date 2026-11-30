@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnScope where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | CR 102.1 / 109.5: whose turn a phase-scoped ability means. "At the
@@ -23,4 +26,4 @@ data TurnScope
     PlayersTurn PlayerRef.PlayerRef
   | -- | CR 103.8: the game's first turn, whoever takes it ("the first upkeep of the game", Two Streams Facility).
     FirstTurnOfGame
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

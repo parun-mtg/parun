@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Undoing where
+
+import qualified Data.Data as Data
 
 -- | Why CR 734.1 reversed a cast, an activation or a combat declaration.
 data Undoing
@@ -10,4 +14,4 @@ data Undoing
     IllegalDeclaration
   | -- | It repeated a game choice a fragmented loop had already made (CR 733.3).
     RepeatedLoop
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

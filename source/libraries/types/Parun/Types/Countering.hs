@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Countering where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -66,4 +69,4 @@ data Countering = MkCountering
     -- Nothing for an ability and for a spell nobody cast (CR 707.10's copy).
     caster :: Maybe PlayerId.PlayerId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

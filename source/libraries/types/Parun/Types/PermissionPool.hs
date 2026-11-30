@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermissionPool where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ExiledPile as ExiledPile
 
 -- | CR 601.3 / 607.2a: which cards of the zone a CR 601.3 permission opens it
@@ -14,4 +17,4 @@ data PermissionPool
     -- permission's controller controlled exiled, whatever its source (Evelyn,
     -- the Covetous).
     ExiledByYou
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

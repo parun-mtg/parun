@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.History where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -38,4 +41,4 @@ data History = MkHistory
     -- Parun.Engine.Resolve.noteResolved.
     resolvedNames :: !(Map.Map PlayerId.PlayerId (Set.Set CardName.CardName))
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

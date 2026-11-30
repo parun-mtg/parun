@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SetClassLevel where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.SlotName as SlotName
 
@@ -17,4 +20,4 @@ data SetClassLevel = MkSetClassLevel
   { level :: ClassLevel.ClassLevel,
     slot :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TopOfLibrary where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -27,4 +30,4 @@ data TopOfLibrary = MkTopOfLibrary
     -- Bottom for The Temporal Anchor's "cards from the bottom of your library".
     end :: LibraryPosition.LibraryPosition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

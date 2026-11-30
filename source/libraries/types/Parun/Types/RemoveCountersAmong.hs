@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RemoveCountersAmong where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RemovalCount as RemovalCount
@@ -16,4 +19,4 @@ data RemoveCountersAmong = MkRemoveCountersAmong
     kind :: WhichCounters.WhichCounters Keyword.Keyword,
     tally :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

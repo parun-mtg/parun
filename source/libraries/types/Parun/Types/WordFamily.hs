@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.WordFamily where
+
+import qualified Data.Data as Data
 
 -- | CR 612.2: which kind of word a text-changing effect replaces, since a
 -- text-changer changes only words used in the correct way. Named for the words a
@@ -17,4 +21,4 @@ data WordFamily
     EnchantmentType
   | -- | CR 105.1's five, CR 612.2's "color word being used as a color word".
     Color
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

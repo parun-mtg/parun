@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CastsCounted where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EventGroup as EventGroup
 
 -- | CR 601.2i: which of this turn's casts a CR 601.3 cast limit counts.
@@ -10,4 +13,4 @@ data CastsCounted
     FromNow
   | -- | The casts logged in this event group or later: FromNow as baked.
     Since EventGroup.EventGroup
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

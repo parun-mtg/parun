@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActiveBlockRequirement where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -45,4 +48,4 @@ data ActiveBlockRequirement = MkActiveBlockRequirement
     -- | Parun.Types.RequireBlock's `arity`.
     arity :: RequirementArity.RequirementArity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

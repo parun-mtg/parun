@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Planeswalk where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
 
@@ -10,4 +13,4 @@ data Planeswalk = MkPlaneswalk
     to :: Maybe ObjectRef.ObjectRef,
     away :: PlaneswalkAway.PlaneswalkAway
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

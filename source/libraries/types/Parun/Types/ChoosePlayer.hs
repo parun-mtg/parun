@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChoosePlayer where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
@@ -31,4 +34,4 @@ data ChoosePlayer = MkChoosePlayer
     -- opponent chooses a player". The scope is still read against "you".
     chooser :: PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

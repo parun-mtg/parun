@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackedDuring where
+
+import qualified Data.Data as Data
 
 -- | CR 508.1a: which turn's attacker declarations PlayerScope.AttackedYou and
 -- PlayerRef.AttackedByBound read.
@@ -8,4 +12,4 @@ data AttackedDuring
     TheirLastTurn
   | -- | CR 500.1: the turn in progress (Sandswirl Wanderglyph).
     ThisTurn
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostComponent where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.CardsFromHand as CardsFromHand
@@ -300,4 +303,4 @@ data CostComponent keyword
     VariableAtLeast Natural.Natural
   | -- | CR 118.6 / Merseine: pay the mana cost of the object the cost is on, or of its host, folded into the mana part by Parun.Engine.Cost.withManaCostsOf.
     PayManaCostOf Hop.Hop
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

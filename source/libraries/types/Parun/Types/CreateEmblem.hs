@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CreateEmblem where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | CR 114.2's "[Player] gets an emblem with [ability]": WHO gets it, and the
@@ -16,4 +19,4 @@ data CreateEmblem card = MkCreateEmblem
     -- APNAP order, and one naming nobody gives none.
     player :: PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FloatingCandidate where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Timestamp as Timestamp
 
@@ -13,4 +16,4 @@ data FloatingCandidate = MkFloatingCandidate
   { source :: ObjectId.ObjectId,
     timestamp :: Timestamp.Timestamp
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

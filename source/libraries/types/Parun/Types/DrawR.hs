@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DrawR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Filter as Filter
@@ -30,4 +33,4 @@ data DrawR effect = MkDrawR
     sourceFilter :: Maybe (Filter.Filter Keyword.Keyword),
     rewrite :: DrawRewrite.DrawRewrite effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaProduction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorSpread as ColorSpread
@@ -88,4 +91,4 @@ data ManaProduction
     ColorAmong ColorAmong.ColorAmong
   | -- | CR 106.8-106.11: the mana the mana costs of the permanents the filter matches represent, a half chosen per hybrid symbol (Elemental Resonance).
     ManaCostOf (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

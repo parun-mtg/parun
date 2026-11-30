@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaUnit where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
@@ -143,4 +146,4 @@ data ManaUnit = MkManaUnit
     -- 400.7) that produced none of it.
     producer :: Maybe ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

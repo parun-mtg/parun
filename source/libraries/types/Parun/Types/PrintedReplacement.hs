@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PrintedReplacement where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Condition as Condition
@@ -80,4 +83,4 @@ data PrintedReplacement card ability effect = MkPrintedReplacement
     -- triggered one.
     name :: Maybe AbilityName.AbilityName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

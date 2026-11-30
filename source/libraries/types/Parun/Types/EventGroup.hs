@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EventGroup where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 704.3 / CR 608.2f: which recorded events were ONE event. Every entry in
@@ -28,7 +31,7 @@ import qualified Numeric.Natural as Natural
 newtype EventGroup = MkEventGroup
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The group a game's first event is stamped with. Groups only ever increase
 -- within a game, so this is a starting point rather than a value anything

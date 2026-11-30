@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.HiddenZone where
+
+import qualified Data.Data as Data
 
 -- | CR 400.2: a hidden zone each player has their own of (CR 400.1), which
 -- Parun.Types.RandomCard picks out of.
@@ -7,4 +11,4 @@ data HiddenZone
     Hand
   | -- | CR 401.2.
     Library
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

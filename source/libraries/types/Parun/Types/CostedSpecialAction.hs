@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostedSpecialAction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 -- | Which CR 116.2 special action a Parun.Types.CostSubject.SpecialActions
@@ -14,4 +17,4 @@ data CostedSpecialAction
     Foretell
   | -- | CR 116.2b / 708.7: turning a permanent face up by this procedure.
     TurnFaceUp TurnUpProcedure.TurnUpProcedure
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

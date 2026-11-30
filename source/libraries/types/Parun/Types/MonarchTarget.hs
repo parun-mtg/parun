@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MonarchTarget where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | Which player an Effect.BecomeMonarch names. CR 726.1 says only that "an
@@ -23,4 +26,4 @@ data MonarchTarget
     -- also what makes Effect.BecomeMonarch a slot-reading opcode for
     -- Parun.Engine.Resolve.Slots.slotsOf and the dataflow lint.
     InSlot SlotName.SlotName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

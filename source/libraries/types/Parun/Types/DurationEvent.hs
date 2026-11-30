@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DurationEvent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
@@ -22,4 +25,4 @@ data DurationEvent
     BoundCardCast SlotName.SlotName
   | -- | BoundCardCast with its slot baked by Parun.Engine.Expiry.arm; runtime-only, Parun.Types.Filter's IsObject posture.
     CardCast ObjectId.ObjectId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

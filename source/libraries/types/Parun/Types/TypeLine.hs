@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TypeLine where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Subtype as Subtype
@@ -11,7 +14,7 @@ data TypeLine = MkTypeLine
     -- | In printed order (CR 205.3a), each once; every rule reads them as a set.
     subtypes :: [Subtype.Subtype]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 114.3 \/ 114.5: no types at all -- what an emblem's face carries, since
 -- "an emblem has no characteristics other than the abilities defined by the

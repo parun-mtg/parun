@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TapForTotalPower where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TapKeyword as TapKeyword
@@ -23,4 +26,4 @@ data TapForTotalPower keyword = MkTapForTotalPower
     -- outside one (data/cards/synthetic-crewed-battery.json).
     keywordCost :: Maybe TapKeyword.TapKeyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

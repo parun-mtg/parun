@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AppliedReduction where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 import qualified Parun.Types.ManaCost as ManaCost
 import Parun.Types.ManaFilter (ManaFilter)
@@ -47,4 +50,4 @@ data AppliedReduction = MkAppliedReduction
     -- symbol it does not admit, leaving either to do nothing at all.
     reducesOnly :: Maybe ManaFilter
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamagePart where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 
@@ -20,4 +23,4 @@ data DamagePart = MkDamagePart
     -- same pre-effect state.
     quantity :: Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

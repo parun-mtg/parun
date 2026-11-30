@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CompanionCondition where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 
@@ -20,4 +23,4 @@ data CompanionCondition keyword
   | -- | CR 702.139a / 205.2a: some one card type is shared by every card in the
     -- starting deck that matches the Filter.
     SharedCardType (Filter.Filter keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

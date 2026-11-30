@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CountersOnThis where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.SlotName as SlotName
@@ -23,4 +26,4 @@ data CountersOnThis keyword = MkCountersOnThis
     -- on.
     holder :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

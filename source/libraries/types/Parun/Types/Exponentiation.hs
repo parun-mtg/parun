@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Exponentiation where
+
+import qualified Data.Data as Data
 
 -- | The payload of Parun.Types.Arithmetic's Exponentiation arm: a base raised to an
 -- exponent (CR 107.1), which is how Mathemagics' "2ˣ cards" reads.
@@ -9,4 +13,4 @@ data Exponentiation quantity = MkExponentiation
   { base :: quantity,
     exponent :: quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

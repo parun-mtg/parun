@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OptionalDecision where
+
+import qualified Data.Data as Data
 
 -- | CR 603.5 / 608.2d: a player's answer to a printed "may" as the spell or
 -- ability resolves. CR 603.5's own wording supplies both names.
@@ -8,4 +12,4 @@ module Parun.Types.OptionalDecision where
 data OptionalDecision
   = Declines
   | Exercises
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

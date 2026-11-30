@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChosenCardInGraveyard where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -36,4 +39,4 @@ data ChosenCardInGraveyard = MkChosenCardInGraveyard
     -- Read where the total is. Proved by the Eerie Ultimatum scenarios.
     differentIn :: Set.Set DifferentIn.DifferentIn
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

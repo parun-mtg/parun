@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryRewrite where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
@@ -200,4 +203,4 @@ data EntryRewrite ability effect
     -- StoredEffects.pendingEntryEffects for Parun.Engine.Resolve.Effect.runEntryEffects to
     -- drain.
     RunEffects (Seq.Seq effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -86,6 +86,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
@@ -97,6 +98,7 @@ import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
@@ -253,6 +255,31 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     adds "a haunt" (\gs -> gs {GameState.haunting = Map.singleton islandId tombId})
     adds "an encoding" (\gs -> gs {GameState.encoded = Map.singleton islandId tombId})
     adds "an exile pile" (\gs -> gs {GameState.exilePiles = Map.singleton islandId (Timestamp.MkTimestamp 0)})
+
+  Spec.it s "the key renumbers ids and timestamps and keeps every other field" $ do
+    island <- S.printingOf s registry "Island"
+    -- One board of two Islands built twice, the second from later id and
+    -- timestamp supplies: the same state, as is a choice of the same Island in
+    -- each (CR 400.7, 613.7). Then a difference held only deep in the record,
+    -- where `cheap` cannot see it -- a life total, a tapped Island, the order
+    -- of the two Islands' timestamps -- is each a new state.
+    let build gs0 =
+          let (first, gs1) = S.addPermanent island S.alice gs0
+              (second, gs2) = S.addPermanent island S.alice gs1
+           in (first, second, gs2)
+        empty = Setup.emptyGame S.bothPlayers
+        later = empty {GameState.bookkeeping = (GameState.bookkeeping empty) {Bookkeeping.nextObjectId = ObjectId.MkObjectId 100, Bookkeeping.nextTimestamp = Timestamp.MkTimestamp 100}}
+        (first, second, here) = build empty
+        (first', _, there) = build later
+        differs gs = Fragmented.digest gs /= Fragmented.digest here
+        stampOf oid = maybe (Timestamp.MkTimestamp 0) Object.timestamp (Map.lookup oid (GameState.objects here))
+        restamp oid ts = Map.adjust (\obj -> obj {Object.timestamp = ts}) oid
+    Spec.assertEqWith s "CR 733.3 the board built from later supplies is no new state" (Fragmented.digest there == Fragmented.digest here) True
+    Spec.assertEqWith s "CR 733.3 a choice of the same Island is the same choice" (Fragmented.choiceKey (Fragmented.digest there) (Action.Play first' Nothing) == Fragmented.choiceKey (Fragmented.digest here) (Action.Play first Nothing)) True
+    Spec.assertEqWith s "CR 733.3 a choice of the other Island is another choice" (Fragmented.choiceKey (Fragmented.digest here) (Action.Play second Nothing) == Fragmented.choiceKey (Fragmented.digest here) (Action.Play first Nothing)) False
+    Spec.assertEqWith s "CR 733.3 a life total is a new state" (differs here {GameState.players = Map.adjust (\player -> player {Player.life = Player.life player - 1}) S.alice (GameState.players here)}) True
+    Spec.assertEqWith s "CR 733.3 a tapped Island is a new state" (differs here {GameState.objects = Map.adjust (\obj -> obj {Object.tapped = TapState.Tapped}) first (GameState.objects here)}) True
+    Spec.assertEqWith s "CR 733.3 the Islands' timestamps swapped is a new state" (differs here {GameState.objects = restamp first (stampOf second) (restamp second (stampOf first) (GameState.objects here))}) True
 
   Spec.it s "an activation is refused as paid, not as announced" $ do
     birds <- S.printingOf s registry "Birds of Paradise"

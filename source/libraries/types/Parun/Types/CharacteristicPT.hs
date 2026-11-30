@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CharacteristicPT where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 208.2's characteristic-defining power and toughness -- the pair a printed
@@ -14,4 +17,4 @@ data CharacteristicPT = MkCharacteristicPT
   { power :: Quantity.Quantity,
     toughness :: Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

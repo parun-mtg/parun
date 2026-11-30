@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EventExpiry where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -10,4 +13,4 @@ data EventExpiry = MkEventExpiry
   { controller :: PlayerId.PlayerId,
     event :: DurationEvent.DurationEvent
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

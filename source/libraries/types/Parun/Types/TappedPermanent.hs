@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TappedPermanent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -11,4 +14,4 @@ data TappedPermanent
   | -- | A permanent the Filter admits (Autumn Willow, Harmony's "a land
     -- creature").
     Matching (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

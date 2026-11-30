@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Mana where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaUnit as ManaUnit
 
 -- | A mana pool's contents (CR 106.4): a multiset of units, NOT counts per type.
@@ -11,4 +14,4 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 newtype Mana = MkMana
   { unwrap :: [ManaUnit.ManaUnit]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

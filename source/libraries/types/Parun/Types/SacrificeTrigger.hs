@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SacrificeTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.SacrificeCause as SacrificeCause
@@ -17,4 +20,4 @@ data SacrificeTrigger = MkSacrificeTrigger
     -- ordinary sacrifices" keeps it out of card data.
     cause :: Maybe SacrificeCause.SacrificeCause
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

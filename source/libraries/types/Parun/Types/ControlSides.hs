@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ControlSides where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.SlotName as SlotName
 
@@ -23,4 +26,4 @@ data ControlSides
   | -- | Spawnbroker's "exchange control of target creature you control and target
     -- creature ... an opponent controls": one permanent out of each of two slots.
     BetweenSlots ControlSlots.ControlSlots
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

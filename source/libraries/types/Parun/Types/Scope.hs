@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Scope where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.InZone as InZone
@@ -96,4 +99,4 @@ data Scope keyword
   | -- | CR 400.1: the objects in every zone; the Filter says which -- Tangleweave
     -- Armor's "your commanders", found in all zones (CR 903.3e).
     Anywhere
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Optionality where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -55,4 +58,4 @@ data Optionality
     -- by Parun.VoteSpec's "CR 101.4b each seat with no votes decides and puts its
     -- card before the next seat is asked".
     Optional PlayerRef.PlayerRef MayPass.MayPass
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

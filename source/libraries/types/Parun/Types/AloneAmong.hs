@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AloneAmong where
+
+import qualified Data.Data as Data
 
 -- | Which other attackers make a creature not alone: those declared, for an
 -- attack trigger's "attacks alone", or those attacking now, for a filter's "is
@@ -9,4 +13,4 @@ data AloneAmong
   | -- | CR 506.6: it attacks a player, and no other attacker attacks that
     -- player.
     AttackersOfItsPlayer
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CandidateId where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 
@@ -29,4 +32,4 @@ import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 data CandidateId
   = OfPermanent PermanentCandidate.PermanentCandidate
   | OfFloating FloatingCandidate.FloatingCandidate
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

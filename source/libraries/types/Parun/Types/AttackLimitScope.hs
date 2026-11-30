@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackLimitScope where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerScope as PlayerScope
 
 -- | What a scoped bound on attackers counts the attackers OF (CR 508.1c, CR
@@ -11,4 +14,4 @@ data AttackLimitScope
   | -- | CR 306.6 / 310.5: the creatures attacking the permanent holding the
     -- ability (Tomik, Orzhov Lawmage's granted "can attack this planeswalker").
     Source
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

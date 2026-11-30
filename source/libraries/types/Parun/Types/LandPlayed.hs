@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LandPlayed where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ObjectId as ObjectId
@@ -19,4 +22,4 @@ data LandPlayed = MkLandPlayed
     -- "a card exiled with this creature").
     exiledWith :: Maybe ExileLink.ExileLink
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Shows where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.ShownCards as ShownCards
 
@@ -8,4 +11,4 @@ data Shows = MkShows
   { cards :: ShownCards.ShownCards,
     to :: Audience.Audience
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

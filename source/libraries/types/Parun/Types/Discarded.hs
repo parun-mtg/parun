@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Discarded where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.DiscardCause as DiscardCause
@@ -44,4 +47,4 @@ data Discarded = MkDiscarded
     -- reason: CR 702.29c's trigger reads it, and the ability may be gone by then.
     announcedX :: Maybe Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

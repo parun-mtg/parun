@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyStackObject where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -70,7 +73,7 @@ data CopyStackObject ability = MkCopyStackObject
     -- wither". data/scenarios/spinerock-tyrant proves it.
     slot :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What a card making one copy writes, and the value the codec elides.
 defaultQuantity :: Quantity.Quantity

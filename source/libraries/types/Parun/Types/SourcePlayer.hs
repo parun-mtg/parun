@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SourcePlayer where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | Which players an ability's SOURCE names, read off the source itself:
@@ -13,4 +16,4 @@ data SourcePlayer
     Chosen
   | -- | CR 607.2f: the players whose last choice for the source was its word at this 1-based position (Object.chosenNumberBy; Two Streams Facility).
     LastChoseWord Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

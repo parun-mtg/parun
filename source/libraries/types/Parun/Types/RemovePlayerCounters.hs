@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RemovePlayerCounters where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -16,4 +19,4 @@ data RemovePlayerCounters = MkRemovePlayerCounters
     -- "that much" (Leeches) -- Parun.Types.RemoveCounters' tally, on a player.
     tally :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

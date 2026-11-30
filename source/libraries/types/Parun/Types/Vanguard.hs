@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Vanguard where
+
+import qualified Data.Data as Data
 
 -- | CR 313.6 \/ 313.7: the two modifiers a vanguard card prints in its lower
 -- corners, which CR 902.4 and CR 902.5 turn into its owner's starting totals.
@@ -22,4 +26,4 @@ data Vanguard = MkVanguard
     -- normally twenty (CR 902.4).
     lifeModifier :: Integer
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

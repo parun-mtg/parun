@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RiderClause where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 
 -- | Which clause of a keyword ability's printed rider (CR 602.5) a
@@ -16,4 +19,4 @@ data RiderClause
   | -- | CR 602.5b's once-only limit lifted, as though the ability hadn't been
     -- activated (Elvish Refueler).
     AsThoughNotActivated
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

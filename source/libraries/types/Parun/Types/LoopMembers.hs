@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LoopMembers where
+
+import qualified Data.Data as Data
 
 -- | Which of the players and objects a CR 608.2f loop sweeps it actually runs
 -- over (Parun.Types.ForEach).
@@ -12,4 +16,4 @@ data LoopMembers
   | -- | Exactly one of them, chosen likewise (CR 608.2d) -- Zevlor, Elturel
     -- Exile's "choose that player or a permanent they control".
     One
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExilePlayPermission where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Expiry as Expiry
@@ -130,7 +133,7 @@ data ExilePlayPermission = MkExilePlayPermission
     -- Yawning Portal\'s "that spell has undaunted".
     keywords :: [Keyword.Keyword]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 601.3: the permission `player` holds from `source` that states nothing
 -- but the play -- no duration (CR 611.2a), no rider (CR 118.14), no cost (CR

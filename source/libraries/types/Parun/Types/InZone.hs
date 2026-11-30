@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.InZone where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Zone as Zone
 
@@ -16,4 +19,4 @@ data InZone = MkInZone
   { zone :: Zone.Zone,
     player :: PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

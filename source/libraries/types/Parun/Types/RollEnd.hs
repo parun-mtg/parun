@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RollEnd where
+
+import qualified Data.Data as Data
 
 -- | Which end of the used results Parun.Types.RollExtreme names, where several
 -- players rolled (CR 706.1).
@@ -10,4 +14,4 @@ data RollEnd
     -- rerolling until one is (Ricochet's "reroll to break ties, if
     -- necessary"; docs/decisions.md, "Who rerolls Ricochet's tie").
     LowestBreakingTies
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

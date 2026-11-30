@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DungeonRoom where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -35,4 +38,4 @@ data DungeonRoom card = MkDungeonRoom
     -- has the player choose one, and nothing ranks them.
     exits :: Set.Set RoomIndex.RoomIndex
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CastingPermission where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CostComponent as CostComponent
@@ -69,4 +72,4 @@ data CastingPermission
     -- Face.delayedAbilities) a cast using the permission any time a sorcery
     -- couldn't have been cast (CR 307.5a) creates, Spider Climb's.
     CastAsThoughItHadFlash (Maybe Condition.Condition) (Maybe ManaCost.ManaCost) [CostComponent.CostComponent Keyword.Keyword] (Maybe AbilityName.AbilityName)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

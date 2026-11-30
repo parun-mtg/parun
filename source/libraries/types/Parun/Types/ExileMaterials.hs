@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExileMaterials where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 
@@ -35,4 +38,4 @@ data ExileMaterials keyword = MkExileMaterials
     -- for one. Proved by its scenarios.
     oneEach :: [Filter.Filter keyword]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

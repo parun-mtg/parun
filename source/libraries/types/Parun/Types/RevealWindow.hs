@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RevealWindow where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ObjectId as ObjectId
 
@@ -13,4 +16,4 @@ data RevealWindow
     UntilFirstTurn
   | -- | CR 702.57b: until a step that isn't that turn's upkeep begins.
     DuringUpkeep Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

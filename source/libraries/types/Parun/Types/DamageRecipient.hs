@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamageRecipient where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -16,4 +19,4 @@ data DamageRecipient keyword
     -- Binding.eventAmount holding the damage dealt to it; @Filter.And []@
     -- qualifies nothing.
     Permanent CardType.CardType (Filter.Filter keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

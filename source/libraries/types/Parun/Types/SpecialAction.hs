@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpecialAction where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Cost as Cost
@@ -72,4 +75,4 @@ data SpecialAction effect
     -- though CR 116.2 lists no such row. "You" is the granting object's
     -- controller (Parun.Engine.Action.sorcerySpeedGrants).
     PerformAsASorcery (Seq.Seq effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

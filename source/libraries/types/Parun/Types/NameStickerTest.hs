@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NameStickerTest where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.LetterCount as LetterCount
 
 -- | Which name stickers Parun.Types.Quantity's NameStickers counts.
@@ -10,4 +13,4 @@ data NameStickerTest
     WithLetterCount LetterCount.LetterCount
   | -- | CR 123.6d: a name sticker beginning with the source's chosen letter (ChosenQuality.Letter), spaces and punctuation ignored.
     BeginningWithChosenLetter
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

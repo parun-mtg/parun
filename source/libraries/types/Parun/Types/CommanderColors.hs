@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CommanderColors where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -10,4 +13,4 @@ data CommanderColors = MkCommanderColors
   { player :: PlayerRef.PlayerRef,
     colors :: Set.Set Color.Color
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

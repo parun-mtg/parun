@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.InitiativeTarget where
+
+import qualified Data.Data as Data
 
 -- | Which player an Effect.TakeTheInitiative names. CR 727.1 leaves the naming
 -- to the effect, so this enumerates the two ways the pool and the rulebook do
@@ -22,4 +26,4 @@ data InitiativeTarget
     -- combat-damage hand-off): the controller of the object bound as the
     -- ability's source.
     ControllerOfSource
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

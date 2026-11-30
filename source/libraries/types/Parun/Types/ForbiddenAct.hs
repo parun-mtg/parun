@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ForbiddenAct where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.CausedAct as CausedAct
@@ -48,4 +51,4 @@ data ForbiddenAct
     -- the act by a spell or ability whose controller the scope names, anchored
     -- to the prohibited player (Parun.Types.CantSearchLibraries' cause).
     CausedTo CausedAct.CausedAct PlayerScope.PlayerScope
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

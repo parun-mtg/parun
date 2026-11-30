@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StickerKind where
+
+import qualified Data.Data as Data
 
 -- | CR 123.1: the four kinds of sticker. A classification the closed half
 -- cases on, CounterKind's standing; Ord is load-bearing (Set keys).
@@ -11,4 +15,4 @@ data StickerKind
     PowerToughness
   | -- | CR 123.9.
     Art
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

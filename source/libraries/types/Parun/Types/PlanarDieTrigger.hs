@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlanarDieTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -12,4 +15,4 @@ data PlanarDieTrigger = MkPlanarDieTrigger
     -- | Nothing matches every face.
     face :: Maybe PlanarDieFace.PlanarDieFace
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

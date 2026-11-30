@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExtraTurn where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -37,4 +40,4 @@ data ExtraTurn = MkExtraTurn
     skipped :: Set.Set PhaseSelector.PhaseSelector,
     createdAt :: Timestamp.Timestamp
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Earthbend where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 
@@ -19,4 +22,4 @@ data Earthbend = MkEarthbend
   { quantity :: Quantity.Quantity,
     ref :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

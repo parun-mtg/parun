@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActiveEvasion where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -35,4 +38,4 @@ data ActiveEvasion = MkActiveEvasion
     -- context (Parun.Types.ForbidBeingBlocked's 'blockers').
     blockers :: Filter.Filter Keyword.Keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LaterPayment where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Duration as Duration
@@ -14,4 +17,4 @@ data LaterPayment effect = MkLaterPayment
     -- | What each payment does, without the stack (CR 116.1).
     effects :: Seq.Seq effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActiveAttackRequirement where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ObjectId as ObjectId
@@ -56,4 +59,4 @@ data ActiveAttackRequirement = MkActiveAttackRequirement
     -- announcement. Nothing names none, so any announcement obeys it.
     defender :: Maybe AttackTarget.AttackTarget
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

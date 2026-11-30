@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SecretChoice where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Subtype as Subtype
@@ -11,4 +14,4 @@ data SecretChoice = MkSecretChoice
     object :: ObjectId.ObjectId,
     subtype :: Subtype.Subtype
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

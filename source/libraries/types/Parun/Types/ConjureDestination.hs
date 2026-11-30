@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ConjureDestination where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 
@@ -55,4 +58,4 @@ data ConjureDestination
     -- 'Parun.Types.Conjure.slot' -- Dazzling Flameweaver\'s "you may play that
     -- card until the end of your next turn".
     Exile
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

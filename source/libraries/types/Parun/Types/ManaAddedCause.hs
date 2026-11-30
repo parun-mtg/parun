@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaAddedCause where
+
+import qualified Data.Data as Data
 
 -- | CR 605.5a: what added the mana Parun.Types.ManaAdded records. That rule is
 -- what makes the distinction load-bearing -- a triggered ability watching mana
@@ -14,4 +18,4 @@ data ManaAddedCause
     Resolution
   | -- | CR 116.2c's special action, Parun.Engine.Cost.payLifeForMana's road.
     SpecialAction
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ForbidAttack where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -29,4 +32,4 @@ data ForbidAttack = MkForbidAttack
     -- null.
     aimedAt :: Maybe AimedAt.AimedAt
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

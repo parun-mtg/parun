@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActivationsThisTurn where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -17,4 +20,4 @@ data ActivationsThisTurn = MkActivationsThisTurn
     -- | What only the ability, not its source, can answer.
     criteria :: ActivationCriteria.ActivationCriteria Keyword.Keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

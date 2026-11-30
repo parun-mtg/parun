@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Completion where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Announcement as Announcement
 import qualified Parun.Types.StateDigest as StateDigest
 
@@ -16,4 +19,4 @@ data Completion = MkCompletion
     -- (Parun.Engine.Fragmented.paid).
     paid :: StateDigest.StateDigest
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

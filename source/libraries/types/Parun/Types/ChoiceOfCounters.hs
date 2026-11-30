@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChoiceOfCounters where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.WithCounters as WithCounters
 
@@ -13,4 +16,4 @@ data ChoiceOfCounters = MkChoiceOfCounters
   { from :: WithCounters.WithCounters,
     count :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

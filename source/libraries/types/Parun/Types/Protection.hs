@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Protection where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 
 -- | The payload of Parun.Types.Keyword's Protection arm: CR 702.16a's quality,
@@ -32,4 +35,4 @@ data Protection keyword = MkProtection
     -- states a becoming-attached sentence of its own.
     spares :: Maybe (Filter.Filter keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

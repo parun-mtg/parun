@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamageKind where
+
+import qualified Data.Data as Data
 
 -- | Whether a damage event is combat damage (CR 510) or damage from a resolving
 -- spell or ability (CR 608). Read by Replacement.applies's DamageR arm (Fog
@@ -14,4 +18,4 @@ module Parun.Types.DamageKind where
 data DamageKind
   = Combat
   | Noncombat
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

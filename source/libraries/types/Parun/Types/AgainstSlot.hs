@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AgainstSlot where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Quantity's AgainstSlot arm (#1305): which object
@@ -15,4 +18,4 @@ data AgainstSlot quantity = MkAgainstSlot
   { slot :: SlotName.SlotName,
     quantity :: quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

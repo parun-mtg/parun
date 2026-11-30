@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.VoteChoices where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.VoteObjects as VoteObjects
@@ -36,4 +39,4 @@ data VoteChoices
     Words (NonEmpty.NonEmpty SlotName.SlotName)
   | -- | CR 701.38b's "other variables": players (Mob Verdict); see Parun.Types.VotePlayers.
     Players VotePlayers.VotePlayers
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

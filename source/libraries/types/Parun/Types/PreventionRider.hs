@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PreventionRider where
 
+import qualified Data.Data as Data
 import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -56,4 +59,4 @@ data PreventionRider = MkPreventionRider
     source :: ObjectId.ObjectId,
     kind :: Maybe StackObjectKind.StackObjectKind
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

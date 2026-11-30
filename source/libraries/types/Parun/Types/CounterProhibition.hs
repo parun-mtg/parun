@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterProhibition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -14,4 +17,4 @@ data CounterProhibition = MkCounterProhibition
     -- @And []@ for every one.
     counterers :: Filter.Filter Keyword.Keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

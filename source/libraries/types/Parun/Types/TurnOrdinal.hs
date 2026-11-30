@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnOrdinal where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.TurnScope as TurnScope
 
@@ -15,4 +18,4 @@ data TurnOrdinal = MkTurnOrdinal
     -- earlier this turn plus this one, so zero matches none.
     ordinal :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

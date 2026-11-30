@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CardType where
+
+import qualified Data.Data as Data
 
 -- | CR 205.2a
 data CardType
@@ -32,4 +36,4 @@ data CardType
     Sorcery
   | -- | CR 313
     Vanguard
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChoosePlayerAtRandom where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
 
@@ -17,4 +20,4 @@ data ChoosePlayerAtRandom = MkChoosePlayerAtRandom
   { scope :: PlayerScope.PlayerScope,
     slot :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

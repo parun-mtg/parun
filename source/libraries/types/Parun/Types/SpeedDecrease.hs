@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpeedDecrease where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -35,4 +38,4 @@ data SpeedDecrease = MkSpeedDecrease
     -- and the printed word is the right one.
     floor :: Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

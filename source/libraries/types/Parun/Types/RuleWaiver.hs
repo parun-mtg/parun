@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RuleWaiver where
+
+import qualified Data.Data as Data
 
 -- | The rule a Parun.Types.RulePermission lifts.
 data RuleWaiver
@@ -10,4 +14,4 @@ data RuleWaiver
     ActivationSickness
   | -- | CR 514.2: "damage isn't removed from this creature during cleanup steps".
     CleanupDamage
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackedSubject where
 
+import qualified Data.Data as Data
 import Data.Set (Set)
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -17,4 +20,4 @@ data AttackedSubject
     NamedBySource SourcePlayer.SourcePlayer
   | -- | CR 508.3b: the ability's own source, a planeswalker or battle.
     Source
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

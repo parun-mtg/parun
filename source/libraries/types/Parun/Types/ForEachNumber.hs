@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ForEachNumber where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
@@ -20,4 +23,4 @@ data ForEachNumber effect = MkForEachNumber
     -- | The instructions run once per number, in written order (CR 608.2c).
     body :: Seq.Seq effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

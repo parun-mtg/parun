@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ControllerRelation where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -34,4 +37,4 @@ data ControllerRelation
     -- Bowie Base One's "the player to your left", Caught in a Parallel
     -- Universe's "the player to their left".
     LeftOf (Maybe SlotName.SlotName)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

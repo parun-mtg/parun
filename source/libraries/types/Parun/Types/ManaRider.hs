@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaRider where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
@@ -38,4 +41,4 @@ data ManaRider = MkManaRider
     -- (Parun.Types.ManaRiderEffect), never a Parun.Types.Effect.
     effect :: ManaRiderEffect.ManaRiderEffect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

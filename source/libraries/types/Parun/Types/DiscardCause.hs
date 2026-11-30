@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DiscardCause where
+
+import qualified Data.Data as Data
 
 -- | CR 701.9a: why a discard happened. Carried by Parun.Types.GameEvent's Discarded
 -- so that ONE logged discard answers both of the questions the rules ask about
@@ -23,4 +27,4 @@ data DiscardCause
     -- that mints that component is the one that knows whether the ability is a
     -- cycling ability -- rule 702.29a's is, rule 702.77a's reinforce is not.
     ToPayCyclingCost
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

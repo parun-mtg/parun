@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerDrawsNthCard where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.StepBegins as StepBegins
@@ -15,4 +18,4 @@ data PlayerDrawsNthCard = MkPlayerDrawsNthCard
     -- your draw steps". Nothing counts across the turn.
     within :: Maybe StepBegins.StepBegins
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

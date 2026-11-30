@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MonarchWatch where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -28,4 +31,4 @@ data MonarchWatch = MkMonarchWatch
     -- inside one resolution still frees the prisoner" proves (see #208).
     due :: Maybe EventGroup.EventGroup
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

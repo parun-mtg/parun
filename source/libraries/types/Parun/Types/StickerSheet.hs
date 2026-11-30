@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StickerSheet where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -20,4 +23,4 @@ data StickerSheet = MkStickerSheet
     -- | MTGJSON's text, which Parun.StickerSpec's lint ties the fields above to.
     oracleText :: Maybe Text.Text
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

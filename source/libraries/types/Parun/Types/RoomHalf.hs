@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RoomHalf where
+
+import qualified Data.Data as Data
 
 -- | CR 709.5c: which half of a permanent with a shared type line an unlocked
 -- designation names -- "left half unlocked" or "right half unlocked". A
@@ -7,4 +11,4 @@ module Parun.Types.RoomHalf where
 data RoomHalf
   = LeftHalf
   | RightHalf
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

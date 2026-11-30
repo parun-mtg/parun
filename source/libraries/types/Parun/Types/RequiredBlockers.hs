@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RequiredBlockers where
+
+import qualified Data.Data as Data
 
 -- | CR 509.1c: how many creatures blocking an attacker obey a group blocking
 -- requirement (Parun.Types.RequirementArity.AnySubject).
@@ -8,4 +12,4 @@ data RequiredBlockers
   | -- | Exactly one, as ONE requirement, so a second blocker un-obeys it
     -- (Nacatl War-Pride and its ruling).
     ExactlyOne
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

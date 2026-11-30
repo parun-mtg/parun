@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CardArrivedIn where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Zone as Zone
 
@@ -20,4 +23,4 @@ data CardArrivedIn = MkCardArrivedIn
     -- instead of objects, and no card in data/cards/ asks it.
     excluding :: Set.Set Zone.Zone
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

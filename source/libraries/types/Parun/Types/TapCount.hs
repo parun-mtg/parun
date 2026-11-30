@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TapCount where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | How Parun.Types.Modification's TapsCounting changes what a creature
@@ -12,4 +15,4 @@ data TapCount
   | -- | CR 613.11: its power as though it were N times as great (Sulu, Heroic
     -- Helmsman).
     Multiplied Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

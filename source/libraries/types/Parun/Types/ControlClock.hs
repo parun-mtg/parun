@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ControlClock where
+
+import qualified Data.Data as Data
 
 -- | How far one player's CR 702.30a window has run on a permanent they came to
 -- control: the window has opened and no upkeep of theirs has begun since, or
@@ -27,4 +31,4 @@ data ControlClock
   | -- | CR 702.30a: this player came to control the permanent since the
     -- beginning of their last upkeep -- the state the rule's "if" is true in.
     SinceLastUpkeep
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

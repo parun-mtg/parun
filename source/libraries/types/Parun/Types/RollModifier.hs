@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RollModifier where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.RerollReach as RerollReach
 
@@ -31,4 +34,4 @@ data RollModifier
     -- the direction chosen as the modifier is applied (Night Shift of the Living
     -- Dead's "increase or decrease the result by 1").
     IncreaseOrDecrease Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

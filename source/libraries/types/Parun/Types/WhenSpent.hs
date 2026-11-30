@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.WhenSpent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -18,4 +21,4 @@ data WhenSpent = MkWhenSpent
     casts :: Filter.Filter Keyword.Keyword,
     ability :: AbilityName.AbilityName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

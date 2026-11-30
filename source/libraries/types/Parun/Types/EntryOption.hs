@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryOption where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Subtype as Subtype
@@ -19,4 +22,4 @@ data EntryOption = MkEntryOption
     keywords :: Set.Set Keyword.Keyword,
     subtypes :: Set.Set Subtype.Subtype
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

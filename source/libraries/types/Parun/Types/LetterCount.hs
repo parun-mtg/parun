@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LetterCount where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Comparison as Comparison
 
@@ -9,4 +12,4 @@ data LetterCount = MkLetterCount
   { comparison :: Comparison.Comparison,
     letters :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

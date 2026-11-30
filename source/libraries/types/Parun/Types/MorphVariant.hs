@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MorphVariant where
+
+import qualified Data.Data as Data
 
 -- | CR 702.37a / 702.37b: WHICH of rule 702.37's two spellings a morph ability
 -- is written in. A field on Parun.Types.Keyword's Morph rather than a second
@@ -22,4 +26,4 @@ module Parun.Types.MorphVariant where
 data MorphVariant
   = Plain
   | Mega
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

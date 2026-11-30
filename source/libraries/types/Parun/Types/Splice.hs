@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Splice where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Filter as Filter
 
@@ -14,4 +17,4 @@ data Splice keyword = MkSplice
     -- | The [cost], paid as an additional cost (CR 601.2f-h).
     cost :: Cost.Cost keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

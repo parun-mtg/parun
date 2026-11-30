@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaRetention where
+
+import qualified Data.Data as Data
 
 -- | CR 106.4: whether the player LOSES this mana as a step or phase ends. Rides
 -- one unit of mana (Parun.Types.ManaUnit) and the instruction that added it
@@ -44,4 +48,4 @@ data ManaRetention
     -- ends read as a step. Parun.Engine.Mana.endRetentionAtEndOf is the sweep,
     -- and the CR 500.5 sweep at that same boundary then takes the mana.
     UntilEndOfCombat
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

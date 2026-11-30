@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Prototype where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaCost as ManaCost
 
 -- | The payload of Parun.Types.Keyword's Prototype arm: the second set of mana
@@ -21,4 +24,4 @@ data Prototype = MkPrototype
     power :: Integer,
     toughness :: Integer
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

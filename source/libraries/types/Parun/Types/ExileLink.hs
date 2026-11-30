@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExileLink where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
@@ -29,4 +32,4 @@ data ExileLink = MkExileLink
     -- holds this card (Hofri Ghostforge's Spirits).
     tokens :: Set.Set ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

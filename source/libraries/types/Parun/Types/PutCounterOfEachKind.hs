@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PutCounterOfEachKind where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 
 -- | The payload of Parun.Types.Effect's PutCounterOfEachKind arm (CR 122.1,
@@ -19,4 +22,4 @@ data PutCounterOfEachKind = MkPutCounterOfEachKind
     -- kind by kind.
     ref :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

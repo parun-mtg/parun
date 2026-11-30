@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DestructionR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -13,4 +16,4 @@ data DestructionR effect = MkDestructionR
     matching :: Maybe (Filter.Filter Keyword.Keyword),
     rewrite :: DestructionRewrite.DestructionRewrite effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

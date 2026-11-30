@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerInstruction where
+
+import qualified Data.Data as Data
 
 -- | What a player is instructed to do some number of times, as
 -- Parun.Types.ProposedEvent's WouldPerform proposes it and
@@ -61,4 +65,4 @@ data PlayerInstruction
     -- spell and copier by Parun.Engine.Resolve.Arms.Objects.copyStackObject,
     -- for a positive count only; a copy of an ability or of a card raises none.
     CopySpell
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

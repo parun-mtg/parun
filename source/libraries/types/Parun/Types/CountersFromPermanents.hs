@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CountersFromPermanents where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectCount as ObjectCount
@@ -23,4 +26,4 @@ data CountersFromPermanents keyword = MkCountersFromPermanents
     whichPermanent :: Filter.Filter keyword,
     spread :: CounterSpread.CounterSpread
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ZoneScope where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
@@ -49,4 +52,4 @@ data ZoneScope
     -- opponent" slot's "that player's graveyard" (Parun.Engine.Target.announcedSlots).
     -- Runtime-only, Parun.Types.Filter.HeldByPlayer's posture.
     BoundPlayer PlayerId.PlayerId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

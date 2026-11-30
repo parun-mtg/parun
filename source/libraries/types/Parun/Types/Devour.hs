@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Devour where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DevourCount as DevourCount
 import qualified Parun.Types.Filter as Filter
 
@@ -16,4 +19,4 @@ data Devour keyword = MkDevour
     quality :: Maybe (Filter.Filter keyword),
     count :: DevourCount.DevourCount
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

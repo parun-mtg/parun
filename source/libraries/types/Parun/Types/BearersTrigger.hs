@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BearersTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EntryTriggering as EntryTriggering
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -21,4 +24,4 @@ data BearersTrigger = MkBearersTrigger
     abilities :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword),
     triggering :: EntryTriggering.EntryTriggering
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

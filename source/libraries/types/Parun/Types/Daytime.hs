@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Daytime where
+
+import qualified Data.Data as Data
 
 -- | CR 732.1: "Day and night are designations that the game itself can have."
 -- Two constructors and not three, because the rule's third state -- "the game
@@ -18,4 +22,4 @@ module Parun.Types.Daytime where
 data Daytime
   = Day
   | Night
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

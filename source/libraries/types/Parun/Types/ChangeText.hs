@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChangeText where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.SlotName as SlotName
@@ -21,4 +24,4 @@ data ChangeText = MkChangeText
     -- "until end of turn").
     duration :: Duration.Duration
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

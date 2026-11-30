@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeLossPattern where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 
@@ -24,4 +27,4 @@ data LifeLossPattern = MkLifeLossPattern
     -- no cause.
     whichCause :: Maybe LifeLossCause.LifeLossCause
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

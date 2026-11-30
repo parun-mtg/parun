@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpendTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -21,4 +24,4 @@ data SpendTrigger = MkSpendTrigger
     source :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

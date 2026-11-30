@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CombatDamageObligation where
+
+import qualified Data.Data as Data
 
 -- | Whether a creature assigns its combat damage where a
 -- Parun.Types.CombatDamageOption says at its controller's choice (Lone Wolf's
@@ -7,4 +11,4 @@ module Parun.Types.CombatDamageObligation where
 data CombatDamageObligation
   = Mandatory
   | Optional
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

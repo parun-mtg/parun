@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SelfInclusion where
+
+import qualified Data.Data as Data
 
 -- | Whether a Parun.Types.Anchor.AnyObject group may answer with the candidate itself.
 data SelfInclusion
@@ -6,4 +10,4 @@ data SelfInclusion
     IncludesCandidate
   | -- | CR 109.2: a permanent other than the candidate, "another permanent you control" (Yenna, Redtooth Regent).
     ExcludesCandidate
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

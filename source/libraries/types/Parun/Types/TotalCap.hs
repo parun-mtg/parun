@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TotalCap where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 608.2d: the most a choice's picks may sum to, beside how many they are
@@ -17,4 +20,4 @@ data TotalCap = MkTotalCap
     -- (CR 608.2h, or CR 601.2c for targets); unevaluable or negative is zero.
     most :: Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

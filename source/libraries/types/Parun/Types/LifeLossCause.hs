@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeLossCause where
+
+import qualified Data.Data as Data
 
 -- | CR 120.4c / 119.3: how a life loss came about -- the one grain a replacement
 -- effect that watches a life total narrows by.
@@ -54,4 +58,4 @@ data LifeLossCause
     -- life rather than losing it to radiation, where an ordinary effect's loss
     -- still takes life. Parun.RadSpec's Strong group is what proves it.
     ByRadiation
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

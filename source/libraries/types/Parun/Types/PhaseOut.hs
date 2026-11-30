@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PhaseOut where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SlotName as SlotName
@@ -25,4 +28,4 @@ data PhaseOut = MkPhaseOut
     slot :: Maybe SlotName.SlotName,
     phasesIn :: Maybe TapState.TapState
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

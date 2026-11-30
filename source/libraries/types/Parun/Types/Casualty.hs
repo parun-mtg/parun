@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Casualty where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import Numeric.Natural (Natural)
 import qualified Parun.Types.Loyalty as Loyalty
@@ -20,4 +23,4 @@ data Casualty = MkCasualty
     copyLoses :: Set.Set Supertype.Supertype,
     copyLoyalty :: Maybe Loyalty.Loyalty
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

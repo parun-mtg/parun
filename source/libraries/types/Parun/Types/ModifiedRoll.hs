@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ModifiedRoll where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Keyword as Keyword
@@ -69,4 +72,4 @@ data ModifiedRoll = MkModifiedRoll
     cost :: Maybe (Cost.Cost Keyword.Keyword),
     limit :: PermissionLimit.PermissionLimit
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

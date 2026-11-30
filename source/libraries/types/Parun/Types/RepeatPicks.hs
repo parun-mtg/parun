@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RepeatPicks where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
@@ -14,4 +17,4 @@ data RepeatPicks = MkRepeatPicks
     -- | No longer offered to that player (CR 733.3's "different game choice").
     refused :: !(Map.Map PlayerId.PlayerId (Set.Set ObjectId.ObjectId))
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

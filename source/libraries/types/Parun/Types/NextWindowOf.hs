@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NextWindowOf where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.NextWindow as NextWindow
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -9,4 +12,4 @@ data NextWindowOf = MkNextWindowOf
   { window :: NextWindow.NextWindow,
     player :: PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

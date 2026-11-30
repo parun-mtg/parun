@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Crew where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 
 -- | The payload of Parun.Types.Keyword's Crew arm: CR 702.122a's "Crew N".
@@ -11,4 +14,4 @@ data Crew = MkCrew
   { power :: Natural,
     timesEachTurn :: Maybe Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

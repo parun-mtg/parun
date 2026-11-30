@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TargetSlot where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Filter as Filter
@@ -137,7 +140,7 @@ data TargetSlot = MkTargetSlot
     -- random"), drawn by Parun.Engine.Target.askChooser.
     selection :: CardSelection.CardSelection
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- The ordinary "target creature" slot: exactly one recipient. Named because
 -- almost every slot in the engine and the corpus is one, so writing the count out

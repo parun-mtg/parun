@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BecomeCopy where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Duration as Duration
@@ -75,4 +78,4 @@ data BecomeCopy card ability = MkBecomeCopy
     -- (Transcantation), asked of each subject on the stack.
     newTargets :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

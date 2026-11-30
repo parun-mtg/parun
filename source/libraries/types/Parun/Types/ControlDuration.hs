@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ControlDuration where
 
+import qualified Data.Data as Data
 import Parun.Types.ObjectId (ObjectId)
 
 -- | How long one player's control of another lasts, which is the axis CR 724
@@ -26,4 +29,4 @@ data ControlDuration
   | -- | CR 724.2: while the controlled player searches their library (Opposition
     -- Agent), installed and lifted by the search itself.
     WhileSearching
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

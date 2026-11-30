@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyRecipient where
+
+import qualified Data.Data as Data
 
 -- | Which object an "as" copy effect (Parun.Types.AsCopy) makes a copy.
 data CopyRecipient
@@ -7,4 +11,4 @@ data CopyRecipient
   | -- | CR 303.4m / 301.5f: whatever the permanent is attached to, for
     -- as long as it is (Metamorphic Alteration's "enchanted creature").
     ItsHost
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

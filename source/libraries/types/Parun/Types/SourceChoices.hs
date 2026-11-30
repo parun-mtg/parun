@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SourceChoices where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -33,4 +36,4 @@ data SourceChoices = MkSourceChoices
     -- way"); Nothing for every other reader, which reads them all.
     resolution :: Maybe ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

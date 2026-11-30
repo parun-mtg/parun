@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerAction where
+
+import qualified Data.Data as Data
 
 -- | An act a player performs that a "whenever [a player] <acts>" trigger (CR
 -- 603.2) watches, with no payload the trigger reads beyond a count. Recorded by
@@ -60,4 +64,4 @@ data PlayerAction
   | -- | CR 701.23a: the player searched their OWN library (Ob Nixilis,
     -- Unshackled's ruling), whatever the search found.
     SearchLibrary
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

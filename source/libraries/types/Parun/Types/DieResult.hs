@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DieResult where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.RollReading as RollReading
 
@@ -13,4 +16,4 @@ data DieResult player = MkDieResult
     result :: Natural.Natural,
     reading :: RollReading.RollReading
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

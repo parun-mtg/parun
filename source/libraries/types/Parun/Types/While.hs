@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.While where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -17,4 +20,4 @@ data While = MkWhile
     -- duration, which had not begun when it was armed; Nothing once it has.
     unbegun :: Maybe ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

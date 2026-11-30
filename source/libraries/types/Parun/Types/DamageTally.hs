@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamageTally where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -10,4 +13,4 @@ data DamageTally = MkDamageTally
   { dealt :: DealtDamage.DealtDamage PlayerRef.PlayerRef,
     turn :: WhichTurn.WhichTurn
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

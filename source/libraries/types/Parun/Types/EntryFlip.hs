@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryFlip where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EntryOption as EntryOption
 
 -- | CR 705.2's first sentence inside CR 614.1c: the two shapes a coin picks
@@ -23,4 +26,4 @@ data EntryFlip = MkEntryFlip
   { heads :: EntryOption.EntryOption,
     tails :: EntryOption.EntryOption
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

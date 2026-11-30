@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GainControl where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -18,4 +21,4 @@ data GainControl = MkGainControl
     -- teammate for CR 804.2's deploy.
     to :: PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

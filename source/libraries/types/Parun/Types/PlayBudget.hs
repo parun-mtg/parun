@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayBudget where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayAllowance as PlayAllowance
@@ -22,4 +25,4 @@ data PlayBudget = MkPlayBudget
     -- over the same cards (#5294).
     granted :: Timestamp.Timestamp
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

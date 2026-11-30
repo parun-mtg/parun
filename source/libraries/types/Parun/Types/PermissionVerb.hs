@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermissionVerb where
+
+import qualified Data.Data as Data
 
 -- | CR 601.3 / 305.1: what a CR 601.3 permission lets a player do with a card it
 -- covers. Garruk's Horde's "you may CAST creature spells" is Cast; Serra
@@ -20,4 +24,4 @@ data PermissionVerb
     CastAsAdventure
   | -- | CR 305.1 / 712.9: the covered card may be played as a land, by any land face, and never cast.
     PlayLand
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

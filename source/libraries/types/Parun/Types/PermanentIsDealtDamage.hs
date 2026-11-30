@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermanentIsDealtDamage where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
@@ -30,4 +33,4 @@ data PermanentIsDealtDamage = MkPermanentIsDealtDamage
     -- damage").
     atLeast :: Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

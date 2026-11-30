@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AbilityAct where
+
+import qualified Data.Data as Data
 
 -- | Which happening to an ability a Parun.Types.TimesHappened counts.
 data AbilityAct
@@ -8,4 +12,4 @@ data AbilityAct
   | -- | CR 608.2n: it resolved -- Ashling the Pilgrim's "if this is the third
     -- time this ability has resolved this turn".
     Resolved
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

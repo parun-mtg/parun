@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TargetRestriction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -40,4 +43,4 @@ data TargetRestriction affected = MkTargetRestriction
     -- the Strider's own controller's blue spell is stopped too.
     aimers :: Filter.Filter Keyword.Keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

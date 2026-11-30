@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Chooser where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | WHO announces a choice an effect offers as it is applied (CR 608.2d), for
@@ -49,4 +52,4 @@ data Chooser
     TheControllerInEach
   | -- | The one player a slot names, choosing once across the scope's graveyards (CR 608.2c, 608.2d).
     BoundInSlot SlotName.SlotName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

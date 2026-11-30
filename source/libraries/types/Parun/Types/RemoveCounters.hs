@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RemoveCounters where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -31,4 +34,4 @@ data RemoveCounters = MkRemoveCounters
     ref :: ObjectRef.ObjectRef,
     tally :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

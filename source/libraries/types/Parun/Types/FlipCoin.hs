@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FlipCoin where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -82,7 +85,7 @@ data FlipCoin = MkFlipCoin
     flipper :: PlayerRef.PlayerRef,
     each :: Maybe ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What an instruction flipping ONE coin writes, and the value the codec
 -- elides.

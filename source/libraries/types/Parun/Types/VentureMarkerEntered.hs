@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.VentureMarkerEntered where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RoomIndex as RoomIndex
@@ -15,4 +18,4 @@ data VentureMarkerEntered = MkVentureMarkerEntered
     dungeon :: ObjectId.ObjectId,
     room :: RoomIndex.RoomIndex
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

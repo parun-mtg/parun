@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RequireAttack where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RecipientRef as RecipientRef
@@ -25,4 +28,4 @@ data RequireAttack = MkRequireAttack
     -- any announcement CR 508.1b admits obeys it.
     defender :: Maybe RecipientRef.RecipientRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

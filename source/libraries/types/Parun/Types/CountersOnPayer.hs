@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CountersOnPayer where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 
@@ -13,4 +16,4 @@ data CountersOnPayer = MkCountersOnPayer
   { kind :: PlayerCounterKind.PlayerCounterKind,
     count :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

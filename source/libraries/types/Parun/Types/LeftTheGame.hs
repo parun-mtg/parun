@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LeftTheGame where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Zone as Zone
 
@@ -12,4 +15,4 @@ data LeftTheGame = MkLeftTheGame
     -- | The zone it left (CR 400.7).
     from :: Zone.Zone
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

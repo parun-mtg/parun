@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RuleFamily where
+
+import qualified Data.Data as Data
 
 -- | CR 100.2: the construction rules a deck is built under.
 data RuleFamily
@@ -12,4 +16,4 @@ data RuleFamily
     Brawl
   | -- | CR 903.13f: a Commander Draft deck.
     CommanderDraft
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

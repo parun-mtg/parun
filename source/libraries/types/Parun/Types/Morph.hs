@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Morph where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.MorphVariant as MorphVariant
 
@@ -16,4 +19,4 @@ data Morph keyword = MkMorph
   { cost :: Cost.Cost keyword,
     variant :: MorphVariant.MorphVariant
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

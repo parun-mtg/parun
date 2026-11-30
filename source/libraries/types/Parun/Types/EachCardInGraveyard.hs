@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EachCardInGraveyard where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -18,4 +21,4 @@ data EachCardInGraveyard = MkEachCardInGraveyard
   { graveyards :: ZoneScope.ZoneScope,
     filter :: Filter.Filter Keyword.Keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

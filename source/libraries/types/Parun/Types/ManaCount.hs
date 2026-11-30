@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaCount where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -28,4 +31,4 @@ data ManaCount = MkManaCount
   { player :: PlayerRef.PlayerRef,
     filter :: ManaFilter.ManaFilter
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

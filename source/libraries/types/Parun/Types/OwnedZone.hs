@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OwnedZone where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
 
@@ -12,4 +15,4 @@ data OwnedZone = MkOwnedZone
     -- zone the printed text does not scope, or a shared one (CR 400.1).
     owner :: PlayerRelation.PlayerRelation
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

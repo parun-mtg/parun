@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MadnessCost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 
 -- | The payload of Parun.Types.Keyword's Madness arm: CR 702.35a's [cost], the
@@ -13,4 +16,4 @@ data MadnessCost keyword
   | -- | CR 702.35a / 202.1: the card's own mana cost -- Falkenrath Gorger's
     -- "the madness cost is equal to its mana cost".
     OwnManaCost
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

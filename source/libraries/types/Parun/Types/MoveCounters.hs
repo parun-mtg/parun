@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MoveCounters where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SlotName as SlotName
@@ -57,4 +60,4 @@ data MoveCounters = MkMoveCounters
     slot :: Maybe SlotName.SlotName,
     to :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

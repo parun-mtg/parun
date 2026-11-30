@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerRef where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
@@ -217,4 +220,4 @@ data PlayerRef
     -- Stand or Fall's "for each defending player". PlayerScope's InRole, for a
     -- position that takes a PlayerRef.
     InRole TurnRole.TurnRole
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

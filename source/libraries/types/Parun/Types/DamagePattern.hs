@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamagePattern where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DamageKind as DamageKind
@@ -144,4 +147,4 @@ data DamagePattern = MkDamagePattern
     boundRecipient :: Maybe SlotName.SlotName,
     whatAmount :: Maybe ComparedTo.ComparedTo
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnedUpOffDeck where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -21,4 +24,4 @@ data TurnedUpOffDeck = MkTurnedUpOffDeck
     -- face down or that left the game. Empty off a scheme deck.
     awayFrom :: Set.Set ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChooseGroup where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -18,4 +21,4 @@ data ChooseGroup = MkChooseGroup
     -- opponent chooses one of those piles". Elided when You.
     chooser :: PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

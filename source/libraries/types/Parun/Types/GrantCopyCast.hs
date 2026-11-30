@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GrantCopyCast where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -21,4 +24,4 @@ data GrantCopyCast = MkGrantCopyCast
     -- (CR 601.2i). Nothing copies nothing.
     recopy :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

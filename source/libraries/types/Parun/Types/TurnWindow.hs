@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnWindow where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.PlayerId as PlayerId
@@ -79,4 +82,4 @@ data TurnWindow
     InCombatPhase Natural.Natural
   | -- | CR 514.2: a stated duration ended in this event group, whose events it still sees.
     Lapsed EventGroup.EventGroup
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

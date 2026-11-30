@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackCompany where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -14,4 +17,4 @@ data AttackCompany
     Alone AloneAmong.AloneAmong
   | -- | CR 702.149a: at least one other attacking creature the Filter admits.
     WithAnother (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

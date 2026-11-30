@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EventTeam where
+
+import qualified Data.Data as Data
 
 -- | A team a player joins for an event outside the game, which a playtest
 -- card's paragraph heading names ("Team Cloudspire —"). Not CR 808.1's team
@@ -9,4 +13,4 @@ data EventTeam
     Cloudspire
   | -- | Team Speed Demons, as Now THIS Is Aether Racing prints it.
     SpeedDemons
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

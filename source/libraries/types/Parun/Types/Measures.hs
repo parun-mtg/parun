@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Measures where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Operand as Operand
@@ -11,4 +14,4 @@ data Measures = MkMeasures
     comparison :: Comparison.Comparison,
     operand :: Operand.Operand
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

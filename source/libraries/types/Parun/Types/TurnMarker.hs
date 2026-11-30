@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnMarker where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -22,4 +25,4 @@ data TurnMarker = MkTurnMarker
     -- departure, nobody taking it over, until it passes on.
     lapsed :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

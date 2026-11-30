@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LoyaltyKind where
+
+import qualified Data.Data as Data
 
 -- | CR 606.2's classification of one ACTIVATED ability, as a cost adjustment has
 -- to ask it: Carth the Lion's "Planeswalkers' loyalty abilities you activate
@@ -26,4 +30,4 @@ data LoyaltyKind
     LoyaltyAbility
   | -- | CR 606.2: every other activated ability, mana abilities included.
     NonLoyaltyAbility
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaCost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 
 -- | A list, never fixed arity: fixed arity is the recurring root cause behind the
@@ -7,4 +10,4 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 newtype ManaCost = MkManaCost
   { unwrap :: [ManaSymbol.ManaSymbol]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

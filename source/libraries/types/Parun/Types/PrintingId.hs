@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PrintingId where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | Which printing, within one game -- an index into Bookkeeping.printings.
@@ -13,4 +16,4 @@ import qualified Numeric.Natural as Natural
 newtype PrintingId = MkPrintingId
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

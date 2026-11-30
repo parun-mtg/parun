@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManifestedDread where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -11,4 +14,4 @@ data ManifestedDread = MkManifestedDread
   { player :: PlayerId.PlayerId,
     cards :: Seq.Seq ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

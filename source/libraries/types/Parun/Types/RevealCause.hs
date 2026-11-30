@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RevealCause where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.Keyword as Keyword
@@ -40,4 +43,4 @@ data RevealCause
   | -- | CR 708.9: a face-down spell, revealed by its owner as it leaves the stack
     -- for anywhere but the battlefield, or as its owner leaves the game.
     FaceDownSpell
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

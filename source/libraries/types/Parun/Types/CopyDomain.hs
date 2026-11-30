@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyDomain where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Zone as Zone
@@ -16,4 +19,4 @@ data CopyDomain
     -- names, as it last existed if it has left (Mystic Reflection's "the
     -- chosen creature").
     InSlot SlotName.SlotName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

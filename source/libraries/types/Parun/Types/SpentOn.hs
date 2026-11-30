@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpentOn where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 
 -- | What spends a per-turn trigger limit (Parun.Types.TriggerLimit's
@@ -10,4 +13,4 @@ data SpentOn
     Triggering
   | -- | "Do this only once each turn": spent as the clause it qualifies is taken (CR 603.2h).
     TakingInstruction ClauseIndex.ClauseIndex
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

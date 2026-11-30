@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LentKeyword where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -20,4 +23,4 @@ data LentKeyword = MkLentKeyword
     -- | The restrictions each lent activated ability gains.
     restrictions :: [ActivationRestriction.ActivationRestriction]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

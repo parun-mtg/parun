@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NextDamageOutcome where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | What a "the next time a source of your choice would deal damage" effect does
@@ -12,4 +15,4 @@ data NextDamageOutcome
   | -- | CR 614.1a: the instance still happens, and the effect's source deals that
     -- much to the damage source's controller as well (Eye for an Eye).
     AlsoToSourceController
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ControlMargin where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | How many permanents matching Filter.Controls' filter the candidate player
@@ -10,4 +13,4 @@ data ControlMargin
     AtLeast Natural.Natural
   | -- | At least this many more than "you" -- Oreskos Explorer's "more lands than you" at 1.
     MoreThanYou Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

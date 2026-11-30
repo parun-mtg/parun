@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChooseCardName where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -29,4 +32,4 @@ data ChooseCardName = MkChooseCardName
     -- names the choice would offer.
     selection :: CardSelection.CardSelection
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

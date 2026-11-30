@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Object where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -1045,7 +1048,7 @@ data Object = MkObject
     -- 123.1): no ProjectedCharacteristics holds them.
     stickers :: Seq.Seq StickerPlacement.StickerPlacement
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 400.7: a new object with "no memory of, or relation to, its previous
 -- existence", owned by the given player (CR 108.3), made from the given source,

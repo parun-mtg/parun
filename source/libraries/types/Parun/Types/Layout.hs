@@ -1,3 +1,5 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 -- | CR 709-723: the comprehensive rules' own enumeration of card layouts. One
 -- constructor per layout that has actually landed; casing on this in the closed
 -- half is the same act as casing on a Phase or a Keyword (design.md section 1),
@@ -5,6 +7,7 @@
 -- an effect.
 module Parun.Types.Layout where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardName as CardName
 
 data Layout
@@ -188,4 +191,4 @@ data Layout
     -- The keyword action itself (CR 701.42a) is Parun.Types.Effect's Meld, and
     -- Parun.Engine.Event.meld reads this arm to answer CR 701.42b.
     Meld CardName.CardName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

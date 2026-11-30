@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DefinedX where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Quantity as Quantity
 
@@ -14,4 +17,4 @@ data DefinedX = MkDefinedX
     -- `quantity` and the effect to read. Nothing for an X no choice defines.
     choice :: Maybe ExiledPile.ExiledPile
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

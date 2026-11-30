@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LeavesZoneTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -28,7 +31,7 @@ data LeavesZoneTrigger = MkLeavesZoneTrigger
     scope :: TurnScope.TurnScope,
     batching :: Batching.Batching
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "When this card leaves [a zone]": the source, to anywhere, any pile, each
 -- turn, once per card. The codec's defaults but the required origin.

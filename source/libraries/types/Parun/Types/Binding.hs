@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Binding where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -105,7 +108,7 @@ data Binding = MkBinding
     -- object's tally (CR 701.38a); Nothing for every other slot.
     perMember :: Maybe (Map.Map Recipient.Recipient Natural.Natural)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The empty binding: no choice of any kind. The unit for merging.
 empty :: Binding

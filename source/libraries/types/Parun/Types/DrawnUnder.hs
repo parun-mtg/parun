@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DrawnUnder where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RevealTiming as RevealTiming
 
@@ -9,4 +12,4 @@ data DrawnUnder = MkDrawnUnder
   { under :: ObjectId.ObjectId,
     timing :: RevealTiming.RevealTiming
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

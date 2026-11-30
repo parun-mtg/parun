@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Designation where
+
+import qualified Data.Data as Data
 
 -- | A designation A PERMANENT can have and nothing else about it: CR 702.112b's
 -- renowned, CR 701.37b's monstrous, CR 701.60b's suspected, CR 720.3b's solved,
@@ -123,4 +127,4 @@ data Designation
     Sprocket2
   | -- | The Unstable FAQ's third sprocket, where the CRANK! counter starts.
     Sprocket3
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

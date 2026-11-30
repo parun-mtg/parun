@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpellWasCast where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -56,4 +59,4 @@ data SpellWasCast = MkSpellWasCast
     -- moved it out of exile, for `zone`'s reason (Parun.Types.LandPlayed.exiledWith).
     exiledWith :: Maybe ExileLink.ExileLink
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

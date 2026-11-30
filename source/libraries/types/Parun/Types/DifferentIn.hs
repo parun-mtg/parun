@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DifferentIn where
+
+import qualified Data.Data as Data
 
 -- | A characteristic no two cards a search finds may share (CR 701.23a's
 -- "matches the given description", said of the found group as a whole), no
@@ -21,4 +25,4 @@ data DifferentIn
     CardTypes
   | -- | Cloud's Limit Break's "with different controllers" (CR 110.2).
     Controllers
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

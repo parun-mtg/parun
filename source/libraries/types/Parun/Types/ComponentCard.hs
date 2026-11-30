@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ComponentCard where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -14,4 +17,4 @@ data ComponentCard = MkComponentCard
     -- | CR 707.2: a conjured duplicate's copiable values (Object.duplicate).
     duplicate :: Maybe ProjectedCharacteristics.ProjectedCharacteristics
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

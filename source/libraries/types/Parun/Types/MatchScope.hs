@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MatchScope where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Limits as Limits
@@ -31,4 +34,4 @@ data MatchScope = MkMatchScope
     -- game and a subgame keep.
     limits :: !Limits.Limits
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

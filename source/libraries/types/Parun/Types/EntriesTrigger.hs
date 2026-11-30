@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntriesTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EntryTriggering as EntryTriggering
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -23,4 +26,4 @@ data EntriesTrigger = MkEntriesTrigger
     move :: TriggeringMove.TriggeringMove,
     triggering :: EntryTriggering.EntryTriggering
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ReturnEnding where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.ObjectId as ObjectId
@@ -14,4 +17,4 @@ data ReturnEnding
     OpponentCrowned MonarchWatch.MonarchWatch
   | -- | CR 901.11: a player planeswalks, in the event group it names once one has.
     Planeswalked (Maybe EventGroup.EventGroup)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

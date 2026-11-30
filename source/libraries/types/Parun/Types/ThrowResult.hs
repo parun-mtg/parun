@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ThrowResult where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CoinFace as CoinFace
 
@@ -10,4 +13,4 @@ data ThrowResult
     CoinCameUp CoinFace.CoinFace
   | -- | CR 706.2b: the natural result a die came up.
     DieCameUp Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

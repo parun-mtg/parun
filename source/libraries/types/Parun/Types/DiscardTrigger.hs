@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DiscardTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardWay as DiscardWay
@@ -13,4 +16,4 @@ data DiscardTrigger = MkDiscardTrigger
     batching :: Batching.Batching,
     frequency :: TriggerFrequency.TriggerFrequency
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

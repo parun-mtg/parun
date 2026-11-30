@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Result where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
 
@@ -9,4 +12,4 @@ data Result
     -- who had already lost.
     TeamWon TeamId.TeamId
   | Drawn
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

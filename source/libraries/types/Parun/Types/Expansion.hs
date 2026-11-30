@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Expansion where
 
+import qualified Data.Data as Data
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -18,7 +21,7 @@ import qualified Parun.Types.CardName as CardName
 newtype Expansion = UnsafeMkExpansion
   { unwrap :: Text.Text
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The names CR 206.3 says were originally printed in an expansion, or Nothing
 -- for a code the rule does not name. Nothing rather than an empty set: an

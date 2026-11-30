@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StatedFlip where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CoinFace as CoinFace
 
 -- | The payload of Parun.Types.PlayerEffect's StateCoinFlip arm (CR 705.3): what
@@ -33,4 +36,4 @@ data StatedFlip = MkStatedFlip
     -- proves the two apart over Flock of Rabid Sheep.
     firstEachTurn :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

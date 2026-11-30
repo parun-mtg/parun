@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExileFromGraveyard where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HowMany as HowMany
@@ -32,4 +35,4 @@ data ExileFromGraveyard = MkExileFromGraveyard
     -- SacrificeAnyNumber's `each`; inert where `kinds` is empty.
     each :: Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

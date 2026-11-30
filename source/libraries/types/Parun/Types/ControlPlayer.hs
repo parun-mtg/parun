@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ControlPlayer where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's ControlPlayerThisResolution arm (CR
@@ -16,4 +19,4 @@ data ControlPlayer = MkControlPlayer
     -- | Word of Command's mana clause; see Parun.Types.PlayerControl.
     manaFromLandsOnly :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

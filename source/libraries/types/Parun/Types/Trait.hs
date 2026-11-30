@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Trait where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.CardType as CardType
 
@@ -28,4 +31,4 @@ data Trait
     LandType
   | -- | CR 205.2a: a card type, among the named ones where they are named (Gauntlets of Chaos's "one of those types").
     CardType (Maybe (Set.Set CardType.CardType))
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

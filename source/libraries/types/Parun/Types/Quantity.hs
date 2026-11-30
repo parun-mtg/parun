@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Quantity where
 
+import qualified Data.Data as Data
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
@@ -453,4 +456,4 @@ data Quantity
   | -- | CR 601.2i: the inner quantity as this spell became cast, read on
     -- GameState.snapshots' boardAsCast; 0 for an object never cast.
     AsCast Quantity
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

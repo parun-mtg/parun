@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Effect where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
@@ -998,4 +1001,4 @@ data Effect card ability
     -- each spell or ability on the stack the payload names (Deflection, Mizzium
     -- Meddler).
     ChangeTargets ChangeTargets.ChangeTargets
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

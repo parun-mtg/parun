@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ReselectAttack where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -13,4 +16,4 @@ data ReselectAttack = MkReselectAttack
     -- all three.
     kinds :: Set.Set AttackTargetKind.AttackTargetKind
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

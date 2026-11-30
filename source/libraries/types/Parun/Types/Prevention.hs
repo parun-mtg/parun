@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Prevention where
 
+import qualified Data.Data as Data
 import qualified Data.Map as Map
 import Numeric.Natural (Natural)
 import qualified Parun.Types.CandidateId as CandidateId
@@ -49,4 +52,4 @@ data Prevention = MkPrevention
     amounts :: Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural),
     rider :: Maybe PreventionRider.PreventionRider
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

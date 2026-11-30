@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SlotName where
 
+import qualified Data.Data as Data
 import qualified Data.Text as Text
 
 -- | The name of a binding slot: an effect references a slot by name, and casting
@@ -15,4 +18,4 @@ import qualified Data.Text as Text
 newtype SlotName = MkSlotName
   { unwrap :: Text.Text
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

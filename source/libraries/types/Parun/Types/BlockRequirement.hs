@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BlockRequirement where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.RequiredBlockers as RequiredBlockers
@@ -109,4 +112,4 @@ data BlockRequirement = MkBlockRequirement
     -- that states a group.
     blockers :: RequiredBlockers.RequiredBlockers
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

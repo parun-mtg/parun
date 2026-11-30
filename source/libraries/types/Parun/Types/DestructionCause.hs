@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DestructionCause where
+
+import qualified Data.Data as Data
 
 -- | CR 122.1c: how a would-be-destroyed event came about, at the one grain a
 -- destruction replacement narrows by -- whether an EFFECT is what destroys the
@@ -28,4 +32,4 @@ data DestructionCause
     -- these; CR 701.19a's regeneration and CR 702.89a's umbra armor do, which is
     -- why the arms of Parun.Types.DestructionRewrite read this differently.
     ByRule
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

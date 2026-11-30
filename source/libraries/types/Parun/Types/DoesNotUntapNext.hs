@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DoesNotUntapNext where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ObjectRef as ObjectRef
 
@@ -11,4 +14,4 @@ data DoesNotUntapNext = MkDoesNotUntapNext
     -- (Telekinesis).
     steps :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

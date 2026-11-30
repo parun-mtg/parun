@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NextDamageInstance where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageKind as DamageKind
@@ -65,4 +68,4 @@ data NextDamageInstance effect = MkNextDamageInstance
     -- | What happens to the instance. Elided when it is prevented.
     outcome :: NextDamageOutcome.NextDamageOutcome
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

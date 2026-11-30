@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BecameTarget where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -56,4 +59,4 @@ data BecameTarget = MkBecameTarget
     -- `controller`'s reason.
     keyword :: Maybe KeywordFamily.KeywordFamily
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

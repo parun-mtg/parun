@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackCount where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AttackMeasure as AttackMeasure
 import qualified Parun.Types.Filter as Filter
@@ -13,4 +16,4 @@ data AttackCount = MkAttackCount
     floor :: Natural.Natural,
     filter :: Filter.Filter Keyword.Keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerDesignationTally where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -13,4 +16,4 @@ data PlayerDesignationTally = MkPlayerDesignationTally
   { player :: PlayerRef.PlayerRef,
     designation :: PlayerDesignation.PlayerDesignation
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

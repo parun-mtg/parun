@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChangeWord where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.TextWord as TextWord
 
 -- | The payload of Parun.Types.Modification's ChangeWord arm (#1305): CR 612's
@@ -10,4 +13,4 @@ data ChangeWord = MkChangeWord
   { from :: TextWord.TextWord,
     to :: TextWord.TextWord
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

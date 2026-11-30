@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Together where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 
@@ -15,4 +18,4 @@ data Together
   | -- | Selective Snare's "of the creature type of your choice": every target
     -- of one subtype of the family, which the caster chooses (CR 601.2c, 205.3m).
     OfChosenSubtype SubtypeFamily.SubtypeFamily
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

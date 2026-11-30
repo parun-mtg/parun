@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackerDeclared where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.ObjectId as ObjectId
@@ -41,4 +44,4 @@ data AttackerDeclared = MkAttackerDeclared
     attackingPlayer :: PlayerId.PlayerId,
     snapshot :: ObjectSnapshot.ObjectSnapshot
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

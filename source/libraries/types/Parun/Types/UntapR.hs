@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.UntapR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Phase as Phase
@@ -18,4 +21,4 @@ data UntapR effect = MkUntapR
     during :: Maybe Phase.Phase,
     rewrite :: UntapRewrite.UntapRewrite effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TappedToPay where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ObjectId as ObjectId
 
@@ -9,4 +12,4 @@ data TappedToPay = MkTappedToPay
   { permanent :: ObjectId.ObjectId,
     keyword :: KeywordFamily.KeywordFamily
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

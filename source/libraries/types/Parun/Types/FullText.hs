@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FullText where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | The payload of Parun.Types.Modification's HasFullText arm: CR 612.6's "full
@@ -15,4 +18,4 @@ data FullText ability = MkFullText
     -- card says "has the text", so it is not a CR 612.3 granted ability.
     alsoHas :: [ability]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

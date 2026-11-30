@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerExpends where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -9,4 +12,4 @@ data PlayerExpends = MkPlayerExpends
   { player :: PlayerRelation.PlayerRelation,
     amount :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

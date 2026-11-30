@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DraftBooster where
+
+import qualified Data.Data as Data
 
 -- | CR 903.13e / 903.13f: a draft booster whose presence in a Commander Draft
 -- changes its rules.
@@ -9,4 +13,4 @@ data DraftBooster
     CommanderMasters
   | -- | CR 903.13e: Commander Legends: Battle for Baldur's Gate.
     BattleForBaldursGate
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

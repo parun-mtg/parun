@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RemoveFromCombat where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Unblocking as Unblocking
 
@@ -9,4 +12,4 @@ data RemoveFromCombat = MkRemoveFromCombat
   { removed :: ObjectRef.ObjectRef,
     unblocking :: Unblocking.Unblocking
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

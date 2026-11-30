@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterLinked where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterKind as CounterKind
 
 -- | CR 607.1: which way a source's effect moved counters of one kind on an
@@ -11,4 +14,4 @@ data CounterLinked keyword
     PutWith (CounterKind.CounterKind keyword)
   | -- | A counter of this kind was removed from the object (CR 122.1).
     RemovedWith (CounterKind.CounterKind keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

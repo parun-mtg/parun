@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Cause where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -22,4 +25,4 @@ data Cause = MkCause
     -- own effect).
     kind :: !(Maybe StackObjectKind.StackObjectKind)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

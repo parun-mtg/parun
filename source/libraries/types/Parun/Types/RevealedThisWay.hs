@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RevealedThisWay where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.RevealTiming as RevealTiming
@@ -23,4 +26,4 @@ data RevealedThisWay = MkRevealedThisWay
   { card :: Filter.Filter Keyword.Keyword,
     timing :: Maybe RevealTiming.RevealTiming
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

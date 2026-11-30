@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DealtDamage where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DamageKind as DamageKind
 
@@ -19,4 +22,4 @@ data DealtDamage recipient = MkDealtDamage
     -- had it as it dealt the damage (CR 120.1, Reverse Polarity's "by artifacts").
     by :: Maybe CardType.CardType
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

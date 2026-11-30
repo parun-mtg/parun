@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Sickness where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 302.6: a creature can't attack, or use an activated ability with the tap or
@@ -31,4 +34,4 @@ import qualified Parun.Types.PlayerId as PlayerId
 data Sickness
   = Sick
   | Settled PlayerId.PlayerId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

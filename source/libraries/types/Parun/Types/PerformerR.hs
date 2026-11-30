@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PerformerR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.Keyword as Keyword
@@ -17,4 +20,4 @@ data PerformerR = MkPerformerR
     performer :: Filter.Filter Keyword.Keyword,
     rewrite :: InstructionRewrite.InstructionRewrite
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

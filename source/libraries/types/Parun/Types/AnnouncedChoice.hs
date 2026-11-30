@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AnnouncedChoice where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -33,4 +36,4 @@ data AnnouncedChoice
     MkCard ObjectId.ObjectId
   | -- | A player (CR 608.2d).
     MkPlayer PlayerId.PlayerId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StickerPut where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StickerKind as StickerKind
@@ -10,4 +13,4 @@ data StickerPut = MkStickerPut
     object :: ObjectId.ObjectId,
     kind :: StickerKind.StickerKind
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

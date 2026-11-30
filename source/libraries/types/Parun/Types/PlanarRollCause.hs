@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlanarRollCause where
+
+import qualified Data.Data as Data
 
 -- | What rolled the planar die, which CR 901.9's cost counts by.
 data PlanarRollCause
@@ -6,4 +10,4 @@ data PlanarRollCause
     SpecialAction
   | -- | CR 901.9: an effect, which CR 901.9's cost does not count.
     Instruction
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

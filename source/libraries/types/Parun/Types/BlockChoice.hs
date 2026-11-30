@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BlockChoice where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 
 -- | What an effect leaves open about CR 509.4's choice, AttackChoice's twin:
@@ -9,4 +12,4 @@ data BlockChoice
     AnyAttacker
   | -- | CR 509.4's parenthetical: the effect named this attacker.
     SpecifiedAttacker ObjectId.ObjectId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

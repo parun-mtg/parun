@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RollTotalsThisTurn where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | The payload of Parun.Types.Quantity's RollTotalsThisTurn arm: whose rolls,
@@ -11,4 +14,4 @@ data RollTotalsThisTurn quantity = MkRollTotalsThisTurn
     -- | The total an earlier roll's must equal.
     total :: quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

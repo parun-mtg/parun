@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Subtype where
+
+import qualified Data.Data as Data
 
 -- | CR 205.3
 data Subtype
@@ -616,4 +620,4 @@ data Subtype
   -- Parun.Engine.Subtype.everyCreatureType sieves [minBound ..] through the
   -- classification that already owns the list. A second hand-kept copy of CR
   -- 205.3m would be free to drift from the first.
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

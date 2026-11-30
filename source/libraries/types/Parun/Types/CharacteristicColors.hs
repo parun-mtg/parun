@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CharacteristicColors where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Color as Color
 
@@ -11,7 +14,7 @@ data CharacteristicColors = MkCharacteristicColors
     -- game (The Prismatic Piper), read off Printing.chosenColor.
     chosen :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 709.4c: a split card has each half's ability, so both halves' colours.
 instance Semigroup CharacteristicColors where

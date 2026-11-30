@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Operand where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.OtherCandidates as OtherCandidates
@@ -34,4 +37,4 @@ data Operand
     YourCounters PlayerCounterKind.PlayerCounterKind
   | -- | CR 607.2d: the number the source chose (Fluros of Myra's Marvels).
     ChosenNumber
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

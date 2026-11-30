@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Times where
+
+import qualified Data.Data as Data
 
 -- | The payload of Parun.Types.Arithmetic's Times arm: one quantity times
 -- another (CR 107.1), which is how "you gain 3 life for each creature
@@ -13,4 +17,4 @@ data Times quantity = MkTimes
   { factor :: quantity,
     quantity :: quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

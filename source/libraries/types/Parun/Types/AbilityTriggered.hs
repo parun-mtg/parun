@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AbilityTriggered where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.Card as Card
@@ -38,4 +41,4 @@ data AbilityTriggered = MkAbilityTriggered
     -- and a move that caused nothing has no key.
     causers :: Map.Map TriggeringMove.TriggeringMove (Set.Set ObjectId.ObjectId)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

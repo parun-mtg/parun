@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.VotePlayers where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 701.38b's players, the payload of Parun.Types.VoteChoices' Players arm:
@@ -12,4 +15,4 @@ data VotePlayers = MkVotePlayers
     -- | Where the per-player tally is bound.
     slot :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DeferredLot where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.ObjectId as ObjectId
@@ -16,4 +19,4 @@ data DeferredLot = MkDeferredLot
     -- | CR 509.4: what the creation leaves open about what they block.
     blocking :: !(Maybe BlockChoice.BlockChoice)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

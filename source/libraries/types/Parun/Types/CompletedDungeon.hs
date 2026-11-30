@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CompletedDungeon where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -13,4 +16,4 @@ data CompletedDungeon = MkCompletedDungeon
   { player :: PlayerRef.PlayerRef,
     dungeon :: CardName.CardName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

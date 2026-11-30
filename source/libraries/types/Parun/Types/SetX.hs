@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SetX where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.ObjectRef as ObjectRef
 
@@ -9,4 +12,4 @@ data SetX = MkSetX
   { value :: NewX.NewX,
     ref :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

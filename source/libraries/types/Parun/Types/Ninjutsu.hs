@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Ninjutsu where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 
@@ -13,4 +16,4 @@ data Ninjutsu keyword = MkNinjutsu
   { cost :: Cost.Cost keyword,
     variant :: NinjutsuVariant.NinjutsuVariant
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

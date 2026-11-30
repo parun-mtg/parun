@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExilePermanents where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 
@@ -15,4 +18,4 @@ data ExilePermanents keyword = MkExilePermanents
   { count :: Natural.Natural,
     whichPermanents :: Filter.Filter keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

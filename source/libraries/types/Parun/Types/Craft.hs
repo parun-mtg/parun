@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Craft where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 
@@ -18,4 +21,4 @@ data Craft keyword = MkCraft
   { cost :: Cost.Cost keyword,
     materials :: ExileMaterials.ExileMaterials keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

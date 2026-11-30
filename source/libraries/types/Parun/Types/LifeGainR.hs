@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeGainR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.LifeGainCause as LifeGainCause
 import qualified Parun.Types.LifeGainRewrite as LifeGainRewrite
@@ -14,4 +17,4 @@ data LifeGainR = MkLifeGainR
     whichCause :: LifeGainCause.LifeGainCause,
     rewrite :: LifeGainRewrite.LifeGainRewrite
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Reach where
+
+import qualified Data.Data as Data
 
 -- | CR 400.7j: how far Parun.Types.FromAnywhere follows the object a slot holds.
 data Reach
@@ -6,4 +10,4 @@ data Reach
     PublicZone
   | -- | CR 400.7j with the printed "from anywhere": every logged move, into any zone.
     AnyZone
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

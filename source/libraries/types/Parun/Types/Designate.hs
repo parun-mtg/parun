@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Designate where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
@@ -14,4 +17,4 @@ data Designate = MkDesignate
     -- is elided rather than written.
     value :: Maybe Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

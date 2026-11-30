@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RulePermission where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.Condition as Condition
@@ -38,4 +41,4 @@ data RulePermission = MkRulePermission
     -- control".
     against :: Maybe AimedAt.AimedAt
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

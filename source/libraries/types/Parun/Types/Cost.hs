@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Cost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.ManaCost as ManaCost
 
@@ -22,4 +25,4 @@ data Cost keyword = MkCost
   { mana :: Maybe ManaCost.ManaCost,
     components :: [CostComponent.CostComponent keyword]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

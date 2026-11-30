@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActiveAttackProhibition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ObjectId as ObjectId
@@ -66,4 +69,4 @@ data ActiveAttackProhibition = MkActiveAttackProhibition
     -- | Nothing is a restriction on attacking at all.
     aimedAt :: Maybe AimedAt.AimedAt
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

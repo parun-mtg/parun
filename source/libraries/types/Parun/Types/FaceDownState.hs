@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FaceDownState where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
@@ -27,7 +30,7 @@ data FaceDownState ability = MkFaceDownState
     -- face down (Ixidron) starts a status without it.
     turnsUpBefore :: Set.Set TurnUpEvent.TurnUpEvent
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 708.2a's list, named by the rule that allowed it: what a producer that
 -- specifies no characteristics of its own carries. Morph, manifest and

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Mode where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Clause as Clause
@@ -27,7 +30,7 @@ data Mode card ability = MkMode
   { clauses :: Seq.Seq (Clause.Clause card ability),
     targetSlots :: Map.Map SlotName.SlotName TargetSlot.TargetSlot
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- Every effect this mode holds, in printed order (CR 608.2c), with the clause
 -- boundaries dropped. For the readers that legitimately want the flat list: the

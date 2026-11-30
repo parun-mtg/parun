@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttachmentTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttachDirection as AttachDirection
 import qualified Parun.Types.AttachmentEnd as AttachmentEnd
 import qualified Parun.Types.Filter as Filter
@@ -19,4 +22,4 @@ data AttachmentTrigger = MkAttachmentTrigger
     -- information (CR 608.2h).
     other :: Filter.Filter Keyword.Keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

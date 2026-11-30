@@ -1,3 +1,5 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 -- | CR 709.1 / 712.6 / 716.2: one set of printed characteristics. A card has one
 -- or more of these; which of them are live depends on the card's Layout and on
 -- where the object is, which is Parun.Engine.Card's question and not this
@@ -11,6 +13,7 @@
 -- in the codebase unchanged and avoids an hs-boot cycle.
 module Parun.Types.Face where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -735,7 +738,7 @@ data Face card = MkFace
     -- Parun.Types.SpecialAction says which rows will land here.
     specialActions :: [SpecialAction.SpecialAction (Effect.Effect card (GrantedAbility.GrantedAbility card))]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What a face that says nothing about its spell means: one mode with no
 -- effects and no targets, chosen. Every land and vanilla creature has exactly

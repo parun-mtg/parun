@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.UntapRewrite where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
@@ -24,4 +27,4 @@ data UntapRewrite effect
     RemoveCounterToUntap (CounterKind.CounterKind Keyword.Keyword)
   | -- | CR 614.1a: "[do something] instead" (Edge of Malacol).
     RunEffects (Seq.Seq effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlanarDieRolled where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.PlayerId as PlayerId
@@ -14,4 +17,4 @@ data PlanarDieRolled = MkPlanarDieRolled
     face :: Maybe PlanarDieFace.PlanarDieFace,
     cause :: PlanarRollCause.PlanarRollCause
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

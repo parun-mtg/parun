@@ -4,6 +4,7 @@
   - name:
     - ApplicativeDo
     - CPP # Parun.Entropy's per-platform source of random bytes
+    - DeriveDataTypeable # the types loop detection walks generically (Parun.Engine.Fragmented.renumbered)
     - FlexibleContexts
     - GADTs
     - RankNTypes

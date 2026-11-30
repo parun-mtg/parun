@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.InstanceOrdinal where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 702.136b: which of several EQUAL replacement abilities on one source this
@@ -16,4 +19,4 @@ import qualified Numeric.Natural as Natural
 newtype InstanceOrdinal = MkInstanceOrdinal
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

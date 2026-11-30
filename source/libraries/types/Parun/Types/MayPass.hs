@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MayPass where
+
+import qualified Data.Data as Data
 
 -- | How a "may" asked of several seats is put to them (Parun.Types.Optionality).
 data MayPass
@@ -6,4 +10,4 @@ data MayPass
     AllSeatsFirst
   | -- | CR 101.4's order, each seat answering and the clause running for it before the next seat is asked.
     SeatBySeat
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

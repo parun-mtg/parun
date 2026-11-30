@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GameLossR where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 
@@ -12,4 +15,4 @@ data GameLossR effect = MkGameLossR
   { whose :: ControllerRelation.ControllerRelation,
     instead :: Seq.Seq effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

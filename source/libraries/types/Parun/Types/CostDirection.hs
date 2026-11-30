@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostDirection where
+
+import qualified Data.Data as Data
 
 -- | CR 601.2f: whether a spell's own cost sentence takes mana off its total or
 -- puts mana on it. Rides Parun.Types.CostReduction. Not a Bool, for
@@ -8,4 +12,4 @@ data CostDirection
     Less
   | -- | "This spell costs {2} more to cast", Dragon's Prey.
     More
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

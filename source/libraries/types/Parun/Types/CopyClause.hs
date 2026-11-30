@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyClause where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.WithCounters as WithCounters
@@ -40,4 +43,4 @@ data CopyClause ability = MkCopyClause
     -- placed through `counters`' funnel.
     copiedCounters :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

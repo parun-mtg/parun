@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Suspend where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.SuspendCounters as SuspendCounters
 
@@ -18,4 +21,4 @@ data Suspend keyword = MkSuspend
   { counters :: SuspendCounters.SuspendCounters,
     cost :: Cost.Cost keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

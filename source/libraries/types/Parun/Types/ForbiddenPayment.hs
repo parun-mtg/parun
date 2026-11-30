@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ForbiddenPayment where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -11,4 +14,4 @@ data ForbiddenPayment
   | -- | CR 701.21a / Yasharn, Implacable Earth: sacrificing a permanent the
     -- Filter admits.
     Sacrificing (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

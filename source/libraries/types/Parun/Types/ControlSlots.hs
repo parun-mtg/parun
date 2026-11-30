@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ControlSlots where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The two slots ControlSides.BetweenSlots exchanges control between (CR
@@ -10,4 +13,4 @@ data ControlSlots = MkControlSlots
   { first :: SlotName.SlotName,
     second :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Saddling where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 
@@ -13,4 +16,4 @@ data Saddling = MkSaddling
     -- | CR 702.171c: the creatures tapped to pay the cost of THAT saddle ability.
     saddledBy :: Set.Set ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

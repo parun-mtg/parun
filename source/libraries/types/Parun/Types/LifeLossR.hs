@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeLossR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 
@@ -10,4 +13,4 @@ data LifeLossR = MkLifeLossR
   { matching :: LifeLossPattern.LifeLossPattern,
     rewrite :: LifeLossRewrite.LifeLossRewrite
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

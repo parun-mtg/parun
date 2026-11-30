@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.WhichCounters where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterKind as CounterKind
 
 -- | Which counters an instruction to remove them, or a counter trigger,
@@ -13,4 +16,4 @@ data WhichCounters keyword
     OfKind (CounterKind.CounterKind keyword)
   | -- | Tayam, Luminous Enigma's bare "counters".
     OfAnyKind
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

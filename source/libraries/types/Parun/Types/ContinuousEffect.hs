@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ContinuousEffect where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -37,4 +40,4 @@ data ContinuousEffect card = MkContinuousEffect
     modification :: Modification.Modification (GrantedAbility.GrantedAbility card),
     affected :: Affected.Affected
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

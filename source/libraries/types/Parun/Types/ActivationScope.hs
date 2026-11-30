@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActivationScope where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -15,4 +18,4 @@ data ActivationScope = MkActivationScope
     -- Binding.thisAbility).
     lentBy :: Maybe (Filter.Filter Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

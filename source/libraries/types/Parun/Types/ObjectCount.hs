@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ObjectCount where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostAmount as CostAmount
 
 -- | How many matching objects a cost takes: Parun.Types.Sacrifice's
@@ -12,4 +15,4 @@ data ObjectCount
     -- Ancestry's "Discard your hand" (CR 701.9a), Soulblast's "sacrifice all
     -- creatures you control" (CR 701.21a).
     Every
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

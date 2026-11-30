@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LentCards where
+
+import qualified Data.Data as Data
 
 -- | Where Parun.Types.CardAbilities walks for the cards lending their
 -- abilities (CR 613.1f).
@@ -12,4 +16,4 @@ data LentCards
     InGraveyards
   | -- | CR 403.3: each permanent on the battlefield (Manascape Refractor).
     OnTheBattlefield
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

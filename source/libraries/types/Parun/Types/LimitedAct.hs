@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LimitedAct where
+
+import qualified Data.Data as Data
 
 -- | Which act Parun.Types.ForbiddenAct's MoreThanEachTurn counts against its
 -- limit, each read off its own register of the turn by
@@ -8,4 +12,4 @@ data LimitedAct
     Draw
   | -- | CR 701.49: venturing into the dungeon, CR 701.49d's variants included.
     Venture
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

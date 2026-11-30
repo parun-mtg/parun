@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AmassKind where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Subtype as Subtype
 
 -- | Which of the two "create one if you control none, choose one, put N counters
@@ -9,4 +12,4 @@ data AmassKind
     Army Subtype.Subtype
   | -- | CR 701.71a: "empower Jace N", loyalty counters on a Jace planeswalker token.
     EmpowerJace
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

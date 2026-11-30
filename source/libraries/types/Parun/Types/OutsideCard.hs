@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OutsideCard where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PrintingId as PrintingId
 
@@ -24,4 +27,4 @@ data OutsideCard
     -- that is the only handle the outer frame needs to apply the departure when
     -- the subgame ends.
     InAnotherGame ObjectId.ObjectId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

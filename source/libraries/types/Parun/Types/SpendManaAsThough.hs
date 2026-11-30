@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpendManaAsThough where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaType as ManaType
@@ -59,4 +62,4 @@ data SpendManaAsThough = MkSpendManaAsThough
     -- reaches neither an activation nor a mana ability's own cost.
     scope :: SpendScope.SpendScope
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

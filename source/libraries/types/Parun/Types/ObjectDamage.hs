@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ObjectDamage where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Filter as Filter
@@ -24,4 +27,4 @@ data ObjectDamage = MkObjectDamage
     -- (Parun.EffectLintSpec).
     to :: Maybe PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ObjectSnapshot where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ObjectId as ObjectId
@@ -33,4 +36,4 @@ data ObjectSnapshot = MkObjectSnapshot
     -- unasked (Parun.Engine.Projection.View.lapsedGrantsOf).
     lapsedGrants :: Set.Set Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

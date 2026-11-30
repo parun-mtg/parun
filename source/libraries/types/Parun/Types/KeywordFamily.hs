@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.KeywordFamily where
+
+import qualified Data.Data as Data
 
 -- | CR 702. WHICH KEYWORD a Parun.Types.Keyword is, with its payload dropped --
 -- what card text means by "a creature with toxic" or "a creature with a morph
@@ -363,4 +367,4 @@ data KeywordFamily
   | -- | CR 701.43d: exert, gated or not. No card in the pool asks yet, and it is
     -- owed at the keyword rather than at the first asker.
     Exert
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

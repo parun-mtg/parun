@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlaneswalkCause where
+
+import qualified Data.Data as Data
 
 -- | CR 701.31c: why a player would planeswalk, which Fixed Point in Time's "as a
 -- result of rolling the planar die" reads.
@@ -12,4 +16,4 @@ data PlaneswalkCause
     OwnerLeft
   | -- | CR 701.31c: any other spell or ability that says to planeswalk.
     Instruction
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackChoice where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -15,4 +18,4 @@ data AttackChoice
   | -- | CR 702.116a: the controller still chooses, among that player and the
     -- planeswalkers they control.
     Under PlayerId.PlayerId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

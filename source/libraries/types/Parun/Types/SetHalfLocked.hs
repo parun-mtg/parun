@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SetHalfLocked where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 
 -- | CR 709.5f and CR 709.5g together: lock or unlock halves of each permanent
@@ -21,4 +24,4 @@ data SetHalfLocked = MkSetHalfLocked
     -- instruction bound (Ghostly Dancers' "a Room you control").
     ref :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

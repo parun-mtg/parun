@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StateBasedAction where
+
+import qualified Data.Data as Data
 
 -- | A state-based action a player's permanents can be exempted from.
 data StateBasedAction
@@ -7,4 +11,4 @@ data StateBasedAction
     ZeroLoyalty
   | -- | CR 704.5j: the legend rule.
     LegendRule
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CastRepetition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.UpToCasts as UpToCasts
 
@@ -29,4 +32,4 @@ data CastRepetition
   | -- | Talent of the Telepath's "up to two": @AnyNumber@ capped at that many
     -- casts, and Invoke Calamity's at a total as well (CR 608.2h).
     UpTo UpToCasts.UpToCasts
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

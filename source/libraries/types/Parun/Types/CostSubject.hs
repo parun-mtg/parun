@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostSubject where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Keyword as Keyword
@@ -14,4 +17,4 @@ data CostSubject
     Activations (ActivationCriteria.ActivationCriteria Keyword.Keyword)
   | -- | CR 116.2: paying the cost of this special action.
     SpecialActions CostedSpecialAction.CostedSpecialAction
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

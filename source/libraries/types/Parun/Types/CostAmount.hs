@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostAmount where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.SlotName as SlotName
 
@@ -13,4 +16,4 @@ data CostAmount
     -- Parun.Engine.Binding.variableX for X, or a name of its own for a count
     -- announced beside it (March of Wretched Sorrow's "any number of black cards").
     Announced SlotName.SlotName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaSpent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -20,4 +23,4 @@ data ManaSpent
   | -- | CR 106.3 / 601.2h / 400.7d: how many units carrying that production
     -- tag were spent -- Bat Colony's "for each mana from a Cave spent to cast it".
     Tagged ProductionTag.ProductionTag
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

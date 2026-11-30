@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Scratch where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -152,4 +155,4 @@ data Scratch = MkScratch
     -- copy (Olag, Ludevic's Hubris). Empty outside such a drain.
     replacementAcquisitions :: !(Map.Map ObjectId.ObjectId Acquisition.Acquisition)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

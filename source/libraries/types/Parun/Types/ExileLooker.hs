@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExileLooker where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 406.3: one grant of permission to look at a card exiled face down. A set
@@ -17,4 +20,4 @@ data ExileLooker
     -- 'Parun.Engine.Exile.accrueLookers' records by stamping each such controller
     -- as a 'ThePlayer' beside this one.
     TheExiler
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

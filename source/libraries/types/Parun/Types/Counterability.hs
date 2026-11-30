@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Counterability where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 
 -- | Whether a spell can be countered (CR 701.6a).
@@ -56,4 +59,4 @@ import qualified Parun.Types.Condition as Condition
 data Counterability
   = Counterable
   | CantBeCountered (Maybe Condition.Condition)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

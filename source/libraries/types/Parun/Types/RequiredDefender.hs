@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RequiredDefender where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardName as CardName
 
 -- | CR 508.1d: WHOM a printed attacking requirement says the creature has to
@@ -45,4 +48,4 @@ data RequiredDefender
     ControllerOrTheirPlaneswalkers
   | -- | CR 109.5 / 905.2b: a player the source's controller noted during the draft for cards of this name (Cogwork Tracker).
     Noted CardName.CardName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

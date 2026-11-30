@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Scaling where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Quantity as Quantity
 
@@ -42,4 +45,4 @@ data Scaling
     -- "4 damage instead", Ojer Axonil's power. Read as AddMore's quantity is,
     -- floored at zero.
     Exactly Quantity.Quantity
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

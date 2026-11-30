@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OnePer where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordTally as KeywordTally
@@ -14,4 +17,4 @@ data OnePer
     -- Portent of Calamity's "for each card type", Hurkyl, Master Wizard's
     -- "among noncreature spells you've cast this turn".
     CardType (Maybe (KeywordTally.KeywordTally Keyword.Keyword))
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BindLeaders where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.SlotName as SlotName
 
@@ -11,4 +14,4 @@ data BindLeaders = MkBindLeaders
     measure :: Measure.Measure,
     slot :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

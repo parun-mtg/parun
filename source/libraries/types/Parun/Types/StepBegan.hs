@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StepBegan where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -8,4 +11,4 @@ data StepBegan = MkStepBegan
   { phase :: Phase.Phase,
     player :: PlayerId.PlayerId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

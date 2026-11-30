@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterPattern where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterSubject as CounterSubject
@@ -52,4 +55,4 @@ data CounterPattern = MkCounterPattern
     -- the player domain; read only beside `onWho`.
     whichPlayerKind :: Maybe PlayerCounterKind.PlayerCounterKind
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

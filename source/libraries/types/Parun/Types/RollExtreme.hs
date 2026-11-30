@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RollExtreme where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.RollEnd as RollEnd
 import qualified Parun.Types.SlotName as SlotName
 
@@ -9,4 +12,4 @@ data RollExtreme = MkRollExtreme
   { end :: RollEnd.RollEnd,
     slot :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

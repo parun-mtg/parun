@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BlockRole where
+
+import qualified Data.Data as Data
 
 -- | CR 506.3: which side of combat a creature stands on -- attacking, or
 -- blocking an attacker.
@@ -7,4 +11,4 @@ data BlockRole
     Attacker
   | -- | CR 509.1a: a blocking creature.
     Blocker
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

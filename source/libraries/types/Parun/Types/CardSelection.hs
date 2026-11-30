@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CardSelection where
+
+import qualified Data.Data as Data
 
 -- | How a card is picked where the rules leave it open: at random or by a
 -- player's choice. A CR 608.2d branch is picked the same two ways
@@ -11,4 +15,4 @@ data CardSelection
   | -- | A player decides: Cathartic Reunion's "discard two cards", Follow the
     -- Tracks\'s "a card of your choice".
     ByChoice
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

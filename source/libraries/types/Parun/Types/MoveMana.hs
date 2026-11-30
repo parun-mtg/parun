@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MoveMana where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | The payload of Parun.Types.Effect's MoveMana arm (CR 106.13): the players
@@ -22,4 +25,4 @@ data MoveMana = MkMoveMana
   { from :: PlayerRef.PlayerRef,
     to :: Maybe PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

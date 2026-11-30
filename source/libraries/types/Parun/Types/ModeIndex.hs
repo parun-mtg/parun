@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ModeIndex where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 700.2: a mode is one option in the printed bulleted list. Modes have no
@@ -13,4 +16,4 @@ import qualified Numeric.Natural as Natural
 newtype ModeIndex = MkModeIndex
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

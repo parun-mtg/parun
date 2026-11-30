@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterName where
 
+import qualified Data.Data as Data
 import qualified Data.Text as Text
 
 -- | The NAME a card prints for a counter kind no rule in the CR reads --
@@ -28,4 +31,4 @@ import qualified Data.Text as Text
 newtype CounterName = UnsafeMkCounterName
   { unwrap :: Text.Text
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

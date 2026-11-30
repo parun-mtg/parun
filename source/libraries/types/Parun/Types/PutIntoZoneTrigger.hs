@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PutIntoZoneTrigger where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
@@ -28,7 +31,7 @@ data PutIntoZoneTrigger = MkPutIntoZoneTrigger
     duringResolution :: Bool,
     batching :: Batching.Batching
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "When this card is put into [a zone] from anywhere": the source, each turn,
 -- once per move. The codec's defaults but the required destination.

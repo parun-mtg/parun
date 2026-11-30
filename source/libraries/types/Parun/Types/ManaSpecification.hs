@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaSpecification where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
 
@@ -33,4 +36,4 @@ data ManaSpecification
   | -- | CR 106.3: mana whose source carried this production tag -- Security
     -- Rhox's "mana produced by Treasures".
     ProducedBy ProductionTag.ProductionTag
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

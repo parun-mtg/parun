@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerMeasure where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 
 -- | A number every player has, for Parun.Types.Superlative to compare across
@@ -11,4 +14,4 @@ data PlayerMeasure
     CountersOf PlayerCounterKind.PlayerCounterKind
   | -- | CR 119.1: the player's life total.
     LifeTotal
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

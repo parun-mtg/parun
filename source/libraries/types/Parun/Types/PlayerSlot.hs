@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerSlot where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
@@ -13,4 +16,4 @@ data PlayerSlot = MkPlayerSlot
   { players :: PlayerRelation.PlayerRelation,
     slot :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

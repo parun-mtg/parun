@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ReplacedDestruction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DestructionCause as DestructionCause
 
 -- | CR 614.6 / 608.2f / 704.3: a destruction event a replacement modified,
@@ -14,4 +17,4 @@ data ReplacedDestruction state = MkReplacedDestruction
     -- destruction among the queued effects inherits.
     cause :: !DestructionCause.DestructionCause
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

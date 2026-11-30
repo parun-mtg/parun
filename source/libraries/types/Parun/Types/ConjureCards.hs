@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ConjureCards where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -51,7 +54,7 @@ data ConjureCards card
     -- X"). A "duplicate" of a card outside the game is that card: nothing of the
     -- game\'s is on it to copy.
     Reference FromReference.FromReference
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The candidates written out in the card file, and none for a duplicate, whose
 -- card is read off the board, or for a reference pick, whose card is not card

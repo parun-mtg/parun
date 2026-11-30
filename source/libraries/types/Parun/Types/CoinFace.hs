@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CoinFace where
+
+import qualified Data.Data as Data
 
 -- | CR 705.1: which side of a flipped coin landed face up. The rule allows any
 -- two-sided object and any equally likely substitute, and says that a coin
@@ -18,4 +22,4 @@ module Parun.Types.CoinFace where
 data CoinFace
   = Heads
   | Tails
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

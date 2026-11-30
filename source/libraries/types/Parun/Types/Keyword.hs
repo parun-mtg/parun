@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Keyword where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
@@ -959,7 +962,7 @@ data Keyword
   | -- | 702.196a: beam me up [cost] -- flashback's two static abilities, the
     -- graveyard cost also returning a creature you control to its owner's hand.
     BeamMeUp (BeamMeUp.BeamMeUp Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- Devoid takes TWO routes, decided by where the instance came from. A PRINTED one
 -- is a characteristic-defining ability and is folded at the start of layer 5

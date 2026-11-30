@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryCounter where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -19,7 +22,7 @@ data EntryCounter = MkEntryCounter
   { kind :: CounterKind.CounterKind Keyword.Keyword,
     onlyIf :: Maybe (Filter.Filter Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | Counters of a kind every entrant gets (CR 122.6).
 unconditional :: CounterKind.CounterKind Keyword.Keyword -> EntryCounter

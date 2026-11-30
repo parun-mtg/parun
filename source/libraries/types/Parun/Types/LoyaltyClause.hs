@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LoyaltyClause where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 
 -- | Which clause of CR 606.3 a Parun.Types.LoyaltyGrant relaxes.
@@ -13,4 +16,4 @@ data LoyaltyClause
   | -- | CR 606.3's once-per-turn limit raised to this many, not stacking across
     -- grants (Kaito, Dancing Shadow's rulings).
     TimesEachTurn Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

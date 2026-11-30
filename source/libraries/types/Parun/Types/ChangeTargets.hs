@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChangeTargets where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RecipientRef as RecipientRef
@@ -17,4 +20,4 @@ data ChangeTargets = MkChangeTargets
     -- result").
     onto :: Maybe RecipientRef.RecipientRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

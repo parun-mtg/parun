@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SacrificeEffect where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.SlotName as SlotName
@@ -29,4 +32,4 @@ data SacrificeEffect = MkSacrificeEffect
     -- total power". Parun.Types.Destroy's `permanents`.
     permanents :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

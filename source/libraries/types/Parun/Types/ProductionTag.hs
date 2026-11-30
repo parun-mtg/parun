@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ProductionTag where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Subtype as Subtype
 
@@ -42,4 +45,4 @@ data ProductionTag
     -- reason. Stamped only for the card types Parun.Engine.Mana.taggedCardTypes
     -- lists.
     CardType CardType.CardType
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

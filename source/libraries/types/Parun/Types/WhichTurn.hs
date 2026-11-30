@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.WhichTurn where
+
+import qualified Data.Data as Data
 
 -- | CR 500.1 / 608.2i: which turn's history a tally reads -- the turn in progress, the
 -- one before it, whoever's it was ("last turn", Feast on the Fallen), every turn
@@ -27,4 +31,4 @@ data WhichTurn
     -- Parun.EffectLintSpec's "no card writes a tally window nothing prints"
     -- keeps it out of card data.
     ThisGame
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

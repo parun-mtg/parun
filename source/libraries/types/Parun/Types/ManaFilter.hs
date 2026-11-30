@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaFilter where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
 
@@ -41,4 +44,4 @@ data ManaFilter
     -- position asking about one (Parun.Types.CouldProduce, a reduction's
     -- confinement) refuses it at decode.
     Produced ProductionTag.ProductionTag
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

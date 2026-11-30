@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ClassLevel where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 717.2b: the level designation a permanent has. "A level is a designation
@@ -22,7 +25,7 @@ import qualified Numeric.Natural as Natural
 newtype ClassLevel = MkClassLevel
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 717.2d's reader: the level of a permanent that may not have one.
 defaulted :: Maybe ClassLevel -> Natural.Natural

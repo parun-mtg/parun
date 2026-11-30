@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Affected where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
@@ -115,4 +118,4 @@ data Affected
     AttachedPlayerControls (Filter.Filter Keyword.Keyword)
   | -- | CR 611.3d: the card the source's own permission was used for, for this long (Serra Paragon).
     PlayedThisWay Duration.Duration
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AffectedPlayers where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerScope as PlayerScope
 
 -- | WHICH players a Parun.Types.PlayerEffect installed by a resolution applies to
@@ -43,4 +46,4 @@ data AffectedPlayers player
   | -- | CR 101.2: every player but the effect's controller and the one named, as
     -- Named names it -- Choose Your Champion's "only you and the chosen player".
     AllBut player
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

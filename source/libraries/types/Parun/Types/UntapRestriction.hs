@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.UntapRestriction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.UntapHold as UntapHold
@@ -71,4 +74,4 @@ data UntapRestriction = MkUntapRestriction
     -- untap step; Nothing where it always does.
     while :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

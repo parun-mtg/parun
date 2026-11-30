@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Happening where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityAct as AbilityAct
 
 -- | Which happening to the object it is evaluated against a
@@ -14,4 +17,4 @@ data Happening
     Attacked
   | -- | CR 702.140d: a mutating creature spell merged with it.
     Mutated
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

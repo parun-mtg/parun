@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CoinFlipped where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 705.1's flip as a game event: who flipped, and whether CR 705.2 made it a
@@ -47,4 +50,4 @@ data CoinFlipped = MkCoinFlipped
   { flipper :: PlayerId.PlayerId,
     won :: Maybe Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

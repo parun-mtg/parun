@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PowerToughnessSticker where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 123.8: a power and toughness sticker.
@@ -9,4 +12,4 @@ data PowerToughnessSticker = MkPowerToughnessSticker
     power :: Integer,
     toughness :: Integer
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

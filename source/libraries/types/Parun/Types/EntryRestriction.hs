@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryRestriction where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Zone as Zone
@@ -93,4 +96,4 @@ data EntryRestriction = MkEntryRestriction
     -- prohibition applies.
     origins :: Set.Set Zone.Zone
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

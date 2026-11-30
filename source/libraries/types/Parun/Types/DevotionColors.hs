@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DevotionColors where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Color as Color
 
@@ -9,4 +12,4 @@ data DevotionColors
     Listed (Set.Set Color.Color)
   | -- | CR 700.5 / 608.2d: the colours last chosen for the source (Object.chosenColors), none reading 0 (Nyx, Hotel of Fears).
     SourceChosen
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

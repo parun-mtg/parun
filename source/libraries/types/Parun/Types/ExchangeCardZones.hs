@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExchangeCardZones where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 
 -- | CR 701.12d: the one card each ref names exchange zones -- Darkpact's
@@ -11,4 +14,4 @@ data ExchangeCardZones = MkExchangeCardZones
     -- | The other side, asked only once `one` has named its card.
     other :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

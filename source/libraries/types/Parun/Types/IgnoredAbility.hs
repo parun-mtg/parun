@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.IgnoredAbility where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ObjectId as ObjectId
@@ -42,4 +45,4 @@ data IgnoredAbility = MkIgnoredAbility
     -- 514.2's Expiry.AtCleanup.
     expiry :: Expiry.Expiry
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

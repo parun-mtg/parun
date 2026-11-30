@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ComputedLife where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Rounding as Rounding
 
 -- | The payload of Parun.Types.CostComponent's PayComputedLife arm: a life
@@ -15,4 +18,4 @@ data ComputedLife
   | -- | CR 119.4 / 402.1: the number of cards in the paying player's hand (Hand
     -- of Vecna).
     CardsInHand
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

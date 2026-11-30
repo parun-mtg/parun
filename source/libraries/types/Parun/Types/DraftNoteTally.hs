@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DraftNoteTally where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.NoteFold as NoteFold
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -13,4 +16,4 @@ data DraftNoteTally = MkDraftNoteTally
     card :: CardName.CardName,
     fold :: NoteFold.NoteFold
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

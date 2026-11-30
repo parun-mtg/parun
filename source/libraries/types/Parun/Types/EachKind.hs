@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EachKind where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.SlotName as SlotName
 
@@ -10,4 +13,4 @@ data EachKind = MkEachKind
     slot :: SlotName.SlotName,
     step :: KindStep.KindStep
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

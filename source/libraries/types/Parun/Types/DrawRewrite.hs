@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DrawRewrite where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardSelection as CardSelection
@@ -82,4 +85,4 @@ data DrawRewrite effect
   | -- | CR 614.1a / 614.10: "[these effects] instead", the Bool the drawer's
     -- printed "may" (Island Sanctuary's, where Words of Waste has none).
     RunEffects Bool (Seq.Seq effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

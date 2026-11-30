@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Anchor where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.SelfInclusion as SelfInclusion
@@ -20,4 +23,4 @@ data Anchor nested
     YourCommander
   | -- | CR 301.5 / 303.4b: the object the candidate is attached to.
     Host
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

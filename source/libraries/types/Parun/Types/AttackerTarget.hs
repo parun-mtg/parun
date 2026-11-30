@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackerTarget where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -15,4 +18,4 @@ data AttackerTarget
     Permanent (Filter.Filter Keyword.Keyword)
   | -- | CR 702.105a: the player with the most life or tied for most life.
     PlayerWithMostLife
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

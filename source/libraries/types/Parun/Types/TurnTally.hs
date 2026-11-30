@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnTally where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -29,4 +32,4 @@ data TurnTally
     -- anywhere other than your hand". Empty is Fastbond's "if it wasn't the
     -- first land you played this turn".
     LandsPlayed (Set.Set Zone.Zone)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NoteFold where
+
+import qualified Data.Data as Data
 
 -- | How Parun.Types.DraftNoteTally folds the numbers a player recorded during
 -- the draft (CR 905.2b) for cards of one name into one.
@@ -10,4 +14,4 @@ data NoteFold
   | -- | The greatest of them -- Lurking Automaton's "the highest number you
     -- noted for cards named Lurking Automaton".
     Highest
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

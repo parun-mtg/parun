@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Voted where
 
+import qualified Data.Data as Data
 import Data.Set (Set)
 import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.PlayerId as PlayerId
@@ -11,4 +14,4 @@ data Voted = MkVoted
   { ballot :: Ballot.Ballot,
     audience :: Set PlayerId.PlayerId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

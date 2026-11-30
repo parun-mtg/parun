@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ControlPlayerNext where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControlSpan as ControlSpan
 import qualified Parun.Types.SlotName as SlotName
 
@@ -10,4 +13,4 @@ data ControlPlayerNext = MkControlPlayerNext
   { slot :: SlotName.SlotName,
     during :: ControlSpan.ControlSpan
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

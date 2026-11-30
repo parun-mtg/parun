@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaSpending where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaFilter as ManaFilter
 
 -- | CR 118.14: how one player may spend mana toward ONE cost -- ordinarily as
@@ -51,4 +54,4 @@ data ManaSpending
     -- said of the mana the filter names: Any for every mana, Draugr
     -- Necromancer's "mana from snow sources" a Produced one.
     AnyColor ManaFilter.ManaFilter
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

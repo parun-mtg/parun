@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterLossR where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Filter as Filter
@@ -17,4 +20,4 @@ data CounterLossR = MkCounterLossR
     -- one"), and the row applies only to a removal that would go below it.
     leaveAtLeast :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

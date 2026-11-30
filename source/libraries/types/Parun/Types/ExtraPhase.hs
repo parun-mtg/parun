@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExtraPhase where
+
+import qualified Data.Data as Data
 
 -- | CR 500.8: one phase an effect adds to a turn. The rule does not fix WHICH,
 -- and printed cards vary -- Relentless Assault adds a combat and a main phase,
@@ -18,4 +22,4 @@ data ExtraPhase
     ExtraCombat
   | -- | CR 505.1a: an added main phase is a POSTCOMBAT main phase.
     ExtraMain
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TargetCount where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 601.2c: HOW MANY targets ONE instance of the word "target" takes -- a
@@ -29,7 +32,7 @@ data TargetCount = MkTargetCount
   { least :: Natural.Natural,
     most :: Maybe Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- The ordinary "target creature": exactly one, and no announcement.
 one :: TargetCount

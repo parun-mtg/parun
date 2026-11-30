@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CastingRestriction where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition
@@ -118,4 +121,4 @@ data CastingRestriction
     -- "black and/or red". A payment rule, not a gate: Parun.Engine.Cost.confineX
     -- reads it.
     SpendOnlyOnX ManaSymbol.ManaSymbol
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

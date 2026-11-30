@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PutCountersFrom where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -46,4 +49,4 @@ data PutCountersFrom = MkPutCountersFrom
     kind :: Maybe (CounterKind.CounterKind Keyword.Keyword),
     ref :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FaceDownCharacteristics where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Parun.Types.CardType as CardType
@@ -54,7 +57,7 @@ data FaceDownCharacteristics ability = MkFaceDownCharacteristics
     -- Strings' two.
     abilities :: [ability]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 315.5b: "face-down conspiracy cards have no characteristics" -- no type,
 -- no power or toughness, no ability.

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MergeComponent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.PrintingId as PrintingId
@@ -49,4 +52,4 @@ data MergeComponent
     -- Parun.Engine.Game.componentsOf expands this arm into rule 713.8's two
     -- cards, so every reader of that classifier keeps quantifying over cards.
     OfMeld MeldSource.MeldSource
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

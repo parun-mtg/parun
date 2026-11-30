@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BecameBlocking where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.ObjectId as ObjectId
@@ -62,4 +65,4 @@ data BecameBlocking = MkBecameBlocking
     -- has since left keeping its id here).
     blockersBefore :: Set.Set ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

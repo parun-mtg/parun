@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ArmDelayedTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Onset as Onset
@@ -31,4 +34,4 @@ data ArmDelayedTrigger ability = MkArmDelayedTrigger
     -- whose "you" is that player. Nothing is an ordinary delayed trigger.
     boon :: Maybe PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

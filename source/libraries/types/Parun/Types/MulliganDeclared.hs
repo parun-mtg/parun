@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MulliganDeclared where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.PlayerId as PlayerId
@@ -12,4 +15,4 @@ data MulliganDeclared = MkMulliganDeclared
     -- Parun.Engine.Mulligan.offerFor promised; 0 on a keep.
     bottomCount :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

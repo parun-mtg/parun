@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Count where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -28,4 +31,4 @@ data Count quantity = MkCount
     filter :: Filter.Filter Keyword.Keyword,
     aggregation :: Aggregation.Aggregation quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

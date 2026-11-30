@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounteredEnd where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 
 -- | Which end of its owner's library a countered card goes to, where a
@@ -10,7 +13,7 @@ data CounteredEnd
   | -- | The countering spell's controller chooses -- Hinder's "your choice of
     -- the top or bottom".
     CounteringPlayerChooses
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 defaultValue :: CounteredEnd
 defaultValue = Stated LibraryPosition.defaultValue

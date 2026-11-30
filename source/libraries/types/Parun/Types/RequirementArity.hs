@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RequirementArity where
+
+import qualified Data.Data as Data
 
 -- | CR 508.1d / 509.1c: how many requirements one printed sentence states over
 -- the creatures its subject clause names.
@@ -17,4 +21,4 @@ data RequirementArity
     -- Slaanesh's "each opponent must attack with at least one creature each
     -- combat if able".
     AnySubject
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermanentActed where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PermanentAction as PermanentAction
 
 -- | CR 603.2: a permanent performed a Parun.Types.PermanentAction, beside the
@@ -14,4 +17,4 @@ data PermanentActed revealed permanent = MkPermanentActed
     permanent :: permanent,
     revealed :: revealed
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

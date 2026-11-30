@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NameInsertion where
 
+import qualified Data.Data as Data
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 
@@ -8,4 +11,4 @@ data NameInsertion = MkNameInsertion
   { word :: Text.Text,
     after :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

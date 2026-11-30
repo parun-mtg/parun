@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TokenR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.TokenPattern as TokenPattern
 import qualified Parun.Types.TokenPlus as TokenPlus
@@ -23,4 +26,4 @@ data TokenR card = MkTokenR
     -- controller as it applies; ZoneChangeR.optional's twin.
     optional :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

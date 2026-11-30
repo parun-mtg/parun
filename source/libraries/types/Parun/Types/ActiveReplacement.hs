@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActiveReplacement where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.Card as Card
@@ -144,4 +147,4 @@ data ActiveReplacement = MkActiveReplacement
     -- row's. Proved by data/scenarios/avacyn-guardian-angel-keeps-each-creature-shields-own-colour.json.
     choices :: SourceChoices.SourceChoices
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

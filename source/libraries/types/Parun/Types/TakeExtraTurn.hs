@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TakeExtraTurn where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -19,7 +22,7 @@ data TakeExtraTurn = MkTakeExtraTurn
     skips :: Set.Set PhaseSelector.PhaseSelector,
     count :: Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What "take an extra turn" writes, and the value the codec elides.
 defaultCount :: Quantity.Quantity

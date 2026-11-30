@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Modification where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
@@ -491,4 +494,4 @@ data Modification ability
   | -- | CR 120.6 / 704.5g: lethal damage to this creature is measured against
     -- its power rather than its toughness (Zilortha, Strength Incarnate).
     LethalDamageByPower
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DiscardSubject where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 
 -- | CR 603.2: whose discard a discard trigger watches.
@@ -11,4 +14,4 @@ data DiscardSubject
   | -- | A player the relation admits discarded a card the Filter admits, judged
     -- with last known information (Megrim, Waste Not, Prickly Marmoset).
     Discarder PlayerActsOn.PlayerActsOn
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

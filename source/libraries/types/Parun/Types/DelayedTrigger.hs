@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DelayedTrigger where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Binding as Binding
@@ -94,4 +97,4 @@ data DelayedTrigger = MkDelayedTrigger
     -- ArmDelayedTrigger.boon.
     kind :: DelayedKind.DelayedKind
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

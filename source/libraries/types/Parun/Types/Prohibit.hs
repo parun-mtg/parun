@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Prohibit where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Prohibition as Prohibition
@@ -39,4 +42,4 @@ data Prohibit = MkProhibit
     -- (Exhaustion).
     affected :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

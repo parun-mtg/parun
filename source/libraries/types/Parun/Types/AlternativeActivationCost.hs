@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AlternativeActivationCost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.ManaCost as ManaCost
@@ -21,4 +24,4 @@ data AlternativeActivationCost = MkAlternativeActivationCost
     -- | What is paid instead: the {0}.
     cost :: ManaCost.ManaCost
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

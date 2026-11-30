@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BallotChoice where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SlotName as SlotName
 
@@ -13,7 +16,7 @@ data BallotChoice o
     ForWord SlotName.SlotName
   | -- | A player (CR 701.38b).
     ForPlayer PlayerId.PlayerId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 instance Functor BallotChoice where
   fmap f choice = case choice of

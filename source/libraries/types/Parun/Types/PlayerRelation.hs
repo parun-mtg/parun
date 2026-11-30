@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerRelation where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Teams as Teams
 
@@ -48,7 +51,7 @@ data PlayerRelation
   | -- | CR 102.1's players other than the perspective, teammates among them: Run
     -- Away Together's "controlled by different players".
     AnotherPlayer
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)
 
 -- | Does @candidate@ stand in this relation to @you@, the perspective? The one
 -- definition of what each arm MEANS, so a new arm is answered once rather than at

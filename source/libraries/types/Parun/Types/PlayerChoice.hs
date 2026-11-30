@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerChoice where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 
@@ -14,4 +17,4 @@ data PlayerChoice
     Promised Gift.Gift KeywordInstance.KeywordInstance
   | -- | The player who secretly made the object's choice (ChooseQuality.secret): A Killer Among Us's ruling.
     SecretChooser
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StickerPlacement where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Timestamp as Timestamp
@@ -13,4 +16,4 @@ data StickerPlacement = MkStickerPlacement
     -- as it was placed; Nothing for the other kinds.
     position :: Maybe Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

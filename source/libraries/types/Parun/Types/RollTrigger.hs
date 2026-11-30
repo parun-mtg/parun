@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RollTrigger where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.RollKind as RollKind
@@ -17,4 +20,4 @@ data RollTrigger = MkRollTrigger
     roll :: RollKind.RollKind,
     reading :: RollReading.RollReading
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

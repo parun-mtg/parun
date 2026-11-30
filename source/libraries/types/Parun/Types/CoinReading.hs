@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CoinReading where
+
+import qualified Data.Data as Data
 
 -- | Which of CR 705.2's two kinds of coin flip a Parun.Types.FlipCoin is, and so
 -- what its slot counts.
@@ -11,4 +15,4 @@ data CoinReading
     Wins
   | -- | CR 705.2's first sentence: no call is made and no player wins, and the slot counts the coins that came up heads (Odds).
     Heads
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

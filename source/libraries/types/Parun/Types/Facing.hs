@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Facing where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
@@ -28,7 +31,7 @@ data Facing
   | -- | CR 708.2: what the game knows about a face-down object, which
     -- Parun.Types.FaceDownState carries and documents.
     FaceDown (FaceDownState.FaceDownState (GrantedAbility.GrantedAbility Card.Card))
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 708.2a's face-down status -- what every producer that lists no
 -- characteristics writes, named by the rule that allowed it.

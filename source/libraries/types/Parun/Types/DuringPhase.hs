@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DuringPhase where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.TurnScope as TurnScope
 
@@ -14,4 +17,4 @@ data DuringPhase = MkDuringPhase
   { window :: PhaseSelector.PhaseSelector,
     scope :: TurnScope.TurnScope
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

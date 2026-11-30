@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LibraryDepth where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | How far down a library a conjured card lands, counted from the top (CR
@@ -20,4 +23,4 @@ data LibraryDepth
   | -- | Mine Security\'s "into the top eight cards of your library at random":
     -- randomness names one of the top this-many places (Prompt.RandomNumber).
     AtRandomInTop Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

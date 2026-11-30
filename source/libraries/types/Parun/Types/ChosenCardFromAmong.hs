@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChosenCardFromAmong where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -87,4 +90,4 @@ data ChosenCardFromAmong = MkChosenCardFromAmong
     -- your graveyard and put the rest into your hand". Proved by its scenarios.
     rest :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaRestriction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -80,7 +83,7 @@ data ManaRestriction = MkManaRestriction
     -- it and only its generic symbols refuse it.
     paysGeneric :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | Every field Nothing: the record no printing means on its own. THE one
 -- exhaustive construction site outside the codec, so a field added later is

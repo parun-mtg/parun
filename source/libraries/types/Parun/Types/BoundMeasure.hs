@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BoundMeasure where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.SlotName as SlotName
 
@@ -10,4 +13,4 @@ data BoundMeasure = MkBoundMeasure
   { slot :: SlotName.SlotName,
     measure :: Measure.Measure
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

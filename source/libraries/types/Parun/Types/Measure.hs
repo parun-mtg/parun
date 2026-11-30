@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Measure where
+
+import qualified Data.Data as Data
 
 -- | A numeric characteristic read off an object's projected view
 -- (Parun.Engine.Filter.measureOf), by a Parun.Types.Filter comparison or a
@@ -33,4 +37,4 @@ data Measure
     ActivatedAbilityCount
   | -- | CR 702.164b: the sum of the N of every toxic ability the object has.
     TotalToxicValue
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SuspendCounters where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 702.62a's N in "Suspend N--[cost]": how many time counters the special
@@ -19,7 +22,7 @@ data SuspendCounters
     -- words allow -- 1 under "X can't be 0", which CR 101.1 lets override rule
     -- 107.3d's otherwise free choice and CR 101.2 gives its direction.
     Variable Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The floor CR 107.3d's announcement may not go under. Zero where the N is a
 -- numeral, which declares no X at all -- so this is the value

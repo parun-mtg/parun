@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.UntapHold where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardType as CardType
@@ -35,4 +38,4 @@ data UntapHold
     OfChosenType (NonEmpty.NonEmpty CardType.CardType)
   | -- | It can't become untapped at all (Blossombind; CR 101.2, 614.17, 701.26b).
     Never
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AffectPlayers where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -12,4 +15,4 @@ data AffectPlayers = MkAffectPlayers
     players :: AffectedPlayers.AffectedPlayers SlotName.SlotName,
     effect :: PlayerEffect.PlayerEffect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

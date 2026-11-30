@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostBasis where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.SlotName as SlotName
 
@@ -47,4 +50,4 @@ data CostBasis = MkCostBasis
     -- unreduced has one spelling here rather than two.
     reducedBy :: ManaCost.ManaCost
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

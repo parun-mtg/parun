@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TappedForMana where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ObjectId as ObjectId
@@ -36,4 +39,4 @@ data TappedForMana = MkTappedForMana
     player :: PlayerId.PlayerId,
     snapshot :: ObjectSnapshot.ObjectSnapshot
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

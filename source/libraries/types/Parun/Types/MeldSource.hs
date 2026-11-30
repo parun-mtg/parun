@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MeldSource where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.PrintingId as PrintingId
@@ -38,4 +41,4 @@ data MeldSource = MkMeldSource
   { result :: PrintingId.PrintingId,
     components :: NonEmpty.NonEmpty ComponentCard.ComponentCard
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

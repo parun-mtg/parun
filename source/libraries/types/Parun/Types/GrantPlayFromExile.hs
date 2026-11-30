@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GrantPlayFromExile where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Duration as Duration
@@ -80,4 +83,4 @@ data GrantPlayFromExile = MkGrantPlayFromExile
     -- | CR 601.3: where the covered cards must lie to be granted.
     zone :: GrantZone.GrantZone
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

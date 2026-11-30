@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TopOfLibraryUntil where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -39,4 +42,4 @@ data TopOfLibraryUntil = MkTopOfLibraryUntil
     -- The Fertile Lands of Saulvinia's "until you reveal a plane card").
     deck :: Maybe SideDeck.SideDeck
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

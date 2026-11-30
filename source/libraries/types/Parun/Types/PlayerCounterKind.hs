@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerCounterKind where
+
+import qualified Data.Data as Data
 
 -- | CR 122.1: a marker on an object OR a player. Player counters are a DISJOINT
 -- domain from object CounterKind -- object-only kinds are CR 122.1a-e,g-h,
@@ -43,4 +47,4 @@ data PlayerCounterKind
   | -- | CR 122.1's bare first sentence, Experience's posture: vocabulary only,
     -- read by nothing but card text -- Raiders' Allegiance's point counters.
     Point
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

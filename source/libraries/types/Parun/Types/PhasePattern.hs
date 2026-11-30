@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PhasePattern where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.SkipWindow as SkipWindow
 
@@ -22,4 +25,4 @@ data PhasePattern = MkPhasePattern
   { whichPhase :: SkipWindow.SkipWindow,
     whosePhase :: ControllerRelation.ControllerRelation
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

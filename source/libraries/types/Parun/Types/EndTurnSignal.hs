@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EndTurnSignal where
+
+import qualified Data.Data as Data
 
 -- | CR 725.1 / CR 725.2: whether an effect has ended the turn, or the combat
 -- phase, underneath the control flow that is still running the step it ended.
@@ -27,4 +31,4 @@ module Parun.Types.EndTurnSignal where
 data EndTurnSignal
   = Running
   | Ended
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

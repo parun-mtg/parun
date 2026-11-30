@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EventShape where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CastWindow as CastWindow
@@ -102,4 +105,4 @@ data EventShape keyword
     -- permanent a member once (Rith, Liberated Primeval's "a creature or
     -- planeswalker an opponent controlled was dealt excess damage").
     PermanentDealtDamage
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

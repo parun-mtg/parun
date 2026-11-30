@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PastRoll where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Source as Source
@@ -17,4 +20,4 @@ data PastRoll = MkPastRoll
     -- | CR 706.2: the sum of the results the roller kept (CR 706.6).
     total :: Integer
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

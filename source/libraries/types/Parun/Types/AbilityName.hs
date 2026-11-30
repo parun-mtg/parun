@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AbilityName where
 
+import qualified Data.Data as Data
 import qualified Data.Text as Text
 
 -- | The name a card gives one of its own abilities, so another clause on the
@@ -22,4 +25,4 @@ import qualified Data.Text as Text
 newtype AbilityName = MkAbilityName
   { unwrap :: Text.Text
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MoveCardsFromGraveyard where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
@@ -27,4 +30,4 @@ data MoveCardsFromGraveyard keyword = MkMoveCardsFromGraveyard
     -- Phoenix's controller reaches in its owner's graveyard).
     players :: PlayerScope.PlayerScope
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

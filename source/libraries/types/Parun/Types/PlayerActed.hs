@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerActed where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerAction as PlayerAction
 
 -- | CR 603.2: a player performed a Parun.Types.PlayerAction, beside the player
@@ -10,4 +13,4 @@ data PlayerActed player = MkPlayerActed
   { action :: PlayerAction.PlayerAction,
     player :: player
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

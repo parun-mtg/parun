@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ReplacementProvenance where
+
+import qualified Data.Data as Data
 
 -- | Where a permanent's replacement effect came from: its card's own text, or a
 -- rule that mints one onto the permanent.
@@ -25,4 +29,4 @@ data ReplacementProvenance
     -- replacements, CR 715.3a's lore counter, and every row rule 702 gives a
     -- keyword (Parun.Engine.Keyword.mintedReplacementsOf).
     Minted
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

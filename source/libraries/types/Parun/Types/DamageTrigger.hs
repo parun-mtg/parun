@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamageTrigger where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import Numeric.Natural (Natural)
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -27,4 +30,4 @@ data DamageTrigger = MkDamageTrigger
     -- reached.
     frequency :: TriggerFrequency.TriggerFrequency
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

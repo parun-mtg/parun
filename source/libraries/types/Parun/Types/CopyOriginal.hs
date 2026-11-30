@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyOriginal where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -22,4 +25,4 @@ data CopyOriginal card
     -- at random (Momir Vig, Simic Visionary Avatar's "a creature card with mana
     -- value X chosen at random").
     AtRandom FromReference.FromReference
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

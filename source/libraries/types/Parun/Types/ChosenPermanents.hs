@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChosenPermanents where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -57,4 +60,4 @@ data ChosenPermanents = MkChosenPermanents
     -- Useless's "with different mana values". Proved by its scenario.
     differentIn :: Set.Set DifferentIn.DifferentIn
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

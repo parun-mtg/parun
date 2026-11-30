@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterSpread where
+
+import qualified Data.Data as Data
 
 -- | How a removal of counters from permanents the payer chooses spreads them
 -- (CR 118.1 as a cost, CR 608.2d as an effect): off ONE permanent, or divided
@@ -16,4 +20,4 @@ data CounterSpread
   | -- | Mabel, Bitter Recluse: "remove up to three counters from another
     -- target creature", the count a ceiling and how many the remover's own.
     FromAmongAtMost
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

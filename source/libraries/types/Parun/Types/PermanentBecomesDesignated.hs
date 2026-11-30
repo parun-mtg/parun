@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermanentBecomesDesignated where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -10,4 +13,4 @@ data PermanentBecomesDesignated = MkPermanentBecomesDesignated
   { designation :: Designation.Designation,
     filter :: Filter.Filter Keyword.Keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

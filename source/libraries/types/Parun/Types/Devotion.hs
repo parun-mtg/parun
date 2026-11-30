@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Devotion where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -18,4 +21,4 @@ data Devotion = MkDevotion
   { player :: PlayerRef.PlayerRef,
     colors :: DevotionColors.DevotionColors
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

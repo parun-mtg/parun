@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DrawCountR where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DrawCountRewrite as DrawCountRewrite
@@ -20,4 +23,4 @@ data DrawCountR = MkDrawCountR
     atLeast :: Natural.Natural,
     rewrite :: DrawCountRewrite.DrawCountRewrite
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

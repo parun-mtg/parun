@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActiveCopyCast where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
@@ -25,4 +28,4 @@ data ActiveCopyCast = MkActiveCopyCast
     ability :: ObjectId.ObjectId,
     recopy :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

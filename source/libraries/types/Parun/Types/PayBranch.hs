@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PayBranch where
+
+import qualified Data.Data as Data
 
 -- | CR 118.12's two halves: which side of "[Do something]. If [a player] [does,
 -- doesn't, or can't], [effect]" a clause's instructions are.
@@ -41,4 +45,4 @@ data PayBranch
     -- rewriting of Rhystic Tutor's "unless any player pays {2}". Every named
     -- player is still offered the cost in CR 101.4's APNAP order.
     IfNonePaid
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

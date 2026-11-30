@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeExchange where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.SlotName as SlotName
 
@@ -14,4 +17,4 @@ data LifeExchange = MkLifeExchange
     -- Nothing for every other printing.
     tally :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

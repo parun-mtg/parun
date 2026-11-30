@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GrantLookAtExiled where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -18,4 +21,4 @@ data GrantLookAtExiled = MkGrantLookAtExiled
     -- that exiled the card, rather than naming `player` alone.
     followsExiler :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

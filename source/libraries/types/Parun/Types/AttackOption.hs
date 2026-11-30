@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackOption where
+
+import qualified Data.Data as Data
 
 -- | CR 806.2b: which attack option a game uses -- "exactly one of the attack
 -- left, attack right, and attack multiple players options must be used" --
@@ -27,4 +31,4 @@ data AttackOption
     -- player, on either side, and CR 507.1 chooses between two. The Emperor
     -- variant's option.
     Adjacent
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

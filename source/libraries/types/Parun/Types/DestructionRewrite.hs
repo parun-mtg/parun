@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DestructionRewrite where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
@@ -55,4 +58,4 @@ data DestructionRewrite effect
     Heal (Maybe (CounterKind.CounterKind Keyword.Keyword))
   | -- | CR 614.1a: "instead [do something]" (Crackling Emergence).
     RunEffects (Seq.Seq effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

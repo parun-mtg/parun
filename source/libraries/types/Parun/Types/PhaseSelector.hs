@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PhaseSelector where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Phase as Phase
 
 -- | CR 500.1: one step or phase of a turn, as a skip (Parun.Types.SkipWindow),
@@ -26,4 +29,4 @@ data PhaseSelector
   | BeginningPhase
   | CombatPhase
   | EndingPhase
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

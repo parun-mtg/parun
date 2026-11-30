@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GameEvent where
 
+import qualified Data.Data as Data
 import Data.Sequence (Seq)
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
@@ -617,4 +620,4 @@ data GameEvent
     StickerPut StickerPut.StickerPut
   | -- | CR 103.5: a player declared whether they will take a mulligan.
     MulliganDeclared MulliganDeclared.MulliganDeclared
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

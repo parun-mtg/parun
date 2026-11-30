@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaScale where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 
 -- | CR 106.12b: the amount a ManaR row makes a permanent tapped for mana
@@ -11,4 +14,4 @@ data ManaScale
     Exactly Natural
   | -- | This many times the amount so far (Mana Reflection's "twice as much").
     Times Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

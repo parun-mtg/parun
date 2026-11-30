@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PayObligation where
+
+import qualified Data.Data as Data
 
 -- | CR 118.12's two limbs: whether the cost a clause states is one its payer may
 -- decline, or one they must pay if able. The rule names both -- the "if [a
@@ -26,4 +30,4 @@ data PayObligation
   | -- | The payer is not asked. CR 118.3 still governs: a payer who cannot pay
     -- fully has not paid, and the "can't" branch runs.
     Mandatory
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

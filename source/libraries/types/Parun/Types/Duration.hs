@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Duration where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.NextStepOf as NextStepOf
@@ -124,4 +127,4 @@ data Duration
     -- (Vesuvan Shapeshifter), "a player casts a creature spell" (Soul
     -- Sculptor) -- stored as Expiry.OnEvent.
     UntilEvent DurationEvent.DurationEvent
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

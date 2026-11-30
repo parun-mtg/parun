@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpellTally where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.WhichTurn as WhichTurn
 
@@ -9,4 +12,4 @@ data SpellTally = MkSpellTally
   { player :: PlayerRef.PlayerRef,
     turn :: WhichTurn.WhichTurn
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

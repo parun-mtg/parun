@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NinjutsuVariant where
+
+import qualified Data.Data as Data
 
 -- | Which of CR 702.49's two ninjutsu abilities a printing has.
 data NinjutsuVariant
@@ -7,4 +11,4 @@ data NinjutsuVariant
   | -- | CR 702.49d: commander ninjutsu, functioning from a hand or the command
     -- zone.
     Commander
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounteringTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounteredKind as CounteredKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -13,7 +16,7 @@ data CounteringTrigger = MkCounteringTrigger
     -- 707.10).
     caster :: PlayerRelation.PlayerRelation
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "Whenever a spell is countered": any spell, whoever countered it and
 -- whoever cast it. The codec's defaults.

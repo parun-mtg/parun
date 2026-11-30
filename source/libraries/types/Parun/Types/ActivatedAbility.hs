@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActivatedAbility where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
@@ -170,4 +173,4 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- does not refuse it. Nothing for every other ability.
     chosenPlayer :: Maybe PlayerSlot.PlayerSlot
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

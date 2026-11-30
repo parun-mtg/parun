@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SetBasePowerToughness where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Quantity as Quantity
 
 -- | The payload of Parun.Types.Modification's SetBasePowerToughness arm (#1305):
@@ -10,4 +13,4 @@ data SetBasePowerToughness = MkSetBasePowerToughness
   { power :: Maybe Quantity.Quantity,
     toughness :: Maybe Quantity.Quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

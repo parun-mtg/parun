@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RoomIndex where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 309.4: which room of a dungeon card, counted from the topmost. A dungeon's
@@ -17,7 +20,7 @@ import qualified Numeric.Natural as Natural
 newtype RoomIndex = MkRoomIndex
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 309.4a: the topmost room, where a venture marker starts.
 topmost :: RoomIndex

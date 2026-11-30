@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ModeSelection where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -68,4 +71,4 @@ data ModeSelection
   | ChooseUpTo Quantity.Quantity
   | ChooseOptionally ModeSelection
   | ChoosePawprintsWithRepeats ChoosePawprints.ChoosePawprints
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TriggerFrequency where
+
+import qualified Data.Data as Data
 
 -- | How often a trigger condition may match within one turn.
 --
@@ -19,4 +23,4 @@ data TriggerFrequency
     EveryTime
   | -- | Only the first occurrence in a turn.
     FirstTimeEachTurn
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

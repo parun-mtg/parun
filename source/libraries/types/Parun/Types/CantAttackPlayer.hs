@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CantAttackPlayer where
 
+import qualified Data.Data as Data
 import Data.Set (Set)
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
@@ -52,4 +55,4 @@ data CantAttackPlayer = MkCantAttackPlayer
     -- which is why the "unless" gate beside it is on every arm too.
     name :: Maybe AbilityName.AbilityName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

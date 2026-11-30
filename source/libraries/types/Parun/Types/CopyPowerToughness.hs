@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyPowerToughness where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 
@@ -18,4 +21,4 @@ data CopyPowerToughness
     -- copies (Hulking Metamorph's "equal to this creature's power and
     -- toughness").
     Own
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OutsideObject where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.Facing as Facing
@@ -38,4 +41,4 @@ data OutsideObject = MkOutsideObject
     -- for a melded one.
     cards :: NonEmpty.NonEmpty ComponentCard.ComponentCard
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

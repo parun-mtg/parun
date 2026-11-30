@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DistinctOf where
+
+import qualified Data.Data as Data
 
 -- | Which characteristic Parun.Types.Aggregation's Distinct counts the distinct
 -- values of among the members: the size of the union of each member's set.
@@ -37,4 +41,4 @@ data DistinctOf
   | -- | CR 201.2b: names, a member with two (a Room with both doors unlocked,
     -- CR 709.5) adding both and a nameless one none.
     Names
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

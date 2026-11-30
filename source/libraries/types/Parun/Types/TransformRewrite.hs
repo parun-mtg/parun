@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TransformRewrite where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -11,4 +14,4 @@ data TransformRewrite effect
   | -- | CR 701.27i: choose a player in this relation to the controller, written
     -- to Object.chosenPlayers (Shinryu, Transcendent Rival).
     ChoosePlayer PlayerRelation.PlayerRelation
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

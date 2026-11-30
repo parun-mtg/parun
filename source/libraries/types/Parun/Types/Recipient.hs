@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Recipient where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PileDraw as PileDraw
 import qualified Parun.Types.PlayerId as PlayerId
@@ -34,7 +37,7 @@ data Recipient
     -- CR 601.2c ever sees one -- which is why every arm written for it elsewhere
     -- is unreachable. Offered once per card a slot may draw out of the pile.
     ToPile PileDraw.PileDraw
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The object a recipient names, if any -- Nothing for a player, which CR 115.1
 -- makes a recipient in its own right rather than a missing object, and Nothing

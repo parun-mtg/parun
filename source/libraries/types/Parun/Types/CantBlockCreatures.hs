@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CantBlockCreatures where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Condition as Condition
@@ -20,4 +23,4 @@ data CantBlockCreatures = MkCantBlockCreatures
     -- | CR 116.2d: Parun.Types.CantBeBlockedBy.name's field on this arm.
     name :: Maybe AbilityName.AbilityName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

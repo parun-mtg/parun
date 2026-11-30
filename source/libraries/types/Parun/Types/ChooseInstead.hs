@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChooseInstead where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 
 -- | CR 700.2's instruction replaced while a condition holds: "Choose one. If
@@ -13,4 +16,4 @@ data ChooseInstead selection = MkChooseInstead
     ordinary :: selection,
     instead :: selection
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

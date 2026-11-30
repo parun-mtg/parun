@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TargetedSubject where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
@@ -23,7 +26,7 @@ data TargetedSubject
     -- Unprinted: the enchanted player. Parun.EffectLintSpec's "CR 303.4b no
     -- card watches the enchanted player become a target" keeps it out.
     NamedBySource SourcePlayer.SourcePlayer
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The permanent the subject admits, if any.
 permanentOf :: TargetedSubject -> Maybe ActingPermanent.ActingPermanent

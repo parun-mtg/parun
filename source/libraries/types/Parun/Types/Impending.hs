@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Impending where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cost as Cost
 
@@ -12,4 +15,4 @@ data Impending keyword = MkImpending
   { counters :: Natural.Natural,
     cost :: Cost.Cost keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

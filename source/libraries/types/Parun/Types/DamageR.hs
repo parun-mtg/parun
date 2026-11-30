@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamageR where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageRewrite as DamageRewrite
@@ -35,4 +38,4 @@ data DamageR effect = MkDamageR
     -- holds card data to that, the type being unable to.
     riders :: Seq.Seq effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Transformed where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ObjectId as ObjectId
@@ -49,4 +52,4 @@ data Transformed = MkTransformed
     -- data/scenarios/transform's Synthetic Turnabout Audit pair is the proof.
     lapsedGrants :: Set.Set Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

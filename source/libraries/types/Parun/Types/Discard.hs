@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Discard where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.TheseDiscard as TheseDiscard
@@ -31,4 +34,4 @@ data Discard
   | -- | CR 701.9b / 107.1c: the reference names the players, each of whom picks
     -- any number of matching cards, none included.
     AnyNumber AnyNumberDiscard.AnyNumberDiscard
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

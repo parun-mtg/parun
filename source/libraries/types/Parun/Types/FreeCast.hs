@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FreeCast where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -43,4 +46,4 @@ data FreeCast = MkFreeCast
     -- Parun.Types.CastFromZone's `limit` is.
     limit :: PermissionLimit.PermissionLimit
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

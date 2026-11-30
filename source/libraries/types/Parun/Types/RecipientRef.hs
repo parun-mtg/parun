@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RecipientRef where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -14,4 +17,4 @@ data RecipientRef
   | -- | CR 115.1: the permanents a ref names (Gideon Jura's "attack Gideon
     -- Jura", Mizzium Meddler's "to this creature").
     Permanents ObjectRef.ObjectRef
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

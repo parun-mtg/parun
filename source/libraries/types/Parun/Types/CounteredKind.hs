@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounteredKind where
+
+import qualified Data.Data as Data
 
 -- | CR 701.6a: which of a spell or an ability was countered.
 data CounteredKind
@@ -6,4 +10,4 @@ data CounteredKind
     Spell
   | -- | CR 701.6a's ability, removed from the stack.
     Ability
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

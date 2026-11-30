@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Filter where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -799,4 +802,4 @@ data Filter keyword
     -- CR 702.16h's "protection from each color" -- so no CR 612.2 text change
     -- reaches it.
     Unwritten (Filter keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BlockTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
@@ -22,4 +25,4 @@ data BlockTrigger = MkBlockTrigger
     batching :: Batching.Batching,
     while :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

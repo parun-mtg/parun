@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Behold where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -26,4 +29,4 @@ data Behold keyword = MkBehold
     -- 118.8, Close Encounter's "a warped creature card you own in exile").
     cardZone :: Zone.Zone
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

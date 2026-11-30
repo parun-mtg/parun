@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Arithmetic where
 
+import qualified Data.Data as Data
 import qualified Data.Traversable as Traversable
 import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Plus as Plus
@@ -26,7 +29,7 @@ data Arithmetic quantity
     Negate quantity
   | -- | CR 107.1b: the inner quantity, or zero in place of a negative one.
     NonNegative quantity
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 instance Functor Arithmetic where
   fmap = Traversable.fmapDefault

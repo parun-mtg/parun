@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaSymbol where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Hybrid as Hybrid
@@ -107,4 +110,4 @@ data ManaSymbol
     -- of X once chosen (0 before, for the CR 601.2b castability floor and for a
     -- mana value off the stack, CR 202.3e).
     Variable
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

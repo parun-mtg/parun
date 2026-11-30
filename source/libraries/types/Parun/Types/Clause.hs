@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Clause where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Effect as Effect
@@ -174,4 +177,4 @@ data Clause card ability = MkClause
     payGate :: Maybe PayGate.PayGate,
     effects :: Seq.Seq (Effect.Effect card ability)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

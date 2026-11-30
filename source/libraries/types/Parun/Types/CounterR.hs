@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterPattern as CounterPattern
 import qualified Parun.Types.Scaling as Scaling
 
@@ -18,4 +21,4 @@ data CounterR = MkCounterR
     -- "barsAdditional only on a player pattern" keeps it out of card data.
     barsAdditional :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaRiderEffect where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.WithCounters as WithCounters
@@ -53,4 +56,4 @@ data ManaRiderEffect
     -- with these additional counters. Guildmages' Forum's "that creature
     -- enters with an additional +1/+1 counter on it" is the printing.
     EntersWithCounters WithCounters.WithCounters
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

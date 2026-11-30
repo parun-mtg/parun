@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RequireBlock where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RequirementArity as RequirementArity
@@ -27,4 +30,4 @@ data RequireBlock = MkRequireBlock
     -- (Irresistible Prey).
     arity :: RequirementArity.RequirementArity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

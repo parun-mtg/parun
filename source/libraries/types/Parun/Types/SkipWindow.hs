@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SkipWindow where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.TurnKind as TurnKind
 
@@ -17,4 +20,4 @@ data SkipWindow
     PartOfTurn PhaseSelector.PhaseSelector
   | -- | The whole turn, of the kind named (CR 500.11).
     WholeTurn TurnKind.TurnKind
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

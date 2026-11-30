@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DevourCount where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 702.82a's N in "devour N": how many +1\/+1 counters each permanent
@@ -10,4 +13,4 @@ data DevourCount
   | -- | CR 702.82b: N restated as the number of permanents devoured this way, so
     -- the counters are that count squared (Thromok the Insatiable's devour X).
     Devoured
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

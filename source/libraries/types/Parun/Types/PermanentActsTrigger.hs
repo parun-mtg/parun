@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermanentActsTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.Filter as Filter
@@ -15,4 +18,4 @@ data PermanentActsTrigger = MkPermanentActsTrigger
   { acted :: PermanentActed.PermanentActed (Maybe (Filter.Filter Keyword.Keyword)) ActingPermanent.ActingPermanent,
     batching :: Batching.Batching
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

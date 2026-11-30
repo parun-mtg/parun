@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ArrivalEnd where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 
 -- | Where in its owner's pile a card put there arrives.
@@ -8,4 +11,4 @@ data ArrivalEnd
     IntoLibrary LibraryPosition.LibraryPosition
   | -- | CR 404.1: the top of a graveyard.
     OntoGraveyard
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

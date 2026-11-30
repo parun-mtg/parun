@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnResume where
+
+import qualified Data.Data as Data
 
 -- | CR 807.4b / 807.5: where a running Grand Melee turn picks up when the
 -- scheduler next works it (Parun.Engine.Engine.runStep). A marker whose
@@ -12,4 +16,4 @@ data TurnResume
   | -- | CR 500.5: its step's priority window has closed, and the step has yet
     -- to end.
     AtStepEnd
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

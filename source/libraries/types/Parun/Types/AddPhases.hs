@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AddPhases where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ExtraPhase as ExtraPhase
 import qualified Parun.Types.PhaseAnchor as PhaseAnchor
 import qualified Parun.Types.PhaseGrant as PhaseGrant
@@ -12,4 +15,4 @@ data AddPhases = MkAddPhases
     phases :: [ExtraPhase.ExtraPhase],
     grant :: PhaseGrant.PhaseGrant
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

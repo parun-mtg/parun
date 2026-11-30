@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RollKind where
+
+import qualified Data.Data as Data
 
 -- | Which die rolls a Parun.Types.RollTrigger watches.
 data RollKind
@@ -6,4 +10,4 @@ data RollKind
     AnyRoll
   | -- | CR 701.52a: a roll to visit Attractions ("Lifetime" Pass Holder).
     ToVisit
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

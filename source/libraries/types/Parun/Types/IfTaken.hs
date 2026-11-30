@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.IfTaken where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 
@@ -13,4 +16,4 @@ data IfTaken
     NoneTaken (NonEmpty.NonEmpty ClauseIndex.ClauseIndex)
   | -- | "If you can't": any of them could not be paid in full, so did not run -- Lich (CR 118.12, 118.3).
     Couldnt (NonEmpty.NonEmpty ClauseIndex.ClauseIndex)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

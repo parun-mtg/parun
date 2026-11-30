@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BlocksDeclared where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 
@@ -11,4 +14,4 @@ data BlocksDeclared = MkBlocksDeclared
   { blocker :: ObjectId.ObjectId,
     blocked :: Set.Set ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

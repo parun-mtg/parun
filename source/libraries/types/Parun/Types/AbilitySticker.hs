@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AbilitySticker where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Card as Card
@@ -18,4 +21,4 @@ data AbilitySticker = MkAbilitySticker
     -- | CR 113.6f / 601.3: a permission about the card it's on.
     castingPermissions :: [CastingPermission.CastingPermission]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

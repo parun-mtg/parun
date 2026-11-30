@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Equip where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import Numeric.Natural (Natural)
 import qualified Parun.Types.Cost as Cost
@@ -37,4 +40,4 @@ data Equip keyword = MkEquip
     target :: EquipTarget.EquipTarget,
     timesEachTurn :: Maybe Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

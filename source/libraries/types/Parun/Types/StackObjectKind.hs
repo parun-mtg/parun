@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StackObjectKind where
+
+import qualified Data.Data as Data
 
 -- | Which of CR 601.2c's announcement roads put an object on the stack: a spell
 -- (CR 112.1), an activated ability (CR 113.3b), or a triggered ability (CR
@@ -24,4 +28,4 @@ data StackObjectKind
     ActivatedAbility
   | -- | CR 113.3c's triggered ability -- Parun.Engine.Engine's announcement.
     TriggeredAbility
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

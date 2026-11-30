@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TappedForManaTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TappedPermanent as TappedPermanent
@@ -26,4 +29,4 @@ data TappedForManaTrigger = MkTappedForManaTrigger
     -- spells itself out as PlayerRelation.AnyPlayer.
     mana :: ManaSpecification.ManaSpecification
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

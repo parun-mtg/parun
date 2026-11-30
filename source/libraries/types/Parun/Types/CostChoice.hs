@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostChoice where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Keyword as Keyword
@@ -40,4 +43,4 @@ import qualified Parun.Types.Keyword as Keyword
 newtype CostChoice = MkCostChoice
   { unwrap :: NonEmpty.NonEmpty (Cost.Cost Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

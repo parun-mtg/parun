@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpellCast where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Condition as Condition
@@ -91,7 +94,7 @@ data SpellCast = MkSpellCast
     -- printing no "while".
     while :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "When you cast this spell" (CR 601.2i): the bearer, any turn, from any
 -- zone, every cast, never a copy (CR 707.10).

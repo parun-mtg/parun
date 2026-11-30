@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PhaseR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 
@@ -9,4 +12,4 @@ data PhaseR effect = MkPhaseR
   { phases :: PhasePattern.PhasePattern,
     rewrite :: PhaseRewrite.PhaseRewrite effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

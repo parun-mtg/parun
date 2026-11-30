@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermanentsDealDamageToPlayer where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Filter as Filter
@@ -34,4 +37,4 @@ data PermanentsDealDamageToPlayer = MkPermanentsDealDamageToPlayer
     -- Parun.Types.SpellCast.while is. Nothing for damage at any time.
     while :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

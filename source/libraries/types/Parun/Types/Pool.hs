@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Pool where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.GraveyardPartner as GraveyardPartner
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -132,4 +135,4 @@ data Pool
     -- The ZoneScope is the graveyard half's, for CardsInGraveyard's reason (CR
     -- 400.1's per-player graveyards): neither partner needs one.
     CardsInGraveyardAnd GraveyardPartner.GraveyardPartner ZoneScope.ZoneScope
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterLink where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CounterLinked as CounterLinked
 import qualified Parun.Types.Keyword as Keyword
@@ -13,4 +16,4 @@ data CounterLink = MkCounterLink
     acquisition :: !Acquisition.Acquisition,
     moved :: !(CounterLinked.CounterLinked Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

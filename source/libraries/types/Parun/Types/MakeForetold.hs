@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MakeForetold where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ObjectRef as ObjectRef
 
@@ -27,4 +30,4 @@ data MakeForetold = MkMakeForetold
     -- which leaves the card whatever foretell cost its own keyword prints.
     manaCostReducedBy :: Maybe ManaCost.ManaCost
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

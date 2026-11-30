@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActivationProhibition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
@@ -82,4 +85,4 @@ data ActivationProhibition = MkActivationProhibition
     -- Modification.LoseNamedAbility reads it too.
     name :: Maybe AbilityName.AbilityName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

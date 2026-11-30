@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.HybridPhyrexian where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Color as Color
 
 -- | CR 107.4f's hybrid Phyrexian symbol: the two colours whose mana may pay it,
@@ -21,4 +24,4 @@ data HybridPhyrexian = MkHybridPhyrexian
   { left :: Color.Color,
     right :: Color.Color
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

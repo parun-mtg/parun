@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlanarDieFace where
+
+import qualified Data.Data as Data
 
 -- | CR 901.3a: what the planar die shows. Four of its six faces are blank.
 data PlanarDieFace
@@ -8,4 +12,4 @@ data PlanarDieFace
     Chaos
   | -- | CR 901.9c: the planeswalking ability triggers (CR 901.8).
     Planeswalker
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

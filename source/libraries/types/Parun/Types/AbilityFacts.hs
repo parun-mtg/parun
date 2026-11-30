@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AbilityFacts where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Keyword as Keyword
@@ -18,4 +21,4 @@ data AbilityFacts = MkAbilityFacts
     -- | CR 606.2's side, off the printed cost, for ActivationCriteria.whichLoyalty.
     loyalty :: LoyaltyKind.LoyaltyKind
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

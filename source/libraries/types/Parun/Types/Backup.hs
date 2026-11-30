@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Backup where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 
@@ -14,4 +17,4 @@ data Backup keyword = MkBackup
   { count :: Natural.Natural,
     printedAbove :: Set.Set keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

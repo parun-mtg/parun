@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RepeatIf where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Types.Condition as Condition
@@ -23,4 +26,4 @@ data RepeatIf effect = MkRepeatIf
     -- this way"; every other process slot keeps only the last run's.
     across :: Set.Set SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActiveLaterPayment where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Keyword as Keyword
@@ -17,4 +20,4 @@ data ActiveLaterPayment = MkActiveLaterPayment
     createdAt :: Timestamp.Timestamp,
     expiry :: Expiry.Expiry
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ReplacementEffect where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.CounterLossR as CounterLossR
 import qualified Parun.Types.CounterR as CounterR
@@ -222,4 +225,4 @@ data ReplacementEffect card ability effect
     -- into the mana a route offers (Parun.Engine.Replacement.manaRewrites).
     ManaR ManaR.ManaR
   | PhaseR (PhaseR.PhaseR effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

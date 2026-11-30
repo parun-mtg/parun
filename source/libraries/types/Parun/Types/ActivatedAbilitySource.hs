@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActivatedAbilitySource where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
@@ -37,4 +40,4 @@ data ActivatedAbilitySource = MkActivatedAbilitySource
     -- pair it belongs to whatever the source becomes a copy of afterwards.
     acquisition :: Acquisition.Acquisition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

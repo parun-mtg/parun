@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamagePrevented where
 
+import qualified Data.Data as Data
 import qualified Data.Map as Map
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CandidateId as CandidateId
@@ -34,4 +37,4 @@ data DamagePrevented = MkDamagePrevented
   { by :: CandidateId.CandidateId,
     amounts :: Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural.Natural)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

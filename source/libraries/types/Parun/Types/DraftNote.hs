@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DraftNote where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
@@ -19,4 +22,4 @@ data DraftNote
     CreatureType Subtype.Subtype
   | -- | A player, by the seat they sit in this game (Cogwork Tracker). CR 905.2b.
     Player PlayerId.PlayerId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DieRollRewrite where
+
+import qualified Data.Data as Data
 
 -- | CR 706.1 / 614.1a: how a replacement rewrites one instruction's die rolls.
 --
@@ -27,4 +31,4 @@ data DieRollRewrite
     -- happen, and a coin is flipped for each of its d20s, read back as that
     -- die's result. Counts as flipping a coin.
     FlipCoinInstead
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

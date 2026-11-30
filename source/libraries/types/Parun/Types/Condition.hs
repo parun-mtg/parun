@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Condition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Quantity as Quantity
@@ -64,4 +67,4 @@ data Condition
   | -- | True when the quantity is a prime number, as the reminder text of
     -- Zimone, All-Questioning lists them; no rule defines primality.
     IsPrime Quantity.Quantity
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

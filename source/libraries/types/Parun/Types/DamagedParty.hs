@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamagedParty where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -24,4 +27,4 @@ data DamagedParty
   | -- | An object other than the dealer, of this card type as it was dealt the
     -- damage (CR 120.3) -- Wolverine, Best There Is's "another creature".
     Another CardType.CardType
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

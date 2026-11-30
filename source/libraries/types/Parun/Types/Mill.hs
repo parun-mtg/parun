@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Mill where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -28,4 +31,4 @@ data Mill = MkMill
     tally :: Maybe MillTally.MillTally,
     slot :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

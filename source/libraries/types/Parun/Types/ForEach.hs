@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ForEach where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -95,4 +98,4 @@ data ForEach effect = MkForEach
     -- you\"" (thieves-auction-cast-by-a-nonactive-player-starts-with-its-caster).
     startingWith :: Maybe PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

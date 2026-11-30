@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TimesHappened where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.WhichTurn as WhichTurn
 
@@ -11,4 +14,4 @@ data TimesHappened = MkTimesHappened
   { happening :: Happening.Happening,
     turn :: WhichTurn.WhichTurn
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

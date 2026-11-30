@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BecomesTargetedTrigger where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
@@ -59,7 +62,7 @@ data BecomesTargetedTrigger = MkBecomesTargetedTrigger
     -- Filter.FromSource (Skophos Maze-Warden's "an ability of a land").
     sourceFilter :: Maybe (Filter.Filter Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "Whenever this permanent becomes the target of a spell or ability": the
 -- bearer, any player's, either road, once per announcement. The codec's

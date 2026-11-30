@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RangeOfInfluence where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
@@ -12,7 +15,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 newtype RangeOfInfluence = MkRangeOfInfluence
   { unwrap :: Map.Map PlayerId.PlayerId Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 801.1: a game not using the limited range of influence option.
 unlimited :: RangeOfInfluence

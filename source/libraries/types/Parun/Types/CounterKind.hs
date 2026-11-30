@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterKind where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounterName as CounterName
 
 -- | CR 122.1: a marker that modifies characteristics or interacts with a rule.
@@ -226,7 +229,7 @@ data CounterKind keyword
     -- cases over this type without a wildcard, so a constructor added above owes
     -- a Parun.Types.CounterKindFamily constructor and a spelling there.
     Named CounterName.CounterName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 122.1a's +X/+Y counter, the one door into 'UnsafePowerToughness'.
 powerToughness :: Integer -> Integer -> CounterKind keyword

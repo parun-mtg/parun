@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PendingEntryEffect where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Effect as Effect
@@ -35,4 +38,4 @@ data PendingEntryEffect = MkPendingEntryEffect
     -- CR 508.4 rider, whose specification governs (CR 508.4e).
     attacking :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

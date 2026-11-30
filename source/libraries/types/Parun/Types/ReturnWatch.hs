@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ReturnWatch where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.Zone as Zone
@@ -23,4 +26,4 @@ data ReturnWatch = MkReturnWatch
     -- the Magpie's "an exiled card enters ... this way".
     link :: EntryLink.EntryLink
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

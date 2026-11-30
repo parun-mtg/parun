@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LeavingPermanent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.SlotName as SlotName
@@ -18,4 +21,4 @@ data LeavingPermanent
     Bound SlotName.SlotName
   | -- | CR 607.2d: an object the bearer's linked ability last chose (Object.chosenObjects).
     Chosen
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActivationCriteria where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -32,4 +35,4 @@ data ActivationCriteria keyword = MkActivationCriteria
     -- Tranquil Light's "this ability costs {1} less" (CR 602.2b, 601.2f).
     whichAbility :: Maybe AbilityName.AbilityName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

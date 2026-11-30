@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChooseNumber where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -30,4 +33,4 @@ data ChooseNumber = MkChooseNumber
     -- both out of card data.
     selection :: CardSelection.CardSelection
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

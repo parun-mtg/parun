@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DiscardWay where
+
+import qualified Data.Data as Data
 
 -- | CR 701.9a: which discards a discard trigger admits.
 data DiscardWay
@@ -9,4 +13,4 @@ data DiscardWay
     Cycled
   | -- | CR 702.35a: a discard madness's replacement exiled ("exiled this way").
     ExiledForMadness
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntersTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.Filter as Filter
@@ -11,7 +14,7 @@ data EntersTrigger = MkEntersTrigger
   { permanent :: ActingPermanent.ActingPermanent,
     batching :: Batching.Batching
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "When this enters": the source, once per entry. The codec's defaults.
 defaultValue :: EntersTrigger

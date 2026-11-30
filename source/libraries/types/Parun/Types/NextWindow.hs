@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NextWindow where
+
+import qualified Data.Data as Data
 
 -- | CR 611.2a: the unit of a "during ... next" window, one of a named player's.
 data NextWindow
@@ -8,4 +12,4 @@ data NextWindow
     UntapStep
   | -- | CR 506.1: "during its controller's next combat phase" (Sizzling Soloist).
     CombatPhase
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

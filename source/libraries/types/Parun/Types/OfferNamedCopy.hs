@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OfferNamedCopy where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CopyChoice as CopyChoice
@@ -24,4 +27,4 @@ data OfferNamedCopy = MkOfferNamedCopy
     -- | What is offered of the copies.
     choice :: CopyChoice.CopyChoice
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

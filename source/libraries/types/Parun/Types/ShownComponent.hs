@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ShownComponent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.MergeComponent as MergeComponent
@@ -15,4 +18,4 @@ data ShownComponent = MkShownComponent
     -- permanent's, which Object.facing carries.
     facing :: Facing.Facing
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

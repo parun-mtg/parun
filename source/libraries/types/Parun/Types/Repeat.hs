@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Repeat where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Again as Again
 import qualified Parun.Types.Condition as Condition
@@ -30,4 +33,4 @@ data Repeat effect = MkRepeat
     -- per-run rescope.
     ifAgain :: Seq.Seq effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

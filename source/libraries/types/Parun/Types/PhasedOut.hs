@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PhasedOut where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.TapState as TapState
@@ -45,4 +48,4 @@ data PhasedOut
   | Indirectly PlayerId.PlayerId
   | Orphaned PlayerId.PlayerId
   | Until PlayerId.PlayerId (Maybe ReturnEnding.ReturnEnding) (Maybe TapState.TapState)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

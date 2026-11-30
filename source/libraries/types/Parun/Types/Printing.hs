@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Printing where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Card as Card
@@ -21,7 +24,7 @@ data Printing = MkPrinting
     -- commander alone.
     chosenColor :: Maybe Color.Color
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | A printing with no lights, nothing circled and no colour chosen, which is
 -- every card but an Attraction, Cryptic Spires and The Prismatic Piper.

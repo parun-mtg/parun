@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterRestriction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
@@ -64,4 +67,4 @@ data CounterRestriction = MkCounterRestriction
     -- Parun.Types.Face is for.
     kind :: Maybe (CounterKind.CounterKind Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

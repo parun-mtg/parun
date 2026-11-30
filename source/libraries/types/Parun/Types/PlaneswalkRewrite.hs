@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlaneswalkRewrite where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 
 -- | CR 701.31b / 614.1a: how a replacement rewrites a planeswalk.
@@ -13,4 +16,4 @@ data PlaneswalkRewrite effect
   | -- | Fixed Point in Time's "chaos ensues instead": the planeswalk does not
     -- happen, and these effects do.
     RunEffects (Seq.Seq effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

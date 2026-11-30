@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Fight where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.SlotName as SlotName
 
@@ -38,4 +41,4 @@ data Fight = MkFight
     -- proves it, and the Doubling Season scenario beside it the extras.
     paired :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

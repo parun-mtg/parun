@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DrawReveal where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.RevealObligation as RevealObligation
 
@@ -11,4 +14,4 @@ data DrawReveal = MkDrawReveal
   { obligation :: RevealObligation.RevealObligation,
     nth :: Maybe Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

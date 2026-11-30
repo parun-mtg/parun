@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DamageDirection where
+
+import qualified Data.Data as Data
 
 -- | Which SIDE of a damage event (CR 120.1) is asked about: the permanent or
 -- player the damage is dealt TO, or the object that deals it. An unbounded
@@ -27,4 +31,4 @@ module Parun.Types.DamageDirection where
 data DamageDirection
   = DealtTo
   | DealtBy
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

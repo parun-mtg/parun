@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ConjureEntry where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.TapState as TapState
 
 -- | What a conjure onto the battlefield says about the card AS IT ENTERS --
@@ -19,7 +22,7 @@ data ConjureEntry = MkConjureEntry
     -- @Chosen@.
     attacking :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | Lam, Storm Crane Elder\'s bare "onto the battlefield", and the value the
 -- codec writes as the bare tag.

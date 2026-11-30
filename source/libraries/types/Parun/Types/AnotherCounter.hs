@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AnotherCounter where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EachKind as EachKind
 import qualified Parun.Types.SlotName as SlotName
 
@@ -10,7 +13,7 @@ data AnotherCounter
     EachKind EachKind.EachKind
   | -- | Dathon, His Heart Open's "choose a counter on target enchantment": one of a kind its controller picks among those there (CR 122.1).
     ChosenKind SlotName.SlotName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The slot the targets are read from.
 slotOf :: AnotherCounter -> SlotName.SlotName

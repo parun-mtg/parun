@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnFaceDown where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.ObjectRef as ObjectRef
 
@@ -23,4 +26,4 @@ data TurnFaceDown ability = MkTurnFaceDown
   { ref :: ObjectRef.ObjectRef,
     characteristics :: FaceDownCharacteristics.FaceDownCharacteristics ability
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

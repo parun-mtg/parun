@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Action where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -244,4 +247,4 @@ data Action
     -- offers (Wall of Fortune) on a permanent that is a die, at priority and
     -- without the stack. Carries the modifier's object and the die's.
     RerollShownDie ObjectId.ObjectId ObjectId.ObjectId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

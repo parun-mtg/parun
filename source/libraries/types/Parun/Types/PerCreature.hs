@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PerCreature where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Quantity as Quantity
@@ -41,4 +44,4 @@ data PerCreature
     -- Parun.Engine.Combat.declareAttackers and declareBlockers, which bind the
     -- total once, exactly as they do for Fixed.
     Counted Quantity.Quantity
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

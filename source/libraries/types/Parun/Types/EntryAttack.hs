@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryAttack where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | What a creature put onto the battlefield attacking is attacking (CR 508.4).
@@ -17,4 +20,4 @@ data EntryAttack
   | -- | CR 508.4's parenthetical: the player in the slot, and nothing else of
     -- theirs.
     ThatPlayer SlotName.SlotName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

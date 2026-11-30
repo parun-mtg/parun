@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyException where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -213,4 +216,4 @@ data CopyException ability
     -- characteristic-defining ability defines a supertype or a name, so it has
     -- nothing to take there.
     DontCopy RetainedCharacteristic.RetainedCharacteristic
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

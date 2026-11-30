@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TextWord where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Subtype as Subtype
 
@@ -9,4 +12,4 @@ data TextWord
     ColorWord Color.Color
   | -- | CR 205.3's subtype word used as a subtype.
     SubtypeWord Subtype.Subtype
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

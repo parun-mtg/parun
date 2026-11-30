@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Sacrifice where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Filter as Filter
@@ -23,4 +26,4 @@ data Sacrifice keyword = MkSacrifice
     -- condition on the chosen set, which no per-candidate Filter can state.
     differentIn :: Set.Set DifferentIn.DifferentIn
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

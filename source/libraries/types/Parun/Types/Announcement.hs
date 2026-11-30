@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Announcement where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -23,4 +26,4 @@ data Announcement = MkAnnouncement
     -- | CR 601.2c: the chosen targets, by slot.
     targets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

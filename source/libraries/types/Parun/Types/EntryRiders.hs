@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryRiders where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -253,7 +256,7 @@ data EntryRiders count ability = MkEntryRiders
     -- alone (CR 611.2e's "nontoken permanent"); Parun.EffectLintSpec fences both.
     characteristics :: Seq.Seq (Modification.Modification ability)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The value every carrier elides: a card file carries riders only when the
 -- effect really does say otherwise (CR 110.5b for tapped, CR 508.4 for a

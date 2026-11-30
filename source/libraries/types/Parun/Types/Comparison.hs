@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Comparison where
+
+import qualified Data.Data as Data
 
 -- | How a measured number relates to its threshold: a Parun.Types.Condition's
 -- two Quantities, or a Parun.Types.Filter Measures atom's candidate measure and
@@ -23,4 +27,4 @@ data Comparison
   | AtMost
   | LessThan
   | GreaterThan
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

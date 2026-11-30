@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CardsFromHand where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.Filter as Filter
 
@@ -13,4 +16,4 @@ data CardsFromHand keyword = MkCardsFromHand
   { count :: CostAmount.CostAmount,
     whichCards :: Filter.Filter keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

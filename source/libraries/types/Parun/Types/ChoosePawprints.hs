@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChoosePawprints where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 
@@ -15,4 +18,4 @@ data ChoosePawprints = MkChoosePawprints
   { most :: Natural.Natural,
     pawprints :: Seq.Seq Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

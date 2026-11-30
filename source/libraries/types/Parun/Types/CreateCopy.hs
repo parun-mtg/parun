@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CreateCopy where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -63,7 +66,7 @@ data CreateCopy card ability = MkCreateCopy
     -- their links join the token. Hofri Ghostforge's scenarios prove it.
     linkExiled :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What a card minting a single copy writes, and the value the codec elides.
 defaultQuantity :: Quantity.Quantity

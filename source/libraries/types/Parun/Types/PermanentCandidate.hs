@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermanentCandidate where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -27,4 +30,4 @@ data PermanentCandidate = MkPermanentCandidate
     effect :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     ordinal :: InstanceOrdinal.InstanceOrdinal
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

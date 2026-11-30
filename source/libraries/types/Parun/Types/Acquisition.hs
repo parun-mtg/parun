@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Acquisition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 607.5: which acquisition of an object's abilities an ability came with.
@@ -17,4 +20,4 @@ data Acquisition
   | -- | CR 607.5: the abilities a copy effect gave it after it entered, named by
     -- that effect's timestamp (CR 613.7).
     Copied Timestamp.Timestamp
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

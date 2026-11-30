@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Zone where
+
+import qualified Data.Data as Data
 
 data Zone
   = Library
@@ -14,7 +18,7 @@ data Zone
     Command
   | -- | CR 400.1 / 400.2 / 407: the ante zone, shared and public, like exile.
     Ante
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)
 
 -- | CR 400.1: "each player has their own library, hand, and graveyard. The other
 -- zones are shared by all players." Exhaustive rather than a fallthrough, so a

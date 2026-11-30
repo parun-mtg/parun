@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CardAbilities where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Filter as Filter
@@ -29,4 +32,4 @@ data CardAbilities = MkCardAbilities
     loyalty :: Maybe LoyaltyKind.LoyaltyKind,
     restrictions :: [ActivationRestriction.ActivationRestriction]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

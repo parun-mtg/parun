@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ForetellCost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.ManaCost as ManaCost
 
@@ -17,4 +20,4 @@ data ForetellCost keyword
     -- reduced by {2}". Settled per face at the cast (CR 712.8b), off the
     -- foretold card's Object.foretellCostReduction stamp.
     ManaCostReducedBy ManaCost.ManaCost
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

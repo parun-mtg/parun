@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ProjectedCharacteristics where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -501,4 +504,4 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- alternative half is its card's (Parun.Engine.Card.flippedFace).
     flipped :: Maybe ProjectedCharacteristics
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

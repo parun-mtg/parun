@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AgainstExiledPile where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ExiledPile as ExiledPile
 
 -- | The payload of Parun.Types.Quantity's AgainstExiledPile arm: which of the
@@ -12,4 +15,4 @@ data AgainstExiledPile quantity = MkAgainstExiledPile
   { pile :: ExiledPile.ExiledPile,
     quantity :: quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

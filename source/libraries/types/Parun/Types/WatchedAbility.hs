@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.WatchedAbility where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 
 -- | Which triggered abilities a Parun.Types.AbilityWatch watcher watches.
@@ -13,4 +16,4 @@ data WatchedAbility
   | -- | CR 603.6a: any triggered ability, triggering because a permanent
     -- entered (Strict Proctor).
     CausedByEntry
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

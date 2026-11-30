@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttachmentEnd where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -13,4 +16,4 @@ data AttachmentEnd
   | -- | CR 603.2: neither; the Filter admits the attachment (Eriette, the
     -- Beguiler's "an Aura you control").
     Neither (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

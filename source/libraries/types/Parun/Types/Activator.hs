@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Activator where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -21,4 +24,4 @@ data Activator
     Owner
   | -- | The players a reference names, judged from CR 602.2's default activator (CR 602.1b).
     Player PlayerRef.PlayerRef
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

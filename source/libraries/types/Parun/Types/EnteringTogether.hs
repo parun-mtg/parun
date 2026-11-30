@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EnteringTogether where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
@@ -29,7 +32,7 @@ data EnteringTogether = MkEnteringTogether
     -- (Parun.Engine.Event.noteWouldCreate).
     creationOrder :: Map.Map PlayerId.PlayerId (Seq.Seq CandidateId.CandidateId)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | Nothing has entered yet.
 empty :: EnteringTogether

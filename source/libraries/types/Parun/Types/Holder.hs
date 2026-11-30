@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Holder where
+
+import qualified Data.Data as Data
 
 -- | Which of a candidate's players a Parun.Types.Filter holder atom reads.
 data Holder
@@ -10,4 +14,4 @@ data Holder
     Caster
   | -- | CR 310.9e: the player who protects it, a battle.
     Protector
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

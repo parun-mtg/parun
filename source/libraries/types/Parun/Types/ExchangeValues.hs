@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExchangeValues where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ExchangedValue as ExchangedValue
 
@@ -11,4 +14,4 @@ data ExchangeValues = MkExchangeValues
     other :: ExchangedValue.ExchangedValue,
     duration :: Duration.Duration
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

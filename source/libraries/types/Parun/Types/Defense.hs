@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Defense where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 310.4: "defense is a characteristic that battles have". CR 109.3 lists it
@@ -28,4 +31,4 @@ import qualified Numeric.Natural as Natural
 newtype Defense = MkDefense
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

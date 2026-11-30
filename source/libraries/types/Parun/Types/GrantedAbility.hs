@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GrantedAbility where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.CostReduction as CostReduction
@@ -58,4 +61,4 @@ data GrantedAbility card
     -- object, Tome of the Infinite's perpetual "You may spend mana as though it
     -- were mana of any color to cast this spell".
     SelfSpendManaAsThough SpendManaAsThough.SpendManaAsThough
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PastActivation where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
@@ -35,4 +38,4 @@ data PastActivation = MkPastActivation
     -- among another running Grand Melee turn's (Turn.activationsThisTurn).
     loggedAt :: EventGroup.EventGroup
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

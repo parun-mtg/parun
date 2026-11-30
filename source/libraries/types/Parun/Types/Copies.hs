@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Copies where
+
+import qualified Data.Data as Data
 
 -- | Which of CR 601.2i's cast and CR 707.10's copy a cast trigger watches
 -- (Parun.Types.SpellCast.copies). A copy is not cast (CR 707.10); a cast copy
@@ -10,4 +14,4 @@ data Copies
     AlsoCopies
   | -- | Curse of Shaken Faith's "or copies a spell", the copy half of a pair: copies only.
     OnlyCopies
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

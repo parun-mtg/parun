@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Arrival where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.ArrivalEnd as ArrivalEnd
 import qualified Parun.Types.ObjectId as ObjectId
@@ -17,4 +20,4 @@ data Arrival = MkArrival
     -- (CR 713.8a).
     cards :: Seq.Seq ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

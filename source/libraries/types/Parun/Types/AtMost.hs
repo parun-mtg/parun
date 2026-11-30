@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AtMost where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Traversable as Traversable
 
@@ -18,7 +21,7 @@ data AtMost quantity = MkAtMost
   { quantity :: quantity,
     limits :: NonEmpty.NonEmpty quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 instance Functor AtMost where
   fmap = Traversable.fmapDefault

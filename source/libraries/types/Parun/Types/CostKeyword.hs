@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostKeyword where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -39,4 +42,4 @@ data CostKeyword
     Escape Natural
   | -- | CR 702.196a (Scotty, Miracle Worker), with Parun.Types.BeamMeUp's unreturnable.
     BeamMeUp (Maybe (Filter.Filter Keyword.Keyword))
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

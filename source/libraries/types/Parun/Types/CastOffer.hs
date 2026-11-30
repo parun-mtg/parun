@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CastOffer where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cost as Cost
@@ -104,4 +107,4 @@ data CastOffer = MkCastOffer
     -- permission.
     reduction :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

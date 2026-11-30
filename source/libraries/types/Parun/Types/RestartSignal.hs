@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RestartSignal where
+
+import qualified Data.Data as Data
 
 -- | CR 728.4: whether a restart has replaced the game underneath the control flow
 -- that is still running.
@@ -20,4 +24,4 @@ module Parun.Types.RestartSignal where
 data RestartSignal
   = Playing
   | Restarted
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

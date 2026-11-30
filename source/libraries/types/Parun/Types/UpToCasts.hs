@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.UpToCasts where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TotalCap as TotalCap
 
@@ -13,4 +16,4 @@ data UpToCasts = MkUpToCasts
     -- Nothing caps only the count.
     total :: Maybe TotalCap.TotalCap
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

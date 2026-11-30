@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TriggerCondition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.ActingPermanent as ActingPermanent
@@ -337,4 +340,4 @@ data TriggerCondition
     PlayerActs PlayerActsTrigger.PlayerActsTrigger
   | -- | CR 123.3: Wee Champion's "whenever you place a sticker".
     PlacesSticker PlacesSticker.PlacesSticker
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

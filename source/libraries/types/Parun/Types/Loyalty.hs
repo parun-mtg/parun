@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Loyalty where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 306.5: loyalty is a characteristic only planeswalkers have. CR 109.3 lists
@@ -33,4 +36,4 @@ data Loyalty
     -- On the stack it is the spell's X (CR 107.3i), which the projection reads
     -- (Projection.View.withAnnouncedX).
     Variable
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

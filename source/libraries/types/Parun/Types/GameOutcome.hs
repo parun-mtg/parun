@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GameOutcome where
+
+import qualified Data.Data as Data
 
 -- | CR 104.2 / 104.3: which way out of the game an effect may preclude.
 data GameOutcome
@@ -9,4 +13,4 @@ data GameOutcome
   | -- | CR 704.5a / 810.8a: losing the game for having 0 or less life, and no
     -- other loss (Lich, Transcendence).
     LoseForZeroLife
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

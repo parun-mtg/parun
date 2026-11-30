@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FaceDownReason where
+
+import qualified Data.Data as Data
 
 -- | CR 708.6: what a player must know about each of their face-down objects
 -- includes "what ability or rules caused the permanents to be face down". This
@@ -80,4 +84,4 @@ data FaceDownReason
     -- (Parun.Types.Action.TurnConspiracyFaceUp), so no
     -- Parun.Types.TurnUpProcedure arm opens for it.
     HiddenAgenda
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

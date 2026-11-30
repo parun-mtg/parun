@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExchangeBlocks where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The two blocking creatures Effect.ExchangeBlocks trades blocks between
@@ -10,4 +13,4 @@ data ExchangeBlocks = MkExchangeBlocks
   { first :: SlotName.SlotName,
     second :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

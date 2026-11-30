@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Phase where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.EndingStep as EndingStep
@@ -10,4 +13,4 @@ data Phase
   | Combat CombatStep.CombatStep
   | PostcombatMain
   | Ending EndingStep.EndingStep
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

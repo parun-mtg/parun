@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttachR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -10,4 +13,4 @@ data AttachR ability effect = MkAttachR
   { matching :: Filter.Filter Keyword.Keyword,
     rewrite :: AttachRewrite.AttachRewrite ability effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

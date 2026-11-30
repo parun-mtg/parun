@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ColorAmong where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -12,4 +15,4 @@ data ColorAmong = MkColorAmong
     -- spread is CR 105.4's choice among them (Pit of Offerings).
     spread :: Maybe ColorSpread.ColorSpread
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

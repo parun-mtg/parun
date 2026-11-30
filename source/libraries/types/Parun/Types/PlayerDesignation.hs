@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerDesignation where
+
+import qualified Data.Data as Data
 
 -- | A designation A PLAYER can have for the rest of the game and nothing else
 -- about it: CR 702.131c's city's blessing and CR 702.195b's enduring story. Both
@@ -22,4 +26,4 @@ data PlayerDesignation
     CitysBlessing
   | -- | CR 702.195b: an enduring story, which CR 702.195a's storied sets.
     EnduringStory
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

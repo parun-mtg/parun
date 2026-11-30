@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ModifyTarget where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -27,4 +30,4 @@ data ModifyTarget ability = MkModifyTarget
     -- cr-701-10b-611-2c God-Eternal Rhonas scenario.
     each :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

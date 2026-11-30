@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayPermissionOrigin where
+
+import qualified Data.Data as Data
 
 -- | Which RULE granted an ExilePlayPermission. CR 716.3d's last clause is the
 -- only thing that asks: "it can't be cast as an Adventure this way, although
@@ -20,4 +24,4 @@ data PlayPermissionOrigin
     Adventure
   | -- | A permission a card states, via Effect.GrantPlayFromExile (CR 601.3).
     Granted
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

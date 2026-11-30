@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BecameUnattached where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Recipient as Recipient
 
@@ -27,4 +30,4 @@ data BecameUnattached = MkBecameUnattached
     -- ability can name a player.
     host :: Recipient.Recipient
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

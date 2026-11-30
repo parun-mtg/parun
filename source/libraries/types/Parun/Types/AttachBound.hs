@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttachBound where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 701.3: attach the object bound in `subject` to the object targeted in
@@ -19,4 +22,4 @@ data AttachBound = MkAttachBound
   { subject :: SlotName.SlotName,
     destination :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

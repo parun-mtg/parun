@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PastTurn where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
@@ -18,4 +21,4 @@ data PastTurn = MkPastTurn
     -- though the log holds their GameEvent.Drew.
     draws :: !(Map.Map PlayerId.PlayerId Natural.Natural)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

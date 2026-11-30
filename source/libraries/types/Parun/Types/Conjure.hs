@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Conjure where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
@@ -59,7 +62,7 @@ data Conjure card = MkConjure
     -- conjures". 'Parun.Types.Create.creator''s shape.
     conjurer :: PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What a card conjuring one card writes, and the value the codec elides.
 defaultQuantity :: Quantity.Quantity

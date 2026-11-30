@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.InstructionRewrite where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.Scaling as Scaling
@@ -36,4 +39,4 @@ data InstructionRewrite
     -- battlefield" (CR 614.1a / 614.6): the instruction does not happen, and
     -- the row's own source moves from its zone to the battlefield.
     ReturnSourceInstead
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

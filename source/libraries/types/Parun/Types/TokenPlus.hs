@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TokenPlus where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -25,7 +28,7 @@ data TokenPlus card
     -- (Mirrormind Crown, CR 707.2): Instead, over a copy of the permanent this
     -- names in place of a written card.
     InsteadCopies (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 instance Functor TokenPlus where
   fmap f plus = case plus of

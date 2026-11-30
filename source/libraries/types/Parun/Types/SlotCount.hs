@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SlotCount where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TargetCount as TargetCount
@@ -27,7 +30,7 @@ data SlotCount
   | -- | CR 601.2c: zero through a number the board computes ("up to X target
     -- creatures ... where X is your devotion to black", Mogis's Marauder).
     UpToComputed Quantity.Quantity
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 601.2b then CR 601.2c: the range once the value of X is known.
 -- AnnouncedX's collapses to a point, leaving nothing for CR 601.2c to ask;

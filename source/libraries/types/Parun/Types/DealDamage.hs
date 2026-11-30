@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DealDamage where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.ExcessDestination as ExcessDestination
@@ -120,4 +123,4 @@ data DealDamage = MkDealDamage
     -- "excess damage dealt to that creature this way".
     excessTally :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

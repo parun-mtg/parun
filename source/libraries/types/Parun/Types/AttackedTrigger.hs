@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackedTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -15,4 +18,4 @@ data AttackedTrigger = MkAttackedTrigger
     attacked :: AttackedSubject.AttackedSubject,
     attackers :: Maybe AttackCount.AttackCount
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

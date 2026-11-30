@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CrewRole where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 
@@ -15,4 +18,4 @@ data CrewRole
     Crewer KeywordFamily.KeywordFamily
   | -- | CR 702.154c: the bearer enlisted a creature (Guardian of New Benalia).
     Enlister
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

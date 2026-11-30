@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Prohibition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.UntapScope as UntapScope
 import qualified Parun.Types.Zone as Zone
 
@@ -25,4 +28,4 @@ data Prohibition
     TapExceptAttacking
   | -- | It doesn't untap in the scope given (CR 502.3, 701.26b).
     Untap UntapScope.UntapScope
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

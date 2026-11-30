@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerControl where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Timestamp as Timestamp
@@ -30,4 +33,4 @@ data PlayerControl = MkPlayerControl
     -- Mindslaver activated after it.
     timestamp :: Timestamp.Timestamp
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

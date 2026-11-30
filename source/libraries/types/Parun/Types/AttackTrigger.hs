@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
@@ -17,4 +20,4 @@ data AttackTrigger
   | -- | CR 508.3f / 509.1h: "attacks and isn't blocked", once per attacker the
     -- Filter admits.
     Unblocked (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActiveCopy where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ObjectId as ObjectId
@@ -75,4 +78,4 @@ data ActiveCopy = MkActiveCopy
     -- changes nothing.
     up :: Maybe ProjectedCharacteristics.ProjectedCharacteristics
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Expiry where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.AfterTurn as AfterTurn
@@ -159,4 +162,4 @@ data Expiry
     -- and never resumes: a Vesuvan Shapeshifter turned face up again by other
     -- means does not bring its effect back.
     OnEvent EventExpiry.EventExpiry
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

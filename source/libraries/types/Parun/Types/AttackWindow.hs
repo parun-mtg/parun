@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackWindow where
+
+import qualified Data.Data as Data
 
 -- | Which declarations a count over EventShape.AttackerDeclared, or
 -- Quantity.OpponentsAttacked, folds. Bounded and Enum for
@@ -9,4 +13,4 @@ data AttackWindow
   | -- | CR 508.1a / 511.3: the attackers declared this combat phase, departed
     -- ones included (Fearless Swashbuckler).
     ThisCombat
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FromOutsideTheGame where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -52,4 +55,4 @@ data FromOutsideTheGame = MkFromOutsideTheGame
     -- rest stay outside the game. Nothing where every card comes in.
     pick :: Maybe OutsidePick.OutsidePick
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

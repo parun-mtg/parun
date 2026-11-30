@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerIsDealtDamage where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -29,7 +32,7 @@ data PlayerIsDealtDamage = MkPlayerIsDealtDamage
     -- "during your turn").
     scope :: TurnScope.TurnScope
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "Whenever [a player] is dealt damage": each turn, once per damaged player.
 -- The codec's defaults but the required `dealt`.

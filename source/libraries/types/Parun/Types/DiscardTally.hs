@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DiscardTally where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -17,4 +20,4 @@ data DiscardTally = MkDiscardTally
     filter :: Filter.Filter Keyword.Keyword,
     turn :: WhichTurn.WhichTurn
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

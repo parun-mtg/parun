@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LandAllowance where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 305.2: how far a continuous effect raises the number of lands a player
@@ -10,4 +13,4 @@ data LandAllowance
     Additional Quantity.Quantity
   | -- | Any number (Naya): CR 305.2a's comparison never forbids a play.
     AnyNumber
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

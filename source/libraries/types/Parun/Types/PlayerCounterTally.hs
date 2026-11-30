@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerCounterTally where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -20,4 +23,4 @@ data PlayerCounterTally = MkPlayerCounterTally
   { player :: PlayerRef.PlayerRef,
     kind :: PlayerCounterKind.PlayerCounterKind
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Combat where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -387,4 +390,4 @@ data Combat = MkCombat
     -- creature this combat" (Balduvian Warlord's 2006-07-15 ruling).
     blockedBy :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

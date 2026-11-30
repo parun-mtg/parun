@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RemovalCount where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Quantity as Quantity
 
 -- | How many counters Parun.Types.RemoveCountersAmong takes off, the player
@@ -16,7 +19,7 @@ data RemovalCount
   | -- | Suncleanser's "remove all counters": every one there, with nothing to
     -- divide.
     All
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The count the card writes, for a caller reading every Quantity an effect
 -- holds.

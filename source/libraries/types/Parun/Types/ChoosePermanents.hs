@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChoosePermanents where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
@@ -29,4 +32,4 @@ data ChoosePermanents = MkChoosePermanents
     -- (Zenos yae Galvus). Elided rather than written false.
     linked :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

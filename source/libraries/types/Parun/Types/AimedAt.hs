@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AimedAt where
 
+import qualified Data.Data as Data
 import Data.Set (Set)
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
@@ -28,4 +31,4 @@ data AimedAt = MkAimedAt
     -- keeps it off Parun.Types.RulePermission's waiver.
     permanents :: Maybe (Filter.Filter Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

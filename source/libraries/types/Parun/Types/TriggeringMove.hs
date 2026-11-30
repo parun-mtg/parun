@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TriggeringMove where
+
+import qualified Data.Data as Data
 
 -- | Which event an effect changes the triggering of
 -- (Parun.Types.EntriesTrigger).
@@ -17,4 +21,4 @@ data TriggeringMove
   | -- | CR 119.9: the row's player gaining life; no permanent makes it, so
     -- EntriesTrigger.entrants is unread (Parun.CardSpec's lint keeps it empty).
     GainingLife
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

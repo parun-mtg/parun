@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnUpRewrite where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -48,4 +51,4 @@ data TurnUpRewrite ability effect
     -- that nothing enters: CR 614.1d's `tapped` and CR 707.9e's `counters`
     -- are entry riders, which Parun.CardSpec holds no turn-up row states.
     AsCopy (AsCopy.AsCopy ability effect)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

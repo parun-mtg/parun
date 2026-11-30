@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Uses where
+
+import qualified Data.Data as Data
 
 -- | CR 614.3: floating replacement and prevention effects "last until they're
 -- used up or their duration has expired". Regeneration is CR 701.19a's "the
@@ -16,4 +20,4 @@ module Parun.Types.Uses where
 data Uses
   = Unlimited
   | Once
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

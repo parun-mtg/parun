@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeTrigger where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.LifeDirection as LifeDirection
@@ -25,4 +28,4 @@ data LifeTrigger = MkLifeTrigger
     -- must carry, Parun.Types.LifeLossPattern's whichCause convention.
     whichCause :: Maybe LifeLossCause.LifeLossCause
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

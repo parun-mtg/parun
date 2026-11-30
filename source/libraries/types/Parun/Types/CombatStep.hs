@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CombatStep where
+
+import qualified Data.Data as Data
 
 data CombatStep
   = BeginningOfCombat
@@ -6,4 +10,4 @@ data CombatStep
   | DeclareBlockers
   | CombatDamage
   | EndOfCombat
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayAllowance where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardType as CardType
@@ -11,4 +14,4 @@ data PlayAllowance
     Plays Natural.Natural
   | -- | CR 601.3 / 205.2b: one spell of each card type not in the set.
     EachCardTypeBut (Set.Set CardType.CardType)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

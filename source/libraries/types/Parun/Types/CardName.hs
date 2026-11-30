@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CardName where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
 
@@ -12,7 +15,7 @@ import qualified Data.Text as Text
 newtype CardName = MkCardName
   { unwrap :: Text.Text
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- A RENDERING of several names as one string, and never a name an object has --
 -- CR 709.4a's plural axis is Parun.Types.ProjectedCharacteristics.names, which

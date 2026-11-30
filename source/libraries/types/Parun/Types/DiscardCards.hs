@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DiscardCards where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectCount as ObjectCount
@@ -30,4 +33,4 @@ data DiscardCards keyword = MkDiscardCards
     whichCards :: Filter.Filter keyword,
     selection :: CardSelection.CardSelection
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

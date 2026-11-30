@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OrTapped where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.WithCounters as WithCounters
@@ -18,4 +21,4 @@ data OrTapped = MkOrTapped
     -- the tapped land. Elided rather than written null.
     counters :: Maybe WithCounters.WithCounters
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

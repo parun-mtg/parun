@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.KeywordTally where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Scope as Scope
 
@@ -15,4 +18,4 @@ data KeywordTally keyword = MkKeywordTally
   { scope :: Scope.Scope keyword,
     filter :: Filter.Filter keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

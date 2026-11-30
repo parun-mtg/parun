@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackCost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.Condition as Condition
@@ -81,4 +84,4 @@ data AttackCost = MkAttackCost
     -- `while`, with its polarity: a gate that holds puts the cost in force.
     while :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

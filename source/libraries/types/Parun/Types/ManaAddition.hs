@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ManaAddition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
@@ -85,4 +88,4 @@ data ManaAddition = MkManaAddition
     -- instruction reads (Foraging Wickermaw).
     choosesColor :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

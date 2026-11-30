@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ClassLevelChange where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ObjectId as ObjectId
 
@@ -24,4 +27,4 @@ data ClassLevelChange = MkClassLevelChange
     before :: ClassLevel.ClassLevel,
     after :: ClassLevel.ClassLevel
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

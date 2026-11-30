@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Ward where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.KeywordCount as KeywordCount
@@ -43,4 +46,4 @@ data Ward keyword = MkWard
     -- resolution-time read.
     perEach :: Maybe (KeywordCount.KeywordCount keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

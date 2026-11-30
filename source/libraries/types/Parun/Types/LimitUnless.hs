@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LimitUnless where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Comparison as Comparison
@@ -29,4 +32,4 @@ data LimitUnless = MkLimitUnless
     -- null.
     unless :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

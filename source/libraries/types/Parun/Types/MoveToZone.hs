@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MoveToZone where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MoveDuration as MoveDuration
@@ -54,4 +57,4 @@ data MoveToZone ability = MkMoveToZone
     placement :: LibraryPlacement.LibraryPlacement,
     duration :: Maybe MoveDuration.MoveDuration
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

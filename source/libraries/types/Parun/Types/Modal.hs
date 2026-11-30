@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Modal where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Mode as Mode
@@ -23,4 +26,4 @@ data Modal card ability = MkModal
     -- those cards"). Empty on every other payload.
     shared :: Seq.Seq (Clause.Clause card ability)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

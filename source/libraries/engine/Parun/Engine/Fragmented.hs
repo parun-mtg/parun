@@ -12,7 +12,7 @@
 -- here errs towards seeing no loop.
 module Parun.Engine.Fragmented where
 
-import qualified Data.Char as Char
+import qualified Data.Data as Data
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -73,6 +73,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import Parun.Types.PlayerId (PlayerId)
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Renumbered as Renumbered
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Snapshots as Snapshots
 import Parun.Types.StateDigest (StateDigest)
@@ -81,12 +82,12 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Text.Read as Read
 
--- | The game state as CR 733.3 compares it: the whole record, by its derived
--- Show, less the fields below, with every object id and timestamp renumbered
--- by rank. A RECORD UPDATE rather than a field list, so a field added later is
--- compared by default and can only ever prevent a detection --
+-- | The game state as CR 733.3 compares it: the whole record, by its
+-- Data.Data structure (`renumbered`), less the fields below, with every object
+-- id and timestamp renumbered by rank. A RECORD UPDATE rather than a field
+-- list, so a field added later is compared by default and can only ever
+-- prevent a detection --
 -- Parun.Engine.Interchangeable.objects' posture, whole-Object Eq less the
 -- timestamp.
 --
@@ -168,8 +169,8 @@ digest gs =
       fixedTo row = case ContinuousEffect.affected row of
         Affected.TheseObjects oids -> Just oids
         _ -> Nothing
-      unkeyed = show unlinked {GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}}
-      linked = Set.fromList (fmap ObjectId.MkObjectId (Map.keys (ranked objectIdTag unkeyed)))
+      unkeyed = unlinked {GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}}
+      linked = fst (holds unkeyed)
       watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
       exiled = Map.restrictKeys (GameState.exiledWith unlinked) linked
       entered = Map.restrictKeys (GameState.enteredWith unlinked) linked
@@ -182,15 +183,16 @@ digest gs =
       piles = Map.restrictKeys (GameState.exilePiles unlinked) linked
       live row = maybe True (not . Set.disjoint linked) (fixedTo row)
       trimmed = unlinked {GameState.movedUntil = watched, GameState.exiledWith = exiled, GameState.enteredWith = entered, GameState.counteredWith = countered, GameState.notes = noted, GameState.notedCards = notedCards, GameState.namedCopyChoices = named, GameState.haunting = haunts, GameState.encoded = encodings, GameState.exilePiles = piles, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter live effects}}
-      shown = unkeyed <> show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedCards, named, haunts, encodings, piles)
-      held = Set.fromList (fmap ObjectId.MkObjectId (Map.keys (ranked objectIdTag shown)))
+      shown = (unkeyed, filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered, (noted, notedCards, named, haunts, encodings, piles))
+      held = fst (holds shown)
       -- What the log says of each held id, as the readers keyed by one ask it
       -- (`readers`), so a renamed id is the same object only where the
       -- history answers for it as for the one it renames.
       told oid = (Game.arrivalsOf oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (MoveDuration.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid)
-      departed = show (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held, Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
-      rendered = shown <> departed
-      ids = ranked objectIdTag rendered
+      departed = (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held, Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
+      compared = (shown, departed)
+      (heldIds, stamps) = holds compared
+      ids = ranks heldIds
       logs registers = (TurnRegisters.events registers, TurnRegisters.activationsThisTurn registers)
    in StateDigest.MkStateDigest
         { StateDigest.cheap =
@@ -205,7 +207,7 @@ digest gs =
                 fmap length (GameState.hand trimmed)
               )
             ),
-          StateDigest.canonical = renumber ids (ranked timestampTag rendered) rendered,
+          StateDigest.canonical = renumbered ids (ranks stamps) compared,
           StateDigest.objectRanks = ids,
           StateDigest.events = TurnRegisters.events (GameState.turn gs),
           StateDigest.activations = TurnRegisters.activationsThisTurn (GameState.turn gs),
@@ -230,50 +232,43 @@ untallied registers =
       TurnRegisters.loopTrail = LoopTrail.empty
     }
 
--- How the derived Show renders an object id and a timestamp, up to the
--- number.
-objectIdTag :: String
-objectIdTag = "MkObjectId {unwrap = "
+-- | Every object id and timestamp `x` holds, found by its Data.Data
+-- structure, so a field added to any type it holds is visited by construction.
+holds :: (Data.Data a) => a -> (Set.Set ObjectId.ObjectId, Set.Set Timestamp.Timestamp)
+holds x = case Data.cast x of
+  Just oid -> (Set.singleton oid, Set.empty)
+  Nothing -> case Data.cast x of
+    Just ts -> (Set.empty, Set.singleton ts)
+    Nothing -> Data.gmapQr (<>) mempty holds x
 
-timestampTag :: String
-timestampTag = "MkTimestamp {unwrap = "
+-- | Each of `held`, by its rank among them.
+ranks :: Set.Set k -> Map.Map k Int
+ranks held = Map.fromDistinctAscList (zip (Set.toAscList held) [0 ..])
 
--- Each number `tag` precedes in `rendered`, by its rank among them.
-ranked :: String -> String -> Map.Map Natural.Natural Int
-ranked tag rendered = Map.fromDistinctAscList (zip (Set.toAscList (Set.fromList (tagged tag rendered))) [0 ..])
-
--- Every number `tag` precedes in `rendered`.
-tagged :: String -> String -> [Natural.Natural]
-tagged tag rendered = case rendered of
-  [] -> []
-  _ : rest -> case List.stripPrefix tag rendered of
-    Just after ->
-      let (digits, more) = span Char.isDigit after
-       in maybe id (:) (Read.readMaybe digits) (tagged tag more)
-    Nothing -> tagged tag rest
-
--- | `rendered` with each object id and timestamp written as its rank in `ids`
--- and `stamps`, and one neither ranks marked as raw, so it matches no rank.
-renumber :: Map.Map Natural.Natural Int -> Map.Map Natural.Natural Int -> String -> String
-renumber ids stamps rendered = case rendered of
-  [] -> []
-  c : rest -> case (List.stripPrefix objectIdTag rendered, List.stripPrefix timestampTag rendered) of
-    (Just after, _) -> objectIdTag <> number ids after
-    (_, Just after) -> timestampTag <> number stamps after
-    _ -> c : renumber ids stamps rest
+-- | `x` as CR 733.3 compares it: its structure, with each object id and
+-- timestamp written as its rank in `ids` and `stamps`, and one neither ranks as
+-- it stands, so it matches no rank.
+renumbered :: (Data.Data a) => Map.Map ObjectId.ObjectId Int -> Map.Map Timestamp.Timestamp Int -> a -> Renumbered.Renumbered
+renumbered ids stamps = go
   where
-    number ranks after =
-      let (digits, more) = span Char.isDigit after
-          written = case Read.readMaybe digits >>= (`Map.lookup` ranks) of
-            Just rank -> show rank
-            Nothing -> '?' : digits
-       in written <> renumber ids stamps more
+    go :: (Data.Data b) => b -> Renumbered.Renumbered
+    go x = case Data.cast x of
+      Just oid -> number ids oid (ObjectId.unwrap oid)
+      Nothing -> case Data.cast x of
+        Just ts -> number stamps ts (Timestamp.unwrap ts)
+        Nothing -> case Data.constrRep (Data.toConstr x) of
+          Data.AlgConstr index -> Renumbered.Constructed index (Data.gmapQ go x)
+          Data.IntConstr n -> Renumbered.Integral n
+          Data.FloatConstr r -> Renumbered.Fractional r
+          Data.CharConstr c -> Renumbered.Character c
+    number :: (Ord k) => Map.Map k Int -> k -> Natural.Natural -> Renumbered.Renumbered
+    number ranked key raw = maybe (Renumbered.Unranked raw) Renumbered.Ranked (Map.lookup key ranked)
 
 -- | A game choice made in the state `here` digests, as CR 733.3 compares it:
 -- its object ids renumbered as `here`'s are (`digest`). So the same choice of a
 -- re-created object, made in a recurrence of `here`, is the same choice.
-choiceKey :: (Show choice) => StateDigest -> choice -> String
-choiceKey here = renumber (StateDigest.objectRanks here) Map.empty . show
+choiceKey :: (Data.Data choice) => StateDigest -> choice -> Renumbered.Renumbered
+choiceKey here = renumbered (StateDigest.objectRanks here) Map.empty
 
 -- | CR 733.3 over the stamps an action leaves behind -- the stored continuous
 -- effects (CR 611.2a) and the counters' (CR 613.7c) -- as the game can tell
@@ -639,7 +634,7 @@ planarDieRolled event = case event of
 -- ability, its Fatestitcher case a choice at resolution, and its Blinking
 -- Spirit case a cast of a re-created object (CR 400.7).
 -- docs/decisions.md, "What a fragmented loop forbids, and who is involved".
-forbidden :: StateDigest -> GameState -> PlayerId -> LoopTrail -> (Set.Set String, Set.Set (String, (Maybe String, StateDigest)))
+forbidden :: StateDigest -> GameState -> PlayerId -> LoopTrail -> (Set.Set Renumbered.Renumbered, Set.Set (Renumbered.Renumbered, (Maybe Renumbered.Renumbered, StateDigest)))
 forbidden here gs pid loopTrail =
   case Map.findWithDefault [] here (LoopTrail.seen loopTrail) of
     [] -> (Set.empty, Set.empty)
@@ -660,7 +655,7 @@ forbidden here gs pid loopTrail =
 -- | What an activation or a cast made in the state `here` digests was
 -- completed with, as CR 733.3 compares it: the announcement renumbered as
 -- `here`'s ids are (`choiceKey`), and the payment, digested already.
-completionKey :: StateDigest -> Completion.Completion -> (Maybe String, StateDigest)
+completionKey :: StateDigest -> Completion.Completion -> (Maybe Renumbered.Renumbered, StateDigest)
 completionKey here completion = (fmap (choiceKey here) (Completion.announcement completion), Completion.paid completion)
 
 -- | Is `action` the whole of the game choice (CR 733.1), so refusing it

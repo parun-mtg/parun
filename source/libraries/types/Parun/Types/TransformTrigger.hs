@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TransformTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 
 -- | CR 701.27f: which permanent turned over, and the face it turned into.
@@ -16,7 +19,7 @@ data TransformTrigger = MkTransformTrigger
     -- card writes intoItself beside a Matching subject" keeps it out.
     intoItself :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "Whenever this permanent transforms": the bearer, into any face. The
 -- codec's defaults.

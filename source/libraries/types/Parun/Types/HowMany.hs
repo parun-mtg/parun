@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.HowMany where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 608.2d: how many of its candidates a resolution-time choice names.
@@ -12,7 +15,7 @@ data HowMany
     -- ceiling is "any number" (Tovolar, Dire Overlord, Lead the Stampede), a
     -- ceiling "up to two" (Teferi, Hero of Dominaria, Uncovered Clues).
     UpTo (Maybe Quantity.Quantity)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The printed singular, every choice's default on the wire.
 one :: HowMany

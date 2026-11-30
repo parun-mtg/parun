@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Replace where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
@@ -35,4 +38,4 @@ data Replace card ability effect = MkReplace
     condition :: Maybe Condition.Condition,
     effect :: ReplacementEffect.ReplacementEffect card ability effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

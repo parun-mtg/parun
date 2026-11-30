@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackTargetKind where
+
+import qualified Data.Data as Data
 
 -- | Which of CR 506.3's three attackable things an announcement names, with the
 -- thing itself left out: Parun.Types.AttackTarget stripped of its payload.
@@ -20,4 +24,4 @@ data AttackTargetKind
     OfPlaneswalker
   | -- | CR 310.5: a battle that player protects (CR 310.9b).
     OfBattle
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

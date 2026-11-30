@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Hybrid where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ManaType as ManaType
 
 -- | CR 107.4e's hybrid symbol: the two ways one symbol may be paid.
@@ -11,4 +14,4 @@ data Hybrid = MkHybrid
   { left :: ManaType.ManaType,
     right :: ManaType.ManaType
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExchangeSides where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | Which two players an exchange runs between (CR 701.12a: an exchange has
@@ -26,4 +29,4 @@ data ExchangeSides
     -- makes them distinct -- the same target cannot be chosen twice for one
     -- instance of the word). The controller is a side only if named as one.
     BetweenTargets SlotName.SlotName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

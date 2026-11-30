@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActivationRestriction where
 
+import qualified Data.Data as Data
 import Numeric.Natural (Natural)
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition
@@ -192,4 +195,4 @@ data ActivationRestriction
   | -- | CR 602.2b: the activation may be paid only with mana this names -- Throne
     -- of Eldraine's "Spend only mana of the chosen color to activate this ability".
     SpendOnly ManaSpecification.ManaSpecification
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

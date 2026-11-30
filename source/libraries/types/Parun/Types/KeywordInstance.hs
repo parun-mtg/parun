@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.KeywordInstance where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Timestamp as Timestamp
@@ -15,4 +18,4 @@ data KeywordInstance
   | -- | CR 613.7a: the nth instance, counting from 1, granted by the effect
     -- from this source with this timestamp.
     Granted ObjectId.ObjectId Timestamp.Timestamp Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

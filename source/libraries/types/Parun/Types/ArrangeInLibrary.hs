@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ArrangeInLibrary where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -28,4 +31,4 @@ data ArrangeInLibrary = MkArrangeInLibrary
     -- Interplanar Tunnel scenarios.
     selection :: CardSelection.CardSelection
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

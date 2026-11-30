@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Limits where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | How large a game may grow before the engine stops it growing further:
@@ -11,7 +14,7 @@ newtype Limits = MkLimits
     -- (Parun.Engine.Limit.offered).
     objects :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | The limits every game is started with unless its host sets others.
 standard :: Limits

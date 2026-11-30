@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExiledPile where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.CardName as CardName
 
@@ -29,4 +32,4 @@ data ExiledPile
   | -- | CR 607.2n: every card the reading player exiled before the game with
     -- cards of that name (Arcane Savant), whatever the source.
     WithCardsNamed CardName.CardName
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

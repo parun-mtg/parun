@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterSubject where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 
 -- | CR 614.1 / 614.16: the SUBJECT of a counter-scaling replacement's clause --
@@ -28,4 +31,4 @@ data CounterSubject
     -- the other two: the -1/-1 counters CR 120.3d's wither and infect damage
     -- leave are put on by a rule, so ByEffect would miss them.
     ByAnything
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChooseQuality where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.QualityChooser as QualityChooser
 
@@ -22,4 +25,4 @@ data ChooseQuality = MkChooseQuality
     -- Parun.Codec.ChooseQuality refuses either.
     chooser :: QualityChooser.QualityChooser
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

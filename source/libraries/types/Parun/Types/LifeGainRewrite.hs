@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeGainRewrite where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Scaling as Scaling
 
 -- | CR 614.1a: how a replacement rewrites a would-gain-life event.
@@ -22,4 +25,4 @@ data LifeGainRewrite
   | -- | CR 614.6 / 119.3 / Tainted Remedy: "loses that much life instead" -- the
     -- gain never happens, and the player the event named loses that much life.
     LoseInstead
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

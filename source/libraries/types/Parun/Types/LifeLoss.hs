@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LifeLoss where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -36,4 +39,4 @@ data LifeLoss = MkLifeLoss
     -- it, the way a Mill's tally is written (Parun.Types.MillTally).
     tally :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Teams where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
@@ -18,7 +21,7 @@ import qualified Parun.Types.TeamId as TeamId
 newtype Teams = MkTeams
   { unwrap :: Map.Map PlayerId.PlayerId TeamId.TeamId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 102.4: a game that isn't played between teams.
 none :: Teams

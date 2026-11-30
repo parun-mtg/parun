@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TapCause where
+
+import qualified Data.Data as Data
 
 -- | Why Parun.Engine.Event's tap funnel turns a permanent sideways (CR 701.26a),
 -- as far as a prohibition (Parun.Types.Prohibition's TapExceptAttacking) or a
@@ -8,4 +12,4 @@ data TapCause
     DeclaredAsAttacker
   | -- | Anything else: a cost, an effect, regeneration (CR 701.19a).
     OtherTap
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

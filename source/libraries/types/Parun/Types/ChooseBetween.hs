@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ChooseBetween where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | A range of how FEW and how MANY may be chosen, both inclusive: CR 700.2's
@@ -17,4 +20,4 @@ data ChooseBetween = MkChooseBetween
   { least :: Natural.Natural,
     most :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

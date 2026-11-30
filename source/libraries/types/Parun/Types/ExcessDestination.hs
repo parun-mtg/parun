@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExcessDestination where
+
+import qualified Data.Data as Data
 
 -- | CR 120.4a: where the excess damage an effect would deal to a permanent goes
 -- INSTEAD. Rides the instruction that deals the damage
@@ -30,4 +34,4 @@ data ExcessDestination
     -- rather than inheriting this list. The player is read off the damaged
     -- permanent, so nothing on the card names them.
     ToRecipientController
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

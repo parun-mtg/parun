@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Plus where
+
+import qualified Data.Data as Data
 
 -- | The payload of Parun.Types.Arithmetic's Plus arm (#1305): CR 208.2's
 -- composition, so a printed 1+* needs no constructor of its own.
@@ -17,4 +21,4 @@ data Plus quantity = MkPlus
   { left :: quantity,
     right :: quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

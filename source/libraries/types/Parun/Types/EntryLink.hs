@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryLink where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ObjectId as ObjectId
 
@@ -15,4 +18,4 @@ data EntryLink = MkEntryLink
     acquisition :: !Acquisition.Acquisition,
     resolution :: !ObjectId.ObjectId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

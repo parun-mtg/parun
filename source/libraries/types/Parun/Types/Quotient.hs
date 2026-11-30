@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Quotient where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Rounding as Rounding
 
 -- | The payload of Parun.Types.Arithmetic's Quotient arm: CR 107.1a's quotient,
@@ -21,4 +24,4 @@ data Quotient quantity = MkQuotient
     -- divisor of 0 or less answers.
     divisor :: quantity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

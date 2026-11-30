@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntersWith where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Types.Keyword as Keyword
@@ -30,4 +33,4 @@ data EntersWith ability = MkEntersWith
     keywords :: Set.Set Keyword.Keyword,
     abilities :: Seq.Seq ability
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

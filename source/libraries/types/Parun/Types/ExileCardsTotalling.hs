@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExileCardsTotalling where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.Comparison as Comparison
@@ -28,4 +31,4 @@ data ExileCardsTotalling keyword = MkExileCardsTotalling
     -- Unprinted: any other zone. Parun.Codec.ExileCardsTotalling refuses it.
     zone :: Zone.Zone
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

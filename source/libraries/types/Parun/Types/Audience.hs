@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Audience where
+
+import qualified Data.Data as Data
 
 -- | CR 401.5 / 400.2: who a standing grant shows a player's cards to.
 data Audience
@@ -8,4 +12,4 @@ data Audience
     ThatPlayer
   | -- | CR 109.5 / 708.5: the grant's controller, looking at other players' cards.
     Controller
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

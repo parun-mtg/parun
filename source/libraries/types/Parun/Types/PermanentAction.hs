@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PermanentAction where
+
+import qualified Data.Data as Data
 
 -- | Something a permanent does that a "whenever [a permanent] <acts>" trigger
 -- (CR 603.2) watches, with no payload of its own (an explore's reveal rides on
@@ -36,4 +40,4 @@ data PermanentAction
   | -- | CR 701.14a, only where CR 701.14b let the fight happen; a self-fight
     -- (CR 701.14c) is one act.
     Fight
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

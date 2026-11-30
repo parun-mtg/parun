@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DealtDamageTo where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagedParty as DamagedParty
@@ -19,4 +22,4 @@ data DealtDamageTo = MkDealtDamageTo
     -- slot's object's.
     dealer :: Actor.Actor
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

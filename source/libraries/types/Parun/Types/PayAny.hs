@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PayAny where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.SlotName as SlotName
 
@@ -15,4 +18,4 @@ data PayAny = MkPayAny
     -- is then written to Object.chosenNumber for Quantity.ChosenNumber to read.
     linked :: Bool
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

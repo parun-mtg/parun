@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnUpProcedure where
+
+import qualified Data.Data as Data
 
 -- | WHICH of CR 708.7's turn-face-up procedures a player is taking. Four rules
 -- write one, and CR 701.40c is why the choice has to be sayable at all: "if a
@@ -35,4 +39,4 @@ data TurnUpProcedure
     -- control" and rule 701.40b's is a manifested one, so one procedure covering
     -- both would open each rule's price to the other rule's permanent.
     Cloak
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

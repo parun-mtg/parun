@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ReturnPermanents where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 
@@ -20,4 +23,4 @@ data ReturnPermanents keyword = MkReturnPermanents
   { count :: Natural.Natural,
     whichPermanents :: Filter.Filter keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

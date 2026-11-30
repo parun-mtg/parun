@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerActsTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
@@ -11,4 +14,4 @@ data PlayerActsTrigger = MkPlayerActsTrigger
   { acted :: PlayerActed.PlayerActed PlayerRelation.PlayerRelation,
     frequency :: TriggerFrequency.TriggerFrequency
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

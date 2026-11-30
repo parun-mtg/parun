@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SetPowerToughness where
+
+import qualified Data.Data as Data
 
 -- | CR 707.9b's copy exception: the power and toughness the copy takes instead
 -- of the copied object's.
@@ -10,4 +14,4 @@ data SetPowerToughness = MkSetPowerToughness
   { power :: Integer,
     toughness :: Integer
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

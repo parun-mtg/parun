@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OutsideDestination where
+
+import qualified Data.Data as Data
 
 -- | CR 400.11b: where an instruction that brings a card into the game from
 -- outside it puts that card. The rule says only that such an instruction can
@@ -26,4 +30,4 @@ data OutsideDestination
   | -- | Opposition Agent\'s "they exile each card they find", over a search that
     -- also reaches outside the game (CR 701.23j).
     Exile
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Supertype where
+
+import qualified Data.Data as Data
 
 -- | CR 205.4a
 data Supertype
@@ -12,4 +16,4 @@ data Supertype
     Snow
   | -- | CR 205.4f
     World
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

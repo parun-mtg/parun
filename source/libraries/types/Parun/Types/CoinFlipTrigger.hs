@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CoinFlipTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.FlipOutcome as FlipOutcome
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -10,4 +13,4 @@ data CoinFlipTrigger = MkCoinFlipTrigger
     player :: PlayerRelation.PlayerRelation,
     outcome :: FlipOutcome.FlipOutcome
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

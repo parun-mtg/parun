@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EnteredZone where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -26,4 +29,4 @@ data EnteredZone = MkEnteredZone
     -- Parun.Codec.EnteredZone refuses it.
     under :: Maybe PlayerRelation.PlayerRelation
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

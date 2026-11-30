@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Reinforce where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cost as Cost
 
@@ -16,4 +19,4 @@ data Reinforce keyword = MkReinforce
   { amount :: Natural.Natural,
     cost :: Cost.Cost keyword
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

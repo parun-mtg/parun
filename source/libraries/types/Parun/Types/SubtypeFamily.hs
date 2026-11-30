@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SubtypeFamily where
+
+import qualified Data.Data as Data
 
 -- | CR 205.3: the family a choice of a subtype (Parun.Types.ChosenQuality)
 -- picks from, and which family Parun.Types.Modification's ChosenSubtype applies
@@ -14,4 +18,4 @@ data SubtypeFamily
     CreatureType
   | -- | CR 205.3j: a planeswalker type (Deification).
     PlaneswalkerType
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

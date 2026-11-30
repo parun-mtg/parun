@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AlternativeCost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Keyword as Keyword
@@ -38,4 +41,4 @@ data AlternativeCost = MkAlternativeCost
     -- "Spend only mana produced by Treasures to cast it this way"; Nothing for any.
     spendOnly :: Maybe ManaSpecification.ManaSpecification
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

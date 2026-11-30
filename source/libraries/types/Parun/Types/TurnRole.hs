@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnRole where
+
+import qualified Data.Data as Data
 
 -- | Which seats a role the turn hands out names: the player(s) a filter or a
 -- player choice asks for by role rather than by relation to "you".
@@ -8,4 +12,4 @@ data TurnRole
     Active
   | -- | CR 506.2 / 508.5: the defending player.
     Defending
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

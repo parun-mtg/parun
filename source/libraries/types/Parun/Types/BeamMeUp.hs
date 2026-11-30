@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BeamMeUp where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Filter as Filter
 
@@ -19,4 +22,4 @@ data BeamMeUp keyword = MkBeamMeUp
     -- scotty-miracle-worker-can-be-returned-for-a-printed-beam-me-up proves.
     unreturnable :: Maybe (Filter.Filter keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

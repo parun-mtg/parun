@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AbilityKind where
+
+import qualified Data.Data as Data
 
 -- | CR 605.1a's classification of one ACTIVATED ability, as a cost adjustment
 -- has to ask it: Suppression Field's "Activated abilities cost {2} more to
@@ -20,4 +24,4 @@ data AbilityKind
   | -- | Every other activated ability, which is every one CR 602.2a puts on the
     -- stack -- CR 605.3b being the exception the constructor above names.
     NonManaAbility
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

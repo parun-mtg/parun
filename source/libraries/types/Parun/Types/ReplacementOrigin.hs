@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ReplacementOrigin where
+
+import qualified Data.Data as Data
 
 -- | CR 614.15: whether a replacement effect is a SELF-REPLACEMENT effect or one
 -- of the "other replacement effects" the same rule orders behind them.
@@ -19,4 +23,4 @@ module Parun.Types.ReplacementOrigin where
 data ReplacementOrigin
   = SelfReplacement -- CR 614.15
   | Other -- CR 614.15's "other replacement effects"
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

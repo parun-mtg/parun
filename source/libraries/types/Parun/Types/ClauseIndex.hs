@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ClauseIndex where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 
 -- | CR 608.2e: a clause is one of the "multiple steps or actions, denoted by
@@ -14,4 +17,4 @@ import qualified Numeric.Natural as Natural
 newtype ClauseIndex = MkClauseIndex
   { unwrap :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

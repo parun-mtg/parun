@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExileHaunting where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 702.55's haunt: exile each card in one slot, haunting the object in the other.
@@ -11,4 +14,4 @@ data ExileHaunting = MkExileHaunting
   { card :: SlotName.SlotName,
     host :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

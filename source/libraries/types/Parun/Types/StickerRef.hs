@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.StickerRef where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StickerKind as StickerKind
@@ -14,4 +17,4 @@ data StickerRef = MkStickerRef
     -- | Which sticker of that kind on the sheet, from 0.
     index :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BecameAttacked where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -21,4 +24,4 @@ data BecameAttacked = MkBecameAttacked
   { attacker :: PlayerId.PlayerId,
     target :: AttackTarget.AttackTarget
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

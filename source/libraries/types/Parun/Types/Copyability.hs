@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Copyability where
+
+import qualified Data.Data as Data
 
 -- | Whether a spell or an ability can be copied (CR 707.10), CR 113.6g's second
 -- half beside Parun.Types.Counterability, and on the card (or on the activated
@@ -20,4 +24,4 @@ data Copyability
     Copyable
   | -- | CR 113.6g: an effect that would copy the spell or ability creates no copy.
     CantBeCopied
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

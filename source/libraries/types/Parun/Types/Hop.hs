@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Hop where
+
+import qualified Data.Data as Data
 
 -- | Which object a Parun.Types.PlayerRef.HolderOfBound or a
 -- Parun.Types.Filter.ControllerRelatesToBound reads its player from: the one its
@@ -8,4 +12,4 @@ data Hop
     Itself
   | -- | CR 303.4b / 301.5a: the object it is attached to.
     Host
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

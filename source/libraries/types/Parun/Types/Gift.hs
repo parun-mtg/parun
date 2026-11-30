@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Gift where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Subtype as Subtype
 
 -- | CR 702.174a's [something]: what "Gift a [something]" promises, which CR
@@ -27,4 +30,4 @@ data Gift
   | -- | CR 702.174g: "Gift an extra turn" -- the chosen player takes an extra
     -- turn after this one.
     ExtraTurn
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

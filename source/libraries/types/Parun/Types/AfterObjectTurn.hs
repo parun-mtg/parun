@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AfterObjectTurn where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ObjectId as ObjectId
 
@@ -11,4 +14,4 @@ data AfterObjectTurn = MkAfterObjectTurn
   { object :: ObjectId.ObjectId,
     turn :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

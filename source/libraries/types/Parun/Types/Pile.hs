@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Pile where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 406.4: one pile of face-down exiled cards, kept apart from the others by
@@ -13,4 +16,4 @@ data Pile
   | -- | Every other face-down exiled card, named by the stamp
     -- Parun.Engine.Resolve.Common.recordExilePile gave the instruction that exiled it.
     OfFaceDown Timestamp.Timestamp
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

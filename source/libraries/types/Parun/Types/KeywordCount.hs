@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.KeywordCount where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
@@ -23,4 +26,4 @@ data KeywordCount keyword
   | -- | CR 122.1: how many counters of a kind a player has (Zuko, Firebending
     -- Master's "the number of experience counters you have").
     PlayerCounters PlayerCounterTally.PlayerCounterTally
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

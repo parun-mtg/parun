@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Onset where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PhaseAnchor as PhaseAnchor
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -62,4 +65,4 @@ data Onset
     -- added after this anchor (World at War). Parun.Engine.Event.armOnset names
     -- it as Parun.Engine.Turn.addedCombatPhase does.
     FromThatCombatPhase PhaseAnchor.PhaseAnchor
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

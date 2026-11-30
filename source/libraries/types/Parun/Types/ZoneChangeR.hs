@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ZoneChangeR where
 
+import qualified Data.Data as Data
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.WithCounters as WithCounters
@@ -47,4 +50,4 @@ data ZoneChangeR effect = MkZoneChangeR
     -- Ravenloft Adventurer's "exile it and put a hit counter on it".
     riders :: Seq.Seq effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

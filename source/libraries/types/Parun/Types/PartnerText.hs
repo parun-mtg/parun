@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PartnerText where
+
+import qualified Data.Data as Data
 
 -- | CR 702.124i: which "partner—[text]" ability a card has. The rule lists
 -- exactly these four, and two cards pair only when they share one.
@@ -11,4 +15,4 @@ data PartnerText
     FriendsForever
   | -- | CR 702.124i: "partner—Survivors".
     Survivors
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

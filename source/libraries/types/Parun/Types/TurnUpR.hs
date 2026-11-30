@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnUpR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -36,4 +39,4 @@ data TurnUpR ability effect = MkTurnUpR
     paying :: Maybe (Cost.Cost Keyword.Keyword),
     rewrite :: TurnUpRewrite.TurnUpRewrite ability effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

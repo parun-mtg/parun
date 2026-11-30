@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.MoveDuration where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 610.3 / 610.4: the event that ends a zone change or phase-out a card
@@ -20,4 +23,4 @@ data MoveDuration
     UntilAnOpponentBecomesTheMonarch
   | -- | CR 901.11 (Unyaro): "until a player planeswalks".
     UntilAPlayerPlaneswalks
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

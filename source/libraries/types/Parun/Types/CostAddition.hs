@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostAddition where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostScale as CostScale
@@ -16,4 +19,4 @@ data CostAddition = MkCostAddition
     -- owed (Drought).
     optional :: Maybe AppliedReduction.AppliedReduction
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

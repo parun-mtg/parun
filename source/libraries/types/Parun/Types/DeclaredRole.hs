@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DeclaredRole where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 
 -- | CR 508.1a / 509.1a: what a creature was declared as earlier this turn, as
@@ -11,4 +14,4 @@ data DeclaredRole
     Attacked (Maybe AttackTargetKind.AttackTargetKind)
   | -- | CR 509.1a: declared as a blocker.
     Blocked
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

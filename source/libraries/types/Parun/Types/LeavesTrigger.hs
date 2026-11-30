@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LeavesTrigger where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.Keyword as Keyword
@@ -26,7 +29,7 @@ data LeavesTrigger = MkLeavesTrigger
     -- every departure.
     whileActivating :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "When this leaves the battlefield": the source, for anywhere, once per
 -- permanent. The codec's defaults.

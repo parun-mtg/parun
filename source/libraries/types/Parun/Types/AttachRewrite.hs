@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttachRewrite where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 
@@ -11,4 +14,4 @@ data AttachRewrite ability effect
     AsCopy (AsCopy.AsCopy ability effect)
   | -- | CR 607.2d: choose this quality, replacing the last choice (Sanctuary Blade).
     ChooseQuality ChosenQuality.ChosenQuality
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

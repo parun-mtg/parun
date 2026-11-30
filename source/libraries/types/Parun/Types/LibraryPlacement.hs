@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LibraryPlacement where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ArrangedArrival as ArrangedArrival
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Quantity as Quantity
@@ -47,7 +50,7 @@ data LibraryPlacement
   | -- | CR 401.7 with the end left to the owner: 'Beneath' this many, or the
     -- bottom. Temporal Cleansing's "second from the top or on the bottom" is 1.
     BeneathOrBottom Quantity.Quantity
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What a move that says nothing about an end uses, which is
 -- 'LibraryPosition.defaultValue' stated -- see that value for the two specs that

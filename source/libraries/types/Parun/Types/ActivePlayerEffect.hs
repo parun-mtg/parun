@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ActivePlayerEffect where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
@@ -84,4 +87,4 @@ data ActivePlayerEffect = MkActivePlayerEffect
     -- by Parun.Engine.Cast.bindUser (Savage Summoning).
     slots :: Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

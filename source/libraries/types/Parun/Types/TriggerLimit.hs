@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TriggerLimit where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.SpentOn as SpentOn
 
 -- | The printed riders "This ability triggers only once each turn", "This
@@ -31,4 +34,4 @@ data TriggerLimit
     -- and over a record that outlives the turn handoff
     -- (Parun.Types.History.triggeredThisGame).
     OncePerGame
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PendingOrigin where
+
+import qualified Data.Data as Data
 
 -- | Which kind of replacement queued a Parun.Types.PendingReplacementEffect,
 -- for what its drain does besides running the effects.
@@ -9,4 +13,4 @@ data PendingOrigin
     ZoneChangeRider
   | -- | CR 701.27f / 701.27i: an "as this transforms" row; the drain samples the transform's event again after it (Olag, Ludevic's Hubris).
     AsTransforms
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

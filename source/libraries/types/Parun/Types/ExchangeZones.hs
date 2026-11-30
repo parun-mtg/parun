@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExchangeZones where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.ZonePair as ZonePair
 
@@ -9,4 +12,4 @@ data ExchangeZones = MkExchangeZones
   { player :: PlayerRef.PlayerRef,
     zones :: ZonePair.ZonePair
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

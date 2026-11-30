@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyChoice where
+
+import qualified Data.Data as Data
 
 -- | What Parun.Types.OfferNamedCopy offers of the copies it makes.
 data CopyChoice
@@ -9,4 +13,4 @@ data CopyChoice
     -- (CR 111.1) or the cast of an instant or sorcery card (Maelstrom Archangel
     -- Avatar's "choose one of those copies").
     ChooseThenTokenOrCast
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

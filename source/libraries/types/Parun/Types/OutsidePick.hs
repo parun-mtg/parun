@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OutsidePick where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -17,4 +20,4 @@ data OutsidePick = MkOutsidePick
     -- | How many of the revealed cards the chooser picks.
     count :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AbilityWatch where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 
@@ -9,4 +12,4 @@ data AbilityWatch = MkAbilityWatch
   { ability :: WatchedAbility.WatchedAbility,
     controller :: PlayerRelation.PlayerRelation
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CantBeBlockedBy where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Condition as Condition
@@ -36,4 +39,4 @@ data CantBeBlockedBy = MkCantBeBlockedBy
     -- which is why the "unless" gate beside it is on every arm too.
     name :: Maybe AbilityName.AbilityName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

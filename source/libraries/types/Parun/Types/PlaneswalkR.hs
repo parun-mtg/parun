@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlaneswalkR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
@@ -14,4 +17,4 @@ data PlaneswalkR effect = MkPlaneswalkR
     cause :: Maybe PlaneswalkCause.PlaneswalkCause,
     rewrite :: PlaneswalkRewrite.PlaneswalkRewrite effect
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

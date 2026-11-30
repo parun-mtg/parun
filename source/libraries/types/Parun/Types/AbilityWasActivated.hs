@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AbilityWasActivated where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ObjectId as ObjectId
@@ -20,4 +23,4 @@ data AbilityWasActivated = MkAbilityWasActivated
     -- Game.activationCost reads it; Nothing for a cost with no mana.
     activationCost :: Maybe ManaCost.ManaCost
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

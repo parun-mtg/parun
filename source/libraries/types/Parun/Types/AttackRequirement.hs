@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackRequirement where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.RequiredDefender as RequiredDefender
@@ -67,4 +70,4 @@ data AttackRequirement = MkAttackRequirement
     -- admits, obeyed by attacking with any one of them.
     arity :: RequirementArity.RequirementArity
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

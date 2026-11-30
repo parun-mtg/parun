@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.FromAnywhere where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Reach as Reach
 import qualified Parun.Types.SlotName as SlotName
 
@@ -19,4 +22,4 @@ data FromAnywhere = MkFromAnywhere
     -- "from anywhere".
     reach :: Reach.Reach
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

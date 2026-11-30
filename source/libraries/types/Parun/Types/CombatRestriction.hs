@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CombatRestriction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AloneUnless as AloneUnless
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
@@ -271,4 +274,4 @@ data CombatRestriction
     -- Parun.Engine.Combat.declareBlockers its turn-based action, and CR 509.1a
     -- names a single defending player to make it.
     CantBlockMoreThan LimitUnless.LimitUnless
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

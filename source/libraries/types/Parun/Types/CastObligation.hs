@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CastObligation where
+
+import qualified Data.Data as Data
 
 -- | CR 608.2g's two limbs: whether a cast a resolving effect offers is one the
 -- caster may decline, or one they take if able. The rule carries both postures in
@@ -22,4 +26,4 @@ module Parun.Types.CastObligation where
 data CastObligation
   = Mandatory
   | Optional
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.OrElse where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardSelection as CardSelection
@@ -89,4 +92,4 @@ data OrElse = MkOrElse
     -- Parun.CardSpec's cardBranchesAreAsymmetric keeps all four out of card data.
     count :: Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

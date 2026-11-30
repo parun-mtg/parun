@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RollReading where
+
+import qualified Data.Data as Data
 
 -- | Which number of a die roll a Parun.Types.RollTrigger compares.
 data RollReading
@@ -6,4 +10,4 @@ data RollReading
     FinalResult
   | -- | CR 706.2: the natural result, the face one roll came up before any modifier (Critical Hit's "natural 20").
     NaturalResult
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

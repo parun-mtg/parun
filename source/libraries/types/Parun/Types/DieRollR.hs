@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DieRollR where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DieRollRewrite as DieRollRewrite
 
@@ -18,4 +21,4 @@ data DieRollR = MkDieRollR
   { whose :: ControllerRelation.ControllerRelation,
     rewrite :: DieRollRewrite.DieRollRewrite
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

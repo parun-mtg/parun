@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TriggerSource where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectId as ObjectId
 
 -- | What an ability that has TRIGGERED but is not yet on the stack hangs on.
@@ -21,4 +24,4 @@ import qualified Parun.Types.ObjectId as ObjectId
 data TriggerSource
   = OfObject ObjectId.ObjectId
   | Sourceless
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.NoteKind where
+
+import qualified Data.Data as Data
 
 -- | CR 607.2e: what an ability notes for its source.
 data NoteKind
@@ -6,4 +10,4 @@ data NoteKind
     ManaSpent
   | -- | CR 119.1: the resolving controller's life total (Sigarda's Splendor).
     LifeTotal
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

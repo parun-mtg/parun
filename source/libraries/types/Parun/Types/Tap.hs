@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Tap where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
@@ -15,7 +18,7 @@ data Tap = MkTap
     -- "they tap"; Nothing for the resolving spell or ability's controller.
     tapper :: Maybe PlayerRef.PlayerRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | Tap what the ObjectRef names, binding nothing, tapped by the controller.
 plain :: ObjectRef.ObjectRef -> Tap

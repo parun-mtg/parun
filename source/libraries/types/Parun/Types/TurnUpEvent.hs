@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TurnUpEvent where
+
+import qualified Data.Data as Data
 
 -- | CR 614.1a: an event that, about to happen to a face-down permanent, is
 -- replaced by that permanent's being turned face up first and the event then
@@ -18,4 +22,4 @@ data TurnUpEvent
     IsDealtDamage
   | -- | CR 701.26a: it would become tapped.
     BecomesTapped
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterDestination where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CounteredEnd as CounteredEnd
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -23,4 +26,4 @@ data CounterDestination = MkCounterDestination
     only :: Maybe (Filter.Filter Keyword.Keyword),
     slot :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ExchangedValue where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 
@@ -13,4 +16,4 @@ data ExchangedValue
     Power ObjectRef.ObjectRef
   | -- | CR 701.12g / 613.4b: a creature's toughness, reached by a layer-7b setting effect.
     Toughness ObjectRef.ObjectRef
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

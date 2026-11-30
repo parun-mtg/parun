@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.KeywordDesignator where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
@@ -33,4 +36,4 @@ data KeywordDesignator keyword
   | -- | CR 702.56b / 702.157b: the nth of an object's identical instances of one
     -- keyword, counting from 1, whose payments are its own.
     OfInstance keyword Natural.Natural
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

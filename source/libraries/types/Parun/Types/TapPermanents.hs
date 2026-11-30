@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TapPermanents where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TapState as TapState
@@ -37,4 +40,4 @@ data TapPermanents keyword = MkTapPermanents
     -- a tapped land an opponent controls".
     becoming :: TapState.TapState
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.EntryHost where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -15,4 +18,4 @@ data EntryHost
     -- enchant ability, picked at random (Infectious Rage) or by the player
     -- named (Takklemaggot), by default the one it enters under (Nomad Mythmaker).
     Chosen CardSelection.CardSelection (Maybe PlayerRef.PlayerRef) (Filter.Filter Keyword.Keyword)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

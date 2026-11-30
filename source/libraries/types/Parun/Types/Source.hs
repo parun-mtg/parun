@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Source where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
@@ -123,4 +126,4 @@ data Source
   | -- | CR 726.2 / CR 702.179d: a triggered ability with no object source, which
     -- Parun.Types.InherentTriggerSource carries and documents.
     OfInherentTrigger InherentTriggerSource.InherentTriggerSource
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

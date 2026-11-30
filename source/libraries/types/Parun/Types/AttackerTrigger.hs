@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackerTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackCompany as AttackCompany
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.Condition as Condition
@@ -19,7 +22,7 @@ data AttackerTrigger = MkAttackerTrigger
     frequency :: TriggerFrequency.TriggerFrequency,
     while :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | "Whenever this creature attacks": the source, attacking anything, with any
 -- company, every time, unconditionally. The codec's defaults.

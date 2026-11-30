@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PlayerEffect where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
@@ -324,4 +327,4 @@ data PlayerEffect
     -- reveals, or may reveal, the first card or each card they draw as they
     -- draw it.
     RevealsDraw DrawReveal.DrawReveal
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

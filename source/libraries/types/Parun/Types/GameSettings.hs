@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GameSettings where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.Format as Format
@@ -120,7 +123,7 @@ data GameSettings = MkGameSettings
     -- Parun.Engine.Commander.deckBuildingPartner for CR 903.13f(3).
     format :: Maybe Format.Format
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 800.2 / CR 103: a game with no option in use, which is what rule 103
 -- describes on its own. CR 802.1 is the attack option in use by default: at two

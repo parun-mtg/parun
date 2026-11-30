@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyCoverage where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
@@ -20,4 +23,4 @@ data CopyCoverage
     -- to it under the row's own timestamp -- one attachment of a SourceHost
     -- row, carved off it by a merge (CR 731.2a).
     Attachment ObjectId.ObjectId
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

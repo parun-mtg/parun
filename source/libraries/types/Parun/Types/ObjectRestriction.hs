@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ObjectRestriction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
@@ -66,4 +69,4 @@ data ObjectRestriction = MkObjectRestriction
     -- permanents, never an object they act on.
     affected :: Affected.Affected
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

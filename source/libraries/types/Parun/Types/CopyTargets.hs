@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CopyTargets where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ObjectRef as ObjectRef
 
 -- | Where a copy put onto the stack by Parun.Types.Effect's CopyStackObject arm
@@ -23,7 +26,7 @@ data CopyTargets
   | -- | CR 707.10e: ONE copy, whose every target is the one player or object
     -- this ref names (Ivy, Gleeful Spellthief).
     Stated ObjectRef.ObjectRef
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What a card copying with the original's targets writes, and the value the
 -- codec elides.

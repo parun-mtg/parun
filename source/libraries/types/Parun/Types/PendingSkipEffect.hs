@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PendingSkipEffect where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
@@ -18,4 +21,4 @@ data PendingSkipEffect = MkPendingSkipEffect
     -- a lap that spent or swept one (Meditate's skip) is no repeat.
     replacements :: Set.Set Timestamp.Timestamp
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

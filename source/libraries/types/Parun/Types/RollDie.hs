@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RollDie where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.DiceReading as DiceReading
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -101,7 +104,7 @@ data RollDie = MkRollDie
     extreme :: Maybe RollExtreme.RollExtreme,
     store :: Maybe SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | What an instruction rolling ONE die writes, and the value the codec elides.
 defaultCount :: Quantity.Quantity

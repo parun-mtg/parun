@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SourceDealtDamage where
 
+import qualified Data.Data as Data
 import qualified Data.Set as Set
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -12,4 +15,4 @@ data SourceDealtDamage keyword = MkSourceDealtDamage
     -- are; empty for damage to anything.
     recipients :: Set.Set (DamageRecipient.DamageRecipient keyword)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

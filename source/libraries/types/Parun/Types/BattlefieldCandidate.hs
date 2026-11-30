@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.BattlefieldCandidate where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -36,7 +39,7 @@ data BattlefieldCandidate a = MkBattlefieldCandidate
     -- (CR 122.6) reads the entry and not a counter put on it since.
     counters :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | Maps what is carried beside the controller, which is what the trigger scan
 -- does to narrow characteristics to abilities. Written out rather than derived,

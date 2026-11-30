@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Snapshots where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.EventGroup as EventGroup
@@ -94,4 +97,4 @@ data Snapshots state = MkSnapshots
     -- of the filed boards is empty. Nothing while none waits.
     unbegunRows :: !(Maybe state)
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Sacrificer where
+
+import qualified Data.Data as Data
 
 -- | CR 701.21a: which player a sacrifice instruction is addressed to. That rule
 -- lets only a permanent's controller sacrifice it, so the two arms are two
@@ -15,4 +19,4 @@ data Sacrificer
     -- three-temptation tier is the pooled producer, and rule 701.21a's second
     -- sentence can never refuse this one.
     PermanentController
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

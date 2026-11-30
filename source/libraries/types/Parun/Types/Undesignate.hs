@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Undesignate where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ObjectRef as ObjectRef
 
@@ -8,4 +11,4 @@ data Undesignate = MkUndesignate
   { designation :: Designation.Designation,
     ref :: ObjectRef.ObjectRef
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

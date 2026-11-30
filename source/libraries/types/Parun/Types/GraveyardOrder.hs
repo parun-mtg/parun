@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GraveyardOrder where
+
+import qualified Data.Data as Data
 
 -- | A player's standing declaration whether the order of cards put into their
 -- graveyard at the same time matters to them (CR 404.3). The player's own
@@ -12,4 +16,4 @@ data GraveyardOrder
     Indifferent
   | -- | The owner arranges each batch (Prompt.ArrangeGraveyardArrivals).
     Matters
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.PayGate where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
@@ -183,4 +186,4 @@ data PayGate = MkPayGate
     -- offer, and not read on a loop's per-member offer (Parun.Types.ForEach).
     marks :: Maybe PermanentAction.PermanentAction
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

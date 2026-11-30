@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CantSearchLibraries where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerScope as PlayerScope
 
 -- | The payload of Parun.Types.PlayerEffect's CantSearchLibraries arm (CR
@@ -21,4 +24,4 @@ data CantSearchLibraries = MkCantSearchLibraries
     -- cause.
     cause :: PlayerScope.PlayerScope
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

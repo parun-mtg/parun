@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ModeMemory where
+
+import qualified Data.Data as Data
 
 -- | How long a modal instruction remembers the modes chosen for it, barring
 -- them from later choices: Demonic Pact's "choose one that hasn't been chosen"
@@ -12,4 +16,4 @@ data ModeMemory
   | -- | "that hasn't been chosen this turn": barred while it is the same object,
     -- until the turn ends (Monument to Endurance's rulings).
     ThisTurn
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CounterTrigger where
 
+import qualified Data.Data as Data
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterHolder as CounterHolder
@@ -26,4 +29,4 @@ data CounterTrigger = MkCounterTrigger
     -- Successor's any kind, U.S.S. Enterprise-D, Galaxy-Class's charge).
     frequency :: TriggerFrequency.TriggerFrequency
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.LoggedEvent where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GameEvent as GameEvent
 
@@ -14,4 +17,4 @@ data LoggedEvent = MkLoggedEvent
   { group :: EventGroup.EventGroup,
     event :: GameEvent.GameEvent
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

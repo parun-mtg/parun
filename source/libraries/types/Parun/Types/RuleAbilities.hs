@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RuleAbilities where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AttachRestriction as AttachRestriction
@@ -77,7 +80,7 @@ data RuleAbilities = MkRuleAbilities
     -- Dreamweaver).
     counterLimits :: [CounterLimit.CounterLimit]
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | CR 702.140e: a merged permanent has all abilities of each card representing
 -- it, which for these sixteen families is concatenation. Field by field rather

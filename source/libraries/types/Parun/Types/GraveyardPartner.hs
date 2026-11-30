@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.GraveyardPartner where
+
+import qualified Data.Data as Data
 
 -- | The other half of a Parun.Types.Pool.CardsInGraveyardAnd slot: what one
 -- target ranges over beside the cards in a graveyard (CR 115.2).
@@ -13,4 +17,4 @@ data GraveyardPartner
     -- (ToObject) -- Endless Detour's "spell, nonland permanent, or card in a
     -- graveyard".
     SpellsAndPermanents
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

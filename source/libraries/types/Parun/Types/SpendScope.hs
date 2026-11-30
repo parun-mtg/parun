@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.SpendScope where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.ActivationScope as ActivationScope
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -14,4 +17,4 @@ data SpendScope
   | -- | CR 602.2b: activating an ability the scope names (Agatha's Soul
     -- Cauldron).
     Activating ActivationScope.ActivationScope
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

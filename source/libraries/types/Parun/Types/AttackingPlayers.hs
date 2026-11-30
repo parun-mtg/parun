@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackingPlayers where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
@@ -23,4 +26,4 @@ data AttackingPlayers = MkAttackingPlayers
   { relation :: PlayerRelation.PlayerRelation,
     attacked :: SlotName.SlotName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

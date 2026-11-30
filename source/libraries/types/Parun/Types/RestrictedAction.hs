@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.RestrictedAction where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Designation as Designation
 
 -- | Which game action a printed object prohibition
@@ -13,4 +16,4 @@ data RestrictedAction
     PhaseIn
   | -- | It can't gain the designation (CR 701.60a's "becomes suspected").
     BecomeDesignated Designation.Designation
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

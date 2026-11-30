@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.DeclarationTrigger where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AttackCount as AttackCount
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -20,4 +23,4 @@ data DeclarationTrigger = MkDeclarationTrigger
     frequency :: TriggerFrequency.TriggerFrequency,
     while :: Maybe Condition.Condition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

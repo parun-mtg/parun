@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.CostModifier where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CountedAgainst as CountedAgainst
@@ -57,4 +60,4 @@ data CostModifier = MkCostModifier
     -- | What it does to the total cost.
     change :: CostChange.CostChange
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

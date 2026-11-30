@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AttackCostScope where
+
+import qualified Data.Data as Data
 
 -- | WHICH ANNOUNCEMENTS a printed cost to attack covers -- the object axis of
 -- Parun.Types.AttackCost, read against CR 508.1b's announcement.
@@ -44,4 +48,4 @@ data AttackCostScope
     -- CR 508.1b named and whoever controls the taxing permanent -- so this arm
     -- reads no controller, where both arms above must have one.
     EveryAttack
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

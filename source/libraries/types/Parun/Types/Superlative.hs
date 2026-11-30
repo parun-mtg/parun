@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Superlative where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -18,4 +21,4 @@ data Superlative = MkSuperlative
     -- Fall's "among your opponents" (CR 102.3).
     among :: PlayerRelation.PlayerRelation
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

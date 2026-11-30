@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.AloneUnless where
 
+import qualified Data.Data as Data
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CompanyCount as CompanyCount
@@ -25,4 +28,4 @@ data AloneUnless = MkAloneUnless
     -- | CR 116.2d: Parun.Types.AffectedUnless.name's field on these arms.
     name :: Maybe AbilityName.AbilityName
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

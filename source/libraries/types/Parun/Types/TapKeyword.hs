@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TapKeyword where
+
+import qualified Data.Data as Data
 
 -- | A keyword ability whose cost taps creatures and counts their power, which
 -- Parun.Types.Modification's TapsCounting names. Not
@@ -11,4 +15,4 @@ data TapKeyword
     Saddle
   | -- | CR 702.184a: station.
     Station
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

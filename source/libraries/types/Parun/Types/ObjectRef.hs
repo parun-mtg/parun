@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.ObjectRef where
 
+import qualified Data.Data as Data
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.CardSelection as CardSelection
@@ -168,4 +171,4 @@ data ObjectRef
     -- Hanweir Battlements' source and chosen permanent, proved by Parun.MeldSpec's
     -- "CR 608.2f the pair leaves the battlefield in one event".
     AllOf (NonEmpty.NonEmpty ObjectRef)
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

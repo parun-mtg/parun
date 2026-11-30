@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.TriggeredAbilitySource where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
@@ -48,4 +51,4 @@ data TriggeredAbilitySource = MkTriggeredAbilitySource
     -- and Own for a delayed one, which is linked to nothing on the source.
     acquisition :: Acquisition.Acquisition
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)

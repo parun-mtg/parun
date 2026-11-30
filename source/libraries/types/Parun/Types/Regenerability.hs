@@ -1,4 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Regenerability where
+
+import qualified Data.Data as Data
 
 -- | CR 701.19c: whether a would-be-destroyed event admits a regeneration shield.
 --
@@ -27,4 +31,4 @@ module Parun.Types.Regenerability where
 data Regenerability
   = Regenerable
   | CantBeRegenerated
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  deriving (Bounded, Data.Data, Enum, Eq, Ord, Show)

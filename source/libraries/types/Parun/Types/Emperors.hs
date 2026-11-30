@@ -1,5 +1,8 @@
+{-# LANGUAGE DeriveDataTypeable #-}
+
 module Parun.Types.Emperors where
 
+import qualified Data.Data as Data
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
@@ -12,7 +15,7 @@ import qualified Parun.Types.TeamId as TeamId
 newtype Emperors = MkEmperors
   { unwrap :: Map.Map TeamId.TeamId PlayerId.PlayerId
   }
-  deriving (Eq, Ord, Show)
+  deriving (Data.Data, Eq, Ord, Show)
 
 -- | A game that is not the Emperor variant.
 none :: Emperors
