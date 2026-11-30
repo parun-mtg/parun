@@ -1,0 +1,205 @@
+1 Admiral's Order
+1 Aggressive Urge
+1 Angrath's Ambusher
+1 Angrath's Fury
+1 Angrath, Minotaur Pirate
+1 Angrath, the Flame-Chained
+1 Aquatic Incursion
+1 Arch of Orazca
+1 Arterial Flow
+1 Atzocan Seer
+1 Awakened Amalgam
+1 Azor's Gateway // Sanctum of the Sun
+1 Azor, the Lawbringer
+1 Baffling End
+1 Bishop of Binding
+1 Blazing Hope
+1 Blood Sun
+1 Bombard
+1 Brass's Bounty
+1 Brazen Freebooter
+1 Buccaneer's Bravado
+1 Cacophodon
+1 Canal Monitor
+1 Captain's Hook
+1 Champion of Dusk
+1 Charging Tuskodon
+1 Cherished Hatchling
+1 Cinder Barrens
+1 Cleansing Ray
+1 Colossal Dreadmaw
+1 Crafty Cutpurse
+1 Crashing Tide
+1 Crested Herdcaller
+1 Curious Obsession
+1 Daring Buccaneer
+1 Dark Inquiry
+1 Dead Man's Chest
+1 Deadeye Brawler
+1 Deadeye Rig-Hauler
+1 Deeproot Elite
+1 Dinosaur Hunter
+1 Dire Fleet Daredevil
+1 Dire Fleet Neckbreaker
+1 Dire Fleet Poisoner
+1 Divine Verdict
+1 Dusk Charger
+1 Dusk Legion Zealot
+1 Elenda, the Dusk Rose
+1 Enter the Unknown
+1 Etali, Primal Storm
+1 Everdawn Champion
+1 Evolving Wilds
+1 Expel from Orazca
+1 Exultant Skymarcher
+1 Famished Paladin
+1 Fanatical Firebrand
+1 Fathom Fleet Boarder
+1 Flood of Recollection
+1 Forerunner of the Coalition
+1 Forerunner of the Empire
+1 Forerunner of the Heralds
+1 Forerunner of the Legion
+1 Forest
+1 Form of the Dinosaur
+1 Forsaken Sanctuary
+1 Foul Orchard
+1 Frilled Deathspitter
+1 Ghalta, Primal Hunger
+1 Giltgrove Stalker
+1 Gleaming Barrier
+1 Goblin Trailblazer
+1 Golden Demise
+1 Golden Guardian // Gold-Forge Garrison
+1 Grasping Scoundrel
+1 Gruesome Fate
+1 Hadana's Climb // Winged Temple of Orazca
+1 Hardy Veteran
+1 Highland Lake
+1 Hornswoggle
+1 Huatli, Radiant Champion
+1 Hunt the Weak
+1 Impale
+1 Imperial Ceratops
+1 Induced Amnesia
+1 Island
+1 Jade Bearer
+1 Jadecraft Artisan
+1 Jadelight Ranger
+1 Journey to Eternity // Atzal, Cave of Eternity
+1 Jungle Creeper
+1 Jungleborn Pioneer
+1 Kitesail Corsair
+1 Knight of the Stampede
+1 Kumena's Awakening
+1 Kumena, Tyrant of Orazca
+1 Legion Conquistador
+1 Legion Lieutenant
+1 Luminous Bonds
+1 Majestic Heliopterus
+1 Martyr of Dusk
+1 Mastermind's Acquisition
+1 Mausoleum Harpy
+1 Merfolk Mistbinder
+1 Mist-Cloaked Herald
+1 Moment of Craving
+1 Moment of Triumph
+1 Mountain
+1 Mutiny
+1 Naturalize
+1 Needletooth Raptor
+1 Negate
+1 Nezahal, Primal Tide
+1 Oathsworn Vampire
+1 Orazca Frillback
+1 Orazca Raptor
+1 Orazca Relic
+1 Overgrown Armasaur
+1 Paladin of Atonement
+1 Path of Discovery
+1 Path of Mettle // Metzali, Tower of Triumph
+1 Pirate's Pillage
+1 Pitiless Plunderer
+1 Plains
+1 Plummet
+1 Polyraptor
+1 Pride of Conquerors
+1 Profane Procession // Tomb of the Dusk Rose
+1 Protean Raider
+1 Radiant Destiny
+1 Raging Regisaur
+1 Raptor Companion
+1 Ravenous Chupacabra
+1 Reaver Ambush
+1 Reckless Rage
+1 Recover
+1 Rekindling Phoenix
+1 Release to the Wind
+1 Relentless Raptor
+1 Resplendent Griffin
+1 River Darter
+1 Riverwise Augur
+1 Sadistic Skymarcher
+1 Sailor of Means
+1 Sanguine Glorifier
+1 Sea Legs
+1 Seafloor Oracle
+1 Secrets of the Golden City
+1 See Red
+1 Shake the Foundations
+1 Shatter
+1 Siegehorn Ceratops
+1 Silent Gravestone
+1 Silverclad Ferocidons
+1 Silvergill Adept
+1 Siren Reaver
+1 Skymarcher Aspirant
+1 Slaughter the Strong
+1 Slippery Scoundrel
+1 Snubhorn Sentry
+1 Soul of the Rapids
+1 Sphinx's Decree
+1 Spire Winder
+1 Squire's Devotion
+1 Stampeding Horncrest
+1 Stone Quarry
+1 Storm Fleet Sprinter
+1 Storm Fleet Swashbuckler
+1 Storm the Vault // Vault of Catlacan
+1 Strength of the Pack
+1 Strider Harness
+1 Sun Sentinel
+1 Sun-Collared Raptor
+1 Sun-Crested Pterodon
+1 Swab Goblin
+1 Swaggering Corsair
+1 Swamp
+1 Swift Warden
+1 Sworn Guardian
+1 Temple Altisaur
+1 Tendershoot Dryad
+1 Tetzimoc, Primal Death
+1 The Immortal Sun
+1 Thrashing Brontodon
+1 Thunderherd Migration
+1 Tilonalli's Crown
+1 Tilonalli's Summoner
+1 Timestream Navigator
+1 Tomb Robber
+1 Trapjaw Tyrant
+1 Traveler's Amulet
+1 Twilight Prophet
+1 Vampire Champion
+1 Vampire Revenant
+1 Vona's Hunger
+1 Voracious Vampire
+1 Vraska's Conquistador
+1 Vraska's Scorn
+1 Vraska, Scheming Gorgon
+1 Warkite Marauder
+1 Waterknot
+1 Wayward Swordtooth
+1 Woodland Stream
+1 World Shaper
+1 Zacama, Primal Calamity
+1 Zetalpa, Primal Dawn
