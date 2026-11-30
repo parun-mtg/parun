@@ -1,0 +1,59 @@
+{
+  "faces": [
+    {
+      "characteristicColors": {
+        "colors": [
+          "White",
+          "Blue",
+          "Black",
+          "Red",
+          "Green"
+        ]
+      },
+      "keywords": [
+        {
+          "type": "Flying"
+        },
+        {
+          "type": "Hexproof",
+          "value": {
+            "type": "Measures",
+            "value": {
+              "comparison": "Exactly",
+              "measure": "ColorCount",
+              "operand": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 7
+        }
+      ],
+      "name": "Sphinx of the Guildpact",
+      "oracleText": "Sphinx of the Guildpact is all colors.\nFlying\nHexproof from monocolored (This creature can't be the target of monocolored spells or abilities your opponents control.)",
+      "power": {
+        "type": "Literal",
+        "value": 5
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 5
+      },
+      "typeLine": {
+        "subtypes": [
+          "Sphinx"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -44,6 +44,8 @@ import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
 import Parun.Types.PlayerId (PlayerId)
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -698,6 +700,30 @@ spec s registry =
           after = throughFirstUpkeep afterWindow
       Spec.assertEqWith s "no token at the first upkeep" (goblins after) 0
       Spec.assertEqWith s "and nothing was revealed" (revealedNames afterWindow) []
+    Spec.it s "CR 103.6: a revealed Sphinx of Foresight scries three at the first upkeep, and declining scries nothing" $ do
+      -- The delayed scry is the whole payoff, so its size is the assertion: the
+      -- answerer bottoms every card it is shown, and the library then reads as
+      -- many cards rotated to the bottom as were looked at.
+      sphinx <- S.printingOf s registry "Sphinx of Foresight"
+      mountain <- S.printingOf s registry "Mountain"
+      let gs0 = chancellorGame sphinx mountain 20
+          bottomAll p = case p of
+            Prompt.ChooseScry _ _ looked -> (looked, [])
+            _ -> S.identityAnswer p
+          upkeepWith k =
+            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
+                library = Game.zoneMembers Zone.Library S.alice
+                after = S.runPure bottomAll (S.runPure bottomAll afterWindow Engine.runStep) Engine.runStep
+             in (library afterWindow, library after, filter (== GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Scry S.alice)) (S.eventsOf after))
+          (before, taken, scries) = upkeepWith 1
+          (beforeDeclined, declined, noScries) = upkeepWith 0
+      -- CR 400.7: a bottomed card is a new object, so the three leave the top by
+      -- id and arrive at the bottom under new ones.
+      Spec.assertEqWith s "CR 701.22a: the top three cards left the top" (take (length before - 3) taken) (drop 3 before)
+      Spec.assertEqWith s "and three new objects sit at the bottom" (length taken) (length before)
+      Spec.assertEqWith s "CR 701.22: one scry" (length scries) 1
+      Spec.assertEqWith s "declining the reveal leaves the library alone" declined beforeDeclined
+      Spec.assertEqWith s "and scries nothing" (length noScries) 0
     Spec.it s "CR 103.6b: each card may be revealed this way only once" $ do
       -- The discriminating case. This interpreter would take the action TWICE,
       -- and the CR 103.5b window would let it (the Egret case above takes its
