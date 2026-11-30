@@ -45,6 +45,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -52,6 +53,7 @@ import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.EndingStep as EndingStep
+import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Features as Features
 import qualified Parun.Types.GameSettings as GameSettings
@@ -353,7 +355,7 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "one target, Bob, in every seed, by the tree" treed (expected <$ treed)
 
   Spec.it s "CR 601.2b the search bot casting Fireblast with both its costs payable and an opponent at 4 life aims it at them past its choice of cost, flat or by an information-set tree" $ do
-    gs <- burnAtLife s registry "Fireblast" 6 4
+    gs <- castingAtLife s registry ["Fireblast"] (replicate 6 "Mountain") 4
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         expected = Just (True, Set.singleton (Recipient.ToPlayer S.bob))
         costed line = (not (null [() | Search.Costed _ <- line]), recipientsOf line)
@@ -363,7 +365,7 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "a cost chosen, then Bob, in every seed, by the tree" treed (expected <$ treed)
 
   Spec.it s "CR 601.2b the search bot casting Burst Lightning with five Mountains and an opponent at 4 life kicks it and aims it at them, flat or by an information-set tree" $ do
-    gs <- burnAtLife s registry "Burst Lightning" 5 4
+    gs <- castingAtLife s registry ["Burst Lightning"] (replicate 5 "Mountain") 4
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         expected = Just ([1 :: Natural], Set.singleton (Recipient.ToPlayer S.bob))
         kicked line = ([times | Search.Kicked _ _ (KickerDecision.Pays times) <- line], recipientsOf line)
@@ -372,8 +374,30 @@ spec s registry = Spec.describe s "Search" $ do
     treed <- traverse (fmap (fmap kicked) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
     Spec.assertEqWith s "kicked once, at Bob, in every seed, by the tree" treed (expected <$ treed)
 
+  Spec.it s "CR 702.47a the search bot casting Glacial Ray with four Mountains, another Glacial Ray in hand and an opponent at 4 life splices the other onto it and aims both at them, flat or by an information-set tree" $ do
+    gs <- castingAtLife s registry ["Glacial Ray", "Glacial Ray"] (replicate 4 "Mountain") 4
+    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+        expected = Just ([1 :: Int], Set.singleton (Recipient.ToPlayer S.bob))
+        spliced line = ([length cards | Search.Spliced cards <- line], recipientsOf line)
+    flatly <- traverse (fmap (fmap spliced) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
+    Spec.assertEqWith s "one card spliced, at Bob, in every seed, flat" flatly (expected <$ flatly)
+    treed <- traverse (fmap (fmap spliced) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
+    Spec.assertEqWith s "one card spliced, at Bob, in every seed, by the tree" treed (expected <$ treed)
+
+  Spec.it s "CR 702.42a the search bot casting Dream's Grip with three Islands searches it entwined and not" $ do
+    steps <- castLines s =<< castingAtLife s registry ["Dream's Grip"] (replicate 3 "Island") 20
+    Spec.assertEqWith s "both answers searched" (Set.fromList [decision | Search.Entwined decision <- steps]) (Set.fromList [EntwineDecision.Declines, EntwineDecision.Entwines])
+
+  Spec.it s "CR 702.27a the search bot casting Elvish Fury with five Forests searches it bought back and not" $ do
+    steps <- castLines s =<< castingAtLife s registry ["Elvish Fury"] (replicate 5 "Forest") 20
+    Spec.assertEqWith s "both answers searched" (Set.fromList [decision | Search.BoughtBack decision <- steps]) (Set.fromList [BuybackDecision.Declines, BuybackDecision.BuysBack])
+
+  Spec.it s "CR 702.132a the search bot casting Magma Hellion with seven Mountains searches it asking the opponent to assist and not" $ do
+    steps <- castLines s =<< castingAtLife s registry ["Magma Hellion"] (replicate 7 "Mountain") 20
+    Spec.assertEqWith s "both answers searched" (Set.fromList [assistant | Search.Assisted assistant <- steps]) (Set.fromList [Nothing, Just S.bob])
+
   Spec.it s "CR 107.3a the search bot casting Blaze with four Mountains and an opponent at 3 life announces X = 3 and aims it at them, flat or by an information-set tree" $ do
-    gs <- burnAtLife s registry "Blaze" 4 3
+    gs <- castingAtLife s registry ["Blaze"] (replicate 4 "Mountain") 3
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         expected = Just ([3 :: Natural], Set.singleton (Recipient.ToPlayer S.bob))
         valued line = ([value | Search.Valued _ value <- line], recipientsOf line)
@@ -789,13 +813,13 @@ forkedBoltAtTwo s registry = do
       bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears"]) {Seat.life = 2, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   Staged.state <$> S.buildBoardOrFail s registry (S.board (alice NonEmpty.:| [bob]) S.alice S.precombatMain)
 
--- Alice's board for a burn spell: `mountains` Mountains and the spell in
--- hand, Bob at `life` with Grizzly Bears, Alice holding priority.
-burnAtLife :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Int -> Integer -> m GameState.GameState
-burnAtLife s registry spell mountains life = do
+-- Alice's board for casting a spell: `lands` on the battlefield and `hand`
+-- in hand, Bob at `life` with Grizzly Bears, Alice holding priority.
+castingAtLife :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> [String] -> Integer -> m GameState.GameState
+castingAtLife s registry hand lands life = do
   let cards :: [String] -> [Placement.Placement]
       cards = fmap S.cardSetup
-      alice = (S.battlefield S.alice (cards (replicate mountains "Mountain"))) {Seat.hand = Seq.fromList (cards [spell]), Seat.library = Seq.fromList (cards (replicate 5 "Mountain"))}
+      alice = (S.battlefield S.alice (cards lands)) {Seat.hand = Seq.fromList (cards hand), Seat.library = Seq.fromList (cards (replicate 5 "Mountain"))}
       bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears"]) {Seat.life = life, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice NonEmpty.:| [bob]) S.alice S.precombatMain)
   pure gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just S.alice}}
@@ -853,6 +877,21 @@ alicesTurn s budget gs seed = either (Spec.assertFailure s . Text.unpack) pure =
         | left > 0 -> Answerer.unwrap seats asked >>= go (left - 1) (max most (tapped (Asked.game asked))) . k
       _ -> pure Nothing
 
+-- Every step of every line Search.aimed searches beside Alice's first cast
+-- offered at the priority decision restarted in `gs`.
+castLines :: (Monad m) => Spec.Spec m n -> GameState.GameState -> m [Search.Step]
+castLines s gs =
+  let first :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe [Search.Step]
+      first program = case program of
+        Program.Then asked k
+          | Prompt.Concede _ <- Asked.prompt asked -> first (k Concession.Continues)
+          | Prompt.ChooseAction _ pid menu <- Asked.prompt asked,
+            pid == S.alice,
+            action : _ <- filter isCast menu ->
+              Just (foldMap (foldMap NonEmpty.toList . snd) (Search.aimed S.alice (Asked.game asked) action))
+        _ -> Nothing
+   in maybe (Spec.assertFailure s "Alice is asked to act, a cast offered") pure (first (State.runStateT Engine.resumePriority gs))
+
 -- Every recipient a line's targets name.
 recipientsOf :: [Search.Step] -> Set.Set Recipient.Recipient
 recipientsOf = foldMap (\step -> case step of Search.Targeted targets -> Set.unions (Map.elems targets); _ -> Set.empty)
@@ -861,8 +900,8 @@ recipientsOf = foldMap (\step -> case step of Search.Targeted targets -> Set.uni
 answersOf :: [Search.Step] -> ([Seq.Seq ModeIndex.ModeIndex], [Natural], Set.Set Recipient.Recipient)
 answersOf line = ([modes | Search.Moded modes <- line], [n | Search.Announced counts <- line, n <- Map.elems counts], recipientsOf line)
 
--- Alice's answers to her modes, costs, optional additional costs, values of
--- X, announced numbers of targets and first `aims` choices of targets in the
+-- Alice's answers to her modes, costs, optional additional costs, splices,
+-- values of X, announced numbers of targets and first `aims` choices of targets in the
 -- game played on from `gs`'s priority decision (Engine.resumePriority),
 -- through the last of those, Alice the search bot at `budget` keeping the line
 -- it chose, Bob the random bot, from `seed`; Nothing if that many choices of
@@ -886,6 +925,7 @@ linedIn s aims budget gs seed = either (Spec.assertFailure s . Text.unpack) pure
             Prompt.AnnounceTargets _ chooser _ _ | chooser == S.alice -> Answerer.unwrap seats asked >>= \counts -> go (left - 1) more (Search.Announced counts : taken) (k counts)
             Prompt.ChooseCost _ chooser _ _ _ _ | chooser == S.alice -> Answerer.unwrap seats asked >>= \candidate -> go (left - 1) more (Search.Costed candidate : taken) (k candidate)
             Prompt.ChooseKicker _ chooser _ keyword which _ | chooser == S.alice -> Answerer.unwrap seats asked >>= \times -> go (left - 1) more (Search.Kicked keyword which times : taken) (k times)
+            Prompt.ChooseSplice _ chooser _ _ | chooser == S.alice -> Answerer.unwrap seats asked >>= \cards -> go (left - 1) more (Search.Spliced cards : taken) (k cards)
             Prompt.ChooseX _ chooser _ slot _ _ | chooser == S.alice -> Answerer.unwrap seats asked >>= \value -> go (left - 1) more ([Search.Valued slot n | XDecision.Announces n <- [value]] <> taken) (k value)
             _ -> Answerer.unwrap seats asked >>= go (left - 1) more taken . k
       _ -> pure Nothing
