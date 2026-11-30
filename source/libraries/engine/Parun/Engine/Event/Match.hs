@@ -1751,7 +1751,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   -- pay life" is CR 119.4's ByPayment, which a damage or an effect's loss
   -- does not carry.
   TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction relation scope _ frequency exactly whichCause) ->
-    let admits (LifeChange.MkLifeChange pid amount first cause) =
+    let admits (LifeChange.MkLifeChange pid amount first cause _) =
           PlayerRelation.holds (Game.teams gs) relation you pid
             && Turn.duringRunningTurn scopeNamed gs Nothing scope you
             && case frequency of
@@ -2391,7 +2391,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   -- event recorded as it happened (Moved.causedBy), so a later change of
   -- control cannot reach back.
   TriggerCondition.CausedBy narrowed ->
-    maybe False (causeAdmitted gs bearer you narrowed) (causeOf event)
+    maybe False (causeAdmitted bearerContext atEvent gs bearer you narrowed) (causeOf event)
       && matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you (CausedBy.condition narrowed) event
   -- CR 715.2d's watcher. At ChapterMoment.Triggers it is CR 603.3b's second
   -- class, the one condition in this type whose event is another ability
@@ -2876,24 +2876,31 @@ producedSpecified gs bearer specified produced = case specified of
   ManaSpecification.ProducedBy _ -> False
 
 -- CR 609.1: the spell or ability whose effect made this
--- event, on the two events that record one. Every other event records no
+-- event, on the four events that record one. Every other event records no
 -- cause, so a CausedBy condition never matches it: a card whose condition
 -- reads a cause off another event would add its field here.
 causeOf :: GameEvent -> Maybe Cause.Cause
 causeOf event = case event of
   GameEvent.Moved moved -> Moved.causedBy moved
   GameEvent.Discarded discarded -> Discarded.causedBy discarded
+  GameEvent.LifeGained change -> LifeChange.causedBy change
+  GameEvent.LifeLost change -> LifeChange.causedBy change
   _ -> Nothing
 
 -- CR 609.1: whether a CausedBy condition admits `cause` -- its controller
--- related as stated to CR 109.5's "you", and under a sourceKeyword an ability
--- of the bearer that a keyword of the family represents (CR 702.72c).
--- data/scenarios/keyword-trigger's Mistbind Clique scenarios prove the second
--- half.
-causeAdmitted :: GameState -> ObjectId -> PlayerId -> CausedBy.CausedBy condition -> Cause.Cause -> Bool
-causeAdmitted gs bearer you narrowed cause =
+-- related as stated to CR 109.5's "you", under a sourceKeyword an ability of
+-- the bearer that a keyword of the family represents (CR 702.72c), under a
+-- sourceKind a spell or ability of that kind (CR 112.1 / 113.3), and under a
+-- sourceFilter one whose source the Filter admits as it stood when the event
+-- happened, `atEvent` (CR 113.7). data/scenarios/keyword-trigger's Mistbind
+-- Clique scenarios prove the second clause, the firesong-and-sunspeaker
+-- scenarios the last two.
+causeAdmitted :: Filter.Context -> GameState -> GameState -> ObjectId -> PlayerId -> CausedBy.CausedBy condition -> Cause.Cause -> Bool
+causeAdmitted context atEvent gs bearer you narrowed cause =
   PlayerRelation.holds (Game.teams gs) (CausedBy.controller narrowed) you (Cause.controller cause)
     && all (\family -> Cause.source cause == bearer && Cause.keyword cause == Just family) (CausedBy.sourceKeyword narrowed)
+    && all (\kind -> Cause.kind cause == Just kind) (CausedBy.sourceKind narrowed)
+    && all (\f -> maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnownAnywhere atEvent (Cause.source cause))) (CausedBy.sourceFilter narrowed)
 
 -- CR 607.2a: `context` with the played card, as `arrived`, still in the
 -- bearer's pile it left (`link`, off the play's event), so an

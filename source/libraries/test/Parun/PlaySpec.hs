@@ -213,7 +213,7 @@ spec s registry = Spec.describe s "Play" $ do
             GameEvent.CoinFlipped (CoinFlipped.MkCoinFlipped S.alice (Just True)),
             poison S.alice S.alice 1,
             poison S.bob S.alice 2,
-            GameEvent.LifeLost (LifeChange.MkLifeChange S.alice 2 True (Just LifeLossCause.ByEffect))
+            GameEvent.LifeLost (LifeChange.MkLifeChange S.alice 2 True (Just LifeLossCause.ByEffect) Nothing)
           ]
         view = PlayerView.viewFor S.alice (witnessing (inOneGroup logged) gs)
     Spec.assertEqWith

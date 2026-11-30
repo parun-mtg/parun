@@ -4254,7 +4254,9 @@ triggerConditionFilters triggerCondition = case triggerCondition of
   -- Recursive, for triggerConditionCounts' reason: Balemurk Leech's AnyOf holds a
   -- Matching Enters, whose Filter would otherwise never be swept.
   TriggerCondition.AnyOf conditions -> concatMap triggerConditionFilters conditions
-  TriggerCondition.CausedBy narrowed -> triggerConditionFilters (CausedBy.condition narrowed)
+  -- CR 113.7's source Filter is card text: Firesong and Sunspeaker's "a white
+  -- instant or sorcery spell".
+  TriggerCondition.CausedBy narrowed -> unframed (Maybe.maybeToList (CausedBy.sourceFilter narrowed)) <> triggerConditionFilters (CausedBy.condition narrowed)
   -- CR 708.7's carries one under a Matching subject, and Aven Farseer's is the
   -- trivial `And []` -- which this sweep must still see, an empty Filter being a
   -- Filter.

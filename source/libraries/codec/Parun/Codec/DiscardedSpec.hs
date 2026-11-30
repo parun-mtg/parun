@@ -55,7 +55,7 @@ spec s = Spec.describe s "Parun.Codec.Discarded" $ do
             Discarded.card = ObjectId.MkObjectId 4,
             Discarded.cause = DiscardCause.ByEffect,
             Discarded.madness = Nothing,
-            Discarded.causedBy = Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) Nothing),
+            Discarded.causedBy = Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) Nothing Nothing),
             Discarded.announcedX = Nothing
           }
       )

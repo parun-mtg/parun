@@ -506,6 +506,10 @@ sampleControl = do
 -- log's clearing at turn handoff makes it "of the turn".
 --
 -- A loss carries its cause (Parun.Types.LifeLossCause); a gain carries none.
+-- Either carries the spell or ability causing it (CR 609.1, Scratch.causing),
+-- which Firesong and Sunspeaker's "a white instant or sorcery spell causes you
+-- to gain life" reads, the instruction's gain (CR 119.3) and a lifelink
+-- source's (CR 120.3f) alike.
 lifeLost :: LifeLossCause.LifeLossCause -> PlayerId -> Natural -> GameState -> GameEvent
 lifeLost cause = lifeChanged LifeDirection.Lost (Just cause)
 
@@ -515,7 +519,7 @@ lifeGained = lifeChanged LifeDirection.Gained Nothing
 
 lifeChanged :: LifeDirection.LifeDirection -> Maybe LifeLossCause.LifeLossCause -> PlayerId -> Natural -> GameState -> GameEvent
 lifeChanged direction cause pid amount gs =
-  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause})
+  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause, LifeChange.causedBy = Scratch.causing (GameState.scratch gs)})
 
 lifeChangeEvent :: LifeDirection.LifeDirection -> LifeChange.LifeChange -> GameEvent
 lifeChangeEvent direction = case direction of
@@ -5477,7 +5481,7 @@ apply settle batch applied batchPrevented candidate event =
       LifeLossRewrite.GainInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         settled <- resolveLifeGainSpent settle (spentWith candidate applied) (candidateCause candidate) pid n
-        gainLifeTotal pid settled
+        causedBy (candidateCause candidate) (gainLifeTotal pid settled)
         pure Nothing
       -- CR 614.6 with CR 701.27a / 119.5: Enduring Angel's "instead transform
       -- this creature and your life total becomes 3. Then if this creature
@@ -13367,7 +13371,7 @@ payingOnResolution paying body = do
 -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
 -- replacement substitutes".
 candidateCause :: ReplacementCandidate -> Maybe Cause.Cause
-candidateCause candidate = fmap (\controller -> Cause.MkCause controller (ReplacementCandidate.source candidate) Nothing) (ReplacementCandidate.controller candidate)
+candidateCause candidate = fmap (\controller -> Cause.MkCause controller (ReplacementCandidate.source candidate) Nothing Nothing) (ReplacementCandidate.controller candidate)
 
 -- causedBy for what a replacement row does in an event's place
 -- (candidateCause), `body` handed the replaced event's cause.

@@ -791,10 +791,10 @@ loseLifeSpec s registry = Spec.describe s "LoseLife" $ do
 -- the exchange a GAIN and a LOSS rather than two assignments, so this is what a
 -- "whenever you gain life" trigger would have to read.
 lifeGains :: GameState.GameState -> [(PlayerId.PlayerId, Natural)]
-lifeGains gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeGained (LifeChange.MkLifeChange pid n _ _) -> Just (pid, n); _ -> Nothing) (S.eventsOf gs)
+lifeGains gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeGained (LifeChange.MkLifeChange pid n _ _ _) -> Just (pid, n); _ -> Nothing) (S.eventsOf gs)
 
 lifeLosses :: GameState.GameState -> [(PlayerId.PlayerId, Natural)]
-lifeLosses gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeLost (LifeChange.MkLifeChange pid n _ _) -> Just (pid, n); _ -> Nothing) (S.eventsOf gs)
+lifeLosses gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeLost (LifeChange.MkLifeChange pid n _ _ _) -> Just (pid, n); _ -> Nothing) (S.eventsOf gs)
 
 -- CR 701.12g. The life-for-power and life-for-toughness exchanges are the
 -- scenarios under data/scenarios/zone-change/cr-701-12g-*.json and

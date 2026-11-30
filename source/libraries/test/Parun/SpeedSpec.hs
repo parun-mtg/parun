@@ -353,8 +353,8 @@ increaseSpec s registry = Spec.describe s "Increase" $ do
   Spec.it s "CR 603.2c two losses in one group are one trigger event, a later group another, and the rider keeps one" $ do
     let logged =
           S.withGroupedEvents
-            [ [GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 2 True (Just LifeLossCause.ByDamage)), GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 1 True (Just LifeLossCause.ByDamage))],
-              [GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 3 True (Just LifeLossCause.ByDamage))]
+            [ [GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 2 True (Just LifeLossCause.ByDamage) Nothing), GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 1 True (Just LifeLossCause.ByDamage) Nothing)],
+              [GameEvent.LifeLost (LifeChange.MkLifeChange S.bob 3 True (Just LifeLossCause.ByDamage) Nothing)]
             ]
             (atSpeed 1 S.alice (Setup.emptyGame S.bothPlayers))
         after = resolveTrigger S.identityAnswer logged

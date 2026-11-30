@@ -4774,7 +4774,7 @@ lifeChangeOf direction event = case event of
   GameEvent.TriggeredAbilityFinished _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
   where
-    toward side (LifeChange.MkLifeChange pid amount _ _) = if side == direction then Just (pid, amount) else Nothing
+    toward side (LifeChange.MkLifeChange pid amount _ _ _) = if side == direction then Just (pid, amount) else Nothing
 
 -- CR 119.3 / 608.2i: how much life this player gained or lost during the turn
 -- this log holds (turnLog). The log fold lifeChangeOf exists for.

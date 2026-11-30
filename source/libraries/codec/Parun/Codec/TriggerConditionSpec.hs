@@ -515,12 +515,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
   -- a codec that kept only the first branch, or that dropped the list entirely,
   -- would round-trip a one-element list unchanged and pass.
   -- CR 609.1's narrowing, which holds the condition it narrows.
-  Spec.it s "CausedBy round-trips its relation, its keyword and its condition" $
+  Spec.it s "CausedBy round-trips its relation, its keyword, its kind, its filter and its condition" $
     Common.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.sourceKeyword = Just KeywordFamily.Champion, CausedBy.condition = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.And []))) DiscardWay.AnyDiscard Batching.EachOccurrence TriggerFrequency.EveryTime)})
-      " {\"type\":\"CausedBy\",\"value\":{\"controller\":\"Opponent\",\"sourceKeyword\":\"Champion\",\"condition\":{\"type\":\"Discards\",\"value\":{\"subject\":{\"type\":\"Discarder\",\"value\":{\"player\":\"You\",\"filter\":{\"type\":\"And\",\"value\":[]}}}}}}} "
+      (TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.sourceKeyword = Just KeywordFamily.Champion, CausedBy.sourceKind = Just StackObjectKind.Spell, CausedBy.sourceFilter = Just (Filter.HasCardType CardType.Instant), CausedBy.condition = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.And []))) DiscardWay.AnyDiscard Batching.EachOccurrence TriggerFrequency.EveryTime)})
+      " {\"type\":\"CausedBy\",\"value\":{\"controller\":\"Opponent\",\"sourceKeyword\":\"Champion\",\"sourceKind\":\"Spell\",\"sourceFilter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"condition\":{\"type\":\"Discards\",\"value\":{\"subject\":{\"type\":\"Discarder\",\"value\":{\"player\":\"You\",\"filter\":{\"type\":\"And\",\"value\":[]}}}}}}} "
   Spec.it s "AnyOf round-trips both of its branches" $
     Common.assertCodec
       s

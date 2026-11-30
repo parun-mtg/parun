@@ -1895,7 +1895,7 @@ representativeEvents cond =
         -- admits: the payload is a player and an amount, and the amount is the
         -- floor. A batch admits the same event: the two differ in
         -- Event.batchScoped, never in the matcher.
-        TriggerCondition.LifeChanges lifeTrigger -> one (Event.lifeChangeEvent (LifeTrigger.direction lifeTrigger) (LifeChange.MkLifeChange S.bob 2 True (LifeTrigger.whichCause lifeTrigger)))
+        TriggerCondition.LifeChanges lifeTrigger -> one (Event.lifeChangeEvent (LifeTrigger.direction lifeTrigger) (LifeChange.MkLifeChange S.bob 2 True (LifeTrigger.whichCause lifeTrigger) Nothing))
         -- CR 122's own event on `departed`, the id Event.matchesTrigger is asked
         -- about below as both the bearer and the trivially filtered holder, the
         -- way the counters moved and with counts crossing any threshold, so the
@@ -2445,7 +2445,9 @@ everyTriggerCondition =
     -- attacking share Binding.attackingCreature, so the intersection names it.
     TriggerCondition.AnyOf [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.Type.And []}), TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.And [Filter.Type.IsAttacking Nothing]))],
     -- Sacred Ground's narrowing, over the condition whose bindings it keeps.
-    TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.sourceKeyword = Nothing, CausedBy.condition = TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.Type.And [])))},
+    TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.Type.And [])))},
+    -- Firesong and Sunspeaker's, narrowed by kind and source Filter as well.
+    TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.AnyPlayer, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Just StackObjectKind.Spell, CausedBy.sourceFilter = Just (Filter.Type.And []), CausedBy.condition = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing)},
     TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue,
     TriggerCondition.Transforms TransformTrigger.defaultValue,
     TriggerCondition.Transforms TransformTrigger.defaultValue {TransformTrigger.intoItself = True},

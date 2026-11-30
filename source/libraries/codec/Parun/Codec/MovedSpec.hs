@@ -173,7 +173,7 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.duringResolution = False,
             Moved.revealed = False,
             Moved.seenArriving = False,
-            Moved.causedBy = Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (Just KeywordFamily.Champion)),
+            Moved.causedBy = Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) (Just KeywordFamily.Champion) Nothing),
             Moved.arrived = Nothing,
             Moved.whileActivating = []
           }
