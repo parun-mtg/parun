@@ -4009,10 +4009,14 @@ payGateSlots gate =
       maybe Map.empty quantitySlots (PayGate.perEach gate),
       maybe Map.empty quantitySlots (PayGate.x gate),
       maybe Map.empty (oneSlot . CostBasis.slot) (PayGate.basis gate),
-      joinSlots (fmap oneSlot (filter (/= Binding.variableX) (foldMap costSlots (CostChoice.unwrap (PayGate.cost gate)))))
+      joinSlots (fmap oneSlot (filter (/= Binding.variableX) (foldMap costSlots (CostChoice.unwrap (PayGate.cost gate))))),
+      -- A cost's Filters read too: Lamplight Phoenix's "exile it" is a
+      -- Filter.IsBound at Binding.became.
+      joinSlots (fmap filterSlotsOf (foldMap costFilters (CostChoice.unwrap (PayGate.cost gate))))
     ]
   where
     costSlots = Functor.getConst . Children.costChildren Children.costLeaves {Children.costSlot = \slot -> Functor.Const [slot]}
+    costFilters = Functor.getConst . Children.costChildren Children.costLeaves {Children.costFilter = \criterion -> Functor.Const [criterion]}
 
 -- The slot a target pool draws its candidates from, if it draws them from one
 -- (CR 400.1's per-player graveyard), read singly.
