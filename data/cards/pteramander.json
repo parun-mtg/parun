@@ -23,37 +23,12 @@
               {
                 "clauses": [
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "Exactly",
-                        "measured": {
-                          "type": "ObjectCounters",
-                          "value": {
-                            "type": "PlusOnePlusOne"
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 0
-                        }
-                      }
-                    },
                     "effects": [
                       {
-                        "type": "PutCounters",
+                        "type": "Adapt",
                         "value": {
-                          "kind": {
-                            "type": "PlusOnePlusOne"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 4
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
-                          }
+                          "type": "Literal",
+                          "value": 4
                         }
                       }
                     ]

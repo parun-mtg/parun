@@ -40,8 +40,17 @@
                 }
               },
               "matching": {
-                "type": "HasCardType",
-                "value": "Land"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Land"
+                  },
+                  {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  }
+                ]
               },
               "subject": {
                 "type": "Activations",

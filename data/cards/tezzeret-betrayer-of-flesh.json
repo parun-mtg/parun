@@ -364,8 +364,17 @@
                 }
               },
               "matching": {
-                "type": "HasCardType",
-                "value": "Artifact"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Artifact"
+                  },
+                  {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  }
+                ]
               },
               "onlyNth": {
                 "ordinal": 1,

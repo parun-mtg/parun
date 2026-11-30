@@ -1,0 +1,25 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [{"card": "Biomancer's Familiar"}, {"card": "Training Grounds"}, {"card": "Heartstone"}, {"card": "Agatha of the Vile Cauldron"}],
+        "hand": [{"card": "Barkhide Mauler", "label": "mauler"}],
+        "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}],
+        "manaPool": "UU",
+        "name": "alice"
+      },
+      {"battlefield": [], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 109.2, 702.29a: Biomancer's Familiar, Training Grounds, Heartstone and Agatha of the Vile Cauldron reduce only creatures' abilities on the battlefield, so Barkhide Mauler's cycling {2} from hand spends both blue",
+  "timeline": [
+    {"do": {"Activate": {"ability": 0, "object": "$mauler"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"is": [], "of": "ManaPool", "player": "alice"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "bob", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Barkhide Mauler", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Island", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

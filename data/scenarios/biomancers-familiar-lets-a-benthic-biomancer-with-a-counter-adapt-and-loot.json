@@ -1,0 +1,33 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {"card": "Biomancer's Familiar", "label": "familiar", "ready": true},
+          {"card": "Benthic Biomancer", "counters": [{"key": {"type": "PlusOnePlusOne"}, "value": 1}], "label": "bb"}
+        ],
+        "hand": [{"card": "Forest", "label": "f"}],
+        "library": [{"card": "Swamp"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}],
+        "manaPool": "U",
+        "name": "alice"
+      },
+      {"battlefield": [], "hand": [], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.46a, 609.4: after Biomancer's Familiar's {T} targets a Benthic Biomancer already carrying a +1/+1 counter, its adapt 1, costing {U} for the Familiar's reduction, puts a second counter on, and the counter triggers its loot",
+  "timeline": [
+    {"do": {"Activate": {"object": "$familiar", "targets": ["$bb"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "bob", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Activate": {"object": "$bb"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "bob", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$f"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Counters": {"count": 2, "kind": {"type": "PlusOnePlusOne"}, "object": "$bb"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bb", "power": 3, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Swamp", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}
