@@ -989,12 +989,16 @@ matchesPrinted viewOf gs event candidate =
           -- given counters in another zone is none of its business, whatever
           -- its filter says. Proved by the scenario
           -- vorinclex-leaves-the-dream-counter-on-a-card-in-exile-alone.
+          --
+          -- `onWhat` reads the row's own context, so IsSource names the row's
+          -- source (Mowu, Loyal Companion's "on Mowu"). Proved by the scenario
+          -- mowu-puts-one-more-plus-one-counter-only-on-itself.
           n > 0
             && maybe True (== kind) (CounterPattern.whichKind pat)
             && Set.member oid (GameState.battlefield gs)
             && matchesPutter gs candidate (CounterPattern.subject pat) cause
             && matchesController gs candidate (CounterPattern.whose pat) oid
-            && matchesPermanent viewOf gs Nothing Map.empty Nothing (CounterPattern.onWhat pat) oid
+            && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
         -- CR 122.1 / 614.1: the same pattern against a PLAYER recipient. A
         -- pattern naming a kind admits none of these: `whichKind` is the object
         -- kinds, and a player can hold no counter of one (see
@@ -1023,12 +1027,13 @@ matchesPrinted viewOf gs event candidate =
         -- does not apply to its own source entering (Conclave Mentor's, Pir's and
         -- Vizier of Remedies's rulings). The scenario
         -- cr-614-12-conclave-mentor-scales-another-creature-s-entering-counters-and-not-its-own
-        -- proves it. `confinedToSource` is the rule's other half: no pool row
-        -- confines itself, so nothing observes it.
+        -- proves it. `confinedToSource` is the rule's other half, Mowu, Loyal
+        -- Companion's ruling: the scenario
+        -- mowu-enters-with-one-more-plus-one-counter proves it.
         (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldEnter oid) ->
           not (Map.null (matchingEnteringCounters gs candidate pat oid))
             && matchesController gs candidate (CounterPattern.whose pat) oid
-            && matchesPermanent viewOf gs Nothing Map.empty Nothing (CounterPattern.onWhat pat) oid
+            && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
             && (src /= oid || confinedToSource (CounterPattern.onWhat pat))
         -- CR 109.5: "under YOUR control" -- the tokens' controller against the
         -- candidate's "you". No producer today names an opponent here.
