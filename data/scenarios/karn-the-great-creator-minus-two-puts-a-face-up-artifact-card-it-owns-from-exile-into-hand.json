@@ -1,0 +1,36 @@
+{
+  "description": "CR 406.3 / 108.3 / 608.2d: Karn, the Great Creator's -2, its exile limb chosen over the outside-the-game one, puts a face-up artifact card its controller owns in exile into her hand",
+  "note": "Alice declines the wish limb, though Sol Ring waits outside the game, and takes the other. Of the exiled cards only her own artifact cards are offered: Bob's Ornithopter is not hers and her Lightning Bolt is no artifact.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Karn, the Great Creator", "label": "karn", "counters": [{ "key": { "type": "Loyalty" }, "value": 5 }] }],
+        "exile": [
+          { "card": "Icy Manipulator", "label": "icy" },
+          { "card": "Ornithopter", "label": "thopter" },
+          { "card": "Lightning Bolt", "label": "bolt" }
+        ],
+        "outsideTheGame": [{ "key": "Sol Ring", "value": 1 }]
+      },
+      {
+        "name": "bob",
+        "exile": [{ "card": "Ornithopter", "label": "bobs" }]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$karn", "ability": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseClause", "with": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Answer": { "prompt": "ChoosePermanent", "with": "$bobs" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Answer": { "prompt": "ChoosePermanent", "with": "$bolt" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChoosePermanent", "with": "$icy" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Hand", "is": ["Icy Manipulator"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Exile", "card": "Ornithopter", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Exile", "card": "Ornithopter", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$karn", "kind": { "type": "Loyalty" }, "count": 3 } } }
+  ]
+}

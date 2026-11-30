@@ -1,0 +1,25 @@
+{
+  "description": "CR 400.11b / 608.2d: Karn, the Great Creator's -2, its outside-the-game limb chosen, puts the artifact card revealed from outside the game into its controller's hand",
+  "note": "Alice chooses the wish limb over the exile one, so her exiled Icy Manipulator stays where it is and only Sol Ring arrives.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Karn, the Great Creator", "label": "karn", "counters": [{ "key": { "type": "Loyalty" }, "value": 5 }] }],
+        "exile": [{ "card": "Icy Manipulator", "label": "icy" }],
+        "outsideTheGame": [{ "key": "Sol Ring", "value": 1 }]
+      },
+      { "name": "bob" }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$karn", "ability": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseClause", "with": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Hand", "is": ["Sol Ring"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Exile", "is": ["$icy"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Counters": { "object": "$karn", "kind": { "type": "Loyalty" }, "count": 3 } } }
+  ]
+}
