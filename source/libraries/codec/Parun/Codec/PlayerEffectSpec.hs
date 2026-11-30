@@ -8,6 +8,9 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
+import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.AttackCost as AttackCost
+import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
@@ -19,6 +22,7 @@ import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject
@@ -49,6 +53,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
+import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -553,6 +558,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       PlayerEffect.CantAttackWithCreatures
       " {\"type\":\"CantAttackWithCreatures\"} "
+  -- CR 508.1h / Forbidding Spirit.
+  Spec.it s "CostToAttack" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.CostToAttack (AttackCost.MkAttackCost (Affected.Matching (Filter.HasCardType CardType.Creature)) (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) AttackCostScope.ControllerAndPlaneswalkers Nothing))
+      " {\"type\":\"CostToAttack\",\"value\":{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"scope\":\"ControllerAndPlaneswalkers\"}} "
   -- CR 601.3a / Damping Engine's cast half.
   Spec.it s "CantCastMatching" $
     Common.assertCodec

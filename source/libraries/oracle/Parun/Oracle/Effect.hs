@@ -577,7 +577,7 @@ noting context es = context {Target.earlier = Target.earlier context <> concatMa
 flipsOf :: Effect.Effect card ability -> [SlotName.SlotName]
 flipsOf e = case e of
   Effect.FlipCoin f
-    | f == FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = CoinReading.Wins, FlipCoin.slot = FlipCoin.slot f, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper} -> [FlipCoin.slot f]
+    | f == FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = CoinReading.Wins, FlipCoin.slot = FlipCoin.slot f, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing} -> [FlipCoin.slot f]
   _ -> []
 
 -- | The objects an instruction changes the power and toughness of: "Untap

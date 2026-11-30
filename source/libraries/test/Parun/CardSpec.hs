@@ -850,6 +850,7 @@ objectRefPositions =
         ("restart-game", Effect.RestartGame (Just (plantedRef "rg")), [plantedRef "rg"]),
         ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup (Grouping.Piles (SlotName.MkSlotName (Text.pack "cg1") NonEmpty.:| [SlotName.MkSlotName (Text.pack "cg2")])) (SlotName.MkSlotName (Text.pack "cg")) (Just (plantedRef "cg-about")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cg1", plantedRef "cg2", plantedRef "cg-about"]),
         ("destroy", Effect.Destroy (Destroy.MkDestroy (plantedRef "de") Regenerability.Regenerable Nothing Nothing Nothing), [plantedRef "de"]),
+        ("flip-coin-each", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fce"), FlipCoin.misses = Nothing, FlipCoin.flipper = PlayerRef.Relative PlayerRelation.You, FlipCoin.each = Just (plantedRef "fce")}, [plantedRef "fce"]),
         ("attach-all", Effect.AttachAll (AttachAll.MkAttachAll (plantedRef "aa") Filter.Type.IsSource), [plantedRef "aa"]),
         ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck")) False Nothing), [plantedRef "ck"]),
         ("move-to-zone", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "mz") Zone.Exile plainRiders Nothing Nothing LibraryPlacement.OwnerChooses Nothing), [plantedRef "mz"]),
@@ -996,7 +997,7 @@ playerRefPositions =
         ("discard-counted", Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (plantedPlayer "dc") one Nothing)), [plantedPlayer "dc"]),
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) one Nothing), [plantedPlayer "ps"]),
-        ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc"}, [plantedPlayer "fc"]),
+        ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice), [plantedPlayer "cn"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
         ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
@@ -4586,6 +4587,12 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.YouChoose _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures -> []
+  -- CR 508.1h: the taxed creatures, a counted share's and an "as long as"'s
+  -- Filters, as ruleAbilitiesFilters reads a printed cost's.
+  PlayerEffect.CostToAttack cost ->
+    affectedFilters (AttackCost.subject cost)
+      <> fmap snd (perCreatureFilters (AttackCost.perAttacker cost))
+      <> foldMap (fmap snd . conditionFilters) (AttackCost.while cost)
   -- CR 601.3a's Filter half, which is exactly a quality of the spell (Damping
   -- Engine's "artifact, creature, or enchantment spells"), and its amount's
   -- (Lavinia, Azorius Renegade's "lands that player controls").
@@ -6032,7 +6039,7 @@ effectFilters effect = case effect of
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.
-  Effect.FlipCoin flipCoin -> frame Unframed (quantityFilters (FlipCoin.count flipCoin))
+  Effect.FlipCoin flipCoin -> frame Unframed (quantityFilters (FlipCoin.count flipCoin)) <> foldMap (frame SourceHostFramed . objectRefFilters) (FlipCoin.each flipCoin)
   -- CR 500.7's number of turns is a Quantity, so its filters are reachable here.
   Effect.TakeExtraTurn takeExtraTurn -> frame Unframed (quantityFilters (TakeExtraTurn.count takeExtraTurn))
   Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> frame SourceHostFramed (objectRefFilters ref)
@@ -6940,6 +6947,21 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (stripsHandAbilities (reaching (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Land)))) "lands in every zone losing all abilities is rejected"
     Spec.assertBool s (not (stripsHandAbilities (reaching (Affected.Matching (Filter.Type.And []))))) "permanents losing all abilities is accepted"
     Spec.assertBool s (stripsHandAbilities landSubtype) "CR 305.7 a land type set in every zone is rejected"
+  -- Parun.Types.FlipCoin's `each` gives each object one coin by one flipper;
+  -- several coins an object, or several flippers, would leave unsaid which coin
+  -- is the object's. No printed card writes either.
+  Spec.it s "a per-object coin flip is one coin by its controller" $ do
+    ps <- S.allPrintings s corpus
+    let offends effect = case effect of
+          Effect.FlipCoin flipCoin -> Maybe.isJust (FlipCoin.each flipCoin) && (FlipCoin.count flipCoin /= FlipCoin.defaultCount || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
+          _ -> False
+        offenders = filter (anyFace (any offends . cardAuthoredEffects) . Printing.card) ps
+    Spec.assertEqWith s "no card flips a per-object coin otherwise" (fmap (S.nameOf . Printing.card) offenders) []
+    rakdos <- S.printingOf s registry "Rakdos, the Showstopper"
+    let flips = [flipCoin | Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace rakdos), Maybe.isJust (FlipCoin.each flipCoin)]
+    Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Rakdos, the Showstopper is accepted"
+    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = Quantity.Type.Literal 2})) flips) "two coins an object are rejected"
+    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "several flippers are rejected"
   Spec.it s "the lint itself catches a hand action naming a slot nothing binds" $ do
     leyline <- S.printingOf s registry "Leyline of the Void"
     let face = S.combinedFace leyline

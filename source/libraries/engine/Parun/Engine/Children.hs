@@ -1370,8 +1370,8 @@ effectChildren c effect = case effect of
       )
   Effect.Rethrow -> pure effect
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
-  Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper) ->
-    fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> onQuantity c count <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper)
+  Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper each) ->
+    fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> onQuantity c count <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
   Effect.Guess (Guess.MkGuess subject named guesser proposition right) ->
     fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
   Effect.ExileHandThenDraw -> pure effect
@@ -1745,7 +1745,7 @@ triggerConditionChildren c condition = case condition of
     fmap TriggerCondition.LeavesZone (LeavesZoneTrigger.MkLeavesZoneTrigger <$> actingChildren c card <*> pure from <*> pure to <*> pure whose <*> triggerTurn c turn <*> pure batching)
   TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger card from to turn duringResolution batching) ->
     fmap TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger <$> actingChildren c card <*> pure from <*> pure to <*> triggerTurn c turn <*> pure duringResolution <*> pure batching)
-  TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState status actor batching paying tapper while_) -> fmap TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState status <$> actingChildren c actor <*> pure batching <*> pure paying <*> pure tapper <*> traverse (triggerState c) while_)
+  TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState status actor batching paying tapper cause while_) -> fmap TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState status <$> actingChildren c actor <*> pure batching <*> pure paying <*> pure tapper <*> pure cause <*> traverse (triggerState c) while_)
   TriggerCondition.TappedForMana (TappedForManaTrigger.MkTappedForManaTrigger permanent who mana) ->
     fmap
       TriggerCondition.TappedForMana
@@ -2324,6 +2324,8 @@ data PlayerEffectChildren f = MkPlayerEffectChildren
     playerKeyword :: Keyword.Keyword -> f Keyword.Keyword,
     -- | A creature type an effect adds to a spell (CR 205.3m).
     playerCreatureSubtype :: Subtype.Subtype -> f Subtype.Subtype,
+    -- | A cost to attack an effect installs (CR 508.1h), whole.
+    playerAttackCost :: AttackCost.AttackCost -> f AttackCost.AttackCost,
     -- | The events the engine looks back over to apply the effect.
     playerLooksBack :: HistoryRead.HistoryRead -> f ()
   }
@@ -2347,6 +2349,7 @@ playerEffectLeaves =
       playerDamage = pure,
       playerKeyword = pure,
       playerCreatureSubtype = pure,
+      playerAttackCost = pure,
       playerLooksBack = const (pure ())
     }
 
@@ -2415,6 +2418,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures -> pure effect
+  PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
   PlayerEffect.CantCastMatching filter_ amount -> PlayerEffect.CantCastMatching <$> playerFilter c filter_ <*> traverse (playerQuantity c) amount
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
