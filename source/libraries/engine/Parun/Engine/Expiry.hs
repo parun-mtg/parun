@@ -281,7 +281,7 @@ arm resolution targets controller source duration gs = case duration of
               DurationEvent.Planeswalked _ -> event
               DurationEvent.SourceExiledCard -> event
               DurationEvent.SourceLeftBattlefield -> event
-              DurationEvent.SpellCast criterion -> DurationEvent.SpellCast (Filter.bakeBound (Binding.playersIn targets) Map.empty Map.empty Map.empty criterion)
+              DurationEvent.SpellCast criterion -> DurationEvent.SpellCast (Filter.bakeBound (Binding.playersIn targets) Map.empty Map.empty (const Nothing) criterion)
               -- CR 400.7: the object the slot bound, named outright. Left
               -- standing where the slot is unbound -- the card never arrived,
               -- so no cast of it can end the effect.
