@@ -214,7 +214,8 @@ legalRecipients kind perspective source slot gs =
 -- `unannounced` is CR 700.2a's fillability gate saying it is asking ahead of the
 -- announcement, and the only thing it changes is that a computed bound reading a
 -- number the seed cannot supply states no bound rather than an unmeetable one
--- (Filter.boundUnannounced). True at the call sites that ask AHEAD of the
+-- (Filter.boundUnannounced), as does a filter reading an X the seed does not
+-- hold (Filter.xUnannounced). True at the call sites that ask AHEAD of the
 -- announcement -- fillableModesGiven's, which is where the argument for it lives,
 -- and Parun.Engine.Activate's two pre-X maps (candidateSlotsGiven and
 -- activateAbility's lookahead), plus Parun.Engine.Cast.castAimable, which is the
@@ -555,7 +556,10 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
           -- bound the announcement DID make and that still cannot be read stays
           -- vacuously False, and a slot naming no bound at all is untouched.
           -- Filter.boundUnannounced carries the rest of the argument.
-          Filter.boundUnannounced = unannounced && Maybe.isJust amount && Maybe.isNothing (evaluatedFor perspective)
+          Filter.boundUnannounced = unannounced && Maybe.isJust amount && Maybe.isNothing (evaluatedFor perspective),
+          -- The same floor for a filter reading X itself (Operand.AmountInSlot)
+          -- rather than through the slot's amount.
+          Filter.xUnannounced = unannounced && Maybe.isNothing (Binding.amountOf Binding.variableX bindings)
         }
 
 -- CR 608.2h asked of a target SLOT: would it admit `host` as that object MOST

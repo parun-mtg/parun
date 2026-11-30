@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -592,6 +593,14 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (Filter.matches (self {Filter.boundUnannounced = True}) blackCreature atMost) "an amount not yet announced"
       Spec.assertBool s (not (Filter.matches (self {Filter.boundUnannounced = True}) noCost atMost)) "but never a candidate with no mana value"
       Spec.assertBool s (not (Filter.matches (self {Filter.boundUnannounced = True}) blackCreature (power Comparison.AtMost (Operand.AmountInSlot (SlotName.MkSlotName (Text.pack "x")))))) "and no other operand widens"
+    -- CR 601.2b: X read directly, Aryel, Knight of Windgrace's "power X or less".
+    Spec.it s "an AmountInSlot reading X narrows nothing until X is announced" $ do
+      let atMostX = power Comparison.AtMost (Operand.AmountInSlot Binding.variableX)
+      Spec.assertBool s (not (Filter.matches self blackCreature atMostX)) "no X stated"
+      Spec.assertBool s (Filter.matches (self {Filter.xUnannounced = True}) blackCreature atMostX) "an X not yet announced"
+      Spec.assertBool s (not (Filter.matches (self {Filter.xUnannounced = True}) noCost (manaValue Comparison.AtMost (Operand.AmountInSlot Binding.variableX)))) "but never a candidate with no mana value"
+      Spec.assertBool s (not (Filter.matches (self {Filter.xUnannounced = True}) blackCreature (power Comparison.AtMost (Operand.AmountInSlot (SlotName.MkSlotName (Text.pack "x")))))) "and no other slot widens"
+      Spec.assertBool s (not (Filter.matches (self {Filter.xUnannounced = True, Filter.boundAmounts = Map.singleton Binding.variableX 1}) blackCreature atMostX)) "an announced X narrows: power 2 > 1"
     -- CR 608.2d: blackCreature is object 7 with power 2. Its own entry in the
     -- pool is skipped, which is what lets a strict comparison hold at all.
     Spec.it s "OfEachOtherCandidate compares against every other candidate" $ do

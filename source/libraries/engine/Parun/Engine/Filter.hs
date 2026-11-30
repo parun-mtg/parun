@@ -1465,6 +1465,12 @@ data Context = MkContext
     -- Parun.Engine.Target.slotContext is the ONE
     -- site that can set it True.
     boundUnannounced :: Bool,
+    -- CR 601.2b: this match runs ahead of the announcement of X, and nothing
+    -- bound holds it yet, so an AmountInSlot operand reading X narrows nothing
+    -- (relatesTo): Aryel, Knight of Windgrace's "power X or less", its X
+    -- announced by its tap cost. False in contextFor below; set only by
+    -- Parun.Engine.Target.slotContext, beside boundUnannounced.
+    xUnannounced :: Bool,
     -- CR 508.5: the DEFENDING PLAYER for the source, for the one atom that asks
     -- (ControlledByRole Defending, CR 702.39a). One player for an attacking
     -- source; for a source with no attack to resolve it, CR 802.2a's every
@@ -2162,7 +2168,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerCounters = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerCounters = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -2336,7 +2342,8 @@ operandValue context view operand = case operand of
 -- the operand -- the Measures and HasCounters atoms' one comparison (see their
 -- arms of `matches`). OfEachOtherCandidate compares against every other
 -- candidate's measure in scope; an unannounced EnclosingAmount narrows nothing
--- (boundUnannounced); otherwise False unless both numbers are readable.
+-- (boundUnannounced), nor does an unannounced X (xUnannounced); otherwise False
+-- unless both numbers are readable.
 relatesTo :: Context -> View -> Comparison.Comparison -> Operand.Operand -> Maybe Integer -> Bool
 relatesTo context view comparison operand measured = case (operand, measured) of
   (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates other scope), Just n) -> case candidateMeasures context of
@@ -2348,7 +2355,10 @@ relatesTo context view comparison operand measured = case (operand, measured) of
     Nothing -> False
   (_, Just n) -> case operandValue context view operand of
     Just t -> compares comparison n t
-    Nothing -> operand == Operand.EnclosingAmount && boundUnannounced context
+    Nothing -> case operand of
+      Operand.EnclosingAmount -> boundUnannounced context
+      Operand.AmountInSlot slot -> slot == Binding.variableX && xUnannounced context
+      _ -> False
   (_, Nothing) -> False
 
 -- CR 122.1: how many counters of the kind the view has, zero for none.
@@ -2672,10 +2682,10 @@ matches context view predicate = case predicate of
   -- nothing supplied -- a source no context projected, a slot naming no amount
   -- or no single object -- names no bound to compare with.
   --
-  -- The one exception is an EnclosingAmount CR 601.2b has not announced yet,
-  -- which states nothing and so narrows nothing (boundUnannounced): the
-  -- permissive direction keeps the castability gate from refusing a spell the
-  -- announcement could still make legal. A candidate with no measure is still
+  -- The exceptions are an EnclosingAmount and an X CR 601.2b has not announced
+  -- yet, which state nothing and so narrow nothing (boundUnannounced,
+  -- xUnannounced): the permissive direction keeps the castability gate from
+  -- refusing a spell the announcement could still make legal. A candidate with no measure is still
   -- excluded.
   --
   -- OfEachOtherCandidate holds against EVERY other candidate's number, so a tie
