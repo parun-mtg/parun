@@ -34,6 +34,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Oracle.Cost as Oracle.Cost
+import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
@@ -412,8 +413,8 @@ unitName :: ManaUnit.ManaUnit -> Text.Text
 unitName unit =
   let notes =
         [Text.pack "from a snow source" | Set.member ProductionTag.Snow (ManaUnit.tags unit)]
-          <> [Text.pack ("from a " <> show st) | ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)]
-          <> [Text.pack "from " <> article (Text.toLower (Text.pack (show ct))) | ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)]
+          <> [Text.pack "from a " <> Subtype.subtypeWord st | ProductionTag.Subtype st <- Set.toList (ManaUnit.tags unit)]
+          <> [Text.pack "from " <> article (Oracle.Filter.cardType Oracle.Filter.Singular ct) | ProductionTag.CardType ct <- Set.toList (ManaUnit.tags unit)]
           <> [Text.pack "kept until end of turn" | ManaUnit.retention unit == ManaRetention.UntilEndOfTurn]
           <> [Text.pack "kept until end of combat" | ManaUnit.retention unit == ManaRetention.UntilEndOfCombat]
           <> [Text.pack "restricted" | Maybe.isJust (ManaUnit.restriction unit)]
@@ -452,7 +453,7 @@ entryName view entry
   | Maybe.isJust (Protocol.field "action" entry) = actionName view entry
   | Just place <- Protocol.field "place" entry = modifierName view entry place
   | Just shape <- decoded Codec.EntryOption.codec entry =
-      Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap (Text.pack . show) (Set.toList (EntryOption.subtypes shape)))
+      Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))
   | Just event <- decoded Codec.GameEvent.codec entry =
       Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
   | Maybe.isJust (Protocol.field "source" entry) = sourcedName Text.empty view entry
@@ -595,5 +596,5 @@ swapAllowed offer from to = Maybe.fromMaybe False $ do
 -- | A word a text change swaps, as Oracle text prints it.
 wordName :: TextWord.TextWord -> Text.Text
 wordName word = case word of
-  TextWord.ColorWord c -> Text.toLower (Text.pack (show c))
-  TextWord.SubtypeWord s -> Maybe.fromMaybe (Text.pack (show s)) (Subtype.creatureTypeWord s)
+  TextWord.ColorWord c -> Oracle.Filter.color c
+  TextWord.SubtypeWord s -> Subtype.subtypeWord s

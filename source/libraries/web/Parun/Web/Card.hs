@@ -22,6 +22,7 @@ import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Cost as Oracle.Cost
 import qualified Parun.Oracle.Face as Oracle.Face
+import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Wording as Wording
@@ -151,9 +152,9 @@ chosen :: PlayerView.PlayerView -> ObjectView.ObjectView -> [(String, String)]
 chosen view o =
   ListUtils.nubOrd $
     each ObjectView.chosenSubtype (\ts -> let w = joined (fmap typeWord (NonEmpty.toList ts)) in [(w, "Chosen type: " <> w)])
-      <> each ObjectView.chosenColors (\cs -> let w = joined (fmap show (Set.toList cs)) in [(w, "Chosen color: " <> w) | not (Set.null cs)])
+      <> each ObjectView.chosenColors (\cs -> let w = joined (fmap (Text.unpack . Oracle.Filter.colorWord) (Set.toList cs)) in [(w, "Chosen color: " <> w) | not (Set.null cs)])
       <> each ObjectView.chosenColorless (const [("Colorless", "Chosen: colorless")])
-      <> each ObjectView.chosenCardType (\t -> [(show t, "Chosen card type: " <> show t)])
+      <> each ObjectView.chosenCardType (\t -> let w = Text.unpack (Oracle.Filter.cardTypeWord t) in [(w, "Chosen card type: " <> w)])
       <> each ObjectView.chosenNames named
       <> each ObjectView.chosenPlayers (fmap (uncurry picked) . Map.toList)
       <> each ObjectView.chosenNumber (\n -> [(show n, "Chosen number: " <> show n)])
@@ -164,7 +165,7 @@ chosen view o =
     each :: (ObjectView.ObjectView -> Map.Map k a) -> (a -> [(String, String)]) -> [(String, String)]
     each field f = concatMap f (Map.elems (field o))
     joined = List.intercalate ", "
-    typeWord t = maybe (show t) Text.unpack (Subtype.creatureTypeWord t)
+    typeWord = Text.unpack . Subtype.subtypeWord
     seat = Text.unpack . Wording.player
     objects = Text.unpack . Wording.listing . fmap (Wording.named view) . Set.toList
     -- Each player's names, "Player 2 named" where more than one player named.
@@ -301,7 +302,7 @@ typeLine o = case ObjectView.ability o of
     Nothing -> Text.pack "Face down"
     Just c ->
       let subtypes = subtypeWords c
-          types = fmap (Text.pack . show) (Set.toList (ProjectedCharacteristics.cardTypes c))
+          types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
           named = Set.map CardName.unwrap (ProjectedCharacteristics.names c)
        in -- A basic land's subtype is its name, so its card types say more;
           -- an object with no types is an emblem (CR 114.3).
@@ -309,7 +310,7 @@ typeLine o = case ObjectView.ability o of
 
 -- | The subtypes `c` gives the object, in printed order (Subtype.inPrintedOrder).
 subtypeWords :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
-subtypeWords c = fmap (Text.pack . show) (Subtype.inPrintedOrder c)
+subtypeWords c = fmap Subtype.subtypeWord (Subtype.inPrintedOrder c)
 
 -- | Damage marked and counters, each a small badge.
 badges :: ObjectView.ObjectView -> [Html.Html msg]
@@ -563,8 +564,8 @@ fullType o = case (ObjectView.ability o, ObjectView.characteristics o) of
   (Just _, _) -> Text.pack "Ability on the stack"
   (Nothing, Nothing) -> Text.pack "Face-down card"
   (Nothing, Just c) ->
-    let supertypes = fmap (Text.pack . show) (Set.toList (ProjectedCharacteristics.supertypes c))
-        types = fmap (Text.pack . show) (Set.toList (ProjectedCharacteristics.cardTypes c))
+    let supertypes = fmap Oracle.Filter.supertypeWord (Set.toList (ProjectedCharacteristics.supertypes c))
+        types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
         subtypes = subtypeWords c
      in -- An object with no types is an emblem (CR 114.3).
         if null (supertypes <> types <> subtypes) then Text.pack "Emblem" else Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)

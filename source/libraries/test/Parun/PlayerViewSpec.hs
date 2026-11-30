@@ -8,6 +8,7 @@ module Parun.PlayerViewSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Either as Either
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -113,6 +114,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Web.Card as Web.Card
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "PlayerView" $ do
@@ -401,6 +403,16 @@ spec s registry = Spec.describe s "PlayerView" $ do
     let (_, gs) = S.addObjectIn Zone.Exile piker S.alice (Setup.emptyGame S.bothPlayers)
         exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid gs))
     Spec.assertBool s (all (Maybe.isJust . ObjectView.characteristics) (exiled S.bob) && not (null (exiled S.bob))) "bob sees it"
+  Spec.it s "CR 205.3 a type line shows its subtypes as printed, in the web client and to a play seat" $ do
+    mine <- S.printingOf s registry "Urza's Mine"
+    prototype <- S.printingOf s registry "Arcbound Prototype"
+    let (_, g1) = S.addPermanent mine S.alice (Setup.emptyGame S.bothPlayers)
+        (_, gs) = S.addPermanent prototype S.alice g1
+        view = PlayerView.viewFor S.bob gs
+        permanents = PlayerView.Type.battlefield view
+        lines' = foldMap (Either.fromRight [] . Wording.details (const (Right Nothing)) view) permanents
+    Spec.assertEqWith s "the web client's type lines" (List.sort (fmap Web.Card.fullType permanents)) (fmap Text.pack ["Artifact Creature \8212 Assembly-Worker", "Land \8212 Urza's Mine"])
+    Spec.assertEqWith s "a play seat's type lines" (List.sort (filter (Text.isInfixOf (Text.pack "\8212")) lines')) (fmap Text.pack ["Artifact Creature \8212 Assembly-Worker", "Land \8212 Urza's Mine"])
   -- bob passes last, so a stale holder would read bob while alice answers.
   Spec.it s "CR 117.3b no seat holds priority while Dragon's Claw's trigger asks alice its may" $ do
     claw <- S.printingOf s registry "Dragon's Claw"

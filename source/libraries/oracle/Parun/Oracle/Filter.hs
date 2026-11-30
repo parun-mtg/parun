@@ -325,18 +325,55 @@ disjunction joining ps
 -- | A card type's name, in lower case as rules text uses it.
 cardType :: Number -> CardType.CardType -> Text.Text
 cardType number t =
-  let name = Text.toLower (Text.pack (show t))
+  let name = Text.toLower (cardTypeWord t)
    in case number of
         Singular -> name
         Plural -> pluralOf name
 
+-- | CR 205.2a: a card type's word as a type line prints it.
+cardTypeWord :: CardType.CardType -> Text.Text
+cardTypeWord t = Text.pack $ case t of
+  CardType.Artifact -> "Artifact"
+  CardType.Battle -> "Battle"
+  CardType.Conspiracy -> "Conspiracy"
+  CardType.Creature -> "Creature"
+  CardType.Dungeon -> "Dungeon"
+  CardType.Enchantment -> "Enchantment"
+  CardType.Instant -> "Instant"
+  CardType.Kindred -> "Kindred"
+  CardType.Land -> "Land"
+  CardType.Phenomenon -> "Phenomenon"
+  CardType.Plane -> "Plane"
+  CardType.Planeswalker -> "Planeswalker"
+  CardType.Scheme -> "Scheme"
+  CardType.Sorcery -> "Sorcery"
+  CardType.Vanguard -> "Vanguard"
+
 -- | A colour's name, as an adjective.
 color :: Color.Color -> Text.Text
-color c = Text.toLower (Text.pack (show c))
+color = Text.toLower . colorWord
+
+-- | CR 105.1: a colour's name, capitalised.
+colorWord :: Color.Color -> Text.Text
+colorWord c = Text.pack $ case c of
+  Color.White -> "White"
+  Color.Blue -> "Blue"
+  Color.Black -> "Black"
+  Color.Red -> "Red"
+  Color.Green -> "Green"
 
 -- | A supertype's name, as an adjective.
 supertype :: Supertype.Supertype -> Text.Text
-supertype s = Text.toLower (Text.pack (show s))
+supertype = Text.toLower . supertypeWord
+
+-- | CR 205.4a: a supertype's word as a type line prints it.
+supertypeWord :: Supertype.Supertype -> Text.Text
+supertypeWord s = Text.pack $ case s of
+  Supertype.Basic -> "Basic"
+  Supertype.Legendary -> "Legendary"
+  Supertype.Ongoing -> "Ongoing"
+  Supertype.Snow -> "Snow"
+  Supertype.World -> "World"
 
 -- | A subtype's name, for the ones whose name is a single word; a name of more
 -- than one word is not spelled out here yet.
