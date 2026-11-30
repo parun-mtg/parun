@@ -2,7 +2,7 @@
 -- Parun.Types.Supertype and Parun.Types.AbilityWord against the closed lists
 -- data/comprehensive-rules.txt names, so a rules update that adds a type or
 -- an ability word turns the suite red until the enum has it; and the printed
--- words Parun.Engine.Subtype.subtypeWord and Parun.Oracle.Filter give each
+-- words Parun.Types.Subtype.subtypeWord and Parun.Oracle.Filter give each
 -- type and colour against the same lists, so none ships without its word.
 module Parun.SubtypeSpec where
 
@@ -45,11 +45,11 @@ spec s = Spec.describe s "Parun.Engine.Subtype" $ do
   mapM_
     ( \(rule, markers, cardTypes) ->
         Spec.it s ("CR " <> rule <> " each subtype's word is the one the list prints") $
-          printed s rule markers (fmap Subtype.Engine.subtypeWord (filter (inFamily cardTypes) enumerate))
+          printed s rule markers (fmap Subtype.subtypeWord (filter (inFamily cardTypes) enumerate))
     )
     families
   Spec.it s "a subtype in no CR 205.3 list has its printed word" $
-    Spec.assertEqWith s "words" (fmap Subtype.Engine.subtypeWord (Set.toList notInRules)) (fmap Text.pack ["Clamfolk", "Die", "Las Vegas"])
+    Spec.assertEqWith s "words" (fmap Subtype.subtypeWord (Set.toList notInRules)) (fmap Text.pack ["Clamfolk", "Die", "Las Vegas"])
 
 -- CR 205.3's subtype lists: the rule, the marker(s) its list follows, and the
 -- card types correlatedCardTypes files the family under.

@@ -88,6 +88,10 @@ data CostComponent keyword
     -- carrying the DiscardCause the payment logs, since CR 702.29c's cycling
     -- trigger reads which rule spelled the cost.
     DiscardThis DiscardCause.DiscardCause
+  | -- | CR 701.20a as a cost / Tetzimoc, Primal Death: reveal the card the cost is
+    -- on from the payer's hand, which CR 113.6j makes the zone the ability
+    -- functions in.
+    RevealThis
   | -- | CR 118.12 in its hand-to-battlefield form / Hakbal of the Surging Soul: the
     -- paying player puts one card matching the Filter from their own hand onto the
     -- battlefield.

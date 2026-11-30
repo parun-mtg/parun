@@ -956,6 +956,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "{T}, Put Spark on the bottom of its owner's library: Draw a card.")) (costed [CostComponent.TapThis, CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.LibraryBottom)])
     Spec.assertEq s (Just (Text.pack "Exile Spark from your graveyard: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)])
     Spec.assertEq s (Just (Text.pack "Exile Spark from your hand: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Hand GraveyardCostDestination.Exile)])
+    Spec.assertEq s (Just (Text.pack "Reveal Spark from your hand: Draw a card.")) (costed [CostComponent.RevealThis])
     Spec.assertEq s (Just (Text.pack "Put Spark from your graveyard on the bottom of your library: Draw a card.")) (costed [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.LibraryBottom)])
     Spec.assertEq s (Just (Text.pack "Pay {E}{E}: Draw a card.")) (costed [CostComponent.PayEnergy (CostAmount.Fixed 2)])
     Spec.assertEq s (Just (Text.pack "Pay Spark's mana cost: Draw a card.")) (costed [CostComponent.PayManaCostOf Hop.Itself])

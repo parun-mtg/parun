@@ -92,6 +92,7 @@ traverseAmount f component = case component of
   CostComponent.Unattach _ -> pure component
   CostComponent.DiscardCards discard -> (\count -> CostComponent.DiscardCards discard {DiscardCards.count = count}) <$> traverseCount f (DiscardCards.count discard)
   CostComponent.DiscardThis _ -> pure component
+  CostComponent.RevealThis -> pure component
   CostComponent.PutCardFromHandOntoBattlefield _ -> pure component
   CostComponent.AddLoyaltyToThis _ -> pure component
   CostComponent.RemoveCountersFromThis counters -> (\amount -> CostComponent.RemoveCountersFromThis counters {CountersOnThis.count = amount}) <$> f (CountersOnThis.count counters)

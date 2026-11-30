@@ -95,8 +95,8 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Protection as Protection
@@ -2005,10 +2005,10 @@ data Context = MkContext
     -- CR 607.2n: GameState.exiledBeforeGame, for IsExiledWithSource's
     -- WithCardsNamed pile. Filled by contextIn; empty in contextFor.
     exiledBeforeGame :: Map.Map ObjectId.ObjectId CardName.CardName,
-    -- CR 122.1: each player's counters (Player.counters), for the Measures
-    -- atom's YourCounters operand, which asks the perspective player's. Filled
-    -- by contextIn; empty in contextFor, where the operand reads nothing.
-    playerCounters :: Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural),
+    -- CR 109.5: each player (GameState.players), for the Measures atom's Yours
+    -- operand, which asks the perspective player's counters or life total.
+    -- Filled by contextIn; empty in contextFor, where the operand reads nothing.
+    playerRecords :: Map.Map PlayerId.PlayerId Player.Player,
     -- CR 205.3: the subtypes the SOURCE chose as it entered (CR 614.1c), for the
     -- one atom that asks whether a candidate wears it (HasChosenSubtype). Filled
     -- where sourceChosenColors above is, and read the same way (Obelisk of Urd,
@@ -2168,14 +2168,14 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerCounters = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
--- 607.2n), its players' counters (CR 122.1) and who is still seated (CR 800.5)
+-- 607.2n), its players (CR 109.5) and who is still seated (CR 800.5)
 -- filled from the state, the facts about the table a match may ask.
 contextIn :: GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = GameState.exiledBeforeGame gs, playerCounters = fmap Player.counters (GameState.players gs)}
+contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = GameState.exiledBeforeGame gs, playerRecords = GameState.players gs}
 
 -- CR 122.6 / 122.6a: how many counters of this kind, or of any kind for
 -- Nothing, moved this way on the candidate earlier this turn, a put's putter
@@ -2335,7 +2335,16 @@ operandValue context view operand = case operand of
   -- `matches` reads itself.
   Operand.OfEachOtherCandidate _ -> Nothing
   -- A perspective player absent from the map is an unfilled Context, not 0.
-  Operand.YourCounters kind -> toInteger . Map.findWithDefault 0 kind <$> (perspective context >>= (`Map.lookup` playerCounters context))
+  Operand.Yours measure -> do
+    you <- perspective context >>= (`Map.lookup` playerRecords context)
+    case measure of
+      PlayerMeasure.CountersOf kind -> Just (toInteger (Map.findWithDefault 0 kind (Player.counters you)))
+      PlayerMeasure.LifeTotal -> Just (Player.life you)
+      -- Unprinted: a comparison against the permanents you control would need
+      -- each permanent's projected controller, which no Context carries;
+      -- Parun.FilterPositionLintSpec's "CR 109.5 no card compares against a
+      -- player's number outside a contextIn position" keeps it out of card data.
+      PlayerMeasure.PermanentsControlled -> Nothing
   Operand.ChosenNumber -> toInteger <$> sourceChosenNumber context
 
 -- CR 208.1 / 202.3 / 122.1: the candidate's number `measured` relates thus to
@@ -3805,7 +3814,7 @@ manaValueThresholds predicate = case predicate of
     Operand.AmountInSlot _ -> []
     Operand.EnclosingAmount -> []
     Operand.OfEachOtherCandidate _ -> []
-    Operand.YourCounters _ -> []
+    Operand.Yours _ -> []
     Operand.ChosenNumber -> []
   Filter.And fs -> concatMap manaValueThresholds fs
   Filter.Or fs -> concatMap manaValueThresholds fs
@@ -4510,7 +4519,7 @@ operandReadsSource operand = case operand of
   Operand.AmountInSlot _ -> False
   Operand.EnclosingAmount -> False
   Operand.OfEachOtherCandidate _ -> False
-  Operand.YourCounters _ -> False
+  Operand.Yours _ -> False
   Operand.ChosenNumber -> True
 
 -- The numbers a target slot's Filter compares against `operand` (its computed

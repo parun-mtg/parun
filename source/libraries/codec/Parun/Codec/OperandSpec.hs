@@ -10,6 +10,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.SlotName as SlotName
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -56,12 +57,12 @@ spec s = Spec.describe s "Parun.Codec.Operand" $ do
       Operand.codec
       (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.ManaValue CandidateScope.EveryCandidate))
       " {\"type\":\"OfEachOtherCandidate\",\"value\":{\"measure\":\"ManaValue\",\"scope\":\"EveryCandidate\"}} "
-  Spec.it s "YourCounters" $
+  Spec.it s "Yours" $
     Common.assertCodec
       s
       Operand.codec
-      (Operand.YourCounters PlayerCounterKind.Experience)
-      " {\"type\":\"YourCounters\",\"value\":\"Experience\"} "
+      (Operand.Yours (PlayerMeasure.CountersOf PlayerCounterKind.Experience))
+      " {\"type\":\"Yours\",\"value\":{\"type\":\"CountersOf\",\"value\":\"Experience\"}} "
   Spec.it s "ChosenNumber" $
     Common.assertCodec
       s

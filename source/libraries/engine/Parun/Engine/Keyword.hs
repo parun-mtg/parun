@@ -16,7 +16,6 @@ import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Earthbend as Earthbend
 import qualified Parun.Engine.Mint as Mint
-import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
 import Parun.Types.AbilityName (AbilityName)
 import qualified Parun.Types.AbilityName as AbilityName
@@ -6959,7 +6958,7 @@ giftToken chosen tapped token =
 -- on the token, so it rides EntryRiders.
 blueCreatureToken :: Subtype.Subtype -> Integer -> Integer -> Card
 blueCreatureToken subtype =
-  let name = Text.unwords (Maybe.maybeToList (Subtype.Engine.creatureTypeWord subtype) <> [Text.pack "Token"])
+  let name = Text.unwords (Maybe.maybeToList (Subtype.creatureTypeWord subtype) <> [Text.pack "Token"])
    in creatureToken name [subtype] (Set.singleton Color.Blue)
 
 -- | CR 702.174f and 702.174i as printed: the gift with the creature type its

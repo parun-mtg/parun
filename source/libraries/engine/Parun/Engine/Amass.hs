@@ -25,7 +25,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
@@ -75,7 +74,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 --
 -- CR 111.4 supplies the name, rule 701.47a naming none: the subtypes plus the word
 -- "Token", so a Zombie Army token is named "Zombie Army Token" -- the Servo token's
--- shape. The subtype's word comes from Parun.Engine.Subtype.creatureTypeWord, the
+-- shape. The subtype's word comes from Parun.Types.Subtype.creatureTypeWord, the
 -- same list CR 205.3m holds, so a text-changed amass (CR 612.2a) mints a token named
 -- for the NEW word -- Parun.Engine.Projection.Rewrite.rewriteEffect has already swapped the
 -- subtype by the time this is called. Nothing there means card data wrote a subtype
@@ -97,7 +96,7 @@ armyToken subtype =
             { Face.name =
                 CardName.MkCardName
                   ( Text.unwords
-                      (Maybe.maybeToList (Subtype.creatureTypeWord subtype) <> [Text.pack "Army", Text.pack "Token"])
+                      (Maybe.maybeToList (Subtype.Type.creatureTypeWord subtype) <> [Text.pack "Army", Text.pack "Token"])
                   ),
               Face.oracleText = Nothing,
               Face.manaCost = Nothing,

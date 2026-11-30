@@ -786,7 +786,7 @@ operandChildren children operand = case operand of
   Operand.AmountInSlot name -> fmap Operand.AmountInSlot (slot children SlotArity.Amount name)
   Operand.EnclosingAmount -> pure operand
   Operand.OfEachOtherCandidate _ -> pure operand
-  Operand.YourCounters _ -> pure operand
+  Operand.Yours _ -> pure operand
   Operand.ChosenNumber -> pure operand
 
 -- | A damage look-back's children: the slots its party and its dealer read,
@@ -2232,6 +2232,7 @@ costComponentChildren c component = case component of
   CostComponent.Unattach criterion -> CostComponent.Unattach <$> costFilter c criterion
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards n criterion selection) -> fmap CostComponent.DiscardCards (DiscardCards.MkDiscardCards <$> objectCountChildren c n <*> costFilter c criterion <*> pure selection)
   CostComponent.DiscardThis _ -> pure component
+  CostComponent.RevealThis -> pure component
   CostComponent.PutCardFromHandOntoBattlefield criterion -> CostComponent.PutCardFromHandOntoBattlefield <$> costFilter c criterion
   CostComponent.PayEnergy amount -> CostComponent.PayEnergy <$> costAmountChildren c amount
   -- CR 606.3: once per turn, so paying reads the turn's loyalty activations.

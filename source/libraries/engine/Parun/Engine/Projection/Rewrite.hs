@@ -513,7 +513,7 @@ ruleRewrites pairs =
 -- card-authored name are not. Parun.CounterspellSpec's Ursine Rite pair is what
 -- proves the boundary, and its Temporal Summons pair the two-word type.
 rewriteTokenName :: Subtype.Type.Subtype -> Subtype.Type.Subtype -> CardName.CardName -> CardName.CardName
-rewriteTokenName from to name = case (Subtype.creatureTypeWord from, Subtype.creatureTypeWord to) of
+rewriteTokenName from to name = case (Subtype.Type.creatureTypeWord from, Subtype.Type.creatureTypeWord to) of
   (Just f, Just t) -> CardName.MkCardName (replaceWholeWord f t (CardName.unwrap name))
   _ -> name
 

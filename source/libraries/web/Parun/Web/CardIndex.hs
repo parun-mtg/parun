@@ -11,7 +11,6 @@ import qualified Data.Text as Text
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Engine.Quantity as Quantity
-import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -20,6 +19,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.SideDeck as SideDeck
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Web.Lobby as Lobby

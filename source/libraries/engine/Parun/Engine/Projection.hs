@@ -4586,8 +4586,8 @@ operandReads operand = case operand of
   Operand.Literal _ -> Set.empty
   Operand.AmountInSlot _ -> Set.empty
   Operand.EnclosingAmount -> Set.empty
-  -- A player's counters, no object's projection.
-  Operand.YourCounters _ -> Set.empty
+  -- A player's counters or life total, no object's projection.
+  Operand.Yours _ -> Set.empty
   -- The source's choice, a field of the object no layer writes.
   Operand.ChosenNumber -> Set.empty
   -- Another object's projection, declared as the candidate's (Aspect's note).
@@ -4607,7 +4607,7 @@ operandReadsOthers operand = case operand of
   Operand.OfBound _ -> False
   Operand.AmountInSlot _ -> False
   Operand.EnclosingAmount -> False
-  Operand.YourCounters _ -> False
+  Operand.Yours _ -> False
   Operand.ChosenNumber -> False
 
 -- CR 208.1 / 613.4: power and toughness are layer 7's, and CR 105.2's colours

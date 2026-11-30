@@ -164,6 +164,12 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.DiscardThis DiscardCause.Ordinary)
       " {\"type\":\"DiscardThis\"} "
+  Spec.it s "RevealThis" $
+    Common.assertCodec
+      s
+      codec
+      CostComponent.RevealThis
+      " {\"type\":\"RevealThis\"} "
   Spec.it s "PayEnergy" $
     Common.assertCodec
       s
