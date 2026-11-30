@@ -60,6 +60,7 @@
         }
       ],
       "name": "Junktroller",
+      "oracleText": "Defender\n{T}: Put target card from a graveyard on the bottom of its owner's library.",
       "power": {
         "type": "Literal",
         "value": 0

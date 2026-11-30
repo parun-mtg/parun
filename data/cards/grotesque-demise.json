@@ -15,6 +15,7 @@
         }
       ],
       "name": "Grotesque Demise",
+      "oracleText": "Exile target creature with power 3 or less.",
       "spell": {
         "modes": [
           {
