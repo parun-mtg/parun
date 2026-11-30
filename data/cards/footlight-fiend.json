@@ -17,7 +17,7 @@
         }
       ],
       "name": "Footlight Fiend",
-      "oracleText": "When this creature dies, it deals 2 damage to target creature.",
+      "oracleText": "When this creature dies, it deals 1 damage to any target.",
       "power": {
         "type": "Literal",
         "value": 1
