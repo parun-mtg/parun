@@ -1334,7 +1334,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.AdaptIgnoringCounters _ -> False
   PlayerEffect.RestrictTargeting _ -> False
   PlayerEffect.TargetPastHexproof _ -> False
-  PlayerEffect.CantCastMatching _ -> False
+  PlayerEffect.CantCastMatching {} -> False
   PlayerEffect.PutTappedAsYouCascade _ -> False
   PlayerEffect.CastOnlyAtSorcerySpeed -> False
   PlayerEffect.MayForetellDuringAnyTurn -> False
@@ -1426,7 +1426,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.AdaptIgnoringCounters _ -> False
   PlayerEffect.RestrictTargeting _ -> False
   PlayerEffect.TargetPastHexproof _ -> False
-  PlayerEffect.CantCastMatching _ -> False
+  PlayerEffect.CantCastMatching {} -> False
   PlayerEffect.PutTappedAsYouCascade _ -> False
   PlayerEffect.CastOnlyAtSorcerySpeed -> False
   PlayerEffect.MayForetellDuringAnyTurn -> False

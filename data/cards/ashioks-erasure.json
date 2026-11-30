@@ -33,19 +33,21 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "Shares",
-              "value": {
-                "anchor": {
-                  "type": "AnyExiledCard",
-                  "value": {
-                    "type": "IsExiledWithSource",
+              "matching": {
+                "type": "Shares",
+                "value": {
+                  "anchor": {
+                    "type": "AnyExiledCard",
                     "value": {
-                      "type": "OwnAbilities"
+                      "type": "IsExiledWithSource",
+                      "value": {
+                        "type": "OwnAbilities"
+                      }
                     }
+                  },
+                  "trait": {
+                    "type": "Name"
                   }
-                },
-                "trait": {
-                  "type": "Name"
                 }
               }
             }

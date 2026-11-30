@@ -38,10 +38,12 @@
                       "effect": {
                         "type": "CantCastMatching",
                         "value": {
-                          "type": "Not",
-                          "value": {
-                            "type": "HasCardType",
-                            "value": "Creature"
+                          "matching": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
                           }
                         }
                       },

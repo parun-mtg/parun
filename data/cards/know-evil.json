@@ -49,8 +49,10 @@
                           "effect": {
                             "type": "CantCastMatching",
                             "value": {
-                              "type": "HasCardType",
-                              "value": "Creature"
+                              "matching": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              }
                             }
                           },
                           "players": {
@@ -72,10 +74,12 @@
                           "effect": {
                             "type": "CantCastMatching",
                             "value": {
-                              "type": "Not",
-                              "value": {
-                                "type": "HasCardType",
-                                "value": "Creature"
+                              "matching": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                }
                               }
                             }
                           },

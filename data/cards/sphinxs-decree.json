@@ -37,17 +37,19 @@
                       "effect": {
                         "type": "CantCastMatching",
                         "value": {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Instant"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Sorcery"
-                            }
-                          ]
+                          "matching": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Instant"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Sorcery"
+                              }
+                            ]
+                          }
                         }
                       },
                       "players": {

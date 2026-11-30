@@ -678,6 +678,17 @@ manaValueComparisons wanted value = case value of
   Value.Boolean _ -> 0
   Value.Number _ -> 0
 
+-- A cast ban's conjuncts bounding the mana value from BELOW by its amount
+-- (Lavinia, Azorius Renegade's "mana value greater than the number of ..."):
+-- an X only raises a mana value, so none takes a spell out of such a bound,
+-- and the mana value lint exempts them. Every other shape is the lint's.
+castBanFloors :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
+castBanFloors criterion = case criterion of
+  Filter.Type.And fs -> concatMap castBanFloors fs
+  Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue comparison Operand.EnclosingAmount)
+    | elem comparison [Comparison.GreaterThan, Comparison.AtLeast] -> [criterion]
+  _ -> []
+
 -- CR 702.122d's atom, which no card may write.
 cantPayKeywordCostTag :: Text.Text
 cantPayKeywordCostTag = Text.pack "CantPayKeywordCost"
@@ -711,7 +722,7 @@ amountedSlotAtoms value = case value of
         freeCastAtoms = sum (fmap (amountedAtoms "spells") (if tagged ["PayRatherThanManaCost"] then keyed "value" else []))
         -- A CastFrom value writes "pool" and "amount" too, so the descent below
         -- takes it for a slot and reads its absent "filter": counted here alone.
-        castFromAtoms = sum (fmap (amountedAtoms "matching") (if tagged ["CastFrom"] then keyed "value" else []))
+        castFromAtoms = sum (fmap (amountedAtoms "matching") (if tagged ["CastFrom", "CantCastMatching"] then keyed "value" else []))
         asCopyAtoms = sum (fmap (amountedAtoms "eligible") (if tagged ["AsCopy"] then keyed "value" else []))
         here =
           if null (keyed "pool") || null (keyed "amount")
@@ -725,7 +736,8 @@ amountedSlotAtoms value = case value of
 
 -- A conjure reference pick's value, a combat restriction's
 -- (Parun.Types.AffectedUnless), a free-cast grant's (Parun.Types.FreeCast),
--- a cast permission's (Parun.Types.CastFromZone) or an enter-as-copy offer's
+-- a cast permission's (Parun.Types.CastFromZone), a cast ban's
+-- (Parun.Types.PlayerEffect's CantCastMatching) or an enter-as-copy offer's
 -- (Parun.Types.AsCopy): the atoms of its subtree at `key` where an
 -- "amount" sits beside it, and none where it does not.
 amountedAtoms :: String -> Value.Value -> Int
@@ -737,15 +749,15 @@ amountedAtoms key value = case value of
   _ -> 0
 
 -- How many CR 202.3 computed-bound operands this card carries in a target slot,
--- reference pick, combat restriction, free-cast grant, cast permission or enter-as-copy offer that names an amount, and how many
+-- reference pick, combat restriction, free-cast grant, cast permission, cast ban or enter-as-copy offer that names an amount, and how many
 -- anywhere else. The second
 -- number is the offence; the first is what Celestine, the Living Saint
 -- legitimately has one of.
 --
 -- Parun.Engine.Target.slotContext fills Filter.Context.slotAmount off the SLOT's
 -- own Quantity (Parun.Engine.CombatRestriction.amountFrame off a restriction's,
--- Parun.Engine.PlayerEffect.amountFramed off a free-cast grant's or a cast
--- permission's, Parun.Engine.Event.becomeCopyAs off an enter-as-copy offer's),
+-- Parun.Engine.PlayerEffect.amountFramed off a free-cast grant's, a cast
+-- permission's or a cast ban's, Parun.Engine.Event.becomeCopyAs off an enter-as-copy offer's),
 -- so the operand in a slot that names none -- or in a Count filter, a static
 -- ability's affected set, a search filter, a cost criterion -- is a silent False
 -- rather than a rejected card. This is where that is made loud.
@@ -2583,13 +2595,17 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- spell's (Omnipresence's EnclosingAmount). So is a cast permission's
   -- `matching` beside an `amount`: castPermissionsFrom reaches neither as well,
   -- and admitsAtManaValue re-judges the announced X against the same bound
-  -- (CR 601.2e; Maralen, Fae Ascendant). So is a stored player effect's bound
+  -- (CR 601.2e; Maralen, Fae Ascendant). So is a cast ban's lower bound on the
+  -- mana value beside an `amount` (castBanFloors): an X only raises the mana
+  -- value, so choiceCouldEscape has nothing to sample, and prohibitsAtManaValue
+  -- re-judges the announced X against the bound (Lavinia, Azorius Renegade). So
+  -- is a stored player effect's bound
   -- operand: Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a
   -- literal before any lookahead reads it (Living Breakthrough).
   Spec.it s "CR 601.3a no player effect compares a mana value against anything but a literal" $ do
     ps <- S.allPrintings s corpus
     let encode = Codec.encode (Filter.Codec.codec Keyword.Codec.codec)
-        freeCastSpells c = [FreeCast.spells grant | PlayerEffect.PayRatherThanManaCost grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)] <> [CastFromZone.matching grant | PlayerEffect.CastFrom grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c), Maybe.isJust (CastFromZone.amount grant)]
+        freeCastSpells c = [FreeCast.spells grant | PlayerEffect.PayRatherThanManaCost grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)] <> [CastFromZone.matching grant | PlayerEffect.CastFrom grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities c), Maybe.isJust (CastFromZone.amount grant)] <> [f | PlayerEffect.CantCastMatching criterion (Just _) <- fmap PlayerStaticAbility.effect (Face.playerAbilities c), f <- castBanFloors criterion]
         inPlayerEffects wanted c = sum [manaValueComparisons wanted (encode f) | (framing, f) <- cardFilters c, elem framing [PlayerEffectFramed, StoredPlayerEffectFramed]] - sum [manaValueComparisons wanted (encode f) | f <- freeCastSpells c] - sum [manaValueComparisons (\t -> wanted t && t == ofBoundTag) (encode f) | (StoredPlayerEffectFramed, f) <- cardFilters c]
         nonLiteral = (/= Text.pack "Literal")
         offenders = filter (anyFace ((/= 0) . inPlayerEffects nonLiteral) . Printing.card) ps
@@ -2602,6 +2618,16 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- mana value varies with X exactly as the measure would.
     Spec.assertEqWith s "so is one reading the mana value through the operand" (manaValueComparisons nonLiteral (encode (Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.GreaterThan (Operand.Own Measure.ManaValue))))) 1
     Spec.assertEqWith s "and a power literal is not" (manaValueComparisons nonLiteral (encode (Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.Literal 4))))) 0
+    -- And a cast ban's amount as a CEILING is counted, Lavinia's own floor
+    -- turned to "less than", while the floor itself is exempt.
+    lavinia <- S.printingOf s registry "Lavinia, Azorius Renegade"
+    let lowered comparison = if comparison == Comparison.GreaterThan then Comparison.LessThan else comparison
+        capped ability = case PlayerStaticAbility.effect ability of
+          PlayerEffect.CantCastMatching (Filter.Type.And fs) amount -> ability {PlayerStaticAbility.effect = PlayerEffect.CantCastMatching (Filter.Type.And (fmap (\f -> case f of Filter.Type.Measures m -> Filter.Type.Measures m {Measures.comparison = lowered (Measures.comparison m)}; _ -> f) fs)) amount}
+          _ -> ability
+        ceilinged = (S.combinedFace lavinia) {Face.playerAbilities = fmap capped (Face.playerAbilities (S.combinedFace lavinia))}
+    Spec.assertEqWith s "Lavinia's floor is exempt" (inPlayerEffects nonLiteral (S.combinedFace lavinia)) 0
+    Spec.assertEqWith s "a cast ban's ceiling is counted" (inPlayerEffects nonLiteral ceilinged) 1
   -- CR 202.3's computed bound is CR 709.4a's atom one axis over once more, and the
   -- axis is the SLOT rather than the Framing: Parun.Engine.Target.slotContext fills
   -- Filter.Context.slotAmount off the target slot's own Quantity, so an
@@ -2756,6 +2782,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Omnipresence", 1),
         ("Fires of Invention", 1),
         ("Maralen, Fae Ascendant", 1),
+        ("Lavinia, Azorius Renegade", 1),
         ("Mockingbird", 1),
         ("Isareth the Awakener", 1),
         ("Halo Forager", 1),
@@ -2814,6 +2841,15 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
           _ -> ability
         permitting = (S.combinedFace maralen) {Face.playerAbilities = fmap struck (Face.playerAbilities (S.combinedFace maralen))}
     Spec.assertEqWith s "a cast permission naming no amount is an offence" (enclosingAmountCounts permitting) (0, 1)
+    -- And at the fifth: a cast ban's criterion, Lavinia's own with its amount
+    -- struck.
+    lavinia <- S.printingOf s registry "Lavinia, Azorius Renegade"
+    let unbounded ability = case PlayerStaticAbility.effect ability of
+          PlayerEffect.CantCastMatching f _ -> ability {PlayerStaticAbility.effect = PlayerEffect.CantCastMatching f Nothing}
+          _ -> ability
+        banning = (S.combinedFace lavinia) {Face.playerAbilities = fmap unbounded (Face.playerAbilities (S.combinedFace lavinia))}
+    Spec.assertEqWith s "Lavinia's cast ban is accepted" (enclosingAmountCounts (S.combinedFace lavinia)) (1, 0)
+    Spec.assertEqWith s "a cast ban naming no amount is an offence" (enclosingAmountCounts banning) (0, 1)
   -- CR 608.2d's other-candidates operand is answerable only where a choice or
   -- a leaves trigger gathers a pool. See otherCandidateCounts.
   Spec.it s "CR 608.2d no card compares against other candidates outside a choice's or a leaves trigger's pool" $ do

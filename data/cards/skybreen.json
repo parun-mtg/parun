@@ -20,17 +20,19 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "Shares",
-              "value": {
-                "anchor": {
-                  "type": "AnyLibraryTop",
-                  "value": {
-                    "type": "And",
-                    "value": []
+              "matching": {
+                "type": "Shares",
+                "value": {
+                  "anchor": {
+                    "type": "AnyLibraryTop",
+                    "value": {
+                      "type": "And",
+                      "value": []
+                    }
+                  },
+                  "trait": {
+                    "type": "CardType"
                   }
-                },
-                "trait": {
-                  "type": "CardType"
                 }
               }
             }

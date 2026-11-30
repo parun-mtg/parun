@@ -14,8 +14,10 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "HasNameOriginallyPrintedIn",
-              "value": "ARN"
+              "matching": {
+                "type": "HasNameOriginallyPrintedIn",
+                "value": "ARN"
+              }
             }
           },
           "scope": {

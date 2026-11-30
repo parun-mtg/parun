@@ -103,6 +103,11 @@ codec =
           (,)
             <$> Fields.required "matching" DamagePattern.codec fst
             <*> Fields.required "keyword" Keyword.codec snd
+      castBan =
+        Fields.object $
+          (,)
+            <$> Fields.required "matching" filterCodec fst
+            <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) snd
       -- The quality absent is every spell and ability the scope's players control.
       targetingBan =
         Fields.object $
@@ -157,7 +162,7 @@ codec =
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.nullary "CantAttackWithCreatures" PlayerEffect.CantAttackWithCreatures,
           Arm.payload "CostToAttack" AttackCost.codec PlayerEffect.CostToAttack (\x -> case x of PlayerEffect.CostToAttack y -> Just y; _ -> Nothing),
-          Arm.payload "CantCastMatching" filterCodec PlayerEffect.CantCastMatching (\x -> case x of PlayerEffect.CantCastMatching y -> Just y; _ -> Nothing),
+          Arm.payload "CantCastMatching" castBan (uncurry PlayerEffect.CantCastMatching) (\x -> case x of PlayerEffect.CantCastMatching y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "CastOnlyAtSorcerySpeed" PlayerEffect.CastOnlyAtSorcerySpeed,
           Arm.nullary "MayForetellDuringAnyTurn" PlayerEffect.MayForetellDuringAnyTurn,
           Arm.payload "CantPlayLands" filterCodec PlayerEffect.CantPlayLands (\x -> case x of PlayerEffect.CantPlayLands y -> Just y; _ -> Nothing),

@@ -89,8 +89,10 @@
                           "effect": {
                             "type": "CantCastMatching",
                             "value": {
-                              "type": "IsInZone",
-                              "value": "Hand"
+                              "matching": {
+                                "type": "IsInZone",
+                                "value": "Hand"
+                              }
                             }
                           },
                           "players": {

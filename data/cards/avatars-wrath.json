@@ -68,22 +68,24 @@
                       "effect": {
                         "type": "CantCastMatching",
                         "value": {
-                          "type": "Not",
-                          "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "IsInZone",
-                                "value": "Hand"
-                              },
-                              {
-                                "type": "HeldBy",
-                                "value": {
-                                  "holder": "Owner",
-                                  "relation": "You"
+                          "matching": {
+                            "type": "Not",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Hand"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Owner",
+                                    "relation": "You"
+                                  }
                                 }
-                              }
-                            ]
+                              ]
+                            }
                           }
                         }
                       },

@@ -55,8 +55,10 @@
                       "effect": {
                         "type": "CantCastMatching",
                         "value": {
-                          "type": "HasChosenName",
-                          "value": "AnyChooser"
+                          "matching": {
+                            "type": "HasChosenName",
+                            "value": "AnyChooser"
+                          }
                         }
                       },
                       "players": {
