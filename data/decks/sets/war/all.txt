@@ -1,0 +1,265 @@
+1 Ahn-Crop Invader
+1 Aid the Fallen
+1 Ajani's Pridemate
+1 Ajani, the Greathearted
+1 Angrath's Rampage
+1 Angrath, Captain of Chaos
+1 Arboreal Grazer
+1 Arlinn's Wolf
+1 Arlinn, Voice of the Pack
+1 Ashiok's Skulker
+1 Ashiok, Dream Render
+1 Augur of Bolas
+1 Aven Eternal
+1 Awakening of Vitu-Ghazi
+1 Band Together
+1 Banehound
+1 Battlefield Promotion
+1 Bioessence Hydra
+1 Blast Zone
+1 Bleeding Edge
+1 Blindblast
+1 Bloom Hulk
+1 Bolas's Citadel
+1 Bolt Bend
+1 Bond of Discipline
+1 Bond of Flourishing
+1 Bond of Insight
+1 Bond of Passion
+1 Bond of Revival
+1 Bulwark Giant
+1 Burning Prophet
+1 Callous Dismissal
+1 Casualties of War
+1 Centaur Nurturer
+1 Chainwhip Cyclops
+1 Challenger Troll
+1 Chandra's Pyrohelix
+1 Chandra's Triumph
+1 Chandra, Fire Artisan
+1 Charity Extractor
+1 Charmed Stray
+1 Command the Dreadhorde
+1 Commence the Endgame
+1 Contentious Plan
+1 Courage in Crisis
+1 Cruel Celebrant
+1 Crush Dissent
+1 Cyclops Electromancer
+1 Davriel's Shadowfugue
+1 Davriel, Rogue Shadowmage
+1 Deathsprout
+1 Defiant Strike
+1 Deliver Unto Evil
+1 Demolish
+1 Despark
+1 Desperate Lunge
+1 Devouring Hellion
+1 Divine Arrow
+1 Domri's Ambush
+1 Domri, Anarch of Bolas
+1 Dovin's Veto
+1 Dovin, Hand of Control
+1 Dreadhorde Arcanist
+1 Dreadhorde Butcher
+1 Dreadhorde Invasion
+1 Dreadhorde Twins
+1 Dreadmalkin
+1 Duskmantle Operative
+1 Elite Guardmage
+1 Emergence Zone
+1 Enforcer Griffin
+1 Enter the God-Eternals
+1 Erratic Visionary
+1 Eternal Skylord
+1 Eternal Taskmaster
+1 Evolution Sage
+1 Fblthp, the Lost
+1 Feather, the Redeemed
+1 Finale of Devastation
+1 Finale of Eternity
+1 Finale of Glory
+1 Finale of Promise
+1 Finale of Revelation
+1 Firemind Vessel
+1 Flux Channeler
+1 Forced Landing
+1 Forest
+1 Gateway Plaza
+1 Giant Growth
+1 Gideon Blackblade
+1 Gideon's Battle Cry
+1 Gideon's Company
+1 Gideon's Sacrifice
+1 Gideon's Triumph
+1 Gideon, the Oathsworn
+1 Gleaming Overseer
+1 Goblin Assailant
+1 Goblin Assault Team
+1 God-Eternal Bontu
+1 God-Eternal Kefnet
+1 God-Eternal Oketra
+1 God-Eternal Rhonas
+1 God-Pharaoh's Statue
+1 Grateful Apparition
+1 Grim Initiate
+1 Guild Globe
+1 Guildpact Informant
+1 Heartfire
+1 Heartwarming Redemption
+1 Herald of the Dreadhorde
+1 Honor the God-Pharaoh
+1 Huatli's Raptor
+1 Huatli, the Sun's Heart
+1 Ignite the Beacon
+1 Ilharg, the Raze-Boar
+1 Interplanar Beacon
+1 Invade the City
+1 Invading Manticore
+1 Iron Bully
+1 Ironclad Krovod
+1 Island
+1 Jace's Projection
+1 Jace's Ruse
+1 Jace's Triumph
+1 Jace, Arcane Strategist
+1 Jace, Wielder of Mysteries
+1 Jaya's Greeting
+1 Jaya, Venerated Firemage
+1 Jiang Yanggu, Wildcrafter
+1 Karn's Bastion
+1 Karn, the Great Creator
+1 Kasmina's Transmutation
+1 Kasmina, Enigmatic Mentor
+1 Kaya's Ghostform
+1 Kaya, Bane of the Dead
+1 Kiora's Dambreaker
+1 Kiora, Behemoth Beckoner
+1 Kraul Stinger
+1 Krenko, Tin Street Kingpin
+1 Kronch Wrangler
+1 Law-Rune Enforcer
+1 Lazotep Behemoth
+1 Lazotep Plating
+1 Lazotep Reaver
+1 Leyline Prowler
+1 Liliana's Triumph
+1 Liliana, Dreadhorde General
+1 Living Twister
+1 Loxodon Sergeant
+1 Makeshift Battalion
+1 Mana Geode
+1 Martyr for the Cause
+1 Massacre Girl
+1 Mayhem Devil
+1 Merfolk Skydiver
+1 Mizzium Tank
+1 Mobilized District
+1 Mountain
+1 Mowu, Loyal Companion
+1 Naga Eternal
+1 Nahiri's Stoneblades
+1 Nahiri, Storm of Stone
+1 Narset's Reversal
+1 Narset, Parter of Veils
+1 Neheb, Dreadhorde Champion
+1 Neoform
+1 New Horizons
+1 Nicol Bolas, Dragon-God
+1 Nissa's Triumph
+1 Nissa, Who Shakes the World
+1 Niv-Mizzet Reborn
+1 No Escape
+1 Oath of Kaya
+1 Ob Nixilis's Cruelty
+1 Ob Nixilis, the Hate-Twisted
+1 Orzhov Guildgate
+1 Paradise Druid
+1 Parhelion II
+1 Plains
+1 Planewide Celebration
+1 Pledge of Unity
+1 Pollenbright Druid
+1 Pouncing Lynx
+1 Price of Betrayal
+1 Primordial Wurm
+1 Prismite
+1 Prison Realm
+1 Raging Kronch
+1 Ral's Outburst
+1 Ral, Storm Conduit
+1 Rally of Wings
+1 Ravnica at War
+1 Relentless Advance
+1 Rescuer Sphinx
+1 Return to Nature
+1 Rising Populace
+1 Roalesk, Apex Hybrid
+1 Role Reversal
+1 Rubblebelt Rioters
+1 Saheeli's Silverwing
+1 Saheeli, Sublime Artificer
+1 Samut's Sprint
+1 Samut, Tyrant Smasher
+1 Sarkhan the Masterless
+1 Sarkhan's Catharsis
+1 Shriekdiver
+1 Silent Submersible
+1 Simic Guildgate
+1 Single Combat
+1 Sky Theater Strix
+1 Snarespinner
+1 Solar Blaze
+1 Sorin's Thirst
+1 Sorin, Vengeful Bloodlord
+1 Soul Diviner
+1 Spark Double
+1 Spark Harvest
+1 Spark Reaper
+1 Spellgorger Weird
+1 Spellkeeper Weird
+1 Steady Aim
+1 Stealth Mission
+1 Storm the Citadel
+1 Storrev, Devkarin Lich
+1 Sunblade Angel
+1 Swamp
+1 Tamiyo's Epiphany
+1 Tamiyo, Collector of Tales
+1 Teferi's Time Twist
+1 Teferi, Time Raveler
+1 Tenth District Legionnaire
+1 Teyo's Lightshield
+1 Teyo, the Shieldmage
+1 Tezzeret, Master of the Bridge
+1 The Elderspell
+1 The Wanderer
+1 Thunder Drake
+1 Thundering Ceratok
+1 Tibalt's Rager
+1 Tibalt, Rakish Instigator
+1 Time Wipe
+1 Tithebearer Giant
+1 Toll of the Invasion
+1 Tolsimir, Friend to Wolves
+1 Tomik, Distinguished Advokist
+1 Topple the Statue
+1 Totally Lost
+1 Trusted Pegasus
+1 Turret Ogre
+1 Tyrant's Scorn
+1 Ugin's Conjurant
+1 Ugin, the Ineffable
+1 Unlikely Aid
+1 Vampire Opportunist
+1 Vivien's Arkbow
+1 Vivien's Grizzly
+1 Vivien, Champion of the Wilds
+1 Vizier of the Scorpion
+1 Vraska's Finisher
+1 Vraska, Swarm's Eminence
+1 Wall of Runes
+1 Wanderer's Strike
+1 War Screecher
+1 Wardscale Crocodile
+1 Widespread Brutality
