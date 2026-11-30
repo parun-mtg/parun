@@ -15,6 +15,7 @@ import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Lazy as LazyMap
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -27,6 +28,7 @@ import qualified Parun.Engine.AlternatingTeams as AlternatingTeams
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Engine.Emperor as Emperor
 import qualified Parun.Engine.GrandMelee as GrandMelee
+import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.RuleFamily as RuleFamily.Engine
 import qualified Parun.Engine.Seating as Seating
 import qualified Parun.Engine.Setup as Setup
@@ -36,6 +38,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Registry as Registry
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -1567,3 +1570,31 @@ inviteSteps i invite =
     <> [Element.el "p" ["invite-warning"] [] [Element.string "Your browser runs the game, so you could see their hidden cards: invite only friends."]]
   where
     field name = Text.pack (name <> "-" <> show i)
+
+-- | The seat the player invited to this bot's slot plays.
+seatOf :: Int -> PlayerId.PlayerId
+seatOf i = PlayerId.MkPlayerId (Int.toNaturalSaturating i + 1)
+
+-- | A problem as a sentence begins.
+capitalised :: Text.Text -> Text.Text
+capitalised t = maybe t (\(c, rest) -> Text.cons (Char.toUpper c) rest) (Text.uncons t)
+
+-- | A card's colours, of the cards read; none for a card not read.
+colourIn :: FilePath -> LazyMap.Map FilePath (Either Text.Text Card.Card) -> CardName.CardName -> Set.Set Color.Color
+colourIn root byFile name = case LazyMap.lookup (Registry.cardPath root (Registry.slugFor name)) byFile of
+  Just (Right card) -> cardColours card
+  _ -> Set.empty
+
+-- | A card of a deck's list, as the lobby previews it.
+lineOf :: FilePath -> LazyMap.Map FilePath (Either Text.Text Card.Card) -> Natural -> CardName.CardName -> DeckBrowser.Line
+lineOf root byFile n name = case LazyMap.lookup (Registry.cardPath root (Registry.slugFor name)) byFile of
+  Just (Right c)
+    | face <- NonEmpty.head (Card.faces c) ->
+        let types = TypeLine.types (Face.typeLine face)
+            kind
+              | Set.member CardType.Land types = DeckBrowser.MkLand
+              | Set.member CardType.Creature types = DeckBrowser.MkCreature
+              | otherwise = DeckBrowser.MkSpell
+         in -- CR 709.4b: a split card's cost and mana value are its halves'.
+            DeckBrowser.MkLine n name (Face.manaCost (EngineCard.combined c)) (Quantity.manaValueOf (EngineCard.combined c)) kind
+  _ -> DeckBrowser.MkLine n name Nothing 0 DeckBrowser.MkSpell

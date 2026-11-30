@@ -11,11 +11,16 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Numeric.Natural (Natural)
+import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Opponent as Opponent
+import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Difficulty as Difficulty
@@ -52,6 +57,43 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "unions the colours of the cards its lines name, skipping the rest" $ do
       let known = Map.fromList [(CardName.MkCardName (Text.pack "Shock"), Set.singleton Color.Red), (CardName.MkCardName (Text.pack "Forest"), Set.empty), (CardName.MkCardName (Text.pack "Giant Growth"), Set.singleton Color.Green)]
       Spec.assertEq s (Lobby.deckColours (\name -> Map.findWithDefault Set.empty name known) (Text.pack "4 Shock (M19) 156\n18 Forest\n# a comment\n2 Giant Growth\n1 Unknown Card")) (Set.fromList [Color.Red, Color.Green])
+
+  Spec.describe s "seatOf" $ do
+    Spec.it s "seats the player invited to a bot's slot after yours" $ do
+      Spec.assertEq s (fmap Lobby.seatOf [0, 2]) [PlayerId.MkPlayerId 1, PlayerId.MkPlayerId 3]
+
+  Spec.describe s "capitalised" $ do
+    Spec.it s "begins a problem as a sentence" $ do
+      Spec.assertEq s (fmap (Lobby.capitalised . Text.pack) ["the offer expired", "", "Already"]) (fmap Text.pack ["The offer expired", "", "Already"])
+
+  Spec.describe s "colourIn" $ do
+    let root = "cards"
+        fileOf = Registry.cardPath root . Registry.slugFor . CardName.MkCardName . Text.pack
+        byFile = Map.fromList [(fileOf "Commit // Memory", Right commitMemory), (fileOf "Broken", Left (Text.pack "unreadable"))]
+    Spec.it s "colours a card read by its file" $ do
+      Spec.assertEq s (Lobby.colourIn root byFile (CardName.MkCardName (Text.pack "Commit // Memory"))) (Set.singleton Color.Blue)
+
+    Spec.it s "colours a card not read, or that did not read, nothing" $ do
+      Spec.assertEqWith s "absent" (Lobby.colourIn root byFile (CardName.MkCardName (Text.pack "Island"))) Set.empty
+      Spec.assertEqWith s "broken" (Lobby.colourIn root byFile (CardName.MkCardName (Text.pack "Broken"))) Set.empty
+
+  Spec.describe s "lineOf" $ do
+    let root = "cards"
+        named = CardName.MkCardName . Text.pack
+        fileOf = Registry.cardPath root . Registry.slugFor . named
+        byFile = Map.fromList [(fileOf "Commit // Memory", Right commitMemory), (fileOf "Forest", Right (oneTyped "Forest" "Land")), (fileOf "Elf", Right (oneTyped "Elf" "Creature"))]
+    Spec.it s "previews a split card at its halves' combined cost (CR 709.4b)" $ do
+      let line = Lobby.lineOf root byFile 2 (named "Commit // Memory")
+      Spec.assertEqWith s "copies" (DeckBrowser.copies line) 2
+      Spec.assertEqWith s "value" (DeckBrowser.value line) 10
+      Spec.assertEqWith s "cost" (Maybe.isJust (DeckBrowser.cost line)) True
+      Spec.assertEqWith s "kind" (DeckBrowser.kind line) DeckBrowser.MkSpell
+
+    Spec.it s "sorts a land and a creature by their types" $ do
+      Spec.assertEq s (fmap (DeckBrowser.kind . Lobby.lineOf root byFile 1 . named) ["Forest", "Elf"]) [DeckBrowser.MkLand, DeckBrowser.MkCreature]
+
+    Spec.it s "previews a card not read as a spell of no cost" $ do
+      Spec.assertEq s (Lobby.lineOf root byFile 3 (named "Island")) (DeckBrowser.MkLine 3 (named "Island") Nothing 0 DeckBrowser.MkSpell)
 
   Spec.describe s "update" $ do
     Spec.it s "picks your deck and stays on your seat" $ do
@@ -953,3 +995,17 @@ rebuilds patch = case patch of
 -- shell's roll.
 everyRoll :: Seq.Seq Text.Text -> [Maybe Text.Text]
 everyRoll among = if Seq.null among then [Nothing] else fmap Just (Foldable.toList among)
+
+-- | Commit // Memory: a split card whose halves cost {3}{U} and {4}{U}{U}.
+commitMemory :: Card.Card
+commitMemory = decodedCard "{\"faces\":[{\"name\":\"Commit\",\"manaCost\":[{\"type\":\"Generic\",\"value\":3},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"typeLine\":{\"types\":[\"Instant\"]}},{\"name\":\"Memory\",\"manaCost\":[{\"type\":\"Generic\",\"value\":4},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"typeLine\":{\"types\":[\"Sorcery\"]}}],\"layout\":{\"type\":\"Split\"}}"
+
+-- | A one-face card of this name and the one type given.
+oneTyped :: String -> String -> Card.Card
+oneTyped name kind = decodedCard ("{\"faces\":[{\"name\":\"" <> name <> "\",\"typeLine\":{\"types\":[\"" <> kind <> "\"]}}]}")
+
+-- | A card from its JSON.
+decodedCard :: String -> Card.Card
+decodedCard json = Maybe.fromMaybe (error ("undecodable card: " <> json)) $ do
+  value <- either (const Nothing) Just (Common.parse (Text.pack json))
+  either (const Nothing) Just (Codec.decode Codec.Card.codec value)

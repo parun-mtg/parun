@@ -7,6 +7,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -841,3 +842,13 @@ unused builder
             let k = Map.findWithDefault 0 card used,
             n > k
           ]
+
+-- | The sets a deck may be built from, by code (`codes`), each with its
+-- name, newest first, as the deck browser's set menu orders them
+-- (DeckBrowser.setsOf).
+setsNamed :: Map.Map Text.Text DeckBrowser.Release -> [Text.Text] -> [(Text.Text, Text.Text)]
+setsNamed releases codes =
+  let release code = Map.lookup (Text.toUpper code) releases
+   in [ (code, maybe (Text.toUpper code) DeckBrowser.setName (release code))
+      | code <- List.sortOn (\code -> (Ord.Down (fmap DeckBrowser.released (release code)), code)) codes
+      ]

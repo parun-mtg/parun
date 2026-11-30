@@ -1778,7 +1778,7 @@ copying original p = case p of
 boardOf :: Stop.Stop -> PlayerView.Type.PlayerView
 boardOf stop = let gs = Stop.state stop in PlayerView.viewFor (TurnRegisters.activePlayer (GameState.turn gs)) gs
 
--- | The replay page's frame of a stop, as Parun.Browser.Replay.frameOf
+-- | The replay page's frame of a stop, as Parun.Web.Scenario.frameOf
 -- builds it.
 frameAt :: Stop.Stop -> Replay.Frame
 frameAt stop =
