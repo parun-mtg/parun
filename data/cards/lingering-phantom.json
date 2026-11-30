@@ -15,7 +15,7 @@
         }
       ],
       "name": "Lingering Phantom",
-      "oracleText": "",
+      "oracleText": "Whenever you cast a historic spell, you may pay {B}. If you do, return this card from your graveyard to your hand. (Artifacts, legendaries, and Sagas are historic.)",
       "power": {
         "type": "Literal",
         "value": 5

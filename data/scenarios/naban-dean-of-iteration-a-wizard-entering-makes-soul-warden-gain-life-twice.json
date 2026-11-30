@@ -13,7 +13,7 @@
         ],
         "hand": [
           {
-            "card": "Fugitive Wizard",
+            "card": "Goblin Electromancer",
             "label": "c"
           }
         ],
@@ -79,7 +79,7 @@
             "card": "Island"
           }
         ],
-        "manaPool": "U",
+        "manaPool": "UR",
         "name": "alice"
       },
       {

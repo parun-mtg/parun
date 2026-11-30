@@ -76,7 +76,7 @@
         }
       ],
       "name": "Mox Amber",
-      "oracleText": "",
+      "oracleText": "{T}: Add one mana of any color among legendary creatures and planeswalkers you control.",
       "typeLine": {
         "supertypes": [
           "Legendary"

@@ -88,7 +88,17 @@
         "battlefield": [
           {
             "card": "Powerstone Shard",
-            "label": "theirs",
+            "label": "t0",
+            "ready": true
+          },
+          {
+            "card": "Powerstone Shard",
+            "label": "t1",
+            "ready": true
+          },
+          {
+            "card": "Powerstone Shard",
+            "label": "t2",
             "ready": true
           }
         ],

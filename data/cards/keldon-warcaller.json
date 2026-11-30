@@ -15,7 +15,7 @@
         }
       ],
       "name": "Keldon Warcaller",
-      "oracleText": "",
+      "oracleText": "Whenever this creature attacks, put a lore counter on target Saga you control.",
       "power": {
         "type": "Literal",
         "value": 2

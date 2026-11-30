@@ -22,7 +22,7 @@
         }
       ],
       "name": "Niambi, Faithful Healer",
-      "oracleText": "",
+      "oracleText": "When Niambi enters, you may search your library and/or graveyard for a card named Teferi, Timebender, reveal it, and put it into your hand. If you search your library this way, shuffle.",
       "power": {
         "type": "Literal",
         "value": 2

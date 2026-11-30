@@ -27,7 +27,7 @@
         }
       ],
       "name": "Naru Meha, Master Wizard",
-      "oracleText": "",
+      "oracleText": "Flash\nWhen Naru Meha enters, copy target instant or sorcery spell you control. You may choose new targets for the copy.\nOther Wizards you control get +1/+1.",
       "power": {
         "type": "Literal",
         "value": 3
