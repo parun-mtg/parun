@@ -336,7 +336,8 @@ facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 -- Event.eventBindingSlotsSometimes: CR 400.7e withholds this slot when the
 -- destination is hidden (CR 400.2), so the wider leaves-the-battlefield
 -- condition binds it for a death and not for a bounce, and the rule's own answer
--- there is that the ability finds nothing.
+-- there is that the ability finds nothing. An object's trigger keeps it only
+-- where it reads it (CR 609.7a, Event.Trigger.arrivalsIfRead).
 --
 -- ONE object usually, SEVERAL for a melded permanent leaving the battlefield:
 -- CR 713.8c makes an effect that finds what it became find both cards. The
@@ -1121,7 +1122,7 @@ departedPermanent = SlotName.MkSlotName (Text.pack "thatDepartedPermanent")
 -- so the host's needs a second name; every other form's host arrival IS
 -- `became`. Reserved and not a target, `became`'s posture; a group for a
 -- melded host (CR 713.8c), Event.Binding.setArrivals' shape. Kept only for an
--- ability that reads it (CR 609.7a, Event.Trigger.hostArrivalIfRead).
+-- ability that reads it (CR 609.7a, Event.Trigger.arrivalsIfRead).
 departedCard :: SlotName
 departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 

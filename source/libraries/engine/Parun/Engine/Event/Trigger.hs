@@ -1397,17 +1397,32 @@ batchScoped condition = case condition of
 eventGroups :: [LoggedEvent.LoggedEvent] -> [NonEmpty.NonEmpty LoggedEvent.LoggedEvent]
 eventGroups = NonEmpty.groupBy (\a b -> LoggedEvent.group a == LoggedEvent.group b)
 
--- CR 609.7a: an Attached Leaves trigger's Binding.departedCard, the host's CR
--- 400.7e new object, kept only where the ability reads it. Journey to
--- Eternity's "return it" refers to that card; Screams from Within's text never
--- names it, so bound unread it would be a source the ability refers to
--- (Resolve.Common.referredToSources). The scenario
+-- CR 609.7a: a Leaves trigger's CR 400.7e new objects, Binding.became and the
+-- Attached form's Binding.departedCard, kept only where the ability reads them.
+-- Rancor's and Journey to Eternity's "return it" refer to that card; Doomed
+-- Traveler's and Screams from Within's text never names it, so bound unread it
+-- would be a source the ability refers to (Resolve.Common.referredToSources).
+-- Kept too wherever the slot walk is not the whole of the ability's reads
+-- (Slots.slotsAreExhaustive): Ivory Gargoyle's delayed return reads `became`
+-- off the environment its arm captures (CR 603.7c). Only a Leaves condition's
+-- `became` is a card the event did not name: another condition's is the object
+-- it watched (a damaged permanent, CR 603.2c's batch key), or the arrival its
+-- event IS (CR 603.6). The scenarios
+-- cr-609-7a-a-creature-s-dies-trigger-refers-to-its-graveyard-card-only-if-it-returns-it,
 -- cr-609-7a-an-aura-s-dies-trigger-refers-to-the-host-s-card-only-if-it-returns-it
--- proves it.
-hostArrivalIfRead :: TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
-hostArrivalIfRead ability
-  | Map.member Binding.departedCard (Slots.triggeredAbilitySlots ability) = id
-  | otherwise = Map.delete Binding.departedCard
+-- and, for a delayed trigger,
+-- cr-609-7a-a-delayed-dies-trigger-refers-to-the-graveyard-card-only-if-it-returns-it
+-- prove it.
+arrivalsIfRead :: TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
+arrivalsIfRead ability
+  | leavesOnly (TriggeredAbility.condition ability) && all Slots.slotsAreExhaustive (Modal.allEffects (TriggeredAbility.modal ability)) = \bindings -> foldr Map.delete bindings (filter (`Map.notMember` Slots.triggeredAbilitySlots ability) [Binding.became, Binding.departedCard])
+  | otherwise = id
+  where
+    leavesOnly condition = case condition of
+      TriggerCondition.Leaves {} -> True
+      TriggerCondition.AnyOf conditions -> all leavesOnly conditions
+      TriggerCondition.CausedBy narrowed -> leavesOnly (CausedBy.condition narrowed)
+      _ -> False
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
 -- or Nothing where it triggers once. An ability that reads CR 603.2b's "that
@@ -2481,7 +2496,7 @@ eventTriggersGiven scope standing events gs =
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers (Binding.triggeredCostRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.union (Binding.triggeredCostRecord bindings) (hostArrivalIfRead ab (eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event))) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.union (Binding.triggeredCostRecord bindings) (arrivalsIfRead ab (eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event))) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names (docs/decisions.md,
@@ -3754,7 +3769,7 @@ delayedMatches grouped gs =
           -- floor wherever eventBindings reads that table.
           ( case LoggedEvent.event logged of
               GameEvent.StepBegan _ -> Map.union (DelayedTrigger.bindings entry) (eventSlots entry logged)
-              _ -> Map.union (eventSlots entry logged) (DelayedTrigger.bindings entry)
+              _ -> Map.union (arrivalsIfRead (DelayedTrigger.ability entry) (eventSlots entry logged)) (DelayedTrigger.bindings entry)
           )
           -- CR 603.7a: what tells the ability this becomes apart from one its
           -- source simply has, once it is on the stack.

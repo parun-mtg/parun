@@ -1491,7 +1491,8 @@ merenEndStepSpec s registry =
 --
 -- Unsummon is what makes CR 400.7e's public-zone proviso a real test rather
 -- than one satisfied by construction, which is all it could be while a death
--- was the only look-back condition: a bounced Thragtusk HAS left the
+-- was the only look-back condition: a bounced Synthetic Persistent Roaches, whose
+-- "return it" reads that slot (CR 609.7a), HAS left the
 -- battlefield, so the ability triggers, but it went to a hand, which CR 400.2
 -- makes a hidden zone -- so "can find the new object that it became in the zone
 -- it moved to when the ability triggered, IF THAT ZONE IS A PUBLIC ZONE"
@@ -1503,17 +1504,17 @@ merenEndStepSpec s registry =
 -- battlefield".
 leavesBattlefieldSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 leavesBattlefieldSpec s registry =
-  let -- alice: one Mountain (Lightning Bolt's {R}), a Thragtusk in play, and the
-      -- Bolt in hand. S.identityAnswer targets the least Recipient, and
-      -- Recipient.ToCreature sorts before Recipient.ToPlayer, so the one
-      -- creature on the board is the target without a bespoke interpreter.
-      -- Three damage is lethal to a 5/3 (CR 704.5g).
-      boltBoard = do
+  let -- alice: one Mountain (Lightning Bolt's {R}), the creature the caller
+      -- names in play, and the Bolt in hand. S.identityAnswer targets the least
+      -- Recipient, and Recipient.ToCreature sorts before Recipient.ToPlayer, so
+      -- the one creature on the board is the target without a bespoke
+      -- interpreter. Three damage is lethal to a 5/3 or a 2/2 (CR 704.5g).
+      boltBoard printing = do
         mountain <- S.printingOf s registry "Mountain"
         lightningBolt <- S.printingOf s registry "Lightning Bolt"
-        thragtusk <- S.printingOf s registry "Thragtusk"
-        let (tusk, withTusk) = S.addPermanent thragtusk S.alice (S.landsInPlay mountain 1)
-        pure (tusk, S.handOne lightningBolt withTusk)
+        victim <- S.printingOf s registry printing
+        let (oid, withVictim) = S.addPermanent victim S.alice (S.landsInPlay mountain 1)
+        pure (oid, S.handOne lightningBolt withVictim)
       -- The same board with a bounce spell instead of a burn spell, for the
       -- creature the caller names. One Island pays Unsummon's {U}.
       bounceBoard printing = do
@@ -1531,7 +1532,9 @@ leavesBattlefieldSpec s registry =
             resolved = S.runPure S.identityAnswer cast Stack.resolveTop
             settled = S.runPure S.identityAnswer resolved Engine.settleForPriority
          in (settled, S.runPure S.identityAnswer settled Stack.resolveTop)
-      tuskName = CardName.MkCardName $ Text.pack "Thragtusk"
+      -- Its trigger returns "it", so it reads `became` (CR 609.7a keeps the
+      -- slot only for a trigger that does, Event.Trigger.arrivalsIfRead).
+      roaches = "Synthetic Persistent Roaches"
       -- Every slot stamped on every object currently on the stack, which for
       -- these boards is the one placed trigger.
       stackSlots gs =
@@ -1547,25 +1550,34 @@ leavesBattlefieldSpec s registry =
         -- that the absence above is read as a decision about `became` rather
         -- than as a trigger that was placed with no bindings at all.
         Spec.it s "CR 400.7e a bounce to a HIDDEN zone binds no became slot, though the source slot is still stamped" $ do
-          (tusk, board) <- bounceBoard "Thragtusk"
+          (victim, board) <- bounceBoard roaches
           let (settled, _) = castIt board
               slots = stackSlots settled
-          Spec.assertEqWith s "the departed permanent is CR 113.7a's source" (lookup Binding.triggerSource slots) (Just (Recipient.ToObject tusk))
+          Spec.assertEqWith s "the departed permanent is CR 113.7a's source" (lookup Binding.triggerSource slots) (Just (Recipient.ToObject victim))
           Spec.assertEqWith s "and CR 400.7e's became is absent for a hidden destination" (lookup Binding.became slots) Nothing
         -- The public destination, side by side with the hidden one: the same
         -- condition, the same card, and the slot IS bound -- so its absence
         -- above is CR 400.7e's proviso doing work rather than the condition
         -- simply never binding anything.
         Spec.it s "CR 400.7e a death to a PUBLIC zone does bind became, for the same condition" $ do
-          (tusk, board) <- boltBoard
+          (victim, board) <- boltBoard roaches
+          let (settled, _) = castIt board
+              slots = stackSlots settled
+          Spec.assertEqWith s "the departed permanent is still CR 113.7a's source" (lookup Binding.triggerSource slots) (Just (Recipient.ToObject victim))
+          case lookup Binding.became slots of
+            Just (Recipient.ToObject graveyardId) -> do
+              Spec.assertBool s (graveyardId /= victim) "became is the CR 400.7 incarnation, a different id"
+              Spec.assertEqWith s "and it is the graveyard card" (fmap Face.name (Game.faceOf graveyardId settled)) (Just (CardName.MkCardName (Text.pack roaches)))
+            other -> Spec.assertFailure s ("expected became to name an object, got " <> show other)
+        -- CR 609.7a: Thragtusk's "create a 3/3 Beast" never names the card
+        -- its death made, so the same public destination leaves `became`
+        -- unbound and the card is no source the trigger refers to.
+        Spec.it s "CR 609.7a a death to a public zone binds no became for a trigger that never reads it" $ do
+          (tusk, board) <- boltBoard "Thragtusk"
           let (settled, _) = castIt board
               slots = stackSlots settled
           Spec.assertEqWith s "the departed permanent is still CR 113.7a's source" (lookup Binding.triggerSource slots) (Just (Recipient.ToObject tusk))
-          case lookup Binding.became slots of
-            Just (Recipient.ToObject graveyardId) -> do
-              Spec.assertBool s (graveyardId /= tusk) "became is the CR 400.7 incarnation, a different id"
-              Spec.assertEqWith s "and it is the graveyard card" (fmap Face.name (Game.faceOf graveyardId settled)) (Just tuskName)
-            other -> Spec.assertFailure s ("expected became to name an object, got " <> show other)
+          Spec.assertEqWith s "and became is unbound" (lookup Binding.became slots) Nothing
         -- CR 400.7e's proviso in isolation, one case per zone CR 400.2
         -- classifies, so the branch is pinned to the RULE rather than to the two
         -- destinations the boards above happen to reach. "Graveyard,
