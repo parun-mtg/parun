@@ -9650,6 +9650,11 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- cannot come off the projection here, which sees the object face up
               -- in the zone it is leaving.
               entryFacing = if dest == requestedDest then facing else Facing.FaceUp
+              -- The face the arriving incarnation shows, for mkObj's `face`
+              -- field and the CR 303.4f gate below, which asks about the
+              -- permanent it will be: Journey to Eternity returned transformed is
+              -- a land, no Aura (CR 712.11a).
+              entryFace = if dest == requestedDest && not unlocking then shown else Nothing
               -- CR 608.3f / 707.10f: a copy of a permanent spell "will become a
               -- token permanent as it is put onto the battlefield" -- so the
               -- arriving incarnation's Source is a token's, decided INSIDE the
@@ -9716,7 +9721,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     -- would give Game.resolveFaceFor two answers to choose
                     -- between, one of which stops being right the moment the
                     -- second door opens.
-                    Object.face = if dest == requestedDest && not unlocking then shown else Nothing,
+                    Object.face = entryFace,
                     Object.unlockedHalves = entryUnlocked,
                     -- CR 708.4 / 708.3: the object is turned face down BEFORE it
                     -- is put onto the stack or enters the battlefield, so this is
@@ -9914,7 +9919,13 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
           -- read that does not: a card there has none (CR 109.4), so both judge
           -- the Aura as `chooser`'s (Attach.enteringUnder) -- CR 109.5's "you" on
           -- its enchant ability and CR 702.16k's "Auras that player controls".
-          -- Parun.AuraSpec's Crime // Punishment cases prove it.
+          -- Parun.AuraSpec's Crime // Punishment cases prove it. Its FACE is
+          -- the other: the gate, the offer and the tag read `showing`, the card
+          -- showing `entryFace` (CR 712.11a), so Journey to Eternity returned
+          -- transformed is judged as Atzal, a land. Its two scenarios prove the
+          -- gate; the offer and the tag are a fence, since every pool card whose
+          -- arriving face alone is an Aura (disturb's, Vengeful Strangler's)
+          -- enters seeded.
           --
           -- MINUS `batch`, which is CR 608.2f: the members of a batch enter
           -- simultaneously, so a would-be host arriving beside this Aura is not on
@@ -9972,8 +9983,9 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
           -- as it enters (Copy Enchantment, CR 707.5) is not an Aura on `gs` at
           -- all; seatEnteringAura asks it after the entry loop has made the copy
           -- choice, which CR 614.12a puts first.
+          let showing = Attach.showingFace entryFace oid gs
           settledSeed <-
-            if dest == Zone.Battlefield && entryFacing == Facing.FaceUp && Maybe.isNothing seed && Seq.null defining && Set.member Subtype.Aura (Projection.subtypesOf oid gs)
+            if dest == Zone.Battlefield && entryFacing == Facing.FaceUp && Maybe.isNothing seed && Seq.null defining && Set.member Subtype.Aura (Projection.subtypesOf oid showing)
               then do
                 -- CR 303.4f's "that player" is CR 110.2a's entry controller, which
                 -- is `under` -- falling back to the owner when the effect named
@@ -9984,7 +9996,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                     -- restriction is the Aura's own enchant ability, so there is
                     -- no resolution whose slots the filter could name -- and
                     -- CanHostSubject, the whole filter here, names none.
-                    hosts = filter (not . maybe False (`Set.member` batch) . Recipient.objectOf) (Attach.entryHostsFor chooser oid gs)
+                    hosts = filter (not . maybe False (`Set.member` batch) . Recipient.objectOf) (Attach.entryHostsFor chooser oid showing)
                 chosen <- Attach.chooseEntryHost chooser oid hosts
                 -- THE TAG the Aura's own enchant slot produced, never a hand-built
                 -- ToObject: Sba.stillLegalEnchant compares the (pool, tag) pair, so
@@ -9995,7 +10007,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                 -- "remains in its current zone" too, and is unreachable rather than
                 -- a second reading: entryHostsFor admits every candidate through that
                 -- same function.
-                pure (fmap Just (chosen >>= \h -> Attach.entryAttachmentFor chooser oid h gs))
+                pure (fmap Just (chosen >>= \h -> Attach.entryAttachmentFor chooser oid h showing))
               else pure (Just seed)
           case settledSeed of
             Nothing -> pure Seq.empty

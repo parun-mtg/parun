@@ -37,8 +37,8 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Target as Target
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import Parun.Types.Game (Game)
 import Parun.Types.GameState (GameState)
@@ -351,15 +351,15 @@ enteringUnder :: PlayerId -> ObjectId -> GameState -> GameState
 enteringUnder player subject gs =
   gs {GameState.objects = Map.adjust (\obj -> obj {Object.enteredUnder = Just player}) subject (GameState.objects gs)}
 
--- CR 712.11a: `gs` with `subject` showing its back face, for a move the effect
--- says is transformed, so CR 303.4f's offer reads the enchant ability of the
--- permanent it will be (Radiant Grace's back face enchants a player).
--- Unchanged for a card with no back face. Hypothetical, enteringUnder's
--- posture.
-showingBackFace :: ObjectId -> GameState -> GameState
-showingBackFace subject gs = case Game.cardOf subject gs >>= Card.backFace of
+-- `gs` with `subject` showing the face it will enter with, so CR 303.4f's
+-- offer reads the permanent it will be: CR 712.11a's back face for a move the
+-- effect says is transformed (Radiant Grace's back face enchants a player;
+-- Journey to Eternity's is no Aura at all). Unchanged for Nothing.
+-- Hypothetical, enteringUnder's posture.
+showingFace :: Maybe CardName.CardName -> ObjectId -> GameState -> GameState
+showingFace shown subject gs = case shown of
   Nothing -> gs
-  Just back -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.face = Just (Face.name back)}) subject (GameState.objects gs)}
+  Just name -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.face = Just name}) subject (GameState.objects gs)}
 
 -- CR 303.4f's choice over entryHostsFor's offer, made by `chooser`, the player
 -- the Aura enters under.
