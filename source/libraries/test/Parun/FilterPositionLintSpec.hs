@@ -604,7 +604,7 @@ slotWeights :: Value.Value -> [Value.Value]
 slotWeights value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
-        named k v = case v of
+        named v k = case v of
           Value.Object inner -> [Pair.value p | p <- Object.unwrap inner, String.unwrap (Pair.name p) == Text.pack k]
           _ -> []
         slots v = case v of
