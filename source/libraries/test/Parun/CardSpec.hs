@@ -5658,12 +5658,13 @@ restrictionFilters restriction =
 manaRiderFilters :: ManaRider.ManaRider -> [Filter.Type.Filter Keyword.Keyword]
 manaRiderFilters rider = [ManaRider.condition rider]
 
--- What a rider's grant carries: its keyword's and its duration's Filters,
--- framed as each frames its own.
+-- What a rider's payload carries: a grant's keyword's and duration's Filters,
+-- or its counters', framed as each frames its own.
 manaRiderEffectFilters :: ManaRiderEffect.ManaRiderEffect -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 manaRiderEffectFilters effect = case effect of
   ManaRiderEffect.CantBeCountered -> []
   ManaRiderEffect.GainsKeyword keyword duration -> keywordFilters keyword <> durationFilters duration
+  ManaRiderEffect.EntersWithCounters counters -> withCountersFilters counters
 
 -- The predicate CR 106.7's "could produce" carries, or "each color among".
 manaProductionFilters :: ManaProduction.ManaProduction -> [Filter.Type.Filter Keyword.Keyword]

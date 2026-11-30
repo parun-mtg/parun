@@ -4076,6 +4076,7 @@ manaRiderEffectChildren :: (Applicative f) => ManaChildren f -> ManaRiderEffect.
 manaRiderEffectChildren c effect = case effect of
   ManaRiderEffect.CantBeCountered -> pure effect
   ManaRiderEffect.GainsKeyword granted lasting -> ManaRiderEffect.GainsKeyword <$> manaKeyword c granted <*> manaDuration c lasting
+  ManaRiderEffect.EntersWithCounters (WithCounters.MkWithCounters counters) -> ManaRiderEffect.EntersWithCounters . WithCounters.MkWithCounters <$> traverse (manaQuantity c) counters
 
 -- | A spend-as-though clause's children (CR 609.4b). Whether it is the only
 -- way that mana pays is left as it is.
