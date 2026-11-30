@@ -79,7 +79,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 120.3 / 704.5i vs 701.8: the Assassin token's trigger destroys a planeswalker it deals damage to",
+  "description": "CR 120.3 / 701.8a: the Assassin token's trigger destroys a planeswalker it deals damage to",
   "note": "Bob's Jace Beleren has 6 loyalty; the 1/1 Assassin deals only 1 damage, so only its own trigger (and Vraska's counter trigger, ordered first) can take Jace off the battlefield. Deathtouch alone never destroys a planeswalker.",
   "timeline": [
     {

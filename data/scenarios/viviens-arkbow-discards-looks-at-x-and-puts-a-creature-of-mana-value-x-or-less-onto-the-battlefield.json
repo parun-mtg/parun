@@ -58,7 +58,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 107.3 / 701.20: the Arkbow looks at the top X cards, may put a creature with mana value X or less onto the battlefield, rest on the bottom",
+  "description": "CR 107.3 / 401.4: the Arkbow looks at the top X cards, may put a creature with mana value X or less onto the battlefield, rest on the bottom",
   "note": "X=2: the top two cards are Serra Angel (too big) and Grizzly Bears; Bears enters, the Angel goes to the bottom with the unlooked cards above it.",
   "timeline": [
     {

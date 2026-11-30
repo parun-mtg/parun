@@ -49,7 +49,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.20 / 701.24: the Grizzly looks at the top card; a creature may go to hand, otherwise it goes to the bottom",
+  "description": "CR 701.20a / 401.4: the Grizzly looks at the top card; a creature may go to hand, otherwise it goes to the bottom",
   "note": "Library: Forest, Island, Island.",
   "timeline": [
     {

@@ -69,7 +69,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 611.2a / 702.9 / 702.15: Vivien's +1 gives up to one target creature reach and vigilance until her controller's next turn",
+  "description": "CR 611.2a / 702.17 / 702.20: Vivien's +1 gives up to one target creature reach and vigilance until her controller's next turn",
   "note": "Serra Angel stays untapped without vigilance only if it has it; the checks read the keywords right after the +1.",
   "timeline": [
     {
