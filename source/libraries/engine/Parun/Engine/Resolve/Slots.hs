@@ -4228,8 +4228,10 @@ stackTargetSlots obj oid gs =
 -- rule rather than a shortcut: every one of the copy's targets must be the same
 -- object, and one object cannot fill two instances of "target" in one slot.
 --
--- Legality is measured against the ORIGINAL -- the copy does not exist yet --
--- and from `perspective`'s seat, which each caller names. Rule 707.10c's own
+-- Legality is measured against `judged`, the object the caller picks:
+-- copyStatedTargets passes a hypothetical copy minted on a scratch board, while
+-- copyForEachTargets and framedByRetargets pass the original. It is judged from
+-- `perspective`'s seat, which each caller also names. Rule 707.10c's own
 -- derivation, with the same seed: the slots being written are dropped from the
 -- environment, so a sibling read is not answered off the target it is about to
 -- replace.
@@ -4241,20 +4243,20 @@ stackTargetSlots obj oid gs =
 -- An original that has left the stack is read as it last existed (CR 608.2h),
 -- through lastKnownOriginal below.
 copyRetargets :: PlayerId -> ObjectId -> GameState -> [Recipient] -> [(Recipient, Map.Map SlotName (Set Recipient))]
-copyRetargets perspective original live candidates = Maybe.fromMaybe [] $ do
-  let gs = lastKnownOriginal original live
-  obj <- Game.lookupObject original gs
-  let slots = stackTargetSlots obj original gs
-      current = targetsOnStack original gs
+copyRetargets perspective judged live candidates = Maybe.fromMaybe [] $ do
+  let gs = lastKnownOriginal judged live
+  obj <- Game.lookupObject judged gs
+  let slots = stackTargetSlots obj judged gs
+      current = targetsOnStack judged gs
       seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
-      fresh = Target.legalSets (resolvingKind original gs) (resolvingAbilityName original gs) (Just perspective) False seed original slots gs
+      fresh = Target.legalSets (resolvingKind judged gs) (resolvingAbilityName judged gs) (Just perspective) False seed judged slots gs
       takes candidate slot = Set.filter (Recipient.sameReferent candidate) (Map.findWithDefault Set.empty slot fresh)
       pick candidate =
         let chosen = Map.mapWithKey (\slot _ -> takes candidate slot) current
          in if not (Map.null current)
               && and (Map.elems (Map.map ((== 1) . Set.size) current))
               && and (Map.elems (Map.map ((== 1) . Set.size) chosen))
-              && Target.jointlyCoherent (resolvingKind original gs) (resolvingAbilityName original gs) (Just perspective) seed original slots chosen gs
+              && Target.jointlyCoherent (resolvingKind judged gs) (resolvingAbilityName judged gs) (Just perspective) seed judged slots chosen gs
               then Just (candidate, chosen)
               else Nothing
   pure (Maybe.mapMaybe pick candidates)

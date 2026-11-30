@@ -1,0 +1,268 @@
+1 Affectionate Indrik
+1 Arboretum Elemental
+1 Arclight Phoenix
+1 Artful Takedown
+1 Assassin's Trophy
+1 Assure // Assemble
+1 Attendant of Vraska
+1 Aurelia, Exemplar of Justice
+1 Barging Sergeant
+1 Barrier of Bones
+1 Bartizan Bats
+1 Beacon Bolt
+1 Beamsplitter Mage
+1 Beast Whisperer
+1 Blade Instructor
+1 Blood Operative
+1 Book Devourer
+1 Boros Challenger
+1 Boros Guildgate
+1 Boros Locket
+1 Bounty Agent
+1 Bounty of Might
+1 Burglar Rat
+1 Camaraderie
+1 Candlelight Vigil
+1 Capture Sphere
+1 Centaur Peacemaker
+1 Chamber Sentry
+1 Chance for Glory
+1 Charnel Troll
+1 Chemister's Insight
+1 Child of Night
+1 Chromatic Lantern
+1 Circuitous Route
+1 Citywatch Sphinx
+1 Citywide Bust
+1 Collar the Culprit
+1 Command the Storm
+1 Conclave Cavalier
+1 Conclave Guildmage
+1 Conclave Tribunal
+1 Connive // Concoct
+1 Cosmotronic Wave
+1 Crackling Drake
+1 Creeping Chill
+1 Crush Contraband
+1 Crushing Canopy
+1 Darkblade Agent
+1 Dawn of Hope
+1 Dazzling Lights
+1 Dead Weight
+1 Deadly Visit
+1 Deafening Clarion
+1 Demotion
+1 Devious Cover-Up
+1 Devkarin Dissident
+1 Dimir Guildgate
+1 Dimir Informant
+1 Dimir Locket
+1 Dimir Spybug
+1 Direct Current
+1 Discovery // Dispersal
+1 Disdainful Stroke
+1 Disinformation Campaign
+1 District Guide
+1 Divine Visitation
+1 Doom Whisperer
+1 Douser of Lights
+1 Dream Eater
+1 Drowned Secrets
+1 Electrostatic Field
+1 Emmara, Soul of the Accord
+1 Enhanced Surveillance
+1 Erratic Cyclops
+1 Erstwhile Trooper
+1 Etrata, the Silencer
+1 Expansion // Explosion
+1 Experimental Frenzy
+1 Fearless Halberdier
+1 Find // Finality
+1 Fire Urchin
+1 Firemind's Research
+1 Flight of Equenauts
+1 Flower // Flourish
+1 Forest
+1 Fresh-Faced Recruit
+1 Garrison Sergeant
+1 Gatekeeper Gargoyle
+1 Gateway Plaza
+1 Generous Stray
+1 Gird for Battle
+1 Glaive of the Guildpact
+1 Glowspore Shaman
+1 Goblin Banneret
+1 Goblin Cratermaker
+1 Goblin Electromancer
+1 Goblin Locksmith
+1 Golgari Findbroker
+1 Golgari Guildgate
+1 Golgari Locket
+1 Golgari Raiders
+1 Grappling Sundew
+1 Gravitic Punch
+1 Gruesome Menagerie
+1 Guild Summit
+1 Guildmages' Forum
+1 Haazda Marshal
+1 Hammer Dropper
+1 Hatchery Spider
+1 Healer's Hawk
+1 Hellkite Whelp
+1 Hired Poisoner
+1 Hitchclaw Recluse
+1 House Guildmage
+1 Hunted Witness
+1 Hypothesizzle
+1 Impervious Greatwurm
+1 Inescapable Blaze
+1 Inspiring Unicorn
+1 Integrity // Intervention
+1 Intrusive Packbeast
+1 Invert // Invent
+1 Ionize
+1 Ironshell Beetle
+1 Island
+1 Izoni, Thousand-Eyed
+1 Izzet Guildgate
+1 Izzet Locket
+1 Join Shields
+1 Justice Strike
+1 Knight of Autumn
+1 Kraul Foragers
+1 Kraul Harpooner
+1 Kraul Raider
+1 Kraul Swarm
+1 Lava Coil
+1 Lazav, the Multifarious
+1 League Guildmage
+1 Leapfrog
+1 Ledev Champion
+1 Ledev Guardian
+1 Legion Guildmage
+1 Legion Warboss
+1 Light of the Legion
+1 Lotleth Giant
+1 Loxodon Restorer
+1 Luminous Bonds
+1 Maniacal Rage
+1 March of the Multitudes
+1 Mausoleum Secrets
+1 Maximize Altitude
+1 Maximize Velocity
+1 Mephitic Vapors
+1 Midnight Reaper
+1 Might of the Masses
+1 Mission Briefing
+1 Mnemonic Betrayal
+1 Molderhulk
+1 Moodmark Painter
+1 Mountain
+1 Murmuring Mystic
+1 Muse Drake
+1 Narcomoeba
+1 Necrotic Wound
+1 Never Happened
+1 Nightveil Predator
+1 Nightveil Sprite
+1 Niv-Mizzet, Parun
+1 Notion Rain
+1 Nullhide Ferox
+1 Ochran Assassin
+1 Omnispell Adept
+1 Ornery Goblin
+1 Overgrown Tomb
+1 Pack's Favor
+1 Parhelion Patrol
+1 Passwall Adept
+1 Pause for Reflection
+1 Pelt Collector
+1 Pilfering Imp
+1 Piston-Fist Cyclops
+1 Pitiless Gorgon
+1 Plaguecrafter
+1 Plains
+1 Portcullis Vine
+1 Precision Bolt
+1 Prey Upon
+1 Price of Fame
+1 Quasiduplicate
+1 Radical Idea
+1 Ral's Dispersal
+1 Ral's Staticaster
+1 Ral, Caller of Storms
+1 Ral, Izzet Viceroy
+1 Rampaging Monument
+1 Response // Resurgence
+1 Rhizome Lurcher
+1 Righteous Blow
+1 Risk Factor
+1 Ritual of Soot
+1 Roc Charger
+1 Rosemane Centaur
+1 Rubblebelt Boar
+1 Runaway Steam-Kin
+1 Sacred Foundry
+1 Selective Snare
+1 Selesnya Guildgate
+1 Selesnya Locket
+1 Severed Strands
+1 Siege Wurm
+1 Silent Dart
+1 Sinister Sabotage
+1 Skyknight Legionnaire
+1 Skyline Scout
+1 Smelt-Ward Minotaur
+1 Sonic Assault
+1 Spinal Centipede
+1 Sprouting Renewal
+1 Status // Statue
+1 Steam Vents
+1 Street Riot
+1 Sumala Woodshaper
+1 Sunhome Stalwart
+1 Sure Strike
+1 Swamp
+1 Swarm Guildmage
+1 Swathcutter Giant
+1 Swiftblade Vindicator
+1 Sworn Companions
+1 Tajic, Legion's Edge
+1 Take Heart
+1 Temple Garden
+1 Tenth District Guard
+1 Thief of Sanity
+1 Thought Erasure
+1 Thoughtbound Phantasm
+1 Thousand-Year Storm
+1 Torch Courier
+1 Trostani Discordant
+1 Truefire Captain
+1 Undercity Necrolisk
+1 Undercity Uprising
+1 Underrealm Lich
+1 Unexplained Disappearance
+1 Unmoored Ego
+1 Urban Utopia
+1 Vedalken Mesmerist
+1 Veiled Shade
+1 Venerated Loxodon
+1 Vernadi Shieldmate
+1 Vicious Rumors
+1 Vigorspore Wurm
+1 Vivid Revival
+1 Vraska's Stoneglare
+1 Vraska, Golgari Queen
+1 Vraska, Regal Gorgon
+1 Wall of Mist
+1 Wand of Vertebrae
+1 Wary Okapi
+1 Watcher in the Mist
+1 Watery Grave
+1 Wee Dragonauts
+1 Whisper Agent
+1 Whispering Snitch
+1 Wild Ceratok
+1 Wishcoin Crab
+1 Wojek Bodyguard
+1 Worldsoul Colossus
