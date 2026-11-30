@@ -32,6 +32,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
+import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.TargetRestriction as TargetRestriction
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -44,6 +45,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import Parun.Types.Card (Card)
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
@@ -85,6 +87,8 @@ import Parun.Types.SlotName (SlotName)
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
+import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
 import Parun.Types.TargetSlot (TargetSlot)
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -1271,7 +1275,7 @@ stillLegal kind reader perspective bindings acquisition source recipient slot gs
 stillLegalAmong :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> Maybe PlayerId -> Map SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId -> TargetSlot -> Set Recipient -> GameState -> Set Recipient
 stillLegalAmong kind reader perspective bindings acquisition source slot recipients gs =
   let alone = Set.filter (\recipient -> stillLegal kind reader perspective bindings acquisition source recipient slot gs) recipients
-   in Set.difference alone (Set.union (togetherRefused slot alone gs) (totalRefused (countingBy reader perspective bindings source gs) slot alone gs))
+   in Set.difference alone (Set.union (togetherRefused acquisition source slot alone gs) (totalRefused (countingBy reader perspective bindings source gs) slot alone gs))
 
 -- CR 303.4c: is `recipient` still one the slot ADMITS -- the same membership
 -- question stillLegal asks, minus rule 702's targeting restrictions. See
@@ -1562,8 +1566,8 @@ crowdedPairs among slots =
 --     filter keeps, so a gauge member is classed by its own count (`valueOf`
 --     with it alone bound), and the reader's members by their legality
 --     (`legalUnder`) at every value the gauge could give it;
---   * a `together` reads each member's zone, and a `total` each member's
---     weight;
+--   * a `together` reads each member's zone or its subtypes of the family,
+--     and a `total` each member's weight;
 --   * a Differing `together` reads only the values a member shares with
 --     another candidate: a value no other holds collides with nothing, so the
 --     distinctly named members of a "different names" slot are one class. A
@@ -1573,7 +1577,7 @@ crowdedPairs among slots =
 -- Parun.CostSpec's "Synthetic Wide Verdict", "Graceful Takedown", "Behold the
 -- Sinister Six!" and "Scout for Survivors" groups prove the gauge, the
 -- exclusion, the Differing values and the weights.
-jointSignature :: GameState -> (TargetSlot -> Map SlotName Binding.Type.Binding -> Maybe Integer) -> (Map SlotName Binding.Type.Binding -> TargetSlot -> Set Recipient) -> Set SlotName -> Set SlotName -> Map SlotName TargetSlot -> Map SlotName (Set Recipient) -> Set SlotName -> Recipient -> Either Recipient (Maybe (Zone.Zone, Maybe PlayerId), [Maybe (Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))], [Integer], [Maybe Integer], [Bool])
+jointSignature :: GameState -> (TargetSlot -> Map SlotName Binding.Type.Binding -> Maybe Integer) -> (Map SlotName Binding.Type.Binding -> TargetSlot -> Set Recipient) -> Set SlotName -> Set SlotName -> Map SlotName TargetSlot -> Map SlotName (Set Recipient) -> Set SlotName -> Recipient -> Either Recipient (Maybe (Zone.Zone, Maybe PlayerId), [Maybe (Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))], [Set Subtype.Subtype], [Integer], [Maybe Integer], [Bool])
 jointSignature gs valueOf legalUnder apart matched slots sets =
   let declared = Map.keysSet slots
       referent = aimedAt
@@ -1590,10 +1594,11 @@ jointSignature gs valueOf legalUnder apart matched slots sets =
             zone = if any ((== Just Together.InOneZone) . TargetSlot.together) heldSlots then zoneHolding gs r else Nothing
             shares name axis = if Set.member name matched then Set.empty else Map.findWithDefault Set.empty axis sharedOn
             differing = [fmap (Set.intersection (shares name axis)) (differingValues axis gs r) | (name, Just (Together.Differing axis)) <- Map.toList (fmap TargetSlot.together heldSlots)]
+            subtyped = [subtypesIn family gs r | Just (Together.OfChosenSubtype family) <- fmap TargetSlot.together (Map.elems heldSlots)]
             weights = [weighing gs weight r | Just (TotalCap.MkTotalCap weight _) <- fmap TargetSlot.total (Map.elems heldSlots)]
             counted = [valueOf slot (Map.singleton gauge (Binding.toRecipients (Set.singleton r))) | (_, slot, gauge) <- gauges, Set.member gauge held]
             legality = [Set.member (referent r) legal | (reader, _, _) <- gauges, Set.member reader held, legal <- Map.findWithDefault [] reader legalAt]
-         in if not (Set.disjoint held apart) || crowded then Left r else Right (zone, differing, weights, counted, legality)
+         in if not (Set.disjoint held apart) || crowded then Left r else Right (zone, differing, subtyped, weights, counted, legality)
 
 -- CR 601.2c: the counts each slot may be answered with, narrowed by its legal set
 -- exactly as chooseTargets narrows the offer (announcedRange, slotCapacities) --
@@ -2076,8 +2081,8 @@ slotCapacities counting x slots sets gs =
                in Natural.length (takeWhile (<= toInteger (counting most)) (drop 1 (scanl (+) 0 weights)))
         _ -> Natural.length legal
       -- TargetSlot's `together`: the most of the legal set one zone holds, plus
-      -- whatever is in none, or the most of it no two of which share a value
-      -- (togetherRefused).
+      -- whatever is in none, the most of it no two of which share a value, or
+      -- the most of it one subtype of the family holds (togetherRefused).
       togetherCapacity slot legal = case TargetSlot.together slot of
         Nothing -> Natural.length legal
         Just Together.InOneZone ->
@@ -2085,6 +2090,7 @@ slotCapacities counting x slots sets gs =
               loose = Natural.length (Set.filter (Maybe.isNothing . zoneHolding gs) legal)
            in loose + Foldable.foldl' max 0 held
         Just (Together.Differing axis) -> mostApart (Maybe.mapMaybe (differingValues axis gs) (Set.toList legal))
+        Just (Together.OfChosenSubtype family) -> Foldable.foldl' max 0 (Map.fromListWith (+) [(subtype, 1 :: Natural) | r <- Set.toList legal, subtype <- Set.toList (subtypesIn family gs r)])
       scoped name slot =
         let legal = legalOf name
          in case scopeSlot (TargetSlot.pool slot) of
@@ -2578,7 +2584,7 @@ jointlyIllegalGiven kind reader pools perspective unannounced seed source slots 
         let picked = Map.findWithDefault Set.empty slot chosen
          in Set.union
               (Set.difference picked (legalRecipientsGiven kind reader pools perspective unannounced bindings (Game.acquisitionFor reader source gs) source targetSlot gs))
-              (Set.union (togetherRefused targetSlot picked gs) (totalRefused (countingBy reader perspective seed source gs) targetSlot picked gs))
+              (Set.union (togetherRefused (Game.acquisitionFor reader source gs) source targetSlot picked gs) (totalRefused (countingBy reader perspective seed source gs) targetSlot picked gs))
    in Map.mapWithKey refused (Map.filter (jointlyJudged (Map.keysSet slots)) slots)
 
 -- CR 601.2c: the targets a slot's `together` refuses as a whole -- every one of
@@ -2589,8 +2595,14 @@ jointlyIllegalGiven kind reader pools perspective unannounced seed source slots 
 -- left to re-check: a card leaving its graveyard is illegal on its own (CR
 -- 400.7), and a card's graveyard is its owner's (CR 400.3).
 -- data/scenarios/target's Behold the Sinister Six! case proves `Differing`.
-togetherRefused :: TargetSlot -> Set Recipient -> GameState -> Set Recipient
-togetherRefused slot picked gs = case TargetSlot.together slot of
+--
+-- An OfChosenSubtype slot is judged against the subtype `source` recorded
+-- (announceChosenSubtype), each target on its own, once there is one: CR
+-- 608.2b's re-check and CR 115.7's change of targets, a copy's included (CR
+-- 707.10). Before it, at the announcement, the targets must have one in common.
+-- The scenarios named for Selective Snare prove both.
+togetherRefused :: Acquisition.Acquisition -> ObjectId -> TargetSlot -> Set Recipient -> GameState -> Set Recipient
+togetherRefused acquisition source slot picked gs = case TargetSlot.together slot of
   Nothing -> Set.empty
   Just Together.InOneZone
     | Set.size (Set.fromList (Maybe.mapMaybe (zoneHolding gs) (Set.toList picked))) > 1 -> picked
@@ -2598,6 +2610,43 @@ togetherRefused slot picked gs = case TargetSlot.together slot of
   Just (Together.Differing axis)
     | maybe False keptApart (traverse (differingValues axis gs) (Set.toList picked)) -> Set.empty
     | otherwise -> picked
+  Just (Together.OfChosenSubtype family) -> case NonEmpty.head <$> Game.choiceWithLastKnown Chosen.Subtype acquisition source gs of
+    Just chosen -> Set.filter (Set.notMember chosen . subtypesIn family gs) picked
+    Nothing
+      | Set.null picked || not (Set.null (sharedSubtypes family gs picked)) -> Set.empty
+      | otherwise -> picked
+
+-- CR 205.3: a target's subtypes of the family, off its CR 613 projection, so a
+-- changeling has every creature type (CR 702.73a). None for a player.
+subtypesIn :: SubtypeFamily.SubtypeFamily -> GameState -> Recipient -> Set Subtype.Subtype
+subtypesIn family gs recipient = maybe Set.empty (\oid -> Set.filter (Subtype.Engine.inFamily family) (Filter.subtypes (Projection.viewOfObject oid gs))) (Recipient.objectOf recipient)
+
+-- The subtypes of the family every one of these targets has; every subtype of
+-- it for no target.
+sharedSubtypes :: SubtypeFamily.SubtypeFamily -> GameState -> Set Recipient -> Set Subtype.Subtype
+sharedSubtypes family gs picked = case fmap (subtypesIn family gs) (Set.toList picked) of
+  [] -> Set.fromList (filter (Subtype.Engine.inFamily family) [minBound .. maxBound])
+  first : rest -> List.foldl' Set.intersection first rest
+
+-- CR 601.2c: the caster's choice of the subtype an OfChosenSubtype slot's
+-- targets have in common, among those the announced targets share, recorded
+-- on the spell as Event.chooseQuality records a resolution's, so
+-- togetherRefused and Filter.HasChosenSubtype read it. Selective Snare's
+-- ruling (2018-10-05) has the type chosen before the targets; asked after
+-- them, among the types they share, the same announcements are legal.
+--
+-- Unprinted: an OfChosenSubtype slot on an ability, or two on one spell.
+-- Parun.AbilitySlotLintSpec's "no card writes an OfChosenSubtype slot outside a
+-- spell's one" keeps them out of card data.
+announceChosenSubtype :: PlayerId -> ObjectId -> Map SlotName TargetSlot -> Map SlotName (Set Recipient) -> Game ()
+announceChosenSubtype pid oid slots chosen =
+  Foldable.for_ (Map.toList slots) $ \(name, slot) -> case TargetSlot.together slot of
+    Just (Together.OfChosenSubtype family) -> do
+      gs <- State.get
+      let shared = sharedSubtypes family gs (Map.findWithDefault Set.empty name chosen)
+      picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) pid (Set.toAscList shared)
+      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton subtype))) oid g)
+    _ -> pure ()
 
 -- Whether no two of these value sets share a value: a group's members kept
 -- apart on its Filter.differingOf axes.

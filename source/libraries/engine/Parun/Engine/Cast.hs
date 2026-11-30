@@ -4923,6 +4923,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                   if not (Target.selectionLegal StackObjectKind.Spell Nothing (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen bestowedGs)
                     then reject
                     else do
+                      Target.announceChosenSubtype pid sid slots chosen
                       -- CR 601.2d: the division among the targets just fixed.
                       announcedDivisions <- Target.announceDivision Nothing pid sid sid seed slots seats chosen
                       case announcedDivisions of
