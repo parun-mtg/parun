@@ -82,7 +82,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 122.1, 613.4c, 704.5g: Finality puts two +1/+1 counters on a creature you control, then gives all creatures -4/-4",
+  "description": "CR 122.1, 613.4c, 704.5f: Finality puts two +1/+1 counters on a creature you control, then gives all creatures -4/-4",
   "timeline": [
     {
       "do": {

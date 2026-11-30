@@ -67,7 +67,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.4c, 702.20, 702.110: Glaive of the Guildpact gives its equipped creature +1/+0 for each Gate you control, vigilance and menace",
+  "description": "CR 613.4c, 702.20, 702.111: Glaive of the Guildpact gives its equipped creature +1/+0 for each Gate you control, vigilance and menace",
   "timeline": [
     {
       "check": {

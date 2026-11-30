@@ -73,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 115.1b, 601.2c: Find returns up to two target creature cards from your graveyard to your hand",
+  "description": "CR 601.2c: Find returns up to two target creature cards from your graveyard to your hand",
   "timeline": [
     {
       "do": {
