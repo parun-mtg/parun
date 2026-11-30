@@ -1203,13 +1203,13 @@ becameSlotSpec s registry =
             "became names the Aura's incarnation, departedCard the host's (CR 400.7e)"
             (Event.eventBindings (Setup.emptyGame S.bothPlayers) (Just bearerArrived) Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Attached, LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer)}) hostDied)
             (Map.fromList [(Binding.became, Binding.toObject bearerArrived), (Binding.departedCard, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
-          -- CR 303.4b's half stands alone where the bearer reached no graveyard:
-          -- the host's departure is the EVENT's datum and CR 704.5n's Equipment
-          -- shape does not withhold it, which is why eventBindingSlots claims the
-          -- two slots on different arguments.
+          -- The host's half stands alone where the bearer reached no graveyard:
+          -- its old object (CR 303.4b) and its new one (CR 400.7e) are the
+          -- EVENT's data and CR 704.5n's Equipment shape withholds neither,
+          -- which is why eventBindings takes `became` as a separate argument.
           Spec.assertEqWith
             s
-            "and the host alone where the bearer reached no graveyard"
+            "and the host's objects alone where the bearer reached no graveyard"
             (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Attached, LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer)}) hostDied)
             (Map.fromList [(Binding.departedCard, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
         -- The pin on Event.eventBindingSlots, the per-CONDITION slot set the
