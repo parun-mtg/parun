@@ -88,8 +88,8 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "Journey to Eternity returns no token host",
-  "note": "CR 704.5d: the dead Bears token ceases to exist before the trigger resolves, so the new object the trigger found is gone and nothing returns it.",
+  "description": "Journey to Eternity returns no token host, but still returns itself transformed",
+  "note": "CR 704.5d: the dead Bears token ceases to exist before the trigger resolves, so the new object the trigger found is gone and nothing returns it. Journey to Eternity still returns: it enters as Atzal, Cave of Eternity, a land (CR 712.11a), so CR 303.4g's missing host does not hold it in the graveyard.",
   "timeline": [
     {
       "do": {
@@ -175,6 +175,32 @@
         "View": {
           "is": [],
           "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Journey to Eternity",
+          "count": 0,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Types": {
+          "object": "Atzal, Cave of Eternity",
+          "types": [
+            "Land"
+          ]
         }
       },
       "player": "alice",
