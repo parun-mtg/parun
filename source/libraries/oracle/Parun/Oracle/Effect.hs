@@ -854,7 +854,7 @@ joined context predicates = case predicates of
           <> imperativeAnd
     -- Free: two sentences (Afterlife Insurance), "and" (Bad Deal) or, after
     -- an imperative, ", then" (Macabre Waltz) or "and" (Sorcerer's Strongbox).
-    | Predicate.implied p || Predicate.implied q -> apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
+    | Predicate.implied p || Predicate.implied q -> apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> statedAndImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
     -- Free: "and" (Vampiric Feast), two sentences (Soul Shred) or, after an
     -- instruction naming no subject, ", then" (Rust Harvester).
     | otherwise -> together <> apart <> togetherX <> durationFirst <> durationFirstX <> subjectlessThen <> sourceAgain
@@ -900,6 +900,9 @@ joined context predicates = case predicates of
       -- "this creature gets +1/+0 until end of turn, then scry 1").
       statedThenImperative = [(Prose.sentence (clauseText p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Maybe.isJust (Predicate.subject p), not (Predicate.implied p), Predicate.implied q]
       serial t = [Text.dropEnd 5 before <> rest | let (before, rest) = Text.breakOnEnd (Text.pack ", then ") t, not (Text.null before)]
+      -- Free: an imperative joined to the "you" of a stated clause (Izoni,
+      -- Thousand-Eyed's "You gain 1 life and draw a card").
+      statedAndImperative = [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | fmap Target.wording (Predicate.subject p) == Just (Text.pack "you"), not (Predicate.implied p), Predicate.implied q]
       andImperative = [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Maybe.isNothing (Predicate.subject p), Predicate.implied q]
       -- Free: an imperative joined to a stated subject (Vampire Gourmand).
       imperativeAnd = [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q) | Predicate.implied p, not (Predicate.implied q)]
