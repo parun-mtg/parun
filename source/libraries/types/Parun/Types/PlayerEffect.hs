@@ -236,9 +236,10 @@ data PlayerEffect
     ExilesFoundWhileSearching
   | -- | CR 508.1c / Angelic Arbiter: this player can't attack with creatures.
     CantAttackWithCreatures
-  | -- | CR 508.1d / 508.1h / 611.2c / Forbidding Spirit: creatures attacking
-    -- this player, or what the cost's scope names beside them, cost this to
-    -- attack (Parun.Engine.AttackCost.costsOn).
+  | -- | CR 508.1d / 508.1h / 611.2c / Forbidding Spirit, War Tax: creatures
+    -- attacking this player, or what the cost's scope names beside them, cost
+    -- this to attack; under EveryAttack, this player's attacking creatures do
+    -- (Parun.Engine.AttackCost.costsOn).
     CostToAttack AttackCost.AttackCost
   | -- | CR 601.3a / Damping Engine: this player can't cast a spell matching the
     -- Filter, read against the proposal's projection; the Quantity, read with

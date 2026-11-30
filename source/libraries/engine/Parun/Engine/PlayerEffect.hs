@@ -132,6 +132,7 @@ import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PaymentSubject as PaymentSubject
+import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PerTarget as PerTarget
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
@@ -6179,7 +6180,8 @@ overPlayerRefs f effect = case effect of
 
 -- CR 608.2h / 611.2d: the quantities a resolving spell or ability determines
 -- once, as it stores this effect: a cost change's `perEach`, Mutated Cultist's
--- "for each counter removed this way". The reader is Parun.Engine.Resolve.Slots'
+-- "for each counter removed this way"; a counted share of a cost to attack, War
+-- Tax's {X}. The reader is Parun.Engine.Resolve.Slots'
 -- report, the writer the bake in Parun.Engine.Resolve.Arms.Objects.affectPlayers.
 -- A per-target count is not among them: it is read against the later cast's
 -- targets (CR 601.2c). Every other arm holds none.
@@ -6188,6 +6190,7 @@ overResolutionQuantities f effect = case effect of
   PlayerEffect.ModifyCost modifier ->
     fmap (\each -> PlayerEffect.ModifyCost modifier {CostModifier.perEach = each}) (traverse f (CostModifier.perEach modifier))
   PlayerEffect.PlayAdditionalLands (LandAllowance.Additional extra) -> PlayerEffect.PlayAdditionalLands . LandAllowance.Additional <$> f extra
+  PlayerEffect.CostToAttack cost | PerCreature.Counted share <- AttackCost.perAttacker cost -> fmap (\q -> PlayerEffect.CostToAttack cost {AttackCost.perAttacker = PerCreature.Counted q}) (f share)
   _ -> pure effect
 
 -- overResolutionQuantities read.
