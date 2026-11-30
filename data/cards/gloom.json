@@ -66,6 +66,10 @@
                   {
                     "type": "HasCardType",
                     "value": "Enchantment"
+                  },
+                  {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
                   }
                 ]
               },

@@ -40,8 +40,17 @@
                 }
               },
               "matching": {
-                "type": "HasCardType",
-                "value": "Planeswalker"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Planeswalker"
+                  },
+                  {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
+                  }
+                ]
               },
               "subject": {
                 "type": "Activations",

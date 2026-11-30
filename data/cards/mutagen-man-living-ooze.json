@@ -52,6 +52,10 @@
                   },
                   {
                     "type": "IsToken"
+                  },
+                  {
+                    "type": "IsInZone",
+                    "value": "Battlefield"
                   }
                 ]
               },

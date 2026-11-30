@@ -174,6 +174,7 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
+import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Conjure as Conjure
@@ -2019,6 +2020,21 @@ faceModals card =
       <> fmap TriggeredAbility.modal (Face.triggeredAbilities card)
       <> fmap TriggeredAbility.modal (delayedDeclarations card)
       <> fmap DungeonRoom.ability (Foldable.toList (Face.rooms card))
+
+-- Does a face whose Oracle text says "Adapt" gate a +1/+1 counter put on its
+-- own +1/+1 counters, the spelling that bypasses Effect.Adapt?
+adaptGatedOnCounters :: Face.Face Card.Type.Card -> Bool
+adaptGatedOnCounters card =
+  maybe False (Text.isInfixOf (Text.pack "Adapt ")) (Face.oracleText card)
+    && any gated [clause | modal <- faceModals card, mode <- Foldable.toList (Modal.modes modal), clause <- Foldable.toList (Mode.clauses mode)]
+  where
+    gated clause = readsOwnCounters (Clause.condition clause) && any putsPlusOne (Clause.effects clause)
+    readsOwnCounters condition = case condition of
+      Just (Condition.Type.Compares compares) -> Compares.measured compares == Quantity.Type.ObjectCounters CounterKind.PlusOnePlusOne
+      _ -> False
+    putsPlusOne effect = case effect of
+      Effect.PutCounters put -> PutCounters.kind put == CounterKind.PlusOnePlusOne
+      _ -> False
 
 -- Does a spell or a mana ability, printed or granted, carry a mode memory?
 -- Only a triggered ability's placement and an activation's announcement read
@@ -7142,6 +7158,23 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (any (\a -> TriggeredAbility.checked a == InterveningCheck.OnTriggerOnly) (triggers face) && not (offending face)) "Quakebringer's checked condition is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a check with no condition"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 701.46a: an adapting face writes Effect.Adapt, the one arm reading
+  -- PlayerEffect.AdaptIgnoringCounters (Biomancer's Familiar), never a
+  -- PutCounters gated on its own +1/+1 counters. Benthic Biomancer doctored to
+  -- that spelling proves the lint is not vacuous.
+  Spec.it s "CR 701.46a no adapting card writes adapt as a counter-gated put" $ do
+    ps <- S.allPrintings s corpus
+    biomancer <- S.printingOf s registry "Benthic Biomancer"
+    let face = S.combinedFace biomancer
+        bare = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.ObjectCounters CounterKind.PlusOnePlusOne) Comparison.Exactly (Quantity.Type.Literal 0))
+        put = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Type.Literal 1) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) Nothing Nothing Nothing)
+        respell clause = clause {Clause.condition = Just bare, Clause.effects = pure put}
+        respellMode mode = mode {Mode.clauses = fmap respell (Mode.clauses mode)}
+        respellAbility ability = ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (ActivatedAbility.modal ability))}}
+        doctored = face {Face.activatedAbilities = fmap respellAbility (Face.activatedAbilities face)}
+    Spec.assertBool s (not (adaptGatedOnCounters face)) "Benthic Biomancer's Effect.Adapt is accepted"
+    Spec.assertBool s (adaptGatedOnCounters doctored) "its counter-gated put is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace adaptGatedOnCounters . Printing.card) ps)) []
   -- CR 605.4a leaves a triggered mana ability no stack object, so nothing spends
   -- its "triggers only once" rider (Event.withinTriggerLimit) or raises its CR
   -- 700.2b mode choice (Engine.placeBorne). No printing carries either, so none
