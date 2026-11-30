@@ -53,7 +53,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.24 / 400.7 whole card: Junktroller taps to put target graveyard card on the bottom of its owner's library",
+  "description": "CR 602.2 / 400.7 whole card: Junktroller taps to put target graveyard card on the bottom of its owner's library",
   "note": "Bob's Hill Giant, from bob's graveyard, goes beneath bob's three Islands, not into alice's library.",
   "timeline": [
     {

@@ -5,12 +5,29 @@
       {
         "battlefield": [
           {
-            "card": "High Alert"
+            "card": "High Alert",
+            "label": "ha"
           },
           {
             "card": "Junktroller",
             "label": "troller",
             "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "p"
+          },
+          {
+            "card": "Island",
+            "label": "i"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
           }
         ],
         "library": [
@@ -30,7 +47,6 @@
             "card": "Island"
           }
         ],
-        "manaPool": "CCWU",
         "name": "alice"
       },
       {
@@ -57,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 510.1a / 508.1a whole card: creatures you control assign damage equal to toughness and may attack despite defender; {2}{W}{U} untaps",
+  "description": "CR 510.1a / 702.3b whole card: creatures you control assign damage equal to toughness and may attack despite defender; {2}{W}{U} untaps",
   "note": "Junktroller (0/6 defender) attacks and deals 6; then its tap is undone by the activated ability.",
   "timeline": [
     {
@@ -82,7 +98,35 @@
       "turn": 1
     },
     {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$p",
+            "$i",
+            "$m1",
+            "$m2"
+          ],
+          "object": "$ha"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "do": "Pass",
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$troller",
+          "tapped": false
+        }
+      },
       "player": "alice",
       "step": "DeclareAttackers",
       "turn": 1

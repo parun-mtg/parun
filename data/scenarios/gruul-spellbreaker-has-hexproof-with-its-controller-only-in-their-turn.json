@@ -71,7 +71,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.11b / 702.136a whole card: during your turn you and Gruul Spellbreaker have hexproof",
+  "description": "CR 702.11b / 702.11c whole card: during your turn you and Gruul Spellbreaker have hexproof",
   "note": "In alice's turn bob's Shock has only bob himself to target, so it needs no choice; in bob's turn the Spellbreaker is targetable and takes 2.",
   "timeline": [
     {
