@@ -13,6 +13,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
@@ -20,7 +21,7 @@ spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
   -- snapshotted target map is what makes "that creature" nameable turns later,
   -- so it is on the wire rather than re-derived -- CR 400.7 has replaced the
   -- installing spell by then.
-  Spec.it s "a rider, its snapshotted targets, and who performs it" $
+  Spec.it s "a rider, its snapshotted targets, who performs it, and what installed it" $
     Common.assertCodec
       s
       PreventionRider.codec
@@ -31,8 +32,9 @@ spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
               (SlotName.MkSlotName (Text.pack "target"))
               (Set.singleton (Recipient.ToCreature (ObjectId.MkObjectId 4))),
           PreventionRider.controller = PlayerId.MkPlayerId 1,
-          PreventionRider.source = ObjectId.MkObjectId 9
+          PreventionRider.source = ObjectId.MkObjectId 9,
+          PreventionRider.kind = Just StackObjectKind.Spell
         }
-      " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":4}]},\"controller\":1,\"source\":9} "
+      " {\"effects\":[{\"type\":\"Proliferate\"}],\"targets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":4}]},\"controller\":1,\"source\":9,\"kind\":\"Spell\"} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s PreventionRider.codec

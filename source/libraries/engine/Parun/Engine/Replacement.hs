@@ -554,7 +554,8 @@ printedRider src you re = case re of
             { PreventionRider.effects = DamageR.riders damageR,
               PreventionRider.targets = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject src)),
               PreventionRider.controller = controller,
-              PreventionRider.source = src
+              PreventionRider.source = src,
+              PreventionRider.kind = Nothing
             }
   _ -> Nothing
 

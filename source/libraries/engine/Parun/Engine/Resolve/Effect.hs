@@ -67,6 +67,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
@@ -865,19 +866,14 @@ runPreventionRiders runSubgame = do
 --
 -- `resolving` and `source` are both the rider's own source (CR 113.7). Every slot
 -- the rider names is treated as a LEGAL target, CR 608.2b having been applied
--- when the installing spell resolved.
---
--- Not implemented: running the rider as the installing spell's effect, so a
--- gain it makes is caused by a spell (Reverse Damage under Firesong and
--- Sunspeaker) (#10530).
+-- when the installing spell resolved. Run as runRider says.
 runPreventionRider :: Game Result -> Prevention.Prevention -> Game ()
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
   Foldable.for_ (Map.toAscList (Prevention.amounts prevention)) $ \(damager, share) -> do
     was <- State.gets (Scratch.ambientAmounts . GameState.scratch)
     State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = Map.insert Binding.eventAmount (sum share) was}})
     let targets = Map.insert Binding.preventedDamageSource (Set.singleton (Recipient.ToObject damager)) (PreventionRider.targets rider)
-        src = PreventionRider.source rider
-    Monad.void (runCarrying runSubgame src (PreventionRider.controller rider) Map.empty targets (PreventionRider.effects rider))
+    runRider runSubgame targets rider
     State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = was}})
 
 -- CR 116.2c: what a paid Parun.Engine.LaterPayment row runs, in the environment
@@ -885,8 +881,19 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
 -- source (CR 113.7), and every slot is treated as a legal target, CR 608.2b having
 -- been applied when the row was stored.
 runLaterPayment :: Game Result -> PreventionRider.PreventionRider -> Game ()
-runLaterPayment runSubgame payoff =
-  Monad.void (runCarrying runSubgame (PreventionRider.source payoff) (PreventionRider.controller payoff) Map.empty (PreventionRider.targets payoff) (PreventionRider.effects payoff))
+runLaterPayment runSubgame payoff = runRider runSubgame (PreventionRider.targets payoff) payoff
+
+-- CR 615.5 / 609.1: a rider's effects, `targets` its slots, performed as the
+-- installing spell's or ability's instruction (Common.causeOf keeps the
+-- PreventionRider.kind this cause carries), though that object left the stack.
+-- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
+-- replacement substitutes".
+runRider :: Game Result -> Map.Map SlotName (Set Recipient) -> PreventionRider.PreventionRider -> Game ()
+runRider runSubgame targets rider =
+  let src = PreventionRider.source rider
+      controller = PreventionRider.controller rider
+   in Event.causedBy (Just (Cause.MkCause controller src Nothing (PreventionRider.kind rider))) $
+        Monad.void (runCarrying runSubgame src controller Map.empty targets (PreventionRider.effects rider))
 
 -- CR 307.5: run the effects of the sorcery-timed special action `source` grants
 -- (SpecialAction.PerformAsASorcery), `pid` being CR 109.5's "you", without the

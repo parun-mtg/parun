@@ -3472,12 +3472,13 @@ preventionChildren c (Prevention.MkPrevention by amounts rider) =
 
 -- | A prevention rider's children: what it runs, in its environment (CR 608.2c).
 preventionRiderChildren :: (Applicative f) => StoredChildren f -> PreventionRider.PreventionRider -> f PreventionRider.PreventionRider
-preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source) =
+preventionRiderChildren c (PreventionRider.MkPreventionRider effects targets controller source kind) =
   PreventionRider.MkPreventionRider
     <$> traverse (storedEffect c) effects
     <*> traverseSlots c (traverseSet (storedRecipient c)) targets
     <*> pure controller
     <*> storedObject c source
+    <*> pure kind
 
 -- | A pending entry effect's children: the entering object and what it runs.
 pendingEntryEffectChildren :: (Applicative f) => StoredChildren f -> PendingEntryEffect.PendingEntryEffect -> f PendingEntryEffect.PendingEntryEffect

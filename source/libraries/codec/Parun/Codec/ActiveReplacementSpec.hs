@@ -115,7 +115,8 @@ spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
                 { PreventionRider.effects = Seq.fromList [Effect.Proliferate Nothing],
                   PreventionRider.targets = Map.empty,
                   PreventionRider.controller = PlayerId.MkPlayerId 5,
-                  PreventionRider.source = ObjectId.MkObjectId 4
+                  PreventionRider.source = ObjectId.MkObjectId 4,
+                  PreventionRider.kind = Nothing
                 },
           ActiveReplacement.slots =
             Map.singleton
