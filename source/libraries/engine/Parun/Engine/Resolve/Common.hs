@@ -2508,7 +2508,7 @@ chooseCardFromAmong ::
   Map.Map SlotName (Set Recipient) ->
   ChosenCardFromAmong.ChosenCardFromAmong ->
   Game [ObjectId]
-chooseCardFromAmong offered resolving source controller legal chosen (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count total onePer differentIn chooser pileChooser faceUpPile selection) = do
+chooseCardFromAmong offered resolving source controller legal chosen (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count total onePer differentIn chooser pileChooser faceUpPile selection rest) = do
   members <- fromAmongMembers legal resolving chosen slot
   gs <- State.get
   let viewOf = effectViewOf resolving source legal gs
@@ -2544,7 +2544,10 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
             amount
             count
             admits
-  case pileChooser of
+      -- The matching members the pick leaves out where the ref names the
+      -- rest: Deliver Unto Evil's scenarios prove it.
+      named picked = if rest then filter (`notElem` picked) matching else picked
+  fmap named $ case pileChooser of
     Nothing -> pick AnyNumberOf.CardsFromAmong matching
     -- CR 700.3: the chooser separates and the pile chooser takes a pile --
     -- Fact or Fiction. Proved by the scenario "CR 700.3 Sphinx of Uthuun".
@@ -4156,7 +4159,7 @@ effectIsImpossible asked resolving source controller legal gs effect = case effe
               Chooser.EachInScope -> eachScopedEmpty
               Chooser.TheControllerInEach -> eachScopedEmpty
               Chooser.BoundInSlot _ -> False
-      ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _) ->
+      ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
         mustPick count && maybe False (null . matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (fromAmongBound slot)
       ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && null (chosenCandidates legal resolving controller source gs choice)
       -- Only when no member names anything: a read always might.

@@ -81,6 +81,10 @@ data ChosenCardFromAmong = MkChosenCardFromAmong
     -- | Whether the chooser picks or randomness does, AtRandom leaving the
     -- chooser and any pile chooser unasked. Proved by the Getaway Barrel
     -- scenarios.
-    selection :: CardSelection.CardSelection
+    selection :: CardSelection.CardSelection,
+    -- | CR 608.2d: True names the matching members the pick leaves out, the
+    -- pick staying where it is: Deliver Unto Evil's "Leave the chosen cards in
+    -- your graveyard and put the rest into your hand". Proved by its scenarios.
+    rest :: Bool
   }
   deriving (Eq, Ord, Show)

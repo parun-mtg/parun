@@ -38,7 +38,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
             ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.You,
             ChosenCardFromAmong.pileChooser = Nothing,
             ChosenCardFromAmong.faceUpPile = False,
-            ChosenCardFromAmong.selection = CardSelection.ByChoice
+            ChosenCardFromAmong.selection = CardSelection.ByChoice,
+            ChosenCardFromAmong.rest = False
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
@@ -58,7 +59,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
             ChosenCardFromAmong.chooser = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "opponent")),
             ChosenCardFromAmong.pileChooser = Nothing,
             ChosenCardFromAmong.faceUpPile = False,
-            ChosenCardFromAmong.selection = CardSelection.ByChoice
+            ChosenCardFromAmong.selection = CardSelection.ByChoice,
+            ChosenCardFromAmong.rest = False
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}},\"chooser\":{\"type\":\"InSlot\",\"value\":\"opponent\"}} "
@@ -77,7 +79,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
             ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent,
             ChosenCardFromAmong.pileChooser = Just (PlayerRef.Relative PlayerRelation.You),
             ChosenCardFromAmong.faceUpPile = False,
-            ChosenCardFromAmong.selection = CardSelection.ByChoice
+            ChosenCardFromAmong.selection = CardSelection.ByChoice,
+            ChosenCardFromAmong.rest = False
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"UpTo\"},\"chooser\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"pileChooser\":{\"type\":\"Relative\",\"value\":\"You\"}} "
@@ -97,7 +100,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
             ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.You,
             ChosenCardFromAmong.pileChooser = Just (PlayerRef.Relative PlayerRelation.Opponent),
             ChosenCardFromAmong.faceUpPile = True,
-            ChosenCardFromAmong.selection = CardSelection.ByChoice
+            ChosenCardFromAmong.selection = CardSelection.ByChoice,
+            ChosenCardFromAmong.rest = False
           }
       )
       " {\"slot\":\"looked\",\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"UpTo\"},\"pileChooser\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"faceUpPile\":true} "
@@ -116,7 +120,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
             ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.You,
             ChosenCardFromAmong.pileChooser = Nothing,
             ChosenCardFromAmong.faceUpPile = False,
-            ChosenCardFromAmong.selection = CardSelection.AtRandom
+            ChosenCardFromAmong.selection = CardSelection.AtRandom,
+            ChosenCardFromAmong.rest = False
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"selection\":\"AtRandom\"} "
@@ -136,7 +141,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
             ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.You,
             ChosenCardFromAmong.pileChooser = Nothing,
             ChosenCardFromAmong.faceUpPile = False,
-            ChosenCardFromAmong.selection = CardSelection.ByChoice
+            ChosenCardFromAmong.selection = CardSelection.ByChoice,
+            ChosenCardFromAmong.rest = False
           }
       )
       " {\"slot\":\"looked\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"count\":{\"type\":\"UpTo\",\"value\":{\"type\":\"Literal\",\"value\":2}},\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":6}}} "
@@ -156,7 +162,8 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
             ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.You,
             ChosenCardFromAmong.pileChooser = Nothing,
             ChosenCardFromAmong.faceUpPile = False,
-            ChosenCardFromAmong.selection = CardSelection.ByChoice
+            ChosenCardFromAmong.selection = CardSelection.ByChoice,
+            ChosenCardFromAmong.rest = False
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"UpTo\"},\"onePer\":{\"type\":\"ColorAmong\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
@@ -176,8 +183,30 @@ spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
             ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.You,
             ChosenCardFromAmong.pileChooser = Nothing,
             ChosenCardFromAmong.faceUpPile = False,
-            ChosenCardFromAmong.selection = CardSelection.ByChoice
+            ChosenCardFromAmong.selection = CardSelection.ByChoice,
+            ChosenCardFromAmong.rest = False
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"UpTo\"},\"differentIn\":[\"Powers\"]} "
+  -- Deliver Unto Evil's "an opponent chooses two of them ... put the rest into
+  -- your hand".
+  Spec.it s "MkChosenCardFromAmong, the rest" $
+    Common.assertCodec
+      s
+      ChosenCardFromAmong.codec
+      ( ChosenCardFromAmong.MkChosenCardFromAmong
+          { ChosenCardFromAmong.slot = SlotName.MkSlotName (Text.pack "cards"),
+            ChosenCardFromAmong.filter = Filter.And [],
+            ChosenCardFromAmong.count = HowMany.Exactly (Quantity.Literal 2),
+            ChosenCardFromAmong.total = Nothing,
+            ChosenCardFromAmong.onePer = Nothing,
+            ChosenCardFromAmong.differentIn = Set.empty,
+            ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent,
+            ChosenCardFromAmong.pileChooser = Nothing,
+            ChosenCardFromAmong.faceUpPile = False,
+            ChosenCardFromAmong.selection = CardSelection.ByChoice,
+            ChosenCardFromAmong.rest = True
+          }
+      )
+      " {\"slot\":\"cards\",\"filter\":{\"type\":\"And\",\"value\":[]},\"count\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":2}},\"chooser\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"rest\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ChosenCardFromAmong.codec
