@@ -80,7 +80,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 603.4 Lavinia counters an opponent's spell cast without mana",
-  "note": "Lavinia, Azorius Renegade's second ability: bob casts Ornithopter spending no mana, the intervening if holds (CR 603.4), and the trigger counters it. The pair, spells cast with mana that stay on the stack, is the Centaur Courser and Divination casts of cr-601-3a-lavinia-bounds-an-opponent-s-noncreature-spells-by-that-player-s-lands.",
+  "note": "Lavinia, Azorius Renegade's second ability: bob casts Ornithopter spending no mana, the intervening if holds (CR 603.4), and the trigger counters it. The pair, spells cast with mana that stay on the stack, is the Wind Drake and Divination casts of cr-601-3a-lavinia-bounds-an-opponent-s-noncreature-spells-by-that-player-s-lands.",
   "timeline": [
     {
       "do": {

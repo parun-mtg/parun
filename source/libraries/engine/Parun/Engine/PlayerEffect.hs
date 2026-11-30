@@ -2333,7 +2333,7 @@ amountFramed you source amount oid gs context = case amount of
 -- prohibitsCasting and prohibitsAtManaValue alike: the caster `pid` is "you",
 -- of the Filter and of the `amount` beside it, so Lavinia, Azorius Renegade's
 -- "the number of lands that player controls" counts the caster's lands.
--- Parun.CastProhibitionSpec's Lavinia cases are the proof.
+-- The cast-prohibition scenarios naming Lavinia are the proof.
 castBanContext :: PlayerId -> RowSource -> Maybe Quantity.Type.Quantity -> ObjectId -> GameState -> Filter.Context
 castBanContext pid source amount oid gs = amountFramed pid source amount oid gs (contextFor (Just pid) source gs)
 
