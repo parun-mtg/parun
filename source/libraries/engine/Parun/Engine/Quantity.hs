@@ -1852,8 +1852,8 @@ bakePlayerRef players objects ref = case ref of
 -- read against the cost's {X} (CR 107.3, CR 107.3a, CR 118.4), and "does it
 -- read the mana spent on X?" for whether the payer is asked which mana that was
 -- (Parun.Engine.Cost.recordXShares), and "does it read the total mana spent?"
--- for the same lint's spell whose X only that total, or a type's share of it,
--- reads (Molten Note, Clay Champion).
+-- for the same lint's spell whose X only that total, a type's share of it or
+-- its colors read (Molten Note, Clay Champion, Chamber Sentry).
 -- Vitalizing Cascade's "X plus 3" is the card that needs the recursion for X,
 -- Soul Burn's limit inside an AtMost the one for the mana.
 --
@@ -1871,7 +1871,8 @@ hasRead wanted quantity = case quantity of
     ManaSpent.OfType _ portion -> case portion of
       CostPortion.OnX -> wanted == StaticRead.ReadsManaSpentOnX
       CostPortion.TotalCost -> wanted == StaticRead.ReadsManaSpent
-    ManaSpent.Colors -> False
+    -- The colors of the whole cost's mana, X's among them (Chamber Sentry).
+    ManaSpent.Colors -> wanted == StaticRead.ReadsManaSpent
     ManaSpent.Tagged _ -> False
   _ -> Monoid.getAny (Const.getConst (Children.quantityChildren (Children.descendingQuantities (Const.Const . Monoid.Any . hasRead wanted)) quantity))
 

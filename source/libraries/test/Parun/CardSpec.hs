@@ -7925,7 +7925,8 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- total (Dyadrine, Synthesis Amalgam), or the bound of the copy it
         -- may enter as (Mockingbird), or the permanent's entering trigger
         -- (Bladecoil Serpent's "for each {U}{U} spent to cast it"). A type's
-        -- share of that total reads it too (Clay Champion). It answers only
+        -- share of that total reads it too (Clay Champion), as do its colors
+        -- (Chamber Sentry). It answers only
         -- for a spell declaring X, since the total is read whether or not
         -- there is one.
         spellReadsSpent c =
@@ -7951,16 +7952,18 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "X read iff X declared" (fmap (S.nameOf . Printing.card) offenders) []
     -- The mana-spent readers are what keep these {X}s read: Bladecoil Serpent's
     -- entering triggers, Clay Champion's green share in its entry counters and
-    -- its white share in its entering trigger, each stripped in turn.
+    -- its white share in its entering trigger, Chamber Sentry's colors in its
+    -- entry counters, each stripped in turn.
     serpent <- S.combinedFace <$> S.printingOf s registry "Bladecoil Serpent"
     champion <- S.combinedFace <$> S.printingOf s registry "Clay Champion"
+    sentry <- S.combinedFace <$> S.printingOf s registry "Chamber Sentry"
     let untriggered f = f {Face.triggeredAbilities = []}
         unreplaced f = f {Face.replacementEffects = []}
     Spec.assertEqWith
       s
-      "the serpent, untriggered; the champion, untriggered, unreplaced, neither"
-      (fmap offends [serpent, untriggered serpent, champion, untriggered champion, unreplaced champion, untriggered (unreplaced champion)])
-      [False, True, False, False, False, True]
+      "the serpent, untriggered; the champion, untriggered, unreplaced, neither; the sentry, unreplaced"
+      (fmap offends [serpent, untriggered serpent, champion, untriggered champion, unreplaced champion, untriggered (unreplaced champion), sentry, unreplaced sentry])
+      [False, True, False, False, False, True, False, True]
   -- CR 601.2b's count announced BESIDE X (Cost.announcedCounts), the lint above
   -- for a variable of its own name: a spell's cost declares every count the
   -- face's own CR 601.2f reduction reads, since nothing else binds the slot
