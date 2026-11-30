@@ -1595,7 +1595,7 @@ selfSentences :: PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameStat
 selfSentences spell pid oid gs = case (Game.lookupLayerOne oid gs, Game.cardOf oid gs, Game.faceOf oid gs) of
   (Just obj, Just card, Just printedFace) ->
     let face = Game.castingFaceOf obj card printedFace
-        printed = if PC.lostAllAbilities spell then [] else Face.costReductions face
+        printed = if Set.member AbilityKind.NonManaAbility (PC.lostAbilities spell) then [] else Face.costReductions face
         -- The permission's own, off the card before the move or the spell after it.
         permitted = Object.castCostChanges obj <> foldMap permissionCostChanges (castPermission [Zone.Exile, Zone.Graveyard] pid oid gs)
      in printed <> PC.grantedCostReductions spell <> Keyword.selfCostReductionsOf (PC.keywords spell) <> permitted

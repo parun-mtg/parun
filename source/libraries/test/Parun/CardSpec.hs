@@ -1794,7 +1794,7 @@ handActionSlotsOffend card =
 stripsHandAbilities :: Face.Face Card.Type.Card -> Bool
 stripsHandAbilities card =
   let removes m = case m of
-        Modification.LoseAllAbilities -> True
+        Modification.LoseAllAbilities _ -> True
         _ -> Projection.setsLandSubtype m
       reachesHand affected = case affected of
         Affected.MatchingAnywhere f -> not (excludesHand f)
@@ -4161,7 +4161,7 @@ modificationFilters amounts modification = case modification of
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> frame amounts (foldMap quantityFilters p <> foldMap quantityFilters t)
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> frame amounts (quantityFilters p <> quantityFilters t)
   Modification.Intensify n -> frame amounts (quantityFilters n)
-  Modification.LoseAllAbilities -> []
+  Modification.LoseAllAbilities _ -> []
   Modification.LoseNamedAbility _ -> []
   -- CR 702.14a again, from the other side: a removal names the keyword in full,
   -- so its Filter is card text this sweep has to reach.

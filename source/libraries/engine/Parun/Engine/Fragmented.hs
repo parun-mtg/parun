@@ -344,7 +344,10 @@ canonicalStamps gs =
 -- other row, are a regression fence: no test loops them.
 erases :: Modification.Modification ability -> Modification.Modification ability -> Bool
 erases later earlier = case (later, earlier) of
-  (Modification.LoseAllAbilities, _) -> wiped earlier
+  -- One narrowed to a kind (Blood Sun) erases nothing: an earlier row may
+  -- write a mana ability it leaves.
+  (Modification.LoseAllAbilities Nothing, _) -> wiped earlier
+  (Modification.LoseAllAbilities (Just _), _) -> False
   (_, Modification.LoseKeyword keyword) -> takes later keyword
   (Modification.LoseKeywordFamily g, Modification.LoseKeywordFamily f) -> g == f
   (Modification.LoseKeyword lost, Modification.GainKeyword keyword) -> lost == keyword && Maybe.isNothing (Keyword.familyOf keyword)
@@ -358,7 +361,7 @@ erases later earlier = case (later, earlier) of
 -- toughness, which that arm leaves standing.
 wiped :: Modification.Modification ability -> Bool
 wiped m = case m of
-  Modification.LoseAllAbilities -> True
+  Modification.LoseAllAbilities _ -> True
   Modification.LoseNamedAbility _ -> True
   Modification.LoseKeyword _ -> True
   Modification.LoseKeywordFamily _ -> True

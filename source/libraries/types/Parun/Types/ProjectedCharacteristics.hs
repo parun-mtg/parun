@@ -3,6 +3,7 @@ module Parun.Types.ProjectedCharacteristics where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AlternativeCost as AlternativeCost
@@ -57,7 +58,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 -- Wherever there is a list to empty, that list is the whole record of a strip:
 -- CR 305.7's and CR 613.1f's removals leave the ability fields below EMPTY, and
 -- every reader sees the strip without having to know it happened. The one
--- exception is `lostAllAbilities`, for the abilities with no list: the
+-- exception is `lostAbilities`, for the abilities with no list: the
 -- intrinsic ones the rules mint from the type line rather than store -- CR
 -- 305.6's mana ability, CR 306.5b's loyalty, CR 310.4b's defense, CR 310.12b's
 -- Siege trigger and CR 715.3's lore counter.
@@ -307,14 +308,16 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- under a Cubwarden still holds alice to one attacker" is what proves the
     -- union reaches them.
     ruleAbilities :: RuleAbilities.RuleAbilities,
-    -- | CR 613.1f: has a layer-6 "loses all abilities" effect applied to this
-    -- object? Recorded rather than left implicit because the intrinsic
+    -- | CR 613.1f: the kinds (CR 605.1) of ability a layer-6 "loses all
+    -- abilities" effect has removed from this object, empty where none applied;
+    -- Blood Sun's removes NonManaAbility alone, so CR 305.6's mana ability
+    -- stays. Recorded rather than left implicit because the intrinsic
     -- abilities -- CR 305.6's "{T}: Add [mana symbol]", CR 306.5b's, CR
     -- 310.4b's, CR 310.12b's and CR 715.3's -- are minted from `cardTypes` and
     -- `subtypes` instead of being stored in a list above, so emptying the lists
     -- says nothing about them.
     --
-    -- Layer order and not timestamp order is what makes one flag enough: rule
+    -- Layer order and not timestamp order is what makes one record enough: rule
     -- 613.1 applies layer 4 before layer 6, so the type that mints the ability
     -- is always in place before a wipe can reach it. An ability
     -- GRANTED at layer 6 after the wipe still survives, which this field says
@@ -330,7 +333,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- ability" proves it reaches the mana routes, and the scenario
     -- gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty
     -- the entry rows.
-    lostAllAbilities :: Bool,
+    lostAbilities :: Set.Set AbilityKind.AbilityKind,
     -- | CR 113.11: the keywords this object can't have. Written by the layer-6
     -- fold, so not copiable (CR 707.2).
     barredKeywords :: Set.Set (KeywordDesignator.KeywordDesignator Keyword.Keyword),

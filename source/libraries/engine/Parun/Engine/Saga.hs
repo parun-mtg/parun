@@ -36,6 +36,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Types.AbilityKind as AbilityKind
 import Parun.Types.Card (Card)
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
@@ -203,8 +204,8 @@ tracksLore pc = isSaga pc && not (null (chaptersOf pc))
 -- Keyed on the SUBTYPE and NOT on `tracksLore`, which is rule 715.3a's own
 -- wording: it says "each Saga", where CR 715.3c and CR 704.5s both add "with one
 -- or more chapter abilities". But both rows are intrinsic ABILITIES, so a CR
--- 613.1f wipe takes them (PC.lostAllAbilities, the flag
--- Parun.Engine.Subtype.intrinsicManaOf reads): a Saga stripped as it
+-- 613.1f wipe takes them (PC.lostAbilities, the record
+-- Parun.Engine.Subtype.intrinsicManaOf also reads): a Saga stripped as it
 -- enters gets no lore counter. The scenario
 -- saga/cr-613-1f-history-of-benalia-under-opalescence-and-humility-enters-with-no-lore
 -- proves it.
@@ -222,7 +223,7 @@ tracksLore pc = isSaga pc && not (null (chaptersOf pc))
 -- chosen.
 entryReplacementsOf :: PC.ProjectedCharacteristics -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
 entryReplacementsOf pc
-  | not (isSaga pc) || PC.lostAllAbilities pc = []
+  | not (isSaga pc) || Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc) = []
   -- CR 614.1c on both branches: the entering object is the ability's own source.
   | Map.member Keyword.ReadAhead (PC.keywords pc) = [ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource EntryRewrite.ReadAhead)]
   -- Bedtime story's "Don't put a lore counter on this Saga as it enters".

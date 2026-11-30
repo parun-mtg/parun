@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
@@ -529,11 +530,11 @@ wording own c face
 
 -- | The face with the abilities `c` gives the object written over its own
 -- (CR 613.1f): the lists the layers write as they stand, the lists no layer
--- writes gone under a layer-6 wipe (ProjectedCharacteristics.lostAllAbilities),
+-- writes gone under a layer-6 wipe (ProjectedCharacteristics.lostAbilities),
 -- and the grants beside them.
 current :: ProjectedCharacteristics.ProjectedCharacteristics -> Face.Face Card.Card -> Face.Face Card.Card
 current c face =
-  let lost = ProjectedCharacteristics.lostAllAbilities c
+  let lost = Set.member AbilityKind.NonManaAbility (ProjectedCharacteristics.lostAbilities c)
       kept :: (Monoid a) => a -> a
       kept xs = if lost then mempty else xs
       colours = do

@@ -10,6 +10,7 @@ module Parun.Engine.Subtype where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ManaType as ManaType
@@ -71,7 +72,7 @@ intrinsicMana cardTypes subtypes =
 -- which this reads.
 intrinsicManaOf :: PC.ProjectedCharacteristics -> [ManaType.ManaType]
 intrinsicManaOf pc =
-  if PC.lostAllAbilities pc
+  if Set.member AbilityKind.ManaAbility (PC.lostAbilities pc)
     then []
     else intrinsicMana (PC.cardTypes pc) (PC.subtypes pc)
 

@@ -124,7 +124,11 @@ isManaAbility ab =
 -- entry per ability, sorted, CR 113.2c's instances each counting.
 abilityKinds :: Int -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [AbilityKind.AbilityKind]
 abilityKinds intrinsic roster =
-  List.sort (replicate intrinsic AbilityKind.ManaAbility <> fmap (\ab -> if isManaAbility ab then AbilityKind.ManaAbility else AbilityKind.NonManaAbility) roster)
+  List.sort (replicate intrinsic AbilityKind.ManaAbility <> fmap activatedKind roster)
+
+-- | CR 605.1a's side of one activated ability.
+activatedKind :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> AbilityKind.AbilityKind
+activatedKind ab = if isManaAbility ab then AbilityKind.ManaAbility else AbilityKind.NonManaAbility
 
 -- CR 605.1b: a TRIGGERED ability is a mana ability if it doesn't require a
 -- target, triggers from the activation or resolution of an activated mana
@@ -163,6 +167,11 @@ mayBeTriggeredManaAbility ab =
   triggersFromMana (TriggeredAbility.condition ab)
     && not (null (Maybe.mapMaybe manaProduced (Modal.allEffects (TriggeredAbility.modal ab))))
     && Map.null (Modal.allTargetSlots (TriggeredAbility.modal ab))
+
+-- | CR 605.1b's side of one triggered ability, asked of the ability alone
+-- (mayBeTriggeredManaAbility): what a layer-6 removal of one kind sees.
+triggeredKind :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> AbilityKind.AbilityKind
+triggeredKind ab = if mayBeTriggeredManaAbility ab then AbilityKind.ManaAbility else AbilityKind.NonManaAbility
 
 -- CR 605.5a asked of the event a trigger fired from: was an activated mana
 -- ability what happened? `triggersFromMana` is the same question asked of the

@@ -6,6 +6,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Engine.Mint as Mint
+import qualified Parun.Types.AbilityKind as AbilityKind
 import Parun.Types.ActivatedAbility (ActivatedAbility)
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -42,7 +43,7 @@ grants :: Bool -> PC.ProjectedCharacteristics -> Bool
 grants optionOn pc =
   optionOn
     && Set.member CardType.Creature (PC.cardTypes pc)
-    && not (PC.lostAllAbilities pc)
+    && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
 
 -- | CR 804.2: "{T}: Target teammate gains control of this creature. Activate
 -- only as a sorcery."

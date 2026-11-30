@@ -876,7 +876,7 @@ spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   Spec.it s "layer classification matches CR 613.1" $ do
     Spec.assertEqWith s "grant is layer 6" (Projection.layer (Modification.GainKeyword Keyword.Deathtouch)) Layer.Ability
-    Spec.assertEqWith s "lose-all is layer 6" (Projection.layer Modification.LoseAllAbilities) Layer.Ability
+    Spec.assertEqWith s "lose-all is layer 6" (Projection.layer (Modification.LoseAllAbilities Nothing)) Layer.Ability
     -- CR 613.1f puts the NAMED removal in the same layer as the wipe: what
     -- differs between the two arms is scope, never when they apply.
     Spec.assertEqWith s "lose-named is layer 6 too" (Projection.layer (Modification.LoseNamedAbility (AbilityName.MkAbilityName (Text.pack "animate")))) Layer.Ability
@@ -1020,7 +1020,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
     let (oid, gs0) = S.addPermanent piker S.bob (S.landsInPlay mountain 1)
-        gs1 = S.withEffectAt oid (Timestamp.MkTimestamp 10) Modification.LoseAllAbilities gs0
+        gs1 = S.withEffectAt oid (Timestamp.MkTimestamp 10) (Modification.LoseAllAbilities Nothing) gs0
         gs = S.withEffectAt oid (Timestamp.MkTimestamp 20) (Modification.GainKeyword Keyword.Deathtouch) gs1
     Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch oid gs) "grant wins"
 
@@ -1029,7 +1029,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (oid, gs0) = S.addPermanent piker S.bob (S.landsInPlay mountain 1)
         gs1 = S.withEffectAt oid (Timestamp.MkTimestamp 10) (Modification.GainKeyword Keyword.Deathtouch) gs0
-        gs = S.withEffectAt oid (Timestamp.MkTimestamp 20) Modification.LoseAllAbilities gs1
+        gs = S.withEffectAt oid (Timestamp.MkTimestamp 20) (Modification.LoseAllAbilities Nothing) gs1
     Spec.assertBool s (not (Projection.hasKeyword Keyword.Deathtouch oid gs)) "lose-all wins"
 
   Spec.it s "a P/T modification never gives P/T to a land" $ do
@@ -1184,7 +1184,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
           (lordId, g1) = S.addPermanent lord S.alice g0
           g2 = snd (S.addPermanent opalescence S.alice g1)
           (humilityId, humbled) = S.addPermanent humility S.bob g2
-          frogged = S.withEffectAt humilityId (Timestamp.MkTimestamp 1000) Modification.LoseAllAbilities humbled
+          frogged = S.withEffectAt humilityId (Timestamp.MkTimestamp 1000) (Modification.LoseAllAbilities Nothing) humbled
       Spec.assertEqWith s "control: no pump under Humility" (S.powerToughnessOf seerId humbled) (Just (1, 1))
       Spec.assertEqWith s "the pump is back once Humility loses its ability" (S.powerToughnessOf seerId frogged) (Just (3, 3))
       -- The same answer from outside the fold (Projection.abilityRemoval).
@@ -3181,7 +3181,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         (creature, g1) = S.addPermanent piker S.bob base
         (aura, g2) = S.addPermanent controlMagic S.alice g1
         stolen = S.attach aura creature g2
-        gs = S.withEffectAt aura (Timestamp.MkTimestamp 500) Modification.LoseAllAbilities stolen
+        gs = S.withEffectAt aura (Timestamp.MkTimestamp 500) (Modification.LoseAllAbilities Nothing) stolen
     Spec.assertEqWith s "the Aura still holds the creature" (Projection.controllerOf creature gs) (Just S.alice)
 
   -- The boundary of the claim above, and the direction where it flips.

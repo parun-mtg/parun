@@ -225,7 +225,7 @@ battlefieldCandidates gs =
 -- candidate sources, so a live and a last-known permanent read alike.
 -- CR 310.12b's Siege ability is minted off the same finished projection, rule
 -- 310 giving it and no card printing it; Battle.triggeredAbilitiesOf reads
--- PC.lostAllAbilities, so Humility takes it like the keywords, and the scan
+-- PC.lostAbilities, so Humility takes it like the keywords, and the scan
 -- never learns which rule produced any of these.
 --
 -- Through Projection.mintedTriggeredAbilitiesOf, which applies no CR 612 text

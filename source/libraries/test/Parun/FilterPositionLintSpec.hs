@@ -49,6 +49,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -406,6 +407,11 @@ strayTogethers :: Face.Face Card.Type.Card -> Int
 strayTogethers face = count (Codec.encode (Face.Codec.codec Card.codec) face) - sum [count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)) | Effect.GainLife gain <- cardAuthoredEffects face]
   where
     count = jsonAtoms (Text.pack "Together")
+
+-- Every "loses all abilities" a face's encoding carries that takes only the
+-- mana abilities.
+manaOnlyLosses :: Face.Face Card.Type.Card -> Int
+manaOnlyLosses = occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))) . Codec.encode (Face.Codec.codec Card.codec)
 
 -- Every PlayerRef.AtGrant a face's encoding carries.
 atGrants :: Face.Face Card.Type.Card -> Int
@@ -2604,7 +2610,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "the same atom in a static ability's affected set is an offence" (controllerRelatesToBoundCounts (survey planted)) (0, 1)
@@ -2637,7 +2643,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "the same atom in a static ability's affected set is an offence" (attachedToBoundCounts (survey planted)) (0, 1)
@@ -3880,7 +3886,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "a planted atom is seen" (zipWith (\needle atom -> outside needle (survey (planted atom))) needles atoms) [1, 1, 1, 1]
@@ -3912,7 +3918,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside planted) 1
@@ -3939,7 +3945,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside planted) 1
@@ -3973,7 +3979,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside planted) 1
@@ -3999,7 +4005,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "NOT vacuous: the real Balthier and Fran is accepted" (atoms (Codec.encode (Face.Codec.codec Card.codec) face)) 0
@@ -4025,7 +4031,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside planted) 1
@@ -4378,6 +4384,20 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         planted effect = (S.combinedFace piker) {Face.triggeredAbilities = [oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.HasCardType CardType.Creature))) effect]}
     Spec.assertEqWith s "a planted draw is seen" (strayTogethers (planted (Effect.Draw (Draw.MkDraw together (Quantity.Type.Literal 1) Nothing Nothing)))) 1
     Spec.assertEqWith s "a planted gain is not" (strayTogethers (planted (Effect.GainLife (PlayerQuantity.MkPlayerQuantity together (Quantity.Type.Literal 1))))) 0
+  -- Unprinted: a "loses all abilities" that takes only the mana abilities
+  -- (Modification.LoseAllAbilities).
+  Spec.it s "CR 613.1f no card loses only its mana abilities" $ do
+    ps <- S.allPrintings s corpus
+    let offenders = filter (anyFace ((/= 0) . manaOnlyLosses) . Printing.card) ps
+    Spec.assertEqWith s "no removal takes only the mana abilities" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Blood Sun's removal, restated to take the mana abilities, is seen.
+    sun <- S.printingOf s registry "Blood Sun"
+    let restate m = case m of
+          Modification.LoseAllAbilities _ -> Modification.LoseAllAbilities (Just AbilityKind.ManaAbility)
+          _ -> m
+        planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
+    Spec.assertEqWith s "the real Blood Sun is accepted" (manaOnlyLosses (S.combinedFace sun)) 0
+    Spec.assertEqWith s "the restated Blood Sun is seen" (manaOnlyLosses (planted (S.combinedFace sun))) 1
   -- Unprinted: a PlayerRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
   -- not reach -- outside a granted triggered ability's trigger, askers and
   -- effects, outside a ModifyTarget's or an entry rider's grant, or in a
@@ -4604,7 +4624,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                       [ Effect.Create
                           Create.MkCreate
                             { Create.quantity = Quantity.Type.Literal 1,
-                              Create.card = oneFaced (base {Face.staticAbilities = [StaticAbility.MkStaticAbility (Affected.Matching buried) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton Modification.LoseAllAbilities)]}),
+                              Create.card = oneFaced (base {Face.staticAbilities = [StaticAbility.MkStaticAbility (Affected.Matching buried) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))]}),
                               Create.riders = EntryRiders.defaultValue,
                               Create.slot = Nothing,
                               Create.creator = PlayerRef.Relative PlayerRelation.You,
@@ -4761,7 +4781,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                       [ Effect.Create
                           Create.MkCreate
                             { Create.quantity = Quantity.Type.Literal 1,
-                              Create.card = oneFaced (base {Face.staticAbilities = [StaticAbility.MkStaticAbility (Affected.Matching buried) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton Modification.LoseAllAbilities)]}),
+                              Create.card = oneFaced (base {Face.staticAbilities = [StaticAbility.MkStaticAbility (Affected.Matching buried) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))]}),
                               Create.riders = EntryRiders.defaultValue,
                               Create.slot = Nothing,
                               Create.creator = PlayerRef.Relative PlayerRelation.You,
@@ -5204,7 +5224,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.LoseAllAbilities)
+                    (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
     Spec.assertEqWith s "and one in an affected set is seen" (yoursCounts (survey planted), yoursOffends (survey planted)) ((0, 1), True)

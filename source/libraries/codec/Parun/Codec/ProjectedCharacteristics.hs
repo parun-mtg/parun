@@ -4,6 +4,7 @@ module Parun.Codec.ProjectedCharacteristics where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Parun.Codec.AbilityKind as AbilityKind
 import qualified Parun.Codec.ActivatedAbility as ActivatedAbility
 import qualified Parun.Codec.AlternativeCost as AlternativeCost
 import qualified Parun.Codec.Card as Card
@@ -94,7 +95,7 @@ codec = Fields.object $ do
   enchant <- Fields.defaulted "enchant" [] (Common.list TargetSlot.codec) PC.enchant
   castingPermissions <- Fields.defaulted "castingPermissions" [] (Common.list CastingPermission.codec) PC.castingPermissions
   ruleAbilities <- Fields.defaulted "ruleAbilities" mempty RuleAbilities.codec PC.ruleAbilities
-  lostAllAbilities <- Fields.defaulted "lostAllAbilities" False Common.boolean PC.lostAllAbilities
+  lostAbilities <- Fields.defaulted "lostAbilities" Set.empty (Common.set AbilityKind.codec) PC.lostAbilities
   barredKeywords <- Fields.defaulted "barredKeywords" Set.empty (Common.set (KeywordDesignator.codec Keyword.codec)) PC.barredKeywords
   lentKeywords <- Fields.defaulted "lentKeywords" [] (Common.list LentKeyword.codec) PC.lentKeywords
   hasFullText <- Fields.defaulted "hasFullText" False Common.boolean PC.hasFullText
@@ -160,7 +161,7 @@ codec = Fields.object $ do
         PC.enchant = enchant,
         PC.castingPermissions = castingPermissions,
         PC.ruleAbilities = ruleAbilities,
-        PC.lostAllAbilities = lostAllAbilities,
+        PC.lostAbilities = lostAbilities,
         PC.barredKeywords = barredKeywords,
         PC.lentKeywords = lentKeywords,
         PC.hasFullText = hasFullText,

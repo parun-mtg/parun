@@ -50,6 +50,7 @@ import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
@@ -432,7 +433,7 @@ instantSpeed oid face gs = Card.isInstant face || flashOn oid (Just face) gs
 flashOn :: ObjectId -> Maybe (Face.Face Card.Type.Card) -> GameState -> Bool
 flashOn oid face gs =
   let projected = Projection.project oid gs
-   in (any (Keyword.hasFlash . Face.keywordSet) face && not (PC.lostAllAbilities projected))
+   in (any (Keyword.hasFlash . Face.keywordSet) face && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities projected)))
         || Keyword.hasFlash (Map.keysSet (PC.keywords projected))
 
 -- CR 305.1 / 116.2a: whether `pid` may play `oid` now as far as timing goes,

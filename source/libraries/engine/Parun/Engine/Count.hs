@@ -2069,7 +2069,7 @@ grantHeld lapsed = maybe True (`Set.notMember` lapsed) . ActivatedAbility.condit
 -- among them)? The layer-6 lists count as they stand, since CR 613.1f's wipe
 -- empties them and a later grant refills them; the lists no layer writes, and
 -- CR 306.5b's and CR 310.4b's intrinsic abilities, count unless that wipe
--- applied (PC.lostAllAbilities). Spell abilities count on an instant or a
+-- applied (PC.lostAbilities). Spell abilities count on an instant or a
 -- sorcery only (CR 113.3a).
 characteristicsHaveAbility :: [AbilityKind.AbilityKind] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAbility activated pc =
@@ -2090,7 +2090,7 @@ characteristicsHaveAbility activated pc =
     || not (null (PC.castingPermissions pc))
     || PC.counterability pc /= Counterability.Counterable
     || PC.copyability pc /= Copyability.Copyable
-    || ( not (PC.lostAllAbilities pc)
+    || ( not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc))
            && ( not (null (PC.staticAbilities pc))
                   || not (null (PC.playerAbilities pc))
                   || PC.ruleAbilities pc /= mempty

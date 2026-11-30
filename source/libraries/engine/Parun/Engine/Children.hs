@@ -3903,7 +3903,7 @@ modificationChildren c modification = case modification of
   Modification.GainLentKeyword (LentKeyword.MkLentKeyword held instances lender triggered restrictions) ->
     fmap Modification.GainLentKeyword ((\k -> LentKeyword.MkLentKeyword k instances lender triggered) <$> modificationKeyword c held <*> traverse (modificationRestriction c) restrictions)
   Modification.GainAbilitiesOfStickers stickered -> Modification.GainAbilitiesOfStickers <$> modificationFilter c stickered
-  Modification.LoseAllAbilities -> pure modification
+  Modification.LoseAllAbilities _ -> pure modification
   Modification.LoseNamedAbility name -> Modification.LoseNamedAbility <$> modificationAbilityName c name
   Modification.LoseKeyword lost -> Modification.LoseKeyword <$> modificationKeyword c lost
   Modification.LoseKeywordFamily _ -> pure modification

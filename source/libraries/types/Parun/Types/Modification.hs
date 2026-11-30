@@ -2,6 +2,7 @@ module Parun.Types.Modification where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardName as CardName
@@ -182,7 +183,13 @@ data Modification ability
     -- the ability stickers on each object the Filter matches, read off the
     -- stickers (Pin Collection, Clandestine Chameleon).
     GainAbilitiesOfStickers (Filter.Filter Keyword.Keyword)
-  | LoseAllAbilities -- layer 6 (Humility)
+  | -- | layer 6, CR 613.1f: this object loses its abilities of the kind named
+    -- (CR 605.1), every one where none is (Humility; Blood Sun: NonManaAbility).
+    --
+    -- Unprinted: losing only the mana abilities; Parun.FilterPositionLintSpec's
+    -- "CR 613.1f no card loses only its mana abilities" keeps it out of card
+    -- data.
+    LoseAllAbilities (Maybe AbilityKind.AbilityKind)
   | -- | layer 6, CR 613.1f: this object loses the abilities carrying this name
     -- -- "this creature loses this ability", the clause every Licid prints ahead
     -- of animating itself into an Aura.
