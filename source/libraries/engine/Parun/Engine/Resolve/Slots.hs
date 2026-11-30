@@ -3941,41 +3941,45 @@ targetSlotSlots slot =
         maybe Map.empty playerRefSlots (TargetSlot.chooser slot)
       ]
 
--- Every slot a whole MODE reads: its effects', every payer CR 118.12a's "unless
--- [a player] pays" names, every slot that gate's own "for each" counts over,
--- every slot a gate's described cost reads a mana cost off,
--- every slot a CR 701.46a "if" tests, and every slot a target slot's own pool,
--- filter or bound names. A payer, multiplier, gate or pool slot no effect also
--- reads would otherwise dangle.
+-- Every slot a whole MODE reads: every clause's (clauseSlots), and every slot
+-- a target slot's own pool, filter or bound names.
 modeSlots :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName SlotArity
 modeSlots mode =
-  let -- Every clause's gate: CR 118.12 scopes a resolution cost to its clause.
-      gateSlot = maybe Map.empty payGateSlots . Clause.payGate
-      -- And every clause's ASKER, for its reason: CR 603.5's "may" is scoped to a
-      -- clause too, and Jungle Wayfinder's names the table rather than a slot --
-      -- but a card may name one, and an asker slot no effect also reads would
-      -- otherwise dangle.
-      askerSlot clause = case Clause.optionality clause of
+  joinSlots
+    [ joinSlots (fmap clauseSlots (Foldable.toList (Mode.clauses mode))),
+      joinSlots (fmap targetSlotSlots (Map.elems (Mode.targetSlots mode)))
+    ]
+
+-- Every slot one CLAUSE reads: its effects', the payer CR 118.12a's "unless [a
+-- player] pays" names, every slot that gate's own "for each" counts over, every
+-- slot a gate's described cost reads a mana cost off, and every slot a CR
+-- 701.46a "if" tests. A payer, multiplier, gate or asker slot no effect also
+-- reads would otherwise dangle, and CR 702.33g's "that part of the ability"
+-- (Parun.Engine.Cast.clauseTargetSlotNames) is the clause whole: Risk Factor's
+-- target opponent is named only by its asker.
+clauseSlots :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName SlotArity
+clauseSlots clause =
+  joinSlots
+    [ joinSlots (fmap slotsOf (Foldable.toList (Clause.effects clause))),
+      -- The gate: CR 118.12 scopes a resolution cost to its clause.
+      maybe Map.empty payGateSlots (Clause.payGate clause),
+      -- The ASKER, for its reason: CR 603.5's "may" is scoped to a clause too,
+      -- and Jungle Wayfinder's names the table rather than a slot -- but Risk
+      -- Factor's names its target.
+      case Clause.optionality clause of
         Optionality.Mandatory -> Map.empty
-        Optionality.Optional ref _ -> playerRefSlots ref
-      -- And every clause's branch CHOOSER, for the same reason one rider over: CR
-      -- 608.2d's announcement is scoped to a clause pair and its reference may
-      -- name a slot.
-      chooserSlot = maybe Map.empty (playerRefSlots . OrElse.chooser) . Clause.orElse
-      -- And every clause's CR 701.46a "if", which CR 608.2c lets read what an
-      -- earlier clause of the same resolution bound: Psychic Miasma's "if a land
-      -- card is discarded this way" counts over CR 400.7j's fold of the slot its
-      -- first clause binds. A gate is the ONLY place a card may read a slot and
-      -- perform nothing, so a read reported nowhere else dangles here.
-      conditionSlot = maybe Map.empty conditionSlots . Clause.condition
-   in joinSlots
-        [ joinSlots (fmap slotsOf (Foldable.toList (Mode.allEffects mode))),
-          joinSlots (fmap gateSlot (Foldable.toList (Mode.clauses mode))),
-          joinSlots (fmap askerSlot (Foldable.toList (Mode.clauses mode))),
-          joinSlots (fmap chooserSlot (Foldable.toList (Mode.clauses mode))),
-          joinSlots (fmap conditionSlot (Foldable.toList (Mode.clauses mode))),
-          joinSlots (fmap targetSlotSlots (Map.elems (Mode.targetSlots mode)))
-        ]
+        Optionality.Optional ref _ -> playerRefSlots ref,
+      -- The branch CHOOSER, for the same reason one rider over: CR 608.2d's
+      -- announcement is scoped to a clause pair and its reference may name a
+      -- slot.
+      maybe Map.empty (playerRefSlots . OrElse.chooser) (Clause.orElse clause),
+      -- The CR 701.46a "if", which CR 608.2c lets read what an earlier clause of
+      -- the same resolution bound: Psychic Miasma's "if a land card is discarded
+      -- this way" counts over CR 400.7j's fold of the slot its first clause
+      -- binds. A gate is the ONLY place a card may read a slot and perform
+      -- nothing, so a read reported nowhere else dangles here.
+      maybe Map.empty conditionSlots (Clause.condition clause)
+    ]
 
 -- Every slot a CR 118.12 gate reads, wherever it rides (a clause, or a CR
 -- 608.2f loop's ForEach.payGate). Its payer; its "for each" multiplier
