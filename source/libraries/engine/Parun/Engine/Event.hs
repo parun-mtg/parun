@@ -5476,12 +5476,12 @@ apply settle batch applied batchPrevented candidate event =
       -- The seat is the one the EVENT named, which for the producer is CR 109.5's
       -- "you" as well: its pattern is LifeLossPattern's Related You.
       --
-      -- CR 609.1 / 614.1: the gain is the effect of the row's ability, so its
-      -- controller is the gain's causing controller (candidateCause).
+      -- CR 609.1 / 614.1: caused as substitutedCause says.
       LifeLossRewrite.GainInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        settled <- resolveLifeGainSpent settle (spentWith candidate applied) (candidateCause candidate) pid n
-        causedBy (candidateCause candidate) (gainLifeTotal pid settled)
+        gainCause <- State.gets (substitutedCause candidate . Scratch.causing . GameState.scratch)
+        settled <- resolveLifeGainSpent settle (spentWith candidate applied) gainCause pid n
+        causedBy gainCause (gainLifeTotal pid settled)
         pure Nothing
       -- CR 614.6 with CR 701.27a / 119.5: Enduring Angel's "instead transform
       -- this creature and your life total becomes 3. Then if this creature
@@ -5554,11 +5554,13 @@ apply settle batch applied batchPrevented candidate event =
       -- resolveLifeLoss, so a LifeLossR row resizes it and the settled amount
       -- is what loseLifeTotal records as GameEvent.LifeLost. Rows already applied
       -- are spent (CR 614.5), kept because the CR states it: no pool card
-      -- turns that loss back into a gain.
+      -- turns that loss back into a gain. Caused as substitutedCause says.
       LifeGainRewrite.LoseInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        settled <- resolveLifeLossSpent settle Nothing (spentWith candidate applied) LifeLossCause.ByEffect pid n
-        loseLifeTotal LifeLossCause.ByEffect pid settled
+        lossCause <- State.gets (substitutedCause candidate . Scratch.causing . GameState.scratch)
+        causedBy lossCause $ do
+          settled <- resolveLifeLossSpent settle Nothing (spentWith candidate applied) LifeLossCause.ByEffect pid n
+          loseLifeTotal LifeLossCause.ByEffect pid settled
         pure Nothing
     -- Unreachable: `applies` admits LifeGainR only against WouldGainLife.
     (ReplacementEffect.LifeGainR {}, _) -> pure (Just event)
@@ -5580,16 +5582,17 @@ apply settle batch applied batchPrevented candidate event =
     -- the row's ability (candidateCause), so a draw it substitutes is not the
     -- replaced draw's cause's: Unpredictable Cyclone's "a cycling ability" does
     -- not reach it. data/scenarios/unpredictable-cyclone-leaves-standing-*
-    -- prove it.
+    -- prove it. A gain it substitutes is substitutedCause's instead.
     (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> asRowEffect candidate $ \replaced -> case rewrite of
       -- Through resolveLifeGain, CR 614.1's funnel for the gain class: the life
       -- this rewrite substitutes for the draw is a life gain event like any
-      -- other, so a LifeGainR row resizes it. CR 609.1 / 614.1: it is the
-      -- effect of the row's ability, which causes it (candidateCause).
+      -- other, so a LifeGainR row resizes it. CR 609.1 / 614.1: caused as
+      -- substitutedCause says, of the replaced draw's cause.
       DrawRewrite.GainLife n -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        settled <- resolveLifeGainSpent settle (spentWith candidate applied) (candidateCause candidate) pid n
-        gainLifeTotal pid settled
+        let gainCause = substitutedCause candidate replaced
+        settled <- resolveLifeGainSpent settle (spentWith candidate applied) gainCause pid n
+        causedBy gainCause (gainLifeTotal pid settled)
         pure Nothing
       -- CR 400.11c through the same CR 614.6 cancellation: Ring of Ma'rûf's
       -- "instead put a card you own from outside the game into your hand". The
@@ -8232,7 +8235,7 @@ resolveLifeGain settle pid n = do
   resolveLifeGainSpent settle Set.empty cause pid n
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its
--- cause is the row's, never Scratch.causing (candidateCause).
+-- cause is substitutedCause's.
 resolveLifeGainSpent :: Settle.Settle -> Set CandidateId -> Maybe Cause.Cause -> PlayerId -> Natural -> Game Natural
 resolveLifeGainSpent settle spent cause pid n =
   if n == 0
@@ -13367,11 +13370,21 @@ payingOnResolution paying body = do
   pure result
 
 -- CR 609.1 / 614.1: a replacement row's substituted event is the effect of
--- the ability that made the row, controlled by the row's controller.
+-- the ability that made the row, controlled by the row's controller; a
+-- substituted life gain or loss is substitutedCause's.
 -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
 -- replacement substitutes".
 candidateCause :: ReplacementCandidate -> Maybe Cause.Cause
 candidateCause candidate = fmap (\controller -> Cause.MkCause controller (ReplacementCandidate.source candidate) Nothing Nothing) (ReplacementCandidate.controller candidate)
+
+-- CR 614.1a / 609.1: the cause of a life gain or loss a replacement row
+-- substitutes, given the replaced event's (Scratch.causing as it was
+-- proposed): the spell or ability that caused the replaced event, else the
+-- row's (candidateCause).
+-- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
+-- replacement substitutes".
+substitutedCause :: ReplacementCandidate -> Maybe Cause.Cause -> Maybe Cause.Cause
+substitutedCause candidate replaced = replaced <|> candidateCause candidate
 
 -- causedBy for what a replacement row does in an event's place
 -- (candidateCause), `body` handed the replaced event's cause.

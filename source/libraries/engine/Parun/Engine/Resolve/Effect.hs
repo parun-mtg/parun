@@ -866,6 +866,10 @@ runPreventionRiders runSubgame = do
 -- `resolving` and `source` are both the rider's own source (CR 113.7). Every slot
 -- the rider names is treated as a LEGAL target, CR 608.2b having been applied
 -- when the installing spell resolved.
+--
+-- Not implemented: running the rider as the installing spell's effect, so a
+-- gain it makes is caused by a spell (Reverse Damage under Firesong and
+-- Sunspeaker) (#10530).
 runPreventionRider :: Game Result -> Prevention.Prevention -> Game ()
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
   Foldable.for_ (Map.toAscList (Prevention.amounts prevention)) $ \(damager, share) -> do
