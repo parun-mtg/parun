@@ -112,7 +112,7 @@
           "kind": {
             "type": "PlusOnePlusOne"
           },
-          "object": "$sentry"
+          "object": "Chamber Sentry"
         }
       },
       "player": "alice",
@@ -122,7 +122,7 @@
     {
       "check": {
         "PowerToughness": {
-          "object": "$sentry",
+          "object": "Chamber Sentry",
           "power": 3,
           "toughness": 3
         }
