@@ -4,7 +4,6 @@
 module Parun.Oracle.Filter where
 
 import qualified Control.Monad as Monad
-import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -375,12 +374,9 @@ supertypeWord s = Text.pack $ case s of
   Supertype.Snow -> "Snow"
   Supertype.World -> "World"
 
--- | A subtype's name, for the ones whose name is a single word; a name of more
--- than one word is not spelled out here yet.
+-- | A subtype's name as a type line prints it (CR 205.3).
 subtype :: Subtype.Subtype -> [Text.Text]
-subtype s =
-  let name = Text.pack (show s)
-   in [name | Text.length (Text.filter Char.isUpper name) == 1]
+subtype s = [Subtype.subtypeWord s]
 
 -- | An English plural.
 pluralOf :: Text.Text -> Text.Text
