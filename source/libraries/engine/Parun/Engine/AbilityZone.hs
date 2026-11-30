@@ -160,7 +160,10 @@ zoneOfComponent component = case component of
   -- reinforce abilities into the projection for every zone -- this is what keeps
   -- a Rustic Clachan on the battlefield from offering its reinforce ability.
   CostComponent.DiscardThis _ -> Just Zone.Hand
-  CostComponent.MoveThisFrom move -> Just (MoveThisFrom.zone move)
+  -- Off the battlefield, Nothing for SacrificeThis' reason below.
+  CostComponent.MoveThisFrom move -> case MoveThisFrom.zone move of
+    Zone.Battlefield -> Nothing
+    zone -> Just zone
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
   CostComponent.ExertThis -> Nothing
@@ -171,7 +174,6 @@ zoneOfComponent component = case component of
   -- the suite green, the two readings agreeing wherever CR 113.6's default holds.
   CostComponent.ReturnThis -> Nothing
   CostComponent.SacrificeThis -> Nothing
-  CostComponent.ExileThis -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
   CostComponent.Sacrifice {} -> Nothing

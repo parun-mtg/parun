@@ -83,7 +83,6 @@ codec keywordCodec =
         },
       Arm.nullary "FlipCoin" CostComponent.FlipCoin,
       Arm.payload "MoveThisFrom" MoveThisFrom.codec CostComponent.MoveThisFrom (\x -> case x of CostComponent.MoveThisFrom y -> Just y; _ -> Nothing),
-      Arm.nullary "ExileThis" CostComponent.ExileThis,
       Arm.payload "MoveCardsFromGraveyard" (MoveCardsFromGraveyard.codec keywordCodec) CostComponent.MoveCardsFromGraveyard (\x -> case x of CostComponent.MoveCardsFromGraveyard y -> Just y; _ -> Nothing),
       Arm.payload "ExileMaterials" (ExileMaterials.codec keywordCodec) CostComponent.ExileMaterials (\x -> case x of CostComponent.ExileMaterials y -> Just y; _ -> Nothing),
       Arm.payload "CollectEvidence" CostAmount.codec CostComponent.CollectEvidence (\x -> case x of CostComponent.CollectEvidence y -> Just y; _ -> Nothing),
@@ -136,7 +135,6 @@ tagOf x = case x of
   CostComponent.Forage {} -> "Forage"
   CostComponent.FlipCoin {} -> "FlipCoin"
   CostComponent.MoveThisFrom {} -> "MoveThisFrom"
-  CostComponent.ExileThis {} -> "ExileThis"
   CostComponent.MoveCardsFromGraveyard {} -> "MoveCardsFromGraveyard"
   CostComponent.ExileMaterials {} -> "ExileMaterials"
   CostComponent.CollectEvidence {} -> "CollectEvidence"

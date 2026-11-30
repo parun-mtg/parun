@@ -153,13 +153,10 @@ data CostComponent keyword
     -- provenance and binds a tally for a later effect to read, where a cost binds
     -- nothing; Parun.Engine.Event.flipWinLoseCoin is the one procedure both reach.
     FlipCoin
-  | -- | CR 406.2 / 400.3 as a cost / Loxodon Surveyor, Daniels, Temporal
-    -- Agent: move the card the cost is on out of its owner's graveyard or hand,
-    -- into exile or onto the bottom of its library.
+  | -- | CR 406.2 / 400.3 as a cost / Loxodon Surveyor, Brittle Effigy, Timestream
+    -- Navigator: move the object the cost is on out of a zone, into exile or onto
+    -- the bottom of its owner's library.
     MoveThisFrom MoveThisFrom.MoveThisFrom
-  | -- | CR 406.2 as a cost, from the other zone / Brittle Effigy: exile the
-    -- permanent the cost is on, off the battlefield.
-    ExileThis
   | -- | CR 406.2 in its choosing form / Headless Skaab, Gurzigost: exile this many
     -- cards matching the Filter from the graveyards the payload names (CR 400.3,
     -- CR 108.4), which the payer chooses, or put them on the bottom of their library.

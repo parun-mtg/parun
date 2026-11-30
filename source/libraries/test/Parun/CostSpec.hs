@@ -94,6 +94,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GraveyardCostDestination as GraveyardCostDestination
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.Keyword as Keyword
@@ -108,6 +109,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Move as Move
+import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -216,13 +218,14 @@ doorSpec s registry =
     -- exile. Read here rather than at gameplay level because no board Brittle
     -- Effigy can build separates them: Activate already withholds an ability
     -- whose source this player does not control.
-    Spec.it s "CR 406.2 ExileThis needs a permanent this player controls" $ do
+    Spec.it s "CR 406.2 a MoveThisFrom off the battlefield needs a permanent this player controls" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (onField, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
           (inHand, gs1) = S.addHandCard piker S.alice gs0
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice onField CostComponent.ExileThis gs1) "a controlled permanent pays"
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice inHand CostComponent.ExileThis gs1)) "a card in hand does not"
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.bob onField CostComponent.ExileThis gs1)) "another player's permanent does not"
+          offField = CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.Exile)
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice onField offField gs1) "a controlled permanent pays"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice inHand offField gs1)) "a card in hand does not"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.bob onField offField gs1)) "another player's permanent does not"
     -- CR 701.68b: "if a player is given the choice to blight but is unable to
     -- put N -1/-1 counters on a creature they control (usually because they
     -- control no creatures), they can't choose to blight."
@@ -4846,9 +4849,8 @@ recordingOrders p = case p of
   _ -> pure (S.identityAnswer p)
 
 -- Brittle Effigy {1} Artifact: "{4}, {T}, Exile this artifact: Exile target
--- creature." The gate card for CostComponent's ExileThis -- CR 406.2 charged
--- against the permanent the cost is ON, off the BATTLEFIELD, where
--- MoveThisFrom names a graveyard or a hand and so cannot stand in for it.
+-- creature." The gate card for CostComponent's MoveThisFrom off the
+-- BATTLEFIELD -- CR 406.2 charged against the permanent the cost is ON.
 --
 -- alice controls the Effigy, settled and untapped, and exactly four untapped
 -- Plains -- the minimum that pays {4}, so the mana window has nothing to decide
@@ -5018,7 +5020,7 @@ trumpetingCarnosaurSpec s registry = Spec.describe s "Trumpeting Carnosaur" $ do
 -- One producer per part, each alice's ONLY creature so the Altar has exactly one
 -- thing to eat: Auriok Replica "{W}, Sacrifice this creature" is SacrificeThis,
 -- Hanged Executioner "{3}{W}, Exile this creature: Exile target creature" is
--- ExileThis, Grinning Ignus "{R}, Return this creature to its owner's hand: Add
+-- MoveThisFrom, Grinning Ignus "{R}, Return this creature to its owner's hand: Add
 -- {C}{C}{R}" is ReturnThis -- that one a mana ability, so it is CR 602.2b's
 -- nested window rather than an announcement's -- and Safehold Sentry "{2}{W},
 -- {Q}" is UntapThis, whose permanent the Altar can eat just as well.

@@ -2310,7 +2310,6 @@ componentDemandGrowsWith slot component = case component of
   CostComponent.VariableAtLeast _ -> False
   CostComponent.PayManaCostOf _ -> False
   CostComponent.MoveThisFrom _ -> False
-  CostComponent.ExileThis -> False
   -- One card per exile out of a finite graveyard, Sacrifice's reason.
   CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.count exile == announced
   CostComponent.ExileMaterials {} -> False
@@ -2644,7 +2643,6 @@ causedActOf component = case component of
   CostComponent.Blight _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
-  CostComponent.ExileThis -> Nothing
   CostComponent.MoveCardsFromGraveyard {} -> Nothing
   CostComponent.ExileMaterials {} -> Nothing
   CostComponent.ExileTopFromGraveyard _ -> Nothing
@@ -2736,7 +2734,6 @@ componentStatesHiddenQuality component = case component of
   CostComponent.UntapThis -> False
   CostComponent.ExertThis -> False
   CostComponent.SacrificeThis -> False
-  CostComponent.ExileThis -> False
   -- CR 118.8c: the hand is a hidden zone, but this names the object the cost is
   -- ON rather than describing a card, so nothing is stated for a player to fail
   -- to find -- DiscardThis' answer above and for its reason.
@@ -3000,7 +2997,7 @@ yourGraveyard = PlayerScope.Related PlayerRelation.You
 -- `oid` IS EXCLUDED from the battlefield half, unlike `exileCandidates`' graveyard
 -- pool: rule 702.167a exiles this permanent as part of the same cost, so it is
 -- never among its own [materials] -- a payment that took it as a material would
--- leave the ExileThis component nothing to exile.
+-- leave the MoveThisFrom component nothing to exile.
 materialCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId -> ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
 materialCandidates slots pid oid criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
@@ -3621,14 +3618,6 @@ claimOfGiven board slots pid oid component gs =
         -- `repeatsOf` settles at 1 before any axis matters. Keying it ClaimAxis.Tapping
         -- instead leaves the suite green.
         CostComponent.ReturnThis -> claim (ClaimAxis.Removal Zone.Battlefield) itself 1
-        -- The same battlefield pool the two arms above claim, and on the same axis: a
-        -- permanent exiled is as gone from the battlefield as one sacrificed.
-        --
-        -- A FENCE and not proven behaviour, ReturnThis' note above: every printing of
-        -- this component in `data/cards/` -- Brittle Effigy, Hanged Executioner --
-        -- states a non-empty mana part, so `repeatsOf` settles at 1 before any axis
-        -- matters.
-        CostComponent.ExileThis -> claim (ClaimAxis.Removal Zone.Battlefield) itself 1
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) ->
           claim (ClaimAxis.Removal Zone.Hand) (Set.fromList (discardCandidates slots pid oid criterion gs)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's posture.
@@ -4285,7 +4274,6 @@ uncountedCeiling pid oid claims gs component = case component of
   CostComponent.ExileTopFromGraveyard _ -> Nothing
   CostComponent.PutExiledIntoGraveyard _ -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
-  CostComponent.ExileThis -> Nothing
   -- Counted by `objectCeiling` too, the library being this claim's pool.
   CostComponent.MillCards _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
@@ -4783,7 +4771,6 @@ targetComputed component = case component of
   CostComponent.Forage _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.MoveThisFrom _ -> False
-  CostComponent.ExileThis -> False
   CostComponent.MoveCardsFromGraveyard _ -> False
   CostComponent.ExileMaterials _ -> False
   CostComponent.ExileTopFromGraveyard _ -> False
@@ -4845,7 +4832,6 @@ announcedRecord component = case component of
   CostComponent.Forage _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
-  CostComponent.ExileThis -> Nothing
   CostComponent.MoveCardsFromGraveyard _ -> Nothing
   CostComponent.ExileMaterials _ -> Nothing
   CostComponent.ExileTopFromGraveyard _ -> Nothing
@@ -4919,7 +4905,6 @@ lifeOwedByComponent pid gs component = case component of
   CostComponent.VariableAtLeast _ -> 0
   CostComponent.PayManaCostOf _ -> 0
   CostComponent.MoveThisFrom _ -> 0
-  CostComponent.ExileThis -> 0
   CostComponent.MoveCardsFromGraveyard {} -> 0
   CostComponent.ExileMaterials {} -> 0
   CostComponent.ExileTopFromGraveyard _ -> 0
@@ -4980,7 +4965,6 @@ energyOwedByComponent component = case component of
   CostComponent.VariableAtLeast _ -> 0
   CostComponent.PayManaCostOf _ -> 0
   CostComponent.MoveThisFrom _ -> 0
-  CostComponent.ExileThis -> 0
   CostComponent.MoveCardsFromGraveyard {} -> 0
   CostComponent.ExileMaterials {} -> 0
   CostComponent.ExileTopFromGraveyard _ -> 0
@@ -5051,7 +5035,6 @@ countersOwedByComponent component = case component of
   CostComponent.VariableAtLeast _ -> []
   CostComponent.PayManaCostOf _ -> []
   CostComponent.MoveThisFrom _ -> []
-  CostComponent.ExileThis -> []
   CostComponent.MoveCardsFromGraveyard {} -> []
   CostComponent.ExileMaterials {} -> []
   CostComponent.ExileTopFromGraveyard _ -> []
@@ -5115,13 +5098,6 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- own, so no board here can hold a prohibited Grinning Ignus. A declared
   -- reading, not a tested one.
   CostComponent.ReturnThis ->
-    Set.member oid (GameState.battlefield gs)
-      && Projection.controllerOf oid gs == Just pid
-  -- CR 118.3, a CR 406.2 exile as a cost: only a permanent, and only one this
-  -- player controls -- ReturnThis' two conjuncts above, and WITHOUT CR 101.2's
-  -- prohibition for that
-  -- arm's reason, an effect forbidding a sacrifice saying nothing about an exile.
-  CostComponent.ExileThis ->
     Set.member oid (GameState.battlefield gs)
       && Projection.controllerOf oid gs == Just pid
   -- CR 119.4: payable only if the life total is at least the amount. This
@@ -5246,9 +5222,20 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- is CR 113.6m's whole enforcement for the COST, so the zone gate Activate
   -- applies to the OFFER is not the only thing between a Loxodon Surveyor on the
   -- battlefield and a free draw.
-  CostComponent.MoveThisFrom move -> case Game.lookupObject oid gs of
-    Nothing -> False
-    Just obj -> Object.zone obj == MoveThisFrom.zone move && Object.owner obj == pid
+  --
+  -- Off the battlefield it is ReturnThis' two conjuncts above instead, CONTROL
+  -- and not ownership (CR 108.3, 602.2): a Timestream Navigator its controller
+  -- does not own still pays, into its owner's library (CR 400.3). WITHOUT CR
+  -- 101.2's prohibition, for ReturnThis' reason. Parun.CostSpec's "CR 406.2 a
+  -- MoveThisFrom off the battlefield needs a permanent this player controls" and
+  -- data/scenarios/timestream-navigator/ prove it.
+  CostComponent.MoveThisFrom move -> case MoveThisFrom.zone move of
+    Zone.Battlefield ->
+      Set.member oid (GameState.battlefield gs)
+        && Projection.controllerOf oid gs == Just pid
+    zone -> case Game.lookupObject oid gs of
+      Nothing -> False
+      Just obj -> Object.zone obj == zone && Object.owner obj == pid
   -- CR 118.3: payable only if the graveyards the scope names hold at least that
   -- many matching cards. Headless Skaab with an empty graveyard is never OFFERED
   -- rather than merely unpaid, which is what puts the additional cost INSIDE the
@@ -5675,7 +5662,6 @@ criteriaOf component = case component of
   CostComponent.VariableAtLeast _ -> []
   CostComponent.PayManaCostOf _ -> []
   CostComponent.MoveThisFrom _ -> []
-  CostComponent.ExileThis -> []
   CostComponent.MillCards _ -> []
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.RevealSecretChoice -> []
@@ -6437,7 +6423,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- is the proof.
 --
 -- The bound slots ride out unread. A component of a combat toll binds what
--- payComponent binds it (Sacrifice, TapPermanents, TapForTotalPower, ExileThis
+-- payComponent binds it (Sacrifice, TapPermanents, TapForTotalPower
 -- and MoveThisFrom's exile each reserve a name), and there is no resolving ability
 -- holding a binding environment to write them into -- CR 508.1j and CR 509.1f name a payment and no effect, where CR
 -- 601.2f's components are paid for a spell that goes on to resolve.
@@ -6799,7 +6785,6 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.ExilePermanents {} -> False
   CostComponent.Unattach _ -> False
   CostComponent.MoveThisFrom _ -> False
-  CostComponent.ExileThis -> False
   CostComponent.MoveCardsFromGraveyard {} -> False
   CostComponent.ExileMaterials {} -> False
   CostComponent.ExileTopFromGraveyard _ -> False
@@ -6876,7 +6861,7 @@ mergeBound bound outcome = case outcome of
 bindsNothing :: Payment.Payment
 bindsNothing = Payment.Paid Map.empty
 
--- The payment an ExileThis or MoveThisFrom component makes: CR 601.2h
+-- The payment a MoveThisFrom component's exile makes: CR 601.2h
 -- pays it, and Binding.exiledCard names what CR 400.7 put into exile.
 --
 -- An empty arrival binds NOTHING rather than an empty set, a replacement effect
@@ -6936,7 +6921,6 @@ sourceOnly :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Bool
 sourceOnly component = case component of
   CostComponent.SacrificeThis -> Just True
   CostComponent.ReturnThis -> Just True
-  CostComponent.ExileThis -> Just True
   CostComponent.MoveThisFrom _ -> Just True
   CostComponent.DiscardThis _ -> Just True
   CostComponent.TapThis -> Just False
@@ -7030,7 +7014,6 @@ orderSensitive component = case component of
   -- part could draw on.
   CostComponent.BeholdAndExile _ -> True
   CostComponent.MoveThisFrom _ -> True
-  CostComponent.ExileThis -> True
   CostComponent.TapThis -> True
   CostComponent.UntapThis -> True
   -- False: CR 701.43a changes only the permanent's next untap step, which no
@@ -8066,7 +8049,7 @@ nextPromise oid printed gs =
 -- CR 118.3 asked AGAIN as each component is paid, and not only at the gate: CR
 -- 601.2g's window activates mana abilities before any part is paid and CR 601.2h
 -- lets the payer order the parts, so either can spend what a later part needs --
--- Brittle Effigy's ExileThis ahead of its own {T}, Cadaverous Bloom exiling the
+-- Brittle Effigy's exile of itself ahead of its own {T}, Cadaverous Bloom exiling the
 -- Trumpeting Carnosaur whose "discard this card" is still owed, an Aether Hub
 -- spending the energy "Pay X {E}" counts. That makes the ORDER
 -- unpayable rather than the cost, so `canPay` was right to allow it, and CR
@@ -8870,18 +8853,24 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.TapInsteadOfMana _ -> pure bindsNothing
   CostComponent.VariableAtLeast _ -> pure bindsNothing
   CostComponent.PayManaCostOf _ -> pure bindsNothing
-  -- CR 406.2's move, or CR 400.3's to the library's bottom (Daniels, Temporal
-  -- Agent), through the Event.changeZone funnel, so the card gets a CR 400.7
-  -- incarnation and anything watching the move sees it. No prompt: the cost
-  -- names this card, and one card leaves CR 401.4 nothing to arrange.
+  -- CR 406.2's move, or CR 400.3's to the bottom of its OWNER's library (Daniels,
+  -- Temporal Agent, Timestream Navigator), through the Event.changeZone funnel,
+  -- so the card gets a CR 400.7 incarnation and anything watching the move sees
+  -- it. No prompt: the cost names this card, and one card leaves CR 401.4 nothing
+  -- to arrange. Off the battlefield (Brittle Effigy), CR 118.3 is asked again,
+  -- SacrificeThis' reason above; Parun.CostSpec's "CR 118.3 the Altar eats the
+  -- Executioner before its own exile is paid" is the proof.
   --
   -- The card has LEFT the zone by the time the ability resolves, which is what
   -- makes CR 113.7a load-bearing here -- Loxodon Surveyor's draw resolves off a
   -- source that has already left the graveyard the cost read.
   --
-  -- An exile binds Binding.exiledCard off what ARRIVED, ExileThis' binding below
-  -- and for its reason; the library move binds nothing, MoveCardsFromGraveyard's
-  -- LibraryBottom arm.
+  -- An exile binds Binding.exiledCard, so that a later clause of the same ability
+  -- can name the card this payment put into exile -- CR 702.167a's "Return this
+  -- card to the battlefield" after craft's "Exile this permanent". The card CR
+  -- 400.7 made, not the object that left, which is why the binding is taken off
+  -- what arrived; see that slot. The library move binds nothing,
+  -- MoveCardsFromGraveyard's LibraryBottom arm.
   CostComponent.MoveThisFrom move -> case MoveThisFrom.destination move of
     GraveyardCostDestination.Exile -> do
       arrived <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Exile
@@ -8889,19 +8878,6 @@ payPayable perform moment paidFor slots pid oid component = case component of
     GraveyardCostDestination.LibraryBottom -> do
       _ <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Library
       pure bindsNothing
-  -- CR 406.2's move off the BATTLEFIELD, through the same funnel and with no
-  -- prompt for the same reason: the cost names this permanent. CR 118.3 asked
-  -- again, SacrificeThis' reason above; Parun.CostSpec's "CR 118.3 the Altar eats
-  -- the Executioner before its own exile is paid" is the proof.
-  --
-  -- Binds Binding.exiledCard, so that a later clause of the same ability can name
-  -- the card this payment put into exile -- CR 702.167a's "Return this card to
-  -- the battlefield" after craft's "Exile this permanent". The card CR 400.7
-  -- made, not the permanent that left, which is why the binding is taken off what
-  -- arrived; see that slot.
-  CostComponent.ExileThis -> do
-    arrived <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Exile
-    pure (bindExiled arrived)
   -- CR 406.2's move again, for CHOSEN cards: the payer picks which, so this is a
   -- prompt. Elided only when forced, Sacrifice's elision.
   --

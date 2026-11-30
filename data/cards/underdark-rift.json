@@ -42,7 +42,10 @@
                 "type": "TapThis"
               },
               {
-                "type": "ExileThis"
+                "type": "MoveThisFrom",
+                "value": {
+                  "zone": "Battlefield"
+                }
               }
             ],
             "mana": [

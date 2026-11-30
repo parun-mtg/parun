@@ -1955,7 +1955,7 @@ transmute cost = searchForSameManaValue (cost {Cost.components = Cost.components
 -- card to the battlefield transformed under its owner's control. Activate only
 -- as a sorcery."
 --
--- TWO COMPONENTS appended in rule 702.167a's own order: ExileThis first, so that
+-- TWO COMPONENTS appended in rule 702.167a's own order: the MoveThisFrom first, so that
 -- by the time the materials are chosen the crafted permanent has left the
 -- battlefield. Its own exile is what binds Binding.exiledCard, which is the name
 -- rule 702.167a's "this card" has -- CR 400.7 makes it a new object the ability
@@ -1981,7 +1981,7 @@ craft spec =
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = printed {Cost.components = Cost.components printed <> [CostComponent.ExileThis, CostComponent.ExileMaterials (Craft.materials spec)]},
+          ActivatedAbility.cost = printed {Cost.components = Cost.components printed <> [CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Battlefield GraveyardCostDestination.Exile), CostComponent.ExileMaterials (Craft.materials spec)]},
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton returned),
           ActivatedAbility.maximumX = [],

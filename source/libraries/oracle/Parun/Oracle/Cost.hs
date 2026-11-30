@@ -116,7 +116,6 @@ namesSelf c = case c of
   CostComponent.SacrificeThis -> True
   CostComponent.ReturnThis -> True
   CostComponent.ExertThis -> True
-  CostComponent.ExileThis -> True
   CostComponent.MoveThisFrom _ -> True
   CostComponent.RemoveCountersFromThis _ -> True
   CostComponent.RemoveCounters r -> case CountersFromPermanents.whichPermanent r of
@@ -163,11 +162,12 @@ component self named c = case c of
   CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed n) | n > 0 -> [Text.pack ("[\8722" <> show n <> "]")]
   CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced _) -> [Text.pack "[\8722X]"]
   CostComponent.ReturnThis -> [Text.pack "Return " <> self <> Text.pack " to its owner's hand"]
-  CostComponent.ExileThis -> [Text.pack "Exile " <> self]
   CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
   CostComponent.PayManaCostOf Hop.Itself -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
   CostComponent.PayManaCostOf Hop.Host -> [Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost" | noun <- ["creature", "artifact", "enchantment", "land", "permanent"]]
   CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom zone destination) -> case (zone, destination) of
+    (Zone.Battlefield, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self]
+    (Zone.Battlefield, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " on the bottom of its owner's library"]
     (Zone.Graveyard, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your graveyard"]
     (Zone.Hand, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your hand"]
     (Zone.Graveyard, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " from your graveyard on the bottom of your library"]

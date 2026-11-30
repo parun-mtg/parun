@@ -1451,15 +1451,14 @@ payGateBound modal =
   Set.fromList ([Binding.sacrificedPermanent | any sacrificesAsCost (payGateCostsOf modal)] <> [Binding.exiledCard | any exilesCardAsCost (payGateCostsOf modal)])
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
--- Binding.exiledCard (Parun.Engine.Cost.payComponent's ExileThis,
--- MoveThisFrom and MoveCardsFromGraveyard arms, folded on by Activate, Cast
+-- Binding.exiledCard (Parun.Engine.Cost.payComponent's MoveThisFrom and
+-- MoveCardsFromGraveyard arms, folded on by Activate, Cast
 -- and Resolve.Common.foldPaid), so CR 702.167a's "Return this card to the
 -- battlefield", Lamplight Phoenix's and Corpse Explosion's "the exiled card's
 -- power" are ordinary slot reads. Asked of both halves of the lint.
 exilesCardAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 exilesCardAsCost =
   let isExile component = case component of
-        CostComponent.ExileThis -> True
         CostComponent.MoveThisFrom move -> MoveThisFrom.destination move == GraveyardCostDestination.Exile
         CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == GraveyardCostDestination.Exile
         _ -> False
@@ -3637,7 +3636,6 @@ costComponentFilters component = case component of
   CostComponent.Forage _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.MoveThisFrom _ -> []
-  CostComponent.ExileThis -> []
   -- CR 701.17a takes the cards off the top, so this component carries no Filter
   -- to narrow -- MoveThisFrom's answer above and for its reason.
   CostComponent.MillCards _ -> []
