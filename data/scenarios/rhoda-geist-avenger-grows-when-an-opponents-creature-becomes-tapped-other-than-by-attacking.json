@@ -1,0 +1,15 @@
+{
+  "description": "CR 508.1f / 603.2: Rhoda, Geist Avenger gets a +1/+1 counter whenever a creature an opponent controls becomes tapped, unless it is being declared as an attacker",
+  "note": "Alice's Gideon's Lawkeeper tapping bob's Hill Giant adds one counter; bob's Grizzly Bears tapping as it is declared an attacker adds none.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "manaPool": "W", "battlefield": [{"card": "Rhoda, Geist Avenger", "label": "rhoda"}, {"card": "Gideon's Lawkeeper", "label": "lawkeeper", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "giant"}, {"card": "Grizzly Bears", "label": "bears", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$lawkeeper", "targets": ["$giant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$rhoda", "kind": {"type": "PlusOnePlusOne"}, "count": 1}}},
+    {"turn": 2, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": ["$bears"]}},
+    {"turn": 2, "step": "DeclareAttackers", "player": "bob", "check": {"Tapped": {"object": "$bears", "tapped": true}}},
+    {"turn": 2, "step": "DeclareBlockers", "player": "alice", "do": {"Block": {}}},
+    {"turn": 2, "step": "EndOfCombat", "player": "bob", "check": {"Counters": {"object": "$rhoda", "kind": {"type": "PlusOnePlusOne"}, "count": 1}}}
+  ]
+}

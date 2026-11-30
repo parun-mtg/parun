@@ -3,6 +3,7 @@ module Parun.Types.PlayerEffect where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
+import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CastFromZone as CastFromZone
@@ -235,6 +236,10 @@ data PlayerEffect
     ExilesFoundWhileSearching
   | -- | CR 508.1c / Angelic Arbiter: this player can't attack with creatures.
     CantAttackWithCreatures
+  | -- | CR 508.1d / 508.1h / 611.2c / Forbidding Spirit: creatures attacking
+    -- this player, or what the cost's scope names beside them, cost this to
+    -- attack (Parun.Engine.AttackCost.costsOn).
+    CostToAttack AttackCost.AttackCost
   | -- | CR 601.3a / Damping Engine: this player can't cast a spell matching the
     -- Filter, read against the proposal's projection.
     CantCastMatching (Filter.Filter Keyword.Keyword)

@@ -3055,6 +3055,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Bubble Snare", 1), -- Claustrophobia's entering tap, behind kicker
         ("Aspect of Manticore", 1), -- first strike in the entering trigger, as Super Speed's pump
         ("Starlit Mantle", 1), -- Aquitect's Defenses' entering hexproof
+        ("Sentinel's Mark", 1), -- Aquitect's Defenses' entering lifelink
         ("Dreadful Apathy", 1), -- Cooped Up's wording
         ("Wings of Hubris", 2) -- a stored evasion's class and a delayed sacrifice, the Equipment sacrificed as Carapace's is
       ]

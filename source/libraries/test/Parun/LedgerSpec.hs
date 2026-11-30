@@ -85,8 +85,8 @@ spec s registry = Spec.describe s "Ledger" $ do
     plains <- S.printingOf s registry "Plains"
     let (land, untapped) = S.addPermanent plains S.alice (S.landsInPlay plains 0)
         before = setTapped land TapState.Tapped untapped
-        after = Event.recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped land S.alice)) before
-    Spec.assertEqWith s "the idle tap" (Ledger.discrepancies before after) [Discrepancy.MkIdleEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped land S.alice))]
+        after = Event.recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped land S.alice TapCause.OtherTap)) before
+    Spec.assertEqWith s "the idle tap" (Ledger.discrepancies before after) [Discrepancy.MkIdleEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped land S.alice TapCause.OtherTap))]
   Spec.it s "CR 701.26b: an untap through its funnel, then a tap, is accounted for" $ do
     plains <- S.printingOf s registry "Plains"
     let (land, untapped) = S.addPermanent plains S.alice (S.landsInPlay plains 0)

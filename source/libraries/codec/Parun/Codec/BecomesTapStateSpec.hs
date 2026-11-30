@@ -20,6 +20,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnScope as TurnScope
 
@@ -35,6 +36,7 @@ spec s = Spec.describe s "Parun.Codec.BecomesTapState" $ do
             BecomesTapState.batching = Batching.EachOccurrence,
             BecomesTapState.paying = Nothing,
             BecomesTapState.tapper = Nothing,
+            BecomesTapState.cause = Nothing,
             BecomesTapState.while = Nothing
           }
       )
@@ -44,35 +46,62 @@ spec s = Spec.describe s "Parun.Codec.BecomesTapState" $ do
     Common.assertCodec
       s
       BecomesTapState.codec
-      (BecomesTapState.MkBecomesTapState TapState.Tapped (ActingPermanent.Matching (Filter.Not Filter.IsToken)) Batching.OneOrMore Nothing Nothing Nothing)
+      (BecomesTapState.MkBecomesTapState TapState.Tapped (ActingPermanent.Matching (Filter.Not Filter.IsToken)) Batching.OneOrMore Nothing Nothing Nothing Nothing)
       " {\"actor\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsToken\"}}},\"status\":\"Tapped\",\"batching\":\"OneOrMore\"} "
   -- Agent Maria Hill's "to pay a teamwork cost", the paying key written.
   Spec.it s "MkBecomesTapState, paying a keyword's cost" $
     Common.assertCodec
       s
       BecomesTapState.codec
-      (BecomesTapState.MkBecomesTapState TapState.Tapped ActingPermanent.Self Batching.EachOccurrence (Just KeywordFamily.Teamwork) Nothing Nothing)
+      (BecomesTapState.MkBecomesTapState TapState.Tapped ActingPermanent.Self Batching.EachOccurrence (Just KeywordFamily.Teamwork) Nothing Nothing Nothing)
       " {\"actor\":{\"type\":\"Self\"},\"status\":\"Tapped\",\"paying\":\"Teamwork\"} "
   -- The Ninth Doctor's "during your untap step", the while key written.
   Spec.it s "MkBecomesTapState, while a condition holds" $
     Common.assertCodec
       s
       BecomesTapState.codec
-      (BecomesTapState.MkBecomesTapState TapState.Untapped ActingPermanent.Self Batching.EachOccurrence Nothing Nothing (Just (Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Beginning BeginningStep.Untap)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))))
+      (BecomesTapState.MkBecomesTapState TapState.Untapped ActingPermanent.Self Batching.EachOccurrence Nothing Nothing Nothing (Just (Condition.During (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Beginning BeginningStep.Untap)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))))
       " {\"actor\":{\"type\":\"Self\"},\"status\":\"Untapped\",\"while\":{\"type\":\"During\",\"value\":{\"window\":{\"type\":\"Step\",\"value\":{\"type\":\"Beginning\",\"value\":\"Untap\"}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}}} "
   -- Hylda of the Icy Crown's "whenever you tap".
   Spec.it s "MkBecomesTapState, a tapper" $
     Common.assertCodec
       s
       BecomesTapState.codec
-      (BecomesTapState.MkBecomesTapState TapState.Tapped (ActingPermanent.Matching Filter.IsToken) Batching.EachOccurrence Nothing (Just PlayerRelation.You) Nothing)
+      (BecomesTapState.MkBecomesTapState TapState.Tapped (ActingPermanent.Matching Filter.IsToken) Batching.EachOccurrence Nothing (Just PlayerRelation.You) Nothing Nothing)
       " {\"actor\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsToken\"}},\"status\":\"Tapped\",\"tapper\":\"You\"} "
+  -- Verity Circle's "if it isn't being declared as an attacker".
+  Spec.it s "MkBecomesTapState, a cause" $
+    Common.assertCodec
+      s
+      BecomesTapState.codec
+      (BecomesTapState.MkBecomesTapState TapState.Tapped (ActingPermanent.Matching Filter.IsToken) Batching.EachOccurrence Nothing Nothing (Just TapCause.OtherTap) Nothing)
+      " {\"actor\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsToken\"}},\"status\":\"Tapped\",\"cause\":\"OtherTap\"} "
+  Spec.it s "rejects a cause naming the attack declaration" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Tapped\",\"cause\":\"DeclaredAsAttacker\"}")))
+      "expected a decode failure"
+  Spec.it s "rejects a cause beside an untap" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Untapped\",\"cause\":\"OtherTap\"}")))
+      "expected a decode failure"
+  Spec.it s "rejects a cause beside a paying keyword" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Tapped\",\"paying\":\"Teamwork\",\"cause\":\"OtherTap\"}")))
+      "expected a decode failure"
+  Spec.it s "rejects a cause beside a tapper" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Tapped\",\"tapper\":\"You\",\"cause\":\"OtherTap\"}")))
+      "expected a decode failure"
   Spec.it s "rejects a tapper beside an untap" $
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Untapped\",\"tapper\":\"You\"}")))
       "expected a decode failure"
-  Spec.it s "rejects a tapper beside a paying cause" $
+  Spec.it s "rejects a tapper beside a paying keyword" $
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode BecomesTapState.codec =<< Common.parse (Text.pack "{\"actor\":{\"type\":\"Self\"},\"status\":\"Tapped\",\"paying\":\"Teamwork\",\"tapper\":\"You\"}")))

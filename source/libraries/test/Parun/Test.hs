@@ -896,6 +896,7 @@ import qualified Parun.Codec.SuspendCountersSpec
 import qualified Parun.Codec.SuspendSpec
 import qualified Parun.Codec.TakeExtraTurnSpec
 import qualified Parun.Codec.TakingSpec
+import qualified Parun.Codec.TapCauseSpec
 import qualified Parun.Codec.TapCountSpec
 import qualified Parun.Codec.TapForManaSpec
 import qualified Parun.Codec.TapForTotalPowerSpec
@@ -2138,6 +2139,7 @@ spec s reference corpus = do
   Parun.Codec.TappedIsSpec.spec s
   Parun.Codec.TapPermanentsSpec.spec s
   Parun.Codec.TapStateSpec.spec s
+  Parun.Codec.TapCauseSpec.spec s
   Parun.Codec.NoteKindSpec.spec s
   Parun.Codec.NotedSpec.spec s
   Parun.Codec.TargetCountSpec.spec s

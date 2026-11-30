@@ -118,6 +118,7 @@ import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Timestamp as Timestamp
@@ -755,8 +756,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.BecameTapped (BecameTapped.MkBecameTapped (ObjectId.MkObjectId 8) (PlayerId.MkPlayerId 1)))
-      " {\"type\":\"BecameTapped\",\"value\":{\"permanent\":8,\"tapper\":1}} "
+      (GameEvent.BecameTapped (BecameTapped.MkBecameTapped (ObjectId.MkObjectId 8) (PlayerId.MkPlayerId 1) TapCause.OtherTap))
+      " {\"type\":\"BecameTapped\",\"value\":{\"permanent\":8,\"tapper\":1,\"cause\":\"OtherTap\"}} "
   -- CR 601.2h / 701.26a. The keyword is what separates it from the
   -- BecameTapped the same tap wrote.
   Spec.it s "TappedToPay" $
@@ -789,7 +790,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       (" {\"type\":\"TappedForMana\",\"value\":{\"mana\":[{\"type\":\"Colored\",\"value\":\"Green\"}],\"permanent\":9,\"player\":1,\"snapshot\":" <> TappedForManaSpec.testSnapshotJson <> "}} ")
     Spec.assertBool
       s
-      (Codec.encode GameEvent.codec (GameEvent.TappedForMana (TappedForMana.MkTappedForMana {TappedForMana.permanent = ObjectId.MkObjectId 9, TappedForMana.mana = Set.singleton (ManaType.Colored Color.Green), TappedForMana.player = PlayerId.MkPlayerId 1, TappedForMana.snapshot = TappedForManaSpec.testSnapshot})) /= Codec.encode GameEvent.codec (GameEvent.BecameTapped (BecameTapped.MkBecameTapped (ObjectId.MkObjectId 9) (PlayerId.MkPlayerId 1))))
+      (Codec.encode GameEvent.codec (GameEvent.TappedForMana (TappedForMana.MkTappedForMana {TappedForMana.permanent = ObjectId.MkObjectId 9, TappedForMana.mana = Set.singleton (ManaType.Colored Color.Green), TappedForMana.player = PlayerId.MkPlayerId 1, TappedForMana.snapshot = TappedForManaSpec.testSnapshot})) /= Codec.encode GameEvent.codec (GameEvent.BecameTapped (BecameTapped.MkBecameTapped (ObjectId.MkObjectId 9) (PlayerId.MkPlayerId 1) TapCause.OtherTap)))
       "a tap for mana and a plain tap of the same object encode differently"
   -- CR 605.1b's other event about one activation, keyed by the recipient as
   -- well as the source.

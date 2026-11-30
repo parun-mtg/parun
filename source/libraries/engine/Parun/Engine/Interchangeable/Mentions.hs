@@ -1048,6 +1048,7 @@ playerEffectNames asking =
           Children.playerKeyword = Const.Const . keywordNames asking,
           -- A creature type names no object and reads no history.
           Children.playerCreatureSubtype = const (Const.Const mempty),
+          Children.playerAttackCost = Const.Const . attackCostNames asking,
           Children.playerLooksBack = Const.Const . history asking
         }
 

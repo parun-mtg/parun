@@ -11,8 +11,9 @@
 --
 -- The only reader of Parun.Types.AttackCost. Parun.Engine.Combat asks for COSTS
 -- and never learns which card wrote one -- each cost is tagged with the
--- PERMANENT it is printed on (costsOn below), which is an id and not an
--- identity: Combat pays what the tag names and never reads its text.
+-- PERMANENT it is printed on, or the object whose resolution installed it
+-- (costsOn below), which is an id and not an identity: Combat pays what the tag
+-- names and never reads its text.
 module Parun.Engine.AttackCost where
 
 import Data.Map.Strict (Map)
@@ -20,6 +21,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -36,6 +39,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.PerCreature as PerCreature
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 508.1h read for ONE announced attack: what must this creature's controller
@@ -50,7 +54,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- announcements nobody has made.
 --
 -- The "you" -- where the printing has one -- is the source's controller (CR
--- 109.5), asked of the TARGET rather than of the defending player. WHICH announcements that covers is the card's
+-- 109.5), or the player a stored row applies to, asked of the TARGET rather than of the defending player. WHICH announcements that covers is the card's
 -- own Parun.Types.AttackCostScope: Ghostly Prison's ruling is that a creature
 -- that can't attack you can still attack a planeswalker you control, so under
 -- the narrow arm an AttackTarget.OfPlaneswalker is untaxed even when the
@@ -108,7 +112,7 @@ costsOn attacker target gs =
               let changes = Projection.readerTextChanges source gs
                in concatMap (fromCost source) (if null changes then costs else fmap (Projection.rewriteAttackCost changes) costs)
             else []
-      -- CR 508.1b's announcement judged against the source's controller. The
+      -- CR 508.1b's announcement judged against the protected player. The
       -- wide arm asks the same question of the planeswalker's controller, which
       -- is CR 306.6's separate thing to attack rather than a second player: the
       -- guard is deliberately `Just c ==` on a controller that must EXIST, since
@@ -120,12 +124,12 @@ costsOn attacker target gs =
       -- attack on a battle (CR 310.9b) as readily as one on its own controller.
       -- Ordered ahead of the controller lookup for that reason -- a taxing
       -- permanent nobody controls would otherwise stop taxing.
-      protects source ac = case AttackCost.scope ac of
+      protects protected ac = case AttackCost.scope ac of
         AttackCostScope.EveryAttack -> True
-        AttackCostScope.Controller -> case Projection.controllerOf source gs of
+        AttackCostScope.Controller -> case protected of
           Nothing -> False
           Just owner -> target == AttackTarget.OfPlayer owner
-        AttackCostScope.ControllerAndPlaneswalkers -> case Projection.controllerOf source gs of
+        AttackCostScope.ControllerAndPlaneswalkers -> case protected of
           Nothing -> False
           Just owner -> case target of
             AttackTarget.OfPlayer pid -> pid == owner
@@ -134,38 +138,52 @@ costsOn attacker target gs =
       -- CR 508.1h reads the share LIVE, here, from the board the caller handed
       -- this function; the lock-in belongs to Parun.Engine.Combat.declareAttackers,
       -- which binds totalCost's answer once. CR 109.5's "you" for the count is
-      -- the taxing permanent's controller, the same player the guard above
-      -- reads, and the source is the permanent itself so that a Filter.IsSource
-      -- written inside the count names it.
+      -- the cost's own (fromCostOver), and the source is the taxing object so
+      -- that a Filter.IsSource written inside the count names it.
       --
       -- An unanswerable count contributes no symbols rather than blocking the
       -- attack -- the honest reading, since a Quantity that cannot say how many
       -- has not said "many". No printed counted share can reach it: every one
       -- counts permanents in a zone, which always answers.
-      shareOf source ac = case AttackCost.perAttacker ac of
+      shareOf you source ac = case AttackCost.perAttacker ac of
         PerCreature.Fixed cost -> [cost]
         PerCreature.Counted quantity ->
-          let context = Projection.sourceContext gs (Projection.controllerOf source gs) source
+          let context = Projection.sourceContext gs you source
               generic n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)])) []
            in Maybe.maybeToList (fmap generic (Quantity.evaluate (Projection.fullView gs) context gs source quantity))
       -- CR 611.3a: an "as long as" is asked live, once per cost, with CR
-      -- 109.5's "you" the source's controller.
-      inForce source ac = case AttackCost.while ac of
+      -- 109.5's "you" the cost's own.
+      inForce you source ac = case AttackCost.while ac of
         Nothing -> True
         Just condition ->
           Condition.holds
             (Projection.fullView gs)
-            (Projection.sourceContext gs (Projection.controllerOf source gs) source)
+            (Projection.sourceContext gs you source)
             gs
             source
             condition
-      fromCost source ac =
-        if inForce source ac
-          && protects source ac
-          && Projection.affectsUnder grants source attacker (AttackCost.subject ac) view gs
-          then fmap ((,) source) (shareOf source ac)
+      fromCost source = let owner = Projection.controllerOf source gs in fromCostOver owner owner source
+      -- `protected` is whom the scope protects, `you` CR 109.5's "you" of the
+      -- cost's own words. A printed cost's are both its permanent's controller.
+      fromCostOver protected you source ac =
+        if inForce you source ac
+          && protects protected ac
+          && Projection.affectsFramed (\context -> context {Filter.perspective = you}) grants (Projection.fullViewGiven Map.empty grants gs) source attacker (AttackCost.subject ac) view gs
+          then fmap ((,) source) (shareOf you source ac)
           else []
+      -- CR 611.2c: a cost a resolution installed over a player (Forbidding
+      -- Spirit's "until your next turn"), which protects that player and
+      -- outlives the object that resolved. Its "you" is the row's controller,
+      -- since that object may have left the battlefield; its tag is that object.
+      --
+      -- A row's EveryAttack cost, judged once per row rather than once per
+      -- player it applies to, is not implemented (#10433).
+      fromRows pid =
+        concatMap
+          (\(row, ac) -> foldMap (\source -> fromCostOver (Just pid) (RowSource.controller row) source ac) (RowSource.object row))
+          (filter ((/= AttackCostScope.EveryAttack) . AttackCost.scope . snd) (PlayerEffect.attackCostsOver pid gs))
    in concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
+        <> concatMap fromRows (Map.keys (GameState.players gs))
 
 -- CR 508.1h: every printed cost in force on every announced attack, determined
 -- together. Ghostly Prison's "{2} for each creature" is performed rather than

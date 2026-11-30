@@ -1302,6 +1302,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.YouChoose _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures -> False
+  PlayerEffect.CostToAttack _ -> False
   -- Every other arm IS asked about a player, so its scope is read exactly as
   -- written and any of the three is legitimate: Rule of Law and Thalia say
   -- AnyPlayer, Silence's stored prohibition says Opponent, and Prowling
@@ -1397,6 +1398,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.YouChoose _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures -> False
+  PlayerEffect.CostToAttack _ -> False
   PlayerEffect.ModifyCost {} -> False
   PlayerEffect.AlternativeActivationCost {} -> False
   PlayerEffect.CantCastSpells -> False
