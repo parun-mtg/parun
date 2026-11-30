@@ -1200,9 +1200,9 @@ becameSlotSpec s registry =
               hostDied = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed arrived Zone.Battlefield Zone.Graveyard) S.emptyCharacteristics)
           Spec.assertEqWith
             s
-            "became names the Aura's incarnation, not the host's"
+            "became names the Aura's incarnation, departedCard the host's (CR 400.7e)"
             (Event.eventBindings (Setup.emptyGame S.bothPlayers) (Just bearerArrived) Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Attached, LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer)}) hostDied)
-            (Map.fromList [(Binding.became, Binding.toObject bearerArrived), (Binding.departedPermanent, Binding.toObject departed)])
+            (Map.fromList [(Binding.became, Binding.toObject bearerArrived), (Binding.departedCard, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
           -- CR 303.4b's half stands alone where the bearer reached no graveyard:
           -- the host's departure is the EVENT's datum and CR 704.5n's Equipment
           -- shape does not withhold it, which is why eventBindingSlots claims the
@@ -1211,7 +1211,7 @@ becameSlotSpec s registry =
             s
             "and the host alone where the bearer reached no graveyard"
             (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Attached, LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer)}) hostDied)
-            (Map.singleton Binding.departedPermanent (Binding.toObject departed))
+            (Map.fromList [(Binding.departedCard, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
         -- The pin on Event.eventBindingSlots, the per-CONDITION slot set the
         -- card lint asks (CardSpec's "every slot a triggered ability reads is
         -- bound for its condition"). That function is a second statement of

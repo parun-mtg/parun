@@ -341,7 +341,7 @@ facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 -- ONE object usually, SEVERAL for a melded permanent leaving the battlefield:
 -- CR 713.8c makes an effect that finds what it became find both cards. The
 -- shape follows -- a recipient for one (setBecame), a group for several
--- (setBecameGroup) -- and Parun.Engine.Event.Binding.setBecameArrivals is where the
+-- (setBecameGroup) -- and Parun.Engine.Event.Binding.setArrivals is where the
 -- choice is made and justified. CR 701.62a's "a card you put into your
 -- graveyard this way" (Paranormal Analyst) is another plural: a CR 701.40f
 -- refusal puts both looked-at cards there. A OneOrMore batch is the third (CR
@@ -1115,6 +1115,15 @@ manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
 departedPermanent :: SlotName
 departedPermanent = SlotName.MkSlotName (Text.pack "thatDepartedPermanent")
 
+-- CR 400.7e: the new object an Attached Leaves' enchanted permanent became in
+-- the public zone it moved to, Journey to Eternity's "return it to the
+-- battlefield". That form's `became` is the Aura's own CR 400.7f incarnation,
+-- so the host's needs a second name; every other form's host arrival IS
+-- `became`. Reserved and not a target, `became`'s posture; a group for a
+-- melded host (CR 713.8c), Event.Binding.setArrivals' shape.
+departedCard :: SlotName
+departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
+
 -- CR 113.7 / 614.6: the reserved slot under which the source of the spell or
 -- ability causing a draw a DrawRewrite.RunEffects replaced is bound --
 -- Unpredictable Cyclone's "the cycled card". Not a target (nothing was chosen),
@@ -1726,7 +1735,7 @@ setPreventedDamageSources oids = Map.insert preventedDamageSource (toRecipients 
 -- the battlefield (CR 713.8c), that a manifest dread put into a graveyard (CR
 -- 701.62a), or that a OneOrMore batch moved (CR 603.2c), bound as a group so an
 -- ObjectRef.InSlot reader acts on each of them.
--- Parun.Engine.Event.Binding.setBecameArrivals says why the shape differs from
+-- Parun.Engine.Event.Binding.setArrivals says why the shape differs from
 -- setBecame's.
 setBecameGroup :: Seq ObjectId -> Map SlotName Binding -> Map SlotName Binding
 setBecameGroup oids = Map.insert became (toObjects oids)
