@@ -129,6 +129,7 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerPut as StickerPut
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Transformed as Transformed

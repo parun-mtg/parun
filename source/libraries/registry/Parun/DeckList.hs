@@ -28,7 +28,6 @@ import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
-import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Ingest as Ingest
@@ -51,6 +50,7 @@ import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
+import qualified Parun.Types.Subtype as Subtype
 import qualified Text.Read as Read
 
 -- | Why a deck list's line did not become a deck entry, and which line it was.
