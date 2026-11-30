@@ -319,7 +319,7 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertBool s (all null treed) ("the information-set bot attacked in no seed: " <> show treed)
 
   Spec.it s "CR 601.2c the search bot casting Shock with an opponent at 2 life aims it at them, flat or by an information-set tree" $ do
-    gs <- shockAtTwo s registry
+    gs <- shockAtTwo s registry 1
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
     flatly <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
     Spec.assertEqWith s "Shock at Bob in every seed, flat" flatly (Just (Set.singleton (Recipient.ToPlayer S.bob)) <$ flatly)
@@ -405,6 +405,16 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "X = 3, at Bob, in every seed, flat" flatly (expected <$ flatly)
     treed <- traverse (fmap (fmap valued) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
     Spec.assertEqWith s "X = 3, at Bob, in every seed, by the tree" treed (expected <$ treed)
+
+  Spec.it s "CR 601.2c the search bot casting Shock with an opponent at 2 life beside sixteen Grizzly Bears aims it at them, past the lines it searches at its priority decision, flat or by an information-set tree" $ do
+    gs <- shockAtTwo s registry 16
+    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+    steps <- castLines s gs
+    Spec.assertBool s (null steps) "no line searched at the priority decision"
+    flatly <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
+    Spec.assertEqWith s "Shock at Bob in every seed, flat" flatly (Just (Set.singleton (Recipient.ToPlayer S.bob)) <$ flatly)
+    treed <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
+    Spec.assertEqWith s "Shock at Bob in every seed, by the tree" treed (Just (Set.singleton (Recipient.ToPlayer S.bob)) <$ treed)
 
   Spec.it s "CR 601.2g the search bot with a Plains, an Island and a Forest casts Volunteer Militia tapping the Plains alone, and taps nothing for mana at priority, flat or by an information-set tree" $ do
     gs <- militiaOnThreeLands s registry
@@ -771,14 +781,14 @@ untilBlocks program = case program of
   Program.Return _ -> Nothing
 
 -- Alice in her precombat main phase with an untapped Mountain and a Shock
--- in hand; Bob at 2 life with a Grizzly Bears, his hand empty: the game as
--- built.
-shockAtTwo :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
-shockAtTwo s registry = do
+-- in hand; Bob at 2 life with this many Grizzly Bears, his hand empty: the
+-- game as built.
+shockAtTwo :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+shockAtTwo s registry bears = do
   let cards :: [String] -> [Placement.Placement]
       cards = fmap S.cardSetup
       alice = (S.battlefield S.alice [S.cardSetup "Mountain"]) {Seat.hand = Seq.fromList (cards ["Shock"]), Seat.library = Seq.fromList (cards (replicate 5 "Mountain"))}
-      bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears"]) {Seat.life = 2, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
+      bob = (S.battlefield S.bob [S.settled ("his" <> show n) "Grizzly Bears" | n <- [1 .. bears]]) {Seat.life = 2, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   Staged.state <$> S.buildBoardOrFail s registry (S.board (alice NonEmpty.:| [bob]) S.alice S.precombatMain)
 
 -- Alice's board for Shock beside Rockslide Sorcerer: a Mountain and the
@@ -909,11 +919,11 @@ answersOf line = ([modes | Search.Moded modes <- line], [n | Search.Announced co
 linedIn :: forall m n. (Monad m) => Spec.Spec m n -> Natural -> SearchBudget.SearchBudget -> GameState.GameState -> Word.Word32 -> m (Maybe [Search.Step])
 linedIn s aims budget gs seed = either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go (200 :: Int) aims [] (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Nothing
   where
-    lifted :: Registry.Registry (State.StateT (Maybe Search.Line) m)
+    lifted :: Registry.Registry (State.StateT (Maybe Search.Aiming) m)
     lifted = Registry.hoist Trans.lift (S.fixtureRegistry [])
     searcher = Search.search lifted budget Weights.neutral Search.known (pure []) (pure Search.blank) (Search.MkAim (Game.underneath State.get) (Game.underneath . State.put)) (pure ()) Search.unhurried
     seats = Game.consulting lifted (Map.fromList [(S.alice, searcher), (S.bob, Game.bot lifted)])
-    go :: Int -> Natural -> [Search.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT (Maybe Search.Line) m) (Maybe [Search.Step])
+    go :: Int -> Natural -> [Search.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT (Maybe Search.Aiming) m) (Maybe [Search.Step])
     go left more taken program = case program of
       Program.Then asked k
         | left > 0 -> case Asked.prompt asked of

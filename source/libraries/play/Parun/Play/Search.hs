@@ -372,8 +372,11 @@ sample (MkPrior prior) memory viewer gs =
 -- ability's put on the stack before its next priority decision included
 -- ('aimed', 'lined'), and the first declaration of
 -- attackers ('attacks') and of blockers ('blocks'). The line of the action
--- taken is kept in `aim` and answers those prompts where it still may, past
--- each step that lapses ('stepping'). A priority decision it does not search
+-- taken is kept in `aim` ('Aiming') and answers those prompts where it still
+-- may, past each step that lapses ('stepping'); a prompt it has no answer for
+-- is searched beside each line onward from the priority decision, the
+-- answers given so far kept ('onward'), so every line is searched however
+-- many. A priority decision it does not search
 -- is the random bot's over the 'options' alone; a payment taps a source
 -- 'paymentSource' finds needed and nothing past what covers the cost
 -- ('paymentAnswer'). Past
@@ -385,55 +388,63 @@ sample (MkPrior prior) memory viewer gs =
 -- waits on `breathe` first, which lets the caller's other work run. Each
 -- searched decision starts `clock`, and stops playing out once it runs out
 -- ('spending').
---
--- Not implemented: searching more than 'widest' lines, past which a line
--- ends at its first choice of targets; the random bot answers the rest
--- (#10559).
 search :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Prior -> Game.Play m [Watched] -> Game.Play m Memory -> Aim m -> Game.Play m () -> Clock m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 search registry budget weights prior watched recalled aim breathe clock = Answerer.MkAnswerer $ \asked ->
-  let dealing pid = do
+  let dealing pid gs = do
         plays <- watched
         memory <- recalled
-        worlds budget prior memory plays pid (Asked.game asked)
-      best :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Play m GameState.GameState -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
-      best restart pid deal choices move = do
+        worlds budget prior memory plays pid gs
+      best :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> GameState.GameState -> Game.Play m GameState.GameState -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
+      best restart pid gs deal choices move = do
         expired <- clock
         case SearchBudget.method budget of
           SearchMethod.Flat -> flat registry budget weights breathe expired restart pid deal choices move
-          SearchMethod.InformationSet -> informationSet registry budget weights breathe expired restart pid (Asked.game asked) deal choices move
-      unaimed = hold aim Nothing >> Answerer.unwrap (Game.bot registry) asked
-      kept pid = do
-        line <- held aim
-        let fit steps = case steps of
-              step : rest | MkPick pick <- stepping pid step -> case pick (Asked.prompt asked) of
-                Fits answer -> Just (answer, rest)
-                _ -> fit rest
-              [] -> Nothing
-        case fit (foldMap NonEmpty.toList line) of
-          Just (answer, rest) -> answer <$ hold aim (NonEmpty.nonEmpty rest)
-          Nothing -> unaimed
+          SearchMethod.InformationSet -> informationSet registry budget weights breathe expired restart pid gs deal choices move
+      random = Answerer.unwrap (Game.bot registry) asked
+      unaimed = hold aim Nothing >> random
+      kept decider pid (MkLined _ fits) = do
+        aiming <- held aim
+        case aiming of
+          Nothing -> random
+          Just at -> case firstFitting fits (stepsAhead at) of
+            Just (step, answer, rest) -> answer <$ hold aim (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = rest})
+            Nothing -> do
+              deal <- dealing pid (decisionGame at)
+              probe <- deal
+              let onwards = [(step, answer, line) | line@(step NonEmpty.:| _) <- onward pid at probe, Just answer <- [fits step]]
+                  taking (step, answer, line) = answer <$ hold aim (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = NonEmpty.tail line})
+              case onwards of
+                [only] -> taking only
+                first : second : rest
+                  | restartable asked decider pid -> do
+                      chosen <- best Engine.resumePriority pid (decisionGame at) deal (first NonEmpty.:| second : rest) (\(_, _, line) -> Aimed (decisionAction at) (NonEmpty.prependList (stepsAnswered at) line))
+                      taking chosen
+                _ -> unaimed
    in case Asked.prompt asked of
         Prompt.ChooseAction decider pid menu
           | searchable asked decider pid (options menu),
             Just actions <- NonEmpty.nonEmpty (options menu) -> do
-              deal <- dealing pid
+              deal <- dealing pid (Asked.game asked)
               probe <- deal
-              (action, line) <- best Engine.resumePriority pid deal (actions >>= aimed pid probe) (\(a, l) -> maybe (Acted a) (Aimed a) l)
-              action <$ hold aim line
+              (action, line) <- best Engine.resumePriority pid (Asked.game asked) deal (actions >>= aimed pid probe) (\(a, l) -> maybe (Acted a) (Aimed a) l)
+              action <$ hold aim (Just (MkAiming (Asked.game asked) action [] (foldMap NonEmpty.toList line)))
           | otherwise -> hold aim Nothing >> Answerer.unwrap (Game.bot registry) asked {Asked.prompt = Prompt.ChooseAction decider pid (options menu)}
-        prompt | Just (decider, pid, _) <- lined prompt, Decider.unwrap decider == pid -> kept pid
+        prompt | Just (decider, pid, how) <- lined prompt, Decider.unwrap decider == pid -> kept decider pid how
         Prompt.DeclareAttackers decider pid offered
           | searchable asked decider pid (attacks offered),
             Just choices <- NonEmpty.nonEmpty (attacks offered) -> do
-              deal <- dealing pid
-              best Engine.resumeTurnBasedAction pid deal choices Attacked
+              deal <- dealing pid (Asked.game asked)
+              hold aim Nothing
+              best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Attacked
         Prompt.DeclareBlockers decider pid candidates attacked
           | firstBlocks pid (Asked.game asked) && searchable asked decider pid (blocks candidates attacked),
             Just choices <- NonEmpty.nonEmpty (blocks candidates attacked) -> do
-              deal <- dealing pid
-              best Engine.resumeTurnBasedAction pid deal choices Blocked
+              deal <- dealing pid (Asked.game asked)
+              hold aim Nothing
+              best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Blocked
         prompt | Just (_, answer) <- paymentAnswer prompt (Asked.game asked) -> pure answer
-        _ -> Answerer.unwrap (Game.bot registry) asked
+        Prompt.Concede _ -> random
+        _ -> unaimed
 
 -- | The payer and the search bot's answer to a payment prompt in `gs`: the
 -- source 'paymentSource' finds needed, where it finds one, and no source past
@@ -475,69 +486,105 @@ data Step
 -- | The answers kept for the prompts a priority action leads to, in order.
 type Line = NonEmpty.NonEmpty Step
 
--- | Where the search bot keeps the line it chose beside its last priority
--- action, for the prompts that action leads to.
+-- | The search bot's last priority action and its line, kept for the prompts
+-- that action leads to.
+data Aiming = MkAiming
+  { -- | The game at that priority decision, where a prompt the line has no
+    -- answer for is searched from ('onward').
+    decisionGame :: GameState.GameState,
+    -- | The action taken.
+    decisionAction :: Action.Action,
+    -- | The steps of its line that answered a prompt, in order.
+    stepsAnswered :: [Step],
+    -- | The steps of its line kept for the prompts ahead, in order.
+    stepsAhead :: [Step]
+  }
+  deriving (Eq, Show)
+
+-- | Where the search bot keeps its 'Aiming', for the prompts its last
+-- priority action leads to.
 data Aim m = MkAim
-  { -- | The line kept, if any.
-    held :: Game.Play m (Maybe Line),
-    -- | Keeps this line, or none.
-    hold :: Maybe Line -> Game.Play m ()
+  { -- | The aiming kept, if any.
+    held :: Game.Play m (Maybe Aiming),
+    -- | Keeps this aiming, or none.
+    hold :: Maybe Aiming -> Game.Play m ()
   }
 
--- | Keeping nothing: every prompt a line answers the random bot's.
+-- | Keeping nothing: every prompt past a priority action the random bot's.
 unkept :: (Monad m) => Aim m
 unkept = MkAim {held = pure Nothing, hold = const (pure ())}
 
--- | `pid`'s line kept among every seat's, read by `kept` and changed through
+-- | `pid`'s aiming kept among every seat's, read by `kept` and changed through
 -- `keep`.
-keptBy :: (Monad m) => m (Map.Map PlayerId.PlayerId Line) -> ((Map.Map PlayerId.PlayerId Line -> Map.Map PlayerId.PlayerId Line) -> m ()) -> PlayerId.PlayerId -> Aim m
+keptBy :: (Monad m) => m (Map.Map PlayerId.PlayerId Aiming) -> ((Map.Map PlayerId.PlayerId Aiming -> Map.Map PlayerId.PlayerId Aiming) -> m ()) -> PlayerId.PlayerId -> Aim m
 keptBy kept keep pid = MkAim {held = Game.underneath (fmap (Map.lookup pid) kept), hold = Game.underneath . keep . (`Map.alter` pid) . const}
 
 -- | `pid`'s priority action searched: beside each 'Line' it leads to in
--- `world` ('linesAfter'), through every choice of targets where there are two
--- to 'widest', else through the first where there are, else alone.
+-- `world` ('deepest'), where there are two or more, else alone.
 aimed :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> NonEmpty.NonEmpty (Action.Action, Maybe Line)
-aimed pid world action =
-  let within through = case Maybe.mapMaybe NonEmpty.nonEmpty (take (widest + 1) (linesAfter through pid action world)) of
-        first : second : rest | length rest + 2 <= widest -> Just (first NonEmpty.:| second : rest)
+aimed pid world action = case deepest False (\through -> linesAfter through [] pid action world) of
+  first : second : rest -> fmap ((,) action . Just) (first NonEmpty.:| second : rest)
+  _ -> pure (action, Nothing)
+
+-- | The lines `pid` searches past the steps an aiming answered, from a world
+-- at its priority decision ('deepest'): a prompt its line kept no answer for
+-- searched beside each of these whose first step answers it.
+onward :: PlayerId.PlayerId -> Aiming -> GameState.GameState -> [Line]
+onward pid at world = deepest True (\through -> linesAfter through (stepsAnswered at) pid (decisionAction at) world)
+
+-- | The nonempty lines `enumerate` gives through the most steps (Nothing
+-- for every step) that keep them to 'widest', or through one step past
+-- that where `oneStep`, however many, else none.
+deepest :: Bool -> (Maybe Natural -> [[Step]]) -> [Line]
+deepest oneStep enumerate =
+  let within through = case Maybe.mapMaybe NonEmpty.nonEmpty (take (widest + 1) (enumerate through)) of
+        found | length found <= widest -> Just found
         _ -> Nothing
-   in maybe (pure (action, Nothing)) (fmap ((,) action . Just)) (within Nothing <|> within (Just 1))
+      shallower = Maybe.catMaybes (takeWhile Maybe.isJust (fmap (within . Just) [1 ..]))
+   in Maybe.fromMaybe (if oneStep then Maybe.mapMaybe NonEmpty.nonEmpty (enumerate (Just 1)) else []) (within Nothing <|> Maybe.listToMaybe (reverse shallower))
 
 -- | Every line of answers `pid` gives once taking `action` at the priority
 -- decision restarted in `world` (Engine.resumePriority), a spell's or an
--- ability's (CR 601.2b, 601.2c, 602.2b, 603.3d): each answer to each prompt
--- 'lined' offers that `pid` decides for themselves, each payment of theirs
--- answered as 'paymentAnswer' answers it, every concession prompt answered
--- Continues, a line ending at its choice of targets numbered `through`, where
--- given, or at any other prompt, a prompt offering none ending it there.
-linesAfter :: Maybe Natural -> PlayerId.PlayerId -> Action.Action -> GameState.GameState -> [[Step]]
-linesAfter through pid action world =
-  let go :: Bool -> Maybe Natural -> [Step] -> Program.Program (Asked.Asked GameState.GameState) a -> [[Step]]
-      go acted left taken program = case program of
+-- ability's (CR 601.2b, 601.2c, 602.2b, 603.3d), past the `forcing` steps,
+-- each answering the first prompt it fits where one before it lapses
+-- ('stepping'): each answer to each prompt 'lined' offers that `pid` decides
+-- for themselves, each payment of theirs answered as 'paymentAnswer' answers
+-- it, every concession prompt answered Continues, a line ending after
+-- `through` steps, where given, or at any other prompt, a prompt offering none
+-- ending it there.
+linesAfter :: Maybe Natural -> [Step] -> PlayerId.PlayerId -> Action.Action -> GameState.GameState -> [[Step]]
+linesAfter through forcing pid action world =
+  let go :: Bool -> [Step] -> Maybe Natural -> [Step] -> Program.Program (Asked.Asked GameState.GameState) a -> [[Step]]
+      go acted forced left taken program = case program of
         Program.Then asked k -> case Asked.prompt asked of
-          Prompt.Concede _ -> go acted left taken (k Concession.Continues)
-          Prompt.ChooseAction _ holder _ | holder == pid && not acted -> go True left taken (k action)
+          Prompt.Concede _ -> go acted forced left taken (k Concession.Continues)
+          Prompt.ChooseAction _ holder _ | holder == pid && not acted -> go True forced left taken (k action)
           prompt
             | acted,
-              Just (decider, chooser, MkLined offers _ aiming) <- lined prompt,
+              Just (decider, chooser, MkLined _ fits) <- lined prompt,
+              chooser == pid && Decider.unwrap decider == pid,
+              Just (_, answer, rest) <- firstFitting fits forced ->
+                go acted rest left taken (k answer)
+            | acted,
+              Just (decider, chooser, MkLined offers _) <- lined prompt,
               chooser == pid && Decider.unwrap decider == pid,
               _ : _ <- offers ->
-                let after = if aiming then fmap (`Natural.minusSaturating` 1) left else left
+                let after = fmap (`Natural.minusSaturating` 1) left
                  in if after == Just 0
                       then [reverse (step : taken) | (step, _) <- offers]
-                      else foldMap (\(step, answer) -> go acted after (step : taken) (k answer)) offers
+                      else foldMap (\(step, answer) -> go acted [] after (step : taken) (k answer)) offers
             | acted,
               Just (payer, answer) <- paymentAnswer prompt (Asked.game asked),
               payer == pid ->
-                go acted left taken (k answer)
+                go acted forced left taken (k answer)
           _ -> [reverse taken]
         Program.Return _ -> [reverse taken]
-   in go False through [] (State.runStateT Engine.resumePriority world)
+   in go False forcing through [] (State.runStateT Engine.resumePriority world)
 
 -- | How a line answers a prompt: every answer it may give, as the random bot
--- gives them (Bot.bot), each beside its step; the answer a kept step gives it,
--- where the step may; and whether it is a choice of targets.
-data Lined r = MkLined [(Step, r)] (Step -> Maybe r) Bool
+-- gives them (Bot.bot), each beside its step; and the answer a kept step gives
+-- it, where the step may.
+data Lined r = MkLined [(Step, r)] (Step -> Maybe r)
 
 -- | The prompt's decider, chooser and how a line answers it, where a line
 -- does: a modal choice (Engine.Modal.selections), a cost to cast for, an
@@ -550,31 +597,39 @@ lined :: Prompt.Prompt r -> Maybe (Decider.Decider, PlayerId.PlayerId, Lined r)
 lined prompt = case prompt of
   Prompt.ChooseModes decider chooser _ legal selection ->
     let picks = Engine.Modal.selections legal selection
-     in Just (decider, chooser, MkLined [(Moded modes, modes) | modes <- picks] (\step -> case step of Moded modes | elem modes picks -> Just modes; _ -> Nothing) False)
+     in Just (decider, chooser, MkLined [(Moded modes, modes) | modes <- picks] (\step -> case step of Moded modes | elem modes picks -> Just modes; _ -> Nothing))
   Prompt.ChooseKicker decider chooser _ keyword which limit ->
     let paid = fmap KickerDecision.Pays [0 .. Maybe.fromMaybe 1 limit]
-     in Just (decider, chooser, MkLined [(Kicked keyword which times, times) | times <- paid] (\step -> case step of Kicked k i (KickerDecision.Pays times) | k == keyword && i == which && maybe True (times <=) limit -> Just (KickerDecision.Pays times); _ -> Nothing) False)
+     in Just (decider, chooser, MkLined [(Kicked keyword which times, times) | times <- paid] (\step -> case step of Kicked k i (KickerDecision.Pays times) | k == keyword && i == which && maybe True (times <=) limit -> Just (KickerDecision.Pays times); _ -> Nothing))
   Prompt.ChooseEntwine decider chooser _ _ ->
     let decisions = [EntwineDecision.Declines, EntwineDecision.Entwines]
-     in Just (decider, chooser, MkLined [(Entwined decision, decision) | decision <- decisions] (\step -> case step of Entwined decision | elem decision decisions -> Just decision; _ -> Nothing) False)
+     in Just (decider, chooser, MkLined [(Entwined decision, decision) | decision <- decisions] (\step -> case step of Entwined decision | elem decision decisions -> Just decision; _ -> Nothing))
   Prompt.ChooseBuyback decider chooser _ _ ->
     let decisions = [BuybackDecision.Declines, BuybackDecision.BuysBack]
-     in Just (decider, chooser, MkLined [(BoughtBack decision, decision) | decision <- decisions] (\step -> case step of BoughtBack decision | elem decision decisions -> Just decision; _ -> Nothing) False)
+     in Just (decider, chooser, MkLined [(BoughtBack decision, decision) | decision <- decisions] (\step -> case step of BoughtBack decision | elem decision decisions -> Just decision; _ -> Nothing))
   Prompt.ChooseSplice decider chooser _ offers ->
     let spliced = concatMap List.permutations (List.subsequences (fmap fst offers))
-     in Just (decider, chooser, MkLined [(Spliced cards, cards) | cards <- spliced] (\step -> case step of Spliced cards | elem cards spliced -> Just cards; _ -> Nothing) False)
+     in Just (decider, chooser, MkLined [(Spliced cards, cards) | cards <- spliced] (\step -> case step of Spliced cards | elem cards spliced -> Just cards; _ -> Nothing))
   Prompt.ChooseAssistant decider chooser _ candidates ->
     let asked = Nothing : fmap Just (NonEmpty.toList candidates)
-     in Just (decider, chooser, MkLined [(Assisted assistant, assistant) | assistant <- asked] (\step -> case step of Assisted assistant | elem assistant asked -> Just assistant; _ -> Nothing) False)
+     in Just (decider, chooser, MkLined [(Assisted assistant, assistant) | assistant <- asked] (\step -> case step of Assisted assistant | elem assistant asked -> Just assistant; _ -> Nothing))
   Prompt.ChooseCost decider chooser _ candidates _ _ ->
-    Just (decider, chooser, MkLined [(Costed candidate, candidate) | candidate <- candidates] (\step -> case step of Costed candidate | elem candidate candidates -> Just candidate; _ -> Nothing) False)
+    Just (decider, chooser, MkLined [(Costed candidate, candidate) | candidate <- candidates] (\step -> case step of Costed candidate | elem candidate candidates -> Just candidate; _ -> Nothing))
   Prompt.ChooseX decider chooser _ slot least greatest ->
-    Just (decider, chooser, MkLined [(Valued slot value, XDecision.Announces value) | value <- [least .. greatest]] (\step -> case step of Valued named value | named == slot && least <= value && value <= greatest -> Just (XDecision.Announces value); _ -> Nothing) False)
+    Just (decider, chooser, MkLined [(Valued slot value, XDecision.Announces value) | value <- [least .. greatest]] (\step -> case step of Valued named value | named == slot && least <= value && value <= greatest -> Just (XDecision.Announces value); _ -> Nothing))
   Prompt.AnnounceTargets decider chooser _ offers ->
-    Just (decider, chooser, MkLined [(Announced counts, counts) | counts <- announcements offers] (\step -> case step of Announced counts | announcing offers counts -> Just counts; _ -> Nothing) False)
+    Just (decider, chooser, MkLined [(Announced counts, counts) | counts <- announcements offers] (\step -> case step of Announced counts | announcing offers counts -> Just counts; _ -> Nothing))
   Prompt.ChooseTargets decider chooser _ offered ->
-    Just (decider, chooser, MkLined [(Targeted targets, targets) | targets <- aims offered] (\step -> case step of Targeted targets | fitting offered targets -> Just targets; _ -> Nothing) True)
+    Just (decider, chooser, MkLined [(Targeted targets, targets) | targets <- aims offered] (\step -> case step of Targeted targets | fitting offered targets -> Just targets; _ -> Nothing))
   _ -> Nothing
+
+-- | The first of the steps that answers a prompt as `fits` says, its answer
+-- and the steps after it, every one before it lapsing ('stepping').
+firstFitting :: (Step -> Maybe r) -> [Step] -> Maybe (Step, r, [Step])
+firstFitting fits steps = case steps of
+  step : rest | Just answer <- fits step -> Just (step, answer, rest)
+  _ : rest -> firstFitting fits rest
+  [] -> Nothing
 
 -- | Every announcement of these slots' numbers of targets, each slot's from
 -- its least through what its legal recipients allow (TargetCount.ceilingOn),
@@ -591,12 +646,9 @@ announcing offers counts =
 
 -- | Every choice of targets for these slots, each slot its count of its legal
 -- recipients or all of them where it is offered fewer, as the random bot
--- takes them (Bot.bot); none where there are more than 'widest'. The engine
--- judges each (CR 601.2e).
+-- takes them (Bot.bot). The engine judges each (CR 601.2e).
 aims :: Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient) -> [Targets]
-aims offered =
-  let each = fmap (\(count, legal) -> fmap Set.fromList (combinations count (Set.toList legal))) offered
-   in if all (\choices -> length (take (widest + 1) choices) <= widest) each && product (fmap length each) <= widest then sequenceA each else []
+aims = traverse (\(count, legal) -> fmap Set.fromList (combinations count (Set.toList legal)))
 
 -- | Every choice of `count` of the items in order, or of all of them where
 -- there are fewer.
@@ -1065,7 +1117,7 @@ blocking pid declared = MkPick $ \prompt -> case prompt of
 -- it may, lapsing there otherwise or at `pid`'s next priority decision.
 stepping :: PlayerId.PlayerId -> Step -> Pick
 stepping pid step = MkPick $ \prompt -> case lined prompt of
-  Just (_, chooser, MkLined _ answers _) | chooser == pid -> maybe Lapses Fits (answers step)
+  Just (_, chooser, MkLined _ answers) | chooser == pid -> maybe Lapses Fits (answers step)
   _ -> case prompt of
     Prompt.ChooseAction _ holder _ | holder == pid -> Lapses
     _ -> Waits
@@ -1121,7 +1173,7 @@ blocks candidates attacked
             )
 
 -- | The most declarations 'attacks' and 'blocks' search exhaustively, and
--- the most choices of targets 'aims' offers and lines 'aimed' searches.
+-- the most lines 'deepest' gives but through one step.
 widest :: Int
 widest = 16
 
