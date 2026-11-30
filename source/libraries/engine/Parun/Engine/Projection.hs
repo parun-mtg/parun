@@ -6982,9 +6982,9 @@ stunCounters oid gs = case Game.lookupObject oid gs of
 -- keyed on the PROJECTED card type and reads the PROJECTED loyalty, a copiable
 -- value under CR 707.2 (CR 707.5). Minting AFTER the layer fold puts the intrinsic
 -- rows -- CR 306.5b's, CR 310.4b's and CR 715.3's -- outside the lists a CR
--- 613.1f wipe empties, so each reads Set.member AbilityKind.NonManaAbility (PC.lostAbilities instead), as
--- Parun.Engine.Subtype.intrinsicManaOf does; riot, being a keyword, is
--- inside the fold. The scenario
+-- 613.1f wipe empties, so each reads PC.lostAbilities instead (the non-mana
+-- kind; Parun.Engine.Subtype.intrinsicManaOf reads the mana one); riot, being
+-- a keyword, is inside the fold. The scenario
 -- gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty
 -- proves it.
 -- `announcedX` is CR 107.3m's, and the loyalty arm is this
