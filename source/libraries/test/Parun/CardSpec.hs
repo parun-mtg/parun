@@ -516,6 +516,7 @@ import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.Splice as Splice
+import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StaticRead as StaticRead
 import qualified Parun.Types.StickerKind as StickerKind
@@ -6966,18 +6967,39 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.UntilLoss})) flips) "coins an object until a loss are rejected"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "several flippers are rejected"
   -- Parun.Types.FlipCount's UntilLoss stops at CR 705.2's lost flip, which a
-  -- flip read for its faces never has. No printed card writes one.
-  Spec.it s "an until-loss coin flip is a win/lose flip" $ do
+  -- flip read for its faces never has. No printed card writes one, nor an
+  -- until-loss flip by anyone but "you" (Scryfall o:"until you lose a flip",
+  -- 2026-11-30).
+  Spec.it s "an until-loss coin flip is a win/lose flip by its controller" $ do
     ps <- S.allPrintings s corpus
     let offends effect = case effect of
-          Effect.FlipCoin flipCoin -> FlipCoin.count flipCoin == FlipCount.UntilLoss && FlipCoin.reading flipCoin /= CoinReading.Wins
+          Effect.FlipCoin flipCoin -> FlipCoin.count flipCoin == FlipCount.UntilLoss && (FlipCoin.reading flipCoin /= CoinReading.Wins || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
           _ -> False
         offenders = filter (anyFace (any offends . cardAuthoredEffects) . Printing.card) ps
-    Spec.assertEqWith s "no card flips for faces until a loss" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no card flips for faces, or by another player, until a loss" (fmap (S.nameOf . Printing.card) offenders) []
     march <- S.printingOf s registry "Mirror March"
     let flips = [flipCoin | Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace march), FlipCoin.count flipCoin == FlipCount.UntilLoss]
     Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Mirror March is accepted"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.reading = CoinReading.Heads})) flips) "an until-loss flip for faces is rejected"
+    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "an until-loss flip by every player is rejected"
+  -- Unprinted: a CR 705.3 statement reaching past the turn's first flip. Edgar,
+  -- King of Figaro's is the only printed statement (Scryfall o:"come up heads"
+  -- and o:"win those flips", 2026-11-30); a stated win on every flip would loop
+  -- an until-loss flip (CR 104.4b).
+  Spec.it s "a stated coin flip is the turn's first" $ do
+    ps <- S.allPrintings s corpus
+    let offends = cardWritesPlayerEffect $ \effect -> case effect of
+          PlayerEffect.StateCoinFlip statement -> not (StatedFlip.firstEachTurn statement)
+          _ -> False
+    Spec.assertEqWith s "no card states a coin flip outside the turn's first" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted offends . Printing.card) ps)) []
+    edgar <- S.printingOf s registry "Edgar, King of Figaro"
+    let face = S.combinedFace edgar
+        everyFlip effect = case effect of
+          PlayerEffect.StateCoinFlip statement -> PlayerEffect.StateCoinFlip statement {StatedFlip.firstEachTurn = False}
+          other -> other
+        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = everyFlip (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (offends face)) "the real Edgar, King of Figaro is accepted"
+    Spec.assertBool s (offends doctored) "its statement reaching every flip is rejected"
   Spec.it s "the lint itself catches a hand action naming a slot nothing binds" $ do
     leyline <- S.printingOf s registry "Leyline of the Void"
     let face = S.combinedFace leyline

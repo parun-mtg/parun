@@ -21,8 +21,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- which is Parun.Types.FlipCount's other arm.
 --
 -- Unprinted: an until-loss flip read for its faces, which has no loss to stop
--- at (CR 705.2). Parun.CardSpec's "an until-loss coin flip is a win/lose flip"
--- keeps it out of card data.
+-- at (CR 705.2), or flipped by anyone but its controller. Parun.CardSpec's "an
+-- until-loss coin flip is a win/lose flip by its controller" keeps both out of
+-- card data.
 --
 -- `reading` picks which of CR 705.2's two kinds this is, and so what `slot`
 -- counts: how many of the flips the flipper WON, or how many coins came up
