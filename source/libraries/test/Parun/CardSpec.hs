@@ -293,6 +293,7 @@ import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
+import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
@@ -997,7 +998,7 @@ playerRefPositions =
         ("discard-counted", Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (plantedPlayer "dc") one Nothing)), [plantedPlayer "dc"]),
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) one Nothing), [plantedPlayer "ps"]),
-        ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
+        ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice), [plantedPlayer "cn"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing (Just (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
         ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
@@ -6038,7 +6039,7 @@ effectFilters effect = case effect of
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.
-  Effect.FlipCoin flipCoin -> frame Unframed (quantityFilters (FlipCoin.count flipCoin)) <> foldMap (frame SourceHostFramed . objectRefFilters) (FlipCoin.each flipCoin)
+  Effect.FlipCoin flipCoin -> frame Unframed (case FlipCoin.count flipCoin of FlipCount.Coins coins -> quantityFilters coins; FlipCount.UntilLoss -> []) <> foldMap (frame SourceHostFramed . objectRefFilters) (FlipCoin.each flipCoin)
   -- CR 500.7's number of turns is a Quantity, so its filters are reachable here.
   Effect.TakeExtraTurn takeExtraTurn -> frame Unframed (quantityFilters (TakeExtraTurn.count takeExtraTurn))
   Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary _ ref _) -> frame SourceHostFramed (objectRefFilters ref)
@@ -6959,8 +6960,22 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     rakdos <- S.printingOf s registry "Rakdos, the Showstopper"
     let flips = [flipCoin | Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace rakdos), Maybe.isJust (FlipCoin.each flipCoin)]
     Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Rakdos, the Showstopper is accepted"
-    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = Quantity.Type.Literal 2})) flips) "two coins an object are rejected"
+    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.Coins (Quantity.Type.Literal 2)})) flips) "two coins an object are rejected"
+    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.count = FlipCount.UntilLoss})) flips) "coins an object until a loss are rejected"
     Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.flipper = PlayerRef.Relative PlayerRelation.AnyPlayer})) flips) "several flippers are rejected"
+  -- Parun.Types.FlipCount's UntilLoss stops at CR 705.2's lost flip, which a
+  -- flip read for its faces never has. No printed card writes one.
+  Spec.it s "an until-loss coin flip is a win/lose flip" $ do
+    ps <- S.allPrintings s corpus
+    let offends effect = case effect of
+          Effect.FlipCoin flipCoin -> FlipCoin.count flipCoin == FlipCount.UntilLoss && FlipCoin.reading flipCoin /= CoinReading.Wins
+          _ -> False
+        offenders = filter (anyFace (any offends . cardAuthoredEffects) . Printing.card) ps
+    Spec.assertEqWith s "no card flips for faces until a loss" (fmap (S.nameOf . Printing.card) offenders) []
+    march <- S.printingOf s registry "Mirror March"
+    let flips = [flipCoin | Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace march), FlipCoin.count flipCoin == FlipCount.UntilLoss]
+    Spec.assertBool s (not (null flips) && not (any (offends . Effect.FlipCoin) flips)) "the real Mirror March is accepted"
+    Spec.assertBool s (all (\flipCoin -> offends (Effect.FlipCoin flipCoin {FlipCoin.reading = CoinReading.Heads})) flips) "an until-loss flip for faces is rejected"
   Spec.it s "the lint itself catches a hand action naming a slot nothing binds" $ do
     leyline <- S.printingOf s registry "Leyline of the Void"
     let face = S.combinedFace leyline

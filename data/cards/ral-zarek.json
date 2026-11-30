@@ -133,8 +133,11 @@
                         "type": "FlipCoin",
                         "value": {
                           "count": {
-                            "type": "Literal",
-                            "value": 5
+                            "type": "Coins",
+                            "value": {
+                              "type": "Literal",
+                              "value": 5
+                            }
                           },
                           "reading": "Heads",
                           "slot": "heads"

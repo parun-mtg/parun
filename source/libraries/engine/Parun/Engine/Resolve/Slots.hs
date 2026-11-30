@@ -164,6 +164,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
+import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
@@ -1609,7 +1610,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- way" would refute that. The same holds of the two arms below.
   Effect.RollDie rollDie -> quantitySlots (RollDie.count rollDie) <> maybe Map.empty quantitySlots (RollDie.modifier rollDie)
   -- And a DEFINITION too, on top of the slots the coin count reads.
-  Effect.FlipCoin flipCoin -> quantitySlots (FlipCoin.count flipCoin)
+  Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
+    FlipCount.Coins coins -> quantitySlots coins
+    FlipCount.UntilLoss -> Map.empty
   -- The slots the turn count reads (Ral Zarek's tally of heads).
   Effect.TakeExtraTurn takeExtraTurn -> quantitySlots (TakeExtraTurn.count takeExtraTurn)
   Effect.ShuffleIntoLibrary {} -> Map.empty
@@ -2509,7 +2512,9 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ChoosePlayerAtRandom _ -> True
   Effect.ChoosePermanents choice -> all Quantity.slotsAreExhaustive (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
   Effect.RollDie rollDie -> Quantity.slotsAreExhaustive (RollDie.count rollDie) && all Quantity.slotsAreExhaustive (RollDie.modifier rollDie)
-  Effect.FlipCoin flipCoin -> Quantity.slotsAreExhaustive (FlipCoin.count flipCoin)
+  Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
+    FlipCount.Coins coins -> Quantity.slotsAreExhaustive coins
+    FlipCount.UntilLoss -> True
   Effect.TakeExtraTurn takeExtraTurn -> Quantity.slotsAreExhaustive (TakeExtraTurn.count takeExtraTurn)
   Effect.ShuffleIntoLibrary {} -> True
   Effect.Ante {} -> True
@@ -2796,7 +2801,9 @@ hasRead wanted =
         Effect.RollDie rollDie -> Quantity.hasRead wanted (RollDie.count rollDie) || any (Quantity.hasRead wanted) (RollDie.modifier rollDie)
         -- The number of coins is an ordinary Quantity, so it may be the X the
         -- caster announced (Flock of Rabid Sheep's "flip X coins").
-        Effect.FlipCoin flipCoin -> Quantity.hasRead wanted (FlipCoin.count flipCoin)
+        Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
+          FlipCount.Coins coins -> Quantity.hasRead wanted coins
+          FlipCount.UntilLoss -> False
         -- The number of turns is an ordinary Quantity too.
         Effect.TakeExtraTurn takeExtraTurn -> Quantity.hasRead wanted (TakeExtraTurn.count takeExtraTurn)
         Effect.ShuffleIntoLibrary {} -> False

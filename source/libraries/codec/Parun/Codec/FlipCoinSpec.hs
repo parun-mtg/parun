@@ -6,6 +6,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.FlipCoin as FlipCoin
+import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
@@ -21,7 +22,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
-        { FlipCoin.count = Quantity.Literal 1,
+        { FlipCoin.count = FlipCount.Coins (Quantity.Literal 1),
           FlipCoin.reading = CoinReading.Wins,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "flip"),
           FlipCoin.misses = Nothing,
@@ -34,21 +35,21 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
-        { FlipCoin.count = Quantity.Literal 5,
+        { FlipCoin.count = FlipCount.Coins (Quantity.Literal 5),
           FlipCoin.reading = CoinReading.Heads,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "flip"),
           FlipCoin.misses = Nothing,
           FlipCoin.flipper = FlipCoin.defaultFlipper,
           FlipCoin.each = Nothing
         }
-      " {\"count\":{\"type\":\"Literal\",\"value\":5},\"reading\":\"Heads\",\"slot\":\"flip\"} "
+      " {\"count\":{\"type\":\"Coins\",\"value\":{\"type\":\"Literal\",\"value\":5}},\"reading\":\"Heads\",\"slot\":\"flip\"} "
   -- Both tallies of one instruction (Mutalith Vortex Beast).
   Spec.it s "a flip read for its wins and its losses" $
     Common.assertCodec
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
-        { FlipCoin.count = Quantity.Literal 1,
+        { FlipCoin.count = FlipCount.Coins (Quantity.Literal 1),
           FlipCoin.reading = CoinReading.Wins,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "won"),
           FlipCoin.misses = Just (SlotName.MkSlotName (Text.pack "lost")),
@@ -62,7 +63,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
-        { FlipCoin.count = Quantity.Literal 1,
+        { FlipCoin.count = FlipCount.Coins (Quantity.Literal 1),
           FlipCoin.reading = CoinReading.Heads,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "theirHeads"),
           FlipCoin.misses = Just (SlotName.MkSlotName (Text.pack "theirTails")),
@@ -76,7 +77,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
       s
       FlipCoin.codec
       FlipCoin.MkFlipCoin
-        { FlipCoin.count = Quantity.Literal 1,
+        { FlipCoin.count = FlipCount.Coins (Quantity.Literal 1),
           FlipCoin.reading = CoinReading.Heads,
           FlipCoin.slot = SlotName.MkSlotName (Text.pack "heads"),
           FlipCoin.misses = Just (SlotName.MkSlotName (Text.pack "tails")),

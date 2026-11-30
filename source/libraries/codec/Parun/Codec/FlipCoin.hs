@@ -3,9 +3,9 @@
 module Parun.Codec.FlipCoin where
 
 import qualified Parun.Codec.CoinReading as CoinReading
+import qualified Parun.Codec.FlipCount as FlipCount
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.PlayerRef as PlayerRef
-import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -17,7 +17,7 @@ import qualified Parun.Types.FlipCoin as FlipCoin
 -- five fields have the value all but a few cards in data\/cards\/ print.
 codec :: Codec.Codec FlipCoin.FlipCoin
 codec = Fields.object $ do
-  count <- Fields.defaulted "count" FlipCoin.defaultCount Quantity.codec FlipCoin.count
+  count <- Fields.defaulted "count" FlipCoin.defaultCount FlipCount.codec FlipCoin.count
   reading <- Fields.defaulted "reading" FlipCoin.defaultReading CoinReading.codec FlipCoin.reading
   slot <- Fields.required "slot" SlotName.codec FlipCoin.slot
   misses <- Fields.defaulted "misses" Nothing (Common.maybe SlotName.codec) FlipCoin.misses

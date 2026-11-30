@@ -465,6 +465,7 @@ import qualified Parun.Codec.FacingSpec
 import qualified Parun.Codec.FightSpec
 import qualified Parun.Codec.FilterSpec
 import qualified Parun.Codec.FlipCoinSpec
+import qualified Parun.Codec.FlipCountSpec
 import qualified Parun.Codec.FlipOutcomeSpec
 import qualified Parun.Codec.FloatingCandidateSpec
 import qualified Parun.Codec.ForEachNumberSpec
@@ -1706,6 +1707,7 @@ spec s reference corpus = do
   Parun.Codec.FightSpec.spec s
   Parun.Codec.FilterSpec.spec s
   Parun.Codec.FlipCoinSpec.spec s
+  Parun.Codec.FlipCountSpec.spec s
   Parun.Codec.FreeCastSpec.spec s
   Parun.Codec.FloatingCandidateSpec.spec s
   Parun.Codec.ForbidAttackSpec.spec s

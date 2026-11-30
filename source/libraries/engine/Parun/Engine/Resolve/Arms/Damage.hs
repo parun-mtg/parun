@@ -89,6 +89,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipCoin as FlipCoin
+import qualified Parun.Types.FlipCount as FlipCount
 import Parun.Types.Game (Game)
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -1864,7 +1865,9 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- coin's flip, and Flock of Rabid Sheep's "flip X coins" is one
 -- instruction. The slot binds a TALLY over them -- how many flips the flipper
 -- won, or how many coins came up heads, per Parun.Types.CoinReading -- which on
--- the one-coin instruction Winter Sky prints is the 1 or 0 it always was.
+-- the one-coin instruction Winter Sky prints is the 1 or 0 it always was. Mirror
+-- March's "flip a coin until you lose a flip" is one instruction too, its slot
+-- the flips won before the loss.
 --
 -- No filtering back, unlike RollDie: CR 705.1's coin has exactly two sides and
 -- Parun.Types.CoinFace has exactly two constructors, so every answer is in
@@ -1915,17 +1918,35 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
   -- would let a count over the board flip a different number than the
   -- instruction named. CR 107.2's posture for a quantity that cannot be
   -- evaluated: no coins at all. One per object where the coins belong to
-  -- objects.
-  let coins = case owners of
-        Just objects -> List.genericLength objects
-        Nothing -> Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source (FlipCoin.count flipCoin)))
-  -- CR 705.3's statements, read once per flipper for the whole instruction
+  -- objects. Nothing for a flip repeated until it is lost, which fixes no
+  -- number.
+  let fixed = case owners of
+        Just objects -> Just (List.genericLength objects)
+        Nothing -> case FlipCoin.count flipCoin of
+          FlipCount.Coins quantity -> Just (Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source quantity)))
+          FlipCount.UntilLoss -> Nothing
+  -- CR 705.3's statements, read once per flipper for a fixed number of coins
   -- rather than per coin -- Parun.Engine.Coin.statementsFor says why Edgar's
   -- "the first time you flip one or more coins each turn" makes that the
   -- difference.
-  let flipsOf flipper = do
+  --
+  -- Until a loss, each flip waits on the one before it, so none is flipped "at
+  -- once" with another and the statements are read afresh per flip: Edgar wins
+  -- only the first (docs/decisions.md, "Which of Mirror March's flips Edgar's
+  -- statement reaches").
+  --
+  -- Unprinted: a statement that the flipper wins every flip makes an
+  -- until-loss flip CR 104.4b's loop, which is not detected. Edgar's is the
+  -- only statement in data/cards/, and it is spent on the turn's first flip.
+  let flipsOf flipper = case fixed of
+        Just coins -> do
+          statements <- Coin.statementsFor (Just flipper)
+          traverse (const (flipOnce flipper statements)) [1 .. coins]
+        Nothing -> untilLost flipper
+      untilLost flipper = do
         statements <- Coin.statementsFor (Just flipper)
-        traverse (const (flipOnce flipper statements)) [1 .. coins]
+        won <- flipOnce flipper statements
+        if won then (won :) <$> untilLost flipper else pure [won]
       flipOnce flipper statements = case FlipCoin.reading flipCoin of
         -- CR 705.2's win/lose flip, whole: the call, the flip, the
         -- comparison and the CR 705.1 event all belong to
@@ -1969,7 +1990,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
       -- count. Parun.CoinSpec's Mutalith Vortex Beast group proves a lost flip
       -- reaches the loser and a won one does not.
       Foldable.for_ (FlipCoin.misses flipCoin) $ \misses ->
-        State.modify' (Common.bindAmountSlot resolving source misses (coins * List.genericLength flippers - tally))
+        State.modify' (Common.bindAmountSlot resolving source misses (List.genericLength (concatMap (filter not) outcomes)))
     -- The objects whose coin hit and missed, the same two readings of the same
     -- coins, as groups on `resolving`: Destroy's `permanents` shape, which
     -- slotGroup reads off live GameState. Nothing is bound for an empty side,
