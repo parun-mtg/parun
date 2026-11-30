@@ -299,6 +299,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (boxed Nothing) "a box"
     Spec.assertBool s (Maybe.isNothing (found Nothing "" "Zombie")) "not a button each"
     Spec.assertEqWith s "typed, then tapped" (chosen "zom" "Zombie") (Just Subtype.Zombie)
+    Spec.assertEqWith s "a punctuated one as printed" (chosen "assembly" "Assembly-Worker") (Just Subtype.AssemblyWorker)
     Spec.assertBool s (Maybe.isNothing (found Nothing "zom" "Angel")) "filtered out"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" id=\"combo-first\">Rat</button>") (Html.toText (page Nothing "RAT"))) "Enter takes the exact match"
     Spec.assertBool s (Maybe.isJust (found Nothing "rat" "Pirate")) "a match within"

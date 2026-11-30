@@ -75,6 +75,10 @@ spec s = Spec.describe s "Parun.Web.CardIndex" $ do
       let land supertypes = "{\"faces\":[{\"name\":\"Probe\",\"typeLine\":{\"supertypes\":[" <> supertypes <> "],\"types\":[\"Land\"]}}]}"
       Spec.assertEq s (fmap (fmap CardIndex.basic . CardIndex.entryOf . decoded . land) ["\"Basic\"", "\"Basic\",\"Snow\"", ""]) [Just True, Just True, Just False]
 
+    Spec.it s "CR 205.3i spells a type line as the card prints it" $ do
+      let json = "{\"faces\":[{\"name\":\"Urza's Mine\",\"typeLine\":{\"subtypes\":[\"Urzas\",\"Mine\"],\"types\":[\"Land\"]}}]}"
+      Spec.assertEq s (fmap CardIndex.typeLine (CardIndex.entryOf (decoded json))) (Just (Text.pack "Land \x2014 Urza's Mine"))
+
     Spec.it s "CR 709.4b gives a split card its halves' combined mana value" $ do
       let json = "{\"faces\":[{\"name\":\"Commit\",\"manaCost\":[{\"type\":\"Generic\",\"value\":3},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"oracleText\":\"Put a spell on top.\",\"typeLine\":{\"types\":[\"Instant\"]}},{\"name\":\"Memory\",\"manaCost\":[{\"type\":\"Generic\",\"value\":4},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"oracleText\":\"Each player shuffles.\",\"typeLine\":{\"types\":[\"Sorcery\"]}}],\"layout\":{\"type\":\"Split\"}}"
       Spec.assertEq s (fmap CardIndex.value (CardIndex.entryOf (decoded json))) (Just 10)
