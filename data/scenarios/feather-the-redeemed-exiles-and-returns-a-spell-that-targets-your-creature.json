@@ -1,5 +1,5 @@
 {
-  "description": "CR 614.1a / 603.7: Feather, the Redeemed exiles an instant that targets a creature you control as it resolves, and returns it to your hand at the beginning of the next end step",
+  "description": "CR 614.1a / 603.7a: Feather, the Redeemed exiles an instant that targets a creature you control as it resolves, and returns it to your hand at the beginning of the next end step",
   "note": "Giant Growth on Alice's Grizzly Bears goes to exile instead of the graveyard, stays there through the main phase, and is back in Alice's hand once the end step's delayed trigger resolves.",
   "board": {"active": "alice", "step": "PrecombatMain", "seats": [
     {"name": "alice", "manaPool": "G", "hand": [{"card": "Giant Growth", "label": "growth"}], "battlefield": [{"card": "Feather, the Redeemed", "label": "feather"}, {"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}]},

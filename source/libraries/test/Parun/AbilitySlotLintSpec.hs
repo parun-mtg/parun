@@ -756,7 +756,7 @@ armingEventSlots card =
         <> fmap
           (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
           (filter armsAnother (delayedDeclarations card))
-        -- And a ZoneChangeR's riders' that arm one: CR 614.6's modified event
+        -- And a ZoneChangeR's riders' that arm one (CR 603.7a): CR 614.6's modified event
         -- binds the moved object as it last existed and CR 400.7's new object
         -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect) before the rider
         -- arms -- Feather, the Redeemed's return of the exiled card.
@@ -1161,7 +1161,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- is CR 603.7c's captured environment -- Ray of Command's third sentence), an
   -- event slot a TRIGGERED arming ability's condition stamped into that same
   -- environment (armingEventSlots -- Ivory Gargoyle's delayed return reading CR
-  -- 400.7e's `became`, or a delayed one's -- Dr. Leonard "Bones" McCoy's), a
+  -- 400.7e's `became`, a delayed one's -- Dr. Leonard "Bones" McCoy's, or a
+  -- redirect rider's -- Feather, the Redeemed's), a
   -- slot an ACTIVATED arming ability's own cost bound
   -- (armingCostSlots -- Calim, Djinn Emperor's discarded card), a slot an
   -- arming ability's resolution-time cost bound (armingPayGateSlots -- Bolg of
