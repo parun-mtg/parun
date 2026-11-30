@@ -378,6 +378,23 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
     Spec.assertEq s (Right ()) (accepts sizzle)
     Spec.assertEq s [[ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing Nothing)]] [fmap DamagePart.ref (Foldable.toList (DealDamage.parts d)) | Effect.DealDamage d <- spellEffects (translated sizzle)]
 
+  -- CR 603.1b, CR 509.3d: "that creature" of blocks or becomes blocked by
+  -- a creature is whichever of the two the event that fired bound.
+  Spec.it s "reads a name two events bind differently as both slots" $ do
+    Spec.assertEq s (Right ()) (accepts orneryGoblin)
+    let both = ObjectRef.AllOf (ObjectRef.InSlot Oracle.Trigger.thatAttacker NonEmpty.:| [ObjectRef.InSlot Oracle.Trigger.thatBlocker])
+    Spec.assertEq s [[both]] [fmap DamagePart.ref (Foldable.toList (DealDamage.parts d)) | t <- Face.triggeredAbilities (translated orneryGoblin), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)), c <- Foldable.toList (Mode.clauses m), Effect.DealDamage d <- Foldable.toList (Clause.effects c)]
+
+  -- No card prints it: an event naming the source and one naming another
+  -- creature leave "that creature" unread, since the source"s slot is
+  -- never empty.
+  Spec.it s "leaves a name one event binds to the source unread" $ do
+    let attacksOrDies = "{\"_Trigger\":\"Or\",\"args\":[{\"_Trigger\":\"WhenACreatureAttacks\",\"args\":{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}}},{\"_Trigger\":\"WhenAPermanentDies\",\"args\":{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}}]}"
+        doctored = Text.unpack (Text.replace (Text.pack "Trigger_ThatOtherPermanent") (Text.pack "Trigger_ThatCreature") (Text.replace (Text.pack blocksOrBlocked) (Text.pack attacksOrDies) (Text.pack (fst orneryGoblin))))
+        blocksOrBlocked = "{\"_Trigger\":\"Or\",\"args\":[{\"_Trigger\":\"WhenACreatureBlocksACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]},{\"_Trigger\":\"WhenACreatureBecomesBlockedByACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]}]}"
+    Spec.assertBool s (doctored /= fst orneryGoblin) "the doctored AST is Ornery Goblin's"
+    Spec.assertEq s (Left (Text.pack "_Permanent:Trigger_ThatCreature")) (Common.parse (Text.pack doctored) >>= Mtgish.card)
+
   -- CR 107.4e: a hybrid symbol, as Parun.Ingest reads MTGJSON's "{R/W}".
   Spec.it s "reads a hybrid mana symbol" $ do
     Spec.assertEq s (Right ()) (accepts borosRecruit)
@@ -886,4 +903,11 @@ fateholdAnnex :: (String, String)
 fateholdAnnex =
   ( "{\"_OracleCard\":\"Card\",\"Name\":\"Fatehold Annex\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Land\"],\"Subtypes\":[]},\"Rules\":[{\"_Rule\":\"AsPermanentEnters\",\"args\":[{\"_Permanent\":\"ThisPermanent\"},[{\"_ReplacementActionWouldEnter\":\"Unless\",\"args\":[{\"_Condition\":\"PlayerPassesFilter\",\"args\":[{\"_Player\":\"You\"},{\"_Players\":\"ControlsA\",\"args\":{\"_Permanents\":\"IsCardtype\",\"args\":\"Planeswalker\"}}]},[{\"_ReplacementActionWouldEnter\":\"EntersTapped\"}]]}]]},{\"_Rule\":\"Activated\",\"args\":[{\"_Cost\":\"TapPermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Actions\":\"ActionList\",\"args\":[{\"_Action\":\"AddMana\",\"args\":{\"_ManaProduce\":\"Or\",\"args\":[{\"_ManaProduce\":\"ManaProduceW\"},{\"_ManaProduce\":\"ManaProduceU\"}]}}]}]}]}",
     "This land enters tapped unless you control a planeswalker.\n{T}: Add {W} or {U}."
+  )
+
+-- | Ornery Goblin's AST, and its Oracle text.
+orneryGoblin :: (String, String)
+orneryGoblin =
+  ( "{\"_OracleCard\":\"Card\",\"Name\":\"Ornery Goblin\",\"Typeline\":{\"Supertypes\":[],\"Cardtypes\":[\"Creature\"],\"Subtypes\":[\"Goblin\",\"Warrior\"]},\"ManaCost\":[{\"_ManaSymbol\":\"ManaCostGeneric\",\"args\":1},{\"_ManaSymbol\":\"ManaCostR\"}],\"Rules\":[{\"_Rule\":\"TriggerA\",\"args\":[{\"_Trigger\":\"Or\",\"args\":[{\"_Trigger\":\"WhenACreatureBlocksACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]},{\"_Trigger\":\"WhenACreatureBecomesBlockedByACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]}]},{\"_Actions\":\"ActionList\",\"args\":[{\"_Action\":\"PermanentDealsDamage\",\"args\":[{\"_Permanent\":\"ThisPermanent\"},{\"_GameNumber\":\"Integer\",\"args\":1},{\"_DamageRecipient\":\"Permanent\",\"args\":{\"_Permanent\":\"Trigger_ThatOtherPermanent\"}}]}]}]}],\"CardPT\":{\"Power\":2,\"Toughness\":1}}",
+    "Whenever this creature blocks or becomes blocked by a creature, this creature deals 1 damage to that creature."
   )
