@@ -4078,7 +4078,13 @@ apply settle batch applied batchPrevented candidate event =
             -- proof -- Rest in Peace among the chosen still exiles what follows it.
             -- The row's cause rides on each sacrifice's event, CR 702.82b's
             -- "devoured" being a fact about the sacrifice and not the permanent.
-            sacrificeIn settle cause Nothing (fmap ((,) controller) (Set.toAscList chosen))
+            --
+            -- CR 614.1c / 609.1: the sacrifice is the effect of the entering
+            -- permanent's own ability, its controller's (candidateCause), never
+            -- the spell that put it there -- so Tamiyo, Collector of Tales stops
+            -- none of it. See docs/decisions.md, "Which spell or ability causes
+            -- a gain or a draw a replacement substitutes".
+            causedBy (candidateCause candidate) (sacrificeIn settle cause Nothing (fmap ((,) controller) (Set.toAscList chosen)))
             -- "That many": the permanents CHOSEN, which is also the permanents
             -- sacrificed -- every member was on the battlefield under this
             -- player's control when it was offered, and nothing between there and
@@ -4163,7 +4169,9 @@ apply settle batch applied batchPrevented candidate event =
                       -- FILTERED, NOT TRUSTED (#222): an answer outside the
                       -- allowed sets would starve a later member or overpay.
                       pure (Maybe.fromMaybe forced (List.find (\set -> Set.fromList set == answer) allowed))
-                sacrificeAll settle (fmap ((,) controller) chosen)
+                -- CR 614.1a / 609.1: the row's own effect (candidateCause), the
+                -- SacrificeAnyNumber arm's reading.
+                causedBy (candidateCause candidate) (sacrificeAll settle (fmap ((,) controller) chosen))
                 pure (Just event)
       -- CR 702.38a: amplify N (Feral Throwback). "As this object enters, reveal
       -- any number of cards from your hand that share a creature type with it.
@@ -5765,7 +5773,9 @@ apply settle batch applied batchPrevented candidate event =
         let asEffect = payingOnResolution False
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
-        let held = Game.cardsIn Zone.Hand pid gs
+        -- Where the rules leave nothing to ask, don't prompt: a discard CR
+        -- 101.2 refuses (Tamiyo, Collector of Tales) has no card to choose.
+        let held = if causedActProhibited CausedAct.Discard pid gs gs then [] else Game.cardsIn Zone.Hand pid gs
         picked <- case held of
           [] -> pure Nothing
           [only] -> pure (Just only)

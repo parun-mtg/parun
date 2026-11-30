@@ -750,7 +750,13 @@ checkStateBasedActions instead = Monad.void (performStateBasedActions instead []
 -- Engine.settlePasses', for CR 704.5v's triggered-but-not-placed abilities
 -- (Event.triggeredSources).
 performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game ()) -> [GameState] -> Game Bool
-performStateBasedActions instead boards = do
+performStateBasedActions instead boards = Event.causedBy Nothing $ do
+  -- CR 704.1 / 704.2: a state-based action is a game rule's, never the effect
+  -- (CR 609.1) of a spell resolving around a mid-resolution check (CR 725.1c),
+  -- so Tamiyo, Collector of Tales stops no CR 704.5s sacrifice.
+  -- data/scenarios/tamiyo-collector-of-tales-lets-an-opponents-time-stop-*
+  -- proves it.
+  --
   -- CR 603.4: the board the events before this check left, which the check can
   -- change before their triggers are placed (CR 704.3). data/scenarios/trigger's
   -- Lone Revenant scenario proves it.
@@ -910,6 +916,9 @@ checkOnce instead boards = do
       -- funnel's own CR 101.2 gate refusing the move either way. The line stands
       -- as the termination guard, whose failure is a hang rather than a wrong
       -- answer.
+      --
+      -- Event.causedActProhibited's refusal needs no subtraction: this pass runs
+      -- with no cause (performStateBasedActions), so it never refuses here.
       told =
         filter
           (\(_, oid) -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs))

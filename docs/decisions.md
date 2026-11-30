@@ -2864,7 +2864,9 @@ Entries are ordered by the first rule each cites.
   replacement substitutes is the effect of the ability that made the row
   (CR 609.1, 614.1), controlled by the row's controller. So is a draw a
   replacement substitutes, so Unpredictable Cyclone applies to neither
-  Plagiarize's nor the Archive's.
+  Plagiarize's nor the Archive's. So is a sacrifice an as-enters row
+  performs (devour, Heart of Yavimaya), so Tamiyo, Collector of Tales stops
+  neither when an opponent's spell puts the permanent onto the battlefield.
 - **Rejected**: Reading only an instruction to gain life as the cause, which
   the ruling's naming combat damage alone would make redundant; and reading a
   substituted gain as caused by whatever performed the replaced event, which
@@ -2878,8 +2880,12 @@ Entries are ordered by the first rule each cites.
   and for draws by
   `unpredictable-cyclone-leaves-standing-a-draw-plagiarize-takes-from-a-cycling-opponent`
   and
-  `unpredictable-cyclone-leaves-standing-both-draws-alhammarret-s-archive-makes-of-a-cycling-draw`.
-- **Issue**: #5810, #10296.
+  `unpredictable-cyclone-leaves-standing-both-draws-alhammarret-s-archive-makes-of-a-cycling-draw`,
+  and for sacrifices by
+  `tamiyo-collector-of-tales-lets-a-gorger-wurm-an-opponent-exhumes-devour`
+  and
+  `tamiyo-collector-of-tales-lets-heart-of-yavimaya-sacrifice-a-forest-under-omen-machine`.
+- **Issue**: #5810, #10296, #10402.
 
 ## A resolving lend takes the lender's abilities as it resolves
 
