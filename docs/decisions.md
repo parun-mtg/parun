@@ -2870,32 +2870,41 @@ Entries are ordered by the first rule each cites.
   5 life instead" of a draw step draw) one? Unpredictable Cyclone replaces a
   draw "a cycling ability of another nonland card would cause you to" make. Is
   a draw another replacement substitutes for a cycling draw (Plagiarize's,
-  Alhammarret's Archive's two) one?
-- **Rules**: CR 609.1, 614.1, 615.5, 119.10, 120.3f, 702.15b, 616.1; CR of
-  2026-11-06. Rain of Gore's ruling (2013-04-15) excludes combat damage from a
-  lifelink creature and says nothing of noncombat damage or of replacement
-  effects. Firesong and Sunspeaker's ruling (2018-04-27) makes a spell the
-  cause of a gain its modified instruction includes, which forces the spell
-  case below. Unpredictable Cyclone's rulings say nothing of other
-  replacements.
+  Alhammarret's Archive's two) one? And through a chain (a gain substituted
+  for a draw another replacement substituted), whose is the gain?
+- **Rules**: CR 609.1, 614.1, 614.5, 614.6, 615.5, 616.1f, 119.10, 120.3f,
+  702.15b; CR of 2026-11-06. Rain of Gore's ruling (2013-04-15) excludes
+  combat damage from a lifelink creature and says nothing of noncombat damage
+  or of replacement effects. Firesong and Sunspeaker's ruling (2018-04-27)
+  makes a spell the cause of a gain its modified instruction includes, which
+  forces the spell case below. Unpredictable Cyclone's rulings say nothing of
+  other replacements.
 - **Decision**: Both are. A gain is caused by the spell or ability whose
   effect is being performed as it happens, so noncombat lifelink damage a
-  spell deals is that spell's, controlled by its controller. A life gain or
-  loss a replacement substitutes for an event a spell or ability caused is
-  that spell's or ability's; for one nothing caused (a draw step draw) it is
-  the effect of the ability that made the row (CR 609.1, 614.1), controlled
-  by the row's controller. A draw a replacement substitutes is the row's
-  ability's, so Unpredictable Cyclone applies to neither Plagiarize's nor the
-  Archive's. So is a sacrifice an as-enters row performs (devour, Heart of
-  Yavimaya), so Tamiyo, Collector of Tales stops neither when an opponent's
-  spell puts the permanent onto the battlefield. A prevention's additional
-  effect (CR 615.5) is the instruction of the spell that made the shield, so
-  Reverse Damage's gain is Reverse Damage's.
+  spell deals is that spell's, controlled by its controller. A life gain,
+  loss or draw a replacement substitutes keeps the cause of the event it
+  replaced, through any chain of replacements, since CR 614.5, 614.6 and
+  616.1f treat a chain as successive modifications of one event; for one
+  nothing caused (a draw step draw) it is the effect of the ability that made
+  the row (CR 609.1, 614.1), controlled by the row's controller. So
+  Unpredictable Cyclone applies to Plagiarize's draw and to each of the
+  Archive's two (each a new draw, as the Archive's ruling that two Archives
+  draw four has it), and Firesong and Sunspeaker credits a white spell with a
+  gain substituted for a draw that the Archive, Lich or Plagiarize
+  substituted, whichever order CR 616.1 applies them in. What else a row
+  does in an event's place (Chains of Mephistopheles' discard, dredge's mill)
+  stays the row's ability's. So is a sacrifice an as-enters row performs
+  (devour, Heart of Yavimaya), so Tamiyo, Collector of Tales stops neither
+  when an opponent's spell puts the permanent onto the battlefield. A
+  prevention's additional effect (CR 615.5) is the instruction of the spell
+  that made the shield, so Reverse Damage's gain is Reverse Damage's.
 - **Rejected**: Reading only an instruction to gain life as the cause, which
   Rain of Gore's ruling's naming combat damage alone would make redundant;
   reading every substituted gain as the row's, which Firesong and Sunspeaker's
-  ruling refutes for a spell's instruction; and carrying the replaced cause to
-  a substituted draw, which no ruling extends that one to.
+  ruling refutes for a spell's instruction; and reading a substituted draw as
+  the row's ability's, which makes a chained gain's cause depend on the order
+  CR 616.1 applies the replacements in, though CR 614.5 and 614.6 make the
+  chain one modified event.
 - **Site**: `Parun.Engine.Event`'s `resolveLifeGain`, `candidateCause` and
   `substitutedCause`, and for a prevention's additional effect
   `Parun.Engine.Resolve.Effect`'s `runRider` and
@@ -2906,15 +2915,21 @@ Entries are ordered by the first rule each cites.
   `firesong-and-sunspeaker-triggers-on-the-gain-words-of-worship-substitutes-for-revitalize-s-draw`
   and
   `firesong-and-sunspeaker-triggers-on-the-life-reverse-damage-gains-from-a-prevented-bolt`,
-  and for draws by
-  `unpredictable-cyclone-leaves-standing-a-draw-plagiarize-takes-from-a-cycling-opponent`
+  for chains by
+  `firesong-and-sunspeaker-credits-revitalize-with-words-of-worship-s-gain-for-an-archive-draw`,
+  `firesong-and-sunspeaker-credits-revitalize-with-words-of-worship-s-gain-ahead-of-an-archive`,
+  `firesong-and-sunspeaker-credits-revitalize-with-words-of-worship-s-gain-for-a-lich-draw`
   and
-  `unpredictable-cyclone-leaves-standing-both-draws-alhammarret-s-archive-makes-of-a-cycling-draw`,
+  `firesong-and-sunspeaker-credits-revitalize-with-words-of-worship-s-gain-for-a-plagiarized-draw`,
+  and for draws by
+  `unpredictable-cyclone-replaces-a-draw-plagiarize-takes-from-a-cycling-opponent`
+  and
+  `unpredictable-cyclone-replaces-each-draw-alhammarret-s-archive-makes-of-a-cycling-draw`,
   and for sacrifices by
   `tamiyo-collector-of-tales-lets-a-gorger-wurm-an-opponent-exhumes-devour`
   and
   `tamiyo-collector-of-tales-lets-heart-of-yavimaya-sacrifice-a-forest-under-omen-machine`.
-- **Issue**: #5810, #10296, #10402, #10529, #10530.
+- **Issue**: #5810, #10296, #10402, #10529, #10530, #10535.
 
 ## A resolving lend takes the lender's abilities as it resolves
 
