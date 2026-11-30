@@ -1,0 +1,265 @@
+1 Academy Drake
+1 Academy Journeymage
+1 Adamant Will
+1 Adeliz, the Cinder Wind
+1 Adventurous Impulse
+1 Aesthir Glider
+1 Amaranthine Wall
+1 Ancient Animus
+1 Arbor Armament
+1 Arcane Flight
+1 Artificer's Assistant
+1 Arvad the Cursed
+1 Aryel, Knight of Windgrace
+1 Aven Sentry
+1 Baird, Steward of Argive
+1 Baloth Gorger
+1 Befuddle
+1 Benalish Honor Guard
+1 Benalish Marshal
+1 Blackblade Reforged
+1 Blessed Light
+1 Blessing of Belzenlok
+1 Blink of an Eye
+1 Bloodstone Goblin
+1 Bloodtallow Candle
+1 Board the Weatherlight
+1 Broken Bond
+1 Cabal Evangel
+1 Cabal Paladin
+1 Cabal Stronghold
+1 Caligo Skin-Witch
+1 Call the Cavalry
+1 Cast Down
+1 Chainer's Torment
+1 Champion of the Flame
+1 Chandra's Outburst
+1 Chandra, Bold Pyromancer
+1 Charge
+1 Clifftop Retreat
+1 Cloudreader Sphinx
+1 Cold-Water Snapper
+1 Corrosive Ooze
+1 Curator's Ward
+1 D'Avenant Trapper
+1 Damping Sphere
+1 Danitha Capashen, Paragon
+1 Darigaaz Reincarnated
+1 Daring Archaeologist
+1 Dark Bargain
+1 Dauntless Bodyguard
+1 Deathbloom Thallid
+1 Deep Freeze
+1 Demonic Vigor
+1 Demonlord Belzenlok
+1 Diligent Excavator
+1 Divest
+1 Divination
+1 Dread Shade
+1 Drudge Sentinel
+1 Dub
+1 Elfhame Druid
+1 Eviscerate
+1 Evra, Halcyon Witness
+1 Excavation Elephant
+1 Fall of the Thran
+1 Feral Abomination
+1 Fervent Strike
+1 Fiery Intervention
+1 Fight with Fire
+1 Final Parting
+1 Fire Elemental
+1 Firefist Adept
+1 Firesong and Sunspeaker
+1 Forebear's Blade
+1 Forest
+1 Frenzied Rage
+1 Fungal Infection
+1 Fungal Plots
+1 Gaea's Blessing
+1 Gaea's Protector
+1 Garna, the Bloodflame
+1 Ghitu Chronicler
+1 Ghitu Journeymage
+1 Ghitu Lavarunner
+1 Gideon's Reproach
+1 Gift of Growth
+1 Gilded Lotus
+1 Goblin Barrage
+1 Goblin Chainwhirler
+1 Goblin Warchief
+1 Grand Warlord Radha
+1 Grow from the Ashes
+1 Grunn, the Lonely King
+1 Guardians of Koilos
+1 Hallar, the Firefletcher
+1 Haphazard Bombardment
+1 Healing Grace
+1 Helm of the Host
+1 Hinterland Harbor
+1 History of Benalia
+1 Homarid Explorer
+1 Howling Golem
+1 Icy Manipulator
+1 In Bolas's Clutches
+1 Invoke the Divine
+1 Island
+1 Isolated Chapel
+1 Jaya Ballard
+1 Jaya's Immolating Inferno
+1 Jhoira's Familiar
+1 Jhoira, Weatherlight Captain
+1 Jodah, Archmage Eternal
+1 Josu Vess, Lich Knight
+1 Jousting Lance
+1 Juggernaut
+1 Kamahl's Druidic Vow
+1 Karn's Temporal Sundering
+1 Karn, Scion of Urza
+1 Karplusan Hound
+1 Kazarov, Sengir Pureblood
+1 Keldon Overseer
+1 Keldon Raider
+1 Keldon Warcaller
+1 Knight of Grace
+1 Knight of Malice
+1 Knight of New Benalia
+1 Krosan Druid
+1 Kwende, Pride of Femeref
+1 Lich's Mastery
+1 Lingering Phantom
+1 Llanowar Elves
+1 Llanowar Envoy
+1 Llanowar Scout
+1 Lyra Dawnbringer
+1 Mammoth Spider
+1 Marwyn, the Nurturer
+1 Meandering River
+1 Memorial to Folly
+1 Memorial to Genius
+1 Memorial to Glory
+1 Memorial to Unity
+1 Memorial to War
+1 Merfolk Trickster
+1 Mesa Unicorn
+1 Mishra's Self-Replicator
+1 Mountain
+1 Mox Amber
+1 Muldrotha, the Gravetide
+1 Multani, Yavimaya's Avatar
+1 Naban, Dean of Iteration
+1 Naru Meha, Master Wizard
+1 Nature's Spiral
+1 Navigator's Compass
+1 Niambi, Faithful Healer
+1 Oath of Teferi
+1 On Serra's Wings
+1 Opt
+1 Orcish Vandal
+1 Pardic Wanderer
+1 Pegasus Courser
+1 Phyrexian Scriptures
+1 Pierce the Sky
+1 Plains
+1 Powerstone Shard
+1 Precognition Field
+1 Primevals' Glorious Rebirth
+1 Primordial Wurm
+1 Pyromantic Pilgrim
+1 Radiating Lightning
+1 Raff Capashen, Ship's Mage
+1 Rampaging Cyclops
+1 Rat Colony
+1 Relic Runner
+1 Rescue
+1 Rite of Belzenlok
+1 Rona, Disciple of Gix
+1 Run Amok
+1 Sage of Lat-Nam
+1 Sanctum Spirit
+1 Saproling Migration
+1 Seal Away
+1 Seismic Shift
+1 Sentinel of the Pearl Trident
+1 Sergeant-at-Arms
+1 Serra Angel
+1 Serra Disciple
+1 Settle the Score
+1 Shalai, Voice of Plenty
+1 Shanna, Sisay's Legacy
+1 Shield of the Realm
+1 Shivan Fire
+1 Short Sword
+1 Siege-Gang Commander
+1 Skirk Prospector
+1 Skittering Surveyor
+1 Skizzik
+1 Slimefoot, the Stowaway
+1 Slinn Voda, the Rising Deep
+1 Song of Freyalise
+1 Sorcerer's Wand
+1 Soul Salvage
+1 Sparring Construct
+1 Spore Swarm
+1 Sporecrown Thallid
+1 Squee, the Immortal
+1 Steel Leaf Champion
+1 Stronghold Confessor
+1 Sulfur Falls
+1 Swamp
+1 Sylvan Awakening
+1 Syncopate
+1 Tatyova, Benthic Druid
+1 Teferi's Sentinel
+1 Teferi, Hero of Dominaria
+1 Teferi, Timebender
+1 Tempest Djinn
+1 Temporal Machinations
+1 Territorial Allosaurus
+1 Teshar, Ancestor's Apostle
+1 Tetsuko Umezawa, Fugitive
+1 Thallid Omnivore
+1 Thallid Soothsayer
+1 The Antiquities War
+1 The Eldest Reborn
+1 The First Eruption
+1 The Flame of Keld
+1 The Mending of Dominaria
+1 The Mirari Conjecture
+1 Thorn Elemental
+1 Thran Temporal Gateway
+1 Tiana, Ship's Caretaker
+1 Timber Gorge
+1 Time of Ice
+1 Tolarian Scholar
+1 Torgaar, Famine Incarnate
+1 Tragic Poet
+1 Traxos, Scourge of Kroog
+1 Triumph of Gerrard
+1 Two-Headed Giant
+1 Untamed Kavu
+1 Unwind
+1 Urgoros, the Empty One
+1 Urza's Ruinous Blast
+1 Urza's Tome
+1 Valduk, Keeper of the Flame
+1 Verdant Force
+1 Verix Bladewing
+1 Vicious Offering
+1 Vodalian Arcanist
+1 Voltaic Servant
+1 Warcry Phoenix
+1 Warlord's Fury
+1 Weatherlight
+1 Weight of Memory
+1 Whisper, Blood Liturgist
+1 Wild Onslaught
+1 Windgrace Acolyte
+1 Wizard's Lightning
+1 Wizard's Retort
+1 Woodland Cemetery
+1 Yargle, Glutton of Urborg
+1 Yavimaya Sapherd
+1 Yawgmoth's Vile Offering
+1 Zahid, Djinn of the Lamp
+1 Zhalfirin Void
