@@ -786,7 +786,7 @@ operandChildren children operand = case operand of
   Operand.AmountInSlot name -> fmap Operand.AmountInSlot (slot children SlotArity.Amount name)
   Operand.EnclosingAmount -> pure operand
   Operand.OfEachOtherCandidate _ -> pure operand
-  Operand.YourCounters _ -> pure operand
+  Operand.Yours _ -> pure operand
   Operand.ChosenNumber -> pure operand
 
 -- | A damage look-back's children: the slots its party and its dealer read,

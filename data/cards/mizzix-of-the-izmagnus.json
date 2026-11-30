@@ -123,8 +123,11 @@
                         "comparison": "GreaterThan",
                         "measure": "ManaValue",
                         "operand": {
-                          "type": "YourCounters",
-                          "value": "Experience"
+                          "type": "Yours",
+                          "value": {
+                            "type": "CountersOf",
+                            "value": "Experience"
+                          }
                         }
                       }
                     }
