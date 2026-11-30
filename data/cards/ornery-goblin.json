@@ -73,8 +73,17 @@
                                 "value": 1
                               },
                               "ref": {
-                                "type": "InSlot",
-                                "value": "thatAttacker"
+                                "type": "AllOf",
+                                "value": [
+                                  {
+                                    "type": "InSlot",
+                                    "value": "thatAttacker"
+                                  },
+                                  {
+                                    "type": "InSlot",
+                                    "value": "thatBlocker"
+                                  }
+                                ]
                               }
                             }
                           ]
