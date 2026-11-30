@@ -104,6 +104,7 @@ import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
+import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import Parun.Types.PlayerId (PlayerId)
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
@@ -1676,7 +1677,7 @@ eventBindingSlots cond = case cond of
   -- sometimes (eventBindingSlotsSometimes). A counted act binds its count too:
   -- CR 701.57b's discover its N, CR 701.22a's scry how many it put on the
   -- bottom.
-  TriggerCondition.PlayerActs acted | Set.member (PlayerActed.action acted) Game.countedActions -> Set.fromList [Binding.triggerPlayer, Binding.eventAmount]
+  TriggerCondition.PlayerActs t | Set.member (PlayerActed.action (PlayerActsTrigger.acted t)) Game.countedActions -> Set.fromList [Binding.triggerPlayer, Binding.eventAmount]
   TriggerCondition.PlayerActs _ -> Set.singleton Binding.triggerPlayer
   -- Nothing: Withengar Unbound's payload points at no one -- it grows itself.
   TriggerCondition.PlayerLosesGame _ -> Set.empty
@@ -2143,7 +2144,7 @@ eventBindingSlotsSometimes cond = case cond of
   -- CR 706.2's highest result of a numbered roll (Common.recordRoll), which
   -- the planar die has none of (CR 901.9d). data/cards/farideh-devils-chosen.json
   -- is the reader.
-  TriggerCondition.PlayerActs acted | PlayerActed.action acted == PlayerAction.RollDice -> Set.singleton Binding.eventAmount
+  TriggerCondition.PlayerActs t | PlayerActed.action (PlayerActsTrigger.acted t) == PlayerAction.RollDice -> Set.singleton Binding.eventAmount
   TriggerCondition.BecomesTargeted c -> snd (becomesTargetedSlots c)
   -- The holder a counter trigger watching players too names: the permanent
   -- under `became`, the player under `triggerPlayer`, whichever got the

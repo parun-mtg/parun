@@ -192,6 +192,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
+import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
@@ -2114,14 +2115,14 @@ representativeEvents cond =
         -- that stamped CR 109.5's "you" instead of the acting player would still
         -- agree with eventBindingSlots here if the two coincided.
         -- A counted act is its own event, carrying the count: CR 701.57b's N.
-        TriggerCondition.PlayerActs watched | Set.member (PlayerActed.action watched) Game.countedActions -> one (GameEvent.CountedAct (CountedAct.MkCountedAct (PlayerActed.action watched) S.bob 3))
+        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) | Set.member (PlayerActed.action watched) Game.countedActions -> one (GameEvent.CountedAct (CountedAct.MkCountedAct (PlayerActed.action watched) S.bob 3))
         -- TWO for a roll: the planar die's, which has no number (CR 901.9d), and
         -- a numbered roll's, carrying its highest result.
-        TriggerCondition.PlayerActs watched
+        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _)
           | PlayerActed.action watched == PlayerAction.RollDice ->
               noTable (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.bob))
                 NonEmpty.:| [noTable (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13))]
-        TriggerCondition.PlayerActs watched -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob))
+        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob))
         -- CR 603.9's own event, the PlayerActs arm's shape and reasoning.
         TriggerCondition.PlayerLosesGame _ -> one (GameEvent.LostTheGame S.bob)
         TriggerCondition.PlacesSticker _ -> one (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = S.bob, StickerPut.object = departed, StickerPut.kind = StickerKind.Art})
@@ -2565,8 +2566,9 @@ everyTriggerCondition =
   ]
     -- EVERY action under EVERY relation, on the PlayerBecomesMonarch pair's
     -- reasoning: an eventBindings arm that had cased on either field and stamped
-    -- nothing under one value would go unseen if only one were listed.
-    <> [TriggerCondition.PlayerActs (PlayerActed.MkPlayerActed action relation) | action <- [minBound .. maxBound], relation <- [minBound .. maxBound]]
+    -- nothing under one value would go unseen if only one were listed. Each
+    -- frequency too, for the same reason.
+    <> [TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed action relation) frequency) | action <- [minBound .. maxBound], relation <- [minBound .. maxBound], frequency <- [minBound .. maxBound]]
     -- EVERY permanent action under both subjects, for the same reason.
     <> [TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing) batching) | action <- [minBound .. maxBound], subject <- [ActingPermanent.Self, ActingPermanent.Matching (Filter.Type.And [])], batching <- [minBound .. maxBound]]
 
