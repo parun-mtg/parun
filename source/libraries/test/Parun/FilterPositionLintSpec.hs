@@ -2210,6 +2210,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Stain the Mind", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
         ("Necromentia", 1), -- its own search
+        ("Unmoored Ego", 1), -- its own search
         ("Sphinx Ambassador", 1), -- its move clause's gate
         ("Diviner's Lockbox", 1), -- its sacrifice clause's gate
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
