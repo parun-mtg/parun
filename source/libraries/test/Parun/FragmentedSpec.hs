@@ -259,10 +259,11 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
   Spec.it s "the key renumbers timestamps and keeps every other field" $ do
     island <- S.printingOf s registry "Island"
     -- One board of two Islands built twice, from two timestamp supplies above
-    -- the empty game's own stamps: the same state (CR 613.7). Then a difference held only deep in
-    -- the record, where `cheap` cannot see it -- a life total, a tapped Island,
-    -- the order of the two Islands' timestamps, a choice of the other Island --
-    -- is each a new state or choice. Blinking Spirit's case proves the ids.
+    -- the empty game's own stamps: the same state (CR 613.7). Then a
+    -- difference held only deep in the record, where `cheap` cannot see it --
+    -- a life total, a tapped Island, the order of the two Islands' timestamps,
+    -- a choice of the other Island -- is each a new state or choice. Blinking
+    -- Spirit's case proves the ids.
     let build gs0 =
           let (a, gs1) = S.addPermanent island S.alice gs0
               (b, gs2) = S.addPermanent island S.alice gs1
