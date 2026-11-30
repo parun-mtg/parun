@@ -33,21 +33,23 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "Or",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Artifact"
-                },
-                {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HasCardType",
-                  "value": "Enchantment"
-                }
-              ]
+              "matching": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Artifact"
+                  },
+                  {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  {
+                    "type": "HasCardType",
+                    "value": "Enchantment"
+                  }
+                ]
+              }
             }
           },
           "name": "the lead",

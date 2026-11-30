@@ -126,17 +126,19 @@
                       "effect": {
                         "type": "CantCastMatching",
                         "value": {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Planeswalker"
-                            }
-                          ]
+                          "matching": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Planeswalker"
+                              }
+                            ]
+                          }
                         }
                       },
                       "players": {

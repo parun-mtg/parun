@@ -1240,8 +1240,8 @@ voidWinnowerSpec s registry =
       let (_, bobsPiker, _, bobsDisaster, board) = voidWinnowerBoard mountain piker bolt disaster []
           cheap = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 5))
       Spec.assertBool s (PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource Nothing) cheap bobsDisaster board) "the {X} spell is inside the class as it sits in hand"
-      Spec.assertBool s (PlayerEffect.choiceCouldEscape S.bob (PlayerEffect.liveSource Nothing) cheap bobsDisaster VariableChoice.Announced board) "and a large enough X takes it out"
-      Spec.assertBool s (not (PlayerEffect.choiceCouldEscape S.bob (PlayerEffect.liveSource Nothing) cheap bobsPiker VariableChoice.Announced board)) "while the fixed spell beside it has no choice to make"
+      Spec.assertBool s (PlayerEffect.choiceCouldEscape (PlayerEffect.castBanContext S.bob (PlayerEffect.liveSource Nothing) Nothing bobsDisaster board) cheap bobsDisaster VariableChoice.Announced board) "and a large enough X takes it out"
+      Spec.assertBool s (not (PlayerEffect.choiceCouldEscape (PlayerEffect.castBanContext S.bob (PlayerEffect.liveSource Nothing) Nothing bobsPiker board) cheap bobsPiker VariableChoice.Announced board)) "while the fixed spell beside it has no choice to make"
 
     -- CR 601.3b / 719.3: the prototype half of choiceCouldApply's search
     -- stamps Object.prototyped on a hypothetical board, and Filter.IsPrototyped

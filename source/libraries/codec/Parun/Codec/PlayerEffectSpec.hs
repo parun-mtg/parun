@@ -558,8 +558,15 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     Common.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CantCastMatching (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Creature]))
-      " {\"type\":\"CantCastMatching\",\"value\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Artifact\"},{\"type\":\"HasCardType\",\"value\":\"Creature\"}]}} "
+      (PlayerEffect.CantCastMatching (Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Creature]) Nothing)
+      " {\"type\":\"CantCastMatching\",\"value\":{\"matching\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Artifact\"},{\"type\":\"HasCardType\",\"value\":\"Creature\"}]}}} "
+  -- CR 109.5 / Lavinia, Azorius Renegade: the amount its EnclosingAmount reads.
+  Spec.it s "CantCastMatching with an amount" $
+    Common.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.CantCastMatching (Filter.HasCardType CardType.Artifact) (Just (Quantity.Literal 3)))
+      " {\"type\":\"CantCastMatching\",\"value\":{\"amount\":{\"type\":\"Literal\",\"value\":3},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}}} "
   -- CR 307.5 / Teferi, Mage of Zhalfir's third clause, nullary.
   Spec.it s "CastOnlyAtSorcerySpeed" $
     Common.assertCodec

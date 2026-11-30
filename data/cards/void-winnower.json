@@ -47,10 +47,12 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "ManaValueParity",
-              "value": {
-                "type": "Printed",
-                "value": "Even"
+              "matching": {
+                "type": "ManaValueParity",
+                "value": {
+                  "type": "Printed",
+                  "value": "Even"
+                }
               }
             }
           },

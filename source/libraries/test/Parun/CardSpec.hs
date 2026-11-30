@@ -4587,8 +4587,9 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures -> []
   -- CR 601.3a's Filter half, which is exactly a quality of the spell (Damping
-  -- Engine's "artifact, creature, or enchantment spells").
-  PlayerEffect.CantCastMatching f -> [f]
+  -- Engine's "artifact, creature, or enchantment spells"), and its amount's
+  -- (Lavinia, Azorius Renegade's "lands that player controls").
+  PlayerEffect.CantCastMatching f amount -> f : foldMap (fmap snd . quantityFilters) amount
   -- CR 702.85b's quality of the exiled card the row may put onto the
   -- battlefield (Averna, the Chaos Bloom's "land card").
   PlayerEffect.PutTappedAsYouCascade f -> [f]

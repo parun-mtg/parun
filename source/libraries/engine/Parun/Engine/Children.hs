@@ -2415,7 +2415,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures -> pure effect
-  PlayerEffect.CantCastMatching filter_ -> PlayerEffect.CantCastMatching <$> playerFilter c filter_
+  PlayerEffect.CantCastMatching filter_ amount -> PlayerEffect.CantCastMatching <$> playerFilter c filter_ <*> traverse (playerQuantity c) amount
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_

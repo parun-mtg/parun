@@ -55,8 +55,10 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "IsInZone",
-              "value": "Graveyard"
+              "matching": {
+                "type": "IsInZone",
+                "value": "Graveyard"
+              }
             }
           },
           "scope": {

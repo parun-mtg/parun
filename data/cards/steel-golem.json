@@ -14,8 +14,10 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "HasCardType",
-              "value": "Creature"
+              "matching": {
+                "type": "HasCardType",
+                "value": "Creature"
+              }
             }
           },
           "scope": {

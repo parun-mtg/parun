@@ -233,8 +233,10 @@ data PlayerEffect
   | -- | CR 508.1c / Angelic Arbiter: this player can't attack with creatures.
     CantAttackWithCreatures
   | -- | CR 601.3a / Damping Engine: this player can't cast a spell matching the
-    -- Filter, read against the proposal's projection.
-    CantCastMatching (Filter.Filter Keyword.Keyword)
+    -- Filter, read against the proposal's projection; the Quantity, read with
+    -- this player as CR 109.5's "you", is what its EnclosingAmount compares
+    -- against (Lavinia, Azorius Renegade).
+    CantCastMatching (Filter.Filter Keyword.Keyword) (Maybe Quantity.Quantity)
   | -- | CR 307.5 / Teferi, Mage of Zhalfir: this player can cast spells only at the
     -- moment CR 307.5 defines -- a main phase of their own turn with an empty
     -- stack, priority in hand.

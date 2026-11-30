@@ -287,15 +287,17 @@
                           "effect": {
                             "type": "CantCastMatching",
                             "value": {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "Exactly",
-                                "measure": "ManaValue",
-                                "operand": {
-                                  "type": "OfBound",
-                                  "value": {
-                                    "measure": "ManaValue",
-                                    "slot": "thatSpell"
+                              "matching": {
+                                "type": "Measures",
+                                "value": {
+                                  "comparison": "Exactly",
+                                  "measure": "ManaValue",
+                                  "operand": {
+                                    "type": "OfBound",
+                                    "value": {
+                                      "measure": "ManaValue",
+                                      "slot": "thatSpell"
+                                    }
                                   }
                                 }
                               }

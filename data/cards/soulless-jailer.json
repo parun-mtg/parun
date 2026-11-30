@@ -55,29 +55,31 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  }
-                },
-                {
-                  "type": "Or",
-                  "value": [
-                    {
-                      "type": "IsInZone",
-                      "value": "Graveyard"
-                    },
-                    {
-                      "type": "IsInZone",
-                      "value": "Exile"
+              "matching": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
                     }
-                  ]
-                }
-              ]
+                  },
+                  {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "IsInZone",
+                        "value": "Graveyard"
+                      },
+                      {
+                        "type": "IsInZone",
+                        "value": "Exile"
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           },
           "scope": {

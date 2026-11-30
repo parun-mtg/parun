@@ -24,27 +24,29 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  }
-                },
-                {
-                  "type": "Measures",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measure": "ManaValue",
-                    "operand": {
-                      "type": "Literal",
-                      "value": 4
+              "matching": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  },
+                  {
+                    "type": "Measures",
+                    "value": {
+                      "comparison": "AtLeast",
+                      "measure": "ManaValue",
+                      "operand": {
+                        "type": "Literal",
+                        "value": 4
+                      }
                     }
                   }
-                }
-              ]
+                ]
+              }
             }
           },
           "scope": {
@@ -55,22 +57,24 @@
           "effect": {
             "type": "CantCastMatching",
             "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "HasCardType",
-                    "value": "Creature"
+              "matching": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  },
+                  {
+                    "type": "ManaCostHasSymbol",
+                    "value": {
+                      "type": "VariableSymbol"
+                    }
                   }
-                },
-                {
-                  "type": "ManaCostHasSymbol",
-                  "value": {
-                    "type": "VariableSymbol"
-                  }
-                }
-              ]
+                ]
+              }
             }
           },
           "scope": {
