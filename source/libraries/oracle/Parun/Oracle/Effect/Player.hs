@@ -66,7 +66,8 @@ gained context g = do
 flipped :: Target.Context -> FlipCoin.FlipCoin -> [Predicate.Predicate]
 flipped context f
   | FlipCoin.count f == FlipCoin.defaultCount,
-    Maybe.isNothing (FlipCoin.misses f) =
+    Maybe.isNothing (FlipCoin.misses f),
+    Maybe.isNothing (FlipCoin.each f) =
       Predicate.imperative context (FlipCoin.flipper f) (Text.pack "flip a coin") (Text.pack "flips a coin")
   | otherwise = []
 

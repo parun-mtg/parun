@@ -1370,8 +1370,8 @@ effectChildren c effect = case effect of
       )
   Effect.Rethrow -> pure effect
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
-  Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper) ->
-    fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> onQuantity c count <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper)
+  Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper each) ->
+    fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> onQuantity c count <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
   Effect.Guess (Guess.MkGuess subject named guesser proposition right) ->
     fmap Effect.Guess (Guess.MkGuess <$> onObjectRef c subject <*> onSlot c named <*> onPlayer c guesser <*> onFilter c proposition <*> onSlot c right)
   Effect.ExileHandThenDraw -> pure effect

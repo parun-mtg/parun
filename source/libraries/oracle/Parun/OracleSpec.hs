@@ -981,7 +981,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- won or lost (Winter Sky), and flipping a coin as a cost (Karplusan Minotaur).
   Spec.it s "render prints a coin flip and the clauses gated on it" $ do
     let coin = SlotName.MkSlotName (Text.pack "flip")
-        flipping reading = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = reading, FlipCoin.slot = coin, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper}
+        flipping reading = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = reading, FlipCoin.slot = coin, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
         flipped n e = (clause [e]) {Clause.condition = Just (Condition.Compares (Compares.MkCompares (Quantity.InSlot coin) Comparison.Exactly (Quantity.Literal n)))}
         you' = ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.You) Nothing Nothing)
         sky reading = spell [clause [flipping reading], flipped 1 (draw (PlayerRef.Relative PlayerRelation.You) 1), flipped 0 (damageBy [(you', Quantity.Literal 1)])] []

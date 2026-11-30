@@ -1,6 +1,7 @@
 module Parun.Types.FlipCoin where
 
 import qualified Parun.Types.CoinReading as CoinReading
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -50,6 +51,19 @@ import qualified Parun.Types.SlotName as SlotName
 -- 101.4), calls their own coin (CR 705.2's last sentence) and is the player
 -- Krark's Thumb's "you" watches (CR 614.1a); the tallies sum over them.
 --
+-- `each` is CR 705's "flip a coin for each" an OBJECT, where the coin belongs to
+-- the object: Rakdos, the Showstopper's "flip a coin for each creature that
+-- isn't a Demon, Devil, or Imp. Destroy each creature whose coin comes up
+-- tails". Swept once before the first coin (CR 608.2h), one coin per object,
+-- and then `slot` and `misses` bind the OBJECTS whose coin hit and missed, as
+-- groups, rather than tallies -- Destroy's `permanents` beside its `slot`, one
+-- instruction's two readings; Quantity.BoundCount recovers a tally. Nothing for
+-- every flip whose coins belong to no object, and elided on the wire.
+--
+-- Unprinted: a per-object flip of several coins each, or by several flippers.
+-- Neither says which coin is an object's; Parun.CardSpec's "a per-object coin
+-- flip is one coin by its controller" keeps them out of card data.
+--
 -- Construct with BRACE syntax everywhere: positional construction absorbs a new
 -- field in argument order with nothing red (#2009, #2021).
 data FlipCoin = MkFlipCoin
@@ -57,7 +71,8 @@ data FlipCoin = MkFlipCoin
     reading :: CoinReading.CoinReading,
     slot :: SlotName.SlotName,
     misses :: Maybe SlotName.SlotName,
-    flipper :: PlayerRef.PlayerRef
+    flipper :: PlayerRef.PlayerRef,
+    each :: Maybe ObjectRef.ObjectRef
   }
   deriving (Eq, Ord, Show)
 
