@@ -851,6 +851,9 @@ joined context predicates = case predicates of
           -- Free: two sentences (Vraska's Final Mercy's "You lose 2 life.
           -- Empower Jace 6.").
           <> apart
+          -- Free: the same X with the second "you" restated (Champion of
+          -- Dusk's "you draw X cards and you lose X life, where X is").
+          <> togetherX
           -- Free: an imperative joined to "you" restated (Shinra
           -- Reinforcements's "mill three cards and you gain 3 life").
           <> imperativeAnd

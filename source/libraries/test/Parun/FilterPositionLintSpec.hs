@@ -2545,6 +2545,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Flame Wave", 1), -- its damage's object
         ("Chandra Nalaar", 1), -- its -8, Flame Wave's sentence
         ("Chandra's Fury", 1), -- its damage's object, Flame Wave's sentence
+        ("Angrath, Minotaur Pirate", 1), -- its +2's damage object, Flame Wave's sentence
         ("Necrotic Plague", 1), -- its trigger's target slot, relative to the dead creature's controller
         ("Confusion in the Ranks", 1), -- its trigger's target slot, relative to the entering permanent's controller
         ("Grand Ossuary", 1), -- its death trigger's target slot, Necrotic Plague's shape
