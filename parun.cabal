@@ -2384,13 +2384,28 @@ library entropy
     parun:spec,
     text ^>=2.1.3,
 
-  if os(windows)
-    extra-libraries: bcrypt
   hs-source-dirs: source/libraries/entropy
   -- cabal-gild: discover source/libraries/entropy
   exposed-modules:
     Parun.Entropy
     Parun.EntropySpec
+
+  if os(windows)
+    extra-libraries: bcrypt
+    hs-source-dirs: source/libraries/entropy-windows
+    -- cabal-gild: discover source/libraries/entropy-windows
+    exposed-modules:
+      Parun.Entropy.Draw
+  elif arch(wasm32)
+    hs-source-dirs: source/libraries/entropy-wasm
+    -- cabal-gild: discover source/libraries/entropy-wasm
+    exposed-modules:
+      Parun.Entropy.Draw
+  else
+    hs-source-dirs: source/libraries/entropy-posix
+    -- cabal-gild: discover source/libraries/entropy-posix
+    exposed-modules:
+      Parun.Entropy.Draw
 
 -- The catalog of every exception Parun can throw, and nothing else.
 library exceptions
