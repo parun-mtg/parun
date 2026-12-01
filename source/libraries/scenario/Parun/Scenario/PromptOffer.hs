@@ -51,6 +51,7 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Resolve as Resolve
+import qualified Parun.Engine.Resolve.Slots as Resolve.Slots
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Natural as Natural
@@ -663,7 +664,7 @@ optionalSlots gs source = filter optional
               | mode <- foldMap (Foldable.toList . Modal.Type.modes) modal,
                 Map.member printed (Mode.targetSlots mode),
                 clause <- Foldable.toList (Mode.clauses mode) <> foldMap (Foldable.toList . Modal.Type.shared) modal,
-                any (Map.member printed . Resolve.slotsOf) (Clause.effects clause)
+                any (Map.member printed . Resolve.Slots.slotsOf) (Clause.effects clause)
               ]
          in not (null readers) && all (isOptional . Clause.optionality) readers
       _ -> False

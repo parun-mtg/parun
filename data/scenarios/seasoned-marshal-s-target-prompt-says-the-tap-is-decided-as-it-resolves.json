@@ -22,7 +22,7 @@
   },
   "timeline": [
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$marshal"] } },
-    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "ChooseTargets", "offer": { "source": "$marshal", "slots": [["target", [1, ["$giant", "$marshal", "$ogre"]]]], "optional": ["target"] } } } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "ChooseTargets", "offer": { "source": "trigger of $marshal", "slots": [["target", [1, [["Creature", "$marshal"], ["Creature", "$ogre"], ["Creature", "$giant"]]]]], "optional": ["target"] } } } } },
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseTargets": { "target": ["$ogre"] } } },
     { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseOptional": "Declines" } },
     { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": {} } },
