@@ -4343,6 +4343,8 @@ library web
     Parun.Web.Log
     Parun.Web.Mana
     Parun.Web.ManaSpec
+    Parun.Web.Name
+    Parun.Web.NameSpec
     Parun.Web.Navigate
     Parun.Web.NavigateSpec
     Parun.Web.Patch
