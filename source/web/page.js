@@ -416,6 +416,14 @@ for (const type of events) {
     if (type === "click" && event.target.closest("button")) {
       document.body.classList.add("busy");
     }
+    // A file chosen is sent as its text (Parun.Web.Replay's MkImportFile),
+    // the box cleared so choosing it again sends it again.
+    if (type === "change" && event.target.matches?.('input[type="file"]')) {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (file) file.text().then((text) => engine.postMessage({ type, path, value: text }));
+      return;
+    }
     engine.postMessage({ type, path, value: String(event.target.value ?? "") });
     // A typed line is sent once; the box is ready for the next. A filter
     // (an "input" handler) keeps what is typed.

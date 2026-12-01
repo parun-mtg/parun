@@ -79,6 +79,12 @@ data Event
     MkForget Forgetting
   | MkConfirmForget
   | MkCancelForget
+  | -- | Keeps the scenario file pasted, as typed (#10658).
+    MkImportText
+  | -- | Imports the scenario file pasted.
+    MkImport
+  | -- | Imports the scenario file chosen, its text read by page.js.
+    MkImportFile
   deriving (Eq, Show)
 
 -- | Where a step button goes from a position.
@@ -126,25 +132,29 @@ data Forgetting
   deriving (Eq, Show)
 
 -- | The replays screen: the list shown, the games finished here, newest
--- first, the deletion asked about, and the filter typed over the scenarios.
+-- first, the deletion asked about, the filter typed over the scenarios,
+-- the scenario file pasted to import, and why the last import was refused.
 data Listing = MkListing
   { shelf :: Shelf,
     games :: [History.Game],
     forgetting :: Maybe Forgetting,
-    typed :: Text.Text
+    typed :: Text.Text,
+    pasted :: Text.Text,
+    refused :: Maybe Text.Text
   }
   deriving (Eq, Show)
 
 -- | The replays screen over these games, newest first: theirs shown first,
 -- if any.
 listing :: [History.Game] -> Listing
-listing played = MkListing (if null played then MkScenarios else MkYourGames) (History.newestFirst played) Nothing Text.empty
+listing played = MkListing (if null played then MkScenarios else MkYourGames) (History.newestFirst played) Nothing Text.empty Text.empty Nothing
 
 -- | The replays screen after a tap that changes only what it shows.
 listed :: Event -> Text.Text -> Listing -> Listing
 listed event value shown = case event of
-  MkShow chosen -> shown {shelf = chosen, forgetting = Nothing, typed = Text.empty}
+  MkShow chosen -> shown {shelf = chosen, forgetting = Nothing, typed = Text.empty, refused = Nothing}
   MkSearch -> shown {typed = value}
+  MkImportText -> shown {pasted = value}
   MkForget what -> shown {forgetting = Just what}
   MkCancelForget -> shown {forgetting = Nothing}
   _ -> shown
@@ -155,6 +165,11 @@ forgot shown = case forgetting shown of
   Just (MkForgetGame k) -> shown {games = filter ((/= k) . History.key) (games shown), forgetting = Nothing}
   Just MkForgetAll -> shown {games = [], forgetting = Nothing}
   Nothing -> shown
+
+-- | The replays screen once this game is imported: it kept, newest first,
+-- as `games` keeps them (History.adding), the import panel cleared.
+importing :: [History.Game] -> Listing -> Listing
+importing held shown = shown {shelf = MkYourGames, games = held, pasted = Text.empty, refused = Nothing}
 
 -- | One position of a replay, as the page shows it.
 data Frame = MkFrame
@@ -508,23 +523,29 @@ picker shown listedScenarios =
         MkYourGames -> yourGames shown
         MkScenarios -> scenarioList (typed shown) listedScenarios
 
--- | The games finished here, newest first, each to watch, play again,
--- download or delete, and the way to delete them all, each deletion asked about first.
+-- | The games finished here or imported, then the panel to import one.
 yourGames :: Listing -> [Html.Html Event]
-yourGames shown = case games shown of
-  [] -> [Element.el "p" ["muted"] [] [Element.string "The games you finish in this browser show here, to watch again."]]
-  played ->
-    [ Element.el "p" ["count"] [] [Element.string ("Kept in this browser: the last " <> show History.cap <> ".")],
-      Element.el
-        "section"
-        ["panel", "your-games"]
-        []
-        [ Element.el "ul" ["game-rows"] [] (fmap gameRow played),
-          case forgetting shown of
-            Just MkForgetAll -> asking "Delete every game kept here? This cannot be undone." "Delete all"
-            _ -> Element.el "div" ["history-actions"] [] [Element.button ["danger"] (MkForget MkForgetAll) [Element.string "Clear history"]]
-        ]
-    ]
+yourGames shown = rows <> [importView shown]
+  where
+    rows = case games shown of
+      [] -> [Element.el "p" ["muted"] [] [Element.string "The games you finish in this browser show here, to watch again."]]
+      played -> playedRows shown played
+
+-- | The games kept, newest first, each to watch, play again, download or
+-- delete, and the way to delete them all, each deletion asked about first.
+playedRows :: Listing -> [History.Game] -> [Html.Html Event]
+playedRows shown played =
+  [ Element.el "p" ["count"] [] [Element.string ("Kept in this browser: the last " <> show History.cap <> ".")],
+    Element.el
+      "section"
+      ["panel", "your-games"]
+      []
+      [ Element.el "ul" ["game-rows"] [] (fmap gameRow played),
+        case forgetting shown of
+          Just MkForgetAll -> asking "Delete every game kept here? This cannot be undone." "Delete all"
+          _ -> Element.el "div" ["history-actions"] [] [Element.button ["danger"] (MkForget MkForgetAll) [Element.string "Clear history"]]
+      ]
+  ]
   where
     gameRow game =
       let k = History.key game
@@ -546,6 +567,24 @@ yourGames shown = case games shown of
         [ Element.el "p" [] [] [Element.string asked],
           Element.el "div" ["choices"] [] [Element.button ["danger"] MkConfirmForget [Element.string confirm], Element.button [] MkCancelForget [Element.string "Cancel"]]
         ]
+
+-- | The panel a replay or scenario file is imported from (#10658), chosen
+-- or pasted, and why the last import was refused.
+importView :: Listing -> Html.Html Event
+importView shown =
+  Element.el
+    "section"
+    ["import"]
+    [Element.attr "aria-label" (Text.pack "Import a replay")]
+    $ [ Element.el "h2" [] [] [Element.string "Import a replay"],
+        Element.el "p" ["muted"] [Element.attr "id" (Text.pack "import-hint")] [Element.string "A replay\x2019s or a scenario\x2019s file, as Download saves it, to watch or to play on from any position."],
+        Element.el "label" [] [Element.attr "for" (Text.pack "import-file")] [Element.string "File"],
+        Element.el "input" ["import-file"] [Element.attr "id" (Text.pack "import-file"), Element.attr "type" (Text.pack "file"), Element.attr "accept" (Text.pack ".json,application/json"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "change" MkImportFile] [],
+        Element.el "label" [] [Element.attr "for" (Text.pack "import-text")] [Element.string "Or its text"],
+        Element.el "textarea" ["import-text"] [Element.attr "id" (Text.pack "import-text"), Element.attr "rows" (Text.pack "6"), Element.attr "spellcheck" (Text.pack "false"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "input" MkImportText] []
+      ]
+      <> [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] [Element.el "li" [] [] [Element.text problem]] | problem <- Maybe.maybeToList (refused shown)]
+      <> [Element.el "div" ["import-tools"] [] [Element.el "button" ["primary"] ([Element.attr "type" (Text.pack "button"), Element.on "click" MkImport] <> [Element.attr "disabled" Text.empty | Text.null (Text.strip (pasted shown))]) [Element.string "Import"]]]
 
 -- | The list of scenarios once fetched: a filter, then the scenarios whose
 -- name or title holds it, those the manifest names first under their themes

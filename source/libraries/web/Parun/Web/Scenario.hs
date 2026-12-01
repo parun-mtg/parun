@@ -5,6 +5,8 @@ module Parun.Web.Scenario where
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Numeric.Natural (Natural)
 import qualified Parun.DeckList as DeckList
@@ -21,7 +23,10 @@ import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.ScenarioFailure as ScenarioFailure
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Stop as Stop
+import qualified Parun.Types.Timed as Timed
+import qualified Parun.Types.When as When
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Replay as Web.Replay
 
@@ -41,6 +46,16 @@ placesOf played scenario = case (played, Scenario.Type.start scenario) of
   _ -> fmap (\label -> Label.unwrap label <> Text.pack ", as the board stands") labels
   where
     labels = Scenario.seatsOf scenario
+
+-- | The game kept for a scenario file imported (#10658) `at` milliseconds
+-- since the epoch, the clock `ahead` minutes ahead of UTC, on `build`:
+-- each seat a person's, its deck as a replay names it (placesOf), in the
+-- turn of its timeline's last entry, with no result.
+importedOf :: Integer -> Integer -> Text.Text -> Scenario.Type.Scenario -> History.Game
+importedOf at ahead build scenario =
+  let lastTurn = maybe 0 (When.turn . Timed.when) (Seq.lookup (Seq.length timeline - 1) timeline)
+      timeline = Scenario.Type.timeline scenario
+   in History.MkGame at ahead build Ending.MkStopped lastTurn [] [History.MkSeat History.MkPerson deck Nothing Set.empty | deck <- placesOf Nothing scenario] True
 
 -- | Each seat and the name the scenario gives it, in seating order.
 seatsOf :: Scenario.Type.Scenario -> [(PlayerId.PlayerId, Text.Text)]

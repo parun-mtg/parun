@@ -49,7 +49,10 @@ data Game = MkGame
     -- | The result and how each player left (Ending.said).
     said :: [Text.Text],
     -- | Every seat, in seat order.
-    seats :: [Seat]
+    seats :: [Seat],
+    -- | Whether it was imported from a scenario file rather than played
+    -- here (#10658): it has no result, and each seat is a 'MkPerson'.
+    imported :: Bool
   }
   deriving (Eq, Show)
 
@@ -91,7 +94,8 @@ codec = Fields.object $ do
   turns' <- Fields.required "turns" Common.natural turns
   said' <- Fields.required "said" (Common.list Common.text) said
   seats' <- Fields.required "seats" (Common.list seatCodec) seats
-  pure (MkGame ended' offset' build' verdict' turns' said' seats')
+  imported' <- Fields.defaulted "imported" False Common.boolean imported
+  pure (MkGame ended' offset' build' verdict' turns' said' seats' imported')
 
 seatCodec :: Codec.Codec Seat
 seatCodec = Fields.object $ do
@@ -142,9 +146,10 @@ loaded kept =
 
 -- | What to say of a game a build other than the one running played: its
 -- answers may not replay the same game under rules or cards since changed.
+-- Nothing for a game imported, whose build its file does not say.
 drift :: Text.Text -> Game -> Maybe Text.Text
 drift running game
-  | build game == running = Nothing
+  | imported game || build game == running = Nothing
   | otherwise = Just (Text.pack "Recorded on an older version; it may not replay exactly.")
 
 -- | The game a play keeps, with its scenario file, ended `at` milliseconds
@@ -159,7 +164,7 @@ recordOf at ahead build' seats' played = case played of
     | Ending.verdict ending == Ending.MkStopped -> Nothing
     | otherwise ->
         -- A trail is empty only where no board was ever seen: no turn began.
-        Just (MkGame at ahead build' (Ending.verdict ending) (maybe 0 fst (Maybe.listToMaybe (reverse (Ending.trail ending)))) (Ending.said ending) seats', Ending.scenario ending)
+        Just (MkGame at ahead build' (Ending.verdict ending) (maybe 0 fst (Maybe.listToMaybe (reverse (Ending.trail ending)))) (Ending.said ending) seats' False, Ending.scenario ending)
 
 -- | The label the game's scenario gives the player's seat (Command.labels).
 viewerLabel :: Game -> Maybe Text.Text
@@ -190,15 +195,17 @@ whoName w = case w of
   MkHere -> "Player"
 
 -- | How the game ended for the player, as a word, or who won a shared
--- screen's game.
+-- screen's game; "Imported" for one imported.
 outcome :: Game -> String
-outcome game = case verdict game of
-  Ending.MkWon -> "Won"
-  Ending.MkLost -> "Lost"
-  Ending.MkDrawn -> "Draw"
-  Ending.MkWonBy pid -> Text.unpack (Wording.player pid) <> " won"
-  Ending.MkTeamWonBy team -> Text.unpack (Wording.team team) <> " won"
-  Ending.MkStopped -> "Stopped"
+outcome game
+  | imported game = "Imported"
+  | otherwise = case verdict game of
+      Ending.MkWon -> "Won"
+      Ending.MkLost -> "Lost"
+      Ending.MkDrawn -> "Draw"
+      Ending.MkWonBy pid -> Text.unpack (Wording.player pid) <> " won"
+      Ending.MkTeamWonBy team -> Text.unpack (Wording.team team) <> " won"
+      Ending.MkStopped -> "Stopped"
 
 -- | The decks played, "Ajani (M19) vs Liliana (M19)".
 matchup :: Game -> Text.Text
