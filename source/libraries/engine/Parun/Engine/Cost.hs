@@ -1241,7 +1241,7 @@ candidateCostsGiven permitted pid name oid gs =
                    in fmap flashback (filter (stated Keyword.Type.Flashback) (Keyword.flashbackCosts keywords))
                         <> fmap beamedUp (filter (stated Keyword.Type.BeamMeUp) (Keyword.beamMeUpCosts keywords))
                         <> fmap escape (Keyword.escapeCosts keywords)
-                        <> (if Game.discardedThisTurnBy pid oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
+                        <> (if Game.discardedThisTurnBy (Just pid) oid gs then fmap mayhem (Keyword.mayhemCosts keywords) else [])
                         <> harmonized
                         <> ( if Keyword.hasRetrace keywords
                                then

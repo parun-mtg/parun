@@ -1305,7 +1305,9 @@ Entries are ordered by the first rule each cites.
 - **Rejected**: Any earlier move, which fits "was moved" alone but makes an
   unrelated effect's move a madness outcome.
 - **Site**: `Parun.Engine.Stack.afterMadness`, proved by the scenario "CR 400.7k
-  Tinybones, Bauble Burglar: a madness card another effect moved".
+  Tinybones, Bauble Burglar: a madness card another effect moved";
+  `Parun.Engine.Game.discardedThisTurn`, proved by the scenario "CR 400.7k
+  Shadow of the Grave: a madness card another effect moved".
 - **Issue**: none.
 
 ## Whether a lingering static effect's set is fixed as its permanent leaves

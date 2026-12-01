@@ -457,6 +457,10 @@ data View = MkView
     -- under, if it entered this turn (Game.enteredUnderThisTurn). LAZY for
     -- `arrivalThisTurn`'s reason.
     enteredUnderThisTurn :: Maybe PlayerId.PlayerId,
+    -- CR 701.9a / 400.7k: whether a discard earlier this turn made this
+    -- candidate the object it is now, or exiled the madness card whose declined
+    -- trigger did (Game.discardedThisTurn). LAZY for `arrivalThisTurn`'s reason.
+    discardedThisTurn :: Bool,
     -- CR 702.122c: which objects did this candidate crew earlier this turn? The
     -- same log the fields above read, and LAZY for their reason -- nothing
     -- forces it unless a Filter contains CrewedThisTurn.
@@ -1215,6 +1219,7 @@ nobodyView =
       arrivalSinceOwnLastTurn = Map.empty,
       arrivalThisCombat = Nothing,
       enteredUnderThisTurn = Nothing,
+      discardedThisTurn = False,
       -- CR 702.122b crews with a CREATURE, and a player is not one -- CR 506.3
       -- rules the combat fields above out for the same kind of reason.
       crewedThisTurn = Set.empty,
@@ -3240,7 +3245,9 @@ matches context view predicate = case predicate of
   -- SinceOwnLastTurn's "your" is the perspective's, so it is vacuously False for
   -- a match no perspective frames, as is `under`'s relation (CR 110.2), which
   -- the codec admits only beside an entry to the battlefield this turn.
-  Filter.EnteredThisTurn (EnteredZone.MkEnteredZone to from window under) ->
+  -- `discarded` asks CR 701.9a's discard of the same arrival, which the codec
+  -- admits only beside an arrival in the graveyard this turn.
+  Filter.EnteredThisTurn (EnteredZone.MkEnteredZone to from window under discarded) ->
     let arrival = case window of
           EntryWindow.ThisTurn -> arrivalThisTurn view
           EntryWindow.SinceOwnLastTurn -> perspective context >>= \you -> Map.lookup you (arrivalSinceOwnLastTurn view)
@@ -3249,7 +3256,7 @@ matches context view predicate = case predicate of
           (Just you, Just player) -> relationHolds context relation you player
           _ -> False
      in case arrival of
-          Just moved -> MovedBetween.to moved == to && (Set.null from || Set.member (MovedBetween.from moved) from) && all enteredUnder under
+          Just moved -> MovedBetween.to moved == to && (Set.null from || Set.member (MovedBetween.from moved) from) && all enteredUnder under && (not discarded || discardedThisTurn view)
           Nothing -> False
   -- CR 122.6 / 122.6a: the same look-back over the counters moved; see
   -- countersMoved.

@@ -18,7 +18,7 @@ spec s = Spec.describe s "Parun.Codec.EnteredZone" $ do
     Common.assertCodec
       s
       EnteredZone.codec
-      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing})
+      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False})
       " {\"to\":\"Battlefield\"} "
   -- Asymmetric on purpose, Parun.Codec.MovedBetweenSpec's reason: both keys
   -- carry a Zone.
@@ -26,19 +26,19 @@ spec s = Spec.describe s "Parun.Codec.EnteredZone" $ do
     Common.assertCodec
       s
       EnteredZone.codec
-      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Graveyard, EnteredZone.from = Set.singleton Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing})
+      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Graveyard, EnteredZone.from = Set.singleton Zone.Battlefield, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False})
       " {\"from\":[\"Battlefield\"],\"to\":\"Graveyard\"} "
   Spec.it s "MkEnteredZone, since your last turn ended" $
     Common.assertCodec
       s
       EnteredZone.codec
-      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.SinceOwnLastTurn, EnteredZone.under = Nothing})
+      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.SinceOwnLastTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False})
       " {\"to\":\"Battlefield\",\"window\":\"SinceOwnLastTurn\"} "
   Spec.it s "MkEnteredZone, under your control" $
     Common.assertCodec
       s
       EnteredZone.codec
-      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Just PlayerRelation.You})
+      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Just PlayerRelation.You, EnteredZone.discarded = False})
       " {\"to\":\"Battlefield\",\"under\":\"You\"} "
   Spec.it s "rejects under beside another zone" $
     Spec.assertBool
@@ -49,5 +49,21 @@ spec s = Spec.describe s "Parun.Codec.EnteredZone" $ do
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode EnteredZone.codec =<< Common.parse (Text.pack "{\"to\":\"Battlefield\",\"under\":\"You\",\"window\":\"SinceOwnLastTurn\"}")))
+      "expected a decode failure"
+  Spec.it s "MkEnteredZone, a discard" $
+    Common.assertCodec
+      s
+      EnteredZone.codec
+      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Graveyard, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = True})
+      " {\"discarded\":true,\"to\":\"Graveyard\"} "
+  Spec.it s "rejects discarded beside another zone" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode EnteredZone.codec =<< Common.parse (Text.pack "{\"discarded\":true,\"to\":\"Exile\"}")))
+      "expected a decode failure"
+  Spec.it s "rejects discarded beside another window" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode EnteredZone.codec =<< Common.parse (Text.pack "{\"discarded\":true,\"to\":\"Graveyard\",\"window\":\"SinceOwnLastTurn\"}")))
       "expected a decode failure"
   Spec.it s "has a schema" $ Common.assertHasSchema s EnteredZone.codec

@@ -2040,6 +2040,7 @@ stubView table oid =
                 Filter.arrivalSinceOwnLastTurn = Map.empty,
                 Filter.arrivalThisCombat = Nothing,
                 Filter.enteredUnderThisTurn = Nothing,
+                Filter.discardedThisTurn = False,
                 -- CR 702.122c: the table registers no crewing, and no Count in
                 -- the pool filters by one, so CrewedThisTurn is vacuously
                 -- False against this stub.

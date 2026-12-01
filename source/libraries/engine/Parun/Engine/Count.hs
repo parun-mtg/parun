@@ -1455,6 +1455,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.arrivalSinceOwnLastTurn = Game.arrivalSinceOwnLastTurn oid gs,
           Filter.arrivalThisCombat = Game.arrivalThisCombat oid gs,
           Filter.enteredUnderThisTurn = Game.enteredUnderThisTurn oid (Just (LastKnown.controller lastKnown)) gs,
+          Filter.discardedThisTurn = Game.discardedThisTurn oid gs,
           -- Zoned as Projection.View.viewOfCharacteristics' is. A regression
           -- fence: no card asks it of an arrival that has left again.
           Filter.beforeMoveView = departedAs gs oid >>= orLastZoned peers gs,
@@ -1894,6 +1895,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.arrivalSinceOwnLastTurn = Map.empty,
       Filter.arrivalThisCombat = Nothing,
       Filter.enteredUnderThisTurn = Nothing,
+      Filter.discardedThisTurn = False,
       -- CR 702.122c relates two OBJECTS, and this view describes a snapshot
       -- rather than one -- `leftLibraryThisTurn` above's reason again.
       Filter.crewedThisTurn = Set.empty,
