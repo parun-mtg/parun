@@ -1919,7 +1919,8 @@ data Context = MkContext
     -- narrower than where this field is filled: it refuses every standing
     -- position but a static ability's affected set (Immediate Action), which is
     -- what Parun.CardSpec's StandingHostFramed exists to keep apart from an
-    -- effect's own ObjectRef.
+    -- effect's own ObjectRef, and a replacement row's own Filter, which
+    -- Parun.Engine.Replacement.candidateContext fills (Gideon's Intervention).
     sourceChosenNames :: Map.Map PlayerId.PlayerId (Set.Set CardName.CardName),
     -- CR 702.16k: the player chosen (CR 614.1c) by the permanent whose
     -- PROTECTION ability wrote the filter being matched, for the one atom that
