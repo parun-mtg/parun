@@ -13,7 +13,7 @@ data DeclaredRole partner
   | -- | CR 509.1a: declared as a blocker; with Just, one that blocked (CR
     -- 509.3b) an attacking creature the filter matched.
     Blocked (Maybe partner)
-  | -- | CR 509.1h / 509.3d: an attacking creature that a creature the filter
-    -- matched blocked.
+  | -- | CR 509.1h / 509.3d: an attacking creature blocked by a creature the
+    -- filter matched, one put onto the battlefield blocking it included.
     BlockedBy partner
   deriving (Eq, Ord, Show)
