@@ -2792,7 +2792,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- Greater than, against the power, in a combat restriction's affected set:
     -- Ensnaring Bridge.
     --
-    -- At most, against the mana value, in a free-cast grant's spells: Omnipresence.
+    -- At most, against the mana value, in a free-cast grant's spells: Omnipresence and As Foretold.
     --
     -- At most, against the mana value, in a cast permission's criterion:
     -- Maralen, Fae Ascendant.
@@ -2887,6 +2887,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("March of Burgeoning Life", 1),
         ("Ensnaring Bridge", 1),
         ("Omnipresence", 1),
+        ("As Foretold", 1),
         ("Fires of Invention", 1),
         ("Maralen, Fae Ascendant", 1),
         ("Lavinia, Azorius Renegade", 1),
