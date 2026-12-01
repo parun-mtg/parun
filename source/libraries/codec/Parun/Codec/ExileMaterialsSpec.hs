@@ -1,5 +1,6 @@
 module Parun.Codec.ExileMaterialsSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExileMaterials as ExileMaterials
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.Subtype as Subtype
 codec :: Codec.Codec (ExileMaterials.ExileMaterials Keyword.Keyword)
 codec = ExileMaterials.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExileMaterials" $ do
   -- CR 702.167a: Tithing Blade's craft exiles one creature, which CR 702.167b
   -- reads across the battlefield and the graveyard at once.

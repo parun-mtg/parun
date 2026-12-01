@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
@@ -456,7 +457,7 @@ loyaltyCriteria kind = everyActivation {ActivationCriteria.whichLoyalty = Just k
 boastCriteria :: ActivationCriteria.ActivationCriteria Keyword.Keyword
 boastCriteria = everyActivation {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Boast)}
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Engine.Filter" $ do
   Spec.it s "HasCardType matches when present" $ do
     Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HasCardType CardType.Creature)) "creature"

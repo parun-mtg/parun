@@ -3,12 +3,13 @@ module Parun.Test.ConfigSpec where
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Play.Key as Key
 import qualified Parun.Spec as Spec
 import qualified Parun.Test.Config as Config
 import qualified Parun.Test.Flag as Flag
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Test.Config" $ do
   Spec.describe s "fromFlags" $ do
     Spec.it s "is initial when given nothing" $

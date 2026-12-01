@@ -1,11 +1,12 @@
 module Parun.Codec.DevourCountSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DevourCount as DevourCount
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DevourCount as DevourCount
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DevourCount" $ do
   -- CR 702.82a: Thunder-Thrash Elder's devour 3.
   Spec.it s "Fixed carries its N" $

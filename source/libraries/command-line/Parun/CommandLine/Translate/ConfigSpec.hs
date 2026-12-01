@@ -3,11 +3,12 @@ module Parun.CommandLine.Translate.ConfigSpec where
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine.Translate.Config as Config
 import qualified Parun.CommandLine.Translate.Flag as Flag
 import qualified Parun.Spec as Spec
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.CommandLine.Translate.Config" $ do
   Spec.describe s "fromFlags" $ do
     Spec.it s "reads the two files, then the names, in order" $

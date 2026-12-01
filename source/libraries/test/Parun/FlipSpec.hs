@@ -38,6 +38,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Filter as Filter
@@ -123,7 +124,7 @@ isLegendary oid gs =
 -- alice's Akki alone against bob, with combat about to start. Nothing else is on
 -- the battlefield, so the only thing that can deal bob combat damage is the
 -- creature this unit is about.
-akkiDuel :: Board.Board
+akkiDuel :: (Stack.HasCallStack) => Board.Board
 akkiDuel = S.duel S.beginningOfCombat [S.settled "akki" "Akki Lavarunner"] []
 
 -- Akki attacks bob, unblocked, and the whole combat phase runs -- so CR 510.2's
@@ -132,7 +133,7 @@ akkiDuel = S.duel S.beginningOfCombat [S.settled "akki" "Akki Lavarunner"] []
 attackScript :: Seq.Seq Timed.Timed
 attackScript = S.turn 1 [S.on S.declareAttackers S.alice (S.attack [S.aliasRef "akki"])]
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Flip" $ do
   -- CR 710.2, first sentence: "in every zone other than the battlefield, and
   -- also on the battlefield before the permanent flips, a flip card has only the

@@ -1,10 +1,11 @@
 module Parun.Extra.EitherSpec where
 
 import qualified Data.Void as Void
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Either as Either
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Extra.Either" $ do
   Spec.describe s "hush" $ do
     Spec.it s "converts left to nothing" $ do

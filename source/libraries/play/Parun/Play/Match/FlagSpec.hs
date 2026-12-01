@@ -2,10 +2,11 @@ module Parun.Play.Match.FlagSpec where
 
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
+import qualified GHC.Stack as Stack
 import qualified Parun.Play.Match.Flag as Flag
 import qualified Parun.Spec as Spec
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Play.Match.Flag" $ do
   Spec.describe s "fromArguments" $ do
     Spec.it s "reads each flag, in order, its argument as given, in any order beside the decks" $

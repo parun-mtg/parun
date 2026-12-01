@@ -3,6 +3,7 @@ module Parun.Codec.ModalSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Modal as Modal
 import qualified Parun.Codec.ModeSelection as ModeSelection
 import qualified Parun.Json.Value as Value
@@ -49,7 +50,7 @@ fromJson = Codec.decode codec
 -- shape, the `selection` field defaulted (`modes` is required and non-empty by
 -- invariant), the `shared` clauses, and the empty-modes and pawprint-count
 -- decode failures.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Modal" $ do
   Spec.it s "MkModal, rule 702.6a's equip payload" $
     Common.assertJsonCodec

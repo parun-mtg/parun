@@ -2,6 +2,7 @@ module Parun.Codec.CopyCoverageSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CopyCoverage as CopyCoverage
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CopyCoverage" $ do
   Spec.it s "These" $
     Common.assertCodec

@@ -1,13 +1,14 @@
 module Parun.Codec.SaddlingSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Saddling as Saddling
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Saddling as Saddling
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Saddling" $ do
   -- CR 702.171c. TWO saddlers, and neither of them the Mount: only an
   -- asymmetric case catches a codec that crossed the two sides of the relation.

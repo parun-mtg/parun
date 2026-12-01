@@ -2,6 +2,7 @@ module Parun.Codec.OfferCastSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.OfferCast as OfferCast
 import qualified Parun.JsonCodec.Codec as Codec
@@ -18,7 +19,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
   -- CR 608.2g's bare offer: an ordinary cast of the card, which is the elided
   -- case.

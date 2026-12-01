@@ -1,5 +1,6 @@
 module Parun.Codec.LeftTheGameSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LeftTheGame as LeftTheGame
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LeftTheGame" $ do
   -- CR 730.4a: a card a subgame took out of a main-game graveyard.
   Spec.it s "MkLeftTheGame, both keys" $

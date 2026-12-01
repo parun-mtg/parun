@@ -3,6 +3,7 @@ module Parun.Codec.ModeSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Mode as Mode
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -43,7 +44,7 @@ fromJson = Codec.decode codec
 -- One constructor and two fields, so two cases: a populated mode, and the empty
 -- one whose every key is omitted. The resolution-time riders belong to
 -- Parun.Types.Clause now (CR 608.2e), and Parun.Codec.ClauseSpec covers them.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Mode" $ do
   Spec.it s "MkMode, Bonesplitter's Equip payload" $
     Common.assertJsonCodec

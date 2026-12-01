@@ -1,6 +1,7 @@
 module Parun.Codec.PutCountersFromSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PutCountersFrom as PutCountersFrom
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PutCountersFrom" $ do
   -- No count: CR 122.8's per-kind tally is what crosses. `kind` defaults to the
   -- whole tally -- rule 122.8's second sentence -- so it writes no key here.

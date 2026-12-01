@@ -21,6 +21,7 @@ module Parun.EngineSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -65,7 +66,7 @@ life, startingLife :: GameState.GameState -> Integer
 life = sum . fmap Player.life . Map.elems . GameState.players
 startingLife = sum . fmap Player.startingLife . Map.elems . GameState.players
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Engine" $ do
   -- An eight-basic-land mirror can cast nothing and attack with nothing, so the
   -- only loss condition reachable is CR 704.5b and the only end is CR 104.2a's

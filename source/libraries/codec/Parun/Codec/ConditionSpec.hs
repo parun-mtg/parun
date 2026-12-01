@@ -2,6 +2,7 @@ module Parun.Codec.ConditionSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -26,7 +27,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Condition" $ do
   -- Tagged, with the record's field names kept as the PAYLOAD's keys. The
   -- measured side is 3 and the threshold 5 deliberately: the two are the same

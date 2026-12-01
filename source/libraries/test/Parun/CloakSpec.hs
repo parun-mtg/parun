@@ -19,6 +19,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -71,7 +72,7 @@ choosingMode index p = case p of
 --
 -- The board is returned beside the result of activating the cloak mode, so
 -- every case below can ask what was true before the ability resolved.
-cloaked :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> m (GameState.GameState, GameState.GameState)
+cloaked :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> m (GameState.GameState, GameState.GameState)
 cloaked s registry mode = do
   note <- S.printingOf s registry "Ransom Note"
   mountain <- S.printingOf s registry "Mountain"
@@ -100,7 +101,7 @@ arrival :: GameState.GameState -> GameState.GameState -> Maybe ObjectId.ObjectId
 arrival before after =
   List.find (`notElem` Game.zoneMembers Zone.Battlefield S.alice before) (Game.zoneMembers Zone.Battlefield S.alice after)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Cloak" $ do
   Spec.it s "CR 701.58a the top card of the library becomes a face-down 2/2 with ward {2} on the battlefield" $ do
     giant <- S.printingOf s registry "Hill Giant"

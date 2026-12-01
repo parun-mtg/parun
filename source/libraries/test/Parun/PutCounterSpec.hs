@@ -8,6 +8,7 @@ module Parun.PutCounterSpec where
 import qualified Data.List as List
 import qualified Data.Map as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
@@ -60,7 +61,7 @@ import qualified Parun.Types.Zone as Zone
 -- The entry line is Parun.ReplacementSpec's business (CR 614.1c), and the boards
 -- below stock the Apprentice's counters with S.addCounter instead: what this
 -- module is about is what happens to a tally, not how one was built.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   putCountersFromSpec s registry
   resourcefulDefenseSpec s registry
@@ -91,7 +92,7 @@ pairOn oid gs = fmap toInteger (maybe Map.empty Object.counters (Game.lookupObje
 bodyOf :: ObjectId.ObjectId -> GameState.GameState -> (Maybe Integer, Maybe Integer, Bool)
 bodyOf oid gs = (Projection.powerOf oid gs, Projection.toughnessOf oid gs, Projection.hasKeyword Keyword.Flying oid gs)
 
-putCountersFromSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+putCountersFromSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 putCountersFromSpec s registry = Spec.describe s "CR 122.8 putting the counters a permanent had" $ do
   let -- alice: the Iron Apprentice, the Goblin Piker its trigger aims at, and a
       -- SECOND Goblin Piker so the target prompt has two candidates. bob holds a
@@ -193,7 +194,7 @@ putCountersFromSpec s registry = Spec.describe s "CR 122.8 putting the counters 
 -- card says "a permanent" where the Apprentice says "this creature", and CR
 -- 603.6c's condition admits every destination where CR 700.4's admits only a
 -- graveyard.
-resourcefulDefenseSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+resourcefulDefenseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 resourcefulDefenseSpec s registry = Spec.describe s "CR 122.8 putting the counters a departed bystander had" $ do
   let -- alice: Resourceful Defense, two permanents either of which a case can
       -- make leave (a Goblin Piker and a Swamp), the Piker the trigger aims at,
@@ -297,7 +298,7 @@ resourcefulDefenseSpec s registry = Spec.describe s "CR 122.8 putting the counte
 -- 603.6c's condition admits every destination. The board below reaches it
 -- through a death all the same, which is the narrowest road -- one trigger, one
 -- prompt, one resolution.
-selflessPoliceCaptainSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selflessPoliceCaptainSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selflessPoliceCaptainSpec s registry = Spec.describe s "CR 122.8 putting only the kind the ability names" $ do
   let -- alice: the Captain, the Goblin Piker its trigger aims at, and a SECOND
       -- Piker so the target prompt has a real choice. bob holds a third, which
@@ -375,7 +376,7 @@ selflessPoliceCaptainSpec s registry = Spec.describe s "CR 122.8 putting only th
 -- over the target slot with Vorel's self-to-self PutCountersFrom as the body.
 -- The Amplifier's second mode is CR 701.10e on a player: one GainPlayerCounters
 -- per Parun.Types.PlayerCounterKind, each giving as many as that kind's tally.
-doubleEachTargetSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+doubleEachTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 doubleEachTargetSpec s registry = Spec.describe s "CR 701.10e doubling each kind of counter, per target and per player" $ do
   -- Two of three offered permanents, one of them bob's planeswalker, so each
   -- target is read against its OWN tally and the third is left alone. The

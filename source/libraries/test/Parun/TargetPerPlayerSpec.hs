@@ -16,6 +16,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
@@ -36,7 +37,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Target" . Spec.describe s "PerPlayer" $ do
   let -- alice holds `creature`; bob controls a Goblin Piker and a Forest, carol
       -- a Glorious Anthem, alice an Ornithopter. bob's and carol's libraries

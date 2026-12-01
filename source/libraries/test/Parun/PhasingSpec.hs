@@ -53,6 +53,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
@@ -175,7 +176,7 @@ aimedAt oid p = case p of
   _ -> S.aggressiveAnswer p
 
 -- alice casts `spell` at `victim` through the real cast path and resolves it.
-rippleAt :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+rippleAt :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 rippleAt victim spell gs =
   S.runPure (aimedAt victim) gs $ do
     S.cast S.alice spell
@@ -227,7 +228,7 @@ aimedAtAll oids p = case p of
   _ -> S.aggressiveAnswer p
 
 -- alice casts `spell` naming every one of `oids` and resolves it.
-concealAll :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+concealAll :: (Stack.HasCallStack) => Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 concealAll oids spell gs =
   S.runPure (aimedAtAll oids) gs $ do
     S.cast S.alice spell
@@ -283,7 +284,7 @@ borrowedBoard island piker ripple command =
       (second, board) = S.addHandCard ripple S.alice withFirst
    in (victim, bystander, borrow, first, second, board)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Phasing" $ do
   phaseOutSpec s registry
   phaseInSpec s registry
@@ -297,7 +298,7 @@ spec s registry = Spec.describe s "Parun.Engine.Phasing" $ do
 
 -- CR 702.26b's other door: an effect that says a permanent phases out, here
 -- Clever Concealment's.
-effectSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+effectSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 effectSpec s registry = Spec.describe s "Effect" $ do
   -- CR 702.26e: Lurking Evil's "this enchantment becomes a 4/4 Phyrexian Horror
   -- creature with flying" names its source through the `self` group slot, not a
@@ -351,7 +352,7 @@ effectSpec s registry = Spec.describe s "Effect" $ do
         Spec.assertEqWith s "and no effect was stored" (StoredEffects.continuousEffects (GameState.stored back)) []
       _ -> Spec.assertFailure s "Jinxed Idol should have one activated ability"
 
-indirectSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+indirectSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 indirectSpec s registry = Spec.describe s "Indirect" $ do
   -- CR 702.26g's first two sentences: "when a permanent phases out, any Auras,
   -- Equipment, or Fortifications attached to that permanent phase out at the
@@ -477,7 +478,7 @@ indirectSpec s registry = Spec.describe s "Indirect" $ do
     Spec.assertEqWith s "phasing out logged its two phase-outs alone" (List.sort (logged board gone)) (acts PermanentAction.PhaseOut)
     Spec.assertEqWith s "and phasing in its two phase-ins alone" (List.sort (logged gone back)) (acts PermanentAction.PhaseIn)
 
-phaseOutSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+phaseOutSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phaseOutSpec s registry = Spec.describe s "PhaseOut" $ do
   -- CR 702.26a's first half and CR 702.26b's first two sentences, driven through
   -- the turn-based action: alice's untap step begins, her phased-in permanent
@@ -506,7 +507,7 @@ phaseOutSpec s registry = Spec.describe s "PhaseOut" $ do
     Spec.assertEqWith s "and its zone is still the battlefield" (zoneOf crocId after) (Just Zone.Battlefield)
     Spec.assertEqWith s "no object was created or destroyed" (Map.size (GameState.objects after)) (Map.size (GameState.objects board))
 
-phaseInSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+phaseInSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 phaseInSpec s registry = Spec.describe s "PhaseIn" $ do
   -- "This all happens simultaneously" (CR 702.26a's third sentence). Both halves
   -- read the state before either writes, so the permanent this step phased OUT is
@@ -518,7 +519,7 @@ phaseInSpec s registry = Spec.describe s "PhaseIn" $ do
         after = Phasing.phasingEvent S.alice board
     Spec.assertEqWith s "one step out, and it stays out" (onBattlefield crocId after) False
 
-controllerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+controllerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 controllerSpec s registry = Spec.describe s "Controller" $ do
   -- The other direction, and the case a `phasedOut` set without the player in it
   -- would get wrong: once it has phased out under alice, BOB's untap step must
@@ -533,7 +534,7 @@ controllerSpec s registry = Spec.describe s "Controller" $ do
     Spec.assertEqWith s "still under alice" (Phasing.phasedOutUnder crocId bobsTurn) (Just S.alice)
     Spec.assertEqWith s "and alice's brings it back" (onBattlefield crocId alicesTurn) True
 
-untapOrderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+untapOrderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 untapOrderSpec s registry = Spec.describe s "UntapOrder" $ do
   -- CR 502.1 / 703.4a put phasing FIRST, "before the active player untaps
   -- permanents" (CR 702.26a). A tapped Crocodile is therefore gone by the time CR
@@ -553,7 +554,7 @@ untapOrderSpec s registry = Spec.describe s "UntapOrder" $ do
     Spec.assertEqWith s "and phases in, then untaps, next time" (tapStateOf crocId back) (Just TapState.Untapped)
     Spec.assertEqWith s "back on the battlefield" (onBattlefield crocId back) True
 
-nonexistenceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nonexistenceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nonexistenceSpec s registry = Spec.describe s "Nonexistence" $ do
   -- CR 702.26b at the three predicates that ask "is this a permanent" WITHOUT
   -- walking the battlefield to find their candidates. Each takes an id and answers
@@ -621,7 +622,7 @@ nonexistenceSpec s registry = Spec.describe s "Nonexistence" $ do
     -- untap step is therefore the one that brings it back (CR 702.26a).
     Spec.assertEqWith s "and it comes back under the Yoke's controller" (Projection.controllerOf victim back) (Just S.alice)
 
-departureSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+departureSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 departureSpec s registry = Spec.describe s "Departure" $ do
   -- CR 702.26k: "phased-out permanents owned by a player who leaves the game also
   -- leave the game." One of the rules on the far side of CR 702.26b's "except",
@@ -786,7 +787,7 @@ data RisenFixture = MkRisenFixture
     rfBoard :: GameState.GameState
   }
 
-risenFixture :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m RisenFixture
+risenFixture :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m RisenFixture
 risenFixture s registry = do
   swamp <- S.printingOf s registry "Swamp"
   island <- S.printingOf s registry "Island"
@@ -814,14 +815,15 @@ risenFixture s registry = do
 
 -- alice's Rise from the Grave resolved, with the risen Piker's id, and then
 -- carol's Reality Ripple resolved at it.
-risenAndRippled :: RisenFixture -> (ObjectId.ObjectId, GameState.GameState, GameState.GameState)
+risenAndRippled :: (Stack.HasCallStack) => RisenFixture -> (ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 risenAndRippled fixture =
-  let risen = S.runPure S.identityAnswer (rfBoard fixture) (S.cast S.alice (rfRise fixture) >> Monad.void Stack.resolveTop)
+  let risen :: GameState.GameState
+      risen = S.runPure S.identityAnswer (rfBoard fixture) (S.cast S.alice (rfRise fixture) >> Monad.void Stack.resolveTop)
       victim = Maybe.fromMaybe (ObjectId.MkObjectId 0) (List.find (`onBattlefield` risen) (namedIn (rfPiker fixture) risen))
    in (victim, risen, castBy S.carol victim (rfRipple fixture) risen)
 
 -- `pid` casts `spell` at `victim` and it resolves.
-castBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castBy :: (Stack.HasCallStack) => PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castBy pid victim spell gs =
   S.runPure
     (aimedAt victim)
@@ -859,7 +861,7 @@ zoneOfNamed printing gs = case namedIn printing gs of
 -- Clever Concealment reaches the thing Reality Ripple's one artifact,
 -- creature or land target cannot: CR 702.26h's tie-break, which needs a permanent
 -- and its own Equipment named together.
-attachedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attachedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attachedSpec s registry = Spec.describe s "Attached" $ do
   -- CR 702.26b's "treated as though it does not exist", read off the equipped
   -- creature rather than off a flag: while the Equipment is away its static ability

@@ -1,5 +1,6 @@
 module Parun.Codec.DevourSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Devour as Devour
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.Keyword as Keyword
 codec :: Codec.Codec (Devour.Devour Keyword.Keyword)
 codec = Devour.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Devour" $ do
   -- CR 702.82a: devour 3 (Thunder-Thrash Elder), whose "creatures" is the rule's
   -- rather than the card's, so no quality is written.

@@ -4,6 +4,7 @@ import qualified Control.Monad.IO.Class as MonadIO
 import qualified Control.Monad.Trans.Writer as Writer
 import qualified Data.Functor.Identity as Identity
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.AbilitySlotLintSpec
 import qualified Parun.ActivateSpec
 import qualified Parun.ActivationProhibitionSpec
@@ -1224,7 +1225,7 @@ import qualified Parun.ZoneChangeSpec
 import qualified Parun.ZoneReplacementSpec
 import qualified Parun.ZoneTriggerSpec
 
-main :: IO ()
+main :: (Stack.HasCallStack) => IO ()
 main = Runner.main $ do
   root <- Registry.defaultRoot
   corpus <- Registry.loadRoot root
@@ -1237,7 +1238,7 @@ main = Runner.main $ do
 -- whose pattern skips the lints pays for the reads alone. The rest need none at
 -- all. One registry serves both monads, so every spec shares its index of the
 -- whole corpus.
-spec :: (MonadIO.MonadIO n) => Spec.Spec IO n -> Registry.Registry Identity.Identity -> [(FilePath, Either Text.Text Card.Card)] -> n ()
+spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> Registry.Registry Identity.Identity -> [(FilePath, Either Text.Text Card.Card)] -> n ()
 spec s reference corpus = do
   let registry :: Registry.Registry IO
       registry = Registry.hoist (pure . Identity.runIdentity) reference

@@ -1,5 +1,6 @@
 module Parun.Codec.CantBeBlockedBySpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -13,7 +14,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
   -- CR 509.1b's pairwise restriction. Both creature-naming keys carry a Filter,
   -- so the fixture makes them differ on purpose: only an asymmetric case catches

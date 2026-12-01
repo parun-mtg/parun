@@ -13,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -98,7 +99,7 @@ import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-countersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+countersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 countersSpec s registry = Spec.describe s "Counters" $ do
   Spec.it s "CR 704.5q both counter kinds on one creature annihilate; net 2/1 survives" $ do
     -- Both counters on the same creature (placed directly); the SBA removes both.
@@ -190,7 +191,7 @@ countersSpec s registry = Spec.describe s "Counters" $ do
 --
 -- Twelve Forests: two activations at {4}{G}{G}, so a short board cannot be the
 -- reason the second one changes nothing.
-sauroformHybridSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+sauroformHybridSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sauroformHybridSpec s registry = Spec.describe s "SauroformHybrid" $ do
   Spec.it s "CR 701.46a whole card: adapt 4 fills an empty Hybrid, and a second adapt does nothing" $ do
     forest <- S.printingOf s registry "Forest"
@@ -235,7 +236,7 @@ sauroformHybridSpec s registry = Spec.describe s "SauroformHybrid" $ do
 --
 -- Sixteen Forests: two activations at {6}{G}, so a short board cannot be the
 -- reason the second one changes nothing.
-nessianAspSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nessianAspSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nessianAspSpec s registry = Spec.describe s "NessianAsp" $ do
   let monstrousOf oid gs = fmap (Set.member Designation.Monstrous . Object.designations) (Game.lookupObject oid gs)
       countersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
@@ -295,7 +296,7 @@ nessianAspSpec s registry = Spec.describe s "NessianAsp" $ do
         Spec.assertEqWith s "so it reads 9/10" (S.powerToughnessOf aspId after) (Just (9, 10))
       abilities -> Spec.assertFailure s ("expected one monstrosity ability, got " <> show (length abilities))
 
-untapSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+untapSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 untapSpec s registry = Spec.describe s "Untap" $ do
   Spec.it s "CR 701.26b Untap untaps the slot's target" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -313,7 +314,7 @@ untapSpec s registry = Spec.describe s "Untap" $ do
         after = snd (Engine.runGamePure S.identityAnswer base run)
     Spec.assertEqWith s "target is untapped" (fmap Object.tapped (Game.lookupObject oid after)) (Just TapState.Untapped)
 
-gainControlSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+gainControlSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 gainControlSpec s registry = Spec.describe s "GainControl" $ do
   Spec.it s "GainControl gives the source's controller control until end of turn and re-Sicks (CR 302.6)" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -357,7 +358,7 @@ gainControlSpec s registry = Spec.describe s "GainControl" $ do
     Spec.assertEqWith s "and still does" (Projection.controllerOf oid after) (Just S.alice)
     Spec.assertEqWith s "its settle under alice is untouched" (fmap Object.sickness (Game.lookupObject oid after)) (Just (Sickness.Settled S.alice))
 
-gainPlayerCountersSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+gainPlayerCountersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gainPlayerCountersSpec s registry = Spec.describe s "GainPlayerCounters" $ do
   Spec.it s "CR 107.14 GainPlayerCounters gives the resolving controller energy" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -384,7 +385,7 @@ proliferate :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameStat
 proliferate answer src gs =
   S.runPure answer gs (Resolve.applyEffect src src S.alice Map.empty Map.empty (Effect.Proliferate Nothing))
 
-proliferateSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+proliferateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 proliferateSpec s registry = Spec.describe s "Proliferate" $ do
   -- CR 701.34a: "give each one additional counter of each kind that permanent
   -- or player already has." One more, never a doubling, and never a kind that
@@ -533,7 +534,7 @@ proliferateSpec s registry = Spec.describe s "Proliferate" $ do
 -- `stock` is how many of them to deal, taken from the TOP so a shorter library
 -- keeps the same top cards and the elision pair below differs in one card only.
 scryBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Int ->
@@ -600,7 +601,7 @@ constructAnswer a = case Asked.prompt a of
 scryLibrary :: GameState.GameState -> [ObjectId.ObjectId]
 scryLibrary = Game.zoneMembers Zone.Library S.alice
 
-scrySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+scrySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 scrySpec s registry = Spec.describe s "Scry" $ do
   -- Eager Construct -- "{2} Artifact Creature -- Construct 2/2. When this
   -- creature enters, each player may scry 1." -- at three seats, every seat
@@ -644,7 +645,7 @@ scrySpec s registry = Spec.describe s "Scry" $ do
 -- The elision half. Each case counts the scry prompts one activation raises,
 -- and the two-card board is the one-card board's PAIR: same seats, same mana,
 -- same ability, one more card in the library.
-scryPromptSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+scryPromptSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 scryPromptSpec s registry = Spec.describe s "ScryPrompt" $ do
   let counting :: Prompt.Prompt r -> State.State Int r
       counting p = case p of
@@ -709,7 +710,7 @@ scryPromptSpec s registry = Spec.describe s "ScryPrompt" $ do
     Spec.assertEqWith s "scry 1: two looked at" (offered 1) [2]
 
 -- Each named card on the battlefield under alice, and their ids in order.
-withScryRow :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> GameState.GameState -> m (GameState.GameState, [ObjectId.ObjectId])
+withScryRow :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> GameState.GameState -> m (GameState.GameState, [ObjectId.ObjectId])
 withScryRow s registry names board = do
   printings <- traverse (S.printingOf s registry) names
   let place (g, acc) printing = let (oid, g2) = S.addPermanent printing S.alice g in (g2, acc <> [oid])
@@ -754,7 +755,7 @@ cardNamed = Just . CardName.MkCardName . Text.pack
 -- alice has a Piker on the battlefield to apply the effect from, and `stock`
 -- distinct cards in her library, top-first.
 surveilOpcodeBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Int ->
@@ -778,7 +779,7 @@ surveilOpcodeBoard s registry stock = do
         }
     )
 
-surveilPromptSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+surveilPromptSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 surveilPromptSpec s registry = Spec.describe s "SurveilPrompt" $ do
   let counting :: Prompt.Prompt r -> State.State Int r
       counting p = case p of
@@ -805,7 +806,7 @@ fatesealAnswer split p = case p of
   Prompt.ChooseFateseal {} -> split
   _ -> S.identityAnswer p
 
-fatesealSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+fatesealSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fatesealSpec s registry = Spec.describe s "Fateseal" $ do
   -- The elision pair for the SPLIT question, two boards differing in one card:
   -- a lone card that is the whole library has its top and its bottom at the same
@@ -889,7 +890,7 @@ revealedNames gs =
 -- card too; nothing here attacks, so it never triggers.
 -- Parun.CounterspellSpec's Hakbal group is what proves it.
 hakbalBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Bool ->
@@ -964,7 +965,7 @@ throughCombatStart answer gs =
 -- chooser (that seat) and CR 608.2f's (the resolving controller) the same player
 -- on every reachable board, and leaves the APNAP grouping across seats with one
 -- group to order.
-exploreOrderSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+exploreOrderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exploreOrderSpec s registry = Spec.describe s "ExploreOrder" $ do
   -- The engine's canonical order, answered as itself. The pair below is the same
   -- board with the ANSWER as the only difference.
@@ -1043,7 +1044,7 @@ orderPrompts gs =
 -- Into the Wilds on the battlefield under alice's control, over a library
 -- stocked from the top down. Two seats and no other permanent: the card reads
 -- only its controller's own library, so nothing here needs telling apart.
-wildsBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
+wildsBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
 wildsBoard s registry deck = do
   wilds <- S.printingOf s registry "Into the Wilds"
   printings <- mapM (S.printingOf s registry) deck
@@ -1086,7 +1087,7 @@ wildsAnswer decision p = case p of
 -- what the clause after it does: the branch has to be taken from the card that
 -- was looked at rather than from the library it sits in, which is what the
 -- second case pins down.
-lookAtSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lookAtSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lookAtSpec s registry = Spec.describe s "LookAt" $ do
   Spec.it s "CR 701.20e the looked-at land card reaches the battlefield" $ do
     board <- wildsBoard s registry ["Forest", "Bird Maiden"]
@@ -1122,7 +1123,7 @@ lookAtSpec s registry = Spec.describe s "LookAt" $ do
 -- alice's Clone copying bob's Mudbutton Clanger, over a library holding one
 -- card. The Clone is a Goblin Warrior by CR 707.2 and a Shapeshifter as printed,
 -- and bob's own Clanger does not trigger in alice's upkeep.
-kinshipBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+kinshipBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 kinshipBoard s registry top = do
   clanger <- S.printingOf s registry "Mudbutton Clanger"
   clone <- S.printingOf s registry "Clone"
@@ -1146,7 +1147,7 @@ kinshipAnswer wanted p = case p of
 -- SOURCE, which Filter.Shares CreatureType Bound reaches as
 -- Binding.triggerSource. The pair differs only in alice's top card, and each leg
 -- answers the other way if the source's types were read off the printed Clone.
-kinshipSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+kinshipSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 kinshipSpec s registry = Spec.describe s "Kinship" $ do
   Spec.it s "CR 205.3m a top card sharing the Clone's copied Warrior type pumps it" $ do
     (original, copy, board) <- kinshipBoard s registry "Mardu Skullhunter"
@@ -1184,7 +1185,7 @@ kinshipSpec s registry = Spec.describe s "Kinship" $ do
 -- THE SHUFFLE IS DECLINED in every case: rule 701.24a would randomise the order
 -- this group exists to read.
 ponderBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m ([ObjectId.ObjectId], ObjectId.ObjectId, GameState.GameState)
@@ -1202,7 +1203,7 @@ ponderBoard s registry = do
       (board, spellId) = S.handOne ponder stocked
   pure (ids, spellId, board)
 
-ponderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+ponderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ponderSpec s registry = Spec.describe s "PutBackInOrder" $ do
   -- CR 401.4's own "two or more", driven through the opcode because Ponder's
   -- count is fixed at three: one card has one order, so nobody is asked. The
@@ -1219,7 +1220,7 @@ ponderSpec s registry = Spec.describe s "PutBackInOrder" $ do
         asks n = State.execState (Engine.runGame counting board (Resolve.applyEffect S.noSource S.noSource S.alice Map.empty Map.empty (topOf n))) 0
     Spec.assertEqWith s "one card asks nothing; two are a decision" (asks 1, asks 2) (0, 1)
 
-lookAtPromptSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+lookAtPromptSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lookAtPromptSpec s registry = Spec.describe s "LookAtPrompt" $ do
   let counting :: Prompt.Prompt r -> State.State Int r
       counting p = case p of
@@ -1275,7 +1276,7 @@ sacrifices wanted p = case p of
   Prompt.ChooseTapsForTotalPower _ _ _ candidates _ -> Set.fromList (fmap fst candidates)
   _ -> S.identityAnswer p
 
-playerSacrificesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+playerSacrificesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 playerSacrificesSpec s registry = Spec.describe s "PlayerSacrifices" $ do
   -- CR 701.21a: "its controller moves it from the battlefield directly to its
   -- owner's graveyard." Diabolic Edict names a PLAYER, and that player picks.
@@ -1336,7 +1337,7 @@ playerSacrificesSpec s registry = Spec.describe s "PlayerSacrifices" $ do
 
 -- CR 726.1: Denethor, Stone Seer's crown reads a TARGET slot. Its gameplay is
 -- data/scenarios/library-order/'s CR 726.1/726.3 scenario.
-targetedMonarchSpec :: (Monad m) => Spec.Spec m n -> n ()
+targetedMonarchSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 targetedMonarchSpec s = Spec.describe s "TargetedMonarch" $ do
   -- The classification half, asserted directly. slotsOf is the READ side of the
   -- D4 dataflow lint and has no runtime consumer: Resolve.resolveModes re-derives
@@ -1370,7 +1371,7 @@ targetedMonarchSpec s = Spec.describe s "TargetedMonarch" $ do
 --
 -- So the watch is for an EVENT -- a new monarch being crowned who is an opponent
 -- -- not for the STATE "an opponent currently holds the crown".
-exileUntilMonarchSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+exileUntilMonarchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
   -- Reachable at two seats: CR 603.3b lets alice order Palace Jailer's two
   -- entry triggers, so the exile can resolve BEFORE she becomes the monarch,
@@ -1469,7 +1470,7 @@ jailerExile slot =
 -- {1}{W}, and "When you cycle this card, you may gain 2 life". It targets
 -- nothing, so nothing here can be passing on the targeting machinery: the only
 -- new thing is whether the trigger's one effect happens.
-optionalEffectSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+optionalEffectSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 optionalEffectSpec s registry =
   let -- Takes the option ONLY if the prompt names the right decider, the right
       -- player and the right mode. A prompt addressed to anybody else, or naming
@@ -1656,7 +1657,7 @@ plusOnePlusOnesOn moid gs =
     obj <- Game.lookupObject oid gs
     Map.lookup CounterKind.PlusOnePlusOne (Object.counters obj)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   countersSpec s registry
   sauroformHybridSpec s registry

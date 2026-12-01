@@ -1,7 +1,10 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 module Parun.Codec.FilterSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -75,7 +78,7 @@ import qualified Parun.Types.Zone as Zone
 codec :: Codec.Codec (Filter.Filter Keyword.Keyword)
 codec = Filter.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Filter" $ do
   Spec.it s "HasCardType" $
     Common.assertCodec
@@ -1119,6 +1122,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
             ]
         auraGraftDestination = Filter.CanHostSubject
         oreskosExplorer = Filter.Controls (ControlMargin.MoreThanYou 1) (Filter.HasCardType CardType.Land)
+        roundTrip :: (Stack.HasCallStack) => Filter.Filter Keyword.Keyword -> Filter.Filter Keyword.Keyword -> m ()
         roundTrip f v = Spec.assertEqWith s "preserved" (Codec.decode codec (Codec.encode codec f)) (Right v)
      in mapM_
           (\f -> roundTrip f f)

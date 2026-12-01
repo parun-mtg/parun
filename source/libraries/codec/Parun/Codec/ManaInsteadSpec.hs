@@ -1,5 +1,6 @@
 module Parun.Codec.ManaInsteadSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaInstead as ManaInstead
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaType as ManaType
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaInstead" $ do
   Spec.it s "OfType" $
     Common.assertCodec

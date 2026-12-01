@@ -1,11 +1,12 @@
 module Parun.Codec.MorphVariantSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MorphVariant as MorphVariant
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.MorphVariant as MorphVariant
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MorphVariant" $ do
   Spec.it s "Plain (CR 702.37a)" $
     Common.assertCodec

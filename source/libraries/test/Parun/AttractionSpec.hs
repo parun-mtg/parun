@@ -24,6 +24,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Attraction as Attraction
@@ -75,7 +76,7 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Attraction" $ do
   openSpec s registry
   visitSpec s registry
@@ -102,7 +103,7 @@ withAttractions pid printings gs =
   S.runPure S.identityAnswer gs (Setup.createDeck pid (Deck.fromCards Map.empty) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) [(p, 1) | p <- printings])})
 
 -- CR 701.51: opening an Attraction.
-openSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+openSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 openSpec s registry = Spec.describe s "Open an Attraction" $ do
   Spec.it s "CR 701.51b / 708.5 nobody sees the cards still in the Attraction deck, before or after the open" $ do
     attendant <- S.printingOf s registry "Deadbeat Attendant"
@@ -191,7 +192,7 @@ visitWith rolls target gs =
   rolling rolls target gs (Engine.runTurnBasedActions Phase.PrecombatMain >> Engine.priorityLoop)
 
 -- CR 718.4: rolling to visit.
-visitSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+visitSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 visitSpec s registry = Spec.describe s "Roll to visit" $ do
   Spec.it s "CR 718.4 a player who controls no Attraction does not roll" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -226,7 +227,7 @@ visitSpec s registry = Spec.describe s "Roll to visit" $ do
       _ -> Spec.assertFailure s ("two printings, not " <> show (length brought) <> ": " <> show (DeckList.problems listed))
 
 -- CR 718.6: the junkyard.
-junkyardSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+junkyardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 junkyardSpec s registry = Spec.describe s "The junkyard" $ do
   Spec.it s "CR 718.6 an Attraction bound for the graveyard goes to the command zone" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -256,7 +257,7 @@ junkyardSpec s registry = Spec.describe s "The junkyard" $ do
     Spec.assertEqWith s "no roll: alice controls no Attraction" (snd (visitWith [3] mine binned)) []
 
 -- CR 728.2 / 730.2a / 730.5a: a new game.
-newGameSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+newGameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 newGameSpec s registry = Spec.describe s "A new game" $ do
   Spec.it s "CR 728.2 a restart puts every Attraction card back in its owner's Attraction deck" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -316,7 +317,7 @@ exileEnteringAttractions src =
     }
 
 -- CR 701.51c: "whenever you open an Attraction".
-openTriggerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+openTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 openTriggerSpec s registry = Spec.describe s "Whenever you open an Attraction" $ do
   -- The paired board of data/scenarios/attraction's CR 701.51c Gamer scenarios:
   -- the same entry, but a hand-seeded replacement exiles the Attraction instead.
@@ -335,7 +336,7 @@ treasure :: CardName.CardName
 treasure = CardName.MkCardName (Text.pack "Treasure Token")
 
 -- CR 702.159b: claiming the prize.
-prizeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+prizeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 prizeSpec s registry = Spec.describe s "Claim the prize" $ do
   Spec.it s "CR 702.159b Pick-a-Beeble's sixth luck counter claims the prize, and the Gamer destroys" $ do
     piker <- S.printingOf s registry "Goblin Piker"

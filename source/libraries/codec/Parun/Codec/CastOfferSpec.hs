@@ -1,6 +1,7 @@
 module Parun.Codec.CastOfferSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +20,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CastOffer" $ do
   -- CR 310.12b's own offer: both riders written out.
   Spec.it s "MkCastOffer, transformed and without paying its mana cost" $

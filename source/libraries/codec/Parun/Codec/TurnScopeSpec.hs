@@ -1,6 +1,7 @@
 module Parun.Codec.TurnScopeSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnScope as TurnScope
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TurnScope as TurnScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnScope" $ do
   Spec.it s "PlayersTurn Relative" $
     Common.assertCodec

@@ -2,6 +2,7 @@ module Parun.Codec.TakingSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Taking as Taking
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.Reference as Reference.Type
 import qualified Parun.Types.Taking as Taking.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Taking" $ do
   Spec.it s "its choices share its action" $
     Common.assertCodec

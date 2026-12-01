@@ -11,6 +11,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
@@ -143,7 +144,7 @@ recordAlwaysMulligan p = case p of
 -- this test tracks instead. Bob's library is uniform Mountains; only alice
 -- mulligans in the accompanying test, so bob's composition never enters the
 -- assertion.
-distinctPrintings :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m [Printing.Printing]
+distinctPrintings :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m [Printing.Printing]
 distinctPrintings s registry =
   mapM
     (S.printingOf s registry)
@@ -551,7 +552,7 @@ reversingShuffle p = case p of
   Prompt.Shuffle ids -> reverse ids
   _ -> S.identityAnswer p
 
-trustedAnswerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+trustedAnswerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 trustedAnswerSpec s registry =
   Spec.describe s "TrustedAnswers" $ do
     -- CR 103.5: after mulliganing twice, alice bottoms exactly two cards and
@@ -597,7 +598,7 @@ trustedAnswerSpec s registry =
       Spec.assertEqWith s "the fixture really has two cards" (List.sort before) [a, b]
       Spec.assertEqWith s "the order is the reversal the interpreter asked for" (Game.zoneMembers Zone.Library S.alice after) (reverse before)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry =
   Spec.describe s "Parun.Engine.Mulligan" $ do
     Spec.it s "CR 103.5b: a hand card granting an action is offered at the declaration" $ do

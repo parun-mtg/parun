@@ -23,6 +23,7 @@ module Parun.RecruitSpec where
 
 import qualified Data.List as List
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
@@ -41,11 +42,11 @@ soldier :: CardName.CardName
 soldier = CardName.MkCardName (Text.pack "Human Soldier Token")
 
 -- alice's battlefield objects named for rule 701.70a's token.
-soldiersOf :: GameState.GameState -> [ObjectId.ObjectId]
+soldiersOf :: (Stack.HasCallStack) => GameState.GameState -> [ObjectId.ObjectId]
 soldiersOf gs =
   filter (\oid -> S.soleFaceName oid gs == soldier) (Game.zoneMembers Zone.Battlefield S.alice gs)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Recruit" $ do
   let board = do
         nuisance <- S.printingOf s registry "Long Lake Nuisance"

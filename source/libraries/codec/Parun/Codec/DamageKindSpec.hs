@@ -1,11 +1,12 @@
 module Parun.Codec.DamageKindSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamageKind as DamageKind
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DamageKind as DamageKind
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageKind" $ do
   Spec.it s "Combat" $
     Common.assertCodec

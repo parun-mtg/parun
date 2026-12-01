@@ -4,6 +4,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.EntryRewrite as EntryRewrite
@@ -52,7 +53,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
   -- CR 707.5: Clone becomes a copy as it enters, excepting nothing -- so the
   -- exception list is omitted and only the eligible filter is written.

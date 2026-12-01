@@ -1,12 +1,13 @@
 module Parun.Codec.DiscardMatchSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DiscardMatch as DiscardMatch
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardMatch as DiscardMatch
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DiscardMatch" $ do
   Spec.it s "Only" $
     Common.assertCodec

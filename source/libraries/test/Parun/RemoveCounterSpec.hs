@@ -10,6 +10,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Projection as Projection
@@ -30,7 +31,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   lizrogSpec s registry
   overseerSpec s registry
@@ -83,7 +84,7 @@ plusOne = CounterKind.PlusOnePlusOne
 -- THE BOARD: alice controls a Goblin Piker with two +1/+1 counters and a Hill
 -- Giant with one; bob's Hill Giant carries three, and is no creature alice
 -- controls. The Lizrog enters with its trigger pending.
-lizrogSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lizrogSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lizrogSpec s registry =
   let run may answer board = State.runState (fmap snd (Engine.runGame (recording answer (plan may Nothing)) board (Engine.placePendingTriggers [] >> Stack.resolveTop))) []
    in Spec.describe s "Galloping Lizrog" $ do
@@ -117,7 +118,7 @@ lizrogSpec s registry =
           Spec.assertEqWith s "and nothing was asked" asked []
 
 -- The board lizrogSpec's cases share, described above it.
-lizrogBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+lizrogBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 lizrogBoard s registry = do
   lizrog <- S.printingOf s registry "Galloping Lizrog"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -143,7 +144,7 @@ lizrogBoard s registry = do
 -- THE BOARD: alice controls the Overseer and a Forest, each carrying the quest
 -- counters given, and a Hill Giant; bob's Hill Giant carries four. It is the
 -- beginning of combat on alice's turn.
-overseerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+overseerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 overseerSpec s registry =
   let run answer board = State.runState (fmap snd (Engine.runGame (recording answer (plan OptionalDecision.Exercises Nothing)) board Engine.runStep)) []
    in Spec.describe s "Overseer of Vault 76" $ do
@@ -178,7 +179,7 @@ quest = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "quest"))
 
 -- The board overseerSpec's cases share, described above it. The counts are the
 -- Overseer's and the Forest's.
-overseerBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> Natural -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+overseerBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> Natural -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 overseerBoard s registry onOverseer onForest = do
   overseer <- S.printingOf s registry "Overseer of Vault 76"
   forest <- S.printingOf s registry "Forest"

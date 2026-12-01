@@ -1,12 +1,13 @@
 module Parun.Codec.WatchedAbilitySpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.WatchedAbility as WatchedAbility
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.WatchedAbility" $ do
   Spec.it s "SagaFinalChapter carries its moment" $
     Common.assertCodec

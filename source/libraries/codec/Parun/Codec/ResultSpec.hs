@@ -1,5 +1,6 @@
 module Parun.Codec.ResultSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Result as Result
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.TeamId as TeamId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Result" $ do
   -- CR 104.2: the winner is named, so the arm carries a seat.
   Spec.it s "Won" $

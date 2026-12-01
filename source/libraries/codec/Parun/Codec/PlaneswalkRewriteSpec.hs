@@ -1,12 +1,13 @@
 module Parun.Codec.PlaneswalkRewriteSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlaneswalkRewrite as PlaneswalkRewrite
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlaneswalkRewrite" $ do
   -- Susan Foreman.
   Spec.it s "ArrangeTopTwo" $

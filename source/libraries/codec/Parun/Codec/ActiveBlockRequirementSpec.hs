@@ -1,5 +1,6 @@
 module Parun.Codec.ActiveBlockRequirementSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveBlockRequirement as ActiveBlockRequirement
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveBlockRequirement" $ do
   -- CR 509.1c, provoke's row (CR 702.39a). All four ids differ, so no two
   -- of them can be swapped silently, and provoke's "this combat" arms the phase

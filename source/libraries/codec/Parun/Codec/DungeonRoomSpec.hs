@@ -4,6 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DungeonRoom as DungeonRoom
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -57,7 +58,7 @@ drawOne =
 -- writing neither optional key -- the bottommost room of a dungeon whose printed
 -- effect parun cannot express. No card in data/cards is in that state today, so
 -- this is where the codec's ability default is exercised at all.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DungeonRoom" $ do
   Spec.it s "MkDungeonRoom, Lost Mine of Phandelver's Temple of Dumathoin" $
     Common.assertJsonCodec

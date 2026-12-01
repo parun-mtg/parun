@@ -1,5 +1,6 @@
 module Parun.Codec.ColorAmongSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ColorAmong as ColorAmong
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ColorAmong" $ do
   Spec.it s "MkColorAmong, each color" $
     Common.assertCodec

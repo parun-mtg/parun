@@ -2,6 +2,7 @@ module Parun.Codec.TopOfLibraryUntilSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -16,7 +17,7 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TopOfLibraryUntil" $ do
   -- Treasure Hunt's "until you reveal a nonland card": one match, written as a
   -- literal.

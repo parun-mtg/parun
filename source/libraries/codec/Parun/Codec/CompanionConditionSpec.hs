@@ -1,5 +1,6 @@
 module Parun.Codec.CompanionConditionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CompanionCondition as CompanionCondition
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -15,7 +16,7 @@ import qualified Parun.Types.Keyword as Keyword
 codec :: Codec.Codec (CompanionCondition.CompanionCondition Keyword.Keyword)
 codec = CompanionCondition.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CompanionCondition" $ do
   Spec.it s "EachCard" $
     Common.assertCodec

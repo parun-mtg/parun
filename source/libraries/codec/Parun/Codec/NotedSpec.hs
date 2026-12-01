@@ -1,13 +1,14 @@
 module Parun.Codec.NotedSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Noted as Noted
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Noted as Noted
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Noted" $ do
   Spec.it s "NotedMana" $
     Common.assertCodec

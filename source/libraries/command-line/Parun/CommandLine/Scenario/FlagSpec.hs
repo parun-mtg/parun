@@ -2,10 +2,11 @@ module Parun.CommandLine.Scenario.FlagSpec where
 
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine.Scenario.Flag as Flag
 import qualified Parun.Spec as Spec
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.CommandLine.Scenario.Flag" $ do
   Spec.describe s "fromArguments" $ do
     Spec.it s "reads each flag, in order, anywhere among the files" $

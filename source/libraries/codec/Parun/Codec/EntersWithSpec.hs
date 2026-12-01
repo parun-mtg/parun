@@ -4,6 +4,7 @@ import qualified Data.Either as Either
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntersWith as EntersWith
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -17,7 +18,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- One constructor, so four cases: counters and keywords of a printed sentence,
 -- the `counters` key omitted, counters and a quoted ability with the `keywords`
 -- key omitted, and the grants-nothing decode failure.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntersWith" $ do
   -- CR 614.1c, Faerie Squadron's "it enters with two +1/+1 counters on it and
   -- with flying" -- one sentence, one row.

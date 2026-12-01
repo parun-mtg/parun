@@ -1,5 +1,6 @@
 module Parun.Codec.ProtectionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Protection as Protection
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.Subtype as Subtype
 codec :: Codec.Codec (Protection.Protection Keyword.Keyword)
 codec = Protection.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Protection" $ do
   -- CR 702.16a's quality alone, which is what all but one printing states.
   Spec.it s "MkProtection" $

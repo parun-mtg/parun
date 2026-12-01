@@ -1,6 +1,7 @@
 module Parun.Codec.ViewIsSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ViewIs as ViewIs
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.View as View.Type
 import qualified Parun.Types.ViewIs as ViewIs.Type
 import qualified Parun.Types.Zone as Zone.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ViewIs" $ do
   Spec.it s "a view with no subject" $
     Common.assertCodec s ViewIs.codec (ViewIs.Type.MkViewIs View.Type.Stack Nothing Nothing Nothing (Reply.Type.Array [])) " {\"of\":\"Stack\",\"is\":[]} "

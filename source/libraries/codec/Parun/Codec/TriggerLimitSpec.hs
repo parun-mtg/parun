@@ -1,5 +1,6 @@
 module Parun.Codec.TriggerLimitSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TriggerLimit as TriggerLimit
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TriggerLimit" $ do
   Spec.it s "Unlimited" $
     Common.assertCodec

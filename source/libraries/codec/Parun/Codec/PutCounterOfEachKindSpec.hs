@@ -1,6 +1,7 @@
 module Parun.Codec.PutCounterOfEachKindSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PutCounterOfEachKind" $ do
   Spec.it s "MkPutCounterOfEachKind" $
     Common.assertCodec

@@ -1,5 +1,6 @@
 module Parun.Codec.PermanentIsDealtDamageSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PermanentIsDealtDamage" $ do
   Spec.it s "the batch reading omits batching" $
     Common.assertCodec

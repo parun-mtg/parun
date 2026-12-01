@@ -1,5 +1,6 @@
 module Parun.Codec.TargetedSubjectSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TargetedSubject as TargetedSubject
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.TargetedSubject as TargetedSubject
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TargetedSubject" $ do
   Spec.it s "Permanent" $
     Common.assertCodec s TargetedSubject.codec (TargetedSubject.Permanent ActingPermanent.Self) " {\"type\":\"Permanent\",\"value\":{\"type\":\"Self\"}} "

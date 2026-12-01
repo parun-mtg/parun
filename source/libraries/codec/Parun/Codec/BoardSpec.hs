@@ -5,6 +5,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Board as Board
 import qualified Parun.Codec.PlacementSpec as PlacementSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -18,7 +19,7 @@ import qualified Parun.Types.Phase as Phase.Type
 import qualified Parun.Types.Seat as Seat.Type
 import qualified Parun.Types.StackPlacement as StackPlacement.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Board" $ do
   Spec.it s "the step is its flat name" $
     Common.assertCodec

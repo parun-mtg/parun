@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -15,7 +16,7 @@ import qualified Parun.JsonSchema.Schema as Schema
 import qualified Parun.JsonSchema.Validate as Validate
 import qualified Parun.Spec as Spec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonCodec.Common" $ do
   Spec.describe s "parse" $ do
     Spec.it s "rejects trailing input" $

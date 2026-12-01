@@ -50,6 +50,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -71,7 +72,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "CR 101.2 counter prohibitions" $ do
   solemnitySpec s registry
   meliraSpec s registry
@@ -99,7 +100,7 @@ seenOn kind oid gs =
 
 -- Stock `pid`'s library with three Plains, so nothing here decks a player that
 -- draws (CR 104.3c). Instill Infection and Prologue to Phyresis each draw a card.
-stock :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+stock :: (Stack.HasCallStack) => Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 stock plains pid gs = iterate (snd . S.addLibraryCard plains pid) gs !! 3
 
 -- The newest battlefield object whose printed card has this name. CR 400.7 mints
@@ -110,7 +111,7 @@ newestNamed wanted gs =
   let named oid = fmap Face.name (Game.faceOf oid gs) == Just wanted
    in Maybe.listToMaybe (List.sortOn Ord.Down (filter named (Set.toList (GameState.battlefield gs))))
 
-solemnitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+solemnitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 solemnitySpec s registry = Spec.describe s "Solemnity" $ do
   let -- alice: two Forests and three Plains, a Goblin Piker (2/1) settled on the
       -- battlefield, and Battlegrowth ({G} instant: put a +1/+1 counter on target
@@ -162,7 +163,7 @@ solemnitySpec s registry = Spec.describe s "Solemnity" $ do
     let after = S.runPure S.identityAnswer ready (S.cast S.bob heldPrologue >> Stack.resolveTop)
     Spec.assertEqWith s "one poison counter" (S.playerCounterOf PlayerCounterKind.Poison S.alice after) 1
 
-meliraSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+meliraSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 meliraSpec s registry = Spec.describe s "Melira, Sylvok Outcast" $ do
   let -- alice: four Swamps, two Forests, two Mountains and two Islands, a Goblin
       -- Piker (2/1) and a Glistener Elf (an infect creature) of her own, and four
@@ -243,7 +244,7 @@ meliraSpec s registry = Spec.describe s "Melira, Sylvok Outcast" $ do
     ((_, _, myElf, theirElf), _, ready) <- board True
     Spec.assertEqWith s "bob's Elf lost it, alice's kept it" (Projection.hasKeyword Keyword.Infect theirElf ready, Projection.hasKeyword Keyword.Infect myElf ready) (False, True)
 
-moveSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+moveSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 moveSpec s registry = Spec.describe s "CR 122.5 moving a counter" $ do
   let -- Agent's Toolkit ("whenever a creature you control enters, you may move a
       -- counter from this artifact onto that creature") already on the

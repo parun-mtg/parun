@@ -1,12 +1,13 @@
 module Parun.Codec.CoinFlippedSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CoinFlipped as CoinFlipped
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CoinFlipped" $ do
   -- CR 705.2's outcomes, all three spelled: a codec that dropped the key would
   -- round-trip one of them by accident, and one that made it required would turn

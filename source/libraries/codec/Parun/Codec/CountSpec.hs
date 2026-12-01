@@ -1,6 +1,7 @@
 module Parun.Codec.CountSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Count as Count
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -24,7 +25,7 @@ import qualified Parun.Types.Zone as Zone
 -- Instantiated at Integer, the simplest element codec available: MkCount is
 -- parametric in the per-object quantity its Aggregation reads, and no case
 -- below exercises Aggregation.Greatest, the one arm that would need it.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Count" $ do
   Spec.it s "MkCount, in a zone" $
     Common.assertCodec

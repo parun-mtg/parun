@@ -1,5 +1,6 @@
 module Parun.Codec.ComparesSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Compares as Compares
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Compares" $ do
   -- The measured side is 3 and the threshold 5 deliberately: the two are the
   -- same type, so only an asymmetric fixture catches a codec that reads them in

@@ -1,7 +1,10 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 module Parun.Play.OpponentSpec where
 
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Spec as Spec
@@ -13,13 +16,14 @@ import qualified Parun.Types.Playout as Playout
 import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.Weights as Weights
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Play.Opponent" $ do
   Spec.describe s "budgetAt" $ do
     Spec.it s "makes fewer mistakes at each level up, looking at no fewer playouts" $ do
       let levels = [minBound .. maxBound] :: [Difficulty.Difficulty]
           rising :: (Ord a) => [a] -> Bool
           rising xs = and (zipWith (<) xs (drop 1 xs))
+          ordered :: (Stack.HasCallStack) => SearchBudget.SearchBudget -> m ()
           ordered base = do
             let budgets = fmap (`Opponent.budgetAt` base) levels
             Spec.assertBool s (rising (fmap (negate . toInteger . SearchBudget.mistakes) budgets)) ("fewer mistakes each level up: " <> show (fmap SearchBudget.mistakes budgets))

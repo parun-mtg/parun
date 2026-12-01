@@ -1,11 +1,12 @@
 module Parun.Codec.DamageDirectionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamageDirection as DamageDirection
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DamageDirection as DamageDirection
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageDirection" $ do
   Spec.it s "DealtTo" $
     Common.assertCodec

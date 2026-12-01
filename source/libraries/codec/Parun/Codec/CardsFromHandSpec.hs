@@ -1,6 +1,7 @@
 module Parun.Codec.CardsFromHandSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CardsFromHand as CardsFromHand
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -18,7 +19,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (CardsFromHand.CardsFromHand Keyword.Keyword)
 codec = CardsFromHand.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CardsFromHand" $ do
   -- CR 406.2 as a cost: Cadaverous Bloom exiles one card from your hand.
   Spec.it s "Fixed" $

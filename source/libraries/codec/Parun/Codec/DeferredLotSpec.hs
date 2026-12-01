@@ -1,5 +1,6 @@
 module Parun.Codec.DeferredLotSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DeferredLot as DeferredLot
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DeferredLot" $ do
   Spec.it s "without riders" $
     Common.assertCodec s DeferredLot.codec (lot Nothing Nothing) " {\"tokens\":[7,8]} "

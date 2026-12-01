@@ -8,6 +8,7 @@ module Parun.CoreSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Filter as Filter
@@ -68,7 +69,7 @@ toyProgram = do
   y <- Program.prompt Ask
   pure (x + y)
 
-programSpec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+programSpec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 programSpec s = Spec.describe s "Parun.Types.Program" $ do
   Spec.it s "pure interpreter threads answers" $ do
     let answer :: Toy b -> b
@@ -116,7 +117,7 @@ noView _ = Nothing
 noContext :: Filter.Context
 noContext = Filter.contextFor Teams.none Nothing Nothing
 
-quantitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+quantitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 quantitySpec s registry = Spec.describe s "Parun.Engine.Quantity" $ do
   Spec.it s "a literal evaluates to itself" $ do
     Spec.assertEq s (Quantity.evaluate noView noContext (Setup.emptyGame S.bothPlayers) (ObjectId.MkObjectId 0) (Quantity.Type.Literal 2)) $ Just 2
@@ -255,7 +256,7 @@ quantitySpec s registry = Spec.describe s "Parun.Engine.Quantity" $ do
       (Quantity.evaluate viewOfThree noContext three (ObjectId.MkObjectId 0) (Quantity.Type.Count cardTypesInAllGraveyards))
       $ Just 2
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = do
   programSpec s
   quantitySpec s registry

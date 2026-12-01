@@ -1,5 +1,6 @@
 module Parun.Codec.ReturnWatchSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ReturnWatch as ReturnWatch
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ReturnWatch" $ do
   -- CR 610.3 as Glorious Protector prints it: a creature exiled from the
   -- battlefield, watching the permanent whose ability exiled it.

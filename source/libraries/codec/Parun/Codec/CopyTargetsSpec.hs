@@ -1,6 +1,7 @@
 module Parun.Codec.CopyTargetsSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CopyTargets as CopyTargets
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -13,7 +14,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayersWho as PlayersWho
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CopyTargets" $ do
   Spec.it s "Copied" $
     Common.assertCodec s CopyTargets.codec CopyTargets.Copied " {\"type\":\"Copied\"} "

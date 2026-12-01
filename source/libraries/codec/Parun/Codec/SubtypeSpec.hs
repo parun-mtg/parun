@@ -1,11 +1,12 @@
 module Parun.Codec.SubtypeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Subtype as Subtype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Subtype" $ do
   Spec.it s "Mountain" $
     Common.assertCodec

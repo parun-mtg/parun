@@ -1,5 +1,6 @@
 module Parun.Codec.LifeLossPatternSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LifeLossPattern as LifeLossPattern
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LifeLossPattern" $ do
   -- Worship: "your life total", "damage that would reduce" it.
   Spec.it s "MkLifeLossPattern" $

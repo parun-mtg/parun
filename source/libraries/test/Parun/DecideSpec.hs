@@ -1,6 +1,7 @@
 module Parun.DecideSpec where
 
 import qualified Data.Map.Strict as Map
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Engine.Decide" $ do
   Spec.it s "CR 724.1: with no control, a player decides for themselves" $ do
     let gs = Setup.emptyGame S.bothPlayers

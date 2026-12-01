@@ -3,6 +3,7 @@ module Parun.Codec.ChosenQualitySpec where
 import qualified Data.Either as Either
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +20,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
   Spec.it s "Colors (Tablet of the Guilds)" $
     Common.assertCodec

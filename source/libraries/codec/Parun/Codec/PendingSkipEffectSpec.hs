@@ -3,6 +3,7 @@ module Parun.Codec.PendingSkipEffectSpec where
 import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PendingSkipEffect as PendingSkipEffect
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.PendingSkipEffect as PendingSkipEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PendingSkipEffect" $ do
   -- CR 614.10b / 733.3: the queued action and the turns to come as it was queued.
   Spec.it s "a queued skip action and the turn position it was queued at" $

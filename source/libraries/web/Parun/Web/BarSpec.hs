@@ -1,12 +1,13 @@
 module Parun.Web.BarSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Bar" $ do
   let tapping label page = Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
   Spec.describe s "view" $ do

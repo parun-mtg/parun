@@ -13,6 +13,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Benchmark
 import qualified Parun.Benchmark.Config
@@ -84,7 +85,7 @@ import qualified Text.Read as Read
 --
 -- `__complete` is the hidden one, answering a shell's tab completion
 -- (Parun.CommandLine.Completion); the shims `parun completion` prints call it.
-main :: IO ()
+main :: (Stack.HasCallStack) => IO ()
 main = do
   arguments <- Environment.getArgs
   case arguments of
@@ -103,7 +104,7 @@ data Subcommand = MkSubcommand
   }
 
 -- | Every subcommand, in the order the usage lists them.
-subcommands :: [Subcommand]
+subcommands :: (Stack.HasCallStack) => [Subcommand]
 subcommands =
   [ MkSubcommand ((Command.new "schema" Bare.Flag.flags) {Command.positionals = [Completion.Value.MkChoices schemaArguments]}) schemaCommand,
     MkSubcommand Deck.Config.command deckCommand,
@@ -122,7 +123,7 @@ subcommands =
 
 -- | The commands the executable named `name` dispatches to, each with its own
 -- usage behind `--help`.
-overview :: String -> String
+overview :: (Stack.HasCallStack) => String -> String
 overview name =
   unlines
     [ "usage: " <> name <> " COMMAND [ARGUMENT...]",
@@ -145,7 +146,7 @@ completionCommand arguments = do
 -- | `parun __complete INDEX WORD...`: the reply for the word at INDEX
 -- (Parun.CommandLine.Completion), or a failed exit for an INDEX that is not
 -- a number.
-completeCommand :: String -> [String] -> IO ()
+completeCommand :: (Stack.HasCallStack) => String -> [String] -> IO ()
 completeCommand index typed = case Read.readMaybe index of
   Nothing -> Exit.exitFailure
   Just at -> do

@@ -4,6 +4,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DelayedTrigger as DelayedTrigger
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.JsonCodec.Codec as Codec
@@ -53,7 +54,7 @@ entryJson =
     <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[\"Goblin\"]},"
     <> "\"window\":{\"type\":\"AnyTurn\"},\"createdAt\":7,\"armedIn\":3}"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
   Spec.it s "MkDelayedTrigger, CR 603.7a/603.7b's default (armed with no onset gate, no stated duration)" $
     Common.assertJsonCodec s (Codec.encode DelayedTrigger.codec) (Codec.decode DelayedTrigger.codec) entry entryJson

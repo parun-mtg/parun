@@ -2,6 +2,7 @@ module Parun.Codec.AtMostSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AtMost as AtMost
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (AtMost.AtMost Quantity.Quantity)
 codec = AtMost.codec Quantity.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AtMost" $ do
   Spec.it s "MkAtMost" $
     Common.assertCodec

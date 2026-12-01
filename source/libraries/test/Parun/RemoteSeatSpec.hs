@@ -17,6 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Engine.Driver as Driver
@@ -67,7 +68,7 @@ import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Question.Web
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "a game with an invited player starts only once both players are ready, and a change of deck clears both" $ do
     let one = Text.pack "sets/a/one"
@@ -366,7 +367,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
 -- page answers only its own seat and is sent only its own seat's view, each
 -- guest is told of every other seat as the seat asked changes to it, and
 -- each guest is told how it ended.
-wholeGame :: (Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> [PlayerId.PlayerId] -> m ()
+wholeGame :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> [PlayerId.PlayerId] -> m ()
 wholeGame s matchup guests = do
   (outcome, wire) <- State.runStateT (hosted guests matchup) (MkWire Map.empty Map.empty Map.empty Map.empty 0 [] Map.empty Map.empty [] Map.empty Map.empty Map.empty)
   case outcome of
@@ -402,7 +403,7 @@ wholeGame s matchup guests = do
 
 -- A whole game with both seats answered on one page, every request in
 -- the order asked, and the lobby's options for it.
-onOneScreen :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Either Text.Text (Result.Result, GameState.GameState), [Request.Request], PlayOptions.PlayOptions)
+onOneScreen :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Either Text.Text (Result.Result, GameState.GameState), [Request.Request], PlayOptions.PlayOptions)
 onOneScreen s registry = do
   matchup <- BotSpec.bears s registry
   let options = Lobby.playOptions (Map.singleton 0 (Difficulty.MkEasy, Persona.MkBalanced)) 2 S.alice (Set.singleton S.bob)
@@ -587,7 +588,7 @@ nextStored = State.state $ \r -> case stored r of
 -- `exchange` (Game.wired), a seat leaving (Except.throwE) taken back to its
 -- concession question (Command.rewinding), and every request, at every
 -- depth, logged after `start`'s first part as seat, kind and depth.
-shahrazadSubgame :: [Printing.Printing] -> Protocol.Exchange (Except.ExceptT PlayerId.PlayerId (State.State (c, [(PlayerId.PlayerId, String, Natural)]))) -> c -> (Either PlayerId.PlayerId (Either Text.Text GameState.GameState), (c, [(PlayerId.PlayerId, String, Natural)]))
+shahrazadSubgame :: (Stack.HasCallStack) => [Printing.Printing] -> Protocol.Exchange (Except.ExceptT PlayerId.PlayerId (State.State (c, [(PlayerId.PlayerId, String, Natural)]))) -> c -> (Either PlayerId.PlayerId (Either Text.Text GameState.GameState), (c, [(PlayerId.PlayerId, String, Natural)]))
 shahrazadSubgame printings exchange start =
   let (plains, mountain, shahrazad) = case printings of
         [p, m, sh] -> (p, m, sh)
@@ -610,7 +611,7 @@ shahrazadSubgame printings exchange start =
 -- once, asked its concession question again and nothing after in the
 -- subgame, lost it and half its life (Shahrazad), and the main game resumed
 -- with both seats still in it, each given priority.
-leftTheSubgame :: (Monad m) => Spec.Spec m n -> PlayerId.PlayerId -> GameState.GameState -> [(PlayerId.PlayerId, String, Natural)] -> m ()
+leftTheSubgame :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> PlayerId.PlayerId -> GameState.GameState -> [(PlayerId.PlayerId, String, Natural)] -> m ()
 leftTheSubgame s leaver gs logged = do
   let inSubgame (_, _, depth) = depth > 0
       priorities = [i | (i, (_, "ChooseAction", depth)) <- zip [1 :: Int ..] logged, depth > 0]

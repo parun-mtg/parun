@@ -1,11 +1,12 @@
 module Parun.Codec.SearchDestinationSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SearchDestination as SearchDestination
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.SearchDestination as SearchDestination
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SearchDestination" $ do
   Spec.it s "Battlefield" $
     Common.assertCodec

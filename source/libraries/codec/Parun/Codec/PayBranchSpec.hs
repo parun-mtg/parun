@@ -1,11 +1,12 @@
 module Parun.Codec.PayBranchSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PayBranch as PayBranch
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PayBranch as PayBranch
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PayBranch" $ do
   Spec.it s "IfPaid" $
     Common.assertCodec

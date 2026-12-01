@@ -17,6 +17,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
@@ -55,9 +56,10 @@ learning mode p = case p of
   _ -> S.castAnswer p
 
 -- alice casts Cram Session and it resolves, under that branch.
-learned :: Maybe LearnMode.LearnMode -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+learned :: (Stack.HasCallStack) => Maybe LearnMode.LearnMode -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 learned mode spell gs =
-  let cast = S.runPure (learning mode) gs (S.cast S.alice spell)
+  let cast :: GameState.GameState
+      cast = S.runPure (learning mode) gs (S.cast S.alice spell)
    in S.runPure (learning mode) cast Stack.resolveTop
 
 -- The printings of the cards in a zone, so a case can say WHICH card is there.
@@ -70,7 +72,7 @@ printingsIn zone pid gs = Maybe.mapMaybe (\oid -> Game.printingOfObject oid gs) 
 discardedBy :: Printing.Printing -> GameState.GameState -> [Printing.Printing]
 discardedBy cram gs = List.sort (filter (/= cram) (printingsIn Zone.Graveyard S.alice gs))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Learn" $ do
   -- CR 121.2a: the first branch's draw is an instruction to draw a card, so
   -- Quantum Riddler's "if you would draw one or more cards" reaches it once the

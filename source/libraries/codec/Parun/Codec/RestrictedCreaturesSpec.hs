@@ -1,6 +1,7 @@
 module Parun.Codec.RestrictedCreaturesSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.RestrictedCreatures as RestrictedCreatures
@@ -13,7 +14,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RestrictedCreatures" $ do
   Spec.it s "Named" $
     Common.assertCodec

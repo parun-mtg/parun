@@ -2,6 +2,7 @@ module Parun.Codec.ActiveLaterPaymentSpec where
 
 import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveLaterPayment as ActiveLaterPayment
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -16,7 +17,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveLaterPayment" $ do
   -- CR 116.2c: a stored offer, with what a payment runs baked.
   Spec.it s "a price, a payoff, an identity and an expiry" $

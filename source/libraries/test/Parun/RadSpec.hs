@@ -28,6 +28,7 @@ module Parun.RadSpec where
 
 import qualified Data.List as List
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
@@ -53,13 +54,13 @@ import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Rad counters" $ do
   producerSpec s registry
   abilitySpec s registry
 
 -- CR 122.1i through the card that hands the counters out.
-producerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+producerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 producerSpec s registry = Spec.describe s "The Master, Transcendent" $ do
   Spec.it s "CR 122.1i its enters trigger gives the TARGETED player two rad counters" $ do
     master <- S.printingOf s registry "The Master, Transcendent"
@@ -73,7 +74,7 @@ producerSpec s registry = Spec.describe s "The Master, Transcendent" $ do
     Spec.assertEqWith s "and alice, who cast it, has none" (radOf S.alice after) 0
 
 -- CR 729.1's ability on its own, over the boards that vary what the mill finds.
-abilitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+abilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 abilitySpec s registry = Spec.describe s "CR 729.1's inherent ability" $ do
   -- CR 603.4's intervening "if". A player with none does not trigger at all.
   Spec.it s "CR 729.1 a player with no rad counters mills nothing" $ do
@@ -98,12 +99,12 @@ abilitySpec s registry = Spec.describe s "CR 729.1's inherent ability" $ do
 -- alice activates The Master's one activated ability and everything resolves.
 -- S.identityAnswer picks the least recipient offered, which is deliberately NOT
 -- the milled card -- see the group's note.
-activated :: ObjectId.ObjectId -> Printing.Printing -> GameState.GameState -> GameState.GameState
+activated :: (Stack.HasCallStack) => ObjectId.ObjectId -> Printing.Printing -> GameState.GameState -> GameState.GameState
 activated masterId master gs =
   S.runPure S.identityAnswer gs (Activate.activateAbility S.alice masterId (theReanimation master) >> Engine.priorityLoop)
 
 -- The Master's sole activated ability, off its printed face.
-theReanimation :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+theReanimation :: (Stack.HasCallStack) => Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 theReanimation printing = case Face.activatedAbilities (S.combinedFace printing) of
   ability : _ -> ability
   [] -> error "Parun.RadSpec: The Master, Transcendent has no activated ability"
@@ -115,7 +116,7 @@ radOf = S.playerCounterOf PlayerCounterKind.Rad
 
 -- The four lands The Master's {1}{B}{G}{U} needs, one of each colour it asks for
 -- plus one to pay the generic.
-fourColorLands :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m [Printing.Printing]
+fourColorLands :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m [Printing.Printing]
 fourColorLands s registry = traverse (S.printingOf s registry) ["Swamp", "Forest", "Island", "Mountain"]
 
 -- alice's side of the board: one untapped land of each printing.

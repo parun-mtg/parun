@@ -19,6 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
@@ -167,7 +168,7 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 
-targetSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+targetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 targetSpec s registry = Spec.describe s "Target" $ do
   Spec.it s "CR 115.4 AnyTarget offers every creature and every playing player" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -496,7 +497,7 @@ targetSpec s registry = Spec.describe s "Target" $ do
         Spec.assertBool s (not (Set.member (Recipient.ToCreature smallOid) legalBefore)) "power 2 is illegal (below the power 4 floor)"
         Spec.assertBool s (Set.member (Recipient.ToCreature smallOid) legalAfter) "pumped to power 4 becomes legal"
 
-resolveSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+resolveSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 608 a resolved spell's damage is Noncombat" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -1660,7 +1661,7 @@ data LoreBoard = MkLoreBoard
     lorePiker :: ObjectId.ObjectId
   }
 
-loreBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m LoreBoard
+loreBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m LoreBoard
 loreBoard s registry = do
   forest <- S.printingOf s registry "Forest"
   arbor <- S.printingOf s registry "Dryad Arbor"
@@ -1672,9 +1673,10 @@ loreBoard s registry = do
       (gs, spellId) = S.handOne lore g3
   pure (MkLoreBoard gs spellId forestId arborId pikerId)
 
-resolveLore :: (forall r. Prompt.Prompt r -> r) -> LoreBoard -> GameState.GameState
+resolveLore :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> LoreBoard -> GameState.GameState
 resolveLore answer board =
-  let cast = snd (Engine.runGamePure answer (loreState board) (S.cast S.alice (loreSpell board)))
+  let cast :: GameState.GameState
+      cast = snd (Engine.runGamePure answer (loreState board) (S.cast S.alice (loreSpell board)))
    in snd (Engine.runGamePure answer cast Engine.priorityLoop)
 
 -- Finds exactly the cards named and nothing else, whatever the engine offers.
@@ -1701,7 +1703,7 @@ findForbidden wanted p = case p of
 -- Three Swamps pay Victimize's {2}{B}; a Goblin Piker and a Hill Giant in
 -- alice's graveyard are its only two candidates, and `withFodder` adds the
 -- Llanowar Elves it can sacrifice. Every target offered is taken.
-victimizeRun :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+victimizeRun :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
 victimizeRun s registry withFodder = do
   swamp <- S.printingOf s registry "Swamp"
   victimize <- S.printingOf s registry "Victimize"
@@ -1721,7 +1723,7 @@ victimizeRun s registry withFodder = do
 -- Alice's Gristle Glutton over a library of three Goblin Pikers, with a Hill
 -- Giant in hand when `holding`; its one ability activated and resolved, the
 -- blight landing on the Glutton itself.
-gluttonRun :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+gluttonRun :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
 gluttonRun s registry holding = do
   glutton <- S.printingOf s registry "Gristle Glutton"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -1745,7 +1747,7 @@ gluttonRun s registry holding = do
 -- "impossible" is what the discard is: the three Mountains pay the {2}{R} and
 -- the three Goblin Pikers in her library make a draw visible by name, CR 104.3c
 -- having no chance to decide the game first.
-emptyHandedTweezeBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
+emptyHandedTweezeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
 emptyHandedTweezeBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
   tweeze <- S.printingOf s registry "Tweeze"
@@ -1757,7 +1759,7 @@ emptyHandedTweezeBoard s registry = do
 -- Three seats; an Island and four Mountains pay Development's {3}{U}{R}. Four
 -- Goblin Pikers in alice's
 -- library, so every draw is visible and CR 104.3c cannot end the game first.
-developmentBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
+developmentBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
 developmentBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
   island <- S.printingOf s registry "Island"
@@ -1783,7 +1785,7 @@ tweezeAnswer decision toDiscard p = case p of
 -- so the "artifact, creature, or land" pool cannot be satisfied by something
 -- alice controls by accident -- and the Islands are legal targets too, so the
 -- offer holds more than the one recipient the answerer filters down to.
-twiddleBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
+twiddleBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 twiddleBoard s registry startTapped = do
   island <- S.printingOf s registry "Island"
   twiddle <- S.printingOf s registry "Twiddle"
@@ -1800,7 +1802,7 @@ thirdOf (_, _, pikerId) = pikerId
 -- One cast and resolution of that board, KEEPING the transcript: the prompts a
 -- case asserts about are the ones actually raised, rather than a claim about
 -- what the engine would have asked.
-twiddleResolved :: ClauseIndex.ClauseIndex -> OptionalDecision.OptionalDecision -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId) -> ([Response.Response], GameState.GameState)
+twiddleResolved :: (Stack.HasCallStack) => ClauseIndex.ClauseIndex -> OptionalDecision.OptionalDecision -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId) -> ([Response.Response], GameState.GameState)
 twiddleResolved branch decision (gs, twiddleId, pikerId) =
   let ((_, after), asked) = Replay.record (twiddleAnswer branch decision pikerId) gs (S.cast S.alice twiddleId >> Stack.resolveTop)
    in (asked, after)
@@ -1832,7 +1834,7 @@ twiddleTapState oid gs = fmap Object.tapped (Game.lookupObject oid gs)
 -- which seat lost one is read by name rather than by a count that a wrong seat's
 -- loss would also satisfy. alice's Emperor is a creature too, which is what the
 -- last assertion of the second case reads.
-emperorBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
+emperorBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
 emperorBoard s registry = do
   emperor <- S.printingOf s registry "The Dalek Emperor"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -1866,7 +1868,7 @@ emperorCombat picks (gs, _) =
 
 -- CR 701.55c: the Emperor's board with The Valeyard under BOB's control when
 -- `withValeyard`, and nothing else different.
-valeyardBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId)
+valeyardBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId)
 valeyardBoard s registry withValeyard = do
   valeyard <- S.printingOf s registry "The Valeyard"
   (gs, emperorId) <- emperorBoard s registry
@@ -1933,7 +1935,7 @@ optionalsAnswered = Maybe.mapMaybe (\r -> case r of Response.ChoseOptional d -> 
 --
 -- The Anurid is placed rather than cast, so the landless board needs no mana it
 -- would have had to find on lands.
-anuridBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, Maybe ObjectId.ObjectId)
+anuridBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, Maybe ObjectId.ObjectId)
 anuridBoard s registry withLands = do
   anurid <- S.printingOf s registry "Excavating Anurid"
   forest <- S.printingOf s registry "Forest"
@@ -1962,7 +1964,7 @@ anuridAnswer fodder p = case p of
 -- The board the two Mineshaft Spider cases share, differing in exactly one
 -- thing: how deep alice's library is. The Spider mills TWO, so a library of one
 -- is CR 701.17b's "greater than" without being empty.
-spiderBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+spiderBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 spiderBoard s registry depth = do
   spider <- S.printingOf s registry "Mineshaft Spider"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -1980,7 +1982,7 @@ spiderAnswer p = case p of
 -- pay the {R}{W}, and four Goblin Pikers in her library make the draw visible
 -- and keep CR 104.3c from deciding the game first. Three cards for a discard of
 -- two, so Prompt.ChooseDiscard is a real choice rather than eliding itself.
-discoveryBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId])
+discoveryBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId])
 discoveryBoard s registry held = do
   mountain <- S.printingOf s registry "Mountain"
   plains <- S.printingOf s registry "Plains"
@@ -2003,7 +2005,7 @@ discoveryAnswer pinned p = case p of
 -- The board the two Giant Opportunity cases share, differing in exactly one
 -- thing: how many Golden Eggs (Food artifacts) alice controls. Three Forests pay
 -- the {2}{G}.
-opportunityBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId])
+opportunityBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId])
 opportunityBoard s registry eggs = do
   forest <- S.printingOf s registry "Forest"
   opportunity <- S.printingOf s registry "Giant Opportunity"
@@ -2046,7 +2048,7 @@ enteredAndResolved answer gs =
 -- target, tapped or not as the case needs. The Kami is itself a legal target
 -- until its own sacrifice cost is paid (CR 601.2c chooses targets before CR
 -- 601.2h pays), so the offer again holds more than the answerer takes.
-kamiBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), ObjectId.ObjectId, ObjectId.ObjectId)
+kamiBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), ObjectId.ObjectId, ObjectId.ObjectId)
 kamiBoard s registry startTapped = do
   kami <- S.printingOf s registry "Teardrop Kami"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -2077,7 +2079,7 @@ kamiResolved branch decision gs ability kamiId pikerId =
 -- one land card: each exiling ability takes its one candidate on its own
 -- resolution, then the third ability is activated and resolved. Event.untap
 -- between them is twiceSphinx's road to a real second {T}.
-splitReliquary :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+splitReliquary :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 splitReliquary s registry = do
   reliquary <- S.printingOf s registry "Synthetic Split Reliquary"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -2101,10 +2103,10 @@ splitReliquary s registry = do
       pure (run back exiled)
     _ -> Spec.assertFailure s "Synthetic Split Reliquary should declare three activated abilities"
 
-handNames :: GameState.GameState -> [CardName.CardName]
+handNames :: (Stack.HasCallStack) => GameState.GameState -> [CardName.CardName]
 handNames gs = fmap (`S.soleFaceName` gs) (Game.zoneMembers Zone.Hand S.alice gs)
 
-exileNames :: GameState.GameState -> [CardName.CardName]
+exileNames :: (Stack.HasCallStack) => GameState.GameState -> [CardName.CardName]
 exileNames gs = fmap (`S.soleFaceName` gs) (Game.zoneMembers Zone.Exile S.alice gs)
 
 findNothing :: Prompt.Prompt r -> r
@@ -2263,7 +2265,7 @@ subgameSpellOn borrowed name effects gs0 =
 -- it, and the ANNOUNCEMENT is the only thing that decides what happens to a
 -- seat. An engine offering both branches to everybody would have bob sacrifice
 -- AND take the damage in the first two cases.
-wormsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wormsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wormsSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       -- CR 503.1's upkeep step, entered the way the trigger reads it: the
@@ -2399,7 +2401,7 @@ wormsSpec s registry =
 -- A PAIR OF RUNS differing in exactly one thing -- which permanent carol names --
 -- so that "the Ornithopter went" cannot be read as a fixed order over the
 -- candidates.
-crabSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+crabSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 crabSpec s registry =
   let -- The answers pinned by IDENTITY and FILTERED from the offer (#222), the
       -- Prompt.ChoosePermanent posture. `byOthers` is what ANY seat but carol
@@ -2459,7 +2461,7 @@ crabSpec s registry =
 -- "each player" alice and carol declining would still run the clause. In the
 -- Tutor cases every seat can still pay after the cast, so no decline is CR
 -- 118.3's "can't".
-rhysticSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+rhysticSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rhysticSpec s registry =
   let -- The one seat that pays, if any; every search takes the first match.
       paysFor :: Maybe PlayerId.PlayerId -> Prompt.Prompt r -> r
@@ -2507,7 +2509,7 @@ rhysticSpec s registry =
 -- permanent and a card in hand. bob pays with the option the case names, and
 -- carol pays with whichever option her ChooseCost says bob paid with, so what
 -- she is told is read off her board.
-perforatingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+perforatingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 perforatingSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       board = do
@@ -2587,7 +2589,7 @@ perforatingSpec s registry =
 -- step; alice declines, bob sacrifices his one creature (the case's), and
 -- carol, holding Grizzly Bears and a Hill Giant, sacrifices whichever shares a
 -- name with what her ChooseSacrifices says the earlier payers took.
-maulerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+maulerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 maulerSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       board bobsName = do
@@ -2642,7 +2644,7 @@ maulerSpec s registry =
 -- mutation cannot be repaired by a search for the "right" option. Test-local
 -- because the scenario harness matches a ChooseCost answer by its mana part
 -- alone, and neither option here has one.
-tormentSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tormentSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tormentSpec s registry =
   let -- alice: four Swamps and Torment of Venom, cast at bob's Hill Giant. bob:
       -- a Swamp in hand and, when `withOther`, an Ornithopter -- the one other
@@ -2704,7 +2706,7 @@ tormentSpec s registry =
 -- player's pick, and every sacrifice after the last offer. The answerer logs
 -- every pick and every offer, picks the LAST candidate (not the fallback), and
 -- declines every offer.
-tariffSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+tariffSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tariffSpec s registry =
   Spec.it s "CR 101.4 / 118.12a each Tariff player picks among their tied creatures and is offered its mana cost before the next player picks" $ do
     plains <- S.printingOf s registry "Plains"
@@ -2759,7 +2761,7 @@ tariffSpec s registry =
 -- Island. A PAIR OF BOARDS differing only in the type chosen, each taking a
 -- distinct number of cards: Goblin 2, Giant 1. The Island, never revealed, ends
 -- on top either way.
-brassHeraldSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+brassHeraldSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 brassHeraldSpec s registry =
   Spec.it s "CR 607.2d Brass Herald puts only the revealed creature cards of the type it chose into its controller's hand" $ do
     herald <- S.printingOf s registry "Brass Herald"
@@ -2792,7 +2794,7 @@ brassHeraldSpec s registry =
 -- draws up to" sentence. Cast by alice on BOB's turn, so CR 101.4's APNAP order
 -- (bob, carol, alice) is not the seats' id order. Each seat names a different
 -- number, and bob and carol name one the prompt's fallback (0) would not.
-truceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+truceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 truceSpec s registry =
   let board carolLibrary = do
         truce <- S.printingOf s registry "Truce"
@@ -2848,7 +2850,7 @@ truceSpec s registry =
             [Response.ChoseNumber 1, Response.ChoseDredge OptionalDecision.Exercises, Response.ChoseNumber 2, Response.ChoseNumber 0]
           Spec.assertEqWith s "CR 614.1a bob dredged instead of drawing, so he drew none this way and gains 4" (S.lifeOf S.bob after) (Just 24)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   brassHeraldSpec s registry
   tariffSpec s registry

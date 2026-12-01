@@ -1,11 +1,12 @@
 module Parun.Codec.ChoiceDistinctSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChoiceDistinct" $ do
   Spec.it s "MayRepeat" $
     Common.assertCodec

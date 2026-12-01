@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.CastRestrictionSpec as CastSpec
 import qualified Parun.Engine.Combat as Combat
@@ -186,7 +187,7 @@ runToTurnStep turn phase gs0 =
           else go (n - 1) (snd (Engine.runGamePure S.aggressiveAnswer g Engine.runStep))
    in go 128 gs0
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
   Spec.it s "CR 104.3a a conceding player leaves immediately, with Conceded as the reason" $ do
     let gs = Setup.emptyGame S.bothPlayers
@@ -1049,7 +1050,7 @@ withengar = CardName.MkCardName (Text.pack "Withengar Unbound")
 -- either lent to him or not. Returns the Warden's id and the board with bob's
 -- upkeep already stamped into the log, ready for Engine.settleForPriority to
 -- gather the Bitterblossom trigger off it.
-blossomDepartureBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId, GameState.GameState)
+blossomDepartureBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId, GameState.GameState)
 blossomDepartureBoard s registry lent = do
   bitterblossom <- S.printingOf s registry "Bitterblossom"
   soulWarden <- S.printingOf s registry "Soul Warden"

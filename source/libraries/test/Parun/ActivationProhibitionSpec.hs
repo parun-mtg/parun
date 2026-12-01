@@ -29,6 +29,7 @@ module Parun.ActivationProhibitionSpec where
 
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -66,7 +67,7 @@ activatableIds =
 
 -- Bob's two twins of one printing, with alice's Aura attached to the first.
 -- Returns (victim, twin, state).
-enchanted :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+enchanted :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 enchanted s registry auraName printingName = do
   aura <- S.printingOf s registry auraName
   printing <- S.printingOf s registry printingName
@@ -78,14 +79,14 @@ enchanted s registry auraName printingName = do
 -- The same two twins with the Aura never placed. The paired control for every
 -- case below: same seats, same creatures, same phase -- only the printed
 -- sentence is missing.
-unenchanted :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+unenchanted :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 unenchanted s registry printingName = do
   printing <- S.printingOf s registry printingName
   let (victim, g1) = S.addPermanent printing S.bob (Setup.emptyGame S.bothPlayers)
       (twin, g2) = S.addPermanent printing S.bob g1
   pure (victim, twin, g2)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "ActivationProhibition" $ do
   arrestSpec s registry
   manaAbilitySpec s registry
@@ -94,7 +95,7 @@ spec s registry = Spec.describe s "ActivationProhibition" $ do
   storedSpec s registry
 
 -- CR 602.2's window, which both producers close.
-arrestSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+arrestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 arrestSpec s registry = Spec.describe s "NonManaAbility" $ do
   Spec.it s "CR 602.2/101.2 whole cards: an Arrested creature's ability is not offered, and its twin's is" $ do
     (victim, twin, gs) <- enchanted s registry "Arrest" "Prodigal Sorcerer"
@@ -112,7 +113,7 @@ arrestSpec s registry = Spec.describe s "NonManaAbility" $ do
 -- CR 605.3a's windows, where the two producers part company. THE PAIR IS THE
 -- UNIT: two boards differing in exactly one thing -- which Aura is on the victim
 -- -- so neither answer can be passing for a reason about the Elves.
-manaAbilitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaAbilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaAbilitySpec s registry = Spec.describe s "ManaAbility" $ do
   Spec.it s "CR 605.3a/101.2 whole cards: an Arrested Llanowar Elves is not a mana source, and its twin is" $ do
     (victim, twin, gs) <- enchanted s registry "Arrest" "Llanowar Elves"
@@ -133,7 +134,7 @@ manaAbilitySpec s registry = Spec.describe s "ManaAbility" $ do
 -- paired board without the Aura pays it. Action.legalActions measures every
 -- source once for the whole enumeration (Mana.Sources), so this is what holds
 -- that hoisted capacity to CR 101.2's prohibition.
-supplySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+supplySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 supplySpec s registry = Spec.describe s "Supply" $ do
   Spec.it s "CR 605.3a/118.3 whole cards: an Arrested Llanowar Elves pays no Carrion Ants' {1}, and without Arrest it does" $ do
     ants <- S.printingOf s registry "Carrion Ants"
@@ -148,7 +149,7 @@ supplySpec s registry = Spec.describe s "Supply" $ do
 
 -- The controls: with no Aura on the board both twins act, so nothing above can
 -- be passing because bob could never have activated anything.
-unenchantedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+unenchantedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 unenchantedSpec s registry = Spec.describe s "Unenchanted" $ do
   Spec.it s "with nothing enchanted both twins' abilities are offered" $ do
     (victim, twin, sorcerers) <- unenchanted s registry "Prodigal Sorcerer"
@@ -186,7 +187,7 @@ unenchantedSpec s registry = Spec.describe s "Unenchanted" $ do
 -- The named Troll withheld beside its twin, and the paired board aimed at the
 -- twin, are scenarios under data/scenarios/activation-prohibition/. What stays
 -- here reads the stored row itself, which no scenario check can.
-storedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+storedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 storedSpec s registry = Spec.describe s "Stored" $ do
   -- CR 400.7: the replayed Troll is a new object, so the row names nothing on
   -- the board and that Troll may regenerate. `replayed` below has the board.
@@ -238,7 +239,7 @@ mainPhaseForAlice gs =
 -- row anyway.
 --
 -- `bounce` is the only thing the two boards differ in.
-replayed :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
+replayed :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
 replayed s registry bounce = do
   trap <- S.printingOf s registry "Deadlock Trap"
   troll <- S.printingOf s registry "Uthden Troll"

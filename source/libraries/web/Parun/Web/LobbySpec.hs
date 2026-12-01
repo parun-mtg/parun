@@ -10,6 +10,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.DeckList as DeckList
@@ -44,7 +45,7 @@ import qualified Parun.Web.Patch as Patch
 import qualified Parun.Web.Replay as Replay
 import qualified Parun.Web.Route as Route
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Lobby" $ do
   Spec.describe s "deckName" $ do
     Spec.it s "drops the root and the extension" $ do
@@ -188,6 +189,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
           tapped label = Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
           add occupant = Lobby.update (Lobby.MkAdd occupant) Text.empty
           four = add (Lobby.MkHere Link.MkYours) . add (Lobby.MkHere Link.MkHandedOver) . add Lobby.MkInvited $ add Lobby.MkBot alone
+          full :: Lobby.Lobby
           full = add Lobby.MkInvited (add (Lobby.MkHere Link.MkHandedOver) (iterate (add Lobby.MkBot) four !! 5))
       Spec.assertEqWith s "alone" (Lobby.theirs alone) []
       Spec.assertEqWith s "offered" (fmap tapped ["Bot", "Player here", "Invite a player", "Yourself"]) (fmap (Just . Lobby.MkAdd) [Lobby.MkBot, Lobby.MkHere Link.MkHandedOver, Lobby.MkInvited, Lobby.MkHere Link.MkYours])
@@ -455,6 +457,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "unseats any seat, with it its invite or its place here, an invite after it keeping its link" $ do
       let added = Lobby.update (Lobby.MkAdd (Lobby.MkHere Link.MkYours)) Text.empty (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty lobby)
           page = Lobby.view added
+          removes :: Int
           removes = length (Text.breakOnAll (Text.pack ">Remove<") (Html.toText page))
           once = Lobby.update (Lobby.MkDrop 2) Text.empty added
           twice = Lobby.update (Lobby.MkDrop 1) Text.empty once
@@ -490,6 +493,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
         list = Text.pack "Deck\n20 Forest\n"
         bringing = Text.pack "20 Forest\nPlanar Deck\n1 Plane 1\n"
         options planechase single = Lobby.noOptions {Lobby.planechase = planechase, Lobby.singlePlanarDeck = single}
+        seats :: (Stack.HasCallStack) => Int -> [deck] -> NonEmpty.NonEmpty (Text.Text, deck)
         seats n lists = NonEmpty.fromList [(Text.pack ("seat " <> show i), contents) | (i, contents) <- zip [1 .. n :: Int] lists]
         deal chosen' planes = Identity.runIdentity . Lobby.planarDealt pure chosen' (pool planes)
         decksOf :: Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)) -> Either Text.Text [[CardName.CardName]]
@@ -528,6 +532,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
         list = Text.pack "Deck\n20 Forest\n"
         bringing = Text.pack "20 Forest\nScheme Deck\n2 Scheme 1\n"
         options archenemy = Lobby.noOptions {Lobby.archenemy = archenemy}
+        seats :: (Stack.HasCallStack) => [deck] -> NonEmpty.NonEmpty (Text.Text, deck)
         seats lists = NonEmpty.fromList [(Text.pack ("seat " <> show i), contents) | (i, contents) <- zip [1 :: Int ..] lists]
         deal chosen' schemes = Identity.runIdentity . Lobby.schemeDealt pure chosen' (fmap scheme [1 .. schemes])
         decksOf :: Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)) -> Either Text.Text [[CardName.CardName]]
@@ -886,7 +891,8 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEq s (Html.search (tileOf (Text.pack "Entangling Webs")) page >>= \path -> Html.handler (Text.pack "click") path page) . Just $ Lobby.MkPick b
 
     Spec.it s "puts My decks first, as the Decks screen does" $ do
-      let tabs = Text.splitOn (Text.pack "role=\"tab\"") (Html.toText (Lobby.view lobby))
+      let tabs :: [Text.Text]
+          tabs = Text.splitOn (Text.pack "role=\"tab\"") (Html.toText (Lobby.view lobby))
       Spec.assertEq s (fmap (Text.isInfixOf (Text.pack "My decks")) (drop 1 tabs)) [True, False]
 
     Spec.it s "draws a deck's curve on its tile once read" $ do
@@ -971,7 +977,7 @@ alone :: Lobby.Lobby
 alone = Lobby.withDecks (Seq.fromList [a, b, c, d]) (Map.fromList [(c, Text.pack "commander"), (d, Text.pack "commander")]) Map.empty Lobby.new
 
 -- | 'alone' with so many bots seated, your seat chosen for.
-withBots :: Int -> Lobby.Lobby
+withBots :: (Stack.HasCallStack) => Int -> Lobby.Lobby
 withBots n = Lobby.update (Lobby.MkChoose Lobby.MkMine) Text.empty (iterate (Lobby.update (Lobby.MkAdd Lobby.MkBot) Text.empty) alone !! n)
 
 -- | 'alone' with a bot seated, your seat chosen for.
@@ -997,15 +1003,15 @@ everyRoll :: Seq.Seq Text.Text -> [Maybe Text.Text]
 everyRoll among = if Seq.null among then [Nothing] else fmap Just (Foldable.toList among)
 
 -- | Commit // Memory: a split card whose halves cost {3}{U} and {4}{U}{U}.
-commitMemory :: Card.Card
+commitMemory :: (Stack.HasCallStack) => Card.Card
 commitMemory = decodedCard "{\"faces\":[{\"name\":\"Commit\",\"manaCost\":[{\"type\":\"Generic\",\"value\":3},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"typeLine\":{\"types\":[\"Instant\"]}},{\"name\":\"Memory\",\"manaCost\":[{\"type\":\"Generic\",\"value\":4},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"typeLine\":{\"types\":[\"Sorcery\"]}}],\"layout\":{\"type\":\"Split\"}}"
 
 -- | A one-face card of this name and the one type given.
-oneTyped :: String -> String -> Card.Card
+oneTyped :: (Stack.HasCallStack) => String -> String -> Card.Card
 oneTyped name kind = decodedCard ("{\"faces\":[{\"name\":\"" <> name <> "\",\"typeLine\":{\"types\":[\"" <> kind <> "\"]}}]}")
 
 -- | A card from its JSON.
-decodedCard :: String -> Card.Card
+decodedCard :: (Stack.HasCallStack) => String -> Card.Card
 decodedCard json = Maybe.fromMaybe (error ("undecodable card: " <> json)) $ do
   value <- either (const Nothing) Just (Common.parse (Text.pack json))
   either (const Nothing) Just (Codec.decode Codec.Card.codec value)

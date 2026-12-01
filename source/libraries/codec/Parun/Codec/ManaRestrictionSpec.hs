@@ -1,5 +1,6 @@
 module Parun.Codec.ManaRestrictionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaRestriction as ManaRestriction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
   -- Mishra's Workshop: one key, and the absent one is a refusal.
   Spec.it s "only casts" $

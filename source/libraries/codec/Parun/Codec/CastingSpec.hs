@@ -1,6 +1,7 @@
 module Parun.Codec.CastingSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Casting as Casting
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.Choices as Choices.Type
 import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.Reference as Reference.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Casting" $ do
   Spec.it s "its choices share its object" $
     Common.assertCodec

@@ -11,6 +11,7 @@ module Parun.ZoneReplacementSpec where
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
@@ -61,7 +62,7 @@ revealed gs =
     )
     (S.eventsOf gs)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   -- CR 113.6b from a HIDDEN zone (CR 400.2), which CR 113.6's own defaults never
   -- reach: the row functions only because the card states the hand.

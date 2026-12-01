@@ -1,10 +1,11 @@
 module Parun.Extra.BuilderSpec where
 
 import qualified Data.ByteString.Builder as Builder
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Builder as Builder
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Extra.Builder" $ do
   Spec.describe s "toString" $ do
     Spec.it s "round trips the empty string" $ do

@@ -1,5 +1,6 @@
 module Parun.Codec.InstructionRewriteSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.InstructionRewrite as InstructionRewrite
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.Scaling as Scaling
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.InstructionRewrite" $ do
   -- Bruvac the Grandiloquent's "they mill twice that many cards instead".
   Spec.it s "Scaled" $

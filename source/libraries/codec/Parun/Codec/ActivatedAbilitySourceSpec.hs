@@ -2,6 +2,7 @@ module Parun.Codec.ActivatedAbilitySourceSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -42,7 +43,7 @@ ability =
     Copyability.Copyable
     Nothing
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivatedAbilitySource" $ do
   -- CR 602: the source permanent's id travels beside the ability, so the two
   -- are separate keys rather than the ability alone.

@@ -1,6 +1,7 @@
 module Parun.Codec.CreateSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Create as Create
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -32,7 +33,7 @@ plain :: EntryRiders.EntryRiders Quantity.Quantity Text.Text
 plain =
   EntryRiders.defaultValue
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Create" $ do
   -- CR 111.1 with no rider, no slot and CR 111.2's default creator: two keys,
   -- which is most tokens in the pool.

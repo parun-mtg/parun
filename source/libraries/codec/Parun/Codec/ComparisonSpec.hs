@@ -1,11 +1,12 @@
 module Parun.Codec.ComparisonSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Comparison as Comparison
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Comparison as Comparison
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Comparison" $ do
   Spec.it s "Exactly" $
     Common.assertCodec

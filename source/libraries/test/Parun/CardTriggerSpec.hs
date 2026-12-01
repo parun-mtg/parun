@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Parun.Engine.Trigger over one printed trigger per card, from Curse of Vitality
 -- to Betrayal: attacks, the monarch, keyword actions, becoming attached and
@@ -17,6 +18,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -123,7 +125,7 @@ import qualified Parun.Types.Zone as Zone
 -- The Prankster HELD BACK is the third board, and it is what parts rule 508.3d
 -- from a self-scoped reading: its controller attacked, so it triggers even
 -- though it is not attacking, and the Piker is then the only legal target.
-boggartPranksterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+boggartPranksterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 boggartPranksterSpec s registry =
   let -- Declares exactly the creatures `plan` names, announces each at the target
       -- `plan` pairs with it, and points every target slot at `aim`. Both choices
@@ -236,7 +238,7 @@ boggartPranksterSpec s registry =
 -- active player declare and no player attacks themselves, so every card printing
 -- either phrase sees the same declarations. What the boards below prove is that
 -- this implementation does not behave as Opponent.
-avatarRokuSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+avatarRokuSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 avatarRokuSpec s registry =
   let isActivate a = case a of
         A.Activate _ _ -> True
@@ -306,7 +308,7 @@ avatarRokuSpec s registry =
 -- second Llanowar Elves home. Each creature parts one wrong reading: the Piker
 -- attacked but is no Elf (every declared attacker), and the two held back are
 -- Elves alice controls that did not attack (the Filter alone).
-tyvarAttackSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+tyvarAttackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tyvarAttackSpec s registry =
   let answering :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering plan p = case p of
@@ -339,7 +341,7 @@ tyvarAttackSpec s registry =
 -- alice declares a Hill Giant and a Goblin Piker and keeps a Llanowar Elves
 -- home: two attackers, so two damage to each. The Giant survives it with the
 -- damage marked, the Piker does not, and the Elf is no attacker and is spared.
-lightmineFieldSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+lightmineFieldSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lightmineFieldSpec s registry =
   let answering :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering plan p = case p of
@@ -373,7 +375,7 @@ lightmineFieldSpec s registry =
 -- beside a Hill Giant and one other creature; the boards differ only in that
 -- creature. The Kinseekers counts itself, so a Giant and a Goblin make two
 -- two-member groups -- it shares a type with each, but they share none.
-littjaraKinseekersSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+littjaraKinseekersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 littjaraKinseekersSpec s registry =
   Spec.describe s "Littjara Kinseekers"
     . Spec.it s "CR 205.3m three creatures must hold ONE creature type in common, the changeling itself among them"
@@ -402,7 +404,7 @@ littjaraKinseekersSpec s registry =
       Spec.assertEqWith s "with two Giants, three Giants: the trigger put a +1/+1 counter" (counters (cast giant)) [1]
       Spec.assertEqWith s "with a Giant and a Goblin, no type is held three ways: the Kinseekers entered without one" (counters (cast piker)) [0]
 
-screamingSwarmSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+screamingSwarmSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 screamingSwarmSpec s registry =
   let answering :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
       answering plan p = case p of
@@ -427,7 +429,7 @@ screamingSwarmSpec s registry =
               Spec.assertEqWith s "alice milled nothing" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
             _ -> Spec.assertFailure s "fixture should give alice a Screaming Swarm, a Hill Giant, a Goblin Piker and a Llanowar Elves"
 
-anafenzaAttackSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+anafenzaAttackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 anafenzaAttackSpec s registry =
   let countersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
       -- Records every CR 601.2c legal-recipient set offered, verbatim, and
@@ -502,7 +504,7 @@ anafenzaAttackSpec s registry =
 -- themselves, so alice declaring leaves the "if" false whichever relation is
 -- read. What the boards do falsify is You -- bob declares on all three, and a
 -- You reading fires nothing at all.
-everWatchingThresholdSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+everWatchingThresholdSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 everWatchingThresholdSpec s registry =
   let -- Declares `attacker` alone and announces it at `target`, FILTERED out of
       -- what the engine offered rather than built, for seiferSpec's reason.
@@ -606,7 +608,7 @@ isPlayerAttacks condition = case condition of
 -- The third board moves Seifer to the DEFENDING seat, which is what proves the
 -- relation is read: CR 109.5's "you" is Seifer's controller, bob does not
 -- declare, and a reading of AnyPlayer would goad one of bob's own Giants.
-seiferSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+seiferSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 seiferSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -734,7 +736,7 @@ isPlayerAttacksPlayer condition = case condition of
 -- be: the attacked side is already pinned to Lulu's controller, and a player
 -- cannot attack themselves, so AnyPlayer would pick the same declarations. It
 -- is Seifer's board that exercises that half of the payload.
-luluSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+luluSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 luluSpec s registry =
   let -- Answers CR 506.2a's turn-based choice with `defender`, sends every
       -- Piker at that player, and points the stun's one target slot at
@@ -790,7 +792,7 @@ luluSpec s registry =
 -- team turns option CR 506.2 lets only the active player declare attackers, so
 -- the two are the same seat on these boards. Parun.TeamSpec's shared-turns
 -- Norn's Decree case is the board that parts two damagers' controllers.
-nornsDecreeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nornsDecreeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nornsDecreeSpec s registry =
   let -- Answers CR 506.2a's turn-based choice with `defender` and sends every
       -- Piker at that player, both FILTERED out of what the engine offered
@@ -884,7 +886,7 @@ nornsDecreeSpec s registry =
 -- 603.4 "if" counts that player's creatures attacking the Trapper's
 -- controller. Three seats: bob holds the Trapper, alice declares, and the
 -- declaration goes at carol or at bob.
-mirkwoodTrapperSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mirkwoodTrapperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mirkwoodTrapperSpec s registry =
   let -- CR 506.2a's defender and the Pikers FILTERED out of what the engine
       -- offered, nornsDecreeSpec's answerer, plus the CR 608.2d choice: who was
@@ -941,7 +943,7 @@ mirkwoodTrapperSpec s registry =
 -- the second hands the Aura to bob, enchanting carol, so alice attacking carol
 -- is CR 508.3b's "enchanted player is attacked" but not rule 508.3e's "you
 -- attack".
-archnemesisSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+archnemesisSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 archnemesisSpec s registry =
   let answering :: [(ObjectId.ObjectId, PlayerId.PlayerId)] -> Prompt.Prompt r -> r
       answering aims p = case p of
@@ -1016,7 +1018,7 @@ archnemesisSpec s registry =
 -- (5, then 2), and the two counts differ from each other -- so a payload that
 -- added a constant, counted the board, or read the wrong counter kind lands on a
 -- power and toughness no assertion here accepts.
-ezuriExperienceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ezuriExperienceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ezuriExperienceSpec s registry =
   let experienceOf = S.playerCounterOf PlayerCounterKind.Experience
       countersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
@@ -1139,7 +1141,7 @@ ezuriExperienceSpec s registry =
 -- the priority loop: the payload is a draw and a life loss, and a loop that
 -- reached alice's next draw step would move the same two numbers for a reason
 -- this group is not about.
-savantiRomeroSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+savantiRomeroSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 savantiRomeroSpec s registry =
   let countersOn oid gs = maybe Map.empty Object.counters (Game.lookupObject oid gs)
       -- Ezuri's staging above, for its reason: Engine.runStep is what writes the
@@ -1237,7 +1239,7 @@ savantiRomeroSpec s registry =
 -- pass on a numeric coincidence, and the edict's victim always holds TWO
 -- creatures so CR 701.21a's choice is a real prompt rather than a forced single
 -- candidate -- bob in most cases, carol in the CR 726.4 one, where bob leaves.
-monarchTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+monarchTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 monarchTriggerSpec s registry =
   let -- Names `victim` for every target slot that offers them. S.identityAnswer
       -- picks the least Recipient, which would aim the edict at alice herself.
@@ -1382,7 +1384,7 @@ monarchTriggerSpec s registry =
 -- always against a PAIRED board that differs only in whether Matoya is on the
 -- battlefield. Curate draws a card of its own, so an absolute number would prove
 -- nothing about the trigger.
-matoyaTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+matoyaTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 matoyaTriggerSpec s registry =
   let -- alice's board: four Islands, a Crystal Ball, `stock` cards on her
       -- library (top-first Goblin Piker then Bird Maiden), and Matoya only when
@@ -1480,7 +1482,7 @@ matoyaTriggerSpec s registry =
 -- Opponent included -- under that reading alice's Trickster fires on bob's roll.
 -- Leg three puts a Trickster on BOTH seats, so one event is watched from two
 -- seats at once and only the roller's fires.
-feywildTricksterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+feywildTricksterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 feywildTricksterSpec s registry =
   let faerieDragon = CardName.MkCardName (Text.pack "Faerie Dragon Token")
       -- alice's library stocked from four different printings so the Windseer's
@@ -1612,7 +1614,7 @@ feywildTricksterSpec s registry =
 -- CR 603.3 IS THE SEQUENCING throughout: the flip happens while the cumulative
 -- upkeep ability or the entry replacement is being carried out, so the damage
 -- trigger reaches the stack only at the next priority.
-karplusanMinotaurSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+karplusanMinotaurSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 karplusanMinotaurSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       -- CounterKeywordTriggerSpec's cumulative upkeep device: one upkeep for
@@ -1713,7 +1715,7 @@ seatBeforeMinotaur pid
 -- Distinct power/toughness on the two creatures (Goblin Piker 2/1, Bird Maiden
 -- 1/2) so +3/+2 cannot be read off the wrong one, and the Maiden is bob's, so a
 -- payload that hit every creature is visible.
-aloeAlchemistSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+aloeAlchemistSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 aloeAlchemistSpec s registry =
   let aimAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
       aimAt oid p = case p of
@@ -1769,7 +1771,7 @@ isPlotted event = case event of
 -- Three seats are not needed and two are: what the Filter says is "you control",
 -- and the paired board moves the Branchwalker from alice to bob and changes
 -- nothing else.
-wildgrowthWalkerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wildgrowthWalkerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wildgrowthWalkerSpec s registry =
   let -- alice always controls the Walker; `explorer` controls the Branchwalker
       -- and owns the stocked library, since CR 701.44a reveals off the
@@ -1859,7 +1861,7 @@ wildgrowthWalkerSpec s registry =
 -- Forest on top of her library, and discards whichever card the answer pins by
 -- id. Nothing else differs, so the counter is the nonland question alone. Three
 -- cards in hand when the discard is asked, so the prompt is a real choice.
-raffinesInformantSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+raffinesInformantSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 raffinesInformantSpec s registry =
   let board = do
         informant <- S.printingOf s registry "Raffine's Informant"
@@ -1908,7 +1910,7 @@ raffinesInformantSpec s registry =
 -- of three and the discard is a real choice, pinned by id. The three she picks
 -- are not the first three cards of her hand, so a reading that ignored the
 -- answer and took the hand in order would bin different cards.
-raffineSchemingSeerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+raffineSchemingSeerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 raffineSchemingSeerSpec s registry =
   let -- Declares all three of alice's creatures at bob, targets the Piker with
       -- the connive, and discards exactly the cards `picks` names -- FILTERED
@@ -1967,7 +1969,7 @@ raffineSchemingSeerSpec s registry =
 --
 -- The conniving seat's hand is empty and its library holds one nonland card, so
 -- CR 609.3 forces the discard and no prompt arises.
-ironMongerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ironMongerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ironMongerSpec s registry =
   let board conniver = do
         monger <- S.printingOf s registry "Iron Monger, Sadistic Tycoon"
@@ -2003,9 +2005,10 @@ ironMongerSpec s registry =
 -- the Hill Giant on top of her library, discard it, grow the Monger once for the
 -- nonland discard and once more off its own CR 701.50f trigger. Two boards
 -- differing in ONE thing: whether a Goblin Piker died this turn, which is X.
-spymastersVaultSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spymastersVaultSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spymastersVaultSpec s registry =
-  let board killFirst = do
+  let board :: (Stack.HasCallStack) => Bool -> m (ObjectId.ObjectId, GameState.GameState)
+      board killFirst = do
         vault <- S.printingOf s registry "Spymaster's Vault"
         swamp <- S.printingOf s registry "Swamp"
         monger <- S.printingOf s registry "Iron Monger, Sadistic Tycoon"
@@ -2018,9 +2021,11 @@ spymastersVaultSpec s registry =
             (_, g5) = S.addLibraryCard giant S.alice g4
             g6 = if killFirst then S.runPure S.identityAnswer g5 (Event.destroy Settle.none Regenerability.Regenerable [pikerId]) else g5
             floated = S.runPure S.identityAnswer g6 (S.tapForMana swampId)
+            ability :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
             ability = case Face.activatedAbilities (S.combinedFace vault) of
               _ : connive : _ -> connive
               _ -> error "Parun.CardTriggerSpec: Spymaster's Vault has two activated abilities"
+            activated :: GameState.GameState
             activated = snd (Engine.runGamePure (aimAtOffered mongerId) floated (Activate.activateAbility S.alice vaultId ability))
         pure (mongerId, S.runPure S.identityAnswer activated Engine.priorityLoop)
    in Spec.describe s "Spymaster's Vault" $ do
@@ -2087,7 +2092,7 @@ attachmentsOn host gs =
     (\oid -> (Game.lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf) == Just host)
     (Set.toList (GameState.battlefield gs))
 
-brambleElementalSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+brambleElementalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 brambleElementalSpec s registry =
   Spec.describe s "CR 701.3a a trigger on becoming attached" $ do
     -- "An AURA", the word the Filter carries, on the SAME emit site as the
@@ -2159,7 +2164,7 @@ equipAbilityOf oid gs = case Projection.abilitiesOf oid gs of
 -- candidate every reading of "that creature" agrees -- the bearer's own host, the
 -- only creature on the board, the equip's target -- and a tapped permanent would
 -- be right by accident.
-enormousEnergyBladeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+enormousEnergyBladeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 enormousEnergyBladeSpec s registry =
   Spec.describe s "CR 701.3a a trigger on becoming attached, read by the Equipment" $ do
     Spec.it s "CR 702.6a whole card: the equip taps the creature it went onto and not the other" $ do
@@ -2210,7 +2215,7 @@ enormousEnergyBladeSpec s registry =
 -- Deleting any one emit leaves the other two green. The fourth road, an unattach
 -- instruction (Parun.Engine.Event.detach), is data/scenarios/unattach's Disarm
 -- scenario.
-graftedWargearSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+graftedWargearSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graftedWargearSpec s registry =
   Spec.describe s "CR 701.3d a trigger on becoming unattached" $ do
     -- CR 701.3a's move: equipping an Equipment that is already equipping
@@ -2316,7 +2321,7 @@ graftedWargearSpec s registry =
 -- makes its controller the trigger's controller, so the "you" that draws is
 -- alice. A granter-anchored reading would draw for carol, and the two hands are
 -- what tell those readings apart -- one seat could not.
-sixthSenseSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+sixthSenseSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sixthSenseSpec s registry = Spec.describe s "CR 613.1f a granted triggered ability" $ do
   -- Where the ability ends up, CR 113.7: on the RECEIVER, and not on the Aura
   -- that prints the words.
@@ -2348,7 +2353,7 @@ sixthSenseBoard piker sense mountain island attached =
 
 -- The names in a player's hand, sorted. Names rather than a count, because the
 -- two libraries hold different cards and which one moved is the question.
-handNames :: PlayerId.PlayerId -> GameState.GameState -> [String]
+handNames :: (Stack.HasCallStack) => PlayerId.PlayerId -> GameState.GameState -> [String]
 handNames pid gs =
   List.sort
     (fmap (\oid -> Text.unpack (CardName.unwrap (S.soleFaceName oid gs))) (Game.zoneMembers Zone.Hand pid gs))
@@ -2377,7 +2382,7 @@ handNames pid gs =
 -- CR 508.1f action, so a matcher that ignored Object.attachedTo would draw carol
 -- two cards rather than one. Carol's library holds three Islands so that one draw,
 -- two draws and a CR 104.3c deck-out are three distinguishable outcomes.
-betrayalSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+betrayalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 betrayalSpec s registry = Spec.describe s "CR 701.26a a becomes-tapped trigger" $ do
   -- The pair's other half, and the leg that pins WHICH permanent the condition is
   -- about: the same board, and the tap goes to the creature the Aura does NOT
@@ -2445,7 +2450,7 @@ betrayalSpec s registry = Spec.describe s "CR 701.26a a becomes-tapped trigger" 
 -- become tapped, create a 1/1 blue Merfolk creature token with hexproof."
 -- Checked against Scryfall 2026-09-24. Two Merfolk Spies attack together, and
 -- CR 508.1f taps them as one action, so the Pilgrimage fires once.
-deeprootPilgrimageSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+deeprootPilgrimageSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 deeprootPilgrimageSpec s registry =
   Spec.describe s "CR 603.2c a batch of permanents becoming tapped" . Spec.it s "CR 508.1f two Merfolk attacking together make one Deeproot Pilgrimage token" $ do
     spy <- S.printingOf s registry "Merfolk Spy"
@@ -2457,7 +2462,7 @@ deeprootPilgrimageSpec s registry =
     -- The precondition, AFTER the assertion above.
     Spec.assertEqWith s "CR 508.1f both Spies really became tapped" (fmap (`tapStatusOf` after) attackers) [Just TapState.Tapped, Just TapState.Tapped]
 
-betrayalBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m ([ObjectId.ObjectId], ObjectId.ObjectId, GameState.GameState)
+betrayalBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m ([ObjectId.ObjectId], ObjectId.ObjectId, GameState.GameState)
 betrayalBoard s registry attached = do
   piker <- S.printingOf s registry "Goblin Piker"
   betrayal <- S.printingOf s registry "Betrayal"
@@ -2513,7 +2518,7 @@ aliasIn name built = Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects
 -- THREE SEATS, so "your opponents control" cannot collapse onto one player, and
 -- alice keeps a toughness-1 creature of her own through both legs: it is under
 -- the Giant's toughness and stays, which is the clause's "your opponents" half.
-profanerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+profanerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 profanerSpec s registry =
   let -- Takes rule 702.110a's offer and sacrifices the NAMED candidate, pinned by
       -- id: the Profaner and alice's other creatures are all offered, so a fixture
@@ -2601,7 +2606,7 @@ profanerSpec s registry =
 --
 -- THREE SEATS throughout, the fixture's convention, and every negative is the
 -- paired board of a positive, differing in the one choice or seat named.
-creatureExploitsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+creatureExploitsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 creatureExploitsSpec s registry =
   let -- Takes rule 702.110a's offer and sacrifices the first offered creature the
       -- predicate admits, and aims any Qarsi Sadist trigger at its first legal
@@ -2766,7 +2771,7 @@ creatureExploitsSpec s registry =
 -- EnteredFrom, which reads the event log and so answers the same at resolution
 -- (Parun.Engine.Quantity's EnteredFrom arm). Nothing is omitted, so parun's Zuko
 -- is neither stricter nor weaker than printed.
-fireLordZukoSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+fireLordZukoSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fireLordZukoSpec s registry =
   let named name gs = filter (\o -> fmap S.nameOf (Game.cardOf o gs) == Just (CardName.MkCardName (Text.pack name))) (Set.toList (GameState.battlefield gs))
       step gs action = S.runPure S.identityAnswer gs (action >> Engine.settleForPriority)
@@ -2801,7 +2806,7 @@ fireLordZukoSpec s registry =
 -- blockers, and CR 510.2 deals the step's damage as one event, so damage to two
 -- blockers is one trigger event (CR 603.2c), never one per recipient. Two Goblin
 -- Pikers block it, so no player is dealt anything.
-leylinePhantomSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+leylinePhantomSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 leylinePhantomSpec s registry = Spec.describe s "Leyline Phantom" $ do
   Spec.it s "CR 510.2 / 603.2c combat damage to two blockers triggers it once" $ do
     phantom <- S.printingOf s registry "Leyline Phantom"
@@ -2832,7 +2837,7 @@ leylinePhantomSpec s registry = Spec.describe s "Leyline Phantom" $ do
 -- target prompt before any check can read the stack (data/scenarios/README.md).
 -- Under S.identityAnswer the prompt is answered, so the stack is what differs.
 -- Three seats, so "target opponent" has two candidates.
-nullSummonerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nullSummonerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
   -- alice has an Island and three Swamps, paying either {3}{B} or {2}{U}{B},
   -- and Zombify in hand; the legs differ in where the Summoner starts and which
@@ -2873,7 +2878,7 @@ nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
         Spec.assertEqWith s "so the opponents keep their hands" (opponentsHand settled) 2
       Nothing -> Spec.assertFailure s "fixture should alias Zombify"
 
-massacreGirlSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+massacreGirlSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 massacreGirlSpec s registry = Spec.describe s "Massacre Girl, Most Wanted" $ do
   -- alice's 4/4 Girl and Grizzly Bears, one of them placed with lethal damage:
   -- CR 704.5g destroys it at the settle, which places what its death triggered.
@@ -2908,7 +2913,7 @@ massacreGirlSpec s registry = Spec.describe s "Massacre Girl, Most Wanted" $ do
 -- refused on a board paired with the one where the trigger fires, for Null
 -- Summoner's reason: a wrongly fired trigger targets, and the scenario runner
 -- fails on its target prompt. Three seats, each opponent with one creature.
-vraskaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+vraskaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 vraskaSpec s registry = Spec.describe s "Vraska, the Cutting Glare" $ do
   -- alice pays {B}{B}{G} from two Swamps and a Forest; the legs differ in
   -- whether a third Island makes her lands six or five.
@@ -2953,7 +2958,7 @@ vraskaSpec s registry = Spec.describe s "Vraska, the Cutting Glare" $ do
 -- Uldaros Theorix's "if you cast him" (CR 603.4), refused on a board paired
 -- with the one where the trigger fires, for Null Summoner's reason. A Shock in
 -- alice's graveyard is a target either leg's trigger could take.
-uldarosSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+uldarosSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
   -- alice has two Swamps and four Islands, paying {3}{U}{B}{B} or {3}{B}, and
   -- Zombify in hand; the legs differ in where Uldaros starts and which card
@@ -2996,7 +3001,7 @@ uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
 -- raises a target prompt the scenario cannot schedule. The pump resolving is
 -- what differs, so each leg reads Grizzly Bears' power and toughness after the
 -- priority loop has played the land and emptied the stack.
-roilingCanopySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+roilingCanopySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 roilingCanopySpec s registry = Spec.describe s "Roiling Canopy" $ do
   -- alice holds the Canopy, Grizzly Bears and `forests` Forests; bob holds two
   -- Forests, which only a reading ignoring "you control" would count.
@@ -3034,7 +3039,7 @@ roilingCanopySpec s registry = Spec.describe s "Roiling Canopy" $ do
 -- the one where the reflexive trigger fires. Asked here for Null Summoner's
 -- reason: a wrongly fired trigger raises a target prompt the scenario cannot
 -- schedule. The legs differ only in whether alice pays the discard.
-tetherTechnicianSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tetherTechnicianSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tetherTechnicianSpec s registry = Spec.describe s "Tether Technician" $ do
   -- alice holds the Technician, five Mountains to cast it and a Plains to
   -- discard.
@@ -3077,7 +3082,7 @@ tetherTechnicianSpec s registry = Spec.describe s "Tether Technician" $ do
         Spec.assertEqWith s "and alice kept the Plains" (S.handSize S.alice settled) 1
       Nothing -> Spec.assertFailure s "fixture should alias the Technician"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   fireLordZukoSpec s registry
   profanerSpec s registry

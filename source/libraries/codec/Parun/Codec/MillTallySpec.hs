@@ -1,6 +1,7 @@
 module Parun.Codec.MillTallySpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MillTally as MillTally
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MillTally" $ do
   -- CR 729.1's own tally: "for each NONLAND card milled this way".
   Spec.it s "MkMillTally, a slot and a filter" $

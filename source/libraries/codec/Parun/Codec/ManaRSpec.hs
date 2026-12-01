@@ -1,5 +1,6 @@
 module Parun.Codec.ManaRSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaR as ManaR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaType as ManaType
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaR" $ do
   -- CR 106.12b: Ritual of Subdual.
   Spec.it s "MkManaR" $

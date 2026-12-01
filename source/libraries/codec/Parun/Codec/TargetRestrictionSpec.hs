@@ -1,5 +1,6 @@
 module Parun.Codec.TargetRestrictionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Affected as Affected
 import qualified Parun.Codec.TargetRestriction as TargetRestriction
 import qualified Parun.JsonCodec.Common as Common
@@ -11,7 +12,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TargetRestriction as TargetRestriction
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TargetRestriction" $ do
   -- Dense Foliage's "creatures can't be the targets of spells".
   Spec.it s "MkTargetRestriction" $

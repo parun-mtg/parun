@@ -1,11 +1,12 @@
 module Parun.Codec.DesignationSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Designation as Designation
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Designation as Designation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Designation" $ do
   Spec.it s "Renowned" $
     Common.assertCodec

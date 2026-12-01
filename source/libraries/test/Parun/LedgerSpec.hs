@@ -8,6 +8,7 @@ module Parun.LedgerSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
@@ -54,7 +55,7 @@ setAttached :: ObjectId.ObjectId -> Maybe Recipient.Recipient -> GameState.GameS
 setAttached oid host gs = gs {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = host}) oid (GameState.objects gs)}
 
 -- alice's Short Sword and two Grizzly Bears, the Sword unattached.
-equipped :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+equipped :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 equipped s registry = do
   plains <- S.printingOf s registry "Plains"
   sword <- S.printingOf s registry "Short Sword"
@@ -70,7 +71,7 @@ sharedLife =
   let gs = S.inTeams [[S.alice, S.bob]] (Setup.emptyGame S.bothPlayers)
    in gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.sharedTeamLife = True}}}
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Ledger" $ do
   Spec.it s "CR 701.26a: a tap through its funnel is accounted for" $ do
     plains <- S.printingOf s registry "Plains"

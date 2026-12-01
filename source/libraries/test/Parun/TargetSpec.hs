@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers Parun.Engine.Target: CR 115 target legality, and the rule-702 TARGETING
 -- RESTRICTIONS that narrow it. Shroud (CR 702.18) is the pool's first, printed
@@ -79,6 +80,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -223,7 +225,7 @@ aimAtCardShuffling oid p = case p of
 
 -- Synthetic Counted Verdict's board: `n` Typhoid Rats for alice, a Goblin Piker
 -- and a Hill Giant for bob, four Swamps, and the Verdict in alice's hand.
-verdictBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> (Printing.Printing -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> m a) -> m a
+verdictBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> (Printing.Printing -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> m a) -> m a
 verdictBoard s registry n k = do
   swamp <- S.printingOf s registry "Swamp"
   rats <- S.printingOf s registry "Typhoid Rats"
@@ -240,7 +242,7 @@ verdictBoard s registry n k = do
 -- A board for a Verdict named `name`: six Swamps and a creature of each
 -- printing in `mine` for alice, one `theirs` for bob, and the Verdict in alice's
 -- hand. `k` gets alice's creatures in order, then bob's.
-countedBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> [String] -> String -> ([ObjectId.ObjectId] -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> m a) -> m a
+countedBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> [String] -> String -> ([ObjectId.ObjectId] -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> m a) -> m a
 countedBoard s registry name mine theirs k = do
   swamp <- S.printingOf s registry "Swamp"
   verdict <- S.printingOf s registry name
@@ -265,7 +267,7 @@ verdictOffered verdictId board = any (S.isCastOf verdictId) (Action.legalActions
 -- Casts the Verdict and resolves it, announcing `x` for CR 601.2b's X,
 -- `gauges` for its gauge slot and `victim` for its victim slot, the offered sets
 -- FILTERED.
-castVerdict :: Natural.Type.Natural -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+castVerdict :: (Stack.HasCallStack) => Natural.Type.Natural -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 castVerdict x gauges victim board verdictId =
   let answer :: Prompt.Prompt r -> r
       answer p = case p of
@@ -279,6 +281,7 @@ castVerdict x gauges victim board verdictId =
             )
             asked
         _ -> S.identityAnswer p
+      cast :: GameState.GameState
       cast = S.runPure answer board (S.cast S.alice verdictId)
    in S.runPure answer cast Stack.resolveTop
 
@@ -295,9 +298,10 @@ tapStateIn gs oid = fmap Object.tapped (Game.lookupObject oid gs)
 -- and two Plains, and the answerer PREFERS the Piker, falling back to whatever
 -- else was offered. So each board shows what the engine offered by which
 -- permanent dies.
-pentarchPaladinSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+pentarchPaladinSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pentarchPaladinSpec s registry = Spec.describe s "Pentarch Paladin" $ do
-  let paladinBoard chosen = do
+  let paladinBoard :: (Stack.HasCallStack) => Color.Color -> m (Maybe (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState))
+      paladinBoard chosen = do
         paladin <- S.printingOf s registry "Pentarch Paladin"
         plains <- S.printingOf s registry "Plains"
         swamp <- S.printingOf s registry "Swamp"
@@ -395,7 +399,7 @@ pentarchPaladinSpec s registry = Spec.describe s "Pentarch Paladin" $ do
 -- A PAIR OF BOARDS differing only in the type chosen, alice's graveyard holding
 -- a Goblin Piker and a Hill Giant, and the answerer preferring the Piker: each
 -- board shows what the engine offered by which card comes back.
-fromTheRubbleSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+fromTheRubbleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fromTheRubbleSpec s registry =
   Spec.it s "CR 607.2d From the Rubble returns only a creature card of the type it chose" $ do
     rubble <- S.printingOf s registry "From the Rubble"
@@ -431,7 +435,7 @@ fromTheRubbleSpec s registry =
 -- as many targets as there are names, which no scenario can see: the runner
 -- refuses a count past the offer itself, and the joint check refuses one
 -- within it (data/scenarios/target's Behold the Sinister Six! case).
-beholdSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+beholdSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 beholdSpec s registry = Spec.describe s "Behold the Sinister Six!" $ do
   Spec.it s "CR 601.2c four creature cards holding three names offer at most three targets" $ do
     swamp <- S.printingOf s registry "Swamp"
@@ -450,7 +454,7 @@ beholdSpec s registry = Spec.describe s "Behold the Sinister Six!" $ do
     Spec.assertEqWith s "all four are offered" (fmap Set.size (Map.elems offered)) [4]
     Spec.assertEqWith s "at most three are announced" (Map.elems (Target.aimingRanges Nothing (Just S.alice) spellId Nothing slots offered board)) [(0, 3)]
 
-unburySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+unburySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 unburySpec s registry = Spec.describe s "Unbury" $ do
   let fixture = do
         swamp <- S.printingOf s registry "Swamp"
@@ -478,7 +482,7 @@ unburySpec s registry = Spec.describe s "Unbury" $ do
       (Set.map Recipient.objectOf (Map.findWithDefault Set.empty (SlotName.MkSlotName (Text.pack "second")) offered))
       (Set.fromList (fmap Just [giantA, giantB, pikerId, changelingId]))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   unburySpec s registry
   beholdSpec s registry
@@ -2038,7 +2042,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   -- CR 601.2c with one legal answer: bound unasked.
   forcedTargetSpec s registry
 
-razorfinSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+razorfinSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 razorfinSpec s registry = Spec.describe s "HasCountersOfAnyKind (CR 122.1)" $ do
   Spec.it s "CR 122.1 Razorfin Abolisher returns the creature with a counter on it" $ do
     built <- razorfinBoard s registry
@@ -2078,7 +2082,7 @@ razorfinSpec s registry = Spec.describe s "HasCountersOfAnyKind (CR 122.1)" $ do
 -- Razorfin Abolisher's board: alice's settled Abolisher and two Islands for the
 -- {1}{U}, bob's Hill Giant carrying a stun counter and his counterless Goblin
 -- Piker. Nothing if the printing stopped declaring exactly one ability.
-razorfinBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Maybe (GameState.GameState, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), ObjectId.ObjectId, ObjectId.ObjectId))
+razorfinBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Maybe (GameState.GameState, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), ObjectId.ObjectId, ObjectId.ObjectId))
 razorfinBoard s registry = do
   abolisher <- S.printingOf s registry "Razorfin Abolisher"
   island <- S.printingOf s registry "Island"
@@ -2165,7 +2169,7 @@ celestineGraveyard piker wolves bolt gained =
 -- The bound is NOT a printed literal, and the two cases below are what say so: a
 -- card out of range on one board is in range on another that differs only in how
 -- much life was gained, and a board with no gain at all admits nothing.
-celestineSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+celestineSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 celestineSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)" $ do
   -- THE PROVING CASE, and the MOVING-BOUND control in one: the same graveyard
   -- judged at two life totals. At 2 the Wolves are out of range; at 4 they are in
@@ -2275,7 +2279,7 @@ celestineSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)" $ do
 --
 -- THREE SEATS, so "your graveyard" (CR 109.5's you, alice) is a different zone
 -- from the damaged player's.
-warsingerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+warsingerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 warsingerSpec s registry =
   let board = do
         warsinger <- S.printingOf s registry "Venerable Warsinger"
@@ -2346,7 +2350,7 @@ warsingerPlan bait p = case p of
 -- nothing happening. The Bolt is what makes a filter that had stopped narrowing by
 -- card type visible, since the fallback takes the smallest legal recipient either
 -- way.
-stirTheGraveSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+stirTheGraveSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 stirTheGraveSpec s registry =
   let boardOf graveyard swamps = do
         stir <- S.printingOf s registry "Stir the Grave"
@@ -2400,7 +2404,7 @@ stirTheGraveSpec s registry =
 -- The two runs differ in EXACTLY ONE thing: which graveyard the mana value 2
 -- creature card sits in. Both announce X = 2, both name bob in the player slot,
 -- both pay the same {2}{B} off the same three Swamps, off one board.
-borrowedExhumationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+borrowedExhumationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 borrowedExhumationSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)" $ do
   Spec.it s "CR 601.2c the joint check re-derives a jointly judged slot against the announced X" $ do
     swamp <- S.printingOf s registry "Swamp"
@@ -2520,7 +2524,7 @@ answeringItzquinth dealer victim p = case p of
 -- TWO BOARDS differing in exactly ONE thing: whether bob has a Wall of Stone. The
 -- same two Mountains pay the same {2} on both, and the same Itzquinth enters the
 -- same way, so neither answer is about mana or about the payment.
-itzquinthSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+itzquinthSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 itzquinthSpec s registry = Spec.describe s "Announcing a trigger's targets (CR 603.3d)" $ do
   Spec.it s "CR 603.3d a trigger's announcement naming one creature in both slots is asked again" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -2622,7 +2626,7 @@ answeringItzquinthAfresh dealer p = case p of
 -- THREE SEATS, which is what makes two opponents an over-count rather than the
 -- one answer the slot allows; each of them holds exactly one card, so the discard
 -- is visible as an empty hand and the two seats are told apart.
-ravenousRatsSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+ravenousRatsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ravenousRatsSpec s registry = Spec.describe s "A trigger's announced count (CR 603.3d)" $ do
   Spec.it s "CR 601.2c through CR 603.3d announcing two targets for a one-target slot is asked again" $ do
     rats <- S.printingOf s registry "Ravenous Rats"
@@ -2659,7 +2663,7 @@ overCounting p = case p of
 -- Her answerer records every ChooseTargets offer and answers it with nothing,
 -- which the cast's CR 601.2e check reverses, so the Giant can die only where
 -- the target was bound without asking.
-forcedTargetSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+forcedTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 forcedTargetSpec s registry =
   let run other = do
         swamp <- S.printingOf s registry "Swamp"
@@ -2697,9 +2701,10 @@ refusingTargets p = case p of
 -- back whenever it is offered and for carol's Llanowar Elves otherwise, so a
 -- re-aim that offered the current target ("another legal target") would leave
 -- Giant Growth where it was.
-deflectionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+deflectionSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 deflectionSpec s registry =
-  let run others = do
+  let run :: (Stack.HasCallStack) => [(PlayerId.PlayerId, String)] -> m (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
+      run others = do
         forest <- S.printingOf s registry "Forest"
         island <- S.printingOf s registry "Island"
         piker <- S.printingOf s registry "Goblin Piker"
@@ -2755,7 +2760,7 @@ deflectionSpec s registry =
 -- the Bears and Llanowar Elves, the only other creature. Her answer names the
 -- Bears whether or not they are offered, so a re-aim offering only recipients
 -- outside the slot leaves the Giant tapped.
-flectomancerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+flectomancerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 flectomancerSpec s registry =
   Spec.it s "CR 115.7e Goblin Flectomancer moves Frost Breath's first target onto its second" $ do
     island <- S.printingOf s registry "Island"
@@ -2811,7 +2816,7 @@ aimFealty twice giantId p = case p of
 -- Twisted Fealty cast by alice at bob's Hill Giant, its up-to-one Role slot left
 -- empty or aimed at the same Giant, then bob's Deflection cast at it with the
 -- same four Islands either way. Answers the stack depth afterwards.
-deflectFealty :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m Int
+deflectFealty :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m Int
 deflectFealty s registry twice = do
   mountain <- S.printingOf s registry "Mountain"
   island <- S.printingOf s registry "Island"

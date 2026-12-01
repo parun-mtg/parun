@@ -3,6 +3,7 @@ module Parun.Codec.PlacementSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Placement as Placement
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -15,7 +16,7 @@ import qualified Parun.Types.Placement as Placement.Type
 import qualified Parun.Types.Readiness as Readiness.Type
 import qualified Parun.Types.TapState as TapState.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Placement" $ do
   Spec.it s "only a card is required" $
     Common.assertCodec s Placement.codec (plain "Goblin Piker") " {\"card\":\"Goblin Piker\"} "

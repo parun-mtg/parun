@@ -41,6 +41,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
@@ -88,7 +89,7 @@ foraged answer gs =
 -- offered list. PINNED by position rather than searched: an answerer that took
 -- whatever was legal would find three cards again after a mutation and keep the
 -- case green.
-takingExiles :: [Int] -> Prompt.Prompt r -> r
+takingExiles :: (Stack.HasCallStack) => [Int] -> Prompt.Prompt r -> r
 takingExiles positions p = case p of
   Prompt.ChooseOptional {} -> OptionalDecision.Exercises
   Prompt.ChooseForage {} -> ForageMode.ExileCards
@@ -123,7 +124,7 @@ namesIn zone gs = List.sort (Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf 
 names :: [Printing.Printing] -> [CardName.CardName]
 names = List.sort . fmap S.printingName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Forage" $ do
   Spec.it s "CR 701.61a foraging exiles the three cards the forager chose" $ do
     sentries <- S.printingOf s registry "Treetop Sentries"

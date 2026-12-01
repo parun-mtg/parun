@@ -1,5 +1,6 @@
 module Parun.Codec.AttackLimitUnlessSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackLimitUnless" $ do
   -- "limit" and not "affected": a bound names no creature, and the key set is
   -- what tells a reader of the card file which payload shape this is.

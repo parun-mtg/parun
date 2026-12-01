@@ -1,5 +1,6 @@
 module Parun.Codec.PlayerCountersPlacedSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerCountersPlaced" $ do
   -- The players differ and so do the counts, so a codec swapping either pair
   -- would not round-trip.

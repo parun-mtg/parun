@@ -1,5 +1,6 @@
 module Parun.Codec.ForbidBeingBlockedSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.Trait as Trait
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForbidBeingBlocked" $ do
   -- CR 509.1b. Three keys.
   Spec.it s "MkForbidBeingBlocked, every key" $

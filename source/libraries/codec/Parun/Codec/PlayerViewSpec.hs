@@ -4,6 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.PlayerView as PlayerView
 import qualified Parun.Codec.SeatViewSpec as SeatViewSpec
@@ -18,7 +19,7 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Undoing as Undoing
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerView" $ do
   Spec.it s "every key" $
     Common.assertCodec s PlayerView.codec testView testViewJson

@@ -1,6 +1,7 @@
 module Parun.Codec.TappedForManaSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.TappedForMana as TappedForMana
 import qualified Parun.JsonCodec.Common as Common
@@ -30,7 +31,7 @@ testSnapshot =
 testSnapshotJson :: String
 testSnapshotJson = "{\"object\":9,\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TappedForMana" $ do
   Spec.it s "MkTappedForMana, one type" $
     Common.assertCodec

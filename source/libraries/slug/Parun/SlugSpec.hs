@@ -1,10 +1,11 @@
 module Parun.SlugSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Slug" $ do
   Spec.describe s "fromText" $ do
     Spec.it s "works with the empty string" $ do

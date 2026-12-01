@@ -1,5 +1,6 @@
 module Parun.Codec.CostReductionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostReduction as CostReduction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -19,7 +20,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Subtype as Subtype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostReduction" $ do
   -- CR 601.2f, as Thrasta, Tempest's Roar costs {3} less for each other spell
   -- cast this turn.

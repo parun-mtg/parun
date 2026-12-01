@@ -12,6 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.JsonCodec.Codec as Codec
@@ -49,7 +50,7 @@ import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.When as When
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Match" $ do
   Spec.it s "--level, --mistakes and --persona set the search bot's budget and weights by name, in every seat or one" $ do
     let parse :: [String] -> Either String MatchOptions.MatchOptions
@@ -149,7 +150,7 @@ spec s registry = Spec.describe s "Match" $ do
 key :: Word.Word32 -> Key.Key
 key = Generator.key . S.seeded
 
-pair :: NonEmpty.NonEmpty (a, d) -> (d, d)
+pair :: (Stack.HasCallStack) => NonEmpty.NonEmpty (a, d) -> (d, d)
 pair matchup = case NonEmpty.toList matchup of
   [(_, one), (_, two)] -> (one, two)
   _ -> error "not two seats"
@@ -159,5 +160,5 @@ firstToAct :: Seq.Seq Timed.Timed -> Maybe Label.Label
 firstToAct = fmap (When.player . Timed.when) . Foldable.find ((== 1) . When.turn . Timed.when)
 
 -- The scenario a match game saves as, read back.
-saved :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
+saved :: (Stack.HasCallStack) => NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
 saved matchup timeline = Either.either (error . Text.unpack) id (Codec.decode Codec.Scenario.codec (Codec.encode Codec.Scenario.codec (Command.saved PrintingTable.empty Text.empty GameSettings.plain Map.empty matchup timeline)))

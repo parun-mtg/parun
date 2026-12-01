@@ -1,6 +1,7 @@
 module Parun.Codec.AgainstSlotSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AgainstSlot as AgainstSlot
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (AgainstSlot.AgainstSlot Quantity.Quantity)
 codec = AgainstSlot.codec Quantity.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AgainstSlot" $ do
   -- Which object to aim at, then what to read off it.
   Spec.it s "MkAgainstSlot" $

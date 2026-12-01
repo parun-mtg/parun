@@ -17,6 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -141,7 +142,7 @@ import qualified Parun.Types.Zone as Zone
 -- The Ogre is the only mana source on every board below, so every mana comes
 -- through it at 3 life apiece and no count here can be met another way. What
 -- separates the halves of a case is ONE life, or ONE Ogre, and nothing else.
-treasonousOgreSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+treasonousOgreSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
   -- ONE board for both halves, so what separates six red mana from seven is only
   -- how many activations CR 119.4 admits at 20 life: six, and not one and not
@@ -209,7 +210,7 @@ treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
     Spec.assertEqWith s "asked four times, the Ogre the only candidate each time" (fmap length offers) [1, 1, 1, 1]
 
 -- Alice at `life` life with `copies` Treasonous Ogres and nothing else.
-ogreBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Integer -> m GameState.GameState
+ogreBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Integer -> m GameState.GameState
 ogreBoard s registry copies life = do
   ogre <- S.printingOf s registry "Treasonous Ogre"
   pure (atLife life (alicePermanents (replicate copies ogre)))
@@ -223,7 +224,7 @@ ogreBoard s registry copies life = do
 -- Goblin Piker makes no mana, so every mana on these boards comes through the
 -- Altar or the Tower and the counts below cannot be met any other way. What
 -- separates the two halves of each case is ONE Piker and nothing else.
-sharedVictimSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sharedVictimSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedVictimSpec s registry = Spec.describe s "Two mana sources over one creature" $ do
   -- With one Piker the sacrifices are exclusive, so the best board is the
   -- Tower's free {C} beside the Altar's {C}{C}. Four wants both sacrifices.
@@ -275,7 +276,7 @@ sharedVictimSpec s registry = Spec.describe s "Two mana sources over one creatur
     Spec.assertEqWith s "two candidates, then the one the sacrifice did not spend" (fmap length offers) [2, 1]
 
 -- Alice's Ashnod's Altar, her Phyrexian Tower and `victims` Goblin Pikers.
-sharedVictimBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+sharedVictimBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 sharedVictimBoard s registry victims = do
   altar <- S.printingOf s registry "Ashnod's Altar"
   tower <- S.printingOf s registry "Phyrexian Tower"
@@ -298,7 +299,7 @@ paysGeneric n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [M
 -- What separates the halves of each case is ONE Piker and nothing else. Neither
 -- Drum is a creature, so CR 302.6 gates nothing here and S.addPermanent settles
 -- every permanent besides.
-sharedTapSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sharedTapSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedTapSpec s registry = Spec.describe s "Two tapping costs over one creature" $ do
   Spec.it s "CR 118.3 one creature cannot pay for both Drums" $ do
     one <- sharedTapBoard s registry 1
@@ -335,7 +336,7 @@ sharedTapSpec s registry = Spec.describe s "Two tapping costs over one creature"
     Spec.assertBool s (offersCast rites (alicePermanents [drum, piker])) "offered"
 
 -- Alice's two Springleaf Drums and `creatures` Goblin Pikers.
-sharedTapBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+sharedTapBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 sharedTapBoard s registry creatures = do
   drum <- S.printingOf s registry "Springleaf Drum"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -352,7 +353,7 @@ sharedTapBoard s registry creatures = do
 -- case is ONE Elves and nothing else. S.addPermanent settles what it places, so CR
 -- 302.6 does not gate the Elves' own {T}; the "one Elves makes one" positive is
 -- what would fail if it did.
-selfTapSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfTapSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfTapSpec s registry = Spec.describe s "A self-tap and an other-tap over one creature" $ do
   Spec.it s "CR 118.3 a Drum and one Elves make one mana, not two" $ do
     drum <- S.printingOf s registry "Springleaf Drum"
@@ -408,7 +409,7 @@ selfTapSpec s registry = Spec.describe s "A self-tap and an other-tap over one c
 --
 -- The Battery's own {T} is a third claim, on a pool of one -- itself -- that no
 -- other claim meets, so it neither pays nor blocks these two.
-crewedBatterySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+crewedBatterySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 crewedBatterySpec s registry = Spec.describe s "A threshold tap and a counted tap in one cost" $ do
   Spec.it s "CR 118.3 one creature cannot pay both tapping components" $ do
     one <- crewedBatteryBoard s registry 1
@@ -432,7 +433,7 @@ crewedBatterySpec s registry = Spec.describe s "A threshold tap and a counted ta
 -- Alice's Synthetic Crewed Battery and `creatures` Goblin Pikers. What separates
 -- the halves of each case above is ONE Piker and nothing else; the Battery is no
 -- creature, so CR 302.6 gates nothing and S.addPermanent settles the Pikers.
-crewedBatteryBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+crewedBatteryBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 crewedBatteryBoard s registry creatures = do
   battery <- S.printingOf s registry "Synthetic Crewed Battery"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -445,7 +446,7 @@ crewedBatteryBoard s registry creatures = do
 -- never both, because CR 601.2g's mana window comes before CR 601.2h's payment
 -- and both sacrifices happen. The two halves were asked apart, so the cast was
 -- offered and the payment then rolled back (#1134).
-villageRitesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+villageRitesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its source's" $ do
   -- The OFFER and not the outcome: an overstated supply and a correct one both
   -- leave the spell uncast, since the payment after a bad offer just fails. What
@@ -499,7 +500,7 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
 -- answers False for a mana ability on every board (CR 605.3b): every assertion
 -- here reads the menu Action.legalActions builds, or the board a priority loop
 -- leaves behind.
-chromaticSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+chromaticSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 chromaticSpec s registry = Spec.describe s "Chromatic Sphere and Chromatic Star" $ do
   Spec.it s "CR 605.1a the Star's ability is a mana ability and the Sphere's draw disqualifies its own" $ do
     star <- S.printingOf s registry "Chromatic Star"
@@ -587,7 +588,7 @@ isActivateOf oid action = case action of
 -- Sol Ring ({1} Artifact, "{T}: Add {C}{C}") is the control on every board here:
 -- the same {T}, the same colourless production, and no mill. It is what says a
 -- Millikin assertion below fails on the mill rather than on the board.
-millikinSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+millikinSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 millikinSpec s registry = Spec.describe s "Millikin" $ do
   Spec.it s "Millikin is a {2} 0/1 Artifact Creature whose one ability mills as a cost" $ do
     millikin <- S.printingOf s registry "Millikin"
@@ -658,7 +659,7 @@ offersCast printing board =
 -- Here rather than in ResolveSpec for the reason the mana window is: the
 -- subsystem is mana, and this is the second of the two places mana reaches a
 -- pool.
-burningTreeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+burningTreeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 burningTreeSpec s registry = Spec.describe s "Burning-Tree Emissary" $ do
   -- CR 109.5: "add {R}{G}" says "you", which for a triggered ability is the
   -- controller of the object when it triggered -- not the same seat as the active
@@ -706,7 +707,7 @@ plainGreen = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Gre
 -- colour the ANSWER settled. The colour answerer keys on the seat the
 -- ChooseManaType prompt names -- alice red, bob green, carol blue -- so the
 -- pool says which seat was instructed as well as how much they got.
-stadiumVendorsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+stadiumVendorsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 stadiumVendorsSpec s registry =
   let -- Pinned to `who` by NAME out of the offer rather than by index, and
       -- FILTERED rather than invented: a scope that never offered them takes the
@@ -788,7 +789,7 @@ retainedGreen = plainGreen {ManaUnit.retention = ManaRetention.UntilEndOfTurn}
 -- alone, "that player" and "an opponent of the controller" name the same seat.
 -- carol takes the upkeep, alice controls Shizuko, and bob is the third seat that
 -- separates them.
-shizukoSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+shizukoSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 shizukoSpec s registry = Spec.describe s "Shizuko, Caller of Autumn" $ do
   -- Gameplay level: the floated mana is ordinary mana, so carol can spend it. The
   -- two boards differ in ONE thing -- whose upkeep the trigger fired on -- and
@@ -854,7 +855,7 @@ poolOf pid gs = case Game.poolOf pid gs of
 --
 -- Nothing is omitted from the card, so parun's Geosurge is neither stricter nor
 -- weaker than printed.
-geosurgeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+geosurgeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 geosurgeSpec s registry = Spec.describe s "Geosurge" $ do
   -- CR 106.6 asked of a payment that is NO cast. Chromatic Star ("{1}, {T},
   -- Sacrifice this artifact: Add one mana of any color") is a mana ability whose
@@ -883,9 +884,10 @@ geosurgeSpec s registry = Spec.describe s "Geosurge" $ do
 -- alice with four untapped Mountains and Geosurge in hand, before and after she
 -- casts it and the sorcery resolves. The pair differs in nothing a test set up:
 -- the second board is the first one played forward.
-geosurgeBoards :: Printing.Printing -> Printing.Printing -> (GameState.GameState, GameState.GameState)
+geosurgeBoards :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> (GameState.GameState, GameState.GameState)
 geosurgeBoards geosurge mountain =
   let (before, geoId) = S.handOne geosurge (S.landsInPlay mountain 4)
+      cast_ :: GameState.GameState
       cast_ = S.runPure S.identityAnswer before (S.cast S.alice geoId)
    in (before, S.runPure S.identityAnswer cast_ Stack.resolveTop)
 
@@ -901,7 +903,7 @@ geosurgeBoards geosurge mountain =
 -- Geosurge above is the same rule on the stack road, and the pair is what proves
 -- the two roads agree: the restriction rides Parun.Types.ManaAddition, and
 -- Mana.manaOptionsOfGiven is what stamps it onto the units this road adds.
-workshopSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+workshopSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 workshopSpec s registry = Spec.describe s "Mishra's Workshop" $ do
   -- The discriminating pair, twice over. Two SPELLS: Sol Ring ({1} Artifact) is
   -- what the restriction admits and Goblin Piker ({1}{R} Creature) is what it
@@ -944,7 +946,7 @@ workshopSpec s registry = Spec.describe s "Mishra's Workshop" $ do
 -- Synthetic Lasting Spring ({2} Artifact, "{T}: Add {C}. Until end of turn, you
 -- don't lose this mana as steps and phases end") is that card and nothing else,
 -- so the only thing the case can read is the retention.
-lastingSpringSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+lastingSpringSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastingSpringSpec s registry = Spec.describe s "Synthetic Lasting Spring" $ do
   -- Two boards differing in ONE permanent -- Serum Powder ({3} Artifact, "{T}:
   -- Add {C}") is the same tap for the same one colourless with no rider on it,
@@ -1021,7 +1023,7 @@ retainedColorless = (plainOf ManaType.Colorless) {ManaUnit.retention = ManaReten
 -- CR 602.2b is the rule that makes the two subjects different payments: an
 -- ability's cost is paid under CR 601.2h as a spell's is, but the object it is
 -- paid for is the ability's source and not a spell.
-omenHawkerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+omenHawkerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 omenHawkerSpec s registry = Spec.describe s "Omen Hawker" $ do
   -- The board is chosen so that the two readings of the field cannot agree:
   -- alice has NO LANDS, so the Hawker is the only mana in the game, and the
@@ -1162,7 +1164,7 @@ hawkerMana manaType =
 -- rider's predicate cannot come out right here by luck; and its rider carries a
 -- real predicate -- "an instant or sorcery spell" -- where the Halfling's
 -- narrows nothing, so the condition field is proven rather than merely present.
-boseijuSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+boseijuSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 boseijuSpec s registry = Spec.describe s "Boseiju, Who Shelters All" $ do
   -- The pair, one mana source apart. Divination ({2}{U} Sorcery, "Draw two
   -- cards") is the victim, and alice's three lands are exactly its three mana --
@@ -1201,6 +1203,7 @@ boseijuSpec s registry = Spec.describe s "Boseiju, Who Shelters All" $ do
 -- S.cast and not S.spellOnStack: that helper bypasses cost payment, which leaves
 -- Parun.Types.Object.manaSpent empty and makes every assertion here vacuous.
 counteredAfter ::
+  (Stack.HasCallStack) =>
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
@@ -1212,6 +1215,7 @@ counteredAfter filler cancel island alicesLands victim =
       withBob = S.landsFor island S.bob 3 stocked
       (g1, victimId) = S.handOne victim withBob
       (cancelId, board) = S.addHandCard cancel S.bob g1
+      cast_ :: GameState.GameState
       cast_ = S.runPure S.identityAnswer board (S.cast S.alice victimId)
       answered = S.runPure S.identityAnswer cast_ (S.cast S.bob cancelId)
    in (victimId, List.foldl' (\gs _ -> S.runPure S.identityAnswer gs Stack.resolveTop) answered [1 .. 2 :: Int])
@@ -1237,7 +1241,7 @@ counteredAfter filler cancel island alicesLands victim =
 -- happened. Parun.Support's aggressiveAnswer attacks with everything the engine
 -- offers, so which creatures may attack is the engine's answer and not the
 -- script's.
-generatorServantSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+generatorServantSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 generatorServantSpec s registry = Spec.describe s "Generator Servant" $ do
   Spec.it s "CR 106.6a the creature the Servant's mana paid for attacks the turn it arrives" $ do
     servant <- S.printingOf s registry "Generator Servant"
@@ -1283,7 +1287,7 @@ generatorServantSpec s registry = Spec.describe s "Generator Servant" $ do
 -- is empty -- bob's life, or how many Pikers alice has -- so a trigger that fired
 -- and copied nothing, or copied the wrong spell, fails the same assertion as one
 -- that never fired.
-pyromancersGogglesSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+pyromancersGogglesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 pyromancersGogglesSpec s registry = Spec.describe s "Pyromancer's Goggles" $ do
   Spec.it s "CR 106.6 / 603.7a the Goggles' mana copies the red instant it was spent on" $ do
     goggles <- S.printingOf s registry "Pyromancer's Goggles"
@@ -1361,7 +1365,7 @@ isSpellCountered event = case event of
 -- already forced the mana onto a legendary spell. That is why it cannot stand in
 -- for Boseiju above: an implementation reading the RESTRICTION where the rider
 -- belongs passes every case here.
-delightedHalflingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+delightedHalflingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 delightedHalflingSpec s registry = Spec.describe s "Delighted Halfling" $ do
   -- alice has the Halfling and NO LANDS, so its mana is the only mana in the
   -- game and Tinybones Joins Up ({B} Legendary Enchantment) is paid off it and
@@ -1401,6 +1405,7 @@ delightedHalflingSpec s registry = Spec.describe s "Delighted Halfling" $ do
 -- nothing draws, and the caster's answerer is the caller's -- the Halfling's
 -- any-colour ability needs its colour pinned, a Swamp does not.
 counteredWith ::
+  (Stack.HasCallStack) =>
   (forall r. Prompt.Prompt r -> r) ->
   Printing.Printing ->
   Printing.Printing ->
@@ -1411,6 +1416,7 @@ counteredWith answer victim cancel island alicesBoard =
   let withBob = S.landsFor island S.bob 3 alicesBoard
       (g1, victimId) = S.handOne victim withBob
       (cancelId, board) = S.addHandCard cancel S.bob g1
+      cast_ :: GameState.GameState
       cast_ = S.runPure answer board (S.cast S.alice victimId)
       answered = S.runPure S.identityAnswer cast_ (S.cast S.bob cancelId)
    in (victimId, List.foldl' (\gs _ -> S.runPure S.identityAnswer gs Stack.resolveTop) answered [1 .. 2 :: Int])
@@ -1442,7 +1448,7 @@ blackYield p = case p of
 -- offer is white, blue, black, red, green): an implementation that picks for the
 -- player, or a transcript that ran out and fell back to Replay.defaultAnswer,
 -- adds white and fails here.
-quirionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+quirionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 quirionSpec s registry = Spec.describe s "Quirion Sentinel" $ do
   Spec.it s "CR 105.4 the resolving trigger offers the five colours and adds the one answered" $ do
     quirion <- S.printingOf s registry "Quirion Sentinel"
@@ -1528,7 +1534,7 @@ plainColor color = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored col
 -- projection. Elvish Hunter's "target creature doesn't untap during its
 -- controller's next untap step" separates them where no projection can see it, on
 -- Object.doesNotUntapFor.
-interchangeableSourcesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+interchangeableSourcesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana sources" $ do
   Spec.it s "CR 106.6 the acquisition behind a choice does not split the mana baking it" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -2210,7 +2216,7 @@ haunts hauntingCard haunted gs =
 
 -- Alice casts this card from her hand at `aimed`, paying from `lands` alone,
 -- and it resolves: the board CR 601.2g's window then opens on.
-castResolving :: Set.Set ObjectId.ObjectId -> Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castResolving :: (Stack.HasCallStack) => Set.Set ObjectId.ObjectId -> Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castResolving lands spell aimed board =
   let (inHand, card) = S.handOne spell board
       answer :: Prompt.Prompt r -> r
@@ -2222,7 +2228,7 @@ castResolving lands spell aimed board =
 
 -- Three Elves, bob's Bears and Mending Hands resolved at the creature `aim`
 -- picks from the Elves and the Bears.
-mendingHandsBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> (NonEmpty.NonEmpty ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId) -> m (NonEmpty.NonEmpty ObjectId.ObjectId, GameState.GameState)
+mendingHandsBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> (NonEmpty.NonEmpty ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId) -> m (NonEmpty.NonEmpty ObjectId.ObjectId, GameState.GameState)
 mendingHandsBoard s registry aim = do
   elf <- S.printingOf s registry "Llanowar Elves"
   bears <- S.printingOf s registry "Grizzly Bears"
@@ -2235,7 +2241,7 @@ mendingHandsBoard s registry aim = do
 
 -- Three Elves, and Salt Road Skirmish resolved at bob's Bears, paid from four
 -- Swamps.
-saltRoadBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty ObjectId.ObjectId, GameState.GameState)
+saltRoadBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty ObjectId.ObjectId, GameState.GameState)
 saltRoadBoard s registry = do
   elf <- S.printingOf s registry "Llanowar Elves"
   bears <- S.printingOf s registry "Grizzly Bears"
@@ -2265,7 +2271,7 @@ onBattlefield criterion =
 
 -- The lengths of what CR 601.2g's window offered on three Elves and bob's
 -- Bears once `write` has stored a row about the Bears and the first Elf.
-namedRowOffers :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> (ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState) -> m [Int]
+namedRowOffers :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> (ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState) -> m [Int]
 namedRowOffers s registry write = do
   elf <- S.printingOf s registry "Llanowar Elves"
   bears <- S.printingOf s registry "Grizzly Bears"
@@ -2382,7 +2388,7 @@ plainRed = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, 
 --
 -- The Zealot's FIRST ability is unrestricted and adds ONE mana, so there is no
 -- unrestricted route to {1}{U} on this board either way.
-overgrownZealotSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+overgrownZealotSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 overgrownZealotSpec s registry = Spec.describe s "Overgrown Zealot" $ do
   Spec.it s "CR 116.2b the Zealot's two mana turn a face-down creature face up" $ do
     board <- zealotBoard s registry
@@ -2425,7 +2431,7 @@ zealotPaying p = case p of
 
 -- The shared board: the face-down permanent, the Zealot, and a second Kadena's
 -- Silencer in hand. Nothing else alice controls is untapped.
-zealotBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Maybe (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId))
+zealotBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Maybe (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId))
 zealotBoard s registry = do
   island <- S.printingOf s registry "Island"
   silencer <- S.printingOf s registry "Kadena's Silencer"
@@ -2456,7 +2462,7 @@ zealotBoard s registry = do
 -- half's mana cost), which the three Towers and the two Peepers pay exactly --
 -- and Roaring Furnace's {1}{R} is unpayable on it, so the offered list is one
 -- door rather than two.
-creepingPeeperSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+creepingPeeperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 creepingPeeperSpec s registry = Spec.describe s "Creeping Peeper" $ do
   Spec.it s "CR 116.2m the Peeper's mana pays an unlock cost" $ do
     (roomId, before) <- peeperBoard s registry
@@ -2488,7 +2494,7 @@ steamingSauna = CardName.MkCardName (Text.pack "Steaming Sauna")
 -- Two Creeping Peepers, three Reliquary Towers and a Room with both doors shut,
 -- in alice's precombat main phase with priority and an empty stack -- CR 709.5e's
 -- window, which Parun.RoomSpec's own boards state the same way.
-peeperBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
+peeperBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
 peeperBoard s registry = do
   peeper <- S.printingOf s registry "Creeping Peeper"
   tower <- S.printingOf s registry "Reliquary Tower"
@@ -2508,7 +2514,7 @@ peeperBoard s registry = do
         }
     )
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   treasonousOgreSpec s registry
   sharedVictimSpec s registry

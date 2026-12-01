@@ -1,6 +1,7 @@
 module Parun.Codec.AbilityWasActivatedSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -15,7 +16,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityWasActivated" $ do
   Spec.it s "MkAbilityWasActivated, every key" $
     Common.assertCodec

@@ -139,6 +139,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -219,7 +220,7 @@ import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "FaceDown" $ do
   offerSpec s registry
   castSpec s registry
@@ -262,7 +263,7 @@ spec s registry = Spec.describe s "FaceDown" $ do
 --     that is also a creature and CR 704.5m buries an unattached one; a
 --     destination that was chosen and then not stored would go green here and
 --     land in the graveyard on the next pass.
-turnUpAttachSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnUpAttachSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnUpAttachSpec s registry = Spec.describe s "Turning an Aura face up" $ do
   Spec.it s "CR 303.4k Gift of Doom turned face up attaches to a creature its face-up enchant ability admits" $ do
     swamp <- S.printingOf s registry "Swamp"
@@ -391,7 +392,7 @@ turnUpAttachSpec s registry = Spec.describe s "Turning an Aura face up" $ do
 -- holds Backslide, {1}{U} "Turn target creature with a morph ability face down".
 -- The Tracker is the victim on purpose: 3/3 differs from CR 708.2a's 2/2 on BOTH
 -- axes, so "it became a 2/2" cannot pass on a permanent nothing touched.
-turnFaceDownSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnFaceDownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnFaceDownSpec s registry = Spec.describe s "Turning face down" $ do
   -- THE PROVING TEST, and its discriminating leg is the target set: CR 702.37e's
   -- "a morph ability" is a keyword FAMILY, so Backslide reaches the Tracker
@@ -490,7 +491,7 @@ aimAtCreature oid p = case p of
 -- where a turning-over restamps a suspect past Turn to Frog's removal. What
 -- stays here is their board's negative: Ixidron turns bob's Ainok Tracker face
 -- down, and Turn to Frog takes the morph cost it would turn up with.
-restampSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+restampSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 restampSpec s registry = Spec.describe s "Timestamps (CR 613.7f)" $ do
   -- CR 702.37e's parenthetical, with CR 708.8: "if the permanent wouldn't have a
   -- morph cost if it were face up, it can't be turned face up this way", and an
@@ -528,7 +529,7 @@ restampSpec s registry = Spec.describe s "Timestamps (CR 613.7f)" $ do
 -- deals 3 to each other creature: the three face-down 2/2s die and the token
 -- keeps 3 damage. Were the sweep run only after the resolution, nothing would be
 -- face down when the power is read, and Ixidron would deal 0.
-asEntersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+asEntersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 asEntersSpec s registry = Spec.describe s "As-enters inside a resolution (CR 614.1c)" $ do
   -- CR 614.1c / 603.10: the sweep is part of Ixidron's entry, so the board
   -- "immediately after" it has bob's Soul Warden face down, abilityless, and its
@@ -614,7 +615,7 @@ suspecting oid gs =
 -- Cast Turn to Frog at `victim` and let it resolve, so CR 613.7b stamps its
 -- removal at that moment. bob casts it, since it is his creature the case is
 -- about and his lands the board carries.
-frogging :: Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+frogging :: (Stack.HasCallStack) => Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 frogging frog victim gs =
   let (oid, withCard) = S.addHandCard frog S.bob gs
    in S.runPure (aimAtCreature victim) withCard (S.cast S.bob oid >> Stack.resolveTop >> Engine.settleForPriority)
@@ -693,7 +694,7 @@ castAndResolve morph facing gs oid =
 -- The Piker is the untouched control on the same board, and the turn-face-up leg
 -- is the same permanent differing in one thing: CR 708.8 reverts the copiable
 -- values, so the listing has to disappear as cleanly as it arrived.
-listedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+listedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 listedSpec s registry = Spec.describe s "Listed characteristics" $ do
   -- THE PROVING TEST.
   Spec.it s "CR 708.2 Cyber Conversion's listed characteristics replace both the printed ones and CR 708.2a's defaults" $ do
@@ -828,7 +829,7 @@ aimAtByFiltering oid p = case p of
 -- CR 701.27b: Synthetic Veiled Witness, "Whenever a permanent you control is
 -- turned face down, draw a card", watching every road over. alice's library
 -- count is the observable: nothing else on these boards draws.
-turnedFaceDownSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnedFaceDownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnedFaceDownSpec s registry = Spec.describe s "Turned face down" $ do
   -- THE PROVING TEST. The negative leg is the same Conversion from the same
   -- board at a Piker bob controls, which the Filter's "you control" refuses
@@ -1013,7 +1014,7 @@ copying original p = case p of
 
 -- CR 702.37d: "You can't normally cast a card face down. A morph ability allows
 -- you to do so." Two casts of one card, offered side by side and gated apart.
-offerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+offerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 offerSpec s registry = Spec.describe s "Offer" $ do
   -- CR 702.37a prices the face-down cast at {3} and CR 118.9's alternative
   -- replaces the mana cost, so three Mountains buy the morph cast and not the
@@ -1083,7 +1084,7 @@ withChosenNames oid names gs =
   gs {GameState.objects = Map.adjust (\o -> o {Object.chosenNames = Map.singleton Acquisition.Own (fmap Set.singleton names)}) oid (GameState.objects gs)}
 
 -- CR 708.2a / 708.4: what the face-down spell and the permanent it becomes are.
-castSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 castSpec s registry = Spec.describe s "Cast" $ do
   -- THE PROVING TEST. Every axis rule 708.2a substitutes, read off the
   -- permanent the morph cast produced, against a card that differs from the
@@ -1144,7 +1145,7 @@ castSpec s registry = Spec.describe s "Cast" $ do
         Spec.assertEqWith s "face up" (fmap Object.facing (Game.lookupObject permanent after)) (Just Facing.FaceUp)
 
 -- CR 116.2b / 702.37e / 708.8: the special action.
-turnFaceUpSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnFaceUpSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnFaceUpSpec s registry = Spec.describe s "Turning face up" $ do
   -- CR 702.37e: the morph cost is REQUIRED. Ainok Tracker's is {4}{R}, so four
   -- Mountains left untapped after the {3} cast are one short and the action is
@@ -1614,7 +1615,7 @@ giftDestinationFilter printing =
 -- CR 701.40a / 708.3: a permanent PUT onto the battlefield face down, which is
 -- the other half of rule 708 from the morph cast above -- the object never
 -- passes through the stack, so nothing in castSpec's route touches it.
-manifestSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manifestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manifestSpec s registry = Spec.describe s "Manifest" $ do
   -- THE PAIR. The same board, the same card, the same door -- everything held
   -- fixed but the one rider -- driven through Event.changeZoneEntering rather
@@ -1741,7 +1742,7 @@ manifestSpec s registry = Spec.describe s "Manifest" $ do
 -- The Piker underneath it keeps CR 104.3c off the board and gives the library a
 -- second member, so "one card left the library" is a delta rather than an
 -- emptying.
-summonsBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, GameState.GameState, ObjectId.ObjectId)
+summonsBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, GameState.GameState, ObjectId.ObjectId)
 summonsBoard s registry = do
   summons <- S.printingOf s registry "Soul Summons"
   plains <- S.printingOf s registry "Plains"
@@ -1766,14 +1767,14 @@ summonsBoard s registry = do
 -- board has `extra` + 2 lands and the cast takes two, so what is left for a
 -- turn-face-up procedure is `extra` lands of the second colour either way the
 -- auto-tapper spends the generic.
-manifestedBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Int -> m (GameState.GameState, Maybe ObjectId.ObjectId)
+manifestedBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Int -> m (GameState.GameState, Maybe ObjectId.ObjectId)
 manifestedBoard s registry top extra = do
   mountain <- S.printingOf s registry "Mountain"
   manifestedWith s registry mountain top extra
 
 -- manifestedBoard with the second colour named, for a manifested card whose own
 -- costs are not red.
-manifestedWith :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Printing.Printing -> Int -> m (GameState.GameState, Maybe ObjectId.ObjectId)
+manifestedWith :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Printing.Printing -> Int -> m (GameState.GameState, Maybe ObjectId.ObjectId)
 manifestedWith s registry land top extra = do
   summons <- S.printingOf s registry "Soul Summons"
   plains <- S.printingOf s registry "Plains"
@@ -1788,7 +1789,7 @@ manifestedWith s registry land top extra = do
 -- Alteration, cast off two Islands at it while the Bears are the other creature
 -- it could enchant. `n` untapped lands of `land` are added only after, so the
 -- Aura's payment cannot spend them.
-alteredManifest :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Printing.Printing -> Int -> m (GameState.GameState, Maybe ObjectId.ObjectId)
+alteredManifest :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Printing.Printing -> Int -> m (GameState.GameState, Maybe ObjectId.ObjectId)
 alteredManifest s registry top land n = do
   island <- S.printingOf s registry "Island"
   bears <- S.printingOf s registry "Grizzly Bears"
@@ -1851,7 +1852,7 @@ aimedAt oid p = case p of
 -- third condition -- {2}{R} payable -- without which the turn-up would be off
 -- the menu for want of mana and the absence below would pass on a bug. That
 -- case is data/scenarios/face-down's; forestLand restates its listing below.
-enteringFaceDownSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+enteringFaceDownSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 enteringFaceDownSpec s registry = Spec.describe s "Entering face down" $ do
   -- THE PAIR, and the only thing that differs between the two boards is the
   -- rider's FaceDownState. Same library card, same three Mountains, same door
@@ -1939,7 +1940,7 @@ enterFaceDown printing pid gs =
 --
 -- Two Mountains, which is Break Open's {1}{R} exactly, and a Goblin Piker left in
 -- each library so CR 104.3c has nothing to fire on.
-whispererBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, Maybe ObjectId.ObjectId)
+whispererBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, Maybe ObjectId.ObjectId)
 whispererBoard s registry faceDowns = do
   whisperer <- S.printingOf s registry "Primal Whisperer"
   breakOpen <- S.printingOf s registry "Break Open"
@@ -1985,7 +1986,7 @@ whispererBoard s registry faceDowns = do
 --
 -- Every case reads the Whisperer's PROJECTED power and toughness, which is what
 -- CR 613.4c produces and what combat and CR 704.5f/704.5g go on to use.
-primalWhispererSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+primalWhispererSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 primalWhispererSpec s registry = Spec.describe s "Counting face-down creatures (CR 110.5)" $ do
   -- THE CONTROL, and the pair's other half: the same board with the three
   -- face-down permanents left out. The count is zero, so CR 613.4c's modifier is
@@ -2054,7 +2055,7 @@ tappedAmong oids gs = length (filter (\oid -> fmap Object.tapped (Game.lookupObj
 -- face down for CR 702.37a's and CR 702.168a's shared {3}, both become 2/2s, and
 -- only one of them lists ward {2}. Every case below that asserts something about
 -- disguise asserts the same thing about morph on the same board.
-disguiseSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+disguiseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 disguiseSpec s registry =
   let disguised = Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Disguised, FaceDownState.listed = FaceDownCharacteristics.disguisedValue, FaceDownState.turnsUpBefore = Set.empty}
       morphed = Facing.faceDown FaceDownReason.Morphed
@@ -2334,7 +2335,7 @@ ainokName = "Ainok Tracker"
 -- choice is the only choice there is: nothing here searches for a target that
 -- makes an assertion pass.
 wardedBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   String ->
@@ -2363,7 +2364,7 @@ wardedBoard s registry name facing = do
 -- CR 708.9: Synthetic Unmasking Witness, "Whenever a face-down permanent is
 -- revealed as it leaves the battlefield, draw a card". alice's library count is
 -- the observable: nothing else on unmaskBoard draws.
-unmaskingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+unmaskingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 unmaskingSpec s registry = Spec.describe s "Revealed as it leaves (CR 708.9)" $ do
   -- THE PROVING TEST. The negative leg is the same Murder from the same board at
   -- the face-up Piker.
@@ -2470,7 +2471,7 @@ unmaskingSpec s registry = Spec.describe s "Revealed as it leaves (CR 708.9)" $ 
 -- stocked. bob controls a face-down manifest with a Forest card underneath and a
 -- face-up Goblin Piker. Returns the board, Murder, Day of Judgment, the
 -- manifest, the Piker and the Witness.
-unmaskBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
+unmaskBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 unmaskBoard s registry = do
   swamp <- S.printingOf s registry "Swamp"
   forest <- S.printingOf s registry "Forest"
@@ -2501,7 +2502,7 @@ unmaskBoard s registry = do
 -- A three-player game in alice's main phase with priority: the Witness under
 -- her, her library stocked, and a Forest under bob, face down (a manifest) when
 -- `faceDown` holds and face up otherwise.
-departureBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+departureBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
 departureBoard s registry faceDown = do
   forest <- S.printingOf s registry "Forest"
   witness <- S.printingOf s registry "Synthetic Unmasking Witness"
@@ -2524,7 +2525,7 @@ departureBoard s registry faceDown = do
 -- A three-player game in alice's main phase with priority: eight Mountains
 -- under her and Ainok Tracker cast with `facing`, still on the stack. Returns
 -- the board and the spell.
-spellBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Facing.Facing -> m (GameState.GameState, ObjectId.ObjectId)
+spellBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Facing.Facing -> m (GameState.GameState, ObjectId.ObjectId)
 spellBoard s registry facing = do
   mountain <- S.printingOf s registry "Mountain"
   ainok <- S.printingOf s registry "Ainok Tracker"
@@ -2606,7 +2607,7 @@ attemptTurnUp taps decision permanent gs =
 -- One board and one face-down permanent throughout. The first two cases differ
 -- in NOTHING but alice's answer; the third differs only in whether she tapped
 -- anything at all.
-turnUpReversalSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnUpReversalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnUpReversalSpec s registry = Spec.describe s "Reversal at a special action" $ do
   Spec.it s "CR 734.1 the payer may keep the mana ability they activated while making the illegal play" $ do
     plains <- S.printingOf s registry "Plains"
@@ -2658,7 +2659,7 @@ turnUpReversalSpec s registry = Spec.describe s "Reversal at a special action" $
 -- X counts the TARGETS. Warbreak Trumpeter is the morph card, {R} 1/1, "Morph
 -- {X}{X}{R}" and "When this creature is turned face up, create X 1/1 red Goblin
 -- creature tokens", so its X is read by the EFFECT as the ability resolves.
-turnedUpXSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnedUpXSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnedUpXSpec s registry =
   let disguised = Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Disguised, FaceDownState.listed = FaceDownCharacteristics.disguisedValue, FaceDownState.turnsUpBefore = Set.empty}
    in Spec.describe s "Turned-up X" $ do

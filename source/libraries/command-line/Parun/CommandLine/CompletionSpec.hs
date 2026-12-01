@@ -1,5 +1,6 @@
 module Parun.CommandLine.CompletionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine.Completion as Completion
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Reply as Reply
@@ -10,7 +11,7 @@ import qualified Parun.CommandLine.Translate.Config as Translate.Config
 import qualified Parun.Spec as Spec
 import qualified System.Console.GetOpt as GetOpt
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.CommandLine.Completion" $ do
   Spec.describe s "complete" $ do
     Spec.it s "offers the commands beginning with the first word" $

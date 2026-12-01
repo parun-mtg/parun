@@ -12,6 +12,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Damage as Damage
@@ -64,7 +65,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Every number is distinct -- alice at 2 or 5, a 3/4 attacker, a floor of 1, a
 -- 4-life drain -- so no two readings of the rule land on the same total.
-worshipSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+worshipSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 worshipSpec s registry = Spec.describe s "Worship (CR 120.4c)" $ do
   -- The CONTROL is the same board with alice's creature taken away, so the only
   -- difference is the printed clause.
@@ -116,7 +117,7 @@ exchangingWithBob p =
 -- where one of the two players holds both roles, and because a downward set, an
 -- upward set and a self-set have to be read off one board to prove the row
 -- discriminates rather than that three boards differ.
-bloodletterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bloodletterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bloodletterSpec s registry = Spec.describe s "Bloodletter of Aclazotz (CR 119.4 / 119.5 / 701.12c)" $ do
   -- CR 120.4c, the control that matters: Worship's clause names DAMAGE, so it must
   -- not see a payment. The two boards differ in one thing -- what takes alice's
@@ -220,7 +221,7 @@ bloodletterSpec s registry = Spec.describe s "Bloodletter of Aclazotz (CR 119.4 
 --
 -- Every number is distinct -- 20 life, a gain of 5, two library cards, one card
 -- drawn -- so no two readings land on the same total.
-wordsOfWorshipSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wordsOfWorshipSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wordsOfWorshipSpec s registry = Spec.describe s "Words of Worship (CR 614.11)" $ do
   Spec.it s "CR 614.6 the draw never happens: alice gains 5 and her hand and library are untouched" $ do
     plains <- S.printingOf s registry "Plains"
@@ -330,7 +331,7 @@ emptyLibraryBoard plains wordsOfWorship =
 -- Every number is distinct -- an instruction naming three cards, four cards in
 -- bob's library, three in alice's, two in carol's, one card drawn each -- so no two
 -- readings land on the same count.
-almsCollectorSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+almsCollectorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 almsCollectorSpec s registry = Spec.describe s "Alms Collector (CR 121.2a)" $ do
   -- CR 616.1g: "one replacement effect may apply to an event, and another may apply
   -- to an event contained within the first". The instruction is the outer event and
@@ -425,7 +426,7 @@ collectorBoard island piker collector recall collecting =
 -- THREE SEATS wherever the clause's CR 109.5 "you" is the question, because a
 -- two-player board cannot tell "the row's controller" from "the player the event
 -- names" when one seat holds both roles.
-boonReflectionSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+boonReflectionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 boonReflectionSpec s registry = Spec.describe s "Boon Reflection (CR 119.10 / 614.1a)" $ do
   -- CR 120.3f: lifelink's gain is a life gain event like any other, so the row
   -- reaches it -- which is the half of this unit that no Effect.GainLife road can
@@ -459,7 +460,7 @@ boonReflectionSpec s registry = Spec.describe s "Boon Reflection (CR 119.10 / 61
     Spec.assertEqWith s "the same board without the row gains bob the printed 3" (S.lifeOf S.bob control) (Just 23)
     Spec.assertEqWith s "and drains alice 3, so she takes 3 + 3" (S.lifeOf S.alice control) (Just 14)
 
-ashiokSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ashiokSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ashiokSpec s registry = Spec.describe s "Ashiok, Wicked Manipulator (CR 119.4 / 614.6)" $ do
   -- Every number distinct: three cards in the library, two paid for, one left,
   -- and a life total that does not move at all. The SURVIVOR is named rather than
@@ -541,7 +542,7 @@ deflectionCombat blocker attacker wanted p = case p of
     S.allocateInOrder (\e -> Maybe.fromMaybe (length wanted) (List.elemIndex (DamageEvent.target e) wanted)) events share
   _ -> S.identityAnswer p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   worshipSpec s registry
   wordsOfWorshipSpec s registry

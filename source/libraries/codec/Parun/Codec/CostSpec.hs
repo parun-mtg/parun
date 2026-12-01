@@ -1,6 +1,7 @@
 module Parun.Codec.CostSpec where
 
 import qualified Data.Either as Either
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Json.Value as Value
@@ -18,7 +19,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 codec :: Codec.Codec (Cost.Cost Keyword.Keyword)
 codec = Cost.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Cost" $ do
   Spec.it s "MkCost, with a mana part and components" $
     Common.assertCodec

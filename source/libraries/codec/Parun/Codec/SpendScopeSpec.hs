@@ -1,5 +1,6 @@
 module Parun.Codec.SpendScopeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SpendScope as SpendScope
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.SpendScope as SpendScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpendScope" $ do
   Spec.it s "EveryPayment" $
     Common.assertCodec s SpendScope.codec SpendScope.EveryPayment " {\"type\":\"EveryPayment\"} "

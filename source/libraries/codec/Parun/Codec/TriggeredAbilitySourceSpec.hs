@@ -4,6 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -46,7 +47,7 @@ ability =
       TriggeredAbility.fixed = []
     }
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
   -- CR 603.3: the source permanent's id travels with the ability, which is why
   -- the ability resolves after the source has left (CR 113.7a). The key is

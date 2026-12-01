@@ -2,6 +2,7 @@ module Parun.Codec.VotedSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.Voted as Voted
 import qualified Parun.JsonCodec.Common as Common
@@ -17,7 +18,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- Parun.Codec.Ballot and Parun.Codec.BallotChoice have no spec of their own;
 -- these cases, one per choice, are it.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Voted" $ do
   -- CR 701.38b's object choice, shown to every player in a two-player game.
   Spec.it s "MkVoted, an object ballot" $

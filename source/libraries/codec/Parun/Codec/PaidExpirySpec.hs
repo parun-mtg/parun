@@ -1,5 +1,6 @@
 module Parun.Codec.PaidExpirySpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PaidExpiry as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PaidExpiry" $ do
   -- CR 116.2c's price and CR 109.5's baked seat. Runtime-only, Parun.Codec.While's
   -- situation: the one thing that serialises this is a DelayedTrigger (CR 603.7b).

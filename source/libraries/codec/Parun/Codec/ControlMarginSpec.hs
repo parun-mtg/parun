@@ -1,11 +1,12 @@
 module Parun.Codec.ControlMarginSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ControlMargin as ControlMargin
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControlMargin as ControlMargin
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ControlMargin" $ do
   Spec.it s "AtLeast" $
     Common.assertCodec s ControlMargin.codec (ControlMargin.AtLeast 1) " {\"type\":\"AtLeast\",\"value\":1} "

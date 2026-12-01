@@ -1,5 +1,6 @@
 module Parun.Codec.StepBeginsSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.StepBegins as StepBegins
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TurnScope as TurnScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StepBegins" $ do
   -- CR 603.2's unscoped "at the beginning of the end step".
   Spec.it s "MkStepBegins, an unscoped end step" $

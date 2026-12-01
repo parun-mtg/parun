@@ -1,5 +1,6 @@
 module Parun.Codec.CantBlockCreaturesSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CantBlockCreatures" $ do
   -- The two creature-naming keys differ on purpose, so a codec swapping them
   -- fails.

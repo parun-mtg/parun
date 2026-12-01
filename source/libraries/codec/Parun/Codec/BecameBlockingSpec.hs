@@ -1,6 +1,7 @@
 module Parun.Codec.BecameBlockingSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.BecameBlocking as BecameBlocking
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
@@ -13,7 +14,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
   -- CR 509.1g. BOTH ids are an ObjectId, so the fixture names them differently
   -- on purpose: only an asymmetric case catches a codec that had the attacker

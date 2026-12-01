@@ -1,5 +1,6 @@
 module Parun.Codec.CounterRestrictionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterRestriction as CounterRestriction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterRestriction" $ do
   -- Solemnity's second sentence (CR 101.2 / CR 122.6), which names no kind, so
   -- the key is absent -- the wire form data/cards/solemnity.json writes.

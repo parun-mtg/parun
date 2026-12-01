@@ -1,5 +1,6 @@
 module Parun.Codec.UpToCastsSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.UpToCasts as UpToCasts
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.UpToCasts as UpToCasts
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.UpToCasts" $ do
   Spec.it s "omits a missing total" $
     Common.assertCodec

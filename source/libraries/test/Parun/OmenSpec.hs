@@ -19,6 +19,7 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
@@ -95,7 +96,7 @@ omenRace answer gs oid =
       ((_, after), asked) = State.runState (Engine.runGame step cast Stack.resolveTop) []
    in (asked, after)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Omen" $ do
   -- CR 721.4: "In every zone except the stack, and while on the stack not as an
   -- Omen, an omen card has only its normal characteristics."

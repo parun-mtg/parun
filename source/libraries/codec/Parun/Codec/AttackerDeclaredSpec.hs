@@ -1,6 +1,7 @@
 module Parun.Codec.AttackerDeclaredSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackerDeclared as AttackerDeclared
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -12,7 +13,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackerDeclared" $ do
   -- CR 508.1, carrying CR 508.1b's announcement and CR 702.83b's declaration
   -- size. The battle attacked is not the defending player's own id, which is CR

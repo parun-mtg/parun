@@ -2,11 +2,12 @@ module Parun.Web.LoadingSpec where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Loading as Loading
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Loading" $ do
   let arrived names loading = Foldable.foldl' (flip (Loading.arrive . Right . Text.pack)) loading names
   Spec.describe s "ready" $ do

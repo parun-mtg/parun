@@ -1,6 +1,7 @@
 module Parun.Codec.SpendManaAsThoughSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpendManaAsThough" $ do
   -- CR 609.4b, as Celestial Dawn's first clause widens white to the five
   -- colours of CR 106.1a.

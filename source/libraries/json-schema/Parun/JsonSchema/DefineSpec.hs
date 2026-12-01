@@ -1,6 +1,7 @@
 module Parun.JsonSchema.DefineSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Json.Object as Object
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonSchema.Define as Define
@@ -8,7 +9,7 @@ import qualified Parun.JsonSchema.Name as Name
 import qualified Parun.JsonSchema.Schema as Schema
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonSchema.Define" $ do
   let name = Name.MkName . Text.pack
       obj = Value.Object . Object.MkObject

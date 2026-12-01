@@ -1,6 +1,7 @@
 module Parun.Codec.TurnUpRewriteSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -17,7 +18,7 @@ import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
   Spec.it s "WithCounters (megamorph, CR 702.37b)" $
     Common.assertCodec

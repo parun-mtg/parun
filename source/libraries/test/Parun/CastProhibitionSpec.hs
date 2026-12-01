@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Parun.Engine.PlayerEffect over effects that forbid casting (CR 601.3): Silence
 -- and its conditional forms, Liliana, Null Chamber, Runed Halo, The Stasis
@@ -15,6 +16,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
@@ -59,7 +61,7 @@ import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.Zone as Zone
 
 -- Silence {W} Instant: "Your opponents can't cast spells this turn."
-silenceSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+silenceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 silenceSpec s registry =
   Spec.describe s "Silence" $ do
     Spec.it s "before Silence resolves, bob may cast his creature" $ do
@@ -135,9 +137,10 @@ ceaseFireAtCarol p = case p of
   _ -> S.identityAnswer p
 
 -- alice casts Cease-Fire at carol and it resolves.
-ceaseFireAfter :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
+ceaseFireAfter :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 ceaseFireAfter plains ceaseFire mountain piker lightningBolt =
   let (ceaseFireId, alicesPiker, bobsPiker, carolsPiker, carolsBolt, before) = ceaseFireBoard plains ceaseFire mountain piker lightningBolt
+      onStack :: GameState.GameState
       onStack = S.runPure ceaseFireAtCarol before (S.cast S.alice ceaseFireId)
       after = S.runPure ceaseFireAtCarol onStack Engine.priorityLoop
    in (alicesPiker, bobsPiker, carolsPiker, carolsBolt, before, after)
@@ -164,7 +167,7 @@ offersCast pid oid printing gs =
 -- Cease-Fire {2}{W} Instant: "Target player can't cast creature spells this
 -- turn. Draw a card." The first card in the pool to store a player effect on a
 -- TARGETED seat.
-ceaseFireSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+ceaseFireSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ceaseFireSpec s registry =
   Spec.describe s "CeaseFire" $ do
     -- The positive control the scenarios' negatives are read against
@@ -254,7 +257,7 @@ conditionalSilenceCasts who gs =
 -- player-axis effect states a TURN-relative duration instead (Silence, Blossoming
 -- Calm, Hope of Ghirapur, Academic Probation). Nothing in CR 611.2b confines the
 -- duration to one carrier, so the card is legitimate and only unprinted.
-conditionalSilenceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+conditionalSilenceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalSilenceSpec s registry =
   Spec.describe s "Synthetic Conditional Silence" $ do
     -- THE CONTROL TWIN: both opponents really could cast, so the refusals in
@@ -306,7 +309,7 @@ matchesObjectBoard lightningBolt piker =
 -- over the PROJECTED view (CR 613.1d layer 4 for a card type, CR 613.1e layer 5
 -- for a colour) rather than the retired SpellCriterion. A noncreature spell is
 -- Filter.Not (Filter.HasCardType Creature); a coloured spell is Filter.HasColor.
-matchesObjectSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+matchesObjectSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 matchesObjectSpec s registry =
   Spec.describe s "matchesObject" $ do
     let noncreature = Filter.Type.Not (Filter.Type.HasCardType CardType.Creature)
@@ -397,7 +400,8 @@ queuedChamberAnswer opponent fallback asked = case Asked.prompt asked of
 -- The registry is lifted into the answerer's own monad: Registry.Registry is
 -- parameterized over the monad a lookup works in exactly so that a caller can.
 policedChamber ::
-  (Monad m) =>
+  forall m n.
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   PlayerId.PlayerId ->
@@ -408,6 +412,7 @@ policedChamber ::
   m (GameState.GameState, [CardName.CardName])
 policedChamber s registry opponent fallback queue gs oid = do
   let lifted = Registry.hoist Trans.lift registry
+      play :: State.StateT [CardName.CardName] m ((), GameState.GameState)
       play = Engine.runGameAsked (Interpreter.policingCardNames lifted (Trans.lift . S.brokenCorpus s) (queuedChamberAnswer opponent fallback)) gs (S.cast S.alice oid >> Stack.resolveTop)
   ((_, after), left) <- State.runStateT play queue
   pure (after, left)
@@ -431,10 +436,11 @@ pikerSlug = CardName.MkCardName (Text.pack "goblin-piker")
 -- CAST rather than S.addPermanent, because the choice happens only on the entry
 -- path (Event.runEntry): a Chamber placed straight onto the battlefield
 -- has an empty chosenNames and prohibits nothing.
-castChamber :: PlayerId.PlayerId -> (PlayerId.PlayerId -> CardName.CardName) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+castChamber :: (Stack.HasCallStack) => PlayerId.PlayerId -> (PlayerId.PlayerId -> CardName.CardName) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 castChamber opponent pick gs oid =
   let answer :: Prompt.Prompt r -> r
       answer = chamberAnswer opponent pick
+      cast :: GameState.GameState
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice oid))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
@@ -445,7 +451,7 @@ enteredOne before after = case Set.toList (Set.difference (GameState.battlefield
   [oid] -> Just oid
   _ -> Nothing
 
-nullChamberSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nullChamberSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nullChamberSpec s registry =
   Spec.describe s "NullChamber" $ do
     -- CR 201.4's OTHER refusal, which data/scenarios/cast-prohibition's "CR
@@ -690,19 +696,20 @@ runedHaloBoard plains halo curse =
 -- CAST rather than S.addPermanent, castChamber's reason: the choice happens only
 -- on the entry path (Event.runEntry), so a Halo placed straight onto the
 -- battlefield has an empty chosenNames and protects from nothing.
-castHalo :: CardName.CardName -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+castHalo :: (Stack.HasCallStack) => CardName.CardName -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 castHalo name gs oid =
   let answer :: Prompt.Prompt r -> r
       answer p = case p of
         Prompt.ChooseCardName {} -> name
         _ -> S.identityAnswer p
+      cast :: GameState.GameState
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice oid))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
 -- castHalo through Parun.Interpreter.lookingUpCards over the suite's registry, so
 -- Prompt.LookUpCard is answered the way an interpreter holding the reference
 -- answers it. castHalo is the same cast with the reference never consulted.
-lookedUpHalo :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> CardName.CardName -> GameState.GameState -> ObjectId.ObjectId -> m GameState.GameState
+lookedUpHalo :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> CardName.CardName -> GameState.GameState -> ObjectId.ObjectId -> m GameState.GameState
 lookedUpHalo s registry name gs oid = do
   (_, after) <- Engine.runGameAsked (Interpreter.lookingUpCards registry (S.brokenCorpus s) (namingAnswer name)) gs (S.cast S.alice oid >> Stack.resolveTop)
   pure after
@@ -738,7 +745,7 @@ spyKitCombat giant kit haloed =
       fight = Combat.declareAttackers S.manaPerformer S.bob >> Combat.declareBlockers S.manaPerformer >> Damage.dealCombatDamage Settle.none
    in (before, S.settleSba (S.runPure (S.attackTo S.alice) before fight))
 
-runedHaloSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+runedHaloSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 runedHaloSpec s registry =
   Spec.describe s "RunedHalo" $ do
     -- CR 612.7 with CR 108.1: Spy Kit's host has every nonlegendary creature
@@ -894,7 +901,7 @@ activateCoffin coffinId gs = case Projection.abilitiesOf coffinId gs of
   [ability] -> S.runPure S.identityAnswer gs (Activate.activateAbility S.alice coffinId ability >> Stack.resolveTop)
   _ -> gs
 
-stasisCoffinSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+stasisCoffinSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 stasisCoffinSpec s registry =
   Spec.describe s "TheStasisCoffin" $ do
     -- CR 702.16j with CR 702.16c's second sentence: "such Auras attached to the
@@ -938,7 +945,7 @@ stasisCoffinSpec s registry =
 --
 -- bob is asked as well, because CR 611.1's "players" is every seat and not the
 -- Bottle's controller alone.
-cityInABottleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cityInABottleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cityInABottleSpec s registry =
   Spec.describe s "CityInABottle" $ do
     Spec.it s "CR 305.1 a land whose name CR 206.3a lists can't be played, and its neighbour still can" $ do
@@ -990,7 +997,7 @@ cityInABottleSpec s registry =
       Spec.assertBool s (PlayerEffect.prohibitsCasting S.alice apeId VariableChoice.Announced gs) "CR 601.3a alice may not cast her Kird Ape, whose name CR 206.3a lists"
       Spec.assertBool s (not (PlayerEffect.prohibitsCasting S.alice pikerId VariableChoice.Announced gs)) "and her Goblin Piker, which that list does not name, is untouched"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   nullChamberSpec s registry
   runedHaloSpec s registry

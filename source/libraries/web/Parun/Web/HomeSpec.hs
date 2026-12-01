@@ -2,6 +2,7 @@ module Parun.Web.HomeSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
 import qualified Parun.Codec.SeatViewSpec as SeatViewSpec
 import qualified Parun.Spec as Spec
@@ -16,7 +17,7 @@ import qualified Parun.Web.Home as Home
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Replay as Replay
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Home" $ do
   let has piece home = Text.isInfixOf (Text.pack piece) (Html.toText (Home.view home))
       -- A button whose text is the label, or a tile's whose title it is.
@@ -61,6 +62,7 @@ spec s = Spec.describe s "Parun.Web.Home" $ do
     Spec.it s "lists the last games finished here, each to watch, and the way to all of them" $ do
       let games = [HistorySpec.game {History.ended = n} | n <- [10, 9 .. 1]]
           recent = Home.new {Home.finished = games}
+          rows :: Int
           rows = length (Text.breakOnAll (Text.pack "class=\"game-row\"") (Html.toText (Home.view recent)))
       Spec.assertEqWith s "none" (has "Recent games" Home.new) False
       Spec.assertEqWith s "the last five" (has "Recent games" recent, rows) (True, Home.recentCount)

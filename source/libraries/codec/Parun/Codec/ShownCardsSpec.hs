@@ -1,11 +1,12 @@
 module Parun.Codec.ShownCardsSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ShownCards as ShownCards
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ShownCards as ShownCards
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ShownCards" $ do
   Spec.it s "Hand" $
     Common.assertCodec

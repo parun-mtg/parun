@@ -6,6 +6,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
@@ -17,7 +18,7 @@ import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Lobby as Lobby
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Builder" $ do
   Spec.describe s "setsNamed" $ do
     Spec.it s "names each set by its release, newest first, else by its code" $ do
@@ -227,7 +228,8 @@ spec s = Spec.describe s "Parun.Web.Builder" $ do
 
   Spec.describe s "pool" $ do
     Spec.it s "CR 100.2b caps a pooled card at its count" $ do
-      let added = iterate (tap (Builder.MkAdd DeckList.Main bolt)) (pooled "2 Lightning Bolt\n") !! 3
+      let added :: Builder.Builder
+          added = iterate (tap (Builder.MkAdd DeckList.Main bolt)) (pooled "2 Lightning Bolt\n") !! 3
       Spec.assertEq s (Builder.deck added) (Map.singleton bolt 2)
 
     Spec.it s "CR 100.2b never caps a basic land" $ do
@@ -243,6 +245,7 @@ spec s = Spec.describe s "Parun.Web.Builder" $ do
 
     Spec.it s "keeps the pool, and its caps, when the search widens to every card" $ do
       let widened = Builder.update Builder.MkPoolChoice Text.empty (pooled "2 Lightning Bolt\n")
+          more :: Builder.Builder
           more = iterate (tap (Builder.MkAdd DeckList.Main bolt)) widened !! 3
       Spec.assertEq s (CardIndex.among (Builder.searchQuery widened), Builder.listText more) (Nothing, Text.pack "Format: limited\n2 Lightning Bolt\n")
 

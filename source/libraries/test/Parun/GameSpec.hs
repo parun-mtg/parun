@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Ante as Ante
@@ -97,7 +98,7 @@ import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-objectFactSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+objectFactSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 objectFactSpec s registry = Spec.describe s "ObjectFacts" $ do
   Spec.it s "a Piker's power and toughness are 2 and 1" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -151,7 +152,7 @@ afterMountainMoved :: Printing.Printing -> GameState.GameState
 afterMountainMoved mountain =
   S.runPure S.identityAnswer (S.oneMountainState mountain Phase.PrecombatMain) (Event.changeZone Settle.none (ObjectId.MkObjectId 0) Zone.Battlefield)
 
-gameSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+gameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 gameSpec s registry = Spec.describe s "Game" $ do
   Spec.it s "CR 514.1 a short or doubled discard answer still discards down to the maximum hand size" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -223,7 +224,7 @@ gameSpec s registry = Spec.describe s "Game" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     Spec.assertEqWith s "empty" (Face.staticAbilities (S.combinedFace piker)) []
 
-actionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+actionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 actionSpec s registry = Spec.describe s "Action" $ do
   Spec.it s "a land in hand is playable in a main phase" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -309,17 +310,17 @@ arborBoard dryadArbor mTeferi =
           }
       )
 
-goldfishResult :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Result.Result, GameState.GameState)
+goldfishResult :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Result.Result, GameState.GameState)
 goldfishResult s registry = do
   matchup <- S.landsOnly (S.printingOf s registry)
   pure (Engine.runMatchPure S.identityAnswer GameSettings.plain matchup)
 
-landState :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+landState :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 landState s registry = do
   matchup <- S.shortRedRed (S.printingOf s registry)
   pure (S.opening 6 1 S.playLandAnswer matchup)
 
-engineSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+engineSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 engineSpec s registry = Spec.describe s "Engine" $ do
   -- The goldfish game is eight Mountains a seat, over at the second turn's
   -- draw; the land game stops after six turns.
@@ -345,7 +346,7 @@ engineSpec s registry = Spec.describe s "Engine" $ do
       "no double land plays"
 
 -- Run setup, then a scripted tweak, then whatever steps the scenario needs.
-scenario :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Game.Type.Game () -> m GameState.GameState
+scenario :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Game.Type.Game () -> m GameState.GameState
 scenario s registry steps = do
   matchup <- S.redRed (S.printingOf s registry)
   pure . snd . Engine.runGamePure S.identityAnswer (Setup.emptyGame (fmap fst matchup)) $ do
@@ -353,7 +354,7 @@ scenario s registry steps = do
     steps
 
 -- Alice starts, so her turn-1 draw step is skipped.
-aliceFirstDraw :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+aliceFirstDraw :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 aliceFirstDraw s registry = scenario s registry wholeDrawStep
 
 -- The draw step as Engine.runStep takes it, not just its turn-based actions:
@@ -371,7 +372,7 @@ wholeDrawStep = do
   Engine.runStep
 
 -- Bob is not the starting player, so his draw happens normally.
-bobFirstDraw :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+bobFirstDraw :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 bobFirstDraw s registry = scenario s registry $ do
   State.modify' $ \gs ->
     gs
@@ -383,7 +384,7 @@ bobFirstDraw s registry = scenario s registry $ do
       }
   S.drawStep
 
-bobAfterCleanup :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+bobAfterCleanup :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 bobAfterCleanup s registry = scenario s registry $ do
   State.modify' $ \gs ->
     gs
@@ -396,7 +397,7 @@ bobAfterCleanup s registry = scenario s registry $ do
   S.drawStep
   Engine.runTurnBasedActions (Phase.Ending EndingStep.Cleanup)
 
-deckedOut :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+deckedOut :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 deckedOut s registry = scenario s registry $ do
   State.modify' $ \gs ->
     gs
@@ -412,7 +413,7 @@ deckedOut s registry = scenario s registry $ do
 librarySize :: PlayerId.PlayerId -> GameState.GameState -> Int
 librarySize pid gs = length (Game.zoneMembers Zone.Library pid gs)
 
-ruleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ruleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ruleSpec s registry = Spec.describe s "Rules" $ do
   Spec.it s "CR 103.8a starting player skips first draw" $ do
     gs <- aliceFirstDraw s registry
@@ -947,7 +948,7 @@ concedeOrderAnswer who p = case p of
     pure (if concedes then Concession.Concedes else Concession.Continues)
   _ -> State.modify' (\(seen, _) -> (seen, False)) >> pure (S.identityAnswer p)
 
-concedeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+concedeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 concedeSpec s _ = Spec.describe s "concede (CR 104.3a)" $ do
   Spec.it s "the conceding player departs as Conceded, not Lost" $ do
     let gs =
@@ -1051,7 +1052,7 @@ greedThenPassAnswer greedId ability p = case p of
     pure (if pid == S.alice && List.elem (A.Activate greedId ability) actions then A.Activate greedId ability else A.Pass)
   _ -> pure (S.identityAnswer p)
 
-turnOrderSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnOrderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
   Spec.it s "CR 800.4k the walk is a loop: two consecutive departed seats are both skipped" $ do
     -- Proves the walk keeps walking rather than skipping exactly one seat.
@@ -1333,7 +1334,7 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
 -- act on anything else. Every gate the enumeration applies -- the controller
 -- check, CR 302.6's tap-sickness gate, cost payability, CR 307.5 timing -- is
 -- only as strong as this.
-trustedActionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+trustedActionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 trustedActionSpec s registry = Spec.describe s "TrustedActions" $ do
   -- CR 302.6: a summoning-sick creature's {T} ability cannot be activated.
   -- legalActions already refuses to offer it; this pins that NAMING it anyway
@@ -1381,7 +1382,7 @@ trustedActionSpec s registry = Spec.describe s "TrustedActions" $ do
 -- dangling PrintingId unconstructible, which is why the table is game-local
 -- rather than a reference into the registry -- whose pool cannot cover a token
 -- or an emblem (CR 111.6 / 114.3).
-printingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+printingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 printingSpec s registry = Spec.describe s "PrintingTable" $ do
   Spec.it s "intern reads back the printing it was given" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -1444,7 +1445,7 @@ printingSpec s registry = Spec.describe s "PrintingTable" $ do
             )
     Spec.assertEqWith s "distinct printing ids" (Set.size ids) 1
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Game" $ do
   gameSpec s registry
   printingSpec s registry
@@ -1474,7 +1475,7 @@ spec s registry = Spec.describe s "Parun.Engine.Game" $ do
 -- 704.5g) and no permanent accumulates. Without it the tokens pile up as
 -- untapped Forest lands, and the loop would then rest on CR 302.6 refusing their
 -- {T} forever instead of on there being nothing to tap.
-mandatoryLoopBoardSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mandatoryLoopBoardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b)" $ do
   Spec.it s "a loop nobody can interrupt is a draw" $ do
     flash <- S.printingOf s registry "Aether Flash"
@@ -1620,7 +1621,7 @@ runConcedingAt limit gs =
 -- CR 104.4b, the guard itself. The gameplay proof that a real loop reaches it is
 -- the "a mandatory loop (CR 104.4b)" group; these four pin the boundary, which a
 -- board-level test cannot do precisely.
-mandatoryLoopSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+mandatoryLoopSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 mandatoryLoopSpec s = Spec.describe s "the mandatory-loop guard (CR 104.4b)" $ do
   Spec.it s "one event short of the limit is not a draw" $ do
     let after = S.runPure S.identityAnswer (atGap (Departure.mandatoryLoopLimit - 1)) (Departure.checkMandatoryLoop 0)
@@ -1665,7 +1666,7 @@ atGap n =
 -- optional is that the player had more than one answer to give. Bookkeeping.lastChoice
 -- is how the engine remembers when that last happened, and Parun.Engine.Game.choose
 -- is the only thing that advances it.
-lastChoiceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lastChoiceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastChoiceSpec s registry = Spec.describe s "lastChoice (CR 104.4b)" $ do
   Spec.it s "a priority round whose only action is Pass leaves it alone" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -1989,7 +1990,7 @@ runCountingActions gs act =
       ((_, gs1), n) = State.runState (Engine.runGame answer gs act) 0
    in (gs1, n)
 
-restartReentrySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+restartReentrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 restartReentrySpec s registry = Spec.describe s "restart re-entry (CR 728.4)" $ do
   Spec.it s "no player receives priority after the restart resolves" $ do
     -- alice passes, bob passes, the ability resolves: two ChooseAction prompts
@@ -2053,7 +2054,7 @@ cleanupBoard filler n others =
 -- still on 20, bob active, turn 2. Under CR 514.3a it resolves inside alice's own
 -- cleanup step: alice on 18, alice still active, and a second cleanup step
 -- current.
-cleanupStepSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cleanupStepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cleanupStepSpec s registry = Spec.describe s "extra cleanup step (CR 514.3a)" $ do
   -- The termination argument at Engine.cleanupException, pinned: the chain is
   -- two cleanup steps because CR 514.1 finds the hand already at its maximum
@@ -2197,7 +2198,7 @@ castThreshold island mountain threshold bobLibrary =
 -- The Synthetic Wellspring of Legends board the two CR 605.4a cases share:
 -- alice's lone Island carries the Aura and pays for a Merfolk of the Pearl
 -- Trident; the libraries are castThreshold's, `bobLibrary` the dial.
-castThroughWellspring :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+castThroughWellspring :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 castThroughWellspring s registry bobLibrary = do
   island <- S.printingOf s registry "Island"
   mountain <- S.printingOf s registry "Mountain"

@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers rule 702.139 end to end: Parun.Types.Player's startingDeck, companion
 -- and companionTaken with Parun.Engine.Setup.createDeck that writes the first of
@@ -39,6 +40,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Companion as Companion
@@ -70,7 +72,7 @@ import qualified Parun.Types.RuleFamily as RuleFamily
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Companion" $ do
   startingDeck s registry
   revealing s registry
@@ -121,7 +123,7 @@ setupWith settings answer aliceDeck bobDeck =
 
 -- The two decks the condition cases compare, differing in the Doomed Traveler
 -- and in nothing else.
-decks :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Printing.Printing, Deck.Deck, Deck.Deck)
+decks :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Printing.Printing, Deck.Deck, Deck.Deck)
 decks s registry = do
   zirda <- S.printingOf s registry "Zirda, the Dawnwaker"
   mountain <- S.printingOf s registry "Mountain"
@@ -138,7 +140,7 @@ startingDeckOf :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PrintingId
 startingDeckOf pid gs =
   maybe Map.empty Player.startingDeck (Map.lookup pid (GameState.players gs))
 
-startingDeck :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+startingDeck :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 startingDeck s registry = Spec.describe s "CR 103.2a the starting deck" $ do
   -- CR 103.2a: "those cards are set aside. After this happens, each player's deck
   -- is considered their starting deck." The sideboard is the discriminating half
@@ -170,7 +172,7 @@ startingDeck s registry = Spec.describe s "CR 103.2a the starting deck" $ do
     Spec.assertEqWith s "CR 903.6: and bob, who designated none, has four" (idOf birds >>= \i -> Map.lookup i (startingDeckOf S.bob gs)) (Just 4)
     Spec.assertEqWith s "the sideboard is still out of it" (idOf zirda >>= \i -> Map.lookup i recorded) Nothing
 
-revealing :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+revealing :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 revealing s registry = Spec.describe s "CR 103.2b the reveal" $ do
   -- CR 103.2b: "they may do so only if their deck fulfills the condition of that
   -- card's companion ability." The two seats hold the same sideboard and the same
@@ -214,7 +216,7 @@ revealing s registry = Spec.describe s "CR 103.2b the reveal" $ do
 -- than the minimum deck size" (CR 702.139a), the minimum being the game's
 -- format's (CR 100.2a, 100.2b, 903.5a). Every deck is Mountains with Yorion in
 -- the sideboard, so the count is the only thing that differs.
-deckSize :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+deckSize :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 deckSize s registry = Spec.describe s "CR 702.139a a deck-size condition" $ do
   let under family = GameSettings.plain {GameSettings.format = Just (Format.MkFormat family Nothing Set.empty)}
       mountains yorion mountain n = deckOf yorion [(mountain, n)]
@@ -258,7 +260,7 @@ deckSize s registry = Spec.describe s "CR 702.139a a deck-size condition" $ do
 -- different name" (CR 702.139a, 201.2b). Both decks hold twenty Mountains, which
 -- the condition exempts, so a second copy of one nonland card is the only thing
 -- that differs.
-differentNames :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+differentNames :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 differentNames s registry = Spec.describe s "CR 702.139a a distinct-names condition" $ do
   Spec.it s "CR 201.2b one copy of each nonland card reveals Lutri, and a second Bolt does not" $ do
     lutri <- S.printingOf s registry "Lutri, the Spellchaser"
@@ -273,7 +275,7 @@ differentNames s registry = Spec.describe s "CR 702.139a a distinct-names condit
 -- Umori, the Collector's "each nonland card in your starting deck shares a card
 -- type" (CR 702.139a, 205.2a), on its ruling's example: artifact creature and
 -- creature share Creature, and adding a bare artifact leaves no type on all.
-sharedCardType :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+sharedCardType :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedCardType s registry = Spec.describe s "CR 702.139a a shared-card-type condition" $ do
   Spec.it s "CR 205.2a an artifact creature and a creature reveal Umori, and an artifact beside them does not" $ do
     umori <- S.printingOf s registry "Umori, the Collector"
@@ -289,7 +291,7 @@ sharedCardType s registry = Spec.describe s "CR 702.139a a shared-card-type cond
 -- Lurrus of the Dream-Den's "each permanent card in your starting deck has mana
 -- value 2 or less" (CR 702.139a, 202.3). Divination's mana value 3 is exempt,
 -- being no permanent card; bob's Hill Giant is not.
-manaValueCeiling :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaValueCeiling :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaValueCeiling s registry = Spec.describe s "CR 702.139a a mana-value condition" $ do
   Spec.it s "CR 202.3 permanent cards of mana value 2 or less reveal Lurrus, and Hill Giant beside them does not" $ do
     lurrus <- S.printingOf s registry "Lurrus of the Dream-Den"
@@ -306,9 +308,10 @@ manaValueCeiling s registry = Spec.describe s "CR 702.139a a mana-value conditio
 -- the same mana symbol in its mana cost" (CR 702.139a, 107.4). Both decks hold
 -- twenty Mountains, Birds of Paradise and Lightning Bolts, none repeating a
 -- symbol; each case adds one card to bob's.
-repeatedSymbols :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+repeatedSymbols :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 repeatedSymbols s registry = Spec.describe s "CR 702.139a a repeated-symbol condition" $ do
-  let against extra = do
+  let against :: (Stack.HasCallStack) => String -> m (Maybe OutsideCard.OutsideCard)
+      against extra = do
         jegantha <- S.printingOf s registry "Jegantha, the Wellspring"
         mountain <- S.printingOf s registry "Mountain"
         birds <- S.printingOf s registry "Birds of Paradise"
@@ -343,9 +346,10 @@ repeatedSymbols s registry = Spec.describe s "CR 702.139a a repeated-symbol cond
 -- "only cards with mana value 3 or greater and land cards" (CR 702.139a). Both
 -- decks hold twenty Mountains, which both conditions admit; bob's one extra
 -- card is the only difference.
-tribesAndManaValue :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tribesAndManaValue :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tribesAndManaValue s registry = Spec.describe s "CR 702.139a a creature-type and a mana-value condition" $ do
-  let reveals companion shared extra = do
+  let reveals :: (Stack.HasCallStack) => String -> [(String, Natural.Natural)] -> String -> m (Maybe OutsideCard.OutsideCard)
+      reveals companion shared extra = do
         c <- S.printingOf s registry companion
         mountain <- S.printingOf s registry "Mountain"
         added <- S.printingOf s registry extra
@@ -374,7 +378,7 @@ tribesAndManaValue s registry = Spec.describe s "CR 702.139a a creature-type and
 -- Every board starts from `setup`'s real CR 103 over alice's Zirda-fulfilling
 -- deck, and the pairs differ in ONE Doomed Traveler: where it sits, or whether it
 -- is there at all.
-newGames :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+newGames :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 newGames s registry = Spec.describe s "CR 728.1 / 730.2 a new game" $ do
   -- CR 728.2 involves every card alice owns that was in the game, a card a wish
   -- brought in among them; the Traveler on the battlefield stands for that card.
@@ -437,7 +441,7 @@ newGames s registry = Spec.describe s "CR 728.1 / 730.2 a new game" $ do
 --
 -- A FACE-DOWN main-game Zirda beside it is the control: CR 708.2 leaves it no
 -- companion ability, so it is never offered.
-mainGameCompanion :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+mainGameCompanion :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 mainGameCompanion s registry = Spec.describe s "CR 730.4 a subgame's companion" $ do
   Spec.it s "CR 730.4 a main-game companion card may be revealed and taken in a subgame" $ do
     zirda <- S.printingOf s registry "Zirda, the Dawnwaker"
@@ -498,7 +502,7 @@ actionBoard mountain zirda chosen lands =
           }
       )
 
-specialAction :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+specialAction :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 specialAction s registry = Spec.describe s "CR 116.2g the special action" $ do
   -- CR 116.2g's four clauses, one board apiece and each differing from the
   -- offered board in exactly one thing: no companion chosen, the wrong phase, one
@@ -563,7 +567,7 @@ commandedBoard commanders zirdaId gs =
       restock p = p {Player.outsideTheGame = Map.singleton zirdaId 2}
    in built {GameState.players = Map.adjust restock S.alice (GameState.players built)}
 
-commanderGame :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+commanderGame :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
   -- CR 702.139d / 903.11a, the whole of CR 103 run for real: Zirda as commander
   -- and a second Zirda as companion. The reveal stands; the {3} action does not

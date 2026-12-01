@@ -1,5 +1,6 @@
 module Parun.Codec.PermanentsDealDamageToPlayerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamag
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PermanentsDealDamageToPlayer" $ do
   -- Norn's Decree's payload: the damagers an opponent controls, combat damage,
   -- and CR 109.5's "you" as the damaged player. The two relation keys name

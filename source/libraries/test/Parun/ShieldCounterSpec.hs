@@ -12,6 +12,7 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Event as Event
@@ -56,7 +57,7 @@ import qualified Parun.Types.Zone as Zone
 -- cases destroy without dealing damage (Doom Blade) and the damage cases deal damage
 -- without destroying -- Lightning Bolt's 3 kills a 2/1 only through CR 704.5g, which
 -- is a rule's destruction and reaches the shield through neither sentence.
-shieldCounterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+shieldCounterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ do
   let protectorName = CardName.MkCardName (Text.pack "Swooping Protector")
       -- alice CASTS the bird rather than having it placed, so its counter arrives
@@ -341,7 +342,7 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
 -- Artificial Evolution ({U}) plus the card named by `entering`. The Globe is on
 -- the battlefield BEFORE either spell is cast, which is what makes its row live
 -- when the entry loop runs.
-globeChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> String -> m (GameState.GameState, Maybe ObjectId.ObjectId)
+globeChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> String -> m (GameState.GameState, Maybe ObjectId.ObjectId)
 globeChain s registry swap entering = do
   island <- S.printingOf s registry "Island"
   mountain <- S.printingOf s registry "Mountain"
@@ -380,7 +381,7 @@ evolveAt oid from to p = case p of
 -- printed word does not; Hoarding Dragon (4/4 Creature -- Dragon) is the object
 -- the printed word reaches and the hacked one does not. Distinct printed sizes,
 -- so no reading of the rule produces the same number as another.
-dragonstormGlobeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+dragonstormGlobeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 dragonstormGlobeSpec s registry =
   Spec.describe s "Dragonstorm Globe (CR 612.1)" $ do
     Spec.it s "unhacked, that same Dragon does take the counter" $ do
@@ -456,7 +457,7 @@ buriedNames pid gs =
     )
     (Game.zoneMembers Zone.Graveyard pid gs)
 
-hurrJackalSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hurrJackalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hurrJackalSpec s registry = Spec.describe s "Hurr Jackal (CR 701.19c)" $ do
   let withBoard act = do
         jackal <- S.printingOf s registry "Hurr Jackal"
@@ -499,7 +500,7 @@ hurrJackalSpec s registry = Spec.describe s "Hurr Jackal (CR 701.19c)" $ do
 -- Dragon Fodder's two Goblins are the creation. Against Doubling Season the
 -- two orders agree -- (2 + 2) * 2 and 2 * 2 + 4 -- where a one-token append
 -- would answer two Squirrels and one.
-chatterfangSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+chatterfangSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 chatterfangSpec s registry = Spec.describe s "Chatterfang, Squirrel General (CR 614.1a)" $ do
   let board mountain chatterfang = S.addPermanent chatterfang S.alice (S.landsInPlay mountain 2)
       squirrelName = CardName.MkCardName (Text.pack "Squirrel Token")
@@ -528,7 +529,7 @@ chatterfangSpec s registry = Spec.describe s "Chatterfang, Squirrel General (CR 
     Spec.assertEqWith s "and four Goblins one way" (S.countOnBattlefieldByName goblinName S.alice chatterfangFirst) 4
     Spec.assertEqWith s "and four the other" (S.countOnBattlefieldByName goblinName S.alice seasonFirst) 4
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   chatterfangSpec s registry
   shieldCounterSpec s registry

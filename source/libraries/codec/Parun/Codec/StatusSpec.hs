@@ -1,12 +1,13 @@
 module Parun.Codec.StatusSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Status as Status
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.Status as Status
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Status" $ do
   Spec.it s "Playing" $
     Common.assertCodec

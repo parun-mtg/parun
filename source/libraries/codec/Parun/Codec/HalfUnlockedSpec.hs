@@ -1,6 +1,7 @@
 module Parun.Codec.HalfUnlockedSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.HalfUnlocked as HalfUnlocked
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.HalfUnlocked" $ do
   -- CR 709.5e, with CR 709.5h's actor and CR 709.5i's completion flag. The id
   -- and the player are different numbers, so a codec that crossed the two fields

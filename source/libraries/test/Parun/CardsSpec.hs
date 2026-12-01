@@ -10,6 +10,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Printing as Printing
 import qualified Parun.Json.Array as Array
@@ -25,7 +26,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Printing as Printing
 
-spec :: (MonadIO.MonadIO n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Cards" $ do
   -- Listed, not parsed: each case reads its own file, so building the test
   -- tree decodes nothing and a narrow -p pays for no corpus parse.
@@ -40,7 +41,7 @@ spec s = Spec.describe s "Parun.Cards" $ do
     Spec.it s (reverse (drop (length ".json") (takeWhile (/= '/') (reverse path)))) $ do
       checkFile s root schema path
 
-checkFile :: Spec.Spec IO n -> FilePath -> Define.Document -> FilePath -> IO ()
+checkFile :: (Stack.HasCallStack) => Spec.Spec IO n -> FilePath -> Define.Document -> FilePath -> IO ()
 checkFile s root schema path = do
   -- Read as bytes and decoded as UTF-8 explicitly, for the reason
   -- Parun.Registry.parseCard is: Data.Text.IO.readFile decodes using the locale

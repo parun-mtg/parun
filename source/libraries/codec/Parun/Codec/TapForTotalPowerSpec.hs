@@ -1,5 +1,6 @@
 module Parun.Codec.TapForTotalPowerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.TapForTotalPower as TapForTotalPower
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.TapKeyword as TapKeyword
 codec :: Codec.Codec (TapForTotalPower.TapForTotalPower Keyword.Keyword)
 codec = TapForTotalPower.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TapForTotalPower" $ do
   -- CR 702.122a: crew 6. The 6 is a THRESHOLD on an aggregate, not a count -- the key name is where that differs from Sacrifice.
   Spec.it s "MkTapForTotalPower" $

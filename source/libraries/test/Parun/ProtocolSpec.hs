@@ -13,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Cards as Cards
 import qualified Parun.Codec.Cost as Codec.Cost
@@ -146,7 +147,7 @@ import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Protocol" $ do
   Spec.it s "every answer in ten turns of a game survives the protocol's encode and decode" $ do
     matchup <- redGreen s registry
@@ -915,16 +916,17 @@ aimingAt oid p = case p of
 
 -- Declares attackers then blockers over the line, answering each line sent
 -- with the next of `replies`; the lines sent and the state after.
-declaring :: [R.Reply] -> GameState.GameState -> ([String], GameState.GameState)
+declaring :: (Stack.HasCallStack) => [R.Reply] -> GameState.GameState -> ([String], GameState.GameState)
 declaring replies gs =
   let ((_, after), sent) = overTheLine replies gs (Combat.declareAttackers S.manaPerformer S.alice >> Combat.declareBlockers S.manaPerformer)
    in (sent, after)
 
 -- declaring, answering each line from the queue its prompt's kind names, then
 -- with that kind's default once the queue is spent.
-declaringByKind :: [(String, ([R.Reply], R.Reply))] -> GameState.GameState -> ([String], GameState.GameState)
+declaringByKind :: (Stack.HasCallStack) => [(String, ([R.Reply], R.Reply))] -> GameState.GameState -> ([String], GameState.GameState)
 declaringByKind queues gs =
-  let send line = State.state $ \(out, rest) ->
+  let send :: (Stack.HasCallStack, Monad m) => Text.Text -> State.StateT ([String], Map.Map String ([R.Reply], R.Reply)) m Text.Text
+      send line = State.state $ \(out, rest) ->
         let kind = maybe "" (Text.unpack . Question.kind . Request.question) (requestOf (Text.unpack line))
             (reply, rest') = case Map.lookup kind rest of
               Just (next : more, spent) -> (next, Map.insert kind (more, spent) rest)
@@ -939,9 +941,10 @@ declaringByKind queues gs =
 
 -- Runs `game` over the line, answering each line sent with the next of
 -- `replies`; its result and state after, and the lines sent.
-overTheLine :: [R.Reply] -> GameState.GameState -> Game.Type.Game a -> ((a, GameState.GameState), [String])
+overTheLine :: (Stack.HasCallStack) => [R.Reply] -> GameState.GameState -> Game.Type.Game a -> ((a, GameState.GameState), [String])
 overTheLine replies gs game =
-  let send line = State.state $ \(out, rest) -> case rest of
+  let send :: (Stack.HasCallStack, Monad m) => Text.Text -> State.StateT ([String], [R.Reply]) m Text.Text
+      send line = State.state $ \(out, rest) -> case rest of
         reply : more -> (Common.render (Codec.Reply.toValue reply), (out <> [Text.unpack line], more))
         [] -> error ("no reply left for " <> Text.unpack line)
       fallback :: Answerer.Answerer (Asked.Asked GameState.GameState) (State.State ([String], [R.Reply]))
@@ -976,21 +979,21 @@ chance :: Answerer.Answerer (Asked.Asked GameState.GameState) (State.State Log)
 chance = Answerer.MkAnswerer (pure . Replay.defaultAnswer . Asked.prompt)
 
 -- Answers "nonsense" to the first line it is sent, then as `client` does.
-once :: Text.Text -> State.State Log Text.Text
+once :: (Stack.HasCallStack) => Text.Text -> State.State Log Text.Text
 once line = do
   sent <- State.gets (length . Either.rights)
   if sent == 1 then pure (Text.pack "nonsense") else client line
 
 -- Discards a card that does not exist the first time it is asked to discard,
 -- then answers as `client` does.
-stray :: Text.Text -> State.State Log Text.Text
+stray :: (Stack.HasCallStack) => Text.Text -> State.State Log Text.Text
 stray line = do
   asked <- State.gets (length . filter (Text.isInfixOf (Text.pack "\"kind\":\"ChooseDiscard\"") . Text.pack) . Either.rights)
   if asked == 1 && Text.isInfixOf (Text.pack "\"kind\":\"ChooseDiscard\"") line then pure (Text.pack "[\"$9999\"]") else client line
 
 -- Casts the first spell offered and stops paying for it, the first time; then
 -- answers as `client` does.
-stopsOnce :: Text.Text -> State.State Log Text.Text
+stopsOnce :: (Stack.HasCallStack) => Text.Text -> State.State Log Text.Text
 stopsOnce line = do
   stopped <- State.gets (any (List.isInfixOf "\"kind\":\"ChooseManaSource\"") . Either.rights)
   case fmap Request.question (requestOf (Text.unpack line)) of
@@ -1010,7 +1013,7 @@ addPermanents printings gs = foldr (\printing (oids, g) -> let (oid, g') = S.add
 -- Alice casts `card` on `board` and withdraws it at the first prompt offering
 -- a withdrawal, which is a `kind`: it is back in her hand, the stack is empty
 -- and none of `lands` is tapped.
-assertWithdrawn :: (Monad m) => Spec.Spec m n -> String -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> m ()
+assertWithdrawn :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> String -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> m ()
 assertWithdrawn s kind card lands board = do
   let logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack kind) card))) chance) 10000 (pure . (>= 2) . (TurnRegisters.turnNumber . GameState.turn)) board) []
       sent = linesWithState logged
@@ -1029,7 +1032,7 @@ assertWithdrawn s kind card lands board = do
 -- prompt of `kind` offering a withdrawal and no later one, paying with the
 -- first source choosing the first mode, the least X and every recipient a slot
 -- offers should the cast go on regardless; then answers as `client` does.
-withdrawsOnce :: Text.Text -> ObjectId.ObjectId -> Text.Text -> State.State Log Text.Text
+withdrawsOnce :: (Stack.HasCallStack) => Text.Text -> ObjectId.ObjectId -> Text.Text -> State.State Log Text.Text
 withdrawsOnce kind card line = do
   offers <- State.gets (length . filter (maybe False (\request -> Question.kind (Request.question request) == kind && Maybe.isJust (Question.withdraw (Request.question request)))) . fmap requestOf . Either.rights)
   let withdrawn = offers > 0
@@ -1068,7 +1071,7 @@ withdrawsOnce kind card line = do
 
 -- Passes, keeps, declines and discards the first cards offered, reading only
 -- the line.
-client :: Text.Text -> State.State Log Text.Text
+client :: (Stack.HasCallStack) => Text.Text -> State.State Log Text.Text
 client line = case requestOf (Text.unpack line) of
   Nothing -> error ("unreadable line: " <> Text.unpack line)
   Just request ->
@@ -1117,14 +1120,14 @@ seenBy pid gs =
   let public = [Game.zoneMembers zone owner gs | owner <- [S.alice, S.bob], zone <- [Zone.Battlefield, Zone.Graveyard, Zone.Exile, Zone.Stack]]
    in Set.unions (fmap (`Projection.namesOf` gs) (Game.zoneMembers Zone.Hand pid gs <> concat public))
 
-redGreen :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
+redGreen :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 redGreen s registry = do
   red <- Cards.redDeck (S.printingOf s registry)
   green <- Cards.greenDeck (S.printingOf s registry)
   pure ((S.alice, red) NonEmpty.:| [(S.bob, green)])
 
 -- A game after setup: alice red, bob green, hands drawn.
-started :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+started :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 started s registry = do
   matchup <- redGreen s registry
   pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))

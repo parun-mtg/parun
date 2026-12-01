@@ -1,6 +1,7 @@
 module Parun.Codec.ActiveAttackProhibitionSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveAttackProhibition as ActiveAttackProhibition
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -18,7 +19,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveAttackProhibition" $ do
   -- CR 508.1c, Netter en-Dal's row. `source` and the named id are both
   -- ObjectIds and differ, so a swap cannot pass; "this turn" arms CR 514.2's

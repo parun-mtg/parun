@@ -1,5 +1,6 @@
 module Parun.Codec.AttackLimitScopeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackLimitScope as AttackLimitScope
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.AttackLimitScope as AttackLimitScope
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackLimitScope" $ do
   Spec.it s "Players" $
     Common.assertCodec

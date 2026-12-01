@@ -1,6 +1,7 @@
 module Parun.Codec.BecomesTargetedTriggerSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -19,7 +20,7 @@ import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BecomesTargetedTrigger" $ do
   Spec.it s "writes no key for the defaults" $
     Common.assertCodec s BecomesTargetedTrigger.codec BecomesTargetedTrigger.defaultValue " {} "

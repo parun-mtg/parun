@@ -2,6 +2,7 @@ module Parun.Codec.AbilityTriggeredSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AbilityTriggered as AbilityTriggered
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -12,7 +13,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityTriggered" $ do
   -- CR 603.2.
   Spec.it s "MkAbilityTriggered, every key" $

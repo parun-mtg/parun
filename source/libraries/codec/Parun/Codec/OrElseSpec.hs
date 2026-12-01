@@ -2,6 +2,7 @@ module Parun.Codec.OrElseSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.OrElse as OrElse
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -24,7 +25,7 @@ fromJson = Codec.decode OrElse.codec
 -- of three, a card that names somebody else, CR 701.55a's villainous flag,
 -- elided the same way, and a random group drawing two, whose selection and count
 -- are elided likewise when unmarked.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OrElse" $ do
   Spec.it s "a branch announced by the resolving controller writes only its siblings" $
     Common.assertJsonCodec

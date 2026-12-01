@@ -4,6 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Move as Move
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -24,7 +25,7 @@ import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.Taking as Taking.Type
 import qualified Parun.Types.TextWord as TextWord.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Move" $ do
   Spec.it s "Cast" $
     Common.assertCodec s Move.codec (Move.Type.Cast (Casting.Type.MkCasting (ref "bolt") Choices.Type.none Nothing Nothing)) " {\"Cast\":{\"object\":\"$bolt\"}} "

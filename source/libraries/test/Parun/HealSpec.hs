@@ -19,6 +19,7 @@
 module Parun.HealSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -54,12 +55,13 @@ atVictim oid p = case p of
   _ -> S.castAnswer p
 
 -- alice casts that spell at the Mauler and it resolves.
-castAt :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castAt :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castAt victim spell gs =
-  let cast = S.runPure (atVictim victim) gs (S.cast S.alice spell)
+  let cast :: GameState.GameState
+      cast = S.runPure (atVictim victim) gs (S.cast S.alice spell)
    in S.runPure (atVictim victim) cast Stack.resolveTop
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Heal" $ do
   Spec.it s "CR 701.69a the marked damage comes off, and the creature survives damage that would otherwise be lethal" $ do
     plains <- S.printingOf s registry "Plains"

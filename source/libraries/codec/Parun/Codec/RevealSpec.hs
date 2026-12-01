@@ -1,6 +1,7 @@
 module Parun.Codec.RevealSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Reveal as Reveal
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -16,7 +17,7 @@ import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Reveal" $ do
   -- CR 701.20a on its own, which is every printing but Wild Evocation: the slot
   -- key is absent rather than null.

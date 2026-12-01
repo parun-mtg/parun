@@ -1,12 +1,13 @@
 module Parun.Codec.ComputedLifeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ComputedLife as ComputedLife
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.Rounding as Rounding
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ComputedLife" $ do
   Spec.it s "HalfLife" $
     Common.assertCodec

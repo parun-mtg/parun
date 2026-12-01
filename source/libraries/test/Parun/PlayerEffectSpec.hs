@@ -106,6 +106,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Cast as Cast
@@ -207,7 +208,7 @@ ruleOfLawBoard plains ruleOfLaw =
 anySpellId :: ObjectId.ObjectId
 anySpellId = ObjectId.MkObjectId 999999
 
-ruleOfLawSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ruleOfLawSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ruleOfLawSpec s registry =
   Spec.describe s "RuleOfLaw" $ do
     Spec.it s "before any spell is cast, both cards are castable" $ do
@@ -358,7 +359,7 @@ generic n = ManaCost.MkManaCost [ManaSymbol.Generic n]
 totalManaCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> ManaCost.ManaCost -> GameState.GameState -> Maybe ManaCost.ManaCost
 totalManaCost pid oid manaCost gs = Cost.Type.mana (Cost.total pid oid (Cost.Type.MkCost (Just manaCost) []) gs)
 
-adjustmentSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+adjustmentSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 adjustmentSpec s =
   Spec.describe s "Adjustments" $ do
     Spec.it s "no adjustments is the identity on a printed cost" $
@@ -678,7 +679,7 @@ thaliaWith mountain thalia lightningBolt extras n =
 
 -- Thalia, Guardian of Thraben {1}{W} Legendary Creature -- Human Soldier 2/1:
 -- "First strike / Noncreature spells cost {1} more to cast."
-thaliaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+thaliaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 thaliaSpec s registry =
   Spec.describe s "Thalia" $ do
     Spec.it s "CR 601.2f a noncreature spell's total cost is one more" $ do
@@ -861,7 +862,7 @@ medallionBothBoard island sapphireMedallion thalia unsummonPrinting =
       )
 
 -- Sapphire Medallion {2} Artifact: "Blue spells you cast cost {1} less to cast."
-medallionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+medallionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 medallionSpec s registry =
   Spec.describe s "SapphireMedallion" $ do
     -- Ruling: "The ability can't reduce the amount of colored mana you pay
@@ -1011,7 +1012,7 @@ geistBoard island thinkTwice n =
 -- Think Twice ({1}{U} Instant, "Draw a card." / "Flashback {2}{U}") is the spell,
 -- for the reason Parun.CastSpec's tax group gives: the two zones it can be cast
 -- from off one board are what make the reduction discriminating.
-patricianGeistSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+patricianGeistSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 patricianGeistSpec s registry =
   Spec.describe s "PatricianGeist" $ do
     -- MANA TAPPED, not a cost read: #2363's content is that a cost filter over
@@ -1073,7 +1074,7 @@ patricianGeistSpec s registry =
 -- AFTER the seven layers have run, so one never starts to apply before layer 6
 -- and the cut is unconditional. Same shape as the layer-7-only static ability
 -- gatherStatic drops.
-humilitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+humilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 humilitySpec s registry =
   Spec.describe s "Humility" $ do
     -- THE PROVING CASE. Thalia is a creature, so Humility reaches her with no
@@ -1177,7 +1178,7 @@ titaniasSongBoard island sapphireMedallion divinationPrinting titaniasSong =
 -- Song's own layer-4 part and no longer matches "noncreature artifact", so the
 -- removal would miss it. Humility cannot state this: layer 6 is its lowest layer,
 -- so the two readings agree on it by coincidence.
-titaniasSongSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+titaniasSongSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 titaniasSongSpec s registry =
   Spec.describe s "TitaniasSong" $ do
     -- THE PROVING CASE for #326. The middle assertion is what makes the last one
@@ -1256,7 +1257,7 @@ edgewalkerBoard plains edgewalker piker copies n =
 -- of CR 101.1's confinement -- the excess dropped rather than spilled, against
 -- CR 118.7b-d's default. Edgewalker is itself a Cleric, so the spell it
 -- discounts is another copy of itself and this group needs no second Cleric.
-edgewalkerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+edgewalkerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 edgewalkerSpec s registry =
   Spec.describe s "Edgewalker" $ do
     Spec.it s "CR 118.7 a Cleric spell loses one white and one black symbol" $ do
@@ -1364,7 +1365,7 @@ phyrexianDiscountBoard forest discount cub growth copies n =
 -- aims this reduction straight at it: the two sides of the
 -- cancellation read the same symbol differently, and matching the colours is
 -- what makes that visible rather than merely stipulated.
-phyrexianDiscountSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+phyrexianDiscountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianDiscountSpec s registry =
   Spec.describe s "SyntheticPhyrexianDiscount" $ do
     -- THE HEADLINE FALSIFIER, and it separates all three readings of the
@@ -1468,7 +1469,7 @@ snowDiscountBoard forest discount cub piker copies n =
 -- cost with a generic component, where 0-vs-1 is directly visible. Aim the same
 -- reduction at a cost without one and both readings agree, which is the trap
 -- this group's cases are shaped to avoid.
-snowDiscountSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+snowDiscountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 snowDiscountSpec s registry =
   Spec.describe s "SyntheticSnowDiscount" $ do
     -- THE HEADLINE FALSIFIER. CR 118.7g reduces the cost by one GENERIC mana,
@@ -1568,7 +1569,7 @@ hybridDiscountBoard land discount spell solRing copies n =
 -- CR 118.7b-c cannot reach this group: the {2} half is generic mana and the {B}
 -- half finds a black symbol waiting for it, so neither half is ever the excess
 -- that rule spills onto the generic component.
-monocoloredHybridDiscountSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+monocoloredHybridDiscountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 monocoloredHybridDiscountSpec s registry =
   Spec.describe s "SyntheticMonocoloredHybridDiscount" $ do
     -- CR 118.7e AT THE GATE. Two Swamps cannot pay Khabál Ghoul's printed
@@ -1631,7 +1632,7 @@ monocoloredHybridDiscountSpec s registry =
 -- spell. Loaded fresh inside each case that needs it -- equivalent because
 -- loading is deterministic and cached (batch-recipe.md).
 textChangedEdgewalkerBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
@@ -1681,7 +1682,7 @@ textChangedEdgewalkerBoard s registry = do
 -- halves: "the Zombie spell is discounted" passes vacuously against a reader
 -- that discounts everything, and "the Cleric spell is not" against one that
 -- discounts nothing.
-textChangedEdgewalkerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+textChangedEdgewalkerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 textChangedEdgewalkerSpec s registry = Spec.describe s "TextChangedEdgewalker" $ do
   -- The premise the text-changed scenarios are read against: with no text changer
   -- the printed word stands, so the Cleric spell is discounted and the Zombie is
@@ -1734,7 +1735,7 @@ reliquaryCleanup gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions 
 -- receiver's, so its "you" is the enchanted creature's controller. alice's
 -- Nerd Rage enchants bob's Llanowar Elves, and each player holds nine cards: the
 -- two players tell the receiver's controller from the Aura's.
-nerdRageSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nerdRageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nerdRageSpec s registry =
   Spec.describe s "NerdRage" $ do
     -- `before` and `after` are put onto alice's battlefield with timestamps
@@ -1818,7 +1819,7 @@ nerdRageSpec s registry =
       Spec.assertEqWith s "and her Clone really is a copy of the Elves" (length alicesElves) 1
 
 -- Reliquary Tower, a Land: "You have no maximum hand size. / {T}: Add {C}."
-reliquaryTowerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+reliquaryTowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 reliquaryTowerSpec s registry =
   Spec.describe s "ReliquaryTower" $ do
     Spec.it s "CR 402.2 the maximum hand size is normally seven" $ do
@@ -1957,7 +1958,7 @@ ringsAndRestoration ringsFirst plains island tenRings restoration =
 -- carrier: a SET maximum and a REMOVED one disagree, and Reliquary Tower's own
 -- ruling says the later of the two wins. Both orders are built, so neither answer
 -- can be reached by a fold that ignores the order.
-theTenRingsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+theTenRingsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 theTenRingsSpec s registry =
   Spec.describe s "TheTenRings" $ do
     Spec.it s "CR 402.2 alone it sets the maximum to ten" $ do
@@ -2049,7 +2050,7 @@ adjustedHands plains extra held active =
 -- apart: laid over The Ten Rings' ten the answer is eleven, and laid under it the
 -- ten wins outright -- so both orders are built. Over Reliquary Tower there is no
 -- number left to raise at all.
-minamoScrollkeeperSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+minamoScrollkeeperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 minamoScrollkeeperSpec s registry =
   Spec.describe s "MinamoScrollkeeper" $ do
     Spec.it s "CR 402.2 alone it raises the maximum to eight" $ do
@@ -2105,7 +2106,7 @@ minamoScrollkeeperSpec s registry =
 -- The direction is not a sign on one constructor, and this group is where that is
 -- observable: alice's Scrollkeeper takes her to eight on the very board where
 -- alice's Gnat Miser takes bob to six.
-gnatMiserSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+gnatMiserSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 gnatMiserSpec s registry =
   Spec.describe s "GnatMiser" $ do
     Spec.it s "CR 402.2 each opponent's maximum drops to six" $ do
@@ -2211,7 +2212,7 @@ storedConditional piker =
 -- Synthetic Conditional Silence scenarios in data/scenarios/cast-prohibition);
 -- these stay because they discriminate shapes no single card reaches -- two
 -- AtTurnOf entries keyed to two players on one handoff being the sharpest.
-storedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+storedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 storedSpec s registry =
   Spec.describe s "Stored" $ do
     let base = Setup.emptyGame S.bothPlayers
@@ -2315,10 +2316,11 @@ silenceBoard plains silence mountain prodigalSorcerer piker =
       )
 
 -- alice casts Silence and it resolves.
-silenceAfter :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
+silenceAfter :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 silenceAfter plains silence mountain prodigalSorcerer piker =
   let (silenceId, silence2Id, pikerId, landId, before) = silenceBoard plains silence mountain prodigalSorcerer piker
       resolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
+      after :: GameState.GameState
       after = resolveAll (S.runPure S.identityAnswer before (S.cast S.alice silenceId))
    in (silenceId, silence2Id, pikerId, landId, before, after)
 
@@ -2329,7 +2331,7 @@ silenceAfter plains silence mountain prodigalSorcerer piker =
 -- Settled Goblin Piker, and bob and carol each a Mountain and a Lightning Bolt
 -- in hand. `acted` is the turn's event log, given bob's Piker; each pair of
 -- boards below differs in it alone.
-angelicArbiterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+angelicArbiterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 angelicArbiterSpec s registry =
   Spec.describe s "AngelicArbiter" $ do
     let board acted step = do
@@ -2384,7 +2386,7 @@ angelicArbiterSpec s registry =
       Spec.assertBool s (bobPiker `notElem` Combat.legalAttackers S.bob afterCast) "bob, who cast a spell, can't attack with his Piker"
       Spec.assertBool s (quietPiker `elem` Combat.legalAttackers S.bob quiet) "and can on the same board had he cast nothing"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   ruleOfLawSpec s registry
   adjustmentSpec s

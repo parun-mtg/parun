@@ -3,6 +3,7 @@ module Parun.Codec.CheckSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Check as Check
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -34,7 +35,7 @@ import qualified Parun.Types.TappedIs as TappedIs.Type
 import qualified Parun.Types.TypesAre as TypesAre.Type
 import qualified Parun.Types.Zone as Zone.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Check" $ do
   Spec.it s "Life" $
     Common.assertCodec s Check.codec (Check.Type.Life (LifeIs.Type.MkLifeIs (Label.Type.MkLabel (Text.pack "bob")) 18)) " {\"Life\":{\"player\":\"bob\",\"life\":18}} "

@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Mtgish as Mtgish
 import qualified Parun.Mtgish.Node as Node
@@ -118,7 +119,7 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vanguard as Vanguard
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Mtgish" $ do
   Spec.it s "reads a node's family, constructor and arguments" $ do
     Spec.assertEq s (Right (Node.MkNode "Action" "DrawACard" Nothing)) (Common.parse (Text.pack "{\"_Action\":\"DrawACard\"}") >>= Node.node)
@@ -233,7 +234,8 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   Spec.it s "reads abandoning this scheme" $ do
     Spec.assertEq s (Right ()) (accepts theVerySoilShallShake)
     Spec.assertEq s [Effect.Abandon] [e | t <- Face.triggeredAbilities (translated theVerySoilShallShake), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)), c <- Foldable.toList (Mode.clauses m), e <- Foldable.toList (Clause.effects c)]
-    let other = Text.unpack (Text.replace (Text.pack "\"_SingleScheme\":\"ThisScheme\"") (Text.pack "\"_SingleScheme\":\"ThatScheme\"") (Text.pack (fst theVerySoilShallShake)))
+    let other :: String
+        other = Text.unpack (Text.replace (Text.pack "\"_SingleScheme\":\"ThisScheme\"") (Text.pack "\"_SingleScheme\":\"ThatScheme\"") (Text.pack (fst theVerySoilShallShake)))
     Spec.assertEq s (Left (Text.pack "_SingleScheme:ThatScheme")) (accepts (other, snd theVerySoilShallShake))
 
   -- CR 701.33, CR 118.12: "you may abandon this scheme. If you do", an
@@ -390,6 +392,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- never empty.
   Spec.it s "leaves a name one event binds to the source unread" $ do
     let attacksOrDies = "{\"_Trigger\":\"Or\",\"args\":[{\"_Trigger\":\"WhenACreatureAttacks\",\"args\":{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}}},{\"_Trigger\":\"WhenAPermanentDies\",\"args\":{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}}]}"
+        doctored :: String
         doctored = Text.unpack (Text.replace (Text.pack "Trigger_ThatOtherPermanent") (Text.pack "Trigger_ThatCreature") (Text.replace (Text.pack blocksOrBlocked) (Text.pack attacksOrDies) (Text.pack (fst orneryGoblin))))
         blocksOrBlocked = "{\"_Trigger\":\"Or\",\"args\":[{\"_Trigger\":\"WhenACreatureBlocksACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]},{\"_Trigger\":\"WhenACreatureBecomesBlockedByACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]}]}"
     Spec.assertBool s (doctored /= fst orneryGoblin) "the doctored AST is Ornery Goblin's"
@@ -463,7 +466,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
 
 -- | The AST translated, each face stamped with its own Oracle text in
 -- order, and held to it.
-acceptFaces :: String -> [String] -> Either Text.Text Card.Card
+acceptFaces :: (Stack.HasCallStack) => String -> [String] -> Either Text.Text Card.Card
 acceptFaces ast texts = do
   value <- Common.parse (Text.pack ast)
   card <- Mtgish.card value
@@ -481,7 +484,7 @@ accepts :: (String, String) -> Either Text.Text ()
 accepts = Functor.void . accept
 
 -- | The AST's one face, which the test has already accepted.
-translated :: (String, String) -> Face.Face Card.Card
+translated :: (Stack.HasCallStack) => (String, String) -> Face.Face Card.Card
 translated (ast, _) = case Common.parse (Text.pack ast) >>= Mtgish.card of
   Right card -> NonEmpty.head (Card.faces card)
   Left reason -> error (Text.unpack reason)
@@ -502,7 +505,7 @@ spellEffects face = [e | m <- Foldable.toList (Modal.modes (Face.spell face)), c
 
 -- | The filters of the cast triggers of the AST's face, which the test has
 -- already accepted.
-castFilters :: (String, String) -> [Filter.Filter Keyword.Keyword]
+castFilters :: (Stack.HasCallStack) => (String, String) -> [Filter.Filter Keyword.Keyword]
 castFilters card = [f | t <- Face.triggeredAbilities (translated card), TriggerCondition.SpellCast c <- [TriggeredAbility.condition t], ActingPermanent.Matching f <- [SpellCast.spell c]]
 
 -- | A vanilla creature's AST with one keyword rule, named as mtgish names

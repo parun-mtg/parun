@@ -1,12 +1,13 @@
 module Parun.Codec.RestrictedActionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RestrictedAction as RestrictedAction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RestrictedAction" $ do
   Spec.it s "Sacrifice" $
     Common.assertCodec

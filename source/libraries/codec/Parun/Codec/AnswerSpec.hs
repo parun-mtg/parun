@@ -1,13 +1,14 @@
 module Parun.Codec.AnswerSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Answer as Answer
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Answer as Answer.Type
 import qualified Parun.Types.Reply as Reply.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Answer" $ do
   Spec.it s "a prompt and its answer" $
     Common.assertCodec s Answer.codec (Answer.Type.MkAnswer (Text.pack "ChooseDiscard") (Reply.Type.Array [Reply.Type.Text (Text.pack "@card")]) False) " {\"prompt\":\"ChooseDiscard\",\"with\":[\"@card\"]} "

@@ -26,6 +26,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
@@ -190,7 +191,7 @@ poolSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 poolSize pid gs = case Game.poolOf pid gs of
   Mana.Type.MkMana units -> length units
 
-manaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaSpec s registry = Spec.describe s "Mana" $ do
   Spec.it s "substituteX replaces each Variable with Generic X, keeping order" $
     let red = ManaSymbol.OfType (ManaType.Colored Color.Red)
@@ -758,14 +759,15 @@ optionOfTypes wanted candidates =
 
 -- Alice controls `permanents` and holds `spell`; she casts it and resolves it,
 -- with every prompt answered by `answer`.
-castOffBoard :: (forall r. Prompt.Prompt r -> r) -> [Printing.Printing] -> Printing.Printing -> GameState.GameState
+castOffBoard :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> [Printing.Printing] -> Printing.Printing -> GameState.GameState
 castOffBoard answer permanents = castFrom answer (alicePermanents permanents)
 
 -- The same two steps off a board the caller has already built, which is what a
 -- case wanting alice at some particular life total needs.
-castFrom :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> Printing.Printing -> GameState.GameState
+castFrom :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> Printing.Printing -> GameState.GameState
 castFrom answer board spell =
   let (withSpell, oid) = S.handOne spell board
+      afterCast :: GameState.GameState
       afterCast = S.runPure answer withSpell (S.cast S.alice oid)
    in S.runPure answer afterCast Stack.resolveTop
 
@@ -776,7 +778,7 @@ tappedFor :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.
 tappedFor answer oid gs = case Game.poolOf S.alice (S.runPure answer gs (S.tapForMana oid)) of
   Mana.Type.MkMana units -> fmap ManaUnit.manaType units
 
-anyColorSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+anyColorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 anyColorSpec s registry = Spec.describe s "Mana of any color" $ do
   -- CR 105.4: "If a player is asked to choose a color, they must choose one of
   -- the five colors. 'Multicolored' is not a color. Neither is 'colorless.'"
@@ -885,7 +887,7 @@ floatedPools alices forest =
 --
 -- Upwelling ({3}{G} Enchantment, "Players don't lose unspent mana as steps and
 -- phases end.") is the card that stops it, and it stops it for EVERY player.
-upwellingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+upwellingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 upwellingSpec s registry = Spec.describe s "Upwelling" $ do
   -- The control. Same board, same float, no Upwelling: both pools go.
   Spec.it s "CR 500.5 without Upwelling both players lose their unspent mana" $ do
@@ -976,7 +978,7 @@ upwellingSpec s registry = Spec.describe s "Upwelling" $ do
 -- The other half of the card -- "Omnath gets +1/+1 for each unspent green mana
 -- you have" -- is Parun.PowerToughnessSpec's, since the module under test there
 -- is the projection.
-omnathSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+omnathSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 omnathSpec s registry = Spec.describe s "Omnath, Locus of Mana" $ do
   -- The type axis. Alice floats one green and one blue; only the green is hers
   -- to keep. A whole-pool retention keeps both and fails the second assertion.
@@ -1059,7 +1061,7 @@ floatsEverything p = case p of
 -- what makes the pool VISIBLE on a board: its layer-7c pump counts the unspent
 -- green mana its controller has, so three Forests tapped for nothing at all read
 -- off the creature as 4/4.
-priorityWindowSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+priorityWindowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 priorityWindowSpec s registry = Spec.describe s "CR 605.3a the priority window" $ do
   -- The offer itself, and its one gate. Mana.manaSources is what
   -- Action.legalActions filters on, so a source already tapped for the turn
@@ -1123,7 +1125,7 @@ priorityWindowBoard omnath forest =
 -- Parun.Engine.ActivationRestriction.needsEmptyStack about that arm rather than
 -- reading the stack of the wrong moment, and grinningIgnusSpec below is where
 -- both roads are proved.
-riderWindowSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+riderWindowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 riderWindowSpec s registry = Spec.describe s "CR 605.3a a printed rider gates both windows" $ do
   -- CR 605.3a's other window: the same rider asked while a payment is in flight,
   -- reached through Cast.castSpell rather than through the action menu, so
@@ -1190,7 +1192,7 @@ springBoard spring bolt =
 -- shape two colorless mana pay -- turned up none, Lightning Bolt's {R} being
 -- the shape every instant in the corpus has. Any generic-only instant added
 -- later would serve as the door instead.
-laviniaTurnRiderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+laviniaTurnRiderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 laviniaTurnRiderSpec s registry = Spec.describe s "CR 102.1 a rider naming a turn and no phase" $ do
   -- CR 605.3a's other window, reached through Activate.activateAbility rather
   -- than the action menu, so neither assertion here can be passing on the offer
@@ -1257,7 +1259,7 @@ laviniaBoard lavinia wretch piker active =
 -- NEITHER condition is one CR 601.2a's move can change: a card leaving a hand
 -- for the stack changes no permanent alice controls. data/scenarios/mana holds
 -- the board where it does.
-nimbusMazeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+nimbusMazeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 nimbusMazeSpec s registry = Spec.describe s "Nimbus Maze" $ do
   Spec.it s "CR 602.5 a board condition gates the ridden mana route at both of CR 605.3a's windows" $ do
     maze <- S.printingOf s registry "Nimbus Maze"
@@ -1338,7 +1340,7 @@ tapEverything p = case p of
 -- Artifact, "{T}: Add {C}{C}") is the pool's first source whose yield is not one
 -- unit, and it is what separates "the types this source could produce" from "the
 -- mana this source produces when it is tapped".
-solRingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+solRingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 solRingSpec s registry = Spec.describe s "Sol Ring" $ do
   -- The unit fact. A mode holding two AddMana effects is ONE activation
   -- yielding two mana, not a choice between two singles.
@@ -1397,7 +1399,7 @@ solRingSpec s registry = Spec.describe s "Sol Ring" $ do
 -- rather than a resolution's: the ability never goes on the stack, so nothing
 -- above Parun.Engine.Cost would run it. Parun.Engine.Resolve.Effect.performManaAbility is
 -- the executor the payment path is handed for it.
-ancientTombSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ancientTombSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ancientTombSpec s registry = Spec.describe s "Ancient Tomb" $ do
   -- The IMMEDIATELY half of CR 405.6c, which is what rules out queueing the
   -- clause for a caller above the payment. At 2 life the damage empties alice
@@ -1450,7 +1452,7 @@ ancientTombSpec s registry = Spec.describe s "Ancient Tomb" $ do
 -- once, and no pair repeats a colour, so ten yields where any combination
 -- would give fifteen. data/scenarios/mana/firemind-vessel-adds-two-mana-of-different-colors.json
 -- takes one of them at the table.
-firemindVesselSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+firemindVesselSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 firemindVesselSpec s registry =
   Spec.describe s "Firemind Vessel" . Spec.it s "CR 105.4 Firemind Vessel yields the ten pairs of different colors" $ do
     vessel <- S.printingOf s registry "Firemind Vessel"
@@ -1463,7 +1465,7 @@ firemindVesselSpec s registry =
       (List.sort (fmap (List.sort . fmap ManaUnit.manaType . Mana.Type.unwrap) (Mana.manaYieldsOf vesselId gs)))
       (List.sort (fmap List.sort pairs))
 
-palladiumMyrSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+palladiumMyrSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 palladiumMyrSpec s registry = Spec.describe s "Palladium Myr" $ do
   -- The fixture fact everything below rests on: two yields, and they differ in
   -- TYPE as well as in length. Without Ashaya the Myr is Sol Ring's shape (one
@@ -1573,7 +1575,7 @@ palladiumMyrSpec s registry = Spec.describe s "Palladium Myr" $ do
 -- beginning "Add" matches five cards, every one a spell or a non-mana triggered
 -- ability, and a "{T}: Choose one/two/three" activated ability matches nine,
 -- none of which adds mana.
-wellspringSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wellspringSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wellspringSpec s registry = Spec.describe s "SyntheticPrismaticWellspring" $ do
   -- THE case, and it is taken with the pool EMPTY and the ability unactivated,
   -- which is what makes it about the supply model rather than about the pool:
@@ -1621,7 +1623,7 @@ wellspringSpec s registry = Spec.describe s "SyntheticPrismaticWellspring" $ do
 -- colors" reads the colours circled on its own copy as its deck was built
 -- (Printing.circled). Two copies in one deck circling different pairs are what
 -- tells a per-copy record from one hung off the card they share.
-circledSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+circledSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)" $ do
   Spec.it s "CR 207.5 two Cryptic Spires in one deck keep the colours each circled" $ do
     spires <- S.printingOf s registry "Cryptic Spires"
@@ -1659,7 +1661,7 @@ circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)"
 -- ability's whole cost -- which is not always just {T}. Mana Confluence (Land,
 -- "{T}, Pay 1 life: Add one mana of any color") is the pool's first mana ability
 -- charging anything beyond the tap, and Cost.tapForMana is where it is charged.
-manaConfluenceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaConfluenceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
   -- The unit fact: the mana arrives AND the life goes. An engine that taps the
   -- permanent and adds the yield without routing through the cost passes the
@@ -1796,7 +1798,7 @@ yieldsOffered oid gs = fmap (fmap ManaUnit.manaType . Mana.yieldUnits) (optionsO
 --
 -- Goblin Piker is the creature throughout, and it produces no mana, so the only
 -- thing it changes is whether the second ability has a cost to pay.
-phyrexianTowerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+phyrexianTowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianTowerSpec s registry = Spec.describe s "Phyrexian Tower" $ do
   -- The unit fact, in both directions on one board. The permanent PRODUCES black
   -- either way (CR 106.7, manaTypesOf reads the card), so an engine that skipped
@@ -1867,7 +1869,7 @@ phyrexianTowerSpec s registry = Spec.describe s "Phyrexian Tower" $ do
 -- own cost binds, so no offer can price it before the artifact is picked.
 -- Krark's Thumb (mana value 2) and Crucible of Worlds (3) are the artifacts,
 -- neither a mana source, so the Priest is the only supply on every board.
-priestOfYawgmothSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+priestOfYawgmothSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 priestOfYawgmothSpec s registry = Spec.describe s "Priest of Yawgmoth" $ do
   let artifacts = do
         priest <- S.printingOf s registry "Priest of Yawgmoth"
@@ -1962,7 +1964,7 @@ priestOfYawgmothSpec s registry = Spec.describe s "Priest of Yawgmoth" $ do
 -- Spend this mana only to cast creature spells." The cost exiles, the count
 -- reads the exiled creature as it last was, and the colour is chosen once the
 -- count is known.
-foodChainSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+foodChainSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 foodChainSpec s registry = Spec.describe s "Food Chain" $ do
   let board = do
         chain <- S.printingOf s registry "Food Chain"
@@ -2123,7 +2125,7 @@ foodChainSpec s registry = Spec.describe s "Food Chain" $ do
 -- CR 106.7 / 608.2h: Squandered Resources' "Sacrifice a land: Add one mana of
 -- any type the sacrificed land could produce." The type is read off the land
 -- the cost sacrificed, as it last was, and chosen once the cost is paid.
-squanderedResourcesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+squanderedResourcesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 squanderedResourcesSpec s registry = Spec.describe s "Squandered Resources" $ do
   let beside landName = do
         squandered <- S.printingOf s registry "Squandered Resources"
@@ -2203,7 +2205,7 @@ squanderedResourcesSpec s registry = Spec.describe s "Squandered Resources" $ do
 -- CR 106.7 / 701.26b: Benthic Explorers' "{T}, Untap a tapped land an opponent
 -- controls: Add one mana of any type that land could produce." The type is read
 -- off the land the cost untapped, which stays on the battlefield.
-benthicExplorersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+benthicExplorersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 benthicExplorersSpec s registry = Spec.describe s "Benthic Explorers" $ do
   let board lands = do
         explorers <- S.printingOf s registry "Benthic Explorers"
@@ -2300,7 +2302,7 @@ sacrificing victim p = case p of
 -- creature whose one ability adds one mana, but charging {T} -- and it is
 -- refused exactly where the Pet is not. Both stand on ONE board each time, so
 -- the two answers come out of a single sweep and cannot differ by fixture.
-bloodPetSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bloodPetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bloodPetSpec s registry = Spec.describe s "Blood Pet" $ do
   Spec.it s "CR 107.5 a TAPPED Blood Pet is still a mana source" $ do
     bloodPet <- S.printingOf s registry "Blood Pet"
@@ -2333,7 +2335,7 @@ bloodPetSpec s registry = Spec.describe s "Blood Pet" $ do
 -- Goblin Piker is the victim throughout, and it makes no mana: every mana on
 -- these boards comes through the Altar, so the counts below cannot be met any
 -- other way.
-ashnodsAltarSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ashnodsAltarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ashnodsAltarSpec s registry = Spec.describe s "Ashnod's Altar" $ do
   -- ONE board for both halves, so what separates {4} from {5} is only how many
   -- activations the supply model counted: two, and not one and not three.
@@ -2369,7 +2371,7 @@ altarBoard altar piker victims =
 --
 -- alice controls nothing else on any of these boards, so every mana here comes
 -- through the Workhorse and no count below can be met another way.
-workhorseSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+workhorseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 workhorseSpec s registry = Spec.describe s "Workhorse" $ do
   -- ONE board for both halves, so what separates {4} from {5} is only how many
   -- activations the supply model counted.
@@ -2438,7 +2440,7 @@ workhorseBoard horse counters =
 -- boards comes through the Druid and no count below can be met any other way.
 -- The Druid is itself an untapped Elf, so it is one of the nine and may be one
 -- of the three its own cost taps.
-heritageDruidSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+heritageDruidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 heritageDruidSpec s registry = Spec.describe s "Heritage Druid" $ do
   -- ONE board for both halves, so what separates {9} from {10} is only how many
   -- activations the supply model counted: three, and not one and not two.
@@ -2464,7 +2466,7 @@ heritageDruidSpec s registry = Spec.describe s "Heritage Druid" $ do
 
 -- Alice's Heritage Druid and as many Glistener Elves as make `elves` untapped
 -- Elves in all, the Druid counted among them, and nothing else on the board.
-heritageDruidBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+heritageDruidBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 heritageDruidBoard s registry elves = do
   druid <- S.printingOf s registry "Heritage Druid"
   elf <- S.printingOf s registry "Glistener Elf"
@@ -2480,7 +2482,7 @@ heritageDruidBoard s registry elves = do
 --
 -- Nothing else on these boards makes mana, so every count below comes through
 -- a Conduit.
-dynamoConduitSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dynamoConduitSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dynamoConduitSpec s registry = Spec.describe s "Synthetic Dynamo Conduit" $ do
   Spec.it s "CR 107.14 three energy supply three mana" $ do
     board <- dynamoConduitBoard s registry 1 3
@@ -2513,7 +2515,7 @@ dynamoConduitSpec s registry = Spec.describe s "Synthetic Dynamo Conduit" $ do
 
 -- Alice with `conduits` Synthetic Dynamo Conduits, `energy` energy counters and
 -- nothing else.
-dynamoConduitBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Natural -> m GameState.GameState
+dynamoConduitBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Natural -> m GameState.GameState
 dynamoConduitBoard s registry conduits energy = do
   conduit <- S.printingOf s registry "Synthetic Dynamo Conduit"
   pure (S.addPlayerCounter PlayerCounterKind.Energy energy S.alice (alicePermanents (replicate conduits conduit)))
@@ -2530,7 +2532,7 @@ dynamoConduitBoard s registry conduits energy = do
 -- The gameplay-level proof (design.md section 4). Crucible of Worlds is {3},
 -- all generic, and targets nothing, so the cast turns on the Font being
 -- activated three times, blighting the one Goblin Piker (2/1) each time.
-witheringFontSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+witheringFontSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 witheringFontSpec s registry =
   Spec.describe s "Synthetic Withering Font"
     . Spec.it s "CR 605.3a Crucible of Worlds is cast off three blights of one creature"
@@ -2546,7 +2548,7 @@ witheringFontSpec s registry =
       Spec.assertEqWith s "and CR 119.4 three life paid for it" (S.lifeOf S.alice resolved) (Just 1)
 
 -- Alice's Synthetic Withering Font and one Goblin Piker, whose id is answered.
-witheringFontBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
+witheringFontBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
 witheringFontBoard s registry = do
   font <- S.printingOf s registry "Synthetic Withering Font"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -2560,7 +2562,7 @@ witheringFontBoard s registry = do
 -- MTGJSON 2026-08-23 and Scryfall `o:/total power [0-9] or (greater|more): add/
 -- include:extras`, 2026-09-30, no printing. Glistener Elf (1/1) and Goblin
 -- Piker (2/1) are the fuel and make no mana.
-musterDynamoSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+musterDynamoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 musterDynamoSpec s registry = Spec.describe s "Synthetic Muster Dynamo" $ do
   -- Two Pikers and four Elves total 8, and 2 + 1 is the fewest reaching 3. So
   -- two activations, not the three a division of the six by that fewest counts:
@@ -2657,7 +2659,7 @@ tapFirstElves p = case p of
   _ -> S.identityAnswer p
 
 -- Alice's Synthetic Muster Dynamo and, for each name, that many of the card.
-musterDynamoBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [(String, Int)] -> m GameState.GameState
+musterDynamoBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [(String, Int)] -> m GameState.GameState
 musterDynamoBoard s registry fuel = do
   dynamo <- S.printingOf s registry "Synthetic Muster Dynamo"
   creatures <- traverse (\(name, n) -> fmap (replicate n) (S.printingOf s registry name)) fuel
@@ -2672,7 +2674,7 @@ musterDynamoBoard s registry fuel = do
 -- Lightning Bolt (mana value 1) or Acidic Soil (3). Beside the Bolt the
 -- Cryptex reaches 3 only with the Elf, which the Skaab's cost must exile --
 -- one card each, two cards, and a count of cards could not tell.
-cryptexSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+cryptexSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cryptexSpec s registry = Spec.describe s "Cryptex" $ do
   Spec.it s "CR 118.3 Cryptex cannot collect the creature card Headless Skaab exiles" $ do
     (short, shortSkaab, _) <- cryptexBoard s registry "Lightning Bolt"
@@ -2696,7 +2698,7 @@ collectWorthThree p = case p of
 -- Alice's Cryptex and two Islands, Bloodbraid Elf and the named card in her
 -- graveyard, and Headless Skaab in her hand. Answers the board, the Skaab and
 -- the named card.
-cryptexBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
+cryptexBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 cryptexBoard s registry other = do
   cryptex <- S.printingOf s registry "Cryptex"
   island <- S.printingOf s registry "Island"
@@ -2715,7 +2717,7 @@ cryptexBoard s registry other = do
 --
 -- Goblin Piker is the victim throughout and makes no mana, so every mana on these
 -- boards comes through the Altar.
-phyrexianAltarSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+phyrexianAltarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianAltarSpec s registry = Spec.describe s "Phyrexian Altar" $ do
   -- ONE board for all three, so what separates {R}{R} from {R}{G} is only whether
   -- the two activations could pick different colours -- not how many there are.
@@ -2749,7 +2751,7 @@ phyrexianAltarSpec s registry = Spec.describe s "Phyrexian Altar" $ do
     Spec.assertBool s (offered two) "two creatures can"
 
 -- Alice's Phyrexian Altar and `victims` Goblin Pikers.
-phyrexianAltarBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+phyrexianAltarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 phyrexianAltarBoard s registry victims = do
   altar <- S.printingOf s registry "Phyrexian Altar"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -2770,7 +2772,7 @@ paysColors colors =
 -- other way through: Birds of Paradise is at once the only source of the {B} and
 -- the only legal sacrifice, and alice controls no land. A Swamp, a second Birds
 -- or a second creature would let BOTH orders succeed and prove nothing.
-transmograntAltarSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+transmograntAltarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 transmograntAltarSpec s registry = Spec.describe s "Transmogrant Altar" $ do
   Spec.it s "CR 601.2g the mana window opens before CR 601.2h spends the source it needs" $ do
     altar <- S.printingOf s registry "Transmogrant Altar"
@@ -2926,7 +2928,7 @@ transmograntAltarSpec s registry = Spec.describe s "Transmogrant Altar" $ do
 -- Altar and Chromatic Star eat mana. Each assertion sits on a boundary of the
 -- relaxation that refuses a cost before the search, so a relaxation tighter
 -- than the boards reddens the payable half of a pair.
-pluralBoardSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+pluralBoardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pluralBoardSpec s registry = Spec.describe s "plural sources" $ do
   -- CR 119.4 holds the two Ogres to one life total: six activations between
   -- them at 20 life, where each alone could take six.
@@ -2992,7 +2994,7 @@ pluralBoardSpec s registry = Spec.describe s "plural sources" $ do
 -- Parun.Engine.Claim's matching on its own, on the shape the Drum board takes:
 -- pools that meet, where the entry asked first takes an object a later one
 -- needs, so only an augmenting path finds the assignment; see #6413.
-claimMatchingSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+claimMatchingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 claimMatchingSpec s = Spec.describe s "claim matching" $ do
   let claimOf count oids = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.fromList (fmap ObjectId.MkObjectId oids), Claim.Type.count = count, Claim.Type.selection = Nothing}
   Spec.it s "CR 118.3 a claim gives back the object a narrower one needs" $ do
@@ -3010,7 +3012,7 @@ claimMatchingSpec s = Spec.describe s "claim matching" $ do
 -- Star) -- and each case pins the shortcut to the walk's answer, on both sides
 -- of every guard it keeps: CR 119.4's life, CR 107.14's energy and CR 118.3's
 -- claims.
-demandsNoManaSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+demandsNoManaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
   Spec.it s "CR 118.3 the board activating nothing answers what the walk answers" $ do
     ogre <- S.printingOf s registry "Treasonous Ogre"
@@ -3042,7 +3044,7 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
 -- pins the shortcut beside the walk's answer: where the shortcut says yes the
 -- walk must too, and where it says no the walk still answers, out of
 -- Springleaf Drum's tap of a creature or Treasonous Ogre's life.
-plainSourcesSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+plainSourcesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
   Spec.it s "CR 118.3 the plain sources alone answer no more than the walk" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -3091,7 +3093,7 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
 -- the ceiling says no the walk must too. Transmogrant Altar eats a {B} for its
 -- {C}{C}{C}, Treasonous Ogre pays life and Springleaf Drum taps a creature, all
 -- of which the ceiling overlooks.
-manaCeilingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaCeilingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
   Spec.it s "#6552 CR 118.3 a cost the ceiling refuses the walk refuses too" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -3271,7 +3273,7 @@ takesAltarOnce altarId birdsId p = case p of
 -- CostComponent.SacrificeThis reaches the same pool and the same empty
 -- battlefield; only the zone the Ignus lands in tells the two apart, so the hand
 -- count is asserted before either.
-grinningIgnusSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+grinningIgnusSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 grinningIgnusSpec s registry = Spec.describe s "Grinning Ignus" $ do
   Spec.it s "CR 118.1 the cost returns the source to its owner's hand, and the ability still adds its mana" $ do
     ignus <- S.printingOf s registry "Grinning Ignus"
@@ -3399,7 +3401,7 @@ ignusBoard ignus mountain =
 -- 601.2g's window inside the payment -- the Gate's "{T}: Add {C}" IS offered
 -- there, and this fixture declines it (S.identityAnswer), so the {W/U} is paid
 -- out of what is floating.
-mysticGateSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mysticGateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mysticGateSpec s registry = Spec.describe s "Mystic Gate" $ do
   Spec.it s "CR 118.13a the player announces the {W/U} in a mana ability's own activation cost" $ do
     gate <- S.printingOf s registry "Mystic Gate"
@@ -3437,7 +3439,7 @@ mysticGateSpec s registry = Spec.describe s "Mystic Gate" $ do
 --
 -- ONE board and one activation, through Cost.tapForMana: CR 605.3b gives the
 -- ability no stack object, so this is the narrowest path to both halves.
-skyshroudElfSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+skyshroudElfSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 skyshroudElfSpec s registry = Spec.describe s "Skyshroud Elf" $ do
   Spec.it s "CR 605.3c the Elf's other mana ability pays for this one, the rule excluding the ability and not the permanent" $ do
     elf <- S.printingOf s registry "Skyshroud Elf"
@@ -3550,7 +3552,7 @@ takesIgnusOnce ignusId p = case p of
 -- INDEPENDENT of the CR 601.2g/h order this path also carries (#1120): the
 -- Golem's only component sacrifices ITSELF, which is a mana source for nothing
 -- but the ability being activated, so both payment orders reach the same board.
-activationAdjustmentSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+activationAdjustmentSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 activationAdjustmentSpec s registry = Spec.describe s "CR 601.2f a mana ability's own activation cost" $ do
   -- TWO boards differing in the Heartstone alone. Exactly two Mountains is what
   -- makes the pair discriminate: {3} is one more than alice can pay and {2} is
@@ -3859,7 +3861,7 @@ recordingManaSources p = case p of
 -- recipient clause needs: "its controller" is the land's controller, and CR
 -- 109.5's "you" would answer the Aura's. On one seat the two readings agree and
 -- the test would prove nothing.
-wildGrowthSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wildGrowthSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wildGrowthSpec s registry = Spec.describe s "Wild Growth" $ do
   Spec.it s "CR 106.12a tapping the enchanted land adds the Aura's mana to the LAND's controller" $ do
     (aliceForest, bobForest, _, board) <- wildGrowthBoard s registry
@@ -3894,7 +3896,7 @@ wildGrowthSpec s registry = Spec.describe s "Wild Growth" $ do
 -- Forest is a land that is no creature, and bob's Dryad Arbor is a land creature
 -- that is not hers. A board of only the first could not tell the Filter or the
 -- PlayerRelation from a condition that read neither.
-autumnWillowSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+autumnWillowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 autumnWillowSpec s registry = Spec.describe s "Autumn Willow, Harmony" $ do
   Spec.it s "CR 106.12a tapping alice's own land creature for mana adds the Willow's additional {G}" $ do
     (aliceArbor, aliceForest, bobArbor, board) <- autumnWillowBoard s registry
@@ -3922,7 +3924,7 @@ autumnWillowSpec s registry = Spec.describe s "Autumn Willow, Harmony" $ do
 -- 302.6's summoning sickness does not stop a LAND CREATURE's {T} -- the
 -- precondition this case rests on, and the reason the Willow's own enters
 -- trigger is not used to make the token.
-autumnWillowBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+autumnWillowBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 autumnWillowBoard s registry = do
   forest <- S.printingOf s registry "Forest"
   arbor <- S.printingOf s registry "Dryad Arbor"
@@ -3949,7 +3951,7 @@ resolveDown =
 
 -- alice and bob hold one Forest each; alice controls a Wild Growth enchanting
 -- BOB's. Returns alice's Forest, bob's Forest, the Aura and the board.
-wildGrowthBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+wildGrowthBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 wildGrowthBoard s registry = do
   forest <- S.printingOf s registry "Forest"
   growth <- S.printingOf s registry "Wild Growth"
@@ -4005,7 +4007,7 @@ unitOf manaType =
 --
 -- Tyvar's other ability, CR 508.3c's attack trigger, is Parun.CardTriggerSpec's
 -- "Tyvar the Bellicose, attacking".
-tyvarSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tyvarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tyvarSpec s registry = Spec.describe s "Tyvar the Bellicose" $ do
   Spec.it s "CR 605.1b a creature's mana ability resolving puts a counter on it per mana it produced" $ do
     (myr, elves, forest, theirElves, board) <- tyvarBoard s registry
@@ -4052,7 +4054,7 @@ tyvarSpec s registry = Spec.describe s "Tyvar the Bellicose" $ do
 -- battlefield beside a static ability already granting: CR 604.2's effect is
 -- re-derived per projection, so the order is a readability choice rather than a
 -- load-bearing one.
-tyvarBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+tyvarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 tyvarBoard s registry = do
   tyvar <- S.printingOf s registry "Tyvar the Bellicose"
   myrPrinting <- S.printingOf s registry "Palladium Myr"
@@ -4077,7 +4079,7 @@ tyvarBoard s registry = do
 -- THREE SEATS, every one holding an untapped Island, so a decline is never CR
 -- 118.3's "can't" and the "any player" reading is told apart from the "each
 -- player" one.
-rhysticCaveSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+rhysticCaveSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rhysticCaveSpec s registry =
   let paysFor :: Maybe PlayerId.PlayerId -> Prompt.Prompt r -> r
       paysFor who p = case p of
@@ -4131,7 +4133,7 @@ rhysticCaveSpec s registry =
           Spec.assertEqWith s "CR 118.3: the cast is not offered" (S.castable S.alice ringId gs) False
           Spec.assertEqWith s "CR 605.3a: at priority the Cave is offered" (elem (Action.Type.ActivateManaAbility caveId) (Action.legalActions S.alice gs)) True
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   manaSpec s registry
   anyColorSpec s registry
@@ -4203,7 +4205,7 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
 -- SOURCE, so a context carrying one would answer every player here and
 -- manaSuppliesGiven would count the excluded seat's share as the payer's supply.
 -- The board holds a live object precisely so that the difference is reachable.
-recipientsSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+recipientsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 recipientsSpec s registry = Spec.describe s "recipientsOf" $ do
   Spec.it s "CR 605.3b an off-stack mana ability's EachPlayerExcept names nobody" $ do
     forest <- S.printingOf s registry "Forest"
@@ -4222,7 +4224,7 @@ recipientsSpec s registry = Spec.describe s "recipientsOf" $ do
 --
 -- THREE seats, so the chosen player is told apart both from the activator and
 -- from "each other player".
-valleymakerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+valleymakerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 valleymakerSpec s registry = Spec.describe s "Valleymaker" $ do
   Spec.it s "CR 608.2c the player chosen as the mana ability resolves is the one who adds its mana" $ do
     valleymaker <- S.printingOf s registry "Valleymaker"
@@ -4240,7 +4242,7 @@ valleymakerSpec s registry = Spec.describe s "Valleymaker" $ do
 -- Spectral Searchlight ({3} Artifact, Commander Masters; Oracle text checked
 -- against Scryfall 2026-10-01): "{T}: Choose a player. That player adds one mana
 -- of any color they choose." Its ruling: "You may choose yourself."
-spectralSearchlightSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spectralSearchlightSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spectralSearchlightSpec s registry = Spec.describe s "Spectral Searchlight" $ do
   -- CR 106.3 / 608.2d: "they choose" is the CHOSEN player's colour. The answerer
   -- picks blue when carol is asked and red when anybody else is, so a colour
@@ -4297,7 +4299,7 @@ searchlightAnswer chosen colourFor source p = case p of
 -- route's mana as the payer's before the payment finds out it is not. Yurlok
 -- cannot -- "each player" includes its controller, so its share is the whole
 -- yield and both readings agree.
-almsEngineSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+almsEngineSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 almsEngineSpec s registry = Spec.describe s "Synthetic Alms Engine" $ do
   -- THREE seats, so "each opponent" cannot collapse onto the one other player
   -- and a route naming a set is told apart from one naming a seat.
@@ -4334,7 +4336,7 @@ almsEngineSpec s registry = Spec.describe s "Synthetic Alms Engine" $ do
 --
 -- Three boards differing one permanent at a time, bob's Island on all three so
 -- "you control" cannot be read off the battlefield at large.
-confluenceObeliskSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+confluenceObeliskSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 confluenceObeliskSpec s registry = Spec.describe s "Synthetic Confluence Obelisk" $ do
   Spec.it s "CR 608.2c each gated clause adds its mana only when its own condition holds" $ do
     obelisk <- S.printingOf s registry "Synthetic Confluence Obelisk"
@@ -4370,7 +4372,7 @@ confluenceObeliskSpec s registry = Spec.describe s "Synthetic Confluence Obelisk
 -- removed a counter, so the activation that takes the LAST counter sacrifices
 -- the land and the one before it does not. The pair differs only in how many
 -- counters the land starts with.
-hickoryWoodlotSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+hickoryWoodlotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hickoryWoodlotSpec s registry = Spec.describe s "Hickory Woodlot" $ do
   Spec.it s "CR 608.2c the sacrifice reads the counter its own cost removed" $ do
     woodlot <- S.printingOf s registry "Hickory Woodlot"
@@ -4398,7 +4400,7 @@ hickoryWoodlotSpec s registry = Spec.describe s "Hickory Woodlot" $ do
 -- PlayerEffect.LoseLifeForUnspentMana, scoped to each player as printed, and the
 -- case below is what proves it charges for the mana CR 500.5's sweep actually
 -- took.
-yurlokSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+yurlokSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 yurlokSpec s registry = Spec.describe s "Yurlok of Scorch Thrash" $ do
   -- THREE seats, and each of them casts or holds something different. Two would
   -- collapse "each player" onto "your opponent", and a board where only the
@@ -4507,7 +4509,7 @@ poolUnits gs = case Game.poolOf S.alice gs of
 
 -- Omnath, Locus of All's "add three mana in any combination of its colors"
 -- reads the card its look bound; its behaviours are scenarios beside the card.
-omnathLocusOfAllSpec :: (Monad m) => Spec.Spec m n -> n ()
+omnathLocusOfAllSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 omnathLocusOfAllSpec s = Spec.describe s "Omnath, Locus of All" $ do
   -- The dataflow lint walks this read, as it does Mana Flare's below.
   Spec.it s "a production of the colours among a slot's cards reads that slot" $
@@ -4522,7 +4524,7 @@ omnathLocusOfAllSpec s = Spec.describe s "Omnath, Locus of All" $ do
 -- Mana Flare (5ED, Oracle text checked on Scryfall, 2026-11-04): "Whenever a
 -- player taps a land for mana, that player adds one mana of any type that land
 -- produced." Its other behaviours are scenarios under data/scenarios/mana/.
-manaFlareSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaFlareSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaFlareSpec s registry = Spec.describe s "Mana Flare" $ do
   -- What keeps the production out of an ability whose condition binds no tap:
   -- the dataflow lint walks this read (every slot a triggered ability reads).
@@ -4614,7 +4616,7 @@ cabalCoffersBoard coffers swamp forest bloodletter swamps =
           }
       )
 
-cabalCoffersSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+cabalCoffersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cabalCoffersSpec s registry = Spec.describe s "Cabal Coffers" $ do
   Spec.it s "CR 106.3 an addition's count is read off the board, so three Swamps add three black mana and one adds one" $ do
     coffers <- S.printingOf s registry "Cabal Coffers"
@@ -4648,7 +4650,7 @@ cabalCoffersSpec s registry = Spec.describe s "Cabal Coffers" $ do
 -- Workhorse board is the control: alice's again, the same "Remove a counter:
 -- Add {C}" shape, and no "any player" clause -- so what bob cannot do there is
 -- CR 602.2's default rather than a want of mana.
-manaCacheSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaCacheSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaCacheSpec s registry = Spec.describe s "Mana Cache" $ do
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
       colorless n = replicate n ManaType.Colorless
@@ -4741,7 +4743,7 @@ cacheBoard printing kind active phase =
 -- CR 106.6 / 107.4b: Jegantha, the Wellspring's "can't be spent to pay generic
 -- mana costs", asked of Mana.spend, which Parun.Engine.Cost's payment window
 -- reads to decide whether the pool already covers the cost.
-genericBarSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+genericBarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 genericBarSpec s = Spec.describe s "CR 107.4b mana barred from generic mana" $ do
   let unit restricted color =
         ManaUnit.MkManaUnit

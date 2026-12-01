@@ -1,9 +1,10 @@
 module Parun.DecimalSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Decimal as Decimal
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Decimal" $ do
   Spec.describe s "mkDecimal" $ do
     Spec.it s "accepts normalized zero" $ do

@@ -2,12 +2,13 @@ module Parun.CommandLineSpec where
 
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Spec as Spec
 import qualified System.Console.GetOpt as GetOpt
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.CommandLine" $ do
   Spec.describe s "options" $ do
     Spec.it s "reads each option, in order, and the positional arguments among them" $

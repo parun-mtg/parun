@@ -1,5 +1,6 @@
 module Parun.Codec.ZoneChangeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ZoneChange as ZoneChange
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ZoneChange" $ do
   -- CR 400.7's move, with all four keys DISTINCT on purpose: 'departed' and
   -- 'object' are both an ObjectId and 'from' and 'to' are both a Zone, so a

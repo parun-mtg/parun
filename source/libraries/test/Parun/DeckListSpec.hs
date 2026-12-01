@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -38,10 +39,10 @@ import qualified Parun.Types.Subtype as Subtype
 -- built (CR 207.5, 903.4b), SP//dr, Piloted by Peni, whose one face's name
 -- holds "//", with `printings` for its printing table and the sticker sheets
 -- parun ships.
-withPool :: String -> (Registry.Registry IO -> IO a) -> IO a
+withPool :: (Stack.HasCallStack) => String -> (Registry.Registry IO -> IO a) -> IO a
 withPool label action = do
   sheets <- StickerSheets.defaultRoot >>= StickerSheets.loadRoot
-  bySlug <- either (\(file, problem) -> ioError (userError (file <> ": " <> Text.unpack problem))) pure (Registry.sheetsBySlug sheets)
+  bySlug <- either (\(file, problem) -> Stack.withFrozenCallStack (ioError (userError (file <> ": " <> Text.unpack problem)))) pure (Registry.sheetsBySlug sheets)
   piker <- S.pikerJson
   waxWane <- S.waxWaneJson
   angel <- S.committedJson angelFile
@@ -82,7 +83,7 @@ entriesOf cards = List.sort [(CardName.unwrap (S.nameOf (Printing.card printing)
 
 -- The deck a list means, failing the case rather than escaping when a line did
 -- not resolve.
-deckOf :: Spec.Spec IO n -> String -> Registry.Registry IO -> String -> IO Deck.Deck
+deckOf :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> Registry.Registry IO -> String -> IO Deck.Deck
 deckOf s label registry text = do
   result <- DeckList.parse registry (Text.pack text)
   case fmap DeckList.sound result of
@@ -92,18 +93,18 @@ deckOf s label registry text = do
 
 -- What a list says, failing the case rather than escaping when the corpus
 -- does not read.
-listedOf :: Spec.Spec IO n -> Registry.Registry IO -> String -> IO DeckList.Listed
+listedOf :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> String -> IO DeckList.Listed
 listedOf s registry text = DeckList.parse registry (Text.pack text) >>= either (S.brokenCorpus s) pure
 
 -- The problems a list raises, failing the case when it unexpectedly parses.
-problemsOf :: Spec.Spec IO n -> String -> Registry.Registry IO -> String -> IO [DeckList.Problem]
+problemsOf :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> Registry.Registry IO -> String -> IO [DeckList.Problem]
 problemsOf s label registry text = do
   listed <- listedOf s registry text
   case DeckList.problems listed of
     [] -> Spec.assertFailure s (label <> ": expected the list to be rejected")
     problems -> pure problems
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.DeckList" $ do
   Spec.it s "a count and a name become that many copies of one card"
     . withPool "counted"

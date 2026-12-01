@@ -1,6 +1,7 @@
 module Parun.Codec.CreateEmblemSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CreateEmblem as CreateEmblem
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -15,7 +16,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (CreateEmblem.CreateEmblem Text.Text)
 codec = CreateEmblem.codec Common.text
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CreateEmblem" $ do
   -- CR 114.2 under CR 109.5's default "you", elided: every emblem in the pool
   -- but Garruk, Apex Predator's.

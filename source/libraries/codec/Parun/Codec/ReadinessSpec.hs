@@ -1,11 +1,12 @@
 module Parun.Codec.ReadinessSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Readiness as Readiness
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Readiness as Readiness.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Readiness" $ do
   Spec.it s "ready is true" $
     Common.assertCodec s Readiness.codec Readiness.Type.Ready " true "

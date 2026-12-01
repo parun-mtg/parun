@@ -1,11 +1,12 @@
 module Parun.Codec.AttackTargetKindSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackTargetKind as AttackTargetKind
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackTargetKind" $ do
   Spec.it s "OfPlayer" $
     Common.assertCodec

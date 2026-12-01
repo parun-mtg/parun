@@ -1,5 +1,6 @@
 module Parun.Codec.SacrificeTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SacrificeTrigger" $ do
   -- Mayhem Devil's "whenever a player sacrifices a permanent".
   Spec.it s "EachOccurrence writes no batching key" $

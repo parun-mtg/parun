@@ -41,6 +41,7 @@ module Parun.GoadSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Expiry as Expiry
@@ -87,7 +88,7 @@ goadAt decision victim p = case p of
 -- The planeswalkers carry loyalty so CR 704.5i does not bury them the moment
 -- anything settles, and so CR 508.1b really does offer two announcements.
 homunculusBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   OptionalDecision.OptionalDecision ->
@@ -142,14 +143,14 @@ attacking defender gs =
           }
     }
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Goad" $ do
   objectSpec s registry
   subjectSpec s registry
   durationSpec s registry
 
 -- CR 701.15b's SECOND requirement, on the board where it can be obeyed.
-objectSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+objectSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 objectSpec s registry = Spec.describe s "Object" $ do
   Spec.it s "CR 701.15b attacking a planeswalker is not attacking a player" $ do
     (goaded, untouched, _, carolWalker, resolved) <- homunculusBoard s registry OptionalDecision.Exercises
@@ -175,7 +176,7 @@ objectSpec s registry = Spec.describe s "Object" $ do
       "with the may declined, that same creature may attack the Jace"
 
 -- CR 701.15b's FIRST requirement, and CR 508.1's "if able" on the second.
-subjectSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+subjectSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 subjectSpec s registry = Spec.describe s "Subject" $ do
   Spec.it s "CR 701.15b a goaded creature attacks each combat if able" $ do
     (_, _, _, _, resolved) <- homunculusBoard s registry OptionalDecision.Exercises
@@ -203,7 +204,7 @@ subjectSpec s registry = Spec.describe s "Subject" $ do
     Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] (attacking S.bob declined)) "with the may declined it is legal again"
 
 -- CR 701.15a's duration, and CR 701.15d's deduplication.
-durationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+durationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 durationSpec s registry = Spec.describe s "Duration" $ do
   Spec.it s "CR 701.15a the goad lasts until the goader's next turn" $ do
     (goaded, _, _, _, resolved) <- homunculusBoard s registry OptionalDecision.Exercises
