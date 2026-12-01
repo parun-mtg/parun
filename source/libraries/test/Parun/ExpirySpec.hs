@@ -22,10 +22,11 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewL ((:<)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
@@ -1185,7 +1186,7 @@ castingFromExile oid p = case p of
 
 -- Whole steps, through the real turn machinery, until that turn number begins or
 -- the game ends. Bounded so a rules bug cannot hang the suite rather than fail.
-runToTurn :: (forall r. Prompt.Prompt r -> r) -> Natural -> GameState.GameState -> GameState.GameState
+runToTurn :: (forall r. Prompt.Prompt r -> r) -> Natural.Natural -> GameState.GameState -> GameState.GameState
 runToTurn answer turn =
   let go budget gs =
         if budget <= 0 || TurnRegisters.turnNumber (GameState.turn gs) >= turn || Maybe.isJust (GameState.result gs)
@@ -1825,7 +1826,7 @@ bounce oid gs =
   let move from dest g = case S.runPureWith S.identityAnswer g (Event.changeZoneReturning Settle.none from dest) of
         (ids, g1) -> case Seq.viewl ids of
           Seq.EmptyL -> (from, g1)
-          arrived Seq.:< _ -> (arrived, g1)
+          arrived :< _ -> (arrived, g1)
       (inGraveyard, buried) = move oid Zone.Graveyard gs
    in move inGraveyard Zone.Battlefield buried
 

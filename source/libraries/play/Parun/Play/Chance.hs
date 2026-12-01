@@ -4,7 +4,7 @@
 module Parun.Play.Chance where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Types.Answerer as Answerer
@@ -29,5 +29,5 @@ chance = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.RandomCard candidates -> Generator.pick candidates
   Prompt.RollDie sides -> Generator.between 1 sides
   Prompt.RandomNumber low high -> Generator.between low high
-  Prompt.FlipCoin -> Generator.pick (CoinFace.Heads NonEmpty.:| [CoinFace.Tails])
+  Prompt.FlipCoin -> Generator.pick (CoinFace.Heads :| [CoinFace.Tails])
   prompt -> pure (Replay.defaultAnswer prompt)

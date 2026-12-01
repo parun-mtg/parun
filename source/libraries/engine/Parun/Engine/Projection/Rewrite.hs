@@ -58,7 +58,7 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RemovalCount as RemovalCount
-import Parun.Types.ReplacementEffect (ReplacementEffect)
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -66,7 +66,7 @@ import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TriggerCondition as TriggerCondition
-import Parun.Types.TriggeredAbility (TriggeredAbility)
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.WordFamily as WordFamily
@@ -595,7 +595,7 @@ rewriteGrantedAbility pairs = Identity.runIdentity . Children.grantedAbilityChil
 
 -- CR 612.1 over a TRIGGERED ability printed on a permanent: its condition, its
 -- intervening "if" and its payload.
-rewriteTriggeredAbility :: [(TextWord.TextWord, TextWord.TextWord)] -> TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+rewriteTriggeredAbility :: [(TextWord.TextWord, TextWord.TextWord)] -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteTriggeredAbility pairs = Identity.runIdentity . Children.triggeredAbilityChildren (abilityRewrites pairs)
 
 -- CR 612.1 over a REPLACEMENT effect printed on a permanent, which CR 604.2
@@ -634,7 +634,7 @@ rewritePrintedReplacement pairs = Identity.runIdentity . Children.printedReplace
 -- wish filter (Ring of Ma'rûf's @And []@), or an option's keywords (Molten
 -- Sentry's haste and defender carry no word): each is the rule rather than a
 -- proven behaviour.
-rewriteReplacementEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+rewriteReplacementEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 rewriteReplacementEffect pairs =
   Identity.runIdentity
     . Children.replacementEffectChildren

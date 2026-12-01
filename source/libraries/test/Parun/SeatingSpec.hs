@@ -7,7 +7,7 @@
 -- Seats are PlayerIds 0 up, in turn order; a team list gives each seat's team.
 module Parun.SeatingSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.AlternatingTeams as AlternatingTeams
@@ -110,7 +110,7 @@ spec s registry = Spec.describe s "Seating" $ do
             | otherwise = go (budget - 1) (S.runPure S.identityAnswer gs Engine.runStep)
        in go 40 gs0
     team = TeamId.MkTeamId
-    game n settings = Setup.gameWith settings (seat 0 NonEmpty.:| fmap seat [1 .. n - 1])
+    game n settings = Setup.gameWith settings (seat 0 :| fmap seat [1 .. n - 1])
     teamsOf ts = Teams.MkTeams (Map.fromList (zip (fmap seat [0 ..]) (fmap team ts)))
     gameWithTeams teams n = game n GameSettings.plain {GameSettings.teams = teams}
     teamGame ts = gameWithTeams (teamsOf ts) (Natural.length ts)

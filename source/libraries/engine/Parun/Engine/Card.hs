@@ -8,13 +8,12 @@
 -- and never about which card it is.
 module Parun.Engine.Card where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -30,7 +29,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Counterability as Counterability
-import Parun.Types.Effect (Effect)
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.Filter as Filter
@@ -52,10 +51,8 @@ import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RuleAbilities as RuleAbilities
-import Parun.Types.SlotName (SlotName)
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
-import Parun.Types.TargetSlot (TargetSlot)
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TypeLine as TypeLine
@@ -468,7 +465,7 @@ merge2 l r =
           -- (line 5764). What the object has for rules purposes is
           -- combinedNames above, which every name question goes through
           -- (Parun.Engine.Projection.hasName).
-          Face.name = CardName.join (Face.name l NonEmpty.:| [Face.name r]),
+          Face.name = CardName.join (Face.name l :| [Face.name r]),
           -- CR 709.4b: "the combined mana costs of its two halves", from which
           -- colours and mana value fall out with no further arm.
           Face.manaCost = concatCosts (Face.manaCost l) (Face.manaCost r),
@@ -508,7 +505,7 @@ merge2 l r =
           -- Unreachable for the same reason and settled the same way: a dungeon card
           -- has no halves, so at most one side carries this. The LEFT half wins where
           -- both somehow do, which is what a record update would have done silently.
-          Face.dungeonEntryQuality = Face.dungeonEntryQuality l <|> Face.dungeonEntryQuality r,
+          Face.dungeonEntryQuality = Foldable.asum [Face.dungeonEntryQuality l, Face.dungeonEntryQuality r],
           Face.castingPermissions = Face.castingPermissions l <> Face.castingPermissions r,
           Face.castingRestrictions = Face.castingRestrictions l <> Face.castingRestrictions r,
           Face.additionalCosts = Face.additionalCosts l <> Face.additionalCosts r,
@@ -756,7 +753,7 @@ unionTypeLines l r =
 -- Maybe's Alternative instance, read left to right: the left half's value if
 -- it has one, the right half's (Just or Nothing) otherwise.
 firstJust :: Maybe a -> Maybe a -> Maybe a
-firstJust l r = l <|> r
+firstJust l r = Foldable.asum [l, r]
 
 -- CR 709.3a: the faces a player may propose to cast. Under Normal the sole
 -- face; under Split every half, because CR 709.3 says "A player chooses which
@@ -1621,7 +1618,7 @@ roomFace unlocked card =
    in folded
         { Face.name = case unlockedFaces unlocked card of
             [] -> CardName.MkCardName Text.empty
-            face : faces -> CardName.join (Face.name face NonEmpty.:| fmap Face.name faces)
+            face : faces -> CardName.join (Face.name face :| fmap Face.name faces)
         }
 
 -- CR 709.5c: the halves of this Room permanent that ARE unlocked -- the halves
@@ -1774,7 +1771,7 @@ faceNamed n card = List.find (\f -> Face.name f == n) (NonEmpty.toList (Card.fac
 -- reaches them instead, and holds them to the dataflow rule on their own terms
 -- -- they declare no target slots -- so leaving them out here costs no lint
 -- coverage.
-allEffects :: Face.Face Card.Card -> [Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+allEffects :: Face.Face Card.Card -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 allEffects face = Modal.allEffects (Face.spell face)
 
 -- The union of every mode's target slots, plus the enchant slot. CR 303.4a: an
@@ -1784,14 +1781,14 @@ allEffects face = Modal.allEffects (Face.spell face)
 --
 -- Union is left-biased, and the CardSpec lint holds that no mode declares this
 -- slot name, so the bias is never exercised.
-allTargetSlots :: Face.Face Card.Card -> Map SlotName TargetSlot
+allTargetSlots :: Face.Face Card.Card -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 allTargetSlots face = Map.union (enchantSlotMap face) (Modal.allTargetSlots (Face.spell face))
 
 -- The target slots of one mode by index (CR 700.2c: only the chosen mode's
 -- slots). Nothing if the index is out of range (total). The enchant slot is
 -- NOT part of this -- it answers "what does mode i declare", and CR 303.4a's
 -- slot is declared by the card, not by any mode.
-modeTargetSlots :: ModeIndex.ModeIndex -> Face.Face Card.Card -> Maybe (Map SlotName TargetSlot)
+modeTargetSlots :: ModeIndex.ModeIndex -> Face.Face Card.Card -> Maybe (Map.Map SlotName.SlotName TargetSlot.TargetSlot)
 modeTargetSlots idx face = Modal.modeTargetSlots idx (Face.spell face)
 
 -- CR 608.2c/700.2: the CHOSEN modes only, each with the instance naming which
@@ -1806,7 +1803,7 @@ chosenModes chosen face = Modal.chosenModes chosen (Face.spell face)
 -- CR 601.2c/700.2c: the target slots of the CHOSEN modes only (union), plus
 -- the card's enchant slot (CR 303.4a) if it has one. Only these slots are
 -- prompted at cast and re-validated at CR 608.2b.
-modesTargetSlots :: Seq.Seq ModeIndex.ModeIndex -> Face.Face Card.Card -> Map SlotName TargetSlot
+modesTargetSlots :: Seq.Seq ModeIndex.ModeIndex -> Face.Face Card.Card -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 modesTargetSlots chosen face = modesTargetSlotsGiven (Face.enchant face) False chosen face
 
 -- modesTargetSlots with the enchant INSTANCES handed in rather than read off the
@@ -1826,7 +1823,7 @@ modesTargetSlots chosen face = modesTargetSlotsGiven (Face.enchant face) False c
 -- spell this way and no card carries both -- CR 702.103b's bestow is on
 -- enchantment creature cards and rule 702.140a's mutate is on creature cards --
 -- so the union needs no order between them.
-modesTargetSlotsGiven :: [TargetSlot] -> Bool -> Seq.Seq ModeIndex.ModeIndex -> Face.Face Card.Card -> Map SlotName TargetSlot
+modesTargetSlotsGiven :: [TargetSlot.TargetSlot] -> Bool -> Seq.Seq ModeIndex.ModeIndex -> Face.Face Card.Card -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 modesTargetSlotsGiven enchants mutating chosen face =
   Map.unions
     [ enchantSlotMapGiven enchants,
@@ -1907,7 +1904,7 @@ isOmen f = elem Subtype.Omen (TypeLine.subtypes (Face.typeLine f))
 -- target, so it lives in the ordinary target namespace rather than among
 -- Parun.Engine.Binding's reserved names. The CardSpec lint holds that no mode
 -- declares this name, which is what makes the merge above collision-free.
-enchantSlot :: SlotName
+enchantSlot :: SlotName.SlotName
 enchantSlot = SlotName.MkSlotName (Text.pack "enchant")
 
 -- CR 702.140a: the slot a mutating creature spell's required target is bound
@@ -1916,7 +1913,7 @@ enchantSlot = SlotName.MkSlotName (Text.pack "enchant")
 -- mode declares this name. Parun.CardSpec's "the lint itself catches two modes
 -- declaring one slot name" is where that lint is held to it, on a spell mode
 -- misauthored onto this very name.
-mutateSlot :: SlotName
+mutateSlot :: SlotName.SlotName
 mutateSlot = SlotName.MkSlotName (Text.pack "mutate")
 
 -- CR 702.140a's target slot as a one-entry map, empty unless CR 601.2b's
@@ -1929,7 +1926,7 @@ mutateSlot = SlotName.MkSlotName (Text.pack "mutate")
 -- a mutating creature spell a single target; the slot itself is the rule's own
 -- (Parun.Engine.Keyword.mutateTarget) rather than any instance's, so there is
 -- nothing here for a fold like foldEnchant to conjoin.
-mutateSlotMapGiven :: Bool -> Map SlotName TargetSlot
+mutateSlotMapGiven :: Bool -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 mutateSlotMapGiven mutating = if mutating then Map.singleton mutateSlot Keyword.mutateTarget else Map.empty
 
 -- CR 303.4a / 702.5a: the enchant abilities' target slot as a one-entry map,
@@ -1942,12 +1939,12 @@ mutateSlotMapGiven mutating = if mutating then Map.singleton mutateSlot Keyword.
 -- before stampBestowed, so no bestow announcement is visible to either and the
 -- printed reading is the only one there is. CR 601.2c's castability gate does ask
 -- per candidate, and takes the projected reading below.
-enchantSlotMap :: Face.Face Card.Card -> Map SlotName TargetSlot
+enchantSlotMap :: Face.Face Card.Card -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 enchantSlotMap = enchantSlotMapGiven . Face.enchant
 
 -- enchantSlotMap over the instances themselves, so a PROJECTED list reaches the
 -- same fold a printed one does; see modesTargetSlotsGiven above.
-enchantSlotMapGiven :: [TargetSlot] -> Map SlotName TargetSlot
+enchantSlotMapGiven :: [TargetSlot.TargetSlot] -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 enchantSlotMapGiven enchants = case foldEnchant enchants of
   Nothing -> Map.empty
   Just slot -> Map.singleton enchantSlot slot
@@ -1974,7 +1971,7 @@ enchantSlotMapGiven enchants = case foldEnchant enchants of
 -- an enchant slot is always required. Parun.AuraSpec's "CR 702.5c enchant
 -- permanent then enchant creature offers no land" proves the pool is not the
 -- first instance's.
-enchantTargetSlot :: Face.Face card -> Maybe TargetSlot
+enchantTargetSlot :: Face.Face card -> Maybe TargetSlot.TargetSlot
 enchantTargetSlot = foldEnchant . Face.enchant
 
 -- The fold itself, over the instances rather than over a face: CR 702.5c's
@@ -1989,7 +1986,7 @@ enchantTargetSlot = foldEnchant . Face.enchant
 -- bestow grants "enchant creature" to a spell cast bestowed, which is exactly what
 -- all three then judge. enchantSlotMap's printed reading is what is left for the
 -- two gates that ask once for the whole spell; see there.
-foldEnchant :: [TargetSlot] -> Maybe TargetSlot
+foldEnchant :: [TargetSlot.TargetSlot] -> Maybe TargetSlot.TargetSlot
 foldEnchant slots = case slots of
   [] -> Nothing
   first : rest ->

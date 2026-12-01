@@ -32,8 +32,8 @@
 module Parun.Engine.Condition where
 
 import qualified Data.Map.Strict as Map
-import Data.Set (Set)
-import Numeric.Natural (Natural)
+import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
@@ -45,14 +45,14 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EntersTrigger as EntersTrigger
-import Parun.Types.GameState (GameState)
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
-import Parun.Types.Recipient (Recipient)
-import Parun.Types.SlotName (SlotName)
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 
-holds :: Count.ViewOf -> Filter.Context -> GameState -> ObjectId -> Condition.Type.Condition -> Bool
+holds :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Condition.Type.Condition -> Bool
 holds viewOf context gs oid condition =
   let evaluate = Quantity.evaluate viewOf context {Filter.zeroMissingPowerToughness = True} gs oid
    in case condition of
@@ -115,7 +115,7 @@ prime n = n >= 2 && all (\d -> n `mod` d /= 0) (takeWhile (\d -> d * d <= n) [2 
 -- data/scenarios/entry-replacement's cr-702-156a pair is what proves it: CR
 -- 702.156a's "if X is 5 or more" is the one condition in the pool that reads
 -- this.
-inheritedX :: TriggerCondition.TriggerCondition -> ObjectId -> GameState -> Map.Map SlotName Natural
+inheritedX :: TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Natural.Natural
 inheritedX condition oid gs = case condition of
   TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) ->
     Map.singleton Binding.variableX (Game.announcedXOf oid gs)
@@ -129,7 +129,7 @@ inheritedX condition oid gs = case condition of
 -- ability states (CR 611.3a) is re-derived every projection with no resolution
 -- behind it, and an intervening "if" (CR 603.4) is read while the bindings are
 -- still reachable.
-bakeBound :: Map.Map SlotName (Set Recipient) -> Condition.Type.Condition -> Condition.Type.Condition
+bakeBound :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Condition.Type.Condition -> Condition.Type.Condition
 bakeBound targets condition = case condition of
   Condition.Type.Compares c ->
     let players = Binding.playersIn targets
@@ -149,7 +149,7 @@ bakeBound targets condition = case condition of
 -- it substituted by that seat (Quantity.forCandidate). Angelic Arbiter's "each
 -- opponent who cast a spell this turn" is a player static ability's condition
 -- asked once per player it would affect (Parun.Engine.PlayerEffect.printedRows).
-forCandidate :: PlayerId -> Condition.Type.Condition -> Condition.Type.Condition
+forCandidate :: PlayerId.PlayerId -> Condition.Type.Condition -> Condition.Type.Condition
 forCandidate pid condition = case condition of
   Condition.Type.Compares c ->
     Condition.Type.Compares

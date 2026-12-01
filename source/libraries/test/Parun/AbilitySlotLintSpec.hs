@@ -26,14 +26,16 @@ module Parun.AbilitySlotLintSpec where
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Parun.CardSpec (anyFace, anyFaceOrMinted, armedReads, cardAuthoredEffects, cardCounts, cardFilters, cardReplacementEffects, cardResolutionEffects, collectsEvidenceAsCost, createToken, declaresVariable, delayedDeclarations, discardsAsCost, effectCounts, effectGrants, effectWithNested, exilesCardAsCost, faceModals, grantedAbilities, grantedActivatedAbilities, grantedStaticAbilities, grantedTriggeredAbilities, instantLine, lintMode, mintingSpell, modalActivated, modalClauseConditions, modalSlotsOffend, modificationAbilities, oneEffectActivated, oneEffectTrigger, payGateBound, removesCountersAsCost, sacrificesAsCost, spellCostsOf, triggerConditionSlots, turnedAsCost, vanillaFace, waterbendsAsCost, withMinted)
+import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.Condition as Condition.Codec
 import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
@@ -55,7 +57,7 @@ import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
 import qualified Parun.Engine.Target as Target
-import Parun.FilterPositionLintSpec (filterAtomsOf, jsonAtoms)
+import qualified Parun.FilterPositionLintSpec as FilterPositionLintSpec
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -259,7 +261,7 @@ scopeOffends scope = case scope of
 
 cardOffendsSharedZoneScope :: Face.Face Card.Type.Card -> Bool
 cardOffendsSharedZoneScope card =
-  any (scopeOffends . Count.Type.scope) (cardCounts card)
+  any (scopeOffends . Count.Type.scope) (CardSpec.cardCounts card)
 
 -- CR 601.2c's OTHER dataflow question, asked of the same modes: a slot whose
 -- count may exceed one holds a set of recipients, and only a reader that takes a
@@ -342,14 +344,14 @@ triggeredAbilityOffends = triggeredAbilityOffendsGiven (const Set.empty) Set.emp
 -- the bearer's face can name (CardSpec.armedReads).
 triggeredAbilityOffendsGiven :: (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName) -> Set.Set SlotName.SlotName -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 triggeredAbilityOffendsGiven armed inherited ability =
-  modalSlotsOffend
+  CardSpec.modalSlotsOffend
     armed
     ( Set.unions
         [ inherited,
           Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility],
           Event.eventBindingSlots (TriggeredAbility.condition ability),
           Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability),
-          payGateBound (TriggeredAbility.modal ability),
+          CardSpec.payGateBound (TriggeredAbility.modal ability),
           Set.fromList (fmap BindAmount.slot (TriggeredAbility.fixed ability))
         ]
     )
@@ -439,20 +441,20 @@ activatedAbilityOffends = activatedAbilityOffendsGiven (const Set.empty)
 activatedAbilityOffendsGiven :: (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 activatedAbilityOffendsGiven armed ability =
   let announcedX =
-        if declaresVariable (ActivatedAbility.cost ability)
+        if CardSpec.declaresVariable (ActivatedAbility.cost ability)
           then Set.singleton Binding.variableX
           else Set.empty
       sacrificed =
-        if sacrificesAsCost (ActivatedAbility.cost ability)
+        if CardSpec.sacrificesAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.sacrificedPermanent
           else Set.empty
-      tapped = turnedAsCost (ActivatedAbility.cost ability)
+      tapped = CardSpec.turnedAsCost (ActivatedAbility.cost ability)
       tappedForTotal =
         if tapsForTotalPowerAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.tappedForTotalPower
           else Set.empty
       exiled =
-        if exilesCardAsCost (ActivatedAbility.cost ability)
+        if CardSpec.exilesCardAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.exiledCard
           else Set.empty
       exiledPermanents =
@@ -464,7 +466,7 @@ activatedAbilityOffendsGiven armed ability =
           then Set.singleton Binding.totalledExiles
           else Set.empty
       discarded =
-        if discardsAsCost (ActivatedAbility.cost ability)
+        if CardSpec.discardsAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.discardedCard
           else Set.empty
       graveyarded =
@@ -472,7 +474,7 @@ activatedAbilityOffendsGiven armed ability =
           then Set.singleton Binding.graveyardedCard
           else Set.empty
       removed =
-        if removesCountersAsCost (ActivatedAbility.cost ability)
+        if CardSpec.removesCountersAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.removedCounters
           else Set.empty
       defining =
@@ -486,7 +488,7 @@ activatedAbilityOffendsGiven armed ability =
           else Set.empty
       -- CR 115.10a: the player the activation announced (Lodestone Bauble).
       chosen = foldMap (Set.singleton . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
-   in modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, removed, payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
+   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, removed, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
 
 -- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's
 -- turnedAsCost's shape, and the same reason one rule over: CR 601.2h's payment binds
@@ -563,14 +565,14 @@ linksExilesAsCost =
 -- out of card data (Cryptex has the cost and no reader).
 manaExileLinkOffends :: Face.Face Card.Type.Card -> Bool
 manaExileLinkOffends face =
-  let exiling = filter (\ability -> ManaAbility.isManaAbility ability && linksExilesAsCost (ActivatedAbility.cost ability)) (Face.activatedAbilities face <> grantedActivatedAbilities face)
+  let exiling = filter (\ability -> ManaAbility.isManaAbility ability && linksExilesAsCost (ActivatedAbility.cost ability)) (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face)
       names = Set.fromList (Maybe.mapMaybe ActivatedAbility.name exiling)
       readsPile atom = case atom of
         Filter.Type.IsExiledWithSource ExiledPile.OwnAbilities -> [True]
         Filter.Type.IsExiledWithSource ExiledPile.LastChosen -> [True]
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [Set.member name names]
         _ -> []
-   in not (null exiling) && any (or . filterAtomsOf readsPile . snd) (cardFilters face)
+   in not (null exiling) && any (or . FilterPositionLintSpec.filterAtomsOf readsPile . snd) (CardSpec.cardFilters face)
 
 -- CR 605.1a / 601.2h: does a mana ability's yield read a slot its cost's payment
 -- binds (manaPaymentSlots) that Parun.Engine.Mana.pricedCostSlots does not
@@ -585,7 +587,7 @@ manaYieldSlotOffends :: ActivatedAbility.ActivatedAbility Card.Type.Card (Grante
 manaYieldSlotOffends ability =
   let readOf addition = QuantitySlot.slots (ManaAddition.count addition) <> Map.keysSet (Resolve.productionSlots (ManaAddition.production addition))
       yieldReads = foldMap readOf (Maybe.mapMaybe ManaAbility.manaProduced (Modal.allEffects (ActivatedAbility.modal ability)))
-   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection yieldReads manaPaymentSlots Set.\\ Mana.pricedCostSlots (ActivatedAbility.cost ability)))
+   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection yieldReads manaPaymentSlots `Set.difference` Mana.pricedCostSlots (ActivatedAbility.cost ability)))
 
 -- The slots Parun.Engine.Cost.payComponent's arms bind.
 manaPaymentSlots :: Set.Set SlotName.SlotName
@@ -630,9 +632,9 @@ manaEffectSlotOffends ability =
       unyielded clause = clause {Clause.effects = Seq.filter (Maybe.isNothing . ManaAbility.manaProduced) (Clause.effects clause)}
       otherReads mode =
         let stripped = mode {Mode.clauses = fmap unyielded (Mode.clauses mode)}
-         in Map.keysSet (Resolve.modeSlots stripped) Set.\\ Resolve.definedSlots (Foldable.toList (Mode.allEffects stripped))
+         in Map.keysSet (Resolve.modeSlots stripped) `Set.difference` Resolve.definedSlots (Foldable.toList (Mode.allEffects stripped))
       everyRead = foldMap otherReads (Foldable.toList (Modal.modes modal) <> [Modal.sharedMode modal])
-   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection everyRead (manaPaymentSlots Set.\\ manaPaymentAmountSlots)))
+   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection everyRead (manaPaymentSlots `Set.difference` manaPaymentAmountSlots)))
 
 -- CR 603.7 / 109.5: does this card arm a delayed ability "on your next turn"
 -- whose condition is not scoped to its controller's turn?
@@ -668,7 +670,7 @@ onsetOffends card =
           | Resolve.namesOwnTurn (ArmDelayedTrigger.onset arm) ->
               maybe False (not . Event.controllerTurnScoped . TriggeredAbility.condition) (Game.carriedDelayedAbility arm)
         _ -> False
-   in not (all scoped (Set.toList (Resolve.onsetGatedAbilities (cardAuthoredEffects card)))) || any carriedOffends (cardAuthoredEffects card)
+   in not (all scoped (Set.toList (Resolve.onsetGatedAbilities (CardSpec.cardAuthoredEffects card)))) || any carriedOffends (CardSpec.cardAuthoredEffects card)
 
 -- modalActivated's TRIGGERED twin, so the per-mode lint can be shown to hand
 -- `abilityBound` -- the condition's event slots and CR 109.5's `you` -- to EVERY
@@ -687,8 +689,8 @@ shadowsSlots defined abilities =
 shadowsDefinedSlot :: Face.Face Card.Type.Card -> Bool
 shadowsDefinedSlot card =
   shadowsSlots
-    (Resolve.definedSlots (cardAuthoredEffects card))
-    (delayedDeclarations card)
+    (Resolve.definedSlots (CardSpec.cardAuthoredEffects card))
+    (CardSpec.delayedDeclarations card)
 
 modalTrigger ::
   TriggerCondition.TriggerCondition ->
@@ -726,8 +728,8 @@ armingTargetSlots card =
           )
           -- A GRANTED arming ability's, whose quoted text is this card's too:
           -- Endless Whispers' "choose target opponent".
-          <> fmap (Map.keysSet . Modal.allTargetSlots . ActivatedAbility.modal) (grantedActivatedAbilities card)
-          <> fmap (Map.keysSet . Modal.allTargetSlots . TriggeredAbility.modal) (grantedTriggeredAbilities card)
+          <> fmap (Map.keysSet . Modal.allTargetSlots . ActivatedAbility.modal) (CardSpec.grantedActivatedAbilities card)
+          <> fmap (Map.keysSet . Modal.allTargetSlots . TriggeredAbility.modal) (CardSpec.grantedTriggeredAbilities card)
     )
 
 -- The other half of CR 603.7c's captured environment: the CR 603.2 event slots a
@@ -755,25 +757,25 @@ armingEventSlots card =
         -- `became` for its delayed return.
         <> fmap
           (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
-          (grantedTriggeredAbilities card)
+          (CardSpec.grantedTriggeredAbilities card)
         -- And a DELAYED ability's that itself arms one: Event.delayedPending
         -- stamps its event slots over the environment it captured, and its arm
         -- captures them again (CR 603.7c) -- Dr. Leonard "Bones" McCoy's "when it
         -- dies this turn" names `became` for its end-step return.
         <> fmap
           (\ability -> Set.union (Event.eventBindingSlots (TriggeredAbility.condition ability)) (Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)))
-          (filter armsAnother (delayedDeclarations card))
+          (filter armsAnother (CardSpec.delayedDeclarations card))
         -- And a ZoneChangeR's riders' that arm one (CR 603.7a): CR 614.6's modified event
         -- binds the moved object as it last existed and CR 400.7's new object
         -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect) before the rider
         -- arms -- Feather, the Redeemed's return of the exiled card.
         <> [ Set.fromList [Binding.departedPermanent, Binding.became]
-           | ReplacementEffect.ZoneChangeR zoneChange <- cardReplacementEffects card,
-             arms (concatMap effectWithNested (ZoneChangeR.riders zoneChange))
+           | ReplacementEffect.ZoneChangeR zoneChange <- CardSpec.cardReplacementEffects card,
+             arms (concatMap CardSpec.effectWithNested (ZoneChangeR.riders zoneChange))
            ]
     )
   where
-    armsAnother ability = arms (concatMap effectWithNested (Modal.allEffects (TriggeredAbility.modal ability)))
+    armsAnother ability = arms (concatMap CardSpec.effectWithNested (Modal.allEffects (TriggeredAbility.modal ability)))
     arms effects = not (null [() | Effect.ArmDelayedTrigger _ <- effects])
 
 -- The third half: the reserved slot an ACTIVATED arming ability's own cost
@@ -789,7 +791,7 @@ armingCostSlots card =
     ( fmap
         ( \ability ->
             let cost = ActivatedAbility.cost ability
-             in Set.fromList ([Binding.discardedCard | discardsAsCost cost] <> [Binding.sacrificedPermanent | sacrificesAsCost cost] <> [Binding.exiledCard | exilesCardAsCost cost] <> foldMap (pure . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability))
+             in Set.fromList ([Binding.discardedCard | CardSpec.discardsAsCost cost] <> [Binding.sacrificedPermanent | CardSpec.sacrificesAsCost cost] <> [Binding.exiledCard | CardSpec.exilesCardAsCost cost] <> foldMap (pure . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability))
         )
         (Face.activatedAbilities card)
     )
@@ -809,9 +811,9 @@ armingSpendSlots card = if Set.null (spendArmedAbilities card) then Set.empty el
 armingPayGateSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 armingPayGateSlots card =
   Set.unions
-    ( payGateBound (Face.spell card)
-        : fmap (payGateBound . ActivatedAbility.modal) (Face.activatedAbilities card)
-          <> fmap (payGateBound . TriggeredAbility.modal) (Face.triggeredAbilities card)
+    ( CardSpec.payGateBound (Face.spell card)
+        : fmap (CardSpec.payGateBound . ActivatedAbility.modal) (Face.activatedAbilities card)
+          <> fmap (CardSpec.payGateBound . TriggeredAbility.modal) (Face.triggeredAbilities card)
     )
 
 -- The delayed abilities a face's AddMana instructions arm as their mana is spent.
@@ -821,7 +823,7 @@ spendArmedAbilities card =
         Effect.AddMana addition -> fmap WhenSpent.ability (ManaAddition.whenSpent addition)
         Effect.Firebend addition -> fmap WhenSpent.ability (ManaAddition.whenSpent addition)
         _ -> Nothing
-   in Set.fromList (Maybe.mapMaybe named (cardAuthoredEffects card))
+   in Set.fromList (Maybe.mapMaybe named (CardSpec.cardAuthoredEffects card))
 
 -- The delayed abilities a face's own casting permissions create as it is cast
 -- under them (CR 603.7g, Spider Climb).
@@ -852,7 +854,7 @@ siblingBoundOffends mode =
 -- Every modal a face carries, printed or granted.
 siblingBoundCardOffends :: Face.Face Card.Type.Card -> Bool
 siblingBoundCardOffends face =
-  any (any siblingBoundOffends . Modal.modes) (faceModals face <> fmap ActivatedAbility.modal (grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (grantedTriggeredAbilities face))
+  any (any siblingBoundOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
 
 -- Does a spell or activated ability of this face, printed or granted, have a
 -- mode reading a sibling mode's target slot (Target.crossModeReads)? Only a
@@ -861,7 +863,7 @@ siblingBoundCardOffends face =
 -- one: "each mode must target a different player" is printed on triggers only.
 crossModeCardOffends :: Face.Face Card.Type.Card -> Bool
 crossModeCardOffends face =
-  any Target.crossModeReads (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> grantedActivatedAbilities face))
+  any Target.crossModeReads (Face.spell face : fmap ActivatedAbility.modal (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
 
 -- Does this mode write an apart or crowded joint check
 -- Parun.Engine.Cast.castAimable prices only up to Target.subsetBudget
@@ -887,7 +889,7 @@ cappedWalkOffends mode =
 -- Every modal a face carries, printed or granted, against cappedWalkOffends.
 cappedWalkCardOffends :: Face.Face Card.Type.Card -> Bool
 cappedWalkCardOffends face =
-  any (any cappedWalkOffends . Modal.modes) (faceModals face <> fmap ActivatedAbility.modal (grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (grantedTriggeredAbilities face))
+  any (any cappedWalkOffends . Modal.modes) (CardSpec.faceModals face <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face))
 
 -- Does this face write an OfChosenSubtype slot Target.announceChosenSubtype
 -- cannot record: on an ability, which would record on its source, or two on
@@ -904,7 +906,7 @@ chosenSubtypeCardOffends face =
       entwined = [printed | not (null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face))))]
       together = Modal.selections (Set.fromList (Foldable.toList printed)) (Modal.selection spell) <> entwined
       counted picked = sum (fmap count (Maybe.mapMaybe (`Modal.modeAtIndex` spell) (Foldable.toList picked)))
-      abilities = drop 1 (faceModals face) <> fmap ActivatedAbility.modal (grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (grantedTriggeredAbilities face)
+      abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
    in any ((> 1) . counted) together || any (any ((> 0) . count) . Modal.modes) abilities
 
 abilitySlotLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
@@ -931,8 +933,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "every armed delayed ability is declared, and every declared one is armed" $ do
     ps <- S.allPrintings s corpus
     let cardOffends card =
-          Set.union (castArmedAbilities card) (Resolve.armedAbilities (cardAuthoredEffects card)) /= Map.keysSet (Face.delayedAbilities card)
-        offenders = filter (anyFace cardOffends . Printing.card) ps
+          Set.union (castArmedAbilities card) (Resolve.armedAbilities (CardSpec.cardAuthoredEffects card)) /= Map.keysSet (Face.delayedAbilities card)
+        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no dangling or unused delayed abilities" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 603.7a / 613.1f: an arm inside a QUOTED ability carries its delayed
   -- ability rather than naming one, since the creature using the quotation is
@@ -942,12 +944,12 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "CR 603.7a every arm inside a quoted ability carries its delayed ability" $ do
     ps <- S.allPrintings s corpus
     let quotedEffects card =
-          concatMap effectWithNested (concatMap (Modal.allEffects . ActivatedAbility.modal) (grantedActivatedAbilities card) <> concatMap (Modal.allEffects . TriggeredAbility.modal) (grantedTriggeredAbilities card))
+          concatMap CardSpec.effectWithNested (concatMap (Modal.allEffects . ActivatedAbility.modal) (CardSpec.grantedActivatedAbilities card) <> concatMap (Modal.allEffects . TriggeredAbility.modal) (CardSpec.grantedTriggeredAbilities card))
         namesOnly effect = case effect of
           Effect.ArmDelayedTrigger arm -> Maybe.isNothing (ArmDelayedTrigger.ability arm)
           _ -> False
         cardOffends card = any namesOnly (quotedEffects card)
-        offenders = filter (anyFace cardOffends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no quoted arm naming its delayed ability" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 603.7: what an arm carries is a delayed TRIGGERED ability, the only kind
   -- Game.carriedDelayedAbility reads.
@@ -959,8 +961,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
             Just _ -> True
             Nothing -> False
           _ -> False
-        cardOffends card = any notTriggered (cardAuthoredEffects card)
-        offenders = filter (anyFace cardOffends . Printing.card) ps
+        cardOffends card = any notTriggered (CardSpec.cardAuthoredEffects card)
+        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no carried ability of another kind" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 106.6 / 603.7a: a spend trigger fires when it is armed, the payment having
   -- already been the event (Parun.Engine.Cost.armSpendTriggers), so the ability it
@@ -969,7 +971,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "CR 603.7a every ability a spend trigger names is reflexive" $ do
     ps <- S.allPrintings s corpus
     let cardOffends card = any (\name -> fmap TriggeredAbility.condition (Map.lookup name (Face.delayedAbilities card)) /= Just TriggerCondition.Reflexive) (Set.toList (spendArmedAbilities card))
-        offenders = filter (anyFace cardOffends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no spend trigger waiting on another event" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint above joins names WITHIN a card; this one keeps that namespace clear
   -- of rule 702's. Parun.Engine.Keyword.mintedDelayedAbilities declares decayed's
@@ -980,7 +982,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "CR 603.7 no card declares a delayed ability rule 702 already names" $ do
     ps <- S.allPrintings s corpus
     let cardOffends card = not (Map.null (Map.restrictKeys (Face.delayedAbilities card) (Map.keysSet Keyword.Engine.mintedDelayedAbilities)))
-        offenders = filter (anyFace cardOffends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
     Spec.assertEqWith s "no card shadows a minted delayed ability" (fmap (S.nameOf . Printing.card) offenders) []
   -- The OTHER AbilityName join (CR 613.1f), the delayed-ability lint's shape one
   -- rule over: a Modification.LoseNamedAbility naming an ability its face does
@@ -1009,7 +1011,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- removal, an exile reference, a cost reduction or an ignore reads it.
   Spec.it s "CR 613.1f/607.2a/601.2f every named removal, exile reference or cost reduction names an ability its face declares, and every named ability is read" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace abilityNameOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace abilityNameOffends . Printing.card) ps
     Spec.assertEqWith s "no dangling or unused ability names" (fmap (S.nameOf . Printing.card) offenders) []
   -- The case above's exile half in every position a pile can be written --
   -- a Quantity, a Filter and a CR 601.3 permission pool -- on a fixture whose
@@ -1025,7 +1027,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
             ("filter", \n -> Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices you Nothing (Filter.Type.IsExiledWithSource (pileOf n)) (Quantity.Type.Literal 1) Nothing)),
             ("permission pool", \n -> Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast (PermissionPool.InExiledPile (pileOf n)) [] 0 ManaSpending.AsProduced Nothing Nothing False Nothing Set.empty False))))
           ]
-        fixture effect = (vanillaFace "Synthetic Dangling Pile" instantLine) {Face.activatedAbilities = [(oneEffectActivated Nothing effect) {ActivatedAbility.name = Just (named "warden")}]}
+        fixture effect = (CardSpec.vanillaFace "Synthetic Dangling Pile" CardSpec.instantLine) {Face.activatedAbilities = [(CardSpec.oneEffectActivated Nothing effect) {ActivatedAbility.name = Just (named "warden")}]}
         verdict (label, plant) = (label, abilityNameOffends (fixture (plant "warden")), abilityNameOffends (fixture (plant "nobody")))
     Spec.assertEqWith
       s
@@ -1037,8 +1039,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "CR 607.2a no card writes a mana ability whose cost exiles cards beside a reader of their pile" $ do
     ps <- S.allPrintings s corpus
     let exiling face = any (\ability -> ManaAbility.isManaAbility ability && linksExilesAsCost (ActivatedAbility.cost ability)) (Face.activatedAbilities face)
-        offenders = filter (anyFace manaExileLinkOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFace exiling . Printing.card) ps) "the pool has a mana ability whose cost exiles cards"
+        offenders = filter (CardSpec.anyFace manaExileLinkOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace exiling . Printing.card) ps) "the pool has a mana ability whose cost exiles cards"
     Spec.assertEqWith s "no mana ability's cost exiles are read" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Cryptex given "{3}: Draw a card for each
   -- card exiled with" it. Each pile its mana ability would link is rejected;
@@ -1050,7 +1052,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         unlock = AbilityName.MkAbilityName (Text.pack "unlock")
         face = S.combinedFace cryptex
         you = PlayerRef.Relative PlayerRelation.You
-        reader pile = oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile (Quantity.Type.Literal 1))) Nothing Nothing))
+        reader pile = CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile (Quantity.Type.Literal 1))) Nothing Nothing))
         nameBoth = zipWith (\name ability -> ability {ActivatedAbility.name = Just name}) [evidence, unlock]
         stripped ability = if ManaAbility.isManaAbility ability then ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = filter (not . isEvidence) (Cost.Type.components (ActivatedAbility.cost ability))}} else ability
         isEvidence component = case component of
@@ -1068,8 +1070,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- and deletes the lint.
   Spec.it s "CR 605.1a no card writes a mana ability whose yield reads an unpriced payment of its cost" $ do
     ps <- S.allPrintings s corpus
-    let abilities face = Face.activatedAbilities face <> grantedActivatedAbilities face
-        offenders = filter (anyFace (any manaYieldSlotOffends . abilities) . Printing.card) ps
+    let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
+        offenders = filter (CardSpec.anyFace (any manaYieldSlotOffends . abilities) . Printing.card) ps
     Spec.assertEqWith s "no mana ability's yield reads an unpriced payment" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Priest of Yawgmoth ("Sacrifice an artifact:
   -- Add an amount of {B} equal to the sacrificed artifact's mana value") and a
@@ -1110,8 +1112,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- lint.
   Spec.it s "CR 405.6c no card writes a mana ability whose other effects read an object its cost paid" $ do
     ps <- S.allPrintings s corpus
-    let abilities face = Face.activatedAbilities face <> grantedActivatedAbilities face
-        offenders = filter (anyFace (any manaEffectSlotOffends . abilities) . Printing.card) ps
+    let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
+        offenders = filter (CardSpec.anyFace (any manaEffectSlotOffends . abilities) . Printing.card) ps
     Spec.assertEqWith s "no mana ability's other effects read a paid object" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Springjack Pasture ("{T}, Sacrifice X
   -- Goats: Add X mana of any one color. You gain X life.") whose life reads
@@ -1177,7 +1179,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "CR 116.2d every ignore names an ignorable ability its face declares" $ do
     ps <- S.allPrintings s corpus
     let faceOffends face = not (Set.isSubsetOf (ignoredAbilityNames face) (declaredIgnorableAbilityNames face))
-        offenders = filter (anyFace faceOffends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace faceOffends . Printing.card) ps
     Spec.assertEqWith s "no dangling ignore names" (fmap (S.nameOf . Printing.card) offenders) []
   -- Every slot a delayed ability READS must be one the arming card DEFINES:
   -- the reserved trigger-source slot, a token bound by a Create, the
@@ -1215,10 +1217,10 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- nothing the minting resolution bound is in scope.
   Spec.it s "every slot a delayed ability reads is bound by its card" $ do
     ps <- S.allPrintings s corpus
-    let cardBound card = Set.insert Binding.triggerSource (Set.unions [armingTargetSlots card, armingEventSlots card, armingCostSlots card, armingPayGateSlots card, armingSpendSlots card, armingCastSlots card, Resolve.definedSlots (cardResolutionEffects card)])
+    let cardBound card = Set.insert Binding.triggerSource (Set.unions [armingTargetSlots card, armingEventSlots card, armingCostSlots card, armingPayGateSlots card, armingSpendSlots card, armingCastSlots card, Resolve.definedSlots (CardSpec.cardResolutionEffects card)])
         abilityOffends card ability =
-          modalSlotsOffend
-            (armedReads card)
+          CardSpec.modalSlotsOffend
+            (CardSpec.armedReads card)
             (Set.unions [cardBound card, Event.eventBindingSlots (TriggeredAbility.condition ability), Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability)])
             (TriggeredAbility.modal ability)
         -- The CONDITION's own slot, which modalSlotsOffend never sees: it walks
@@ -1228,19 +1230,19 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- the stack, so a slot the ability's own mode DECLARES is not yet
         -- announced, and a slot Event.eventBindingSlots names is bound by the
         -- match rather than available to it.
-        conditionOffends bound ability = not (Set.isSubsetOf (Set.fromList (triggerConditionSlots (TriggeredAbility.condition ability))) bound)
-        cardOffends card = any (\ability -> abilityOffends card ability || conditionOffends (cardBound card) ability) (delayedDeclarations card)
-        sweeps = anyFaceOrMinted cardOffends
+        conditionOffends bound ability = not (Set.isSubsetOf (Set.fromList (CardSpec.triggerConditionSlots (TriggeredAbility.condition ability))) bound)
+        cardOffends card = any (\ability -> abilityOffends card ability || conditionOffends (cardBound card) ability) (CardSpec.delayedDeclarations card)
+        sweeps = CardSpec.anyFaceOrMinted cardOffends
         offenders = filter (sweeps . Printing.card) ps
-        watching slot = modalTrigger (TriggerCondition.LosesControl (LostPermanent.Bound slot)) [lintMode [] []]
+        watching slot = modalTrigger (TriggerCondition.LosesControl (LostPermanent.Bound slot)) [CardSpec.lintMode [] []]
         armingSlot = SlotName.MkSlotName (Text.pack "target")
         strangerSlot = SlotName.MkSlotName (Text.pack "elsewhere")
         tokenTapping slot =
-          (vanillaFace "Token" instantLine)
-            { Face.delayedAbilities = Map.singleton (AbilityName.MkAbilityName (Text.pack "later")) (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [lintMode [Effect.Tap (Tap.plain (ObjectRef.InSlot slot))] []])
+          (CardSpec.vanillaFace "Token" CardSpec.instantLine)
+            { Face.delayedAbilities = Map.singleton (AbilityName.MkAbilityName (Text.pack "later")) (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [CardSpec.lintMode [Effect.Tap (Tap.plain (ObjectRef.InSlot slot))] []])
             }
-    Spec.assertBool s (sweeps (mintingSpell createToken (tokenTapping strangerSlot))) "a token's delayed ability reading a slot the token never binds is caught"
-    Spec.assertBool s (not (sweeps (mintingSpell createToken (tokenTapping Binding.triggerSource)))) "and one reading its own source is accepted"
+    Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenTapping strangerSlot))) "a token's delayed ability reading a slot the token never binds is caught"
+    Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenTapping Binding.triggerSource)))) "and one reading its own source is accepted"
     -- The condition half is vacuous as a corpus sweep: every slot-named
     -- condition in the pool names a slot its own spell declares (Ray of
     -- Command's target), so the sweep would pass under a predicate that always
@@ -1253,11 +1255,11 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- delayed ability that dies-triggers arms the one reading its `became`.
     let returning = AbilityName.MkAbilityName (Text.pack "return")
         nesting arms =
-          (vanillaFace "Nester" instantLine)
+          (CardSpec.vanillaFace "Nester" CardSpec.instantLine)
             { Face.delayedAbilities =
                 Map.fromList
-                  [ (AbilityName.MkAbilityName (Text.pack "dies"), modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [lintMode [Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger returning Onset.Immediately Nothing Nothing Nothing) | arms] []]),
-                    (returning, modalTrigger (TriggerCondition.LosesControl (LostPermanent.Bound Binding.triggerSource)) [lintMode [Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.became))] []])
+                  [ (AbilityName.MkAbilityName (Text.pack "dies"), modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [CardSpec.lintMode [Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger returning Onset.Immediately Nothing Nothing Nothing) | arms] []]),
+                    (returning, modalTrigger (TriggerCondition.LosesControl (LostPermanent.Bound Binding.triggerSource)) [CardSpec.lintMode [Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.became))] []])
                   ]
             }
     Spec.assertBool s (not (cardOffends (nesting True))) "a delayed ability reading the event slot of the delayed ability arming it is accepted"
@@ -1303,7 +1305,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- names the offending card outright.
   Spec.it s "no delayed ability declares a target slot under a name its card defines" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace shadowsDefinedSlot . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace shadowsDefinedSlot . Printing.card) ps
     Spec.assertEqWith s "no delayed ability shadows a defined slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- The sweep above is vacuous on its own -- no card offends, and none would
   -- under a predicate that always answered False -- so both directions are put
@@ -1312,8 +1314,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- DECLARING one is the mistake.
   Spec.it s "the shadowing lint accepts a delayed ability that only reads the slot" $ do
     let tokens = SlotName.MkSlotName (Text.pack "tokens")
-        reads_ = modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [lintMode [Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot tokens, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}] []]
-        declares = modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [lintMode [Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot tokens, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}] [tokens]]
+        reads_ = modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [CardSpec.lintMode [Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot tokens, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}] []]
+        declares = modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [CardSpec.lintMode [Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot tokens, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}] [tokens]]
     Spec.assertBool s (not (shadowsSlots (Set.singleton tokens) [reads_])) "reading a Create's slot is legal"
     Spec.assertBool s (shadowsSlots (Set.singleton tokens) [declares]) "declaring a target slot under the same name is not"
   -- The pairing Parun.Types.Onset.FromNextTurnOf depends on and cannot enforce
@@ -1322,7 +1324,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- card supplies only one of them.
   Spec.it s "every delayed ability armed for YOUR next turn is controller-scoped" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace onsetOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace onsetOffends . Printing.card) ps
     Spec.assertEqWith s "no onset over a condition that admits another player's turn" (fmap (S.nameOf . Printing.card) offenders) []
   -- The sweep above is NOT vacuous -- Meandering Towershell is a real card with
   -- an onset, so the accepting direction is exercised by the pool -- but nothing
@@ -1386,27 +1388,27 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- (Katara, Seeking Revenge).
         inherited face =
           Set.unions
-            [ if any collectsEvidenceAsCost (spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
-              if any waterbendsAsCost (spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty
+            [ if any CardSpec.collectsEvidenceAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.collectedEvidence else Set.empty,
+              if any CardSpec.waterbendsAsCost (CardSpec.spellCostsOf face) then Set.singleton Binding.waterbendCost else Set.empty
             ]
         -- CR 107.3m: an enters-the-battlefield trigger's effects read the X
         -- announced for the spell (Engine.placeBorne's enteredX), so a face
         -- whose spell cost declares X may read it there (Pin Collection);
         -- CR 107.3i's cast trigger likewise (Genesis Hydra).
         enteredX face ability =
-          if TriggeredAbility.condition ability `elem` [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.SpellCast SpellCast.self] && any declaresVariable (spellCostsOf face)
+          if TriggeredAbility.condition ability `elem` [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.SpellCast SpellCast.self] && any CardSpec.declaresVariable (CardSpec.spellCostsOf face)
             then Set.singleton Binding.variableX
             else Set.empty
         -- Per face over withMinted, so a minted face inherits only what its OWN
         -- costs bound.
-        cardOffends face = any (\ability -> triggeredAbilityOffendsGiven (armedReads face) (inherited face <> enteredX face ability) ability) (Face.triggeredAbilities face)
-        sweeps = anyFaceOrMinted cardOffends
+        cardOffends face = any (\ability -> triggeredAbilityOffendsGiven (CardSpec.armedReads face) (inherited face <> enteredX face ability) ability) (Face.triggeredAbilities face)
+        sweeps = CardSpec.anyFaceOrMinted cardOffends
         offenders = filter (sweeps . Printing.card) ps
         -- Rule 702.70a's shape, as a targetless read of "that player".
-        tokenDrawing condition = (vanillaFace "Token" instantLine) {Face.triggeredAbilities = [oneEffectTrigger condition (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing))]}
+        tokenDrawing condition = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing))]}
     Spec.assertEqWith s "no dangling triggered-ability slot" (fmap (S.nameOf . Printing.card) offenders) []
-    Spec.assertBool s (sweeps (mintingSpell createToken (tokenDrawing (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))) "a token's dies trigger reading thatPlayer is caught"
-    Spec.assertBool s (not (sweeps (mintingSpell createToken (tokenDrawing Mint.dealsCombatDamageToAPlayer)))) "and its combat-damage trigger reading thatPlayer is accepted"
+    Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))) "a token's dies trigger reading thatPlayer is caught"
+    Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Mint.dealsCombatDamageToAPlayer)))) "and its combat-damage trigger reading thatPlayer is accepted"
   -- The sweep above passes VACUOUSLY: no committed card misauthors the
   -- pairing, so the sweep proves nothing about the lint. Both directions are
   -- proven here instead, against a hand-built offender (never a card file --
@@ -1422,19 +1424,19 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         thatPlayerDraws = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing)
     Spec.assertBool
       s
-      (triggeredAbilityOffends (oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) returnIt))
+      (triggeredAbilityOffends (CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) returnIt))
       "CR 400.7e became under an enters trigger is rejected"
     Spec.assertBool
       s
-      (not (triggeredAbilityOffends (oneEffectTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) returnIt)))
+      (not (triggeredAbilityOffends (CardSpec.oneEffectTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) returnIt)))
       "and under a dies trigger it is accepted"
     Spec.assertBool
       s
-      (triggeredAbilityOffends (oneEffectTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) thatPlayerDraws))
+      (triggeredAbilityOffends (CardSpec.oneEffectTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) thatPlayerDraws))
       "CR 702.70a thatPlayer under a dies trigger is rejected"
     Spec.assertBool
       s
-      (not (triggeredAbilityOffends (oneEffectTrigger Mint.dealsCombatDamageToAPlayer thatPlayerDraws)))
+      (not (triggeredAbilityOffends (CardSpec.oneEffectTrigger Mint.dealsCombatDamageToAPlayer thatPlayerDraws)))
       "and under a combat-damage trigger it is accepted"
     Spec.assertBool
       s
@@ -1476,7 +1478,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         doctored f ability =
           let modal = TriggeredAbility.modal ability
            in ability {TriggeredAbility.modal = modal {Modal.modes = Seq.adjust' f 1 (Modal.modes modal)}}
-        creatorDraws mode = mode {Mode.clauses = Mode.clauses mode Seq.|> Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot creator) (Quantity.Type.Literal 1) Nothing Nothing)))}
+        creatorDraws mode = mode {Mode.clauses = Mode.clauses mode |> Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot creator) (Quantity.Type.Literal 1) Nothing Nothing)))}
         sameAsCreator mode = mode {Mode.targetSlots = Map.adjust (\slot -> slot {TargetSlot.filter = Just (Filter.Type.IsBound creator)}) drawer (Mode.targetSlots mode)}
         triggers = Face.triggeredAbilities (S.combinedFace shadrix)
     Spec.assertBool s (not (any triggeredAbilityOffends triggers)) "the real card's exclusions are accepted"
@@ -1487,7 +1489,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- completes, Target.announceableSelections running for triggers alone.
   Spec.it s "no spell or activated ability reads a sibling mode's target slot" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFaceOrMinted crossModeCardOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFaceOrMinted crossModeCardOffends . Printing.card) ps
     Spec.assertEqWith s "no spell or activation excludes a sibling mode's target" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on Shadrix Silverquill's modes moved onto its spell and
   -- onto an activated ability: the trigger is accepted, the moved modes not.
@@ -1495,7 +1497,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     shadrix <- S.printingOf s registry "Shadrix Silverquill"
     let face = S.combinedFace shadrix
         modals = fmap TriggeredAbility.modal (Face.triggeredAbilities face)
-        activated modal = (modalActivated []) {ActivatedAbility.modal = modal}
+        activated modal = (CardSpec.modalActivated []) {ActivatedAbility.modal = modal}
     Spec.assertBool s (not (crossModeCardOffends face)) "the real card's trigger is accepted"
     Spec.assertBool s (any (\modal -> crossModeCardOffends face {Face.spell = modal}) modals) "its modes as a spell are rejected"
     Spec.assertBool s (any (\modal -> crossModeCardOffends face {Face.activatedAbilities = [activated modal]}) modals) "and as an activated ability"
@@ -1557,7 +1559,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "no card writes a sibling bound only the capped search answers" $ do
     ps <- S.allPrintings s corpus
     let exempt = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Synthetic Total Verdict"])
-        offenders = Set.fromList (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted siblingBoundCardOffends . Printing.card) ps))
+        offenders = Set.fromList (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFaceOrMinted siblingBoundCardOffends . Printing.card) ps))
     Spec.assertEqWith s "only the exempt synthetics write a sibling bound the capped search answers" offenders exempt
   -- The lint itself, on a doctored Synthetic Total Verdict: "tap any number of
   -- target creatures you control, then destroy target creature an opponent
@@ -1591,7 +1593,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "no card writes a joint check only the capped walk prices" $ do
     ps <- S.allPrintings s corpus
     let exempt = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Synthetic Total Verdict"])
-        offenders = Set.fromList (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cappedWalkCardOffends . Printing.card) ps))
+        offenders = Set.fromList (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFaceOrMinted cappedWalkCardOffends . Printing.card) ps))
     Spec.assertEqWith s "only the exempt synthetics write a joint check the capped walk prices" offenders exempt
   -- The lint itself, on a doctored Graceful Takedown: "any number of target
   -- enchanted creatures you control and up to one other target creature you
@@ -1622,13 +1624,13 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- on one spell.
   Spec.it s "no card writes an OfChosenSubtype slot outside a spell's one" $ do
     ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "offenders" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted chosenSubtypeCardOffends . Printing.card) ps)) []
+    Spec.assertEqWith s "offenders" (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFaceOrMinted chosenSubtypeCardOffends . Printing.card) ps)) []
   Spec.it s "the lint itself catches an OfChosenSubtype slot outside a spell's one" $ do
     snare <- S.printingOf s registry "Selective Snare"
     let face = NonEmpty.head (Card.Type.faces (Printing.card snare))
         modes = Foldable.toList (Modal.modes (Face.spell face))
         doubled = face {Face.spell = (Face.spell face) {Modal.modes = fmap (\m -> m {Mode.targetSlots = Map.union (Mode.targetSlots m) (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "more"))) (Mode.targetSlots m))}) (Modal.modes (Face.spell face))}}
-        activated = face {Face.spell = Mint.oneMode Seq.empty, Face.activatedAbilities = [modalActivated modes]}
+        activated = face {Face.spell = Mint.oneMode Seq.empty, Face.activatedAbilities = [CardSpec.modalActivated modes]}
     Spec.assertBool s (not (chosenSubtypeCardOffends face)) "Selective Snare is accepted"
     Spec.assertBool s (chosenSubtypeCardOffends doubled) "two on one spell mode are rejected"
     let snareMode = Foldable.toList (Modal.modes (Face.spell face))
@@ -1773,7 +1775,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) False False (PlayerRef.Relative PlayerRelation.You))
     Spec.assertBool s (not (any triggeredAbilityOffends (Face.triggeredAbilities dack))) "Dack Fayden, Helping Hand's exclusion inside its ForEach is accepted"
     Spec.assertBool s (any (triggeredAbilityOffends . respellAbility) (Face.triggeredAbilities dack)) "a misspelt exclusion slot is rejected"
-    Spec.assertBool s (triggeredAbilityOffends (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [lintMode [unlooped] []])) "the loop's reserved slot outside a ForEach is rejected"
+    Spec.assertBool s (triggeredAbilityOffends (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [CardSpec.lintMode [unlooped] []])) "the loop's reserved slot outside a ForEach is rejected"
   -- The same equality one field further out: CR 118.12's gate multiplier
   -- (Parun.Types.PayGate.perEach), which is a Quantity a clause carries outside
   -- its effects, so neither Resolve.slotsOf nor the payer field reaches it. A
@@ -1798,7 +1800,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
                         PayGate.MkPayGate
                           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
                             PayGate.grouping = PayerGrouping.Severally,
-                            PayGate.cost = CostChoice.MkCostChoice (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [] NonEmpty.:| []),
+                            PayGate.cost = CostChoice.MkCostChoice (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [] :| []),
                             PayGate.basis = Nothing,
                             PayGate.branch = PayBranch.IfNotPaid,
                             PayGate.obligation = PayObligation.Optional,
@@ -1875,18 +1877,18 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let baked ability = (Projection.namedForGranter (ObjectId.MkObjectId 0) (ObjectId.MkObjectId 1) ability) {ActivatedAbility.modal = Projection.bakeGranter (ObjectId.MkObjectId 0) (ActivatedAbility.modal ability)}
         -- Each ability beside the face whose delayed abilities it can arm.
-        faceAbilities face = fmap ((,) face) (Face.activatedAbilities face <> fmap baked (grantedActivatedAbilities face))
+        faceAbilities face = fmap ((,) face) (Face.activatedAbilities face <> fmap baked (CardSpec.grantedActivatedAbilities face))
         -- Over withMinted, each ability against what its own activation binds:
         -- the Clue a card creates is activated as the Clue's.
-        cardAbilities card = concatMap faceAbilities (withMinted (Card.combined card))
+        cardAbilities card = concatMap faceAbilities (CardSpec.withMinted (Card.combined card))
         abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) (cardAbilities (Printing.card p))
         abilities = concatMap abilitiesOf ps
         readsAnySlot (_, ab) = not (all (Map.null . Resolve.slotsOf) (Modal.allEffects (ActivatedAbility.modal ab)))
-        offends (face, ab) = activatedAbilityOffendsGiven (armedReads face) ab
+        offends (face, ab) = activatedAbilityOffendsGiven (CardSpec.armedReads face) ab
         sweeps = any offends . cardAbilities
-        tokenDrawing slot = (vanillaFace "Token" instantLine) {Face.activatedAbilities = [oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot slot) (Quantity.Type.Literal 1) Nothing Nothing))]}
-    Spec.assertBool s (sweeps (mintingSpell createToken (tokenDrawing Binding.triggerPlayer))) "a token's ability reading thatPlayer is caught"
-    Spec.assertBool s (not (sweeps (mintingSpell createToken (tokenDrawing Binding.you)))) "and one reading you is accepted"
+        tokenDrawing slot = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot slot) (Quantity.Type.Literal 1) Nothing Nothing))]}
+    Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.triggerPlayer))) "a token's ability reading thatPlayer is caught"
+    Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.you)))) "and one reading you is accepted"
     -- Guards the sweep against passing vacuously, in both directions: an empty
     -- pool of abilities, and a pool in which none reads a slot at all (where
     -- every ability would pass on an empty read side whatever the lint said).
@@ -1896,7 +1898,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted granterUnreachedOffends . Printing.card) ps)) []
+    Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFaceOrMinted granterUnreachedOffends . Printing.card) ps)) []
   -- Blazing Torch's grant, doctored to name its granter in each unreached
   -- position: "other than Blazing Torch" on its target, and a token quoting
   -- "Tap Blazing Torch".
@@ -1909,8 +1911,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
           _ -> m
         other = Filter.Type.Not (Filter.Type.IsBound Binding.grantingPermanent)
         narrowed modal = modal {Modal.modes = fmap (\m -> m {Mode.targetSlots = fmap (\t -> t {TargetSlot.filter = Just other}) (Mode.targetSlots m)}) (Modal.modes modal)}
-        servo = (vanillaFace "Servo" instantLine) {Face.activatedAbilities = [oneEffectActivated Nothing (Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.grantingPermanent)))]}
-        quoting _ = Mint.oneMode (Seq.singleton (createToken servo))
+        servo = (CardSpec.vanillaFace "Servo" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.grantingPermanent)))]}
+        quoting _ = Mint.oneMode (Seq.singleton (CardSpec.createToken servo))
     Spec.assertBool s (not (granterUnreachedOffends face)) "the real Blazing Torch, naming its granter in its cost and effect, is accepted"
     Spec.assertBool s (granterUnreachedOffends (onGrant narrowed)) "its granter in the target's filter is rejected"
     Spec.assertBool s (granterUnreachedOffends (onGrant quoting)) "its granter in a token's quoted ability is rejected"
@@ -2052,35 +2054,35 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         drawX = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.InSlot Binding.variableX) Nothing Nothing)
     Spec.assertBool
       s
-      (not (activatedAbilityOffends (oneEffectActivated free youDiscards)))
+      (not (activatedAbilityOffends (CardSpec.oneEffectActivated free youDiscards)))
       "CR 109.5 you is accepted: an activation binds the player who activated it"
     Spec.assertBool
       s
-      (not (triggeredAbilityOffends (oneEffectTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) youDiscards)))
+      (not (triggeredAbilityOffends (CardSpec.oneEffectTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) youDiscards)))
       "and the very same effect is accepted on a triggered ability"
     Spec.assertBool
       s
-      (activatedAbilityOffends (oneEffectActivated free returnIt))
+      (activatedAbilityOffends (CardSpec.oneEffectActivated free returnIt))
       "CR 400.7e became is rejected: an activation is not an event"
     Spec.assertBool
       s
-      (activatedAbilityOffends (oneEffectActivated free thatPlayerDraws))
+      (activatedAbilityOffends (CardSpec.oneEffectActivated free thatPlayerDraws))
       "CR 702.70a thatPlayer is rejected for the same reason"
     Spec.assertBool
       s
-      (activatedAbilityOffends (oneEffectActivated free tapGhost))
+      (activatedAbilityOffends (CardSpec.oneEffectActivated free tapGhost))
       "and so is an ordinary slot the ability never declares"
     Spec.assertBool
       s
-      (not (activatedAbilityOffends (oneEffectActivated free tapSelf)))
+      (not (activatedAbilityOffends (CardSpec.oneEffectActivated free tapSelf)))
       "CR 113.7 self is accepted, stamped for every activation"
     Spec.assertBool
       s
-      (not (activatedAbilityOffends (oneEffectActivated variable drawX)))
+      (not (activatedAbilityOffends (CardSpec.oneEffectActivated variable drawX)))
       "CR 601.2b X is accepted when the activation cost prints {X}"
     Spec.assertBool
       s
-      (activatedAbilityOffends (oneEffectActivated free drawX))
+      (activatedAbilityOffends (CardSpec.oneEffectActivated free drawX))
       "and rejected when it does not"
     -- The four real cards between them cover every part of the available side
     -- that a committed card reaches: CR 113.7's self, CR 601.2c's declared
@@ -2114,14 +2116,14 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- Mode 0 declares `creature` and reads it; mode 1 reads it and declares
         -- nothing. Under ChooseExactly 1, choosing mode 1 alone stamps mode 1's
         -- target slots -- which is nothing -- so the read is unbound at runtime.
-        crossDeclared = modalActivated [lintMode [tap creature] [creature], lintMode [tap creature] []]
+        crossDeclared = CardSpec.modalActivated [CardSpec.lintMode [tap creature] [creature], CardSpec.lintMode [tap creature] []]
         -- The same two reads, each mode declaring the slot it reads.
-        ownDeclared = modalActivated [lintMode [tap creature] [creature], lintMode [tap victim] [victim]]
+        ownDeclared = CardSpec.modalActivated [CardSpec.lintMode [tap creature] [creature], CardSpec.lintMode [tap victim] [victim]]
         -- Mode 0 MINTS `exiled` at a MoveToZone's destination; mode 1 reads it.
         -- The two never resolve together, so mode 1's read is dangling.
         exileIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot creature) Zone.Exile EntryRiders.defaultValue (Just exiled) Nothing LibraryPlacement.defaultValue Nothing)
-        crossMinted = modalActivated [lintMode [exileIt] [creature], lintMode [tap exiled] []]
-        ownMinted = modalActivated [lintMode [exileIt, tap exiled] [creature], lintMode [tap victim] [victim]]
+        crossMinted = CardSpec.modalActivated [CardSpec.lintMode [exileIt] [creature], CardSpec.lintMode [tap exiled] []]
+        ownMinted = CardSpec.modalActivated [CardSpec.lintMode [exileIt, tap exiled] [creature], CardSpec.lintMode [tap victim] [victim]]
     Spec.assertBool s (activatedAbilityOffends crossDeclared) "a mode reading a slot only another mode declares is rejected"
     Spec.assertBool s (not (activatedAbilityOffends ownDeclared)) "and each mode reading only what it declares is accepted"
     Spec.assertBool s (activatedAbilityOffends crossMinted) "a mode reading a slot only another mode mints is rejected"
@@ -2131,7 +2133,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- SECOND mode reading it is accepted, and a mode reading it under a
     -- condition that never binds it is rejected however late the mode sits.
     let returnBecame = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing)
-        secondModeReads condition = modalTrigger condition [lintMode [] [], lintMode [returnBecame] []]
+        secondModeReads condition = modalTrigger condition [CardSpec.lintMode [] [], CardSpec.lintMode [returnBecame] []]
     Spec.assertBool
       s
       (not (triggeredAbilityOffends (secondModeReads (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)))))
@@ -2160,12 +2162,12 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         tap slot = Effect.Tap (Tap.plain (ObjectRef.InSlot slot))
         -- One mode declaring two slots and reading only one of them: Denethor's
         -- exact shape under a slotsOf arm that forgot a read.
-        unread = [lintMode [tap creature] [creature, victim]]
-        read_ = [lintMode [tap creature] [creature]]
+        unread = [CardSpec.lintMode [tap creature] [creature, victim]]
+        read_ = [CardSpec.lintMode [tap creature] [creature]]
         -- The delayed lint calls modalSlotsOffend itself, with the whole card's
         -- minted slots on the bound side; nothing here mints, so the bound side
         -- is CR 113.7's source alone.
-        delayed modes = modalSlotsOffend (const Set.empty) (Set.singleton Binding.triggerSource) (TriggeredAbility.modal (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) modes))
+        delayed modes = CardSpec.modalSlotsOffend (const Set.empty) (Set.singleton Binding.triggerSource) (TriggeredAbility.modal (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) modes))
         -- The chosen graveyard card's SCOPE as the SOLE reader of a declared
         -- slot, which is Grasping Tentacles' second clause with its mill set
         -- aside. The pair differs in the scope alone, so it proves
@@ -2181,10 +2183,10 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
                 LibraryPlacement.defaultValue
                 Nothing
             )
-        scoped = [lintMode [takeFrom (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))] [victim]]
-        inSlot = [lintMode [takeFrom (ZoneScope.InSlot victim)] [victim]]
-    Spec.assertBool s (activatedAbilityOffends (modalActivated unread)) "an activated ability declaring an unread slot is rejected"
-    Spec.assertBool s (not (activatedAbilityOffends (modalActivated read_))) "and reading everything it declares is accepted"
+        scoped = [CardSpec.lintMode [takeFrom (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))] [victim]]
+        inSlot = [CardSpec.lintMode [takeFrom (ZoneScope.InSlot victim)] [victim]]
+    Spec.assertBool s (activatedAbilityOffends (CardSpec.modalActivated unread)) "an activated ability declaring an unread slot is rejected"
+    Spec.assertBool s (not (activatedAbilityOffends (CardSpec.modalActivated read_))) "and reading everything it declares is accepted"
     Spec.assertBool s (triggeredAbilityOffends (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) unread)) "a triggered ability declaring an unread slot is rejected"
     Spec.assertBool s (not (triggeredAbilityOffends (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) read_))) "and reading everything it declares is accepted"
     Spec.assertBool s (delayed unread) "a delayed ability declaring an unread slot is rejected"
@@ -2196,8 +2198,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
       s
       (not (any activatedAbilityOffends (Face.activatedAbilities (S.combinedFace denethor))))
       "Denethor, Stone Seer's two-slot ability is accepted"
-    Spec.assertBool s (not (activatedAbilityOffends (modalActivated inSlot))) "a slot read only by a chosen graveyard card's scope is accepted"
-    Spec.assertBool s (activatedAbilityOffends (modalActivated scoped)) "and the same effect over a scope naming no slot leaves that slot unread"
+    Spec.assertBool s (not (activatedAbilityOffends (CardSpec.modalActivated inSlot))) "a slot read only by a chosen graveyard card's scope is accepted"
+    Spec.assertBool s (activatedAbilityOffends (CardSpec.modalActivated scoped)) "and the same effect over a scope naming no slot leaves that slot unread"
   -- CR 603.7c: a declared slot that only the condition of a delayed ability the
   -- mode arms names is read (CardSpec.armedReads), on every carrier that can
   -- arm. Each pair differs in the delayed condition alone. Fatal Fissure is
@@ -2205,13 +2207,13 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "a slot only an armed delayed ability's condition names is read" $ do
     let chosen = SlotName.MkSlotName (Text.pack "chosen")
         later = AbilityName.MkAbilityName (Text.pack "later")
-        arming = [lintMode [Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger later Onset.Immediately Nothing Nothing Nothing)] [chosen]]
-        watching permanent = (vanillaFace "Arming" instantLine) {Face.delayedAbilities = Map.singleton later (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies permanent)) [lintMode [] []])}
+        arming = [CardSpec.lintMode [Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger later Onset.Immediately Nothing Nothing Nothing)] [chosen]]
+        watching permanent = (CardSpec.vanillaFace "Arming" CardSpec.instantLine) {Face.delayedAbilities = Map.singleton later (modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies permanent)) [CardSpec.lintMode [] []])}
         named = watching (LeavingPermanent.Bound chosen)
         unnamed = watching LeavingPermanent.Self
-        spell face = modalSlotsOffend (armedReads face) Set.empty (Modal.MkModal (Seq.fromList arming) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
-        triggered face = triggeredAbilityOffendsGiven (armedReads face) Set.empty (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) arming)
-        activated face = activatedAbilityOffendsGiven (armedReads face) (modalActivated arming)
+        spell face = CardSpec.modalSlotsOffend (CardSpec.armedReads face) Set.empty (Modal.MkModal (Seq.fromList arming) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty)
+        triggered face = triggeredAbilityOffendsGiven (CardSpec.armedReads face) Set.empty (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) arming)
+        activated face = activatedAbilityOffendsGiven (CardSpec.armedReads face) (CardSpec.modalActivated arming)
     Spec.assertEqWith s "the condition naming the slot is accepted" (fmap ($ named) [spell, triggered, activated]) [False, False, False]
     Spec.assertEqWith s "and one naming no slot leaves it unread" (fmap ($ unnamed) [spell, triggered, activated]) [True, True, True]
   -- CR 400.1: every InZone Count over a shared zone (battlefield, stack,
@@ -2225,7 +2227,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let offenders =
           filter
-            (anyFace cardOffendsSharedZoneScope . Printing.card)
+            (CardSpec.anyFace cardOffendsSharedZoneScope . Printing.card)
             ps
     Spec.assertEqWith s "no shared-zone scope with a ref other than Relative AnyPlayer" (fmap (S.nameOf . Printing.card) offenders) []
     -- The sweep above is vacuous on any Count position the traversal forgets, so
@@ -2236,7 +2238,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "a cost to attack's counted share is in the sweep"
-      (fmap Count.Type.scope (cardCounts (S.combinedFace sphere)))
+      (fmap Count.Type.scope (CardSpec.cardCounts (S.combinedFace sphere)))
       [Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))]
     -- And the newest position of all, planted rather than read off a card: CR
     -- 122.5's GIVER became an ObjectRef when the first side was widened to a
@@ -2254,12 +2256,12 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
                 Nothing
                 (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "recipient")))
             )
-    Spec.assertEqWith s "a counter move's giver puts its depth's Count in the sweep" (effectCounts moving) [counted]
+    Spec.assertEqWith s "a counter move's giver puts its depth's Count in the sweep" (CardSpec.effectCounts moving) [counted]
   -- CR 611.2b, swept over the pool. See chosenPlayerStoredOffends.
   Spec.it s "CR 611.2b no card writes a chosen player in a stored condition" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace chosenPlayerStoredOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFace (not . null . storedConditions) . Printing.card) ps) "the pool has a card storing a condition"
+    let offenders = filter (CardSpec.anyFace chosenPlayerStoredOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace (not . null . storedConditions) . Printing.card) ps) "the pool has a card storing a condition"
     Spec.assertEqWith s "no stored condition reads a chosen player" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the condition on each of
   -- the two carriers Condition.bakeBound bakes.
@@ -2268,18 +2270,18 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     hama <- S.printingOf s registry "Hama, the Bloodbender"
     let chosen = PlayerRef.ChosenPlayerOfBound Binding.triggerSource (PlayerChoice.Promised Gift.Card (KeywordInstance.Own 1))
         atMostTen = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.LifeTotal chosen) Comparison.AtMost (Quantity.Type.Literal 10))
-        planted effect = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.singleton effect)}
+        planted effect = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton effect)}
         pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget (Duration.ForAsLongAs atMostTen) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
         permission = Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AsProduced Nothing (Just atMostTen) PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile)
-    Spec.assertBool s (not (anyFace chosenPlayerStoredOffends (Printing.card garland))) "the real Garland, Royal Kidnapper is accepted"
-    Spec.assertBool s (not (anyFace chosenPlayerStoredOffends (Printing.card hama))) "the real Hama, the Bloodbender is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace chosenPlayerStoredOffends (Printing.card garland))) "the real Garland, Royal Kidnapper is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace chosenPlayerStoredOffends (Printing.card hama))) "the real Hama, the Bloodbender is accepted"
     Spec.assertBool s (chosenPlayerStoredOffends (planted pump)) "a for-as-long-as duration is rejected"
     Spec.assertBool s (chosenPlayerStoredOffends (planted permission)) "an exile play permission's condition is rejected"
   -- CR 109.5 / 602.1b, swept over the pool. See grantedActivatorOffends.
   Spec.it s "CR 602.1b no card grants an activated ability whose activator names other than you" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFaceOrMinted grantedActivatorOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFace (not . null . grantedActivators) . Printing.card) ps) "the pool has a grant naming who may activate it"
+    let offenders = filter (CardSpec.anyFaceOrMinted grantedActivatorOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace (not . null . grantedActivators) . Printing.card) ps) "the pool has a grant naming who may activate it"
     Spec.assertEqWith s "every granted activator is a resolving grant's you" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against faces planted on Martyrdom's own grant:
   -- its activator widened, and the same ability granted by a static ability.
@@ -2287,11 +2289,11 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
     martyrdom <- S.printingOf s registry "Martyrdom"
     let face = S.combinedFace martyrdom
         creatures = Filter.Type.HasCardType CardType.Creature
-    granted <- case grantedActivatedAbilities face of
+    granted <- case CardSpec.grantedActivatedAbilities face of
       [ability] -> pure ability
       _ -> Spec.assertFailure s "Martyrdom grants one activated ability"
     let opponents = granted {ActivatedAbility.activator = Activator.Player (PlayerRef.Relative PlayerRelation.Opponent)}
-        resolving = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility (GrantedAbility.Activated opponents)) (ObjectRef.EachMatching creatures) Nothing)))}
+        resolving = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility (GrantedAbility.Activated opponents)) (ObjectRef.EachMatching creatures) Nothing)))}
         static = face {Face.staticAbilities = [StaticAbility.MkStaticAbility (Affected.Matching creatures) Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.GainAbility (GrantedAbility.Activated granted)))]}
     Spec.assertBool s (not (grantedActivatorOffends face)) "the real Martyrdom is accepted"
     Spec.assertBool s (grantedActivatorOffends resolving) "a resolving grant's activator naming opponents is rejected"
@@ -2299,8 +2301,8 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 613.1f, swept over the pool. See resolvingTriggeredLendOffends.
   Spec.it s "CR 613.1f no card writes a resolving lend of triggered abilities" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFaceOrMinted resolvingTriggeredLendOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFaceOrMinted (not . null . resolvingLends) . Printing.card) ps) "the pool has a resolving lend"
+    let offenders = filter (CardSpec.anyFaceOrMinted resolvingTriggeredLendOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFaceOrMinted (not . null . resolvingLends) . Printing.card) ps) "the pool has a resolving lend"
     Spec.assertEqWith s "no resolving lend lends triggered abilities" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on Quicksilver Elemental's resolving lend doctored to
   -- lend triggered abilities too. Koh, the Face Stealer's static lend of them
@@ -2316,7 +2318,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         doctor ability = ability {ActivatedAbility.modal = Identity.runIdentity (Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . lendTriggered} (ActivatedAbility.modal ability))}
         face = S.combinedFace elemental
     Spec.assertBool s (not (resolvingTriggeredLendOffends face)) "the real Quicksilver Elemental is accepted"
-    Spec.assertBool s (not (anyFace resolvingTriggeredLendOffends (Printing.card koh))) "the real Koh, the Face Stealer is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace resolvingTriggeredLendOffends (Printing.card koh))) "the real Koh, the Face Stealer is accepted"
     Spec.assertBool s (resolvingTriggeredLendOffends face {Face.activatedAbilities = fmap doctor (Face.activatedAbilities face)}) "a resolving lend of triggered abilities is rejected"
 
 -- CR 613.1f: Parun.Engine.Resolve.Common.expandGrant lends a resolving
@@ -2332,7 +2334,7 @@ resolvingTriggeredLendOffends = any CardAbilities.triggered . resolvingLends
 resolvingLends :: Face.Face Card.Type.Card -> [CardAbilities.CardAbilities]
 resolvingLends face =
   let stored = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
-   in [lend | Modification.GainCardAbilities lend <- concatMap stored (cardAuthoredEffects face)]
+   in [lend | Modification.GainCardAbilities lend <- concatMap stored (CardSpec.cardAuthoredEffects face)]
 
 -- Unprinted: a granted ability naming its granter (Binding.grantingPermanent)
 -- in a target slot's filter, which CR 601.2c judges at announcement before
@@ -2342,16 +2344,16 @@ resolvingLends face =
 granterUnreachedOffends :: Face.Face Card.Type.Card -> Bool
 granterUnreachedOffends face = any modalOffends ([ActivatedAbility.modal a | GrantedAbility.Activated a <- granted] <> [TriggeredAbility.modal t | GrantedAbility.Triggered t <- granted])
   where
-    granted = grantedAbilities face
+    granted = CardSpec.grantedAbilities face
     modalOffends modal =
       any (any (Map.member Binding.grantingPermanent . Resolve.targetSlotSlots) . Mode.targetSlots) (Modal.modes modal)
-        || any (any (any names . quoted) . effectWithNested) (Modal.allEffects modal)
+        || any (any (any names . quoted) . CardSpec.effectWithNested) (Modal.allEffects modal)
     quoted effect =
-      fmap ability (concatMap modificationAbilities (effectGrants effect))
+      fmap ability (concatMap CardSpec.modificationAbilities (CardSpec.effectGrants effect))
         <> Const.getConst (Children.effectChildren Children.effectLeaves {Children.onCard = card, Children.onConjured = card, Children.onMelded = card, Children.onAbility = \a -> Const.Const [ability a]} effect)
     ability = Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec)
     card c = Const.Const [Codec.encode Card.Codec.codec c]
-    names = (> 0) . jsonAtoms (SlotName.unwrap Binding.grantingPermanent)
+    names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent)
 
 -- CR 611.2b / 702.174a: Parun.Engine.Quantity.bakePlayerRef leaves
 -- PlayerRef.ChosenPlayerOfBound standing in a stored condition, where no slot
@@ -2361,7 +2363,7 @@ granterUnreachedOffends face = any modalOffends ([ActivatedAbility.modal a | Gra
 -- spot.
 chosenPlayerStoredOffends :: Face.Face Card.Type.Card -> Bool
 chosenPlayerStoredOffends =
-  any ((/= 0) . jsonAtoms (Text.pack "ChosenPlayerOfBound") . Codec.encode Condition.Codec.codec) . storedConditions
+  any ((/= 0) . FilterPositionLintSpec.jsonAtoms (Text.pack "ChosenPlayerOfBound") . Codec.encode Condition.Codec.codec) . storedConditions
 
 -- Every condition a resolution stores, the two Parun.Engine.Condition.bakeBound
 -- bakes: a "for as long as" duration's (Parun.Engine.Expiry.arm) and an exile
@@ -2375,7 +2377,7 @@ storedConditions card =
       permitted effect = case effect of
         Effect.GrantPlayFromExile grant -> Maybe.maybeToList (GrantPlayFromExile.condition grant)
         _ -> []
-   in concatMap (\effect -> concatMap held (durations effect) <> permitted effect) (cardAuthoredEffects card)
+   in concatMap (\effect -> concatMap held (durations effect) <> permitted effect) (CardSpec.cardAuthoredEffects card)
 
 -- Unprinted: Parun.Engine.Resolve.Arms.Damage.modifyTarget fixes a granted
 -- activated ability's Activator.Player (CR 109.5 / 602.1b: the grant's text,
@@ -2385,13 +2387,13 @@ storedConditions card =
 grantedActivatorOffends :: Face.Face Card.Type.Card -> Bool
 grantedActivatorOffends face =
   let staticGrant ability = [activated | Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)]
-      fromStatic = concatMap staticGrant (Face.staticAbilities face <> grantedStaticAbilities face)
+      fromStatic = concatMap staticGrant (Face.staticAbilities face <> CardSpec.grantedStaticAbilities face)
    in any (/= PlayerRef.Relative PlayerRelation.You) (grantedActivators face)
         || any (Maybe.isJust . activatorPlayer) fromStatic
 
 -- The Activator.Player reference of every activated ability a face grants.
 grantedActivators :: Face.Face Card.Type.Card -> [PlayerRef.PlayerRef]
-grantedActivators = Maybe.mapMaybe activatorPlayer . grantedActivatedAbilities
+grantedActivators = Maybe.mapMaybe activatorPlayer . CardSpec.grantedActivatedAbilities
 
 activatorPlayer :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe PlayerRef.PlayerRef
 activatorPlayer ability = case ActivatedAbility.activator ability of
@@ -2411,7 +2413,7 @@ namedRemovals face =
         _ -> []
    in Set.fromList
         ( concatMap removals (concatMap printed (Face.staticAbilities face))
-            <> concatMap removals (concatMap stored (cardAuthoredEffects face))
+            <> concatMap removals (concatMap stored (CardSpec.cardAuthoredEffects face))
         )
 
 -- CR 613.1f / 607.2a / 116.2d / 601.2f: does a face name an ability it does
@@ -2463,7 +2465,7 @@ namedActivationCriteria face =
       ]
         <> [ name
            | ability <- Face.activatedAbilities face,
-             Condition.Type.Compares compares <- modalClauseConditions (ActivatedAbility.modal ability),
+             Condition.Type.Compares compares <- CardSpec.modalClauseConditions (ActivatedAbility.modal ability),
              Quantity.Type.ActivationsThisTurn tally <- [Compares.measured compares],
              Just name <- [ActivationCriteria.whichAbility (ActivationsThisTurn.criteria tally)]
            ]
@@ -2480,7 +2482,7 @@ namedExileReferences face =
   let named atom = case atom of
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [name]
         _ -> []
-   in Set.fromList (concatMap (filterAtomsOf named . snd) (cardFilters face))
+   in Set.fromList (concatMap (FilterPositionLintSpec.filterAtomsOf named . snd) (CardSpec.cardFilters face))
 
 -- Every AbilityName a face declares FOR A LAYER-6 REMOVAL OR AN EXILE REFERENCE
 -- to name -- the other side of the join above. Every carrier of one: an

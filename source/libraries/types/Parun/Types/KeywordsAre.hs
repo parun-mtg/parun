@@ -1,6 +1,6 @@
 module Parun.Types.KeywordsAre where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Reference as Reference
 
@@ -8,6 +8,6 @@ import qualified Parun.Types.Reference as Reference
 data KeywordsAre = MkKeywordsAre
   { object :: Reference.Reference,
     keyword :: Keyword.Keyword,
-    count :: Natural
+    count :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

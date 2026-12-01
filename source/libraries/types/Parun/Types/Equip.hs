@@ -1,7 +1,7 @@
 module Parun.Types.Equip where
 
 import qualified Data.List.NonEmpty as NonEmpty
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Filter as Filter
@@ -35,6 +35,6 @@ data Equip keyword = MkEquip
     costChoices :: [NonEmpty.NonEmpty (Cost.Cost keyword)],
     quality :: Maybe (Filter.Filter keyword),
     target :: EquipTarget.EquipTarget,
-    timesEachTurn :: Maybe Natural
+    timesEachTurn :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)

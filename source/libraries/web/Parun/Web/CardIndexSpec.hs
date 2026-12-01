@@ -2,6 +2,7 @@ module Parun.Web.CardIndexSpec where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -53,7 +54,7 @@ spec s = Spec.describe s "Parun.Web.CardIndex" $ do
     Spec.it s "keeps only the pool's cards, and basic lands" $ do
       let query = CardIndex.everything {CardIndex.among = Just (Set.fromList [Text.pack "lightning bolt"])}
           forest = (entry "Forest" [] 0 [CardType.Land] "") {CardIndex.basic = True}
-      Spec.assertEq s (names (CardIndex.search CardIndex.cap query (forest Seq.<| pool))) ["Forest", "Lightning Bolt"]
+      Spec.assertEq s (names (CardIndex.search CardIndex.cap query (forest <| pool))) ["Forest", "Lightning Bolt"]
 
     Spec.it s "CR 901.3 keeps a planar deck's cards for its search, and only there" $ do
       let akoum = entry "Akoum" [] 0 [CardType.Plane] ""

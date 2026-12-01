@@ -1,6 +1,6 @@
 module Parun.Types.CantAttackPlayer where
 
-import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
@@ -35,7 +35,7 @@ data CantAttackPlayer = MkCantAttackPlayer
     -- .*battles/@, 2026-09-01, no hit), so that arm is a regression fence rather
     -- than a proven behaviour. The empty set bars nothing, which the codec
     -- accepts as Parun.Codec.TypeLine accepts an empty required set.
-    kinds :: Set AttackTargetKind.AttackTargetKind,
+    kinds :: Set.Set AttackTargetKind.AttackTargetKind,
     -- | Nothing is the unconditional restriction. Elided rather than written
     -- null.
     unless :: Maybe Condition.Condition,

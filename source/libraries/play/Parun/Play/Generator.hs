@@ -13,7 +13,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Word as Word
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Word32 as Word32
@@ -98,7 +98,7 @@ apart draws = do
 
 -- | Uniform from least to greatest, both included; least when they cross. A
 -- range wider than 2^64 is drawn from its first 2^64 values.
-between :: (Monad m) => Natural -> Natural -> State.StateT Generator.Generator m Natural
+between :: (Monad m) => Natural.Type.Natural -> Natural.Type.Natural -> State.StateT Generator.Generator m Natural.Type.Natural
 between least greatest
   | greatest <= least = pure least
   | otherwise =

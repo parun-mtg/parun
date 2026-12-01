@@ -29,12 +29,11 @@ import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.EntryRestriction as EntryRestriction
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RuleAbilities as RuleAbilities
-import Parun.Types.Zone (Zone)
+import qualified Parun.Types.Zone as Zone
 
 -- CR 101.2 with CR 400.4a: does an effect in force right now say that `oid`,
 -- currently in `origin`, CAN'T ENTER THE BATTLEFIELD? Grafdigger's Cage's first
@@ -58,7 +57,7 @@ import Parun.Types.Zone (Zone)
 -- the battlefield but still entering from `origin` (Event.meld likewise), and
 -- Event.createTokens about a token that is already on the battlefield -- see there for why that reading also decides
 -- which printings can reach a token at all.
-prohibited :: ObjectId -> Zone -> GameState -> Bool
+prohibited :: ObjectId.ObjectId -> Zone.Zone -> GameState.GameState -> Bool
 prohibited oid origin gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs

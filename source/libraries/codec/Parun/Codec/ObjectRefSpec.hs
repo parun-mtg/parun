@@ -1,7 +1,7 @@
 module Parun.Codec.ObjectRefSpec where
 
 import qualified Data.Either as Either
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -480,14 +480,14 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     Common.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")) NonEmpty.:| [ObjectRef.EachCardInYourHand]))
+      (ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")) :| [ObjectRef.EachCardInYourHand]))
       " {\"type\":\"AllOf\",\"value\":[{\"type\":\"InSlot\",\"value\":\"target\"},{\"type\":\"EachCardInYourHand\"}]} "
   -- Capricious Efreet's "one of them at random": the inner ref under the tag.
   Spec.it s "AtRandom" $
     Common.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.OneAmong CardSelection.AtRandom (ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "yours")) NonEmpty.:| [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "theirs"))])))
+      (ObjectRef.OneAmong CardSelection.AtRandom (ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "yours")) :| [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "theirs"))])))
       " {\"type\":\"AtRandom\",\"value\":{\"type\":\"AllOf\",\"value\":[{\"type\":\"InSlot\",\"value\":\"yours\"},{\"type\":\"InSlot\",\"value\":\"theirs\"}]}} "
   -- Zack Fair's "an Equipment that was attached to Zack Fair": the inner ref under the chosen tag.
   Spec.it s "OneChosenAmong" $
@@ -535,7 +535,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
                 Codec.encode ObjectRef.codec (ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) (Filter.And []) (Quantity.Literal 1))),
                 Codec.encode ObjectRef.codec (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Quantity.Literal 1))),
                 Codec.encode ObjectRef.codec (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Creature) (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)),
-                Codec.encode ObjectRef.codec (ObjectRef.AllOf (ObjectRef.EachCardInYourHand NonEmpty.:| [])),
+                Codec.encode ObjectRef.codec (ObjectRef.AllOf (ObjectRef.EachCardInYourHand :| [])),
                 Codec.encode ObjectRef.codec (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "target")) (Filter.HasCardType CardType.Creature) Zone.Battlefield))
               ]
           )

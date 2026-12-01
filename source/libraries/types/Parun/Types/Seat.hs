@@ -3,7 +3,7 @@ module Parun.Types.Seat where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.EventTeam as EventTeam
@@ -21,15 +21,15 @@ data Seat = MkSeat
   { name :: Label.Label,
     life :: Integer,
     -- | CR 122.1: the player's counters, by kind.
-    counters :: Map.Map PlayerCounterKind.PlayerCounterKind Natural,
+    counters :: Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural,
     -- | CR 808.1: the player's team, if the game is played between teams.
     team :: Maybe TeamId.TeamId,
     -- | CR 801.2a: the player's range of influence; Nothing is unlimited.
-    range :: Maybe Natural,
+    range :: Maybe Natural.Natural,
     -- | CR 809.2: whether the player is their team's emperor.
     emperor :: Bool,
     -- | CR 702.179b: the player's speed; Nothing for a player who has none.
-    speed :: Maybe Natural,
+    speed :: Maybe Natural.Natural,
     -- | The player's event team (Player.eventTeam); Nothing for none.
     eventTeam :: Maybe EventTeam.EventTeam,
     -- | CR 404.3: whether the player arranges cards put into their graveyard
@@ -54,10 +54,10 @@ data Seat = MkSeat
     sideDecks :: Map.Map SideDeck.SideDeck (Seq.Seq Placement.Placement),
     -- | CR 103.2a: the player's starting deck, counted by name, which no zone
     -- above records once the game has begun.
-    startingDeck :: Map.Map CardName.CardName Natural,
+    startingDeck :: Map.Map CardName.CardName Natural.Natural,
     -- | CR 400.11a: the cards the player has outside the game, counted by
     -- name, which no zone above records.
-    outsideTheGame :: Map.Map CardName.CardName Natural,
+    outsideTheGame :: Map.Map CardName.CardName Natural.Natural,
     -- | CR 309.2: the dungeon cards the player owns outside the game, by name
     -- (Player.dungeons).
     dungeons :: Set.Set CardName.CardName,

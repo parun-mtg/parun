@@ -107,7 +107,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
@@ -349,7 +349,7 @@ confinedAdjustments reductions =
 
 -- A reduction by an amount of GENERIC mana (CR 118.7a) -- the Medallion's shape,
 -- and the only shape a reduction had before Edgewalker.
-generic :: Natural -> ManaCost.ManaCost
+generic :: Natural.Natural -> ManaCost.ManaCost
 generic n = ManaCost.MkManaCost [ManaSymbol.Generic n]
 
 -- Cost.total via a bare ManaCost, component-free -- this suite predates P8's

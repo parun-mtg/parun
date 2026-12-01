@@ -16,7 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Reference as Codec.Reference
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.Request as Codec.Request
@@ -164,7 +164,7 @@ requestFor asked =
 
 -- | CR 730.1a: how many games the question's game is nested inside, 0 for the
 -- main game's (Request.depth).
-depthOf :: Asked.Asked g r -> Natural
+depthOf :: Asked.Asked g r -> Natural.Type.Natural
 depthOf = Natural.length . Asked.enclosing
 
 questionOf :: GameState.GameState -> Prompt.Prompt r -> Maybe Question.Question
@@ -251,7 +251,7 @@ resolve needs = case needs of
     Just n -> resolve (k (PlayerId.MkPlayerId n))
     Nothing -> Left (Text.pack "expected a player's id but got " <> Label.unwrap label)
 
-idOf :: Label.Label -> Maybe Natural
+idOf :: Label.Label -> Maybe Natural.Type.Natural
 idOf label =
   let t = Label.unwrap label
    in if not (Text.null t) && Text.all Char.isDigit t then Read.readMaybe (Text.unpack t) else Nothing
@@ -288,7 +288,7 @@ nextSeat seat seats = case drop 1 (NonEmpty.dropWhile (/= seat) seats) of
 
 -- | Each amount an amount-per-item offer asks for (amounts), in order: the
 -- keys leading to it, an index for an item of a list, and the most it takes.
-amountLeaves :: R.Reply -> [([Either Natural R.Reply], Natural)]
+amountLeaves :: R.Reply -> [([Either Natural.Type.Natural R.Reply], Natural.Type.Natural)]
 amountLeaves reply = case reply of
   R.Array items
     | all (Maybe.isJust . naturalOf) items -> [([Left i], n) | (i, Just n) <- zip [0 ..] (fmap naturalOf items)]
@@ -298,7 +298,7 @@ amountLeaves reply = case reply of
 -- | An answer's amounts in the order amountLeaves lists the offer's `caps`,
 -- none where the answer leaves an item out; Nothing where it names one the
 -- offer does not.
-amountsIn :: R.Reply -> R.Reply -> Maybe [Natural]
+amountsIn :: R.Reply -> R.Reply -> Maybe [Natural.Type.Natural]
 amountsIn caps answer =
   let paths = fmap fst (amountLeaves caps)
       given = amountLeaves answer
@@ -309,7 +309,7 @@ amountsIn caps answer =
 -- adding up within the least and most, from one permanent where "fromOne" says
 -- so, of one kind where "oneKind" does, and each kind within its tally under
 -- "counters". The web client's reader and onOffer both ask it.
-amountsFit :: R.Reply -> [Natural] -> Bool
+amountsFit :: R.Reply -> [Natural.Type.Natural] -> Bool
 amountsFit offer typed =
   let leaves = foldMap amountLeaves (field "amounts" offer)
       floors = foldMap amountLeaves (field "floors" offer)
@@ -344,12 +344,12 @@ arrayOf reply = case reply of
   _ -> Nothing
 
 -- | A map's entry, as the line protocol writes one.
-entryOf :: R.Reply -> Maybe (R.Reply, Natural)
+entryOf :: R.Reply -> Maybe (R.Reply, Natural.Type.Natural)
 entryOf reply = case reply of
   R.Array [key, value] -> fmap ((,) key) (naturalOf value)
   _ -> Nothing
 
-naturalOf :: R.Reply -> Maybe Natural
+naturalOf :: R.Reply -> Maybe Natural.Type.Natural
 naturalOf reply = case reply of
   R.Number n -> Integer.toNatural n
   _ -> Nothing

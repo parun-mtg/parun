@@ -28,7 +28,6 @@
 -- one script and records each menu alice is offered, which the harness cannot.
 module Parun.FragmentedSpec where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
@@ -901,7 +900,7 @@ reanimating seerId asked = case Asked.prompt asked of
         cast = List.find casts actions
         -- Only with the Auramancer, and its Aura, beside the Seer.
         sacrifice = if length (GameState.battlefield gs) > 2 then List.find (activates seerId) actions else Nothing
-    case cast <|> sacrifice of
+    case Foldable.asum [cast, sacrifice] of
       Just action | not stacked && left > 0 -> do
         State.put (left - 1, True, recorded)
         pure action

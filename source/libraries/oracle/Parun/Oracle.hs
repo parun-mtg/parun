@@ -13,12 +13,13 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Continuous as Continuous
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Effect as Effect
@@ -90,7 +91,7 @@ abilities card = case renderable card of
 -- layout is not rendered yet, even one whose faces hold nothing.
 renderable :: Card.Card -> Maybe (NonEmpty.NonEmpty (Face.Face Card.Card))
 renderable card = case (Card.layout card, Card.faces card) of
-  (Layout.Normal, faces@(_ NonEmpty.:| [])) -> Just faces
+  (Layout.Normal, faces@(_ :| [])) -> Just faces
   (Layout.Preparation, faces) -> Just faces
   _ -> Nothing
 
@@ -374,7 +375,7 @@ restrictions rs = case rs of
   [] -> Text.empty
 
 -- | How many times: "once", "twice", "three times".
-times :: Natural -> Text.Text
+times :: Natural.Natural -> Text.Text
 times n = case n of
   1 -> Text.pack "once"
   2 -> Text.pack "twice"

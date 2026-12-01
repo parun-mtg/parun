@@ -12,15 +12,17 @@ import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.IORef as IORef
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Engine.Activate as Activate
@@ -38,7 +40,7 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
-import Parun.ManaSourceSpec (plainOf)
+import qualified Parun.ManaSourceSpec as ManaSourceSpec
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
@@ -221,7 +223,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     -- closes.
     let (_, updated) = S.addPermanent bears S.bob gs
         again = requestFor updated prompt
-        split :: Set.Set (Natural, Natural)
+        split :: Set.Set (Natural.Type.Natural, Natural.Type.Natural)
         split = Set.fromList [(0, 2), (1, 1)]
         mid = Question.Web.blank {Question.Web.selected = split, Question.Web.reading = Just (Card.MkReading a [] True)}
         kept = Question.Web.replaced (Just request) again mid
@@ -309,7 +311,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "data-enter=\"combo-first\"") (Html.toText (page Nothing "rat"))) "Enter presses it"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "data-enter") (Html.toText (page Nothing "qqq")))) "nothing for Enter to press"
     Spec.assertEqWith s "typing picks nothing" (Question.Web.step (requestFor gs (prompt Nothing)) Set.empty Question.Web.MkFilter (Text.pack "zom")) (Question.Web.MkPicking Set.empty)
-    Spec.assertBool s (not (boxed (Just (Subtype.Treefolk NonEmpty.:| [Subtype.Kithkin]))) && Maybe.isJust (found (Just (Subtype.Treefolk NonEmpty.:| [Subtype.Kithkin])) "" "Kithkin")) "a short list a button each"
+    Spec.assertBool s (not (boxed (Just (Subtype.Treefolk :| [Subtype.Kithkin]))) && Maybe.isJust (found (Just (Subtype.Treefolk :| [Subtype.Kithkin])) "" "Kithkin")) "a short list a button each"
 
   Spec.it s "CR 701.20e a card chosen from among those looked at shows them all, alike candidates sharing a button" $ do
     bridge <- S.printingOf s registry "Mosswort Bridge"
@@ -711,7 +713,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (bearsId, gs) = S.addHandCard bears S.alice g2
         grant from = CastFromZone.MkCastFromZone from (Filter.Type.And []) PermissionLimit.OncePerEffect PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing False Nothing Set.empty True
         graveyard = Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))
-        request = requestFor gs (Prompt.ChoosePlayPermission (Decider.MkDecider S.alice) S.alice bearsId (Just (holodeckId, grant graveyard) NonEmpty.:| [Just (wishId, grant Nothing)]))
+        request = requestFor gs (Prompt.ChoosePlayPermission (Decider.MkDecider S.alice) S.alice bearsId (Just (holodeckId, grant graveyard) :| [Just (wishId, grant Nothing)]))
         content = Html.content (Question.Web.view request Question.Web.blank)
     Spec.assertBool s (Text.pack "The Holodeck, from outside the game or the graveyard" `Text.isInfixOf` content) "The Holodeck's, by both places"
     Spec.assertBool s (Text.pack "Your Wish, in a graveyard, from outside the game" `Text.isInfixOf` content) "Wish's, by outside the game"
@@ -726,20 +728,20 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         shown :: Prompt.Prompt r -> Html.Html Question.Web.Event
         shown prompt = Question.Web.view (requestFor gs prompt) Question.Web.blank
         button label = Maybe.isJust . Html.labelled (Text.pack "button") (Text.pack label)
-        modifiers = shown (Prompt.ChooseRollModifier alice S.alice ((Just w1, Just (0, 2)) NonEmpty.:| [(Just w2, Just (1, 2)), (Nothing, Nothing)]))
+        modifiers = shown (Prompt.ChooseRollModifier alice S.alice ((Just w1, Just (0, 2)) :| [(Just w2, Just (1, 2)), (Nothing, Nothing)]))
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 1, showing 2" modifiers) "the first die"
     Spec.assertBool s (button "Your Wall of Fortune 0/4: die 2, showing 2" modifiers) "the second die, showing the same number"
     Spec.assertBool s (button "A rule: the whole roll" modifiers) "the whole roll"
-    let rethrow = shown (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 2 NonEmpty.:| [ThrowResult.DieCameUp 3]) 1 Nothing)
+    let rethrow = shown (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 2 :| [ThrowResult.DieCameUp 3]) 1 Nothing)
     Spec.assertBool s (Text.pack "Reroll die 2 of 2, showing 3? The roll: 2, 3." `Text.isInfixOf` Html.content rethrow) "a reroll names its die and the roll"
     Spec.assertBool s (button "Reroll" rethrow && button "Keep it" rethrow) "a reroll is a yes or no"
-    let reflip = shown (Prompt.Rethrow alice S.alice (ThrowResult.CoinCameUp CoinFace.Tails NonEmpty.:| [ThrowResult.CoinCameUp CoinFace.Heads]) 1 Nothing)
+    let reflip = shown (Prompt.Rethrow alice S.alice (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads]) 1 Nothing)
     Spec.assertBool s (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads." `Text.isInfixOf` Html.content reflip) "a reflip names its coin and every coin of its unit"
     Spec.assertBool s (button "Reflip" reflip && button "Keep it" reflip) "a reflip is a yes or no"
-    let results = shown (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.bob, [], []) NonEmpty.:| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 3], [])]))
+    let results = shown (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 3], [])]))
     Spec.assertBool s (button "5 (thrown by Player 2)" results) "a result another player threw"
     Spec.assertBool s (button "5 (you rolled 3)" results) "a result carrying a natural result"
-    let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing ((2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [1]) NonEmpty.:| [(2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [2])]))
+    let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing ((2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [1]) :| [(2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [2])]))
     Spec.assertBool s (button "2 (you rolled 2; from the roll's reroll 1)" rerolled && button "2 (you rolled 2; from the roll's reroll 2)" rerolled) "CR 706.6 results alike but for the reroll each carries"
 
   Spec.it s "options the seat can't tell apart share one button, which picks the next" $ do
@@ -815,7 +817,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (library, g1) = into Zone.Library (Setup.emptyGame S.bothPlayers)
         (hand, g2) = into Zone.Hand g1
         (source, gs) = S.addPermanent bridge S.alice g2
-        card n = List.genericIndex library (n :: Natural)
+        card n = List.genericIndex library (n :: Natural.Type.Natural)
         labels request = [Html.content b | b <- Html.elements (Text.pack "button") (Question.Web.view request Question.Web.blank), Html.content b `elem` fmap Text.pack ["Shock", "Air Elemental", "Mountain"]]
         says request note = Text.isInfixOf (Text.pack note) (Html.content (Question.Web.view request Question.Web.blank))
         search = requestFor gs (Prompt.Search (Decider.MkDecider S.alice) S.alice library 1)
@@ -1042,7 +1044,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let (land, g1) = S.addPermanent mountain S.alice (Setup.emptyGame S.bothPlayers)
         (card, g2) = S.addHandCard shock S.alice g1
         announcing = g2 {GameState.scratch = (GameState.scratch g2) {Scratch.keptFaceDown = Just Map.empty}}
-        prompt = Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)]) (land NonEmpty.:| [])
+        prompt = Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)]) (land :| [])
         clicked label request = let view = Question.Web.view request Question.Web.blank in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
         withdrawing = requestFor announcing (prompt (Just card))
         nested = requestFor announcing (prompt Nothing)
@@ -1058,11 +1060,11 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         paying symbols sources = Question.Web.view (requestFor gs (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost symbols) sources Nothing)) Question.Web.blank
         offersAuto = Maybe.isJust . Html.labelled (Text.pack "button") (Text.pack "Pay automatically")
-    Spec.assertBool s (not (offersAuto (paying [red] (one NonEmpty.:| [])))) "one source"
-    Spec.assertBool s (offersAuto (paying [red] (one NonEmpty.:| [two]))) "two sources"
+    Spec.assertBool s (not (offersAuto (paying [red] (one :| [])))) "one source"
+    Spec.assertBool s (offersAuto (paying [red] (one :| [two]))) "two sources"
     -- Two Mountains are offered as one where nothing tells them apart.
-    Spec.assertBool s (offersAuto (paying [red, red] (one NonEmpty.:| []))) "one source offered for two taps"
-    Spec.assertBool s (offersAuto (paying [ManaSymbol.Generic 1, red] (one NonEmpty.:| []))) "and for generic"
+    Spec.assertBool s (offersAuto (paying [red, red] (one :| []))) "one source offered for two taps"
+    Spec.assertBool s (offersAuto (paying [ManaSymbol.Generic 1, red] (one :| []))) "and for generic"
 
   Spec.it s "CR 605.3b paying automatically chooses the mana of an any-color source it tapped" $ do
     brass <- S.printingOf s registry "City of Brass"
@@ -1071,14 +1073,14 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (land, gs) = S.addPermanent forest S.alice g1
         colors = [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green]
         owingFrom sources symbols = requestFor gs (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost symbols) sources Nothing)
-        owing = owingFrom (city NonEmpty.:| [land])
+        owing = owingFrom (city :| [land])
         unit color = Either.fromRight R.Null (Codec.Reply.fromValue (Codec.encode Codec.ManaType.codec (ManaType.Colored color)))
         yielding source = (owing []) {Request.question = Question.MkQuestion S.alice (Text.pack "ChooseManaYield") (R.Object [(Text.pack "source", PromptOffer.object Protocol.namer source), (Text.pack "yields", R.Array [R.Array [unit c] | c <- colors])]) Nothing Nothing}
         blue = owing [ManaSymbol.OfType (ManaType.Colored Color.Blue)]
     Spec.assertEqWith s "auto taps the city for blue" (Question.Web.paying Nothing blue) (Just (PromptOffer.object Protocol.namer city))
     Spec.assertEqWith s "and makes blue" (Question.Web.paying (Just blue) (yielding city)) (Just (R.Number 1))
     Spec.assertEqWith s "the color still owed" (Question.Web.paying (Just (owing [ManaSymbol.OfType (ManaType.Colored Color.Red)])) (yielding city)) (Just (R.Number 3))
-    Spec.assertEqWith s "any color for generic" (Question.Web.paying (Just (owingFrom (city NonEmpty.:| []) [ManaSymbol.Generic 1])) (yielding city)) (Just (R.Number 0))
+    Spec.assertEqWith s "any color for generic" (Question.Web.paying (Just (owingFrom (city :| []) [ManaSymbol.Generic 1])) (yielding city)) (Just (R.Number 0))
     Spec.assertEqWith s "not another source's" (Question.Web.paying (Just (owing [ManaSymbol.OfType (ManaType.Colored Color.Green)])) (yielding city)) Nothing
     Spec.assertEqWith s "nor one auto did not tap" (Question.Web.paying Nothing (yielding city)) Nothing
 
@@ -1125,8 +1127,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (land, g0) = S.addPermanent mountain S.alice (Setup.emptyGame S.bothPlayers)
         heading pool symbols =
-          let gs = Mana.setPool S.alice (Mana.Type.MkMana (fmap plainOf pool)) g0
-              page = Question.Web.view (requestFor gs (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost symbols) (land NonEmpty.:| []) Nothing)) Question.Web.blank
+          let gs = Mana.setPool S.alice (Mana.Type.MkMana (fmap ManaSourceSpec.plainOf pool)) g0
+              page = Question.Web.view (requestFor gs (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost symbols) (land :| []) Nothing)) Question.Web.blank
            in foldMap Html.spoken (Html.elements (Text.pack "h2") page)
         red = ManaType.Colored Color.Red
     Spec.assertEqWith s "Sol Ring paid two of four" (heading [ManaType.Colorless, ManaType.Colorless] [ManaSymbol.Generic 4]) (Text.pack "Paying 4 generic (need 2 generic). Choose a source.")
@@ -1673,7 +1675,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
 
   Spec.it s "CR 607.2d a permanent's choice shows on its tile and sheet to every seat" $ do
     -- Each stop follows the choice's answer.
-    let cases :: [(String, Natural, String, String, String)]
+    let cases :: [(String, Natural.Type.Natural, String, String, String)]
         cases =
           [ ("heralds-horn-discounts-and-finds-creatures-of-the-chosen-type", 4, "Herald's Horn", "Goblin", "Chosen type: Goblin"),
             ("voice-of-all-has-protection-from-the-chosen-color", 3, "Voice of All", "Red", "Chosen color: Red"),
@@ -1723,7 +1725,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     -- Entry 3 is checked after Kalakscion's second 7-point swing.
     stop <- replayed dataRoot s registry "commander/cr-903-10a-fourteen-does-not" 2
     let dealt seat = fmap SeatView.commanderDamage (List.find ((== S.bob) . SeatView.player) (PlayerView.Type.seats (PlayerView.viewFor seat (Stop.state stop))))
-        tally = Map.singleton S.alice (Map.singleton (CardName.MkCardName (Text.pack "Kalakscion, Hunger Tyrant")) (14 :: Natural))
+        tally = Map.singleton S.alice (Map.singleton (CardName.MkCardName (Text.pack "Kalakscion, Hunger Tyrant")) (14 :: Natural.Type.Natural))
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
         page = Html.toText (Board.view marks Map.empty (boardOf stop))
     Spec.assertEqWith s "bob's seat, as each seat sees it" (dealt S.alice, dealt S.bob) (Just tally, Just tally)
@@ -1760,9 +1762,9 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertEqWith s "turn order from carol" (order held) (fmap labelled [S.dave, S.alice, S.bob] <> [Text.pack "Your side"])
     Spec.assertEqWith s "reversed" (order reversed) (fmap labelled [S.bob, S.alice, S.dave] <> [Text.pack "Your side"])
     Spec.assertEqWith s "alice conceded" (order departed) (fmap labelled [S.dave, S.bob] <> [Text.pack "Your side"])
-    Spec.assertEqWith s "alice's turn" (fmap (has "turn" held) S.fourPlayers) (True NonEmpty.:| [False, False, False])
-    Spec.assertEqWith s "dave's priority" (fmap (has "priority" held) S.fourPlayers) (False NonEmpty.:| [False, False, True])
-    Spec.assertEqWith s "bob the monarch" (fmap (has "monarch" held) S.fourPlayers) (False NonEmpty.:| [True, False, False])
+    Spec.assertEqWith s "alice's turn" (fmap (has "turn" held) S.fourPlayers) (True :| [False, False, False])
+    Spec.assertEqWith s "dave's priority" (fmap (has "priority" held) S.fourPlayers) (False :| [False, False, True])
+    Spec.assertEqWith s "bob the monarch" (fmap (has "monarch" held) S.fourPlayers) (False :| [True, False, False])
     let said pid words' = maybe False (Text.isInfixOf (Text.pack words')) (lookup (labelled pid) (sections held))
     Spec.assertBool s (said S.alice "<span class=\"k\">Their turn</span>") "their turn, in words"
     Spec.assertBool s (said S.dave "<span class=\"k\">Has priority</span>") "their priority, in words"
@@ -1804,7 +1806,7 @@ sheetWhere s registry stop name picks = do
 
 -- | The scenario named (beneath data/scenarios, less its extension) replayed
 -- to a position.
-replayed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> IO Stop.Stop
+replayed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural.Type.Natural -> IO Stop.Stop
 replayed dataRoot s registry name at = do
   let root = Load.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/" <> name <> ".json")
@@ -1875,13 +1877,13 @@ kindsIn contents =
 
 -- | What submitting the picks answers, as the engine reads it and its offer
 -- lets it stand.
-answered :: Prompt.Prompt r -> Request.Request -> Set.Set (Natural, Natural) -> Either Text.Text r
+answered :: Prompt.Prompt r -> Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Either Text.Text r
 answered prompt request picks = case Question.Web.step request picks Question.Web.MkSubmit Text.empty of
   Question.Web.MkReplied reply -> Protocol.decodeAnswer prompt reply >>= Protocol.onOffer (Question.offer (Request.question request)) prompt
   other -> Left (Text.pack (show other))
 
 -- | The picks a run of events leaves.
-picking :: Request.Request -> [Question.Web.Event] -> Set.Set (Natural, Natural)
+picking :: Request.Request -> [Question.Web.Event] -> Set.Set (Natural.Type.Natural, Natural.Type.Natural)
 picking request = Foldable.foldl' (\picked event -> case Question.Web.step request picked event Text.empty of Question.Web.MkPicking now -> now; _ -> picked) Set.empty
 
 -- | The questions only a game of three or more seats asks, each answered
@@ -1928,7 +1930,7 @@ multiplayerSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.descr
 -- its seat would, the reply read as the engine reads it; every other question
 -- declined (S.identityAnswer). The requests the page answered, and the game
 -- at the first other question after the last of them.
-playedThrough :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> String -> [[String]] -> IO ([Request.Request], GameState.GameState)
+playedThrough :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural.Type.Natural -> String -> [[String]] -> IO ([Request.Request], GameState.GameState)
 playedThrough dataRoot s registry name at kind taps = do
   let root = Load.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/" <> name <> ".json")
@@ -1943,7 +1945,7 @@ playedThrough dataRoot s registry name at kind taps = do
         case (Protocol.requestFor asked, left) of
           (Just request, labels : rest) | Question.kind (Request.question request) == Text.pack kind -> do
             IORef.writeIORef pending rest
-            IORef.modifyIORef' answered' (Seq.|> request)
+            IORef.modifyIORef' answered' (|> request)
             Monad.unless (Maybe.isNothing (Question.Web.automatic Question.Web.MkStandard request)) $ Spec.assertFailure s "answered unasked"
             reply <- either (Spec.assertFailure s . Text.unpack) pure (tapping request labels)
             either (Spec.assertFailure s . Text.unpack) pure (Protocol.decodeAnswer prompt reply >>= Protocol.onOffer (Question.offer (Request.question request)) prompt)

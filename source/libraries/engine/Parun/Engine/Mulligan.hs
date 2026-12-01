@@ -4,6 +4,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -23,21 +24,21 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HandActionIndex as HandActionIndex
-import Parun.Types.HandActionPerformer (HandActionPerformer)
+import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.HandWindowCap as HandWindowCap
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganDeclared as MulliganDeclared
 import qualified Parun.Types.MulliganOffer as MulliganOffer
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealWindow as RevealWindow
@@ -61,7 +62,7 @@ openingHand = 7
 -- Read per player and per draw rather than settled once, because it is read off
 -- a card in the command zone; CR 313.2 keeps that card there, so the two readings
 -- cannot disagree today, and reading live is what stays right if one ever could.
-startingHandSize :: PlayerId -> GameState.GameState -> Numeric.Natural.Natural
+startingHandSize :: PlayerId.PlayerId -> GameState.GameState -> Numeric.Natural.Natural
 startingHandSize = Vanguard.handSize openingHand
 
 -- CR 103.5: draw opening hands, then run the declaration/mulligan/bottom round
@@ -77,7 +78,7 @@ startingHandSize = Vanguard.handSize openingHand
 -- CR 805.3a's mulligan declarations within the starting team come in seat
 -- order: teammates consult and all mulligans happen together, so the order
 -- changes no player's options.
-openingHands :: HandActionPerformer -> [PlayerId] -> Game ()
+openingHands :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 openingHands perform seated = do
   owners <- State.gets (\gs -> List.sortOn (\pid -> List.findIndex (Turn.sharesTurn gs pid) seated) seated)
   -- CR 103.5 sentence 1: every player draws a full opening hand. A short
@@ -116,7 +117,7 @@ openingHands perform seated = do
 -- CR 315.6: a conspiracy's controller is its owner, so the owner-indexed
 -- command zone is the controller's. The face the card shows (Game.faceOf), so
 -- a face-down conspiracy grants nothing (CR 315.5, 315.5b).
-additionalHandSizes :: PlayerId -> GameState.GameState -> [Numeric.Natural.Natural]
+additionalHandSizes :: PlayerId.PlayerId -> GameState.GameState -> [Numeric.Natural.Natural]
 additionalHandSizes pid gs = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face.additionalHand) (Game.zoneMembers Zone.Command pid gs)
 
 -- CR 315.5a: each player draws their additional hands as the game begins, then
@@ -130,13 +131,13 @@ additionalHandSizes pid gs = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face
 -- draws do (CR 704.5b, Backup Plan's 2014-05-29 ruling).
 --
 -- Parun.ConspiracySpec's Backup Plan group proves it.
-additionalHands :: [PlayerId] -> Game ()
+additionalHands :: [PlayerId.PlayerId] -> Game.Type.Game ()
 additionalHands owners = do
   drawn <- Monad.forM owners $ \pid -> do
     first <- State.gets (Game.zoneMembers Zone.Hand pid)
     sizes <- State.gets (additionalHandSizes pid)
     extras <- Monad.forM sizes (drawHand pid)
-    pure (pid, first NonEmpty.:| extras)
+    pure (pid, first :| extras)
   Monad.forM_ drawn $ \(pid, hands) ->
     Monad.unless (null (NonEmpty.tail hands)) $ do
       decider <- State.gets (Decide.deciderFor pid)
@@ -147,12 +148,12 @@ additionalHands owners = do
       Event.shuffleLibrary pid
 
 -- CR 103.5: one draw for an opening hand, a mulligan's or an additional hand's.
-drawOpeningCard :: PlayerId -> Game ()
+drawOpeningCard :: PlayerId.PlayerId -> Game.Type.Game ()
 drawOpeningCard pid = Monad.void (Event.drawCardSpentReturning DrawKind.OpeningHand Settle.none Set.empty pid)
 
 -- One additional hand: draw `size` cards and answer the cards that reached
 -- the hand, in hand order.
-drawHand :: PlayerId -> Numeric.Natural.Natural -> Game [ObjectId]
+drawHand :: PlayerId.PlayerId -> Numeric.Natural.Natural -> Game.Type.Game [ObjectId.ObjectId]
 drawHand pid size = do
   before <- State.gets (Game.zoneMembers Zone.Hand pid)
   Monad.replicateM_ (Natural.toIntSaturating size) (drawOpeningCard pid)
@@ -172,7 +173,7 @@ drawHand pid size = do
 -- Unprinted: an effect taking abilities away from cards in a hand, which this
 -- printed read would miss. Parun.CardSpec's "CR 113.6 no card writes an ability
 -- removal reaching a hand" keeps it out of card data.
-actionsFor :: (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) -> PlayerId -> GameState.GameState -> [((ObjectId, HandActionIndex.HandActionIndex), HandAction.HandAction Card.Card)]
+actionsFor :: (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) -> PlayerId.PlayerId -> GameState.GameState -> [((ObjectId.ObjectId, HandActionIndex.HandActionIndex), HandAction.HandAction Card.Card)]
 actionsFor field pid gs =
   let withActions oid = case Game.faceOf oid gs of
         Nothing -> []
@@ -191,7 +192,7 @@ actionsFor field pid gs =
 --
 -- A CLASSIFICATION, not an identity test, exactly as actionsFor above is: this
 -- asks whether the card's own gate holds, never which card it is.
-allows :: PlayerId -> ObjectId -> HandAction.HandAction Card.Card -> GameState.GameState -> Bool
+allows :: PlayerId.PlayerId -> ObjectId.ObjectId -> HandAction.HandAction Card.Card -> GameState.GameState -> Bool
 allows pid oid action gs = case HandAction.condition action of
   Nothing -> True
   Just condition -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs oid condition
@@ -248,10 +249,10 @@ revealsItself = any isSelfReveal . HandAction.effects
 handWindow ::
   HandWindowCap.HandWindowCap ->
   (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) ->
-  (Decider.Decider -> PlayerId -> [(ObjectId, HandActionIndex.HandActionIndex)] -> Prompt.Prompt (Maybe (ObjectId, HandActionIndex.HandActionIndex))) ->
-  HandActionPerformer ->
-  PlayerId ->
-  Game ()
+  (Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> Prompt.Prompt (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))) ->
+  HandActionPerformer.HandActionPerformer ->
+  PlayerId.PlayerId ->
+  Game.Type.Game ()
 handWindow cap = handWindowExcept cap Set.empty
 
 -- handWindow's body, carrying the cards this window has already revealed. The
@@ -261,12 +262,12 @@ handWindow cap = handWindowExcept cap Set.empty
 -- A set of cards and not of (card, action) keys: CR 103.6b caps the CARD.
 handWindowExcept ::
   HandWindowCap.HandWindowCap ->
-  Set.Set ObjectId ->
+  Set.Set ObjectId.ObjectId ->
   (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) ->
-  (Decider.Decider -> PlayerId -> [(ObjectId, HandActionIndex.HandActionIndex)] -> Prompt.Prompt (Maybe (ObjectId, HandActionIndex.HandActionIndex))) ->
-  HandActionPerformer ->
-  PlayerId ->
-  Game ()
+  (Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> Prompt.Prompt (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))) ->
+  HandActionPerformer.HandActionPerformer ->
+  PlayerId.PlayerId ->
+  Game.Type.Game ()
 handWindowExcept cap revealed field question perform pid = do
   -- Filtered before the offer, not after the answer: an action the rule no longer
   -- allows is not a choice the player is asked to make. Two filters, and the
@@ -312,7 +313,7 @@ handWindowExcept cap revealed field question perform pid = do
 -- makes the starting player the active one), asked while any teammate left
 -- has an action to take. TeamSpec's "CR 805.3b the starting team names which
 -- teammate takes opening-hand actions first" proves it.
-openingHandActions :: HandActionPerformer -> [PlayerId] -> Game ()
+openingHandActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 openingHandActions perform owners =
   Event.inActiveTeamOrder
     (\gs -> any (\pid -> any (\((oid, _), action) -> allows pid oid action gs) (actionsFor Face.openingHandActions pid gs)))
@@ -324,7 +325,7 @@ openingHandActions perform owners =
 -- player mulligans. `deciding` is the players who have NOT yet kept -- keeping
 -- is terminal, so a player who keeps drops out of the pool and is never asked
 -- again.
-mulliganRounds :: HandActionPerformer -> Map.Map PlayerId Numeric.Natural.Natural -> [PlayerId] -> Game ()
+mulliganRounds :: HandActionPerformer.HandActionPerformer -> Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> [PlayerId.PlayerId] -> Game.Type.Game ()
 mulliganRounds perform counts deciding = do
   -- CR 103.5: the starting player declares first, then each other in turn order
   -- (turn order is preserved: `deciding` is filtered from the original
@@ -365,7 +366,7 @@ mulliganRounds perform counts deciding = do
 
 -- CR 103.5: the logged declaration. A keep bottoms nothing; a mulligan bottoms
 -- what the offer promised, the number takeMulligan bottoms.
-declared :: PlayerId -> MulliganDecision.MulliganDecision -> MulliganOffer.MulliganOffer -> MulliganDeclared.MulliganDeclared
+declared :: PlayerId.PlayerId -> MulliganDecision.MulliganDecision -> MulliganOffer.MulliganOffer -> MulliganDeclared.MulliganDeclared
 declared pid decision offer =
   MulliganDeclared.MkMulliganDeclared
     { MulliganDeclared.player = pid,
@@ -405,7 +406,7 @@ freeMulligans gs =
 -- THE one place that turns a raw count into a cost. Both readers go through it:
 -- Prompt.DeclareMulligan reports it, and takeMulligan bottoms by it, so what a
 -- player is promised and what the mulligan actually costs cannot drift (#176).
-offerFor :: Map.Map PlayerId Numeric.Natural.Natural -> PlayerId -> GameState.GameState -> MulliganOffer.MulliganOffer
+offerFor :: Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> PlayerId.PlayerId -> GameState.GameState -> MulliganOffer.MulliganOffer
 offerFor counts pid gs =
   let taken = Map.findWithDefault 0 pid counts
       free = freeMulligans gs
@@ -423,7 +424,7 @@ offerFor counts pid gs =
 -- less the free allowance (CR 103.5c). The RAW count is what goes back into the
 -- map and what Prompt.DeclareMulligan reports, since it is what CR 103.5c
 -- subtracts FROM.
-takeMulligan :: Map.Map PlayerId Numeric.Natural.Natural -> PlayerId -> Game (Map.Map PlayerId Numeric.Natural.Natural)
+takeMulligan :: Map.Map PlayerId.PlayerId Numeric.Natural.Natural -> PlayerId.PlayerId -> Game.Type.Game (Map.Map PlayerId.PlayerId Numeric.Natural.Natural)
 takeMulligan counts pid = do
   handIds <- State.gets (Game.zoneMembers Zone.Hand pid)
   Monad.forM_ handIds (\oid -> Event.changeZone Settle.none oid Zone.Library)

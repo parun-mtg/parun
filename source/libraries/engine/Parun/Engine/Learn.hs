@@ -29,12 +29,12 @@ import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LearnMode as LearnMode
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideDestination as OutsideDestination
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
@@ -72,7 +72,7 @@ lessonFromOutside =
 --
 -- `settle` is Event.drawSeries', for a sequence a replacement makes in the
 -- draw's place (CR 614.11a).
-learn :: Settle.Settle -> PlayerId -> ObjectId -> ObjectId -> Game ()
+learn :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
 learn settle pid resolving source = do
   outcome <- Event.applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPerform PlayerInstruction.Learn Nothing pid 1)
   Monad.forM_ (outcome >>= Replacement.asPerformed PlayerInstruction.Learn) $ \(learner, times) ->
@@ -106,7 +106,7 @@ learn settle pid resolving source = do
 -- the draw always follows it.
 --
 -- `settle` is `learn`'s.
-learnOnce :: Settle.Settle -> PlayerId -> ObjectId -> ObjectId -> Game ()
+learnOnce :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
 learnOnce settle pid resolving source = do
   gs <- State.get
   let hand = Game.cardsIn Zone.Hand pid gs

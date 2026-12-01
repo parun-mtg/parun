@@ -6,7 +6,7 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -86,7 +86,7 @@ problemFor need loading =
 data Step
   = MkDone
   | -- | Under way, the cards this percentage through where that is known.
-    MkDoing (Maybe Natural)
+    MkDoing (Maybe Natural.Natural)
   | MkWaiting
   deriving (Eq, Show)
 

@@ -1,6 +1,6 @@
 module Parun.Types.ActivationRestriction where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -158,7 +158,7 @@ data ActivationRestriction
     -- Loot's first is a MANA ability, which CR 605.3b keeps off the stack, so CR
     -- 605.3a's two windows read this arm through Parun.Types.ManaOption rather
     -- than through Parun.Engine.Activate.
-    TimesEver Natural
+    TimesEver Natural.Natural
   | -- | CR 602.5b's own example of a "restriction on its use", counted: at most
     -- this many activations each turn. "Activate only once each turn" (Locust
     -- Swarm) is 1, and CR 702.142a's boast and CR 702.57b's forecast rewrite
@@ -178,7 +178,7 @@ data ActivationRestriction
     -- abilities (Locust Swarm regenerates freely and untaps once). CR 400.7's
     -- forgetting is free, the returning permanent being a new object with a new
     -- id.
-    TimesEachTurn Natural
+    TimesEachTurn Natural.Natural
   | -- | "Activate only any time it makes sense" (Goblin Bookie): activatable
     -- inside CR 706.2's modification of a die roll or over a coin just flipped
     -- (CR 705.1), resolving at once, or at priority while a permanent is a die

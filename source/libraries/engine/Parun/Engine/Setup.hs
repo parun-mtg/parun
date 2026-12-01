@@ -1,6 +1,6 @@
 module Parun.Engine.Setup where
 
-import qualified Control.Applicative as Applicative
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
@@ -10,7 +10,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Combat as Combat
@@ -39,26 +39,24 @@ import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.HandAction as HandAction
-import Parun.Types.HandActionPerformer (HandActionPerformer)
+import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.Player as Player
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
@@ -123,7 +121,7 @@ startingLife settings seats commander modifier =
 -- The modifier does not reach a shared total: CR 904.13b's 60 is the
 -- archenemy's whole number, Archenemy.lifeBonus included, and no vanguard card
 -- comes to a Two-Headed Giant or Archenemy Commander game.
-startingLifeOf :: (Foldable f) => GameSettings.GameSettings -> Int -> PlayerId -> f a -> Integer -> Integer
+startingLifeOf :: (Foldable f) => GameSettings.GameSettings -> Int -> PlayerId.PlayerId -> f a -> Integer -> Integer
 startingLifeOf settings seats pid commander modifier =
   let teams = Teams.unwrap (GameSettings.teams settings)
    in case Map.lookup pid teams of
@@ -133,7 +131,7 @@ startingLifeOf settings seats pid commander modifier =
 -- CR 902.4 / 904.5: what this player's vanguard and scheme deck add to
 -- startingLife's base, read off a board where CR 313.2 has kept every vanguard
 -- in the command zone.
-lifeModifierOf :: PlayerId -> GameState -> Integer
+lifeModifierOf :: PlayerId.PlayerId -> GameState.GameState -> Integer
 lifeModifierOf pid gs = Vanguard.lifeModifierOf pid gs + (if Archenemy.isArchenemy pid gs then Archenemy.lifeBonus else 0)
 
 -- CR 810.4 / 810.11: a Two-Headed Giant team starts at 30, and 15 more for each
@@ -154,21 +152,21 @@ teamStartingLife commander members
 --
 -- Counts what the deck NAMED and not what Parun.Engine.Commander.designations
 -- allows: rule 903.5a is about the cards the player brought.
-deckSize :: Deck.Deck -> Natural
+deckSize :: Deck.Deck -> Natural.Type.Natural
 deckSize deck = sum (Map.elems (Deck.cards deck)) + sum (Deck.commander deck)
 
 -- Pair every player with one deck, for a symmetric (mirror) matchup.
-mirror :: Deck.Deck -> NonEmpty.NonEmpty PlayerId -> NonEmpty.NonEmpty (PlayerId, Deck.Deck)
+mirror :: Deck.Deck -> NonEmpty.NonEmpty PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)
 mirror deck = fmap (\pid -> (pid, deck))
 
 -- CR 800.2 / CR 103: a game with no option in use, gameWith's plain case.
-emptyGame :: NonEmpty.NonEmpty PlayerId -> GameState
+emptyGame :: NonEmpty.NonEmpty PlayerId.PlayerId -> GameState.GameState
 emptyGame = gameWith GameSettings.plain
 
 -- CR 800.2 / 806.2: a game started with these options, which are settled
 -- before it begins. Takes a NonEmpty so the active player is total (no partial
 -- head).
-gameWith :: GameSettings.GameSettings -> NonEmpty.NonEmpty PlayerId -> GameState
+gameWith :: GameSettings.GameSettings -> NonEmpty.NonEmpty PlayerId.PlayerId -> GameState.GameState
 gameWith settings order =
   let order_ = NonEmpty.toList order
       total = startingLife settings (length order_) Nothing 0
@@ -281,7 +279,7 @@ newMatch settings =
 -- and the bookkeeping through inheritedBookkeeping; every other group resets
 -- here, and so does every top-level field restartGame and subgameStateFrom do
 -- not name.
-blankGame :: MatchScope.MatchScope -> [PlayerId] -> PlayerId -> GameState
+blankGame :: MatchScope.MatchScope -> [PlayerId.PlayerId] -> PlayerId.PlayerId -> GameState.GameState
 blankGame match order active =
   GameState.MkGameState
     { GameState.match = match,
@@ -396,7 +394,7 @@ blankGame match order active =
       GameState.parkedTurns = Map.empty
     }
 
-createCard :: PlayerId -> PrintingId.PrintingId -> Game ObjectId
+createCard :: PlayerId.PlayerId -> PrintingId.PrintingId -> Game.Type.Game ObjectId.ObjectId
 createCard pid printingId = do
   gs <- State.get
   let (oid, placed) = placeCard Zone.Library pid printingId gs
@@ -406,7 +404,7 @@ createCard pid printingId = do
 -- | One card put straight into a zone, owned by pid and firing nothing: the
 -- object a game begins with (createCard), and the one a scenario's board places
 -- (Parun.Scenario), which is a state rather than a history.
-placeCard :: Zone.Zone -> PlayerId -> PrintingId.PrintingId -> GameState -> (ObjectId, GameState)
+placeCard :: Zone.Zone -> PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 placeCard zone pid printingId gs =
   let (oid, gs1) = Game.freshObjectId gs
       (ts, gs2) = Game.freshTimestamp gs1
@@ -426,7 +424,7 @@ placeCard zone pid printingId gs =
 -- unchanged. The designation itself lives on the player (Player.commander),
 -- because CR 400.7 mints a fresh id on every zone change and a commander crosses
 -- zones constantly; an id or an object field could not survive that.
-createDeck :: PlayerId -> Deck.Deck -> Game ()
+createDeck :: PlayerId.PlayerId -> Deck.Deck -> Game.Type.Game ()
 createDeck pid deck = do
   dungeonIds <- Monad.mapM (State.state . Game.intern) (Set.toAscList (Deck.dungeons deck))
   -- CR 103.2a: the sideboard is set aside before the game, so these are interned
@@ -501,7 +499,7 @@ createDeck pid deck = do
   -- another copy of the printing in the library is no commander.
   Monad.forM_ designatedIds $ \printingId -> do
     oid <- createInCommandZone pid printingId
-    identity <- State.gets (Game.lookupObject oid Monad.>=> Object.identity)
+    identity <- State.gets (Game.lookupObject oid >=> Object.identity)
     Monad.forM_ identity (State.modify' . Commander.designate pid)
   -- CR 103.2a / CR 702.139b: the starting deck, recorded once for this game --
   -- rule 103.2a names a moment before the game begins, and by the time a
@@ -529,7 +527,7 @@ createDeck pid deck = do
 -- sets, so it moves with them, and this is a hand-written move outside
 -- Event.changeZone for createCard's own reason -- the game is being built, so
 -- there is no CR 400.7 event to emit and nothing to trigger.
-createInCommandZone :: PlayerId -> PrintingId.PrintingId -> Game ObjectId
+createInCommandZone :: PlayerId.PlayerId -> PrintingId.PrintingId -> Game.Type.Game ObjectId.ObjectId
 createInCommandZone pid printingId = do
   oid <- createCard pid printingId
   State.modify' $ \gs ->
@@ -545,25 +543,25 @@ createInCommandZone pid printingId = do
 -- their supplementary deck of this kind, createInCommandZone's hand-written move
 -- and for its reason. CR 901.15a: a planar card under the single planar deck
 -- option joins the communal deck, whoever brought it.
-createInSideDeck :: SideDeck.SideDeck -> PlayerId -> PrintingId.PrintingId -> Game ()
+createInSideDeck :: SideDeck.SideDeck -> PlayerId.PlayerId -> PrintingId.PrintingId -> Game.Type.Game ()
 createInSideDeck kind pid printingId = do
   oid <- createCard pid printingId
   State.modify' (intoSideDeck kind pid oid)
 
 -- | Move this player's card onto the bottom of their supplementary deck of this
 -- kind, wherever it was.
-intoSideDeck :: SideDeck.SideDeck -> PlayerId -> ObjectId -> GameState -> GameState
+intoSideDeck :: SideDeck.SideDeck -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 intoSideDeck kind pid oid gs =
   let moved = Game.removeFromZones oid gs
       holder = Plane.deckHolder kind pid gs
    in Game.overSideDecks
         kind
-        (Map.insertWith (flip (Seq.><)) holder (Seq.singleton oid))
+        (Map.insertWith (flip (<>)) holder (Seq.singleton oid))
         moved
           { GameState.objects = Map.adjust (\o -> o {Object.zone = Zone.Command}) oid (GameState.objects moved)
           }
 
-newGame :: HandActionPerformer -> NonEmpty.NonEmpty (PlayerId, Deck.Deck) -> Game ()
+newGame :: HandActionPerformer.HandActionPerformer -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Game.Type.Game ()
 newGame perform matchup = do
   -- CR 904.2 / 904.6 / 103.1b: an Archenemy game's teams, and the archenemy
   -- takes the first turn -- a rotation, claimStartingPlayer's, so CR 103.1c
@@ -636,7 +634,7 @@ newGame perform matchup = do
 -- so a creature put onto the battlefield is under its controller's control when
 -- their first turn begins (CR 302.6). Shared by a new game, a restart (CR 728.1)
 -- and a subgame (CR 730.2b brings the vanguard along).
-takeGameStartActions :: HandActionPerformer -> [PlayerId] -> Game ()
+takeGameStartActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 takeGameStartActions perform seated =
   Monad.forM_ seated $ \pid -> do
     actions <- State.gets (Vanguard.gameStartActionsOf pid)
@@ -649,7 +647,7 @@ takeGameStartActions perform seated =
 -- timestamp then (CR 613.7i); recording the event here plays the same, since
 -- the trigger waits for the first priority, in the first turn's upkeep (CR
 -- 603.3). Shared by a new game, a restart and a subgame.
-beginGame :: Game ()
+beginGame :: Game.Type.Game ()
 beginGame = State.modify' (Event.recordEvent GameEvent.GameBegan)
 
 -- CR 713.8 / CR 108.2: a melded permanent is ONE object represented by TWO
@@ -679,7 +677,7 @@ beginGame = State.modify' (Event.recordEvent GameEvent.GameBegan)
 -- for CR 728.2's own reason: it is no card. CR 713.8a's arrangement is not asked:
 -- both callers shuffle what they build (CR 103.3, CR 730.5), so the order the
 -- two cards are placed in is not observable.
-splitComponents :: ObjectId -> Map.Map ObjectId Object.Object -> (Map.Map ObjectId Object.Object, ObjectId)
+splitComponents :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> (Map.Map ObjectId.ObjectId Object.Object, ObjectId.ObjectId)
 splitComponents next objects =
   let bump (ObjectId.MkObjectId n) = ObjectId.MkObjectId (n + 1)
       mint obj (acc, oid) component =
@@ -716,7 +714,7 @@ splitComponents next objects =
 -- to say which of the zones this function empties it survives in. A subgame
 -- exempts nothing (CR 730.2 moves every library card in, and CR 730.2c each
 -- commander).
-startGameFromCards :: HandActionPerformer -> Set.Set ObjectId -> Game ()
+startGameFromCards :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 startGameFromCards perform exemptions = do
   -- CR 728.2 / CR 713.8, BEFORE `gs` is read: the split has to be in the state
   -- rather than in the `let` below, because `commanderIds` and `vanguardIds` ask
@@ -911,7 +909,7 @@ startGameFromCards perform exemptions = do
 -- spends a wished-in card (CR 400.11b), and CR 702.106a's hidden agenda turns it
 -- face down as createDeck's do. Nothing is asked of a sideboard holding no
 -- conspiracy. Parun.SetupSpec's Power Play cases prove it.
-chooseConspiracies :: PlayerId -> Game ()
+chooseConspiracies :: PlayerId.PlayerId -> Game.Type.Game ()
 chooseConspiracies pid = do
   gs <- State.get
   let available = Map.mapKeys OutsideCard.InPool (Conspiracy.inSideboard pid gs)
@@ -941,7 +939,7 @@ chooseConspiracies pid = do
 -- the revealed cards cannot exile between them (one or two for Volatile
 -- Chimera's "three or more") is read as declining, the prompt's bounds having
 -- no gap to state.
-exileBeforeShuffling :: PlayerId -> Game ()
+exileBeforeShuffling :: PlayerId.PlayerId -> Game.Type.Game ()
 exileBeforeShuffling pid = do
   gs0 <- State.get
   let drafted = maybe True (RuleFamily.drafted . Format.rules) (GameSettings.format (MatchScope.settings (GameState.match gs0)))
@@ -949,7 +947,7 @@ exileBeforeShuffling pid = do
       -- there are is how many may be revealed.
       revealable =
         Map.fromListWith
-          (\_ (exile, source, copies) -> (exile, source, copies + 1 :: Natural))
+          (\_ (exile, source, copies) -> (exile, source, copies + 1 :: Natural.Type.Natural))
           [ (Face.name face, (exile, oid, 1))
           | oid <- Game.zoneMembers Zone.Library pid gs0,
             Just face <- [Game.faceOf oid gs0],
@@ -974,7 +972,7 @@ exileBeforeShuffling pid = do
 -- empty library antes nothing, and a lone card is not a draw. Randomness and
 -- not a choice, so Prompt.RandomObject, filtered rather than trusted. A random
 -- card of the shuffled library is distributed as one of the deck (CR 103.3).
-anteFromLibraries :: [PlayerId] -> Game ()
+anteFromLibraries :: [PlayerId.PlayerId] -> Game.Type.Game ()
 anteFromLibraries seated = do
   playing <- State.gets (GameSettings.ante . MatchScope.settings . GameState.match)
   let anteOne pid = do
@@ -997,18 +995,18 @@ anteFromLibraries seated = do
 -- being read only by CR 123.3's choice, which does not offer it again off a drawn
 -- one. Whether it stays is docs/decisions.md's "Whether a card a restart leaves in
 -- exile keeps its stickers".
-drawStickerSheets :: [PlayerId] -> Game ()
+drawStickerSheets :: [PlayerId.PlayerId] -> Game.Type.Game ()
 drawStickerSheets seated = Monad.forM_ seated $ \pid -> do
   gs <- State.get
   let brought = foldMap Player.stickerSheets (Map.lookup pid (GameState.players gs))
-      slots = zipWith const [0 :: Natural ..] (Foldable.toList brought)
+      slots = zipWith const [0 :: Natural.Type.Natural ..] (Foldable.toList brought)
   chosen <- if length slots <= 3 then pure (Set.fromList slots) else Set.fromList <$> Game.drawDistinct Prompt.RandomStickerSheet 3 slots
   State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.chosenStickerSheets = chosen}) pid (GameState.players g)})
 
 -- CR 103.8: the first turn is its takers' first turn of the game, counted
 -- once the starting player and the options (Archenemy's shared team turns,
 -- CR 904.2) are final.
-countFirstTurn :: Game ()
+countFirstTurn :: Game.Type.Game ()
 countFirstTurn =
   State.modify' (\g -> g {GameState.turnsBegun = Turn.firstTurnBegun (MatchScope.settings (GameState.match g)) (GameState.seating g) (TurnRegisters.activePlayer (GameState.turn g))})
 
@@ -1019,7 +1017,7 @@ countFirstTurn =
 -- exactly those players, in turn order. A rotation, not a reseat: the cyclic
 -- order is unchanged (Power Play's 2014-05-29 ruling).
 -- Parun.ConspiracySpec's Power Play group proves it.
-claimStartingPlayer :: Game ()
+claimStartingPlayer :: Game.Type.Game ()
 claimStartingPlayer = do
   gs <- State.get
   -- CR 315.6: a conspiracy's controller is its owner, so the owner-indexed
@@ -1046,7 +1044,7 @@ claimStartingPlayer = do
 -- (CR 103.1, the caller's) keeps the first seat, the others drawn around them.
 -- Parun.GrandMeleeSpec's "CR 807.3" and Parun.SeatingSpec's "CR 806.3" cases
 -- prove it.
-randomSeating :: Game ()
+randomSeating :: Game.Type.Game ()
 randomSeating = do
   gs <- State.get
   Monad.when (Map.null (Teams.unwrap (GameSettings.teams (MatchScope.settings (GameState.match gs))))) $
@@ -1061,7 +1059,7 @@ randomSeating = do
 -- drawn from the emperors in turn order and filtered rather than trusted. A
 -- rotation, claimStartingPlayer's, which still supersedes it (CR 103.1c).
 -- Parun.EmperorSpec's "CR 809.4" case proves it.
-randomEmperorFirst :: Game ()
+randomEmperorFirst :: Game.Type.Game ()
 randomEmperorFirst = do
   gs <- State.get
   let emperors = GameSettings.emperors (MatchScope.settings (GameState.match gs))
@@ -1085,7 +1083,7 @@ randomEmperorFirst = do
 -- One starting seat per team, so Prompt.RandomFirstPlayer over those seats
 -- draws a team. A rotation, claimStartingPlayer's, which still supersedes it
 -- (CR 103.1c). Parun.TeamSpec's "CR 808.4" cases prove it.
-randomTeamFirst :: Game ()
+randomTeamFirst :: Game.Type.Game ()
 randomTeamFirst = do
   gs <- State.get
   let settings = MatchScope.settings (GameState.match gs)
@@ -1116,7 +1114,7 @@ randomTeamFirst = do
 -- one left of an even run's midpoint, turn order going left. A team split
 -- across the table, which Seating.misseated refuses, counts its run from its
 -- first opening.
-teamStarters :: Teams.Teams -> [PlayerId] -> [PlayerId]
+teamStarters :: Teams.Teams -> [PlayerId.PlayerId] -> [PlayerId.PlayerId]
 teamStarters teams order =
   let opening = Map.fromListWith (\_ earlier -> earlier) [(team, seat) | (seat, team) <- Seating.openings teams order]
       starterOf team open =
@@ -1147,7 +1145,7 @@ teamStarters teams order =
 -- handed a players map rather than the state that holds one. Both callers pass
 -- lifeModifierOf against the board the rebuild starts from, where CR 313.2 has
 -- kept every vanguard sitting since the game began.
-resetPlayers :: GameSettings.GameSettings -> Int -> (PlayerId -> Integer) -> Map.Map PlayerId Player.Player -> Map.Map PlayerId Player.Player
+resetPlayers :: GameSettings.GameSettings -> Int -> (PlayerId.PlayerId -> Integer) -> Map.Map PlayerId.PlayerId Player.Player -> Map.Map PlayerId.PlayerId Player.Player
 resetPlayers settings seats lifeModifier players =
   let reset pid player = case Player.status player of
         Status.Playing ->
@@ -1231,7 +1229,7 @@ resetPlayers settings seats lifeModifier players =
 -- CR 728.5's `exempt` cards are the exception to CR 728.2's funnel: they stay in
 -- exile instead of going into a library. See startGameFromCards, which is where
 -- they are held back.
-restartGame :: HandActionPerformer -> Set.Set ObjectId -> PlayerId -> Game ()
+restartGame :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 restartGame perform exempt starter = do
   -- CR 728.1 / 104.1: the restarted game ends, so CR 708.9's end-of-game reveal
   -- is owed. A regression fence: the new game's log starts empty below, so no
@@ -1336,7 +1334,7 @@ restartGame perform exempt starter = do
 -- Engine.skipsDraw (CR 103.8a) tests the HEAD of the turn order. Total: a
 -- `starter` outside the order leaves it alone, and activePlayer is read back
 -- off the rotated order, so the two cannot disagree.
-subgameStateFrom :: PlayerId -> GameState -> GameState
+subgameStateFrom :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 subgameStateFrom starter parent =
   let libIds =
         Set.fromList
@@ -1537,7 +1535,7 @@ subgameStateFrom starter parent =
 -- game's broughtIn, so the frame one level out applies it. One level per frame,
 -- never a reach past a parent -- rule 730.1a keeps a game from touching the state
 -- of the game holding it, and this frame is the only one that holds both.
-applyCrossings :: GameState -> GameState -> GameState
+applyCrossings :: GameState.GameState -> GameState.GameState -> GameState.GameState
 applyCrossings finalSub parent =
   let crossed = Foldable.toList (GameState.broughtIn finalSub)
       isOurs oid = Map.member oid (GameState.objects parent)
@@ -1637,7 +1635,7 @@ applyCrossings finalSub parent =
 -- separate id check is needed. CR 800.4n's ante cards are the exception:
 -- `ownersPresentInSub` skips them, and a card that survived is returned from
 -- the subgame rather than rebuilt (`survived`).
-funnelBack :: GameState -> GameState -> GameState
+funnelBack :: GameState.GameState -> GameState.GameState -> GameState.GameState
 funnelBack finalSub parent =
   let -- CR 730.5 / CR 713.8, the same split startGameFromCards performs, in a
       -- PURE function: the fresh ids are threaded off the MERGED supply by hand,
@@ -1738,7 +1736,7 @@ funnelBack finalSub parent =
       planarDecksBack
         | GameSettings.singlePlanarDeck (MatchScope.settings (GameState.match parent)) = fmap (const (Seq.fromList (Map.keys planarBack))) (Game.sideDecksOf SideDeck.Planar parent)
         | otherwise = Map.mapWithKey (\pid _ -> ownedIn planarBack pid) (Game.sideDecksOf SideDeck.Planar parent)
-      backKind oid = Game.sideDeckBack oid finalSub Applicative.<|> Game.sideDeckBack oid parent
+      backKind oid = Foldable.asum [Game.sideDeckBack oid finalSub, Game.sideDeckBack oid parent]
       backedDecks kind = Map.filter (not . Seq.null) (Map.fromList [(pid, ownedIn (Map.filterWithKey (\oid _ -> backKind oid == Just kind) backedBack) pid) | pid <- GameState.seating parent])
       -- A commander whose owner departed INSIDE the subgame is recovered to the
       -- zone it left the parent from, not to a library: CR 730.1b keeps the
@@ -1811,7 +1809,7 @@ funnelBack finalSub parent =
       keptInSub pid =
         Map.fromListWith
           (+)
-          [ (printingId, 1 :: Natural)
+          [ (printingId, 1 :: Natural.Type.Natural)
           | obj <- Map.elems returned,
             Just identity <- [Object.identity obj],
             CardIdentity.startingOwner identity == pid,
@@ -1838,7 +1836,7 @@ funnelBack finalSub parent =
       conspiraciesBack pid =
         Map.fromListWith
           (+)
-          [ (printingId, 1 :: Natural)
+          [ (printingId, 1 :: Natural.Type.Natural)
           | (oid, obj) <- Map.toList (Map.restrictKeys (GameState.objects finalSub) subCmdIds),
             Object.owner obj == pid,
             Conspiracy.isConspiracy oid finalSub,

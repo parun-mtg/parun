@@ -5,7 +5,6 @@
 -- constructor's fields.
 module Parun.Engine.Resolve.Arms.Objects where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
@@ -16,7 +15,6 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
@@ -42,7 +40,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
-import Parun.Engine.Resolve.Slots (battlefieldMatching, conditionSlots, effectContext, effectViewOf, legalOne, matchingFromAmong, objectRefObjects, overRelations, playerEffectFilterSlots, playerRefPlayers, replacementRowSlots, resolvingAbilityName, slotBindings, slotGroup, targetsOnStack)
+import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Turn as Turn
@@ -103,7 +101,7 @@ import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
-import Parun.Types.Effect (Effect)
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryR as EntryR
@@ -117,7 +115,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FromReference as FromReference
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -136,8 +134,7 @@ import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.ObjectRef (ObjectRef)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PhasePattern as PhasePattern
@@ -145,7 +142,7 @@ import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -159,7 +156,6 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Quantity as Quantity.Type
-import Parun.Types.Recipient (Recipient)
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RedirectDamage as RedirectDamage
@@ -177,7 +173,7 @@ import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.SkipPhase as SkipPhase
-import Parun.Types.SlotName (SlotName)
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
@@ -190,7 +186,7 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
-create :: Settle.Settle -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> Create.Create Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game ()
+create :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Create.Create Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 create settle resolving source controller legal chosen (Create.MkCreate quantity card entry mSlot creator linked die lenders) = do
   gs <- State.get
   -- CR 111.3: the token's text, with every triggered ability of each object
@@ -202,8 +198,8 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
   -- prove it.
   let lending = [oid | ref <- Maybe.maybeToList lenders, Recipient.ToObject oid <- Common.objectRefRecipients legal resolving controller source gs ref]
       written = withLentTriggers gs lending card
-  let viewOf = effectViewOf resolving source legal gs
-      context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolving source legal gs
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- CR 608.2h: the counts the tokens enter with, settled ONCE off the
       -- pre-effect board and outside the per-creator loop below, so every seat's
       -- tokens carry the same answer (CR 608.2f).
@@ -293,7 +289,7 @@ create settle resolving source controller legal chosen (Create.MkCreate quantity
 -- the-book-of-vile-darkness-s-vecna-has-modular-from-an-arcbound-worker-exiled-as-an-eye
 -- proves it: CR 702.1d asks for "a [keyword] ability", which modular's
 -- triggered one is (CR 702.43a).
-withLentTriggers :: GameState.GameState -> [ObjectId] -> Card.Type.Card -> Card.Type.Card
+withLentTriggers :: GameState.GameState -> [ObjectId.ObjectId] -> Card.Type.Card -> Card.Type.Card
 withLentTriggers gs lenders card =
   let lent lender =
         let pc = Projection.copiableCharacteristics lender gs
@@ -322,7 +318,7 @@ withLentTriggers gs lenders card =
 -- 603.7c's "that card"), Create's bindObjects.
 -- data/scenarios/conjure/thendar-the-overminer-conjures-wastes-for-the-controller-of-the-destroyed-land.json
 -- proves the conjurer is the land's controller rather than Thendar's.
-conjure :: Settle.Settle -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Conjure.Conjure Card.Type.Card -> Game ()
+conjure :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Conjure.Conjure Card.Type.Card -> Game.Type.Game ()
 conjure settle resolving source controller legal payload = do
   gs <- State.get
   let conjurers = Common.apnapPlayersOf (Conjure.conjurer payload) legal resolving source controller gs
@@ -336,8 +332,8 @@ conjure settle resolving source controller legal payload = do
     -- conjured for, owned by and, on the battlefield, controlled by, and `gs` the
     -- pre-effect board every count and pick reads.
     conjureFor gs (Conjure.MkConjure quantity cards selection drafted destination _ _) conjuring = do
-      let viewOf = effectViewOf resolving source legal gs
-          context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+      let viewOf = Slots.effectViewOf resolving source legal gs
+          context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
           -- Four of the five arrivals are no zone change -- the card was in no
           -- zone to leave -- so nothing triggers and nothing is revealed. The rule
           -- behind that: CR 603.6 makes a "put into a graveyard from anywhere"
@@ -405,7 +401,7 @@ conjure settle resolving source controller legal payload = do
           -- response to it). Every later incarnation keeps those values
           -- (Object.duplicate); Parun.ConjureSpec's "a duplicate of a Clone cast
           -- and resolved is the Piker" proves it.
-          duplicatesOf ref = Maybe.mapMaybe (\oid -> fmap (\card -> (card, Just (Event.copiedSnapshotWithLastKnown oid gs))) (Game.cardOfWithLastKnown oid gs)) (objectRefObjects legal resolving controller source gs ref)
+          duplicatesOf ref = Maybe.mapMaybe (\oid -> fmap (\card -> (card, Just (Event.copiedSnapshotWithLastKnown oid gs))) (Game.cardOfWithLastKnown oid gs)) (Slots.objectRefObjects legal resolving controller source gs ref)
           answered written answer = Maybe.fromMaybe (NonEmpty.head written) (List.find (\candidate -> Common.conjuredName candidate == answer) (NonEmpty.toList written))
           -- The question `selection` names, put over a list of NAMES of two or
           -- more; a one-name list is taken outright.
@@ -505,7 +501,7 @@ conjure settle resolving source controller legal payload = do
                 ConjureCards.Reference from -> referencePickers from 1 >>= fmap concat . Monad.mapM (\p -> p >>= fmap concat . Monad.mapM (onto entry n) . Maybe.maybeToList)
         _ -> pure []
 
-createCopy :: Settle.Settle -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> CreateCopy.CreateCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game ()
+createCopy :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CreateCopy.CreateCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateCopy quantity original entry mSlot exceptions creator linked linkExiled) = do
   -- CR 108.1: a reference original is looked up, or picked, before the board
   -- is read, becomeCopy's posture below.
@@ -528,8 +524,8 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
   -- where the characteristics come FROM, the snapshot being layer 1 (CR
   -- 613.1a). CR 608.2h: both reads take the last known branch for a permanent
   -- already gone, and the pair has to move together.
-  let viewOf = effectViewOf resolving source legal gs
-      context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolving source legal gs
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- CR 608.2h: the counters the copies enter with, settled ONCE off the
       -- pre-effect board, outside the loop over named permanents below.
       frozen = Common.freezeRiders viewOf context gs resolving source entry
@@ -614,7 +610,7 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
             attached <- case (EntryRiders.attachedTo entry, counterfactual) of
               (Just (EntryHost.Chosen CardSelection.AtRandom Nothing filter_), Just (subject, board)) -> do
                 let offered = Maybe.mapMaybe Recipient.objectOf (Attach.entryHostsFor creating subject board)
-                drawn <- Game.drawAmong Prompt.RandomObject (matchingFromAmong legal resolving controller source gs filter_ offered)
+                drawn <- Game.drawAmong Prompt.RandomObject (Slots.matchingFromAmong legal resolving controller source gs filter_ offered)
                 pure (Just (fmap Recipient.ToObject (Maybe.maybeToList drawn)))
               _ -> pure Nothing
             case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
@@ -640,14 +636,14 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
 -- one the reference admits chosen at random (Common.drawReferenceCards) -- and
 -- Nothing for an object in the game. A reference admitting nothing copies
 -- nothing (CR 111.12).
-referenceOriginal :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> CopyOriginal.CopyOriginal Card.Type.Card -> Game (Maybe PrintingId.PrintingId)
+referenceOriginal :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CopyOriginal.CopyOriginal Card.Type.Card -> Game.Type.Game (Maybe PrintingId.PrintingId)
 referenceOriginal resolving source controller legal original = case original of
   CopyOriginal.Named name -> Game.lookUpCard name
   CopyOriginal.Defined card -> fmap Just (State.state (Game.intern (Printing.ofCard card)))
   CopyOriginal.OfObject _ -> pure Nothing
   CopyOriginal.AtRandom from -> Maybe.listToMaybe <$> Common.drawReferenceCards resolving source controller legal 1 from
 
-becomeCopy :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> BecomeCopy.BecomeCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game ()
+becomeCopy :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> BecomeCopy.BecomeCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 becomeCopy resolving source controller legal chosen (BecomeCopy.MkBecomeCopy original subjectRef duration exceptions newTargets) = do
   -- CR 108.1: a NAMED original is the card the Oracle reference gives the
   -- name, looked up before the board below is read. A DEFINED one is the
@@ -712,7 +708,7 @@ becomeCopy resolving source controller legal chosen (BecomeCopy.MkBecomeCopy ori
             -- one retains.
             snapshotFor subject = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) (Just (Event.copiedSnapshot subject gs)) exceptions copied
             write subject = Map.adjust (\o -> o {Object.bindings = Binding.setCopy (snapshotFor subject) (Object.bindings o)}) subject
-            subjects = objectRefObjects legal resolving controller source gs subjectRef
+            subjects = Slots.objectRefObjects legal resolving controller source gs subjectRef
             -- CR 707.2's second half, for a subject on the STACK: it acquires
             -- the original's "choices made when casting or activating it" --
             -- none when the original is not on the stack. Off the pre-effect
@@ -763,7 +759,7 @@ becomeCopy resolving source controller legal chosen (BecomeCopy.MkBecomeCopy ori
   -- to a target; one left without any doesn't resolve (CR 608.2b,
   -- Resolve.targetsAllIllegal).
   Monad.forM_ (if newTargets then fmap snd (copiedOriginal before) else Nothing) $ \mOriginalOf ->
-    Monad.forM_ (filter (Maybe.isJust . onStackIn before) (objectRefObjects legal resolving controller source before subjectRef)) $ \spell -> do
+    Monad.forM_ (filter (Maybe.isJust . onStackIn before) (Slots.objectRefObjects legal resolving controller source before subjectRef)) $ \spell -> do
       g <- State.get
       Monad.forM_ (Game.lookupObject spell g) $ \obj ->
         let spellController = Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf spell g)
@@ -777,7 +773,7 @@ becomeCopy resolving source controller legal chosen (BecomeCopy.MkBecomeCopy ori
 -- ability has no card (CR 113.1c), so its own is read off the ability its
 -- Source carries; data/scenarios/gogo-master-of-mimicry proves it. No
 -- triggered ability says it.
-cantBeCopied :: ObjectId -> Object.Object -> StackObjectKind.StackObjectKind -> GameState.GameState -> Bool
+cantBeCopied :: ObjectId.ObjectId -> Object.Object -> StackObjectKind.StackObjectKind -> GameState.GameState -> Bool
 cantBeCopied oid obj kind gs =
   Copyability.CantBeCopied == case kind of
     StackObjectKind.Spell -> PC.copyability (Projection.projectWithLastKnown Map.empty oid gs)
@@ -786,7 +782,7 @@ cantBeCopied oid obj kind gs =
       _ -> Copyability.Copyable
     StackObjectKind.TriggeredAbility -> Copyability.Copyable
 
-copyStackObject :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> CopyStackObject.CopyStackObject (GrantedAbility.GrantedAbility Card.Type.Card) -> Game ()
+copyStackObject :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CopyStackObject.CopyStackObject (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackObject ref targets quantity copierRef exceptions mSlot) = do
   gs <- State.get
   -- CR 707.10: `quantity` copies of each named object, each put onto the stack.
@@ -795,7 +791,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
   -- against the live state, since a fresh id and a fresh timestamp are both
   -- counters the previous mint moved.
   -- Parun.KeywordTriggerSpec's Storm group proves the count.
-  let copies = maybe 0 Integer.toIntSaturating (Quantity.evaluateFor (effectViewOf resolving source legal gs) (effectContext gs resolving controller source legal (slotBindings resolving gs)) gs resolving source quantity)
+  let copies = maybe 0 Integer.toIntSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
   minted <- each (Common.copyStackSubjects legal resolving controller source gs ref) $ \original ->
     -- CR 707.10's three nouns: a spell (Game.isSpell) and an activated or
     -- triggered ability (Game.isAbility), each classifying off the object's
@@ -831,7 +827,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
       -- yields no copy, read off `gs` with the objects.
       -- data/scenarios/choreographed-sparks and
       -- data/scenarios/gogo-master-of-mimicry prove it.
-      each (playerRefPlayers legal resolving source controller gs copierRef) $ \copier -> each (Foldable.toList (Common.copyOnStackOf (Object.source obj))) $ \(copySource, kind) -> do
+      each (Slots.playerRefPlayers legal resolving source controller gs copierRef) $ \copier -> each (Foldable.toList (Common.copyOnStackOf (Object.source obj))) $ \(copySource, kind) -> do
         let -- CR 707.10's copy, built once for the real mint below and once for
             -- CR 707.10e's legality check (Common.copyStatedTargets), which judges
             -- the copy rather than the original.
@@ -1052,7 +1048,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
           -- 707.10's "a copy of a spell is itself a spell" and "a copy of an
           -- ability is itself an ability".
           gsCopied <- State.get
-          Event.becameTarget gsCopied copyId kind copier (targetsOnStack copyId gsCopied)
+          Event.becameTarget gsCopied copyId kind copier (Slots.targetsOnStack copyId gsCopied)
           -- CR 707.10: a copy of a SPELL put onto the stack, which is not a
           -- cast, is the event magecraft's "or copy" watches (SpellCast.copies).
           Monad.when (kind == StackObjectKind.Spell) (State.modify' (Event.recordEvent (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copyId))))
@@ -1061,7 +1057,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
   -- "those spells gain wither". data/scenarios/spinerock-tyrant proves it.
   Common.bindObjects resolving mSlot minted
   where
-    each :: [a] -> (a -> Game [b]) -> Game [b]
+    each :: [a] -> (a -> Game.Type.Game [b]) -> Game.Type.Game [b]
     each xs f = concat <$> traverse f xs
     -- CR 614.1a: copying a SPELL is an instruction a row can resize (Twinning
     -- Staff), proposed once its count is known: the copies every plan above
@@ -1086,37 +1082,37 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
       pure (ahead <> [(Map.empty, True)] <> behind)
 
 -- CR 115.7d over each named spell or ability still on the stack.
-chooseNewTargets :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> ObjectRef -> Game ()
+chooseNewTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 chooseNewTargets resolving source controller legal = Common.retargetEach (Common.chooseNewTargetsFor False source controller) legal resolving controller source
 
 -- CR 115.7a / 115.7b, the same walk with the stricter re-aim. `onto` is read
 -- once, against the resolving effect's own bindings, as the players or the
 -- objects it names.
-changeTargets :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> ChangeTargets.ChangeTargets -> Game ()
+changeTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChangeTargets.ChangeTargets -> Game.Type.Game ()
 changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets ref count onto) = do
   gs <- State.get
   let named = flip fmap onto $ \recipients -> case recipients of
-        RecipientRef.Players who -> any (`elem` playerRefPlayers legal resolving source controller gs who) . Recipient.playerOf
-        RecipientRef.Permanents objects -> any (`elem` objectRefObjects legal resolving controller source gs objects) . Recipient.objectOf
+        RecipientRef.Players who -> any (`elem` Slots.playerRefPlayers legal resolving source controller gs who) . Recipient.playerOf
+        RecipientRef.Permanents objects -> any (`elem` Slots.objectRefObjects legal resolving controller source gs objects) . Recipient.objectOf
   Common.retargetEach (Common.changeTargetsFor count named source controller) legal resolving controller source ref
 
 -- CR 107.3a: each named object still on the stack takes its new X; one that
 -- left keeps no X to change. A stated quantity is read once, as the
 -- instruction begins (CR 608.2h), and a negative one is CR 107.1b's 0; a
 -- multiple is of each object's own X as it is applied.
-setX :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> SetX.SetX -> Game ()
+setX :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SetX.SetX -> Game.Type.Game ()
 setX resolving source controller legal (SetX.MkSetX value ref) = do
   gs <- State.get
-  let evaluated quantity = fmap Integer.toNaturalSaturating (Quantity.evaluateFor (effectViewOf resolving source legal gs) (effectContext gs resolving controller source legal (slotBindings resolving gs)) gs resolving source quantity)
+  let evaluated quantity = fmap Integer.toNaturalSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
       newX = case value of
         NewX.Becomes quantity -> const (evaluated quantity)
         NewX.Multiplied factor -> \obj -> Just (factor * Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX (Object.bindings obj)))
       put obj = maybe obj (\n -> obj {Object.bindings = Map.insert Binding.variableX (Binding.toAmount n) (Object.bindings obj)}) (newX obj)
       onStack oid = elem oid (TurnRegisters.stack (GameState.turn gs))
-      named = filter onStack (objectRefObjects legal resolving controller source gs ref)
+      named = filter onStack (Slots.objectRefObjects legal resolving controller source gs ref)
   State.modify (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust put)) (GameState.objects g) named})
 
-armDelayedTrigger :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> ArmDelayedTrigger.ArmDelayedTrigger (GrantedAbility.GrantedAbility Card.Type.Card) -> Game ()
+armDelayedTrigger :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ArmDelayedTrigger.ArmDelayedTrigger (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 armDelayedTrigger resolving source controller legal arm@(ArmDelayedTrigger.MkArmDelayedTrigger name onset duration _ boon) = do
   gs <- State.get
   -- CR 608.2h's last-known fallback, and not belt and braces: the source can
@@ -1124,7 +1120,7 @@ armDelayedTrigger resolving source controller legal arm@(ArmDelayedTrigger.MkArm
   -- id `source` names. CR 603.7: a rule 702 keyword has no card text to declare
   -- the far end in, so a name a minted ability arms resolves against rule 702's
   -- own roster instead; the two namespaces are kept disjoint by Parun.CardSpec.
-  case Projection.armedDelayedAbility resolving source arm gs <|> Keyword.mintedDelayedAbility name of
+  case Foldable.asum [Projection.armedDelayedAbility resolving source arm gs, Keyword.mintedDelayedAbility name] of
     -- For a CARD's name the dataflow lint makes a dangling one a failing test,
     -- and this arm only keeps the executor total. A MINTED name has no such
     -- lint, so a forgotten roster row lands here and does nothing.
@@ -1176,14 +1172,14 @@ armDelayedTrigger resolving source controller legal arm@(ArmDelayedTrigger.MkArm
            in Foldable.for_ holders $ \holder ->
                 State.put (Event.armDelayed kind ability (Projection.delayedReadBy resolving source gs) source (Game.readingAcquisition resolving source gs source) (Just resolving) holder captured (Event.armOnset (Common.oneSeat legal resolving source controller gs) source controller gs onset) (duration >>= \d -> Expiry.arm (Just resolving) legal controller source d gs) gs)
 
-replace :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Replace.Replace Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()
+replace :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Replace.Replace Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 replace resolving source controller legal (Replace.MkReplace duration uses origin condition re) =
   -- CR 614.3 / 615.3: install the floating replacement. Targetless and
   -- unprompted. CR 113.7: the SOURCE is this effect's source, which with the
   -- timestamp is the row's CR 614.5 identity. CR 614.15: the ORIGIN
   -- travels with the row rather than being re-derived.
   State.modify' $ \gs ->
-    let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+    let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
      in case Expiry.arm (Just resolving) legal controller source duration gs of
           -- CR 611.2b: the duration never started.
           Nothing -> gs
@@ -1195,7 +1191,7 @@ replace resolving source controller legal (Replace.MkReplace duration uses origi
                       -- resolution's slot names now, BAKED for `controller`'s
                       -- reason below, in a relation and in a filter's
                       -- HeldByBound alike.
-                      ActiveReplacement.effect = bakeAmount (Quantity.evaluateFor (effectViewOf resolving source legal gs) context gs resolving source) (Common.bakeRowPlayers (Filter.slotPlayers context) (Functor.runIdentity (overRelations (pure . Common.bakeRelation (Filter.slotPlayers context)) re))),
+                      ActiveReplacement.effect = bakeAmount (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) context gs resolving source) (Common.bakeRowPlayers (Filter.slotPlayers context) (Functor.runIdentity (Slots.overRelations (pure . Common.bakeRelation (Filter.slotPlayers context)) re))),
                       ActiveReplacement.source = source,
                       -- CR 109.5: the resolution's controller, BAKED now --
                       -- the source is a spell CR 608.2n is about to put in a
@@ -1235,7 +1231,7 @@ replace resolving source controller legal (Replace.MkReplace duration uses origi
                       ActiveReplacement.slots =
                         Map.restrictKeys
                           (Map.unionWith (<>) (fmap (Set.map Recipient.ToObject) (Filter.slotObjects context)) (fmap (Set.map Recipient.ToPlayer) (Filter.slotPlayers context)))
-                          (Map.keysSet (replacementRowSlots re) <> foldMap (Map.keysSet . conditionSlots) condition),
+                          (Map.keysSet (Slots.replacementRowSlots re) <> foldMap (Map.keysSet . Slots.conditionSlots) condition),
                       -- CR 608.2h, installDamageRow's bake.
                       ActiveReplacement.choices = SourceContext.choicesOf (Game.readingAcquisition resolving source gs source) source gs
                     }
@@ -1273,7 +1269,7 @@ bakeAmount evaluate re = case re of
 
 -- CR 116.2c: store the offer, its environment baked, for Action.MakeLaterPayment.
 -- From `legal`: a target CR 608.2b dropped gets nothing from a payment either.
-laterPayment :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> LaterPayment.LaterPayment (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()
+laterPayment :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> LaterPayment.LaterPayment (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 laterPayment resolving source controller legal (LaterPayment.MkLaterPayment duration cost effects) =
   State.modify' $ \gs -> case Expiry.arm (Just resolving) legal controller source duration gs of
     -- CR 611.2b: the duration never started.
@@ -1296,7 +1292,7 @@ laterPayment resolving source controller legal (LaterPayment.MkLaterPayment dura
               }
        in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.laterPayments = StoredEffects.laterPayments (GameState.stored g1) <> [row]}}
 
-preventNextDamage :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> PreventNextDamage.PreventNextDamage (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()
+preventNextDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventNextDamage.PreventNextDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 preventNextDamage resolving source controller legal chosen (PreventNextDamage.MkPreventNextDamage duration kind ref whatRecipient whoRecipient sourceFilter quantity riderEffects) = do
   -- CR 615.3 / 615.7: install a floating prevention shield, consulted at the
   -- damage funnel until it is spent or the duration expires. Its own opcode
@@ -1316,8 +1312,8 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
   -- described row already covers whatever it admits and a second row would be a
   -- second shield the card never printed.
   gs <- State.get
-  let viewOf = effectViewOf resolving source legal gs
-      context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolving source legal gs
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       describedRecipient = (whatRecipient, whoRecipient)
       described = Maybe.isJust whatRecipient || Maybe.isJust whoRecipient
       recipients = Maybe.mapMaybe (Damage.damageRecipient gs) (foldMap (Common.objectRefRecipients legal resolving controller source gs) ref)
@@ -1332,7 +1328,7 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
       -- target CR 608.2b found illegal has no row, so its part shields nobody:
       -- data/scenarios/divide's Remedy case proves it. An unevaluable amount
       -- installs no row, DealDamage's posture too.
-      amountOf row = Quantity.evaluateFor viewOf (maybe context (\recipient -> context {Filter.shares = Binding.sharesOf recipient (slotBindings resolving gs)}) row) gs resolving source quantity
+      amountOf row = Quantity.evaluateFor viewOf (maybe context (\recipient -> context {Filter.shares = Binding.sharesOf recipient (Slots.slotBindings resolving gs)}) row) gs resolving source quantity
       -- CR 615.7: a shield of 0 can prevent nothing, so none is installed --
       -- and neither is CR 609.7a's choice raised when no row is, a choice
       -- existing only to be baked into a row. CR 608.2b's gone target leaves a
@@ -1355,7 +1351,7 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
         State.modify' $ \g0 ->
           List.foldl' (\g (row, amount) -> Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind (DamageRewrite.PreventNext amount) Uses.Unlimited rider (Filter.Type.And []) describedRecipient g (row, sourceChoice)) g0 shields
 
-preventAllDamage :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> PreventAllDamage.PreventAllDamage (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()
+preventAllDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventAllDamage.PreventAllDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects) = do
   -- CR 615.1 / 615.3: one floating shield per object the ref names, with no
   -- amount to count down. PreventNextDamage's row but for its rewrite, hence
@@ -1377,7 +1373,7 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
       -- Through effectContext rather than Filter.contextFor, so CR 609.7a's
       -- candidates are narrowed against this resolution's own slot bindings
       -- and CR 109.5's "you" rather than against an empty slot map.
-      context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       recipients = Maybe.mapMaybe (Damage.damageRecipient gs) named
       -- The recipient each row this resolution installs bakes: one row naming
       -- nobody for a described shield, and one per named recipient otherwise.
@@ -1442,7 +1438,7 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
           (Just _, Nothing) -> pure ()
           _ -> State.modify' $ \g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind DamageRewrite.PreventAll Uses.Unlimited rider printedSource (whatRecipient, whoRecipient)) g0 (fmap (\recipient -> (recipient, sourceChoice)) rows)
 
-nextDamageInstance :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> NextDamageInstance.NextDamageInstance (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()
+nextDamageInstance :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> NextDamageInstance.NextDamageInstance (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 nextDamageInstance resolving source controller legal chosen (NextDamageInstance.MkNextDamageInstance duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects outcome) = do
   -- CR 615.8: install a shield over ONE instance of damage from one source,
   -- chosen, targeted or described (CR 609.7b). Preventing it, the rewrite is PreventAll -- "regardless
@@ -1468,7 +1464,7 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
   -- writing both spellings is read as the description alone, PreventNextDamage's
   -- posture.
   gs <- State.get
-  let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+  let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       named = foldMap (Common.objectRefRecipients legal resolving controller source gs) ref
       describedRecipient = (whatRecipient, whoRecipient)
       described = Maybe.isJust whatRecipient || Maybe.isJust whoRecipient
@@ -1513,7 +1509,7 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
           (Just _, Nothing) -> pure ()
           _ -> install (fmap (\recipient -> (recipient, sourceChoice)) rows)
 
-redirectDamage :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> RedirectDamage.RedirectDamage -> Game ()
+redirectDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RedirectDamage.RedirectDamage -> Game.Type.Game ()
 redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamage duration kind amount srcRef whatRecipient whoRecipient destRef sourceFilter uses whatSource) = do
   -- CR 614.9: install a floating redirection effect. BOTH sides are baked here,
   -- both being known only at resolution: the source side into
@@ -1529,12 +1525,12 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
   -- fixed (CR 601.2c). A card writing both spellings is read as the
   -- description alone.
   gs <- State.get
-  let viewOf = effectViewOf resolving source legal gs
+  let viewOf = Slots.effectViewOf resolving source legal gs
       recipientsOf ref = Maybe.mapMaybe (Damage.damageRecipient gs) (Common.objectRefRecipients legal resolving controller source gs ref)
       -- Through effectContext rather than Filter.contextFor, for
       -- PreventAllDamage's reason: CR 609.7a's candidates are narrowed against
       -- this resolution's own slot bindings and CR 109.5's "you".
-      context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       describedRecipient = (whatRecipient, whoRecipient)
       described = Maybe.isJust whatRecipient || Maybe.isJust whoRecipient
       redirected = foldMap recipientsOf srcRef
@@ -1575,7 +1571,7 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
           _ -> State.modify' $ \g0 -> List.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind rewrite uses Nothing whatSource describedRecipient) g0 (fmap (\recipient -> (recipient, sourceChoice)) rows)
     _ -> pure ()
 
-skipPhase :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> SkipPhase.SkipPhase -> Game ()
+skipPhase :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SkipPhase.SkipPhase -> Game.Type.Game ()
 skipPhase resolving source controller legal (SkipPhase.MkSkipPhase ref selector uses duration count) = do
   -- CR 614.1b: "skip" is a replacement effect, installed floating because a
   -- sorcery's skip outlives the sorcery (CR 614.3). CR 614.10a: one instance
@@ -1597,10 +1593,10 @@ skipPhase resolving source controller legal (SkipPhase.MkSkipPhase ref selector 
   -- player, read ONCE, as TakeExtraTurn's count is. CR 107.2's posture for a
   -- quantity that cannot be evaluated: no rows.
   gs <- State.get
-  let viewOf = effectViewOf resolving source legal gs
-      context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+  let viewOf = Slots.effectViewOf resolving source legal gs
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       rows = Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source count))
-      named = List.foldl' (\kept pid -> if any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (playerRefPlayers legal resolving source controller gs ref)
+      named = List.foldl' (\kept pid -> if any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (Slots.playerRefPlayers legal resolving source controller gs ref)
       install pid g = case Expiry.arm (Just resolving) legal controller source duration g of
         Nothing -> g
         Just expiry ->
@@ -1640,7 +1636,7 @@ skipPhase resolving source controller legal (SkipPhase.MkSkipPhase ref selector 
            in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.replacements = active : StoredEffects.replacements (GameState.stored g1)}}
   State.modify' (\g -> List.foldl' (flip install) g (concatMap (List.genericReplicate rows) named))
 
-affectPlayers :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> AffectPlayers.AffectPlayers -> Game ()
+affectPlayers :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AffectPlayers.AffectPlayers -> Game.Type.Game ()
 affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers duration affected playerEffect) =
   -- CR 611.1 / 613.11: install the stored player effect. CR 109.5: the
   -- CONTROLLER is baked in now, the source having none to project once it
@@ -1656,9 +1652,9 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
           -- Through playerRefPlayers so the slot is read exactly as every
           -- other opcode reads one, CR 608.2b's empty answer included.
           AffectedPlayers.Named slot ->
-            fmap AffectedPlayers.Named (playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot))
+            fmap AffectedPlayers.Named (Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot))
           AffectedPlayers.AllBut slot ->
-            fmap AffectedPlayers.AllBut (playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot))
+            fmap AffectedPlayers.AllBut (Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.InSlot slot))
         -- CR 601.2c / 608.2b: a zone reference inside the payload is a read of
         -- this resolution's bindings, so it is baked here for the reason the
         -- Named set above is -- Sen Triplets' "that player's hand" is the
@@ -1675,7 +1671,7 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
         atResolution ref = case ref of
           PlayerRef.HolderOfBound {} -> seatNow ref
           _ -> Quantity.bakePlayerRef (Binding.playersIn legal) Map.empty ref
-        seatNow ref = case playerRefPlayers legal resolving source controller gs ref of
+        seatNow ref = case Slots.playerRefPlayers legal resolving source controller gs ref of
           [pid] -> PlayerRef.Specific pid
           _ -> ref
         -- CR 702.16k / 608.2h: a player a Filter names by its slot is fixed
@@ -1689,8 +1685,8 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
         -- determined once, now. Mutated Cultist's "for each counter removed
         -- this way" reads tallies that die with this resolution. One that
         -- cannot be determined is left standing, bakeAmount's posture.
-        context = effectContext gs resolving controller source legal (slotBindings resolving gs)
-        settle quantity = maybe quantity Quantity.Type.Literal (Quantity.evaluateFor (effectViewOf resolving source legal gs) context gs resolving source quantity)
+        context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+        settle quantity = maybe quantity Quantity.Type.Literal (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) context gs resolving source quantity)
         -- So is where a cast limit counted from now starts, Irencrag
         -- Feat's "one more" (PlayerEffect.startCastCount).
         withAmounts = PlayerEffect.startCastCount gs (Functor.runIdentity (PlayerEffect.overResolutionQuantities (pure . settle) withPlayers))
@@ -1733,18 +1729,18 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
                     ActivePlayerEffect.expiry = expiry,
                     ActivePlayerEffect.scope = scope,
                     ActivePlayerEffect.effect = bakedEffect,
-                    ActivePlayerEffect.ability = resolvingAbilityName resolving gs,
+                    ActivePlayerEffect.ability = Slots.resolvingAbilityName resolving gs,
                     -- The slots the effect's Filters name, captured now for
                     -- the Replace arm's reason (CR 601.2c, 608.2b): Vexing
                     -- Shusher's "target spell". A slot this resolution left
                     -- unbound is filled later, by the cast that uses a grant
                     -- beside it (Parun.Engine.Cast.bindUser).
-                    ActivePlayerEffect.slots = Map.restrictKeys (Filter.slotObjects context) (Map.keysSet (playerEffectFilterSlots bakedEffect))
+                    ActivePlayerEffect.slots = Map.restrictKeys (Filter.slotObjects context) (Map.keysSet (Slots.playerEffectFilterSlots bakedEffect))
                   }
            in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.playerEffects = active : StoredEffects.playerEffects (GameState.stored g1)}}
      in List.foldl' install gs ((,) <$> armed <*> bakedEffects)
 
-requireBlock :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> RequireBlock.RequireBlock -> Game ()
+requireBlock :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RequireBlock.RequireBlock -> Game.Type.Game ()
 requireBlock resolving source controller legal (RequireBlock.MkRequireBlock duration blockerRef attackerRef arity) =
   -- CR 509.1c / 613.11: store one row per (blocker, attacker) pair the two
   -- sides name. A Named side is enumerated ONCE, for the CR 608.2f
@@ -1759,7 +1755,7 @@ requireBlock resolving source controller legal (RequireBlock.MkRequireBlock dura
     Nothing -> gs
     Just expiry ->
       let restricted side = case side of
-            RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (objectRefObjects legal resolving controller source gs ref)
+            RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (Slots.objectRefObjects legal resolving controller source gs ref)
             RestrictedCreatures.Matching f -> [RestrictedCreatures.Matching (Common.storedClass legal resolving controller source gs f)]
           blockers = restricted blockerRef
           attackers = maybe [Nothing] (fmap Just . restricted) attackerRef
@@ -1779,7 +1775,7 @@ requireBlock resolving source controller legal (RequireBlock.MkRequireBlock dura
                 }
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.blockRequirements = stored <> StoredEffects.blockRequirements (GameState.stored gs1)}}
 
-prohibit :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Prohibit.Prohibit -> Game ()
+prohibit :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Prohibit.Prohibit -> Game.Type.Game ()
 prohibit resolving source controller legal (Prohibit.MkProhibit what duration affected) =
   -- CR 611.2a / 613.11: store one prohibition per permanent a Named ref names,
   -- or ONE row for a Matching class -- ForbidAttack's two readings below, and
@@ -1802,7 +1798,7 @@ prohibit resolving source controller legal (Prohibit.MkProhibit what duration af
     Nothing -> gs
     Just expiry ->
       let subjects = case affected of
-            RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (objectRefObjects legal resolving controller source gs ref)
+            RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (Slots.objectRefObjects legal resolving controller source gs ref)
             RestrictedCreatures.Matching f -> [RestrictedCreatures.Matching (Common.storedClass legal resolving controller source gs f)]
           (ts, gs1) = Game.freshTimestamp gs
           stored =
@@ -1820,7 +1816,7 @@ prohibit resolving source controller legal (Prohibit.MkProhibit what duration af
               subjects
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.objectProhibitions = stored <> StoredEffects.objectProhibitions (GameState.stored gs1)}}
 
-forbidAttack :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> ForbidAttack.ForbidAttack -> Game ()
+forbidAttack :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForbidAttack.ForbidAttack -> Game.Type.Game ()
 forbidAttack resolving source controller legal (ForbidAttack.MkForbidAttack duration affected aimedAt) =
   -- CR 508.1c / 611.1: store one restriction per permanent a Named ref names,
   -- or ONE row for a Matching class. Prohibit above is the model for the
@@ -1847,7 +1843,7 @@ forbidAttack resolving source controller legal (ForbidAttack.MkForbidAttack dura
     Nothing -> gs
     Just expiry ->
       let subjects = case affected of
-            RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (objectRefObjects legal resolving controller source gs ref)
+            RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (Slots.objectRefObjects legal resolving controller source gs ref)
             RestrictedCreatures.Matching f -> [RestrictedCreatures.Matching (Common.storedClass legal resolving controller source gs f)]
           -- A slot's players baked now, one row each, for the class's reason:
           -- the binding is gone once this resolution is over. A slot naming
@@ -1856,7 +1852,7 @@ forbidAttack resolving source controller legal (ForbidAttack.MkForbidAttack dura
           baked = fmap (\aim -> aim {AimedAt.permanents = fmap (Common.storedClass legal resolving controller source gs) (AimedAt.permanents aim)}) aimedAt
           aims = case baked of
             Just aim@(AimedAt.MkAimedAt (AimedPlayers.EachInSlot slot) _ _) ->
-              fmap (\pid -> Just aim {AimedAt.defenders = AimedPlayers.BoundPlayer pid}) (playerRefPlayers legal resolving source controller gs (PlayerRef.EachInSlot slot))
+              fmap (\pid -> Just aim {AimedAt.defenders = AimedPlayers.BoundPlayer pid}) (Slots.playerRefPlayers legal resolving source controller gs (PlayerRef.EachInSlot slot))
             Just aim@(AimedAt.MkAimedAt (AimedPlayers.Scoped scope) _ _) -> [Just aim {AimedAt.defenders = AimedPlayers.Scoped (Plane.teamScope source gs scope)}]
             _ -> [baked]
           (ts, gs1) = Game.freshTimestamp gs
@@ -1874,7 +1870,7 @@ forbidAttack resolving source controller legal (ForbidAttack.MkForbidAttack dura
                 }
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.attackProhibitions = stored <> StoredEffects.attackProhibitions (GameState.stored gs1)}}
 
-forbidBeingBlocked :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> ForbidBeingBlocked.ForbidBeingBlocked -> Game ()
+forbidBeingBlocked :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForbidBeingBlocked.ForbidBeingBlocked -> Game.Type.Game ()
 forbidBeingBlocked resolving source controller legal (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred) =
   -- CR 509.1b / 611.2c: store ONE row for the class, ForbidAttack's Matching
   -- arm and for its reasons -- not enumerated, so a creature that enters after
@@ -1897,7 +1893,7 @@ forbidBeingBlocked resolving source controller legal (ForbidBeingBlocked.MkForbi
               }
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.evasions = stored : StoredEffects.evasions (GameState.stored gs1)}}
 
-requireAttack :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> RequireAttack.RequireAttack -> Game ()
+requireAttack :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RequireAttack.RequireAttack -> Game.Type.Game ()
 requireAttack resolving source controller legal (RequireAttack.MkRequireAttack duration attackerRef defenderRef) =
   -- CR 508.1d / 613.11: store one requirement per (attacker, defender) pair,
   -- rule 508.1d counting requirements PER CREATURE. A Named ref is RequireBlock's
@@ -1910,7 +1906,7 @@ requireAttack resolving source controller legal (RequireAttack.MkRequireAttack d
     Nothing -> gs
     Just expiry ->
       let attackers = case attackerRef of
-            RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (objectRefObjects legal resolving controller source gs ref)
+            RestrictedCreatures.Named ref -> fmap RestrictedCreatures.Named (Slots.objectRefObjects legal resolving controller source gs ref)
             RestrictedCreatures.Matching f -> [RestrictedCreatures.Matching (Common.storedClass legal resolving controller source gs f)]
           -- Through playerRefPlayers and objectRefObjects so a ref is read
           -- exactly as every other opcode reads one, CR 608.2b's empty answer
@@ -1923,8 +1919,8 @@ requireAttack resolving source controller legal (RequireAttack.MkRequireAttack d
           -- announcement.
           defenders = case defenderRef of
             Nothing -> [Nothing]
-            Just (RecipientRef.Players ref) -> fmap (Just . AttackTarget.OfPlayer) (playerRefPlayers legal resolving source controller gs ref)
-            Just (RecipientRef.Permanents ref) -> fmap Just (Maybe.mapMaybe announcement (objectRefObjects legal resolving controller source gs ref))
+            Just (RecipientRef.Players ref) -> fmap (Just . AttackTarget.OfPlayer) (Slots.playerRefPlayers legal resolving source controller gs ref)
+            Just (RecipientRef.Permanents ref) -> fmap Just (Maybe.mapMaybe announcement (Slots.objectRefObjects legal resolving controller source gs ref))
           announcement oid
             | Projection.isPlaneswalkerOf oid gs = Just (AttackTarget.OfPlaneswalker oid)
             | Projection.isBattleOf oid gs = Just (AttackTarget.OfBattle oid)
@@ -1944,7 +1940,7 @@ requireAttack resolving source controller legal (RequireAttack.MkRequireAttack d
                 }
        in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.attackRequirements = stored <> StoredEffects.attackRequirements (GameState.stored gs1)}}
 
-createEmblem :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> CreateEmblem.CreateEmblem Card.Type.Card -> Game ()
+createEmblem :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CreateEmblem.CreateEmblem Card.Type.Card -> Game.Type.Game ()
 createEmblem resolving source controller legal (CreateEmblem.MkCreateEmblem card player) = do
   gs <- State.get
   -- CR 114.2: each player the reference names gets an emblem, minted by
@@ -1964,7 +1960,7 @@ createEmblem resolving source controller legal (CreateEmblem.MkCreateEmblem card
     Foldable.for_ minted $ \emblem ->
       State.modify' (\g -> Game.handChoices (Game.readingAcquisition resolving source g source) source emblem g {GameState.objects = Map.adjust (\o -> o {Object.creator = Just source}) emblem (GameState.objects g)})
 
-becomeMonarch :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> MonarchTarget.MonarchTarget -> Game ()
+becomeMonarch :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MonarchTarget.MonarchTarget -> Game.Type.Game ()
 becomeMonarch resolving source controller legal target = do
   gs <- State.get
   let newMonarch = Common.oneSeat legal resolving source controller gs $ case target of
@@ -1991,7 +1987,7 @@ becomeMonarch resolving source controller legal target = do
     Just p -> State.modify' (Monarch.crown p)
 
 -- CR 727.1: the initiative moves, whichever InitiativeTarget named the taker.
-takeTheInitiative :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> InitiativeTarget.InitiativeTarget -> Game ()
+takeTheInitiative :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> InitiativeTarget.InitiativeTarget -> Game.Type.Game ()
 takeTheInitiative resolving source controller legal target = do
   gs <- State.get
   let taker = Common.oneSeat legal resolving source controller gs $ case target of
@@ -2027,9 +2023,9 @@ takeTheInitiative resolving source controller legal target = do
 -- breath as the write because the rule says "AS a permanent ... gains the
 -- prepared designation". Both are keyed on WHICH designation and neither asks
 -- which card; see that module.
-designate :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Designate.Designate -> Game ()
+designate :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Designate.Designate -> Game.Type.Game ()
 designate resolving source controller legal (Designate.MkDesignate designation slot mValue) = do
-  targets <- State.gets (\gs -> objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot))
+  targets <- State.gets (\gs -> Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot))
   Foldable.for_ targets $ \target -> do
     gs <- State.get
     -- CR 701.37c's X, settled against the RESOLUTION -- the ability's own
@@ -2038,7 +2034,7 @@ designate resolving source controller legal (Designate.MkDesignate designation s
     -- not a live board. Written on the TRANSITION alone, with the mark, so
     -- CR 701.37a's second monstrosity leaves the first value standing.
     let value =
-          Quantity.evaluateFor (effectViewOf resolving source legal gs) (effectContext gs resolving controller source legal (slotBindings resolving gs)) gs resolving source
+          Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source
             =<< mValue
         mark o = o {Object.designations = Set.insert designation (Object.designations o)}
         recordValue o = maybe o (\n -> o {Object.designationValues = Map.insert designation (Integer.toNaturalSaturating n) (Object.designationValues o)}) value
@@ -2089,9 +2085,9 @@ designate resolving source controller legal (Designate.MkDesignate designation s
 -- permanent's level. Everywhere else naming Object.classLevel builds a fresh
 -- object at CR 400.7 with no level at all, so there is no second road to record
 -- on.
-setClassLevel :: Map.Map SlotName (Set Recipient) -> SetClassLevel.SetClassLevel -> Game ()
+setClassLevel :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SetClassLevel.SetClassLevel -> Game.Type.Game ()
 setClassLevel legal (SetClassLevel.MkSetClassLevel level slot) =
-  case legalOne slot legal of
+  case Slots.legalOne slot legal of
     Just recipient -> case Recipient.objectOf recipient of
       Nothing -> pure ()
       Just target -> do
@@ -2109,13 +2105,13 @@ setClassLevel legal (SetClassLevel.MkSetClassLevel level slot) =
 -- CR 723.3c sweep then removes the prepare copy -- so nothing else has to be
 -- undone. An illegal slot (CR 608.2b), a player recipient and a set that matched
 -- nothing all arrive as the empty list.
-undesignate :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Undesignate.Undesignate -> Game ()
+undesignate :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Undesignate.Undesignate -> Game.Type.Game ()
 undesignate resolving source controller legal (Undesignate.MkUndesignate designation ref) =
   State.modify' $ \gs ->
     let strip o = o {Object.designations = Set.delete designation (Object.designations o)}
      in gs
           { GameState.objects =
-              foldr (Map.adjust strip) (GameState.objects gs) (objectRefObjects legal resolving controller source gs ref)
+              foldr (Map.adjust strip) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
           }
 
 -- CR 709.5f and CR 709.5g, one arm because the two rules are one sentence with
@@ -2139,9 +2135,9 @@ undesignate resolving source controller legal (Undesignate.MkUndesignate designa
 -- Casing on `locked` and on `every` is not casing on an effect's identity: both
 -- are payloads of one opcode, which is the argument Effect.Designate's own
 -- haddock makes.
-setHalfLocked :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> SetHalfLocked.SetHalfLocked -> Game ()
+setHalfLocked :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SetHalfLocked.SetHalfLocked -> Game.Type.Game ()
 setHalfLocked resolving source controller legal (SetHalfLocked.MkSetHalfLocked every locked ref) = do
-  named <- State.gets (\gs -> objectRefObjects legal resolving controller source gs ref)
+  named <- State.gets (\gs -> Slots.objectRefObjects legal resolving controller source gs ref)
   Monad.forM_ named $ \target -> do
     gs <- State.get
     let halves = fmap Face.name (if locked then Room.unlockedHalves target gs else Room.lockedHalves target gs)
@@ -2167,8 +2163,8 @@ setHalfLocked resolving source controller legal (SetHalfLocked.MkSetHalfLocked e
 -- be one, and CR 506.4 takes the battle out of combat
 -- (Parun.Engine.Combat.noteAttackingNothing). An illegal slot (CR 608.2b)
 -- writes nothing.
-becomeProtector :: PlayerId -> Map.Map SlotName (Set Recipient) -> SlotName -> Game ()
-becomeProtector controller legal slot = case legalOne slot legal >>= Recipient.objectOf of
+becomeProtector :: PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
+becomeProtector controller legal slot = case Slots.legalOne slot legal >>= Recipient.objectOf of
   Nothing -> pure ()
   Just battle -> State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.protector = Just controller}) battle (GameState.objects g)})
 
@@ -2177,8 +2173,8 @@ becomeProtector controller legal slot = case legalOne slot legal >>= Recipient.o
 -- (CR 614.16) or forbidden marks nothing. The event names that permanent, each
 -- rule's "it". The scenario "CR 702.100b a placement Solemnity forbids is no
 -- evolution" proves the gate.
-counterAndMark :: PlayerId -> Map.Map SlotName (Set Recipient) -> PermanentActed.PermanentActed () SlotName -> Game ()
-counterAndMark controller legal (PermanentActed.MkPermanentActed action slot ()) = case legalOne slot legal >>= Recipient.objectOf of
+counterAndMark :: PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PermanentActed.PermanentActed () SlotName.SlotName -> Game.Type.Game ()
+counterAndMark controller legal (PermanentActed.MkPermanentActed action slot ()) = case Slots.legalOne slot legal >>= Recipient.objectOf of
   Nothing -> pure ()
   Just target -> do
     placed <- Event.putCounters (CounterCause.ByEffect controller) target CounterKind.PlusOnePlusOne 1
@@ -2188,8 +2184,8 @@ counterAndMark controller legal (PermanentActed.MkPermanentActed action slot ())
 -- mentor ability RESOLVING, so the event is recorded however many counters CR
 -- 614.16 left to place. The event names the resolving ability's SOURCE and the
 -- slot's creature, in that order.
-mentor :: ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> SlotName -> Game ()
-mentor source controller legal slot = case legalOne slot legal >>= Recipient.objectOf of
+mentor :: ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
+mentor source controller legal slot = case Slots.legalOne slot legal >>= Recipient.objectOf of
   Nothing -> pure ()
   Just target -> do
     _ <- Event.putCounters (CounterCause.ByEffect controller) target CounterKind.PlusOnePlusOne 1
@@ -2215,11 +2211,11 @@ mentor source controller legal slot = case legalOne slot legal >>= Recipient.obj
 -- The sacrifice and the marker are ONE event (Event.simultaneously): rule
 -- 702.110b makes the sacrifice the exploit, so CR 603.10a's look-back offers
 -- an exploiter that sacrificed itself its own trigger.
-exploit :: Settle.Settle -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Game ()
+exploit :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
 exploit settle resolving source controller legal = do
   gs <- State.get
   let candidates =
-        battlefieldMatching
+        Slots.battlefieldMatching
           legal
           resolving
           controller
@@ -2233,12 +2229,12 @@ exploit settle resolving source controller legal = do
 
 -- CR 702.174c's marker, Firebend's reading of who gives it: `controller`
 -- controls the resolving gift spell or gift triggered ability.
-giveGift :: PlayerId -> Game ()
+giveGift :: PlayerId.PlayerId -> Game.Type.Game ()
 giveGift controller = State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.GiveGift controller)))
 
 -- CR 732.1: the GAME gains the designation; what that entails is
 -- Parun.Engine.Daytime's. Nobody is named and nothing is prompted.
-itBecomes :: Daytime.Daytime -> Game ()
+itBecomes :: Daytime.Daytime -> Game.Type.Game ()
 itBecomes designation = do
   _ <- Daytime.becomes designation
   pure ()
@@ -2259,26 +2255,26 @@ itBecomes designation = do
 -- A player an earlier ChoosePlayer bound arrives through `legal`, which
 -- runCarrying fills from it (Curse of Leeches); an `attaching` choice offers
 -- only players the Aura can enchant (CR 608.2d).
-attach :: ObjectId -> ObjectId -> Map.Map SlotName (Set Recipient) -> SlotName -> Game ()
+attach :: ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
 attach resolving source legal slot = do
   gs <- State.get
-  case fmap Foldable.toList (slotGroup slot resolving gs) of
+  case fmap Foldable.toList (Slots.slotGroup slot resolving gs) of
     Just group@(_ : _) -> do
       destination <- Attach.arbitrate source group
       Foldable.for_ destination (Event.attach source . Recipient.ToObject)
-    _ -> Foldable.for_ (legalOne slot legal) (Event.attach source)
+    _ -> Foldable.for_ (Slots.legalOne slot legal) (Event.attach source)
 
 -- CR 702.6e: the same move with the slot's planeswalker treated as a creature
 -- by CR 301.5's legality test. Rule 702.6e's minted ability is the writer, and
 -- its slot is a target, so there is no group to arbitrate.
-attachAsThoughCreature :: ObjectId -> Map.Map SlotName (Set Recipient) -> SlotName -> Game ()
-attachAsThoughCreature source legal slot = Foldable.for_ (legalOne slot legal) (Event.attachAsThoughCreature source)
+attachAsThoughCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
+attachAsThoughCreature source legal slot = Foldable.for_ (Slots.legalOne slot legal) (Event.attachAsThoughCreature source)
 
 -- CR 701.3a, the other direction: the SLOT's target moves, to a destination
 -- chosen now rather than targeted.
-attachTarget :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> AttachTarget.AttachTarget -> Game ()
+attachTarget :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AttachTarget.AttachTarget -> Game.Type.Game ()
 attachTarget resolving source controller legal (AttachTarget.MkAttachTarget slot filter_) =
-  case legalOne slot legal of
+  case Slots.legalOne slot legal of
     -- An unfilled slot, or one CR 608.2b has since made illegal: no-op.
     Just recipient -> case Recipient.objectOf recipient of
       Nothing -> pure () -- a player recipient: nothing on the battlefield moves
@@ -2296,7 +2292,7 @@ attachTarget resolving source controller legal (AttachTarget.MkAttachTarget slot
         -- controls the permanent its TARGET slot's Aura is attached to
         -- (Filter.ControllerRelatesToBound under Hop.Host), which a bare context could
         -- not answer.
-        destination <- Attach.chooseHost controller subject (Attach.hostsFor (effectContext gs resolving controller source legal (slotBindings resolving gs)) subject filter_ gs)
+        destination <- Attach.chooseHost controller subject (Attach.hostsFor (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) subject filter_ gs)
         -- Proposed as a bare ToObject; Event.attach re-tags it the way the
         -- subject's own enchant slot references it, and applies CR 303.4j's
         -- refusal. Always a different object than the current host, so CR
@@ -2312,14 +2308,14 @@ attachTarget resolving source controller legal (AttachTarget.MkAttachTarget slot
 -- resolving controller. Everything downstream is shared, so CR 303.4j's
 -- refusal, CR 701.3b's no-op and CR 701.3c's restamp cannot diverge between
 -- the two opcodes.
-attachTargetToEach :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> AttachTarget.AttachTarget -> Game ()
+attachTargetToEach :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AttachTarget.AttachTarget -> Game.Type.Game ()
 attachTargetToEach resolving source controller legal (AttachTarget.MkAttachTarget slot filter_) =
-  case legalOne slot legal of
+  case Slots.legalOne slot legal of
     Just recipient -> case Recipient.objectOf recipient of
       Nothing -> pure ()
       Just subject -> do
         gs <- State.get
-        destination <- Attach.arbitrate subject (Attach.hostsFor (effectContext gs resolving controller source legal (slotBindings resolving gs)) subject filter_ gs)
+        destination <- Attach.arbitrate subject (Attach.hostsFor (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) subject filter_ gs)
         Monad.mapM_ (Event.attach subject . Recipient.ToObject) destination
     _ -> pure ()
 
@@ -2335,12 +2331,12 @@ attachTargetToEach resolving source controller legal (AttachTarget.MkAttachTarge
 -- GROUP binding names every member (CR 713.8c's two cards, say); each is
 -- attached to the one destination, which CR 301.5c permits since the limit it
 -- states is on the Equipment and not on the creature.
-attachBound :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> AttachBound.AttachBound -> Game ()
+attachBound :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AttachBound.AttachBound -> Game.Type.Game ()
 attachBound resolving source controller legal (AttachBound.MkAttachBound subject destination) =
-  case legalOne destination legal of
+  case Slots.legalOne destination legal of
     Just recipient -> do
       gs <- State.get
-      Common.attachTogether (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot subject)) recipient
+      Common.attachTogether (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot subject)) recipient
     -- An unfilled slot, or one CR 608.2b has since made illegal: no-op.
     Nothing -> pure ()
 
@@ -2358,13 +2354,13 @@ attachBound resolving source controller legal (AttachBound.MkAttachBound subject
 -- which Event.attach applies. Only a destination within the controller's
 -- range (CR 801.5a), every one for a planar source (CR 801.18): Fumble's
 -- "another creature".
-attachAll :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> AttachAll.AttachAll -> Game ()
+attachAll :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AttachAll.AttachAll -> Game.Type.Game ()
 attachAll resolving source controller legal chosen (AttachAll.MkAttachAll ref filter_) = do
   movers <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
   gs <- State.get
   let grants = Projection.controlGrants gs
       inReach oid = all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source controller gs)
-  destination <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) controller (filter inReach (Attach.groupHostsFor (effectContext gs resolving controller source legal (slotBindings resolving gs)) movers filter_ gs))
+  destination <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) controller (filter inReach (Attach.groupHostsFor (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) movers filter_ gs))
   -- Proposed as a bare ToObject; Event.attach re-tags it per mover, as
   -- AttachTarget's arm says.
   Foldable.for_ destination (Common.attachTogether movers . Recipient.ToObject)
@@ -2375,14 +2371,14 @@ attachAll resolving source controller legal chosen (AttachAll.MkAttachAll ref fi
 -- one event group. CR 702.151b's creature-type removal on a reconfigure
 -- Equipment ends with the attachment, Keyword.reconfigured's affected set
 -- re-asking Object.attachedTo.
-unattach :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> ObjectRef -> Game ()
+unattach :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 unattach resolving source controller legal chosen ref = do
   movers <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
   Event.simultaneously (Monad.forM_ movers Event.detach)
 
-exileHaunting :: Settle.Settle -> ObjectId -> Map.Map SlotName (Set Recipient) -> ExileHaunting.ExileHaunting -> Game ()
+exileHaunting :: Settle.Settle -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExileHaunting.ExileHaunting -> Game.Type.Game ()
 exileHaunting settle resolving legal (ExileHaunting.MkExileHaunting card slot) =
-  case legalOne slot legal of
+  case Slots.legalOne slot legal of
     Just recipient -> case Recipient.objectOf recipient of
       Nothing -> pure ()
       Just haunted -> do

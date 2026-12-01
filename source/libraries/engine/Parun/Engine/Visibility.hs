@@ -26,9 +26,9 @@ import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
@@ -43,7 +43,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- the game, a player also sees what each player they control sees; a card
 -- outside the game (CR 400.11) is seen by its owner alone, never through
 -- control.
-sees :: PlayerId -> ObjectId -> GameState.GameState -> Visibility.Visibility
+sees :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
 sees pid oid gs =
   revealedNow oid gs <> case Game.zoneOf oid gs of
     Nothing -> base pid oid gs
@@ -51,7 +51,7 @@ sees pid oid gs =
 
 -- | CR 701.20a: a revealed card is seen by every player while any of its
 -- windows is live.
-revealedNow :: ObjectId -> GameState.GameState -> Visibility.Visibility
+revealedNow :: ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
 revealedNow oid gs =
   let live window = case window of
         RevealWindow.WhileOnStack sid -> Game.zoneOf sid gs == Just Zone.Stack -- CR 701.20a
@@ -66,7 +66,7 @@ revealedNow oid gs =
 -- secret vote's ballots or a secret choice once revealed. An event in
 -- the open (CR 400.2) is seen by everyone: a draw as the act alone (CR 121.1),
 -- and a move only when everyone saw the card leave (CR 603.10a) or arrive.
-witnessed :: PlayerId -> LoggedEvent.LoggedEvent -> Visibility.Visibility
+witnessed :: PlayerId.PlayerId -> LoggedEvent.LoggedEvent -> Visibility.Visibility
 witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.Revealed _ -> Visibility.Visible
   GameEvent.KeptDrawUnrevealed {} -> Visibility.Visible
@@ -156,13 +156,13 @@ witnessed pid logged = case LoggedEvent.event logged of
 
 -- | CR 400.2: whether every player still in the game may see an object's face
 -- now.
-seenByEveryone :: ObjectId -> GameState.GameState -> Bool
+seenByEveryone :: ObjectId.ObjectId -> GameState.GameState -> Bool
 seenByEveryone oid gs = all (\seat -> sees seat oid gs == Visibility.Visible) (Game.stillPlaying gs)
 
 -- | CR 724.5: the players whose decisions this player makes, by the reading
 -- Parun.Engine.Decide.deciderFor makes, so a dormant row waiting for its spell
 -- (CR 724.2) or one overwritten by a later control (CR 724.1a) lends no sight.
-controlledBy :: PlayerId -> GameState.GameState -> [PlayerId]
+controlledBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 controlledBy pid gs =
   [ seat
   | seat <- Map.keys (GameState.control gs),
@@ -171,7 +171,7 @@ controlledBy pid gs =
   ]
 
 -- One player's own sight, before CR 724.4.
-base :: PlayerId -> ObjectId -> GameState.GameState -> Visibility.Visibility
+base :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
 base pid oid gs = case Game.lookupObject oid gs of
   Nothing -> Visibility.Obscured
   Just obj -> case Game.zoneOf oid gs of
@@ -197,7 +197,7 @@ base pid oid gs = case Game.lookupObject oid gs of
 -- in Alternating Teams only between teammates seated next to each other, read
 -- as CR 811.4's limit reads it (Game.neighbours); see docs/decisions.md,
 -- "Whether Alternating Teams teammates review hands across an emptied seat".
-reviewsHandOf :: PlayerId -> PlayerId -> GameState.GameState -> Bool
+reviewsHandOf :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 reviewsHandOf pid owner gs =
   let settings = MatchScope.settings (GameState.match gs)
       beside = List.elem owner (Game.neighbours pid gs)
@@ -205,7 +205,7 @@ reviewsHandOf pid owner gs =
 
 -- | CR 401.5 / 400.2 / 708.5: a player effect showing a player's hand, top card
 -- or face-down creatures.
-shownTo :: PlayerId -> ObjectId -> GameState.GameState -> Visibility.Visibility
+shownTo :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
 shownTo seat oid gs = case Game.lookupObject oid gs of
   Nothing -> Visibility.Obscured
   Just obj ->
@@ -231,7 +231,7 @@ shownTo seat oid gs = case Game.lookupObject oid gs of
 -- | CR 401.6: the top card of a player's library, if a player effect reveals it
 -- to every player now. A grant showing it to its owner alone is a look, not a
 -- reveal.
-revealedTop :: PlayerId -> GameState.GameState -> Maybe ObjectId
+revealedTop :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 revealedTop pid gs =
   let reveals (_, grant) = Shows.cards grant == ShownCards.TopOfLibrary && Shows.to grant == Audience.Everyone
    in if any reveals (PlayerEffect.shownGrants pid gs) then Game.shownTop pid gs else Nothing

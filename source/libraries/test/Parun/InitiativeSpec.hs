@@ -35,10 +35,10 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -50,7 +50,7 @@ import qualified Parun.Types.Zone as Zone
 -- The dungeon cards a player owns in the command zone, by name (CR 309.3). What
 -- "did this player venture?" is read through, since entering a dungeon is the
 -- first thing a venture does for a player who owns none.
-dungeonNamesOf :: PlayerId -> GameState.GameState -> [String]
+dungeonNamesOf :: PlayerId.PlayerId -> GameState.GameState -> [String]
 dungeonNamesOf pid gs =
   List.sort
     ( Maybe.mapMaybe
@@ -61,13 +61,13 @@ dungeonNamesOf pid gs =
 -- The room this player's venture marker is on (CR 309.4), or Nothing when they
 -- own no dungeon in the command zone. What "did this player venture AGAIN?" is
 -- read through.
-markerOf :: PlayerId -> GameState.GameState -> Maybe RoomIndex.RoomIndex
+markerOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe RoomIndex.RoomIndex
 markerOf pid gs = Dungeon.inDungeon pid gs >>= \oid -> Game.lookupObject oid gs >>= Object.ventureRoom
 
 -- The players CR 727.1's event says took the initiative, in order -- so a case
 -- can assert both who took it and that nothing else was recorded. CR 727.5's
 -- re-take is exactly a second entry here with one designation on the board.
-takings :: GameState.GameState -> [PlayerId]
+takings :: GameState.GameState -> [PlayerId.PlayerId]
 takings gs =
   let took event = case event of
         GameEvent.TookInitiative pid -> Just pid
@@ -101,7 +101,7 @@ resolveAll answer gs0 =
 -- Every named player owns Undercity outside the game (CR 309.2), which is what
 -- CR 701.49d's "venture into Undercity" needs to find. Interned ONCE, so every
 -- owner names the same printing.
-owningUndercity :: Printing.Printing -> [PlayerId] -> GameState.GameState -> GameState.GameState
+owningUndercity :: Printing.Printing -> [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
 owningUndercity undercity owners gs =
   let (dungeonId, g1) = Game.intern undercity gs
       own p = p {Player.dungeons = Set.singleton dungeonId}
@@ -110,7 +110,7 @@ owningUndercity undercity owners gs =
 -- Three seats, every one of them owning Undercity, alice's library stocked with
 -- Islands for Secret Entrance to search, and a Goblin Piker apiece for bob and
 -- carol -- carol being the control seat no case should ever touch.
-board :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId, ObjectId, GameState.GameState)
+board :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 board island piker undercity =
   let stocked = List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) (Setup.emptyGame S.threePlayers) [1 .. (3 :: Int)]
       (bobs, g1) = S.addPermanent piker S.bob stocked
@@ -120,7 +120,7 @@ board island piker undercity =
 -- CR 727.2: one creature's combat damage to the player who has the initiative.
 -- Driven by the damage EVENT rather than by a full combat, Parun.EventTriggerSpec's
 -- monarch group's posture one rule over.
-combatDamageTo :: PlayerId -> ObjectId -> GameEvent.GameEvent
+combatDamageTo :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameEvent.GameEvent
 combatDamageTo holder damager =
   GameEvent.DamageDealt (DamageEvent.MkDamageEvent damager (Recipient.ToPlayer holder) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat)
 

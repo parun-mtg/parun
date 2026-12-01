@@ -1,7 +1,7 @@
 module Parun.Types.DamageTrigger where
 
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
@@ -21,7 +21,7 @@ data DamageTrigger = MkDamageTrigger
     -- | The least damage the trigger event deals, summed over a batch the
     -- recipients leave whole (CR 603.2c); 0 for any amount (Spinneret and
     -- Spiderling's "deals 4 or more damage").
-    atLeast :: Natural,
+    atLeast :: Natural.Natural,
     -- | FirstTimeEachTurn for Stensia's "for the first time each turn": one
     -- occurrence per damager per turn, whichever recipients the first damage
     -- reached.

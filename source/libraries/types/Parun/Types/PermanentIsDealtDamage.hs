@@ -1,6 +1,6 @@
 module Parun.Types.PermanentIsDealtDamage where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -28,6 +28,6 @@ data PermanentIsDealtDamage = MkPermanentIsDealtDamage
     -- | The least damage the trigger event deals, summed over its batch (CR
     -- 603.2c); 0 for any amount (Innocent Bystander's "is dealt 3 or more
     -- damage").
-    atLeast :: Natural
+    atLeast :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

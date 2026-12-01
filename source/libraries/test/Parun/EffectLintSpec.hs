@@ -23,15 +23,18 @@ module Parun.EffectLintSpec where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewR ((:>)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Parun.CardSpec (Framing (SourceHostFramed), MintedKind (MintedEmblem), anyFace, anyFaceOrMinted, cardAuthoredEffects, cardFilters, cardReplacementEffects, cardResolutionEffects, copyTargetsRefs, delayedDeclarations, durationConditions, effectFilters, effectMintedFaces, effectWithNested, enchantSlots, entryMembers, faceModals, frame, framedSlotsReadSingly, grantedActivatedAbilities, grantedModifications, grantedReplacements, grantedTriggeredAbilities, instantLine, mintedFaces, mintedFacesTagged, objectRefFilters, oneEffectTrigger, oneFaced, overFaces, replacementEffectRiders, restrictionFilters, spellLine, triggerConditionFilters, triggerConditionSlots, vanillaFace, youDraw)
+import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Face as Face.Codec
@@ -52,7 +55,7 @@ import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
-import Parun.FilterPositionLintSpec (jsonAtoms, occurrences)
+import qualified Parun.FilterPositionLintSpec as FilterPositionLintSpec
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
 import qualified Parun.Json.Pair as Pair
@@ -342,7 +345,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- twin, for the readers that need the Quantity itself rather than the Counts
 -- under it.
 durationQuantities :: Duration.Duration -> [Quantity.Type.Quantity]
-durationQuantities = concatMap Resolve.conditionQuantities . durationConditions
+durationQuantities = concatMap Resolve.conditionQuantities . CardSpec.durationConditions
 
 -- Every Quantity one effect carries: the ones nested in its ObjectRefs, and the
 -- ones its own fields hold. ownCounts above is the Count twin, and neither
@@ -915,7 +918,7 @@ isPhaseR replacement = case replacement of
 -- turns only (Stranglehold) is spent with the entry it skips.
 turnSkipOffends :: Face.Face Card.Type.Card -> Bool
 turnSkipOffends card =
-  any isTurnPhaseR (cardReplacementEffects card) || any unspentTurnSkip (cardAuthoredEffects card)
+  any isTurnPhaseR (CardSpec.cardReplacementEffects card) || any unspentTurnSkip (CardSpec.cardAuthoredEffects card)
   where
     isTurnPhaseR replacement = case replacement of
       ReplacementEffect.PhaseR (PhaseR.MkPhaseR phasePattern PhaseRewrite.Skip) -> PhasePattern.whichPhase phasePattern == SkipWindow.WholeTurn TurnKind.AnyTurn
@@ -1102,7 +1105,7 @@ preventsDamage rewrite = case rewrite of
 
 -- The non-vacuity half of riderWithoutPreventionOffends' lint, isPhaseR's shape.
 hasRider :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
-hasRider = not . null . replacementEffectRiders
+hasRider = not . null . CardSpec.replacementEffectRiders
 
 -- CR 701.24a shuffles a LIBRARY, so a redirect saying to shuffle has to be
 -- sending the card into one. The type cannot say that -- the destination and the
@@ -1236,9 +1239,9 @@ faceClausePlayerRefs card =
   concatMap clausePlayerRefs
     . concatMap (Foldable.toList . Mode.clauses)
     . concatMap (Foldable.toList . Modal.modes)
-    $ faceModals card
-      <> fmap ActivatedAbility.modal (grantedActivatedAbilities card)
-      <> fmap TriggeredAbility.modal (grantedTriggeredAbilities card)
+    $ CardSpec.faceModals card
+      <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities card)
+      <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities card)
 
 -- One clause's three: the player CR 118.12's cost is offered to, the player CR
 -- 603.5's "may" is asked of, and the player CR 608.2d's either-or is announced
@@ -1484,7 +1487,7 @@ devotionIncreaseOffends card =
         isDevotionIncrease (PlayerStaticAbility.effect ability)
           && (PlayerStaticAbility.scope ability /= PlayerScope.Related PlayerRelation.You || Maybe.isJust (PlayerStaticAbility.condition ability))
    in any printedOffends (Face.playerAbilities card)
-        || any (isDevotionIncrease . snd) (Maybe.mapMaybe storedPlayerScope (cardResolutionEffects card))
+        || any (isDevotionIncrease . snd) (Maybe.mapMaybe storedPlayerScope (CardSpec.cardResolutionEffects card))
 
 isDevotionIncrease :: PlayerEffect.PlayerEffect -> Bool
 isDevotionIncrease playerEffect = case playerEffect of
@@ -1514,7 +1517,7 @@ anyDamage =
 cardPlayerScopes :: Face.Face Card.Type.Card -> [(AffectedPlayers.AffectedPlayers SlotName.SlotName, PlayerEffect.PlayerEffect)]
 cardPlayerScopes card =
   fmap printedPlayerScope (Face.playerAbilities card)
-    <> Maybe.mapMaybe storedPlayerScope (cardResolutionEffects card)
+    <> Maybe.mapMaybe storedPlayerScope (CardSpec.cardResolutionEffects card)
 
 -- The printed carrier's pair: the record's two fields, in the order the lint
 -- above reads them. Wrapped as Scoped so the two carriers read as one list --
@@ -1828,7 +1831,7 @@ effectObjectRefs effect =
         -- Volatile Chimera's "choose a card at random" and Olag, Ludevic's
         -- Hubris's "a creature card exiled with it", the original alone.
         Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject _ _ _) -> [([RandomAmong, ChosenAmong], ref) | CopyOriginal.OfObject ref <- [original]] <> read_ [subject]
-        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets _ _ _ _) -> read_ (ref : copyTargetsRefs targets)
+        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets _ _ _ _) -> read_ (ref : CardSpec.copyTargetsRefs targets)
         Effect.SetX (SetX.MkSetX _ ref) -> read_ [ref]
         Effect.Replace {} -> []
         Effect.SkipPhase {} -> []
@@ -2132,9 +2135,9 @@ unpairedMelds cards =
 -- within the effect whose tally it is being subtracted from.
 mintedOwn :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set (Filter.Type.Filter Keyword.Keyword)
 mintedOwn effect = Set.fromList $ do
-  e <- effectWithNested effect
-  (_, face) <- effectMintedFaces e
-  [g | (SourceHostFramed, g) <- cardFilters face]
+  e <- CardSpec.effectWithNested effect
+  (_, face) <- CardSpec.effectMintedFaces e
+  [g | (CardSpec.SourceHostFramed, g) <- CardSpec.cardFilters face]
 
 -- The SourceHostFramed filters a face's resolution effects reach through the
 -- Filter traversal, each effect's minted faces subtracted from that effect's own
@@ -2149,10 +2152,10 @@ viaFilters card =
     ( fmap
         ( \effect ->
             Set.difference
-              (Set.fromList (Maybe.mapMaybe (\pair -> case pair of (SourceHostFramed, f) -> Just f; _ -> Nothing) (effectFilters effect)))
+              (Set.fromList (Maybe.mapMaybe (\pair -> case pair of (CardSpec.SourceHostFramed, f) -> Just f; _ -> Nothing) (CardSpec.effectFilters effect)))
               (mintedOwn effect)
         )
-        (cardResolutionEffects card)
+        (CardSpec.cardResolutionEffects card)
     )
 
 effectLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
@@ -2163,7 +2166,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- that has not been described yet -- see printedBoxOffends.
   Spec.it s "CR 208.1 / 208.2 every printed power and toughness box is a number or a star" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace printedBoxOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace printedBoxOffends . Printing.card) ps
     Spec.assertEqWith s "no printed box holds a computed quantity" (fmap (S.nameOf . Printing.card) offenders) []
     -- The sweep is vacuous on a predicate that accepts everything, so both
     -- directions are asserted on real card data. Rootha, Mastering the Moment
@@ -2172,7 +2175,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- MINTED face (CR 111.3), which is exactly the shape the sweep above must not
     -- reach and the predicate must still reject.
     rootha <- S.printingOf s registry "Rootha, Mastering the Moment"
-    let elemental = mintedFaces (S.combinedFace rootha)
+    let elemental = CardSpec.mintedFaces (S.combinedFace rootha)
     Spec.assertBool
       s
       (any printedBoxOffends elemental)
@@ -2204,7 +2207,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "a card is an Aura iff it declares an enchant ability" $ do
     ps <- S.allPrintings s corpus
     let offends c = Card.isAura c /= not (null (Face.enchant c))
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "Aura iff enchant" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 702.5c conjoins the instances' POOLS as well as their Filters, and
   -- Parun.Engine.Card.poolMeet writes that intersection only where one pool sits
@@ -2218,10 +2221,10 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- graveyard instance is gone by the time its Creatures one is gained.
   Spec.it s "every card's enchant pools nest" $ do
     ps <- S.allPrintings s corpus
-    let lost c = [slot | Modification.LoseEnchant slot <- grantedModifications c]
-        live c = filter (`notElem` lost c) (enchantSlots c)
+    let lost c = [slot | Modification.LoseEnchant slot <- CardSpec.grantedModifications c]
+        live c = filter (`notElem` lost c) (CardSpec.enchantSlots c)
         offends c = not (null (live c)) && Maybe.isNothing (Card.poolMeet (fmap TargetSlot.pool (live c)))
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card's enchant pools fail to nest, since the fold then admits nothing" (fmap (S.nameOf . Printing.card) offenders) []
   -- Parun.Engine.Card.allTargetSlots binds the enchant slot under this name (Task 6), so a
   -- mode declaring it would be silently shadowed.
@@ -2252,7 +2255,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     let offends effect = case effect of
           Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> Projection.layer modification == Layer.Control
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     Spec.assertEqWith s "control belongs on a static ability, never in a stored effect" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 608.2h: Modification.Goaded's seat is baked by a resolution
   -- (Projection.freezeQuantities), and a card cannot know who is playing, so
@@ -2269,7 +2272,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
             CopyOriginal.AtRandom _ -> True
             _ -> False
           _ -> False
-        offends = any (any becomesRandom . cardAuthoredEffects) . Card.Type.faces . Printing.card
+        offends = any (any becomesRandom . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
@@ -2283,19 +2286,19 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
             NamedCopySource.AtRandom _ -> False
             NamedCopySource.SameManaCostAs _ _ -> False
           _ -> False
-        offends = any (any severalUnchosen . cardAuthoredEffects) . Card.Type.faces . Printing.card
+        offends = any (any severalUnchosen . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
     Spec.assertEqWith s "an unchosen-name copy is one copy" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
     -- Not vacuous: a doctored two-copy Garth offends.
     Spec.assertBool s (severalUnchosen (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 2 CastOffer.defaultValue Nothing CopyChoice.CastOne))) "two unchosen copies offend"
   Spec.it s "no card writes a baked goader (CR 608.2h)" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (bakesGoader . Codec.encode (Face.Codec.codec Card.Codec.codec)) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (bakesGoader . Codec.encode (Face.Codec.codec Card.Codec.codec)) . Printing.card) ps
     Spec.assertEqWith s "a goader is the resolving controller, never card data" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Kang, Suspicious Captain's bare tag is seen and passes, and
     -- a planted seat offends.
     kang <- S.printingOf s registry "Kang, Suspicious Captain"
     let kangJson = Codec.encode (Face.Codec.codec Card.Codec.codec) (S.combinedFace kang)
-    Spec.assertBool s (jsonAtoms (Text.pack "Goaded") kangJson /= 0 && not (bakesGoader kangJson)) "Kang's bare goad passes"
+    Spec.assertBool s (FilterPositionLintSpec.jsonAtoms (Text.pack "Goaded") kangJson /= 0 && not (bakesGoader kangJson)) "Kang's bare goad passes"
     Spec.assertBool s (bakesGoader (Value.object [Value.pair "type" (Value.string "Goaded"), Value.pair "value" (Value.integer 0)])) "a baked goader offends"
   -- CR 106.6 restricts how mana "can be spent"; it never forbids spending it
   -- outright. A Parun.Types.ManaRestriction with no half set is mana no payment
@@ -2312,12 +2315,12 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     let offends effect = case effect of
           Effect.AddMana addition -> case ManaAddition.restriction addition of
             Just restriction ->
-              null (restrictionFilters restriction)
+              null (CardSpec.restrictionFilters restriction)
                 && Maybe.isNothing (ManaRestriction.keywordActivations restriction)
                 && not (ManaRestriction.prohibits restriction && not (ManaRestriction.paysGeneric restriction))
             Nothing -> False
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     Spec.assertEqWith s "a restriction admitting no kind of payment is unspendable mana" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 612.2's family gate lives on a modification's CONSTRUCTOR:
   -- Parun.Engine.Projection.rewriteModificationWith swaps a land-type word only
@@ -2339,10 +2342,10 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         stored effect = case effect of
           Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> untaggedSubtypes modification
           _ -> []
-        untagged card = concatMap untaggedSubtypes (grantedModifications card) <> concatMap stored (cardResolutionEffects card)
+        untagged card = concatMap untaggedSubtypes (CardSpec.grantedModifications card) <> concatMap stored (CardSpec.cardResolutionEffects card)
         misfiled subtype = Subtype.Engine.isLandType subtype || Subtype.Engine.isCreatureType subtype
-        offenders = filter (anyFace (any (misfiled . snd) . untagged) . Printing.card) ps
-        printsArm adds = any (anyFace (any ((==) adds . fst) . untagged) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any (misfiled . snd) . untagged) . Printing.card) ps
+        printsArm adds = any (CardSpec.anyFace (any ((==) adds . fst) . untagged) . Printing.card) ps
     -- Guards against a vacuous sweep, one arm at a time: with either arm absent
     -- from the pool this would pass whatever that arm carried. Ygra, Eater of All
     -- prints a Subtype; Haunted Plate Mail prints a RemoveSubtype.
@@ -2364,11 +2367,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         moves effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> EntryRiders.transformed riders
           _ -> False
-        offenders = filter (anyFace (any creates . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any creates . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: with no transformed rider in the pool at
     -- all this would pass whatever Create did. Befriending the Moths is the card
     -- that prints one.
-    Spec.assertBool s (any (anyFace (any moves . cardResolutionEffects) . Printing.card) ps) "the pool has a card returning itself transformed"
+    Spec.assertBool s (any (CardSpec.anyFace (any moves . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card returning itself transformed"
     Spec.assertEqWith s "a token is not a card, so no token is created transformed" (fmap (S.nameOf . Printing.card) offenders) []
   -- MoveToZone's Maybe SlotName binds what CR 400.7 minted at the destination, in
   -- one of two shapes: ONE incarnation for a move of one card (Befriending the
@@ -2479,8 +2482,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- difference, so a slot the CREATING card reads in its own right
         -- survives the token reading the same one.
         readSinglyInFilters effects =
-          concatMap framedSlotsReadSingly (concatMap effectFilters effects)
-            List.\\ concatMap framedSlotsReadSingly (concatMap (cardFilters . snd) (concatMap effectMintedFaces effects))
+          concatMap CardSpec.framedSlotsReadSingly (concatMap CardSpec.effectFilters effects)
+            \\ concatMap CardSpec.framedSlotsReadSingly (concatMap (CardSpec.cardFilters . snd) (concatMap CardSpec.effectMintedFaces effects))
         -- The reading side's fourth carrier: a PlayerRef, whose slot reads are
         -- Resolve.playerRefSlots' own classification rather than a second one
         -- kept here -- SlotArity.One is exactly the arm that hands its slot to
@@ -2549,14 +2552,14 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     Set.fromList (readSinglyInFilters effects),
                     Set.fromList (readSinglyInPlayerRefs effects),
                     Set.fromList (readSinglyInQuantities effects),
-                    Set.fromList (concatMap triggerConditionSlots conditions),
-                    Set.fromList (concatMap (concatMap framedSlotsReadSingly . triggerConditionFilters) conditions),
+                    Set.fromList (concatMap CardSpec.triggerConditionSlots conditions),
+                    Set.fromList (concatMap (concatMap CardSpec.framedSlotsReadSingly . CardSpec.triggerConditionFilters) conditions),
                     Set.fromList (slotsReadSinglyIn refs)
                   ]
               )
         clashes effects = clashesIn effects [] []
-        faceClashes card = clashesIn (cardResolutionEffects card) (fmap TriggeredAbility.condition (delayedDeclarations card)) (faceClausePlayerRefs card)
-        offenders = filter (anyFace faceClashes . Printing.card) ps
+        faceClashes card = clashesIn (CardSpec.cardResolutionEffects card) (fmap TriggeredAbility.condition (CardSpec.delayedDeclarations card)) (faceClausePlayerRefs card)
+        offenders = filter (CardSpec.anyFace faceClashes . Printing.card) ps
         binds effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _) -> Maybe.isJust mSlot && not (movesAtMostOne ref)
           _ -> False
@@ -2608,11 +2611,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- being proven; the second clause carries no effects at all, so nothing
         -- but the payer or the asker can name the slot.
         clauseFace gate optionality =
-          (vanillaFace "Planted" instantLine)
+          (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
                 Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate Seq.empty])
             }
-        payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] NonEmpty.:| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing Nothing)) Optionality.Mandatory
+        payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] :| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing Nothing)) Optionality.Mandatory
         askerFace ref = clauseFace Nothing (Optionality.Optional ref MayPass.AllSeatsFirst)
         -- CR 111.1's token, whose OWN printed text carries that same predicate:
         -- Face.enchant is a Filter position cardFilters walks, so effectFilters
@@ -2622,7 +2625,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           Effect.Create
             ( Create.MkCreate
                 (Quantity.Type.Literal 1)
-                (oneFaced (vanillaFace "Soldier" (spellLine CardType.Creature Set.empty [])) {Face.enchant = [TargetSlot.required Pool.Creatures (Just f)]})
+                (CardSpec.oneFaced (CardSpec.vanillaFace "Soldier" (CardSpec.spellLine CardType.Creature Set.empty [])) {Face.enchant = [TargetSlot.required Pool.Creatures (Just f)]})
                 EntryRiders.defaultValue
                 Nothing
                 (PlayerRef.Relative PlayerRelation.You)
@@ -2632,18 +2635,18 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
             )
         victimSlot = SlotName.MkSlotName (Text.pack "victim")
         discarding = Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard (PlayerRef.InSlot victimSlot) (Quantity.Type.Literal 1) (Just destroyedSlot)))
-        minting n = Effect.Create (Create.MkCreate (Quantity.Type.Literal n) (oneFaced (vanillaFace "Soldier" (spellLine CardType.Creature Set.empty []))) EntryRiders.defaultValue (Just destroyedSlot) (PlayerRef.Relative PlayerRelation.You) False Nothing Nothing)
+        minting n = Effect.Create (Create.MkCreate (Quantity.Type.Literal n) (CardSpec.oneFaced (CardSpec.vanillaFace "Soldier" (CardSpec.spellLine CardType.Creature Set.empty []))) EntryRiders.defaultValue (Just destroyedSlot) (PlayerRef.Relative PlayerRelation.You) False Nothing Nothing)
     -- Half the rejected shape is in the pool: Act on Impulse binds a group. No
     -- card in data/cards/ pairs one with a singular read of the same slot, so the
     -- REJECTING direction is proven against a hand-built pair rather than by a
     -- corpus sweep -- the posture the phase-skip lint below takes against Eon Hub
     -- -- and the sweep is a fence against a future card authoring the shape.
-    Spec.assertBool s (any (anyFace (any binds . cardResolutionEffects) . Printing.card) ps) "the pool has a card binding what a plural move minted"
+    Spec.assertBool s (any (CardSpec.anyFace (any binds . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card binding what a plural move minted"
     -- The same guard for the two arms added to the binding side: an arm no card
     -- reaches is a fence the corpus sweep can never exercise. Psychic Miasma is
     -- one that writes the first and Thatcher Revolt one that writes the second.
-    Spec.assertBool s (any (anyFace (any bindsDiscarded . cardResolutionEffects) . Printing.card) ps) "the pool has a card binding what a counted discard moved"
-    Spec.assertBool s (any (anyFace (any bindsTokens . cardResolutionEffects) . Printing.card) ps) "the pool has a card binding what a create minted"
+    Spec.assertBool s (any (CardSpec.anyFace (any bindsDiscarded . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card binding what a counted discard moved"
+    Spec.assertBool s (any (CardSpec.anyFace (any bindsTokens . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card binding what a create minted"
     Spec.assertBool
       s
       ( clashes
@@ -2718,7 +2721,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- And the guard that keeps the leg from fencing a shape no card writes:
     -- Rampage of the Clans' creator, Belltower Sphinx's miller, Marchesa's
     -- Decree's loser and Spikeshell Harrier's slowed player all print one.
-    Spec.assertBool s (any (anyFace (any readsController . cardResolutionEffects) . Printing.card) ps) "the pool has a card naming a player by the controller of a bound object"
+    Spec.assertBool s (any (CardSpec.anyFace (any readsController . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card naming a player by the controller of a bound object"
     -- The boundary the leg above must not cross: a MINTED object's text is read
     -- in a resolution of its own, so the token's slot names are not this card's
     -- (#2735). The pair differs in nothing but whose text the atom sits in --
@@ -2761,7 +2764,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- And the guard that keeps the leg from being silently inert: the pool reads
     -- a slot inside a number -- Rabid Bite's damage is its dealer's power, aimed
     -- at the dealer's own slot.
-    Spec.assertBool s (any (anyFace (any readsSlotInNumber . cardResolutionEffects) . Printing.card) ps) "the pool has a card reading a slot inside a number"
+    Spec.assertBool s (any (CardSpec.anyFace (any readsSlotInNumber . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card reading a slot inside a number"
     -- The PlayerRef carrier one step out: CR 118.12a's payer and CR 603.5's asker
     -- sit on a CLAUSE, so this pair goes through faceClashes rather than through
     -- `clashes` -- the walk from a face to its clauses is what is on trial. Three
@@ -2780,13 +2783,13 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- Leak, Clash of Wills, Mystic Confluence and Don't Make a Sound all offer
     -- their cost to the targeted spell's controller, and Amulet of Safekeeping to
     -- the controller of the object that did the targeting.
-    Spec.assertBool s (any (anyFace (any namesControllerOfBound . faceClausePlayerRefs) . Printing.card) ps) "the pool has a card naming a clause's player by the controller of a bound object"
+    Spec.assertBool s (any (CardSpec.anyFace (any namesControllerOfBound . faceClausePlayerRefs) . Printing.card) ps) "the pool has a card naming a clause's player by the controller of a bound object"
     Spec.assertEqWith s "a group binding is invisible to a singular reader" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 122.5's move onto a group: the corpus half. Synthetic Ancient
   -- Redistributor's group moves are the arms distributePair does ask about.
   Spec.it s "no card moves counters onto a group under a kinds arm the distribution cannot ask" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFaceOrMinted cardMovesOntoGroupUnasked . Printing.card) ps
+    let offenders = filter (CardSpec.anyFaceOrMinted cardMovesOntoGroupUnasked . Printing.card) ps
     Spec.assertEqWith s "no unasked group move" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction: the unasked arm onto a group, whether named
   -- outright, by a slot several targets fill or by a slot a plural move bound,
@@ -2796,9 +2799,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         many = SlotName.MkSlotName (Text.pack "many")
         group = ObjectRef.EachMatching (Filter.Type.And [])
         moveOnto kinds to = Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot self) kinds Nothing to)
-        moving kinds to = (vanillaFace "Mover" instantLine) {Face.spell = Mint.oneMode (Seq.singleton (moveOnto kinds to))}
-        targeting slot kinds = (vanillaFace "Mover" instantLine) {Face.spell = Mint.oneModeTargeting (Map.singleton many slot) (Seq.singleton (moveOnto kinds (ObjectRef.InSlot many)))}
-        binding kinds = (vanillaFace "Mover" instantLine) {Face.spell = Mint.oneMode (Seq.fromList [Effect.Tap (Tap.MkTap group (Just many) Nothing), moveOnto kinds (ObjectRef.InSlot many)])}
+        moving kinds to = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (moveOnto kinds to))}
+        targeting slot kinds = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneModeTargeting (Map.singleton many slot) (Seq.singleton (moveOnto kinds (ObjectRef.InSlot many)))}
+        binding kinds = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList [Effect.Tap (Tap.MkTap group (Just many) Nothing), moveOnto kinds (ObjectRef.InSlot many)])}
         asked = [MovedKinds.EveryOfKind CounterKind.PlusOnePlusOne, MovedKinds.Chosen (Quantity.Type.Literal 2), MovedKinds.UpToOneChosen]
     Spec.assertBool s (cardMovesOntoGroupUnasked (moving MovedKinds.EachAbsentKind group)) "each absent kind onto a group is rejected"
     Spec.assertBool s (not (cardMovesOntoGroupUnasked (moving MovedKinds.EachAbsentKind (ObjectRef.InSlot self)))) "and onto an undeclared slot is accepted"
@@ -2827,10 +2830,10 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           LibraryPlacement.RandomOrder _ -> False
           LibraryPlacement.ArrangedBy _ -> False
           LibraryPlacement.Beneath _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: with no owner-chosen end in the pool this
     -- would pass whatever a card said. Aetherspouts is the card that prints one.
-    Spec.assertBool s (any (anyFace (any asks . cardResolutionEffects) . Printing.card) ps) "the pool has a card leaving the end to each owner"
+    Spec.assertBool s (any (CardSpec.anyFace (any asks . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card leaving the end to each owner"
     Spec.assertEqWith s "only a library has ends" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a sacrifice trigger narrowed to SacrificeCause.Ordinary, and a
   -- card-written SacrificeAnyNumber under SacrificeCause.Devour, which only
@@ -2838,23 +2841,23 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- card that writes either deletes its lint.
   Spec.it s "no card narrows a sacrifice trigger to ordinary sacrifices" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFaceOrMinted (sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFaceOrMinted (sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)) . Printing.card) ps
     -- Guards against a vacuous sweep: Kresh the Bloodbraided Avatar's trigger
     -- names a cause.
-    Spec.assertBool s (any (anyFaceOrMinted (sacrificeTriggerCaused Maybe.isJust) . Printing.card) ps) "the pool has a sacrifice trigger naming a cause"
+    Spec.assertBool s (any (CardSpec.anyFaceOrMinted (sacrificeTriggerCaused Maybe.isJust) . Printing.card) ps) "the pool has a sacrifice trigger naming a cause"
     Spec.assertEqWith s "no ordinary-only sacrifice trigger" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "no card writes a devour sacrifice" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFaceOrMinted (sacrificeAnyNumberCaused (== SacrificeCause.Devour)) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFaceOrMinted (sacrificeAnyNumberCaused (== SacrificeCause.Devour)) . Printing.card) ps
     -- Guards against a vacuous sweep: Shimatsu the Bloodcloaked writes an
     -- ordinary one.
-    Spec.assertBool s (any (anyFaceOrMinted (sacrificeAnyNumberCaused (== SacrificeCause.Ordinary)) . Printing.card) ps) "the pool writes a sacrifice-any-number"
+    Spec.assertBool s (any (CardSpec.anyFaceOrMinted (sacrificeAnyNumberCaused (== SacrificeCause.Ordinary)) . Printing.card) ps) "the pool writes a sacrifice-any-number"
     Spec.assertEqWith s "no card-written devour sacrifice" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the sacrifice-cause lints catch an unprinted cause" $ do
-    let creature = spellLine CardType.Creature Set.empty []
+    let creature = CardSpec.spellLine CardType.Creature Set.empty []
         sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause)
-        triggering condition = (vanillaFace "Watcher" creature) {Face.triggeredAbilities = [oneEffectTrigger condition (youDraw 1)]}
-        entering cause = (vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) cause)))) Set.empty Nothing]}
+        triggering condition = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (CardSpec.youDraw 1)]}
+        entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) cause)))) Set.empty Nothing]}
         ordinaryOnly = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)
         devouring = sacrificeAnyNumberCaused (== SacrificeCause.Devour)
     Spec.assertBool s (ordinaryOnly (triggering (sacrificed (Just SacrificeCause.Ordinary)))) "an ordinary-only sacrifice trigger is rejected"
@@ -2869,13 +2872,13 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- builds them and deletes this lint.
   Spec.it s "no play permission outside exile carries keywords, a budget or an unwaived increase" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFaceOrMinted (any nonExileRidersOffend . cardResolutionEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFaceOrMinted (any nonExileRidersOffend . CardSpec.cardResolutionEffects) . Printing.card) ps
         riders effect = case effect of
           Effect.GrantPlayFromExile grant -> GrantPlayFromExile.zone grant == GrantZone.Exile && exileOnlyRiders grant
           _ -> False
     -- Guards against a vacuous sweep: Durnan of the Yawning Portal and
     -- Chiss-Goria, Forge Tyrant carry the riders in exile, which passes.
-    Spec.assertBool s (any (anyFace (any riders . cardResolutionEffects) . Printing.card) ps) "the pool has an exile permission carrying a rider"
+    Spec.assertBool s (any (CardSpec.anyFace (any riders . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has an exile permission carrying a rider"
     Spec.assertEqWith s "a permission outside exile carries no exile-only rider" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the lint itself catches keywords, a budget and an unwaived increase on a permission outside exile" $ do
     let bare = GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.Type.And [])) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing []
@@ -2883,7 +2886,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         budgeted zone = (bare zone) {GrantPlayFromExile.upTo = Just (PlayAllowance.Plays 1)}
         increased zone = (bare zone) {GrantPlayFromExile.increase = 1}
         waived zone = (increased zone) {GrantPlayFromExile.increaseUnless = Just (Filter.Type.And [])}
-        caught grant = any nonExileRidersOffend (cardResolutionEffects ((vanillaFace "Granter" instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.GrantPlayFromExile grant))}))
+        caught grant = any nonExileRidersOffend (CardSpec.cardResolutionEffects ((CardSpec.vanillaFace "Granter" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.GrantPlayFromExile grant))}))
         zones = [GrantZone.Exile, GrantZone.Graveyard, GrantZone.AnyPublic]
     Spec.assertEqWith s "keywords are rejected outside exile" (fmap (caught . keyworded) zones) [False, True, True]
     Spec.assertEqWith s "and a budget" (fmap (caught . budgeted) zones) [False, True, True]
@@ -2898,8 +2901,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- write only the ones a gameplay test exercises there -- see effectObjectRefs.
   Spec.it s "no effect asks for a chosen card where nothing can ask" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (not . all (null . inertChoosers) . cardAuthoredEffects) . Printing.card) ps
-        asks = any (anyFace (any (any (chooserRef . snd) . effectObjectRefs) . cardAuthoredEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (not . all (null . inertChoosers) . CardSpec.cardAuthoredEffects) . Printing.card) ps
+        asks = any (CardSpec.anyFace (any (any (chooserRef . snd) . effectObjectRefs) . CardSpec.cardAuthoredEffects) . Printing.card) ps
     -- Guards against a vacuous sweep in the ONE direction it can guard: with no
     -- chooser-shaped ref in the pool at all this would pass whatever a card said.
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
@@ -2907,8 +2910,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a token's lenders or a copy's candidates" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any strayAllOf . cardAuthoredEffects) . Printing.card) ps
-        moved = any (anyFace (any (any (isAllOf . snd) . effectObjectRefs) . cardAuthoredEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any strayAllOf . CardSpec.cardAuthoredEffects) . Printing.card) ps
+        moved = any (CardSpec.anyFace (any (any (isAllOf . snd) . effectObjectRefs) . CardSpec.cardAuthoredEffects) . Printing.card) ps
         isAllOf ref = case ref of
           ObjectRef.AllOf _ -> True
           _ -> False
@@ -2939,7 +2942,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         sought = ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) anyCard (Quantity.Type.Literal 1))
         anyNumber = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         onePermanent = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-        sourceAndOne = ObjectRef.AllOf (onePermanent NonEmpty.:| [ObjectRef.EachMatching Filter.Type.IsSource])
+        sourceAndOne = ObjectRef.AllOf (onePermanent :| [ObjectRef.EachMatching Filter.Type.IsSource])
         moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing)
         reveals ref = Effect.Reveal (Reveal.MkReveal ref Nothing Nothing)
         inert :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [Bool]
@@ -3015,11 +3018,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "AllOf is refused outside a move, a play grant, a loop, a shuffle-in, a tap or an untap"
-      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard NonEmpty.:| []))), Effect.Untap sourceAndOne, Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard NonEmpty.:| []))])
+      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap sourceAndOne, Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
       [False, False, False, False, True, True]
     -- A copy's per-candidate ref may be an AllOf (Radiate); its own ref and a
     -- stated target may not.
-    let both = ObjectRef.AllOf (ObjectRef.EachMatching anyCard NonEmpty.:| [ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)])
+    let both = ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)])
         copies ref targets = Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing)
         spell = ObjectRef.EachMatching anyCard
     Spec.assertEqWith
@@ -3060,7 +3063,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
       "a ref that reads rather than asks is accepted under the same opcode"
     Spec.assertBool
       s
-      (all (null . inertChoosers) (cardAuthoredEffects (S.combinedFace exhume)))
+      (all (null . inertChoosers) (CardSpec.cardAuthoredEffects (S.combinedFace exhume)))
       "the real card's chosen graveyard card is accepted"
   -- effectObjectRefs and effectFilters are twins -- one takes each ObjectRef
   -- position, the other takes that ref's Filters -- and nothing but this compares
@@ -3086,9 +3089,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "every ObjectRef position the Filter traversal reaches is one the asking traversal reaches" $ do
     ps <- S.allPrintings s corpus
     let viaRefs card = Set.fromList $ do
-          (_, ref) <- concatMap effectObjectRefs (cardResolutionEffects card)
-          [g | (SourceHostFramed, g) <- frame SourceHostFramed (objectRefFilters ref)]
-        offenders = filter (anyFace (\card -> viaFilters card /= viaRefs card) . Printing.card) ps
+          (_, ref) <- concatMap effectObjectRefs (CardSpec.cardResolutionEffects card)
+          [g | (CardSpec.SourceHostFramed, g) <- CardSpec.frame CardSpec.SourceHostFramed (CardSpec.objectRefFilters ref)]
+        offenders = filter (CardSpec.anyFace (\card -> viaFilters card /= viaRefs card) . Printing.card) ps
     Spec.assertEqWith s "the two ObjectRef traversals agree" (fmap (S.nameOf . Printing.card) offenders) []
     -- The subtraction is PER EFFECT, and this is what says so. Both sides are
     -- sets of filter VALUES, so a card-wide subtraction cancels a filter wherever
@@ -3107,12 +3110,12 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         oneEffectSpell effects =
           Mint.oneMode (Seq.fromList effects)
         token =
-          oneFaced
-            (vanillaFace "Nightmare" (spellLine CardType.Creature Set.empty []))
+          CardSpec.oneFaced
+            (CardSpec.vanillaFace "Nightmare" (CardSpec.spellLine CardType.Creature Set.empty []))
               { Face.spell = oneEffectSpell [reading]
               }
         creating = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) token EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False Nothing Nothing)
-        collided = (vanillaFace "Collided" instantLine) {Face.spell = oneEffectSpell [creating, reading]}
+        collided = (CardSpec.vanillaFace "Collided" CardSpec.instantLine) {Face.spell = oneEffectSpell [creating, reading]}
     Spec.assertBool s (Set.member victim (mintedOwn creating)) "the minted face does carry the predicate"
     Spec.assertBool s (Set.member victim (viaFilters collided)) "a minted face cancels its own effect's position and not another effect's"
   -- CR 406.3's rider is a rule about the EXILE ZONE, so on any other destination
@@ -3130,11 +3133,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         hides effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> EntryRiders.exiledFaceDown riders
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: with no face-down exile in the pool at all
     -- this would pass whatever a card said. Ignorant Bliss is the card that
     -- prints one.
-    Spec.assertBool s (any (anyFace (any hides . cardResolutionEffects) . Printing.card) ps) "the pool has a card exiling face down"
+    Spec.assertBool s (any (CardSpec.anyFace (any hides . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card exiling face down"
     Spec.assertEqWith s "only exile keeps a card face down (CR 406.3)" (fmap (S.nameOf . Printing.card) offenders) []
   -- Parun.Types.ChosenCardFromAmong's total is read only by an "up to" count a
   -- player picks, Game.pickCounted's bounded arm, so beside an exact count or a
@@ -3197,18 +3200,18 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         choosing effect = case effect of
           Effect.ChoosePermanents choice -> Just (ChoosePermanents.permanents choice)
           _ -> Nothing
-        refs = concatMap (fmap snd . effectObjectRefs) . cardAuthoredEffects
-        choices = Maybe.mapMaybe choosing . cardAuthoredEffects
-        offenders = filter (anyFace (\face -> any offends (refs face) || any misreads (choices face)) . Printing.card) ps
-    Spec.assertBool s (any (anyFace (any (Maybe.isJust . ChosenPermanents.total) . choices) . Printing.card) ps) "the pool has a card capping a choice of permanents' total"
-    Spec.assertBool s (any (anyFace (any capped . refs) . Printing.card) ps) "the pool has a card capping a choice's total"
-    Spec.assertBool s (any (anyFace (any cappedInGraveyard . refs) . Printing.card) ps) "the pool has a card capping a graveyard choice's total"
-    Spec.assertBool s (any (anyFace (any apartInGraveyard . refs) . Printing.card) ps) "the pool has a card keeping a graveyard choice's picks apart"
-    Spec.assertBool s (any (anyFace (any (bounded byColor) . refs) . Printing.card) ps) "the pool has a card bounding a choice by color"
-    Spec.assertBool s (any (anyFace (any (bounded (not . byColor)) . refs) . Printing.card) ps) "the pool has a card bounding a choice by card type"
-    Spec.assertBool s (any (anyFace (any boundedInHand . refs) . Printing.card) ps) "the pool has a card bounding a choice from hand"
-    Spec.assertBool s (any (anyFace (any keptApart . refs) . Printing.card) ps) "the pool has a card keeping a choice's picks apart"
-    Spec.assertBool s (any (anyFace (any apartPermanents . choices) . Printing.card) ps) "the pool has a card keeping a choice of permanents' picks apart"
+        refs = concatMap (fmap snd . effectObjectRefs) . CardSpec.cardAuthoredEffects
+        choices = Maybe.mapMaybe choosing . CardSpec.cardAuthoredEffects
+        offenders = filter (CardSpec.anyFace (\face -> any offends (refs face) || any misreads (choices face)) . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace (any (Maybe.isJust . ChosenPermanents.total) . choices) . Printing.card) ps) "the pool has a card capping a choice of permanents' total"
+    Spec.assertBool s (any (CardSpec.anyFace (any capped . refs) . Printing.card) ps) "the pool has a card capping a choice's total"
+    Spec.assertBool s (any (CardSpec.anyFace (any cappedInGraveyard . refs) . Printing.card) ps) "the pool has a card capping a graveyard choice's total"
+    Spec.assertBool s (any (CardSpec.anyFace (any apartInGraveyard . refs) . Printing.card) ps) "the pool has a card keeping a graveyard choice's picks apart"
+    Spec.assertBool s (any (CardSpec.anyFace (any (bounded byColor) . refs) . Printing.card) ps) "the pool has a card bounding a choice by color"
+    Spec.assertBool s (any (CardSpec.anyFace (any (bounded (not . byColor)) . refs) . Printing.card) ps) "the pool has a card bounding a choice by card type"
+    Spec.assertBool s (any (CardSpec.anyFace (any boundedInHand . refs) . Printing.card) ps) "the pool has a card bounding a choice from hand"
+    Spec.assertBool s (any (CardSpec.anyFace (any keptApart . refs) . Printing.card) ps) "the pool has a card keeping a choice's picks apart"
+    Spec.assertBool s (any (CardSpec.anyFace (any apartPermanents . choices) . Printing.card) ps) "the pool has a card keeping a choice of permanents' picks apart"
     Spec.assertEqWith s "a total beside a count that cannot read it" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: Parun.Engine.Resolve.Common.chosenPermanents' random pick asks
   -- no seat and draws an "up to" count's whole ceiling, so a chooser other than
@@ -3231,9 +3234,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         fromEffect effect = case effect of
           Effect.ChoosePermanents choice -> Just (ChoosePermanents.permanents choice)
           _ -> Nothing
-        choices face = concatMap (Maybe.mapMaybe (fromRef . snd) . effectObjectRefs) (cardAuthoredEffects face) <> Maybe.mapMaybe fromEffect (cardAuthoredEffects face)
-        offenders = filter (anyFace (any offends . choices) . Printing.card) ps
-    Spec.assertBool s (any (anyFace (any random . choices) . Printing.card) ps) "the pool has a card choosing a permanent at random"
+        choices face = concatMap (Maybe.mapMaybe (fromRef . snd) . effectObjectRefs) (CardSpec.cardAuthoredEffects face) <> Maybe.mapMaybe fromEffect (CardSpec.cardAuthoredEffects face)
+        offenders = filter (CardSpec.anyFace (any offends . choices) . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace (any random . choices) . Printing.card) ps) "the pool has a card choosing a permanent at random"
     Spec.assertEqWith s "a random permanent pick beside a chooser or an up-to count" (fmap (S.nameOf . Printing.card) offenders) []
     karona <- Printing.card <$> S.printingOf s registry "Karona, False God Avatar"
     let picks = concatMap choices (Card.Type.faces karona)
@@ -3257,8 +3260,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         offends effect = case effect of
           Effect.Repeat loop -> Maybe.isJust (Repeat.otherChooser loop) && Maybe.isNothing (Repeat.gate loop)
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
-    Spec.assertBool s (any (anyFace (any names . cardResolutionEffects) . Printing.card) ps) "the pool has a Repeat naming another chooser"
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace (any names . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a Repeat naming another chooser"
     Spec.assertEqWith s "otherChooser is read only when the gate fails" (fmap (S.nameOf . Printing.card) offenders) []
   -- A counted Repeat asks nobody, so a gate or another chooser beside its count
   -- is inert card data. Another Round keeps the sweep from being vacuous.
@@ -3270,8 +3273,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         offends effect = case effect of
           Effect.Repeat loop -> counted effect && (Maybe.isJust (Repeat.gate loop) || Maybe.isJust (Repeat.otherChooser loop))
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
-    Spec.assertBool s (any (anyFace (any counted . cardResolutionEffects) . Printing.card) ps) "the pool has a counted Repeat"
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace (any counted . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a counted Repeat"
     Spec.assertEqWith s "a counted Repeat asks nobody" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 509.4's rider is a rule about entering the BATTLEFIELD, so on any other
   -- destination it is inert card data. Both opcodes read it and both apply it --
@@ -3295,13 +3298,13 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         moves effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders)
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep, one per road, since a lint asserting an
     -- empty offenders list proves nothing on its own: Flash Foliage creates a
     -- token that's blocking, and Aetherplasm moves a CARD out of a hand onto the
     -- battlefield blocking.
-    Spec.assertBool s (any (anyFace (any creates . cardResolutionEffects) . Printing.card) ps) "the pool has a card creating a token that's blocking"
-    Spec.assertBool s (any (anyFace (any moves . cardResolutionEffects) . Printing.card) ps) "the pool has a card moving a card onto the battlefield blocking"
+    Spec.assertBool s (any (CardSpec.anyFace (any creates . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card creating a token that's blocking"
+    Spec.assertBool s (any (CardSpec.anyFace (any moves . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card moving a card onto the battlefield blocking"
     Spec.assertEqWith s "only the battlefield can be entered blocking (CR 509.4)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 303.4i's rider names what the entering permanent arrives attached to, and
   -- Parun.Engine.Resolve reads each arm on ONE opcode: the Create arm hands the
@@ -3361,7 +3364,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- Or for a loop member drawn only from Auras that were attached to a
         -- host: Cass, Hand of Vengeance's "Aura cards that were attached to
         -- it".
-        auraLoopSlots face = [ForEach.slot loop | Effect.ForEach loop <- cardResolutionEffects face, attachedAuras (ForEach.ref loop)]
+        auraLoopSlots face = [ForEach.slot loop | Effect.ForEach loop <- CardSpec.cardResolutionEffects face, attachedAuras (ForEach.ref loop)]
         attachedAuras ref = case ref of
           ObjectRef.AttachedToBound bound -> requiresAura (AttachedToBound.filter bound)
           _ -> False
@@ -3369,24 +3372,24 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           Filter.Type.HasSubtype Subtype.Type.Aura -> True
           Filter.Type.And filters -> any requiresAura filters
           _ -> False
-        offendsOn card face = any (\effect -> offends effect || selfAuraMove card face effect) (cardResolutionEffects face)
-        offenders = filter ((\card -> anyFace (offendsOn card) card) . Printing.card) ps
+        offendsOn card face = any (\effect -> offends effect || selfAuraMove card face effect) (CardSpec.cardResolutionEffects face)
+        offenders = filter ((\card -> CardSpec.anyFace (offendsOn card) card) . Printing.card) ps
     -- Guards against a vacuous sweep, one per arm: Preston Garvey, Minuteman
     -- creates a token attached to a target, Nomad Mythmaker moves an Aura card
     -- attached to a creature its controller controls, Necrotic Plague and
     -- Eagle's Rescue return themselves attached to a target, and Peacekeeper
     -- Avatar copies Arrest onto a random host.
-    Spec.assertBool s (any (anyFace (any creates . cardResolutionEffects) . Printing.card) ps) "the pool has a card creating a token attached to something"
-    Spec.assertBool s (any (anyFace (any copies . cardResolutionEffects) . Printing.card) ps) "the pool has a card creating a copy token attached to a host it describes"
-    Spec.assertBool s (any (anyFace (any moves . cardResolutionEffects) . Printing.card) ps) "the pool has a card moving an Aura attached to a host it describes"
-    Spec.assertBool s (any (anyFace (any (\effect -> case effect of Effect.MoveToZone m -> specified (MoveToZone.riders m); _ -> False) . cardResolutionEffects) . Printing.card) ps) "the pool has a card moving an Aura attached to a host a slot names"
+    Spec.assertBool s (any (CardSpec.anyFace (any creates . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card creating a token attached to something"
+    Spec.assertBool s (any (CardSpec.anyFace (any copies . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card creating a copy token attached to a host it describes"
+    Spec.assertBool s (any (CardSpec.anyFace (any moves . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card moving an Aura attached to a host it describes"
+    Spec.assertBool s (any (CardSpec.anyFace (any (\effect -> case effect of Effect.MoveToZone m -> specified (MoveToZone.riders m); _ -> False) . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card moving an Aura attached to a host a slot names"
     Spec.assertEqWith s "each attachment rider is on the opcode that reads it (CR 303.4f, 303.4i)" (fmap (S.nameOf . Printing.card) offenders) []
     -- The rejecting side, Vengeful Strangler differing in its back face's
     -- Aura subtype alone: a transformed self-move is judged on the face it
     -- enters as, not the creature face whose trigger moves it.
     strangler <- Printing.card <$> S.printingOf s registry "Vengeful Strangler"
     let withBackSubtypes subtypes = case Card.Type.faces strangler of
-          front NonEmpty.:| back : rest -> strangler {Card.Type.faces = front NonEmpty.:| (back {Face.typeLine = (Face.typeLine back) {TypeLine.subtypes = subtypes}} : rest)}
+          front :| back : rest -> strangler {Card.Type.faces = front :| (back {Face.typeLine = (Face.typeLine back) {TypeLine.subtypes = subtypes}} : rest)}
           _ -> strangler
         frontOffends card = offendsOn card (NonEmpty.head (Card.Type.faces card))
     Spec.assertEqWith
@@ -3397,7 +3400,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- The rejecting side for a copy token's host: Peacekeeper Avatar's random
     -- host passes, and the same rider chosen by its creator does not.
     peacekeeper <- Printing.card <$> S.printingOf s registry "Peacekeeper Avatar"
-    let peacekeeperCopies = [c | Effect.CreateCopy c <- concatMap cardResolutionEffects (Card.Type.faces peacekeeper)]
+    let peacekeeperCopies = [c | Effect.CreateCopy c <- concatMap CardSpec.cardResolutionEffects (Card.Type.faces peacekeeper)]
         withSelection selection c = case EntryRiders.attachedTo (CreateCopy.riders c) of
           Just (EntryHost.Chosen _ chooser filter_) -> Effect.CreateCopy c {CreateCopy.riders = (CreateCopy.riders c) {EntryRiders.attachedTo = Just (EntryHost.Chosen selection chooser filter_)}}
           _ -> Effect.CreateCopy c
@@ -3422,12 +3425,12 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         entersFaceDown effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> Maybe.isJust (EntryRiders.faceDown riders)
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: with no face-down entry in the pool at all
     -- this would pass whatever a card said. Soul Summons and Cloudform manifest
     -- (CR 701.40a) and Yedora, Grave Gardener lists its own characteristics (CR
     -- 708.2a), so the guard holds under either shape of the rider.
-    Spec.assertBool s (any (anyFace (any entersFaceDown . cardResolutionEffects) . Printing.card) ps) "the pool has a card putting a permanent onto the battlefield face down"
+    Spec.assertBool s (any (CardSpec.anyFace (any entersFaceDown . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card putting a permanent onto the battlefield face down"
     Spec.assertEqWith s "only the battlefield takes a face-down entry (CR 708.3)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 707.14's note rides the same record and is read on the MoveToZone road
   -- alone: the noted card is the one being moved, which a token is not.
@@ -3440,9 +3443,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         notes effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> EntryRiders.noted riders
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep. Magar of the Magic Strings notes one.
-    Spec.assertBool s (any (anyFace (any notes . cardResolutionEffects) . Printing.card) ps) "the pool has a card noting the card it moves"
+    Spec.assertBool s (any (CardSpec.anyFace (any notes . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card noting the card it moves"
     Spec.assertEqWith s "only a move onto the battlefield notes a card (CR 707.14)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 611.2e speaks about a resolution putting a NONTOKEN permanent onto the
   -- battlefield, so its effects ride the MoveToZone road alone and only to the
@@ -3458,9 +3461,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         defines effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _) -> carries riders
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep. Bronzehide Lion returns as an Aura.
-    Spec.assertBool s (any (anyFace (any defines . cardResolutionEffects) . Printing.card) ps) "the pool has a card returning a permanent under CR 611.2e effects"
+    Spec.assertBool s (any (CardSpec.anyFace (any defines . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card returning a permanent under CR 611.2e effects"
     Spec.assertEqWith s "only a move onto the battlefield enters under CR 611.2e effects" (fmap (S.nameOf . Printing.card) offenders) []
   -- Effect.CreateCopy carries the SAME EntryRiders record Create and MoveToZone
   -- do, but Parun.Engine.Resolve's arm reads only CR 122.6's `counters`, CR
@@ -3487,11 +3490,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         counters effect = case effect of
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> not (Map.null (EntryRiders.counters riders))
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: with no copy token carrying a rider at all
     -- this would pass whatever the arm read. Littjara Mirrorlake is the card that
     -- prints one.
-    Spec.assertBool s (any (anyFace (any counters . cardResolutionEffects) . Printing.card) ps) "the pool has a card creating a copy token with counters on it"
+    Spec.assertBool s (any (CardSpec.anyFace (any counters . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card creating a copy token with counters on it"
     Spec.assertEqWith s "a copy token reads only counters, tapped, attacking, blocking and attachedTo" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a meld rider other than CR 110.5b's tap state and CR 508.4's
   -- attacking (Mishra, Claimed by Gix's "It enters tapped and attacking"), which
@@ -3505,9 +3508,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         attacks effect = case effect of
           Effect.Meld (Meld.MkMeld _ _ riders) -> Maybe.isJust (EntryRiders.attacking riders)
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: Mishra, Claimed by Gix prints the rider.
-    Spec.assertBool s (any (anyFace (any attacks . cardResolutionEffects) . Printing.card) ps) "the pool has a card melding into an attacking permanent"
+    Spec.assertBool s (any (CardSpec.anyFace (any attacks . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card melding into an attacking permanent"
     Spec.assertBool s (not (bare (EntryRiders.defaultValue {EntryRiders.transformed = True} :: EntryRiders.EntryRiders Quantity.Type.Quantity (GrantedAbility.GrantedAbility Card.Type.Card)))) "the lint sees a transformed meld rider"
     Spec.assertEqWith s "a meld reads only tapped and attacking" (fmap (S.nameOf . Printing.card) offenders) []
   -- Unprinted: a token's entry counters conditioned on the entrant (CR 614.12),
@@ -3522,7 +3525,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> gated riders
           _ -> False
         doctored = EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.MkEntryCounter CounterKind.PlusOnePlusOne (Just (Filter.Type.HasCardType CardType.Creature))) (Quantity.Type.Literal 1)}
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     Spec.assertBool s (gated doctored) "the lint sees a gated entry counter"
     Spec.assertEqWith s "a token's entry counters are unconditional" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 111.2 / 110.2a: a token enters under the player who created it, whom
@@ -3539,16 +3542,16 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         offends effect = case effect of
           Effect.Search search -> counted effect && Set.notMember (Search.destination search) onto
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep. Vision Quest is the card that prints one.
-    Spec.assertBool s (any (anyFace (any counted . cardResolutionEffects) . Printing.card) ps) "the pool has a search whose find enters with counters"
+    Spec.assertBool s (any (CardSpec.anyFace (any counted . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a search whose find enters with counters"
     Spec.assertEqWith s "entry counters ride a battlefield destination" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "no Create names an instructed player in its entry rider" $ do
     ps <- S.allPrintings s corpus
     let offends effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _) -> EntryRiders.under riders /= EntryRiders.under EntryRiders.defaultValue && EntryRiders.under riders /= EntryController.Owner
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps
     Spec.assertEqWith s "a token's controller is its creator" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint this used to be held that no printing authored a WithCounters
   -- turn-up rewrite, which is what Parun.Engine.Replacement.applies rested on when
@@ -3568,7 +3571,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- reaching TurnUpR at all.
   Spec.it s "no printing authors a turn-up procedure condition (CR 702.37b)" $ do
     ps <- S.allPrintings s corpus
-    let writes p = anyFace (any p . cardReplacementEffects) . Printing.card
+    let writes p = CardSpec.anyFace (any p . CardSpec.cardReplacementEffects) . Printing.card
         offenders = filter (writes turnUpRequiringOffends) ps
         rows = filter (writes isTurnUpR) ps
     Spec.assertBool s (not (null rows)) "the pool prints a turn-up replacement at all (Gift of Doom, Bubble Smuggler)"
@@ -3585,8 +3588,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
             ReplacementEffect.TurnUpR turnUpR {TurnUpR.requiring = Just TurnUpProcedure.Morph}
           other -> other
         baked = card {Face.replacementEffects = fmap (\pr -> pr {PrintedReplacement.effect = bake (PrintedReplacement.effect pr)}) (Face.replacementEffects card)}
-    Spec.assertBool s (not (any turnUpRequiringOffends (cardReplacementEffects card))) "the real Bubble Smuggler names no procedure and is accepted"
-    Spec.assertBool s (any turnUpRequiringOffends (cardReplacementEffects baked)) "and the same card naming CR 702.37e's is rejected"
+    Spec.assertBool s (not (any turnUpRequiringOffends (CardSpec.cardReplacementEffects card))) "the real Bubble Smuggler names no procedure and is accepted"
+    Spec.assertBool s (any turnUpRequiringOffends (CardSpec.cardReplacementEffects baked)) "and the same card naming CR 702.37e's is rejected"
   -- Unprinted: a destruction replacement whose own effects ask before they
   -- move. Parun.Engine.Sba's wouldMove settles what one in a check moves, for
   -- Lich's Mirror's reset to contest, on a trial run that takes a default
@@ -3599,15 +3602,15 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     emergence <- S.printingOf s registry "Crackling Emergence"
     opt <- S.printingOf s registry "Opt"
     let face = S.combinedFace emergence
-        scry = take 1 (cardResolutionEffects (S.combinedFace opt))
+        scry = take 1 (CardSpec.cardResolutionEffects (S.combinedFace opt))
         doctor replacement = case replacement of
           ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching (DestructionRewrite.RunEffects effects)) ->
             ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching (DestructionRewrite.RunEffects (Seq.fromList scry <> effects)))
           other -> other
         doctored = face {Face.replacementEffects = fmap (\pr -> pr {PrintedReplacement.effect = doctor (PrintedReplacement.effect pr)}) (Face.replacementEffects face)}
-        offenders = filter (anyFace (any destructionAsksOffends . cardReplacementEffects) . Printing.card) ps
-    Spec.assertBool s (any isDestructionRunEffects (cardReplacementEffects face) && not (any destructionAsksOffends (cardReplacementEffects face))) "Crackling Emergence's instead-effects ask nothing, and are accepted"
-    Spec.assertBool s (any destructionAsksOffends (cardReplacementEffects doctored)) "the same card scrying first is rejected"
+        offenders = filter (CardSpec.anyFace (any destructionAsksOffends . CardSpec.cardReplacementEffects) . Printing.card) ps
+    Spec.assertBool s (any isDestructionRunEffects (CardSpec.cardReplacementEffects face) && not (any destructionAsksOffends (CardSpec.cardReplacementEffects face))) "Crackling Emergence's instead-effects ask nothing, and are accepted"
+    Spec.assertBool s (any destructionAsksOffends (CardSpec.cardReplacementEffects doctored)) "the same card scrying first is rejected"
     Spec.assertEqWith s "no destruction replacement asks" (fmap (S.nameOf . Printing.card) offenders) []
   -- nonEntryCopyRiderOffends over the pool, and its rejecting direction against
   -- Vesuvan Shapeshifter and Dinosaur Headdress with Vesuva's `tapped` baked
@@ -3617,7 +3620,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     vesuvan <- S.printingOf s registry "Vesuvan Shapeshifter"
     headdress <- S.printingOf s registry "Paleontologist's Pick-Axe"
-    let writes p = anyFace (any p . cardReplacementEffects) . Printing.card
+    let writes p = CardSpec.anyFace (any p . CardSpec.cardReplacementEffects) . Printing.card
         bake f replacement = case replacement of
           ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR m r c (TurnUpRewrite.AsCopy asCopy)) ->
             ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR m r c (TurnUpRewrite.AsCopy (f asCopy)))
@@ -3630,18 +3633,18 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         copying = bakedWith (\asCopy -> asCopy {AsCopy.clauses = CopyClause.MkCopyClause Nothing [] Nothing True : AsCopy.clauses asCopy})
         back = NonEmpty.last (Card.Type.faces (Printing.card headdress))
     Spec.assertEqWith s "no printing states one" (fmap (S.nameOf . Printing.card) (filter (writes nonEntryCopyRiderOffends) ps)) []
-    Spec.assertBool s (not (any nonEntryCopyRiderOffends (cardReplacementEffects (S.combinedFace vesuvan)))) "the real Vesuvan Shapeshifter states none and is accepted"
-    Spec.assertBool s (any nonEntryCopyRiderOffends (cardReplacementEffects (baked (S.combinedFace vesuvan)))) "and the same card entering tapped is rejected"
-    Spec.assertBool s (not (any nonEntryCopyRiderOffends (cardReplacementEffects back))) "the real Dinosaur Headdress states none and is accepted"
-    Spec.assertBool s (any nonEntryCopyRiderOffends (cardReplacementEffects (baked back))) "and the same card entering tapped is rejected"
-    Spec.assertBool s (any nonEntryCopyRiderOffends (cardReplacementEffects (copying (S.combinedFace vesuvan)))) "and Vesuvan Shapeshifter with copied counters is rejected"
+    Spec.assertBool s (not (any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects (S.combinedFace vesuvan)))) "the real Vesuvan Shapeshifter states none and is accepted"
+    Spec.assertBool s (any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects (baked (S.combinedFace vesuvan)))) "and the same card entering tapped is rejected"
+    Spec.assertBool s (not (any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects back))) "the real Dinosaur Headdress states none and is accepted"
+    Spec.assertBool s (any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects (baked back))) "and the same card entering tapped is rejected"
+    Spec.assertBool s (any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects (copying (S.combinedFace vesuvan)))) "and Vesuvan Shapeshifter with copied counters is rejected"
   -- The sibling of the lint above, for the OTHER PlayerId the engine bakes and
   -- the codec accepts. See phasePatternOffends for why a card cannot name a
   -- player, and for why this is a lint rather than a type split (#437).
   Spec.it s "no card pairs an instruction with a rewrite the engine cannot carry out" $ do
     ps <- S.allPrintings s corpus
-    let rowsOf = anyFace (any isInstructionR . cardReplacementEffects) . Printing.card
-        offenders = filter (anyFace (any instructionRowOffends . cardReplacementEffects) . Printing.card) ps
+    let rowsOf = CardSpec.anyFace (any isInstructionR . CardSpec.cardReplacementEffects) . Printing.card
+        offenders = filter (CardSpec.anyFace (any instructionRowOffends . CardSpec.cardReplacementEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: these cards printing an InstructionR are
     -- all swept.
     Spec.assertEqWith s "the pool's instruction rows include these" (filter (`notElem` fmap (S.nameOf . Printing.card) (filter rowsOf ps)) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Twinning Staff", "Twists and Turns"])) []
@@ -3652,7 +3655,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     eligeth <- S.printingOf s registry "Eligeth, Crossroads Augur"
     thumb <- S.printingOf s registry "Krark's Thumb"
     pokey <- S.printingOf s registry "Pokey, the Scallywagg"
-    let rowsOf = filter isInstructionR . cardReplacementEffects . S.combinedFace
+    let rowsOf = filter isInstructionR . CardSpec.cardReplacementEffects . S.combinedFace
         naming instruction replacement = case replacement of
           ReplacementEffect.InstructionR row -> ReplacementEffect.InstructionR row {InstructionR.instruction = instruction}
           other -> other
@@ -3683,11 +3686,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (all (instructionRowOffends . rewritten (InstructionRewrite.Scaled (Scaling.Multiply 2))) (rowsOf twists)) "and so is exploring twice"
   Spec.it s "no card authors a player-scoped phase skip (#437)" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any phasePatternOffends . cardReplacementEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any phasePatternOffends . CardSpec.cardReplacementEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: with no PhaseR in the pool at all this
     -- would pass whatever the classification said. Eon Hub is the card that
     -- prints one.
-    Spec.assertBool s (any (anyFace (any isPhaseR . cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a phase skip"
+    Spec.assertBool s (any (CardSpec.anyFace (any isPhaseR . CardSpec.cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a phase skip"
     Spec.assertEqWith s "whosePhase is baked by the engine, never authored" (fmap (S.nameOf . Printing.card) offenders) []
   -- The sweep passes because the pool is authored correctly, so the REJECTING
   -- direction is proven here against Eon Hub with a seat baked into it -- never
@@ -3700,21 +3703,21 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
             ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.Among (Set.singleton (PlayerId.MkPlayerId 1))}}
           other -> other
         baked = card {Face.replacementEffects = fmap (\pr -> pr {PrintedReplacement.effect = bake (PrintedReplacement.effect pr)}) (Face.replacementEffects card)}
-    Spec.assertBool s (not (any phasePatternOffends (cardReplacementEffects card))) "the real Eon Hub is symmetric and accepted"
-    Spec.assertBool s (any phasePatternOffends (cardReplacementEffects baked)) "and the same card naming a seat is rejected"
-    Spec.assertBool s (any engineOnlyOffends (cardReplacementEffects baked)) "and whosePhase is among the relations Resolve.overRelations reaches"
+    Spec.assertBool s (not (any phasePatternOffends (CardSpec.cardReplacementEffects card))) "the real Eon Hub is symmetric and accepted"
+    Spec.assertBool s (any phasePatternOffends (CardSpec.cardReplacementEffects baked)) "and the same card naming a seat is rejected"
+    Spec.assertBool s (any engineOnlyOffends (CardSpec.cardReplacementEffects baked)) "and whosePhase is among the relations Resolve.overRelations reaches"
     let toTheLeft replacement = case replacement of
           ReplacementEffect.PhaseR phasePattern ->
             ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whosePhase = ControllerRelation.LeftOf Nothing}}
           other -> other
-    Spec.assertBool s (any (engineOnlyOffends . toTheLeft) (cardReplacementEffects card)) "and so is one watching the player to your left"
+    Spec.assertBool s (any (engineOnlyOffends . toTheLeft) (CardSpec.cardReplacementEffects card)) "and so is one watching the player to your left"
   -- CR 500.11 / 614.10a: Engine.walkToNextTurn and takeMarkedTurn look again
   -- after every skipped turn, so a mandatory turn skip that is never spent would
   -- loop them forever. See turnSkipOffends.
   Spec.it s "no card skips a turn without limit" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace turnSkipOffends . Printing.card) ps
-        skippers = filter (anyFace (any (Maybe.isJust . turnSkip) . cardAuthoredEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace turnSkipOffends . Printing.card) ps
+        skippers = filter (CardSpec.anyFace (any (Maybe.isJust . turnSkip) . CardSpec.cardAuthoredEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: Meditate's spell and Eater of Days'
     -- trigger are the turn skips the pool prints.
     Spec.assertEqWith s "the sweep sees both turn skips" (filter (`notElem` fmap (S.nameOf . Printing.card) skippers) (fmap (CardName.MkCardName . Text.pack) ["Meditate", "Eater of Days"])) []
@@ -3724,7 +3727,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches an unspent turn skip" $ do
     meditate <- S.printingOf s registry "Meditate"
     eonHub <- S.printingOf s registry "Eon Hub"
-    let skips = Maybe.mapMaybe turnSkip (cardAuthoredEffects (S.combinedFace meditate))
+    let skips = Maybe.mapMaybe turnSkip (CardSpec.cardAuthoredEffects (S.combinedFace meditate))
         unlimited = fmap (\e -> Effect.SkipPhase e {SkipPhase.uses = Uses.Unlimited}) skips
         wholeTurn replacement = case replacement of
           ReplacementEffect.PhaseR phasePattern -> ReplacementEffect.PhaseR phasePattern {PhaseR.phases = (PhaseR.phases phasePattern) {PhasePattern.whichPhase = SkipWindow.WholeTurn TurnKind.AnyTurn}}
@@ -3744,7 +3747,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- turn's skips or a count of beginnings would miss that phase.
   Spec.it s "CR 500.10 no card writes the whole beginning phase outside a window" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace ((/= 0) . beginningPhaseOutsideWindow . encodeFace) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace ((/= 0) . beginningPhaseOutsideWindow . encodeFace) . Printing.card) ps
     Spec.assertEqWith s "the beginning phase is named only as a window" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Dose of Dawnglow's window is seen and accepted, and each
     -- refused position, planted over a real card's selector, is seen.
@@ -3754,7 +3757,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     savor <- S.printingOf s registry "Savor the Moment"
     let dawnglowJson = encodeFace (S.combinedFace dawnglow)
         planted from = beginningPhaseOutsideWindow . substituteJson (Codec.encode PhaseSelector.Codec.codec from) beginningPhaseJson . encodeFace . S.combinedFace
-    Spec.assertBool s (occurrences beginningPhaseJson dawnglowJson > 0) "Dose of Dawnglow names the beginning phase"
+    Spec.assertBool s (FilterPositionLintSpec.occurrences beginningPhaseJson dawnglowJson > 0) "Dose of Dawnglow names the beginning phase"
     Spec.assertEqWith s "as a window, which is accepted" (beginningPhaseOutsideWindow dawnglowJson) 0
     Spec.assertEqWith s "a planted skip is seen" (planted PhaseSelector.CombatPhase stonehorn) 1
     Spec.assertEqWith s "a planted count is seen" (planted PhaseSelector.CombatPhase raphLeo) 1
@@ -3764,9 +3767,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- plus CR 122.1c's minted pair. See engineOnlyOffends.
   Spec.it s "no card authors a recipient-scoped damage pattern or an engine-minted shield" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any engineOnlyOffends . cardReplacementEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any engineOnlyOffends . CardSpec.cardReplacementEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: Fog is the card that prints a DamageR.
-    Spec.assertBool s (any (anyFace (any isDamageR . cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a damage replacement"
+    Spec.assertBool s (any (CardSpec.anyFace (any isDamageR . CardSpec.cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a damage replacement"
     Spec.assertEqWith s "a shield is baked by the engine, never authored" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, proven against Fog rather than a card file, exactly
   -- as the Eon Hub case above is.
@@ -3776,7 +3779,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- static replacement ability, so the baking here is on what
     -- cardReplacementEffects reports rather than on Face.replacementEffects --
     -- which is the sweep's own input either way.
-    let printed = cardReplacementEffects (S.combinedFace fog)
+    let printed = CardSpec.cardReplacementEffects (S.combinedFace fog)
         bakeRecipient replacement = case replacement of
           ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite riders) ->
             ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern {DamagePattern.whichRecipient = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 1))} rewrite riders)
@@ -3813,7 +3816,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (engineOnlyOffends (ReplacementEffect.UntapR (UntapR.MkUntapR Nothing Nothing (UntapRewrite.RemoveCounterToUntap CounterKind.PlusOnePlusOne))))) "while Bewitching Leechcraft's printed one is accepted"
     -- ControllerRelation.Among, which only the Effect.Replace install bakes.
     plagiarize <- S.printingOf s registry "Plagiarize"
-    let slotted = cardReplacementEffects (S.combinedFace plagiarize)
+    let slotted = CardSpec.cardReplacementEffects (S.combinedFace plagiarize)
         bakeAmong replacement = case replacement of
           ReplacementEffect.DrawR r -> ReplacementEffect.DrawR r {DrawR.whose = ControllerRelation.Among (Set.singleton (PlayerId.MkPlayerId 1))}
           other -> other
@@ -3822,24 +3825,24 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- See chosenRelationOffends.
   Spec.it s "CR 607.2d no card watches the source's chosen player in a replacement row but a damage recipient" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any chosenRelationOffends . cardReplacementEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any chosenRelationOffends . CardSpec.cardReplacementEffects) . Printing.card) ps
     Spec.assertEqWith s "no offender" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the lint itself catches a chosen player in a zone-change row" $ do
     wheel <- S.printingOf s registry "Wheel of Sun and Moon"
     sawhorn <- S.printingOf s registry "Sawhorn Nemesis"
-    let printed = cardReplacementEffects (S.combinedFace wheel)
+    let printed = CardSpec.cardReplacementEffects (S.combinedFace wheel)
         chosen replacement = case replacement of
           ReplacementEffect.ZoneChangeR r -> ReplacementEffect.ZoneChangeR r {ZoneChangeR.matching = (ZoneChangeR.matching r) {ZoneChangePattern.whoseObject = ControllerRelation.NamedBySource SourcePlayer.Chosen}}
           other -> other
     Spec.assertBool s (elem (ControllerRelation.NamedBySource SourcePlayer.Enchanted) (foldMap Resolve.relationsOf printed)) "setup: the Wheel watches its enchanted player"
     Spec.assertBool s (not (any chosenRelationOffends printed)) "the real Wheel is accepted"
     Spec.assertBool s (any (chosenRelationOffends . chosen) printed) "the same row watching the chosen player is rejected"
-    Spec.assertBool s (elem (ControllerRelation.NamedBySource SourcePlayer.Chosen) (foldMap Resolve.relationsOf (cardReplacementEffects (S.combinedFace sawhorn)))) "setup: Sawhorn Nemesis watches its chosen player"
-    Spec.assertBool s (not (any chosenRelationOffends (cardReplacementEffects (S.combinedFace sawhorn)))) "as a damage recipient, which is accepted"
+    Spec.assertBool s (elem (ControllerRelation.NamedBySource SourcePlayer.Chosen) (foldMap Resolve.relationsOf (CardSpec.cardReplacementEffects (S.combinedFace sawhorn)))) "setup: Sawhorn Nemesis watches its chosen player"
+    Spec.assertBool s (not (any chosenRelationOffends (CardSpec.cardReplacementEffects (S.combinedFace sawhorn)))) "as a damage recipient, which is accepted"
   -- See TargetedSubject.NamedBySource.
   Spec.it s "CR 303.4b no card watches the enchanted player become a target" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace ((/= 0) . targetedSubjects (TargetedSubject.NamedBySource SourcePlayer.Enchanted) . encodeFace) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace ((/= 0) . targetedSubjects (TargetedSubject.NamedBySource SourcePlayer.Enchanted) . encodeFace) . Printing.card) ps
     Spec.assertEqWith s "no offender" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the lint itself catches the enchanted player as a targeted subject" $ do
     imprison <- S.printingOf s registry "Imprison This Insolent Wretch"
@@ -3853,10 +3856,10 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- riderWithoutPreventionOffends.
   Spec.it s "no card hangs CR 615.5's additional effect off a rewrite that prevents nothing" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any riderWithoutPreventionOffends . cardReplacementEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any riderWithoutPreventionOffends . CardSpec.cardReplacementEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: Stormwild Capridor is the card that prints
     -- a rider at all.
-    Spec.assertBool s (any (anyFace (any hasRider . cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a CR 615.5 rider"
+    Spec.assertBool s (any (CardSpec.anyFace (any hasRider . CardSpec.cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a CR 615.5 rider"
     Spec.assertEqWith s "and every one of them rides a prevention" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, proven against Stormwild Capridor rather than a
   -- card file, exactly as the two cases above are.
@@ -3875,11 +3878,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           _ -> False
     -- Guards against a vacuous sweep: Eye for an Eye is the card that lets the
     -- instance happen.
-    Spec.assertBool s (any (anyFace (any reachesRiderless . cardResolutionEffects) . Printing.card) ps) "the pool has a next instance it does not prevent"
-    Spec.assertEqWith s "and none of them carries a rider" (fmap (S.nameOf . Printing.card) (filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps)) []
+    Spec.assertBool s (any (CardSpec.anyFace (any reachesRiderless . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a next instance it does not prevent"
+    Spec.assertEqWith s "and none of them carries a rider" (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace (any offends . CardSpec.cardResolutionEffects) . Printing.card) ps)) []
   Spec.it s "the lint itself catches a rider on a rewrite that prevents nothing" $ do
     capridor <- S.printingOf s registry "Stormwild Capridor"
-    let printed = cardReplacementEffects (S.combinedFace capridor)
+    let printed = CardSpec.cardReplacementEffects (S.combinedFace capridor)
         unprevent replacement = case replacement of
           ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Scale (Scaling.Multiply 2)) riders)
           other -> other
@@ -3889,17 +3892,17 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 614.1a: a token row has to DO something. See idleTokenRowOffends.
   Spec.it s "no card prints a token replacement that neither scales nor appends" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any idleTokenRowOffends . cardReplacementEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any idleTokenRowOffends . CardSpec.cardReplacementEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: Doubling Season, Queen Allenal of
     -- Ruadach, Quina, Qu Gourmet and Case of the Pilfered Proof print token
     -- rows.
-    Spec.assertBool s (any (anyFace (any isTokenR . cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a token replacement"
+    Spec.assertBool s (any (CardSpec.anyFace (any isTokenR . CardSpec.cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a token replacement"
     Spec.assertEqWith s "and every one of them scales or appends" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, proven against Queen Allenal rather than a card
   -- file, exactly as the rider lint above is.
   Spec.it s "the lint itself catches a token row that does nothing" $ do
     queen <- S.printingOf s registry "Queen Allenal of Ruadach"
-    let printed = cardReplacementEffects (S.combinedFace queen)
+    let printed = CardSpec.cardReplacementEffects (S.combinedFace queen)
         idle replacement = case replacement of
           ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern _ _ optional) -> ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern Nothing Nothing optional)
           other -> other
@@ -3910,16 +3913,16 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- it has to name one. See shufflingOutsideLibraryOffends.
   Spec.it s "no card shuffles a redirect that does not send the card into a library" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any shufflingOutsideLibraryOffends . cardReplacementEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any shufflingOutsideLibraryOffends . CardSpec.cardReplacementEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: Nexus of Fate is the card that prints a
     -- zone-change rider at all.
-    Spec.assertBool s (any (anyFace (any hasZoneChangeRider . cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a CR 701.20 or CR 701.24 rider on a redirect"
+    Spec.assertBool s (any (CardSpec.anyFace (any hasZoneChangeRider . CardSpec.cardReplacementEffects) . Printing.card) ps) "the pool has a card printing a CR 701.20 or CR 701.24 rider on a redirect"
     Spec.assertEqWith s "and every shuffle among them lands in a library" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, proven against Nexus of Fate rather than a card
   -- file, exactly as the pair above is.
   Spec.it s "the lint itself catches a shuffle rider on a redirect into another zone" $ do
     nexus <- S.printingOf s registry "Nexus of Fate"
-    let printed = cardReplacementEffects (S.combinedFace nexus)
+    let printed = CardSpec.cardReplacementEffects (S.combinedFace nexus)
         toExile replacement = case replacement of
           ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR zoneChangePattern _ revealing shuffling position optional counters riders) -> ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR zoneChangePattern Zone.Exile revealing shuffling position optional counters riders)
           other -> other
@@ -3932,11 +3935,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- shieldNamingNothingOffends.
   Spec.it s "no card authors a prevention shield that names nothing to shield" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any shieldNamingNothingOffends . cardResolutionEffects) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any shieldNamingNothingOffends . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- Guards against a vacuous sweep: with no prevention shield in the pool at
     -- all this would pass whatever a card said. Mending Hands prints the counted
     -- shield and Inkshield the unbounded one.
-    Spec.assertBool s (any (anyFace (any isPreventionShield . cardResolutionEffects) . Printing.card) ps) "the pool has a card printing a prevention shield"
+    Spec.assertBool s (any (CardSpec.anyFace (any isPreventionShield . CardSpec.cardResolutionEffects) . Printing.card) ps) "the pool has a card printing a prevention shield"
     Spec.assertEqWith s "every shield says what it covers (CR 615.1)" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, proven against real cards rather than a card file,
   -- exactly as the cases above are -- one per spelling of the covered side, since
@@ -3957,7 +3960,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           Effect.NextDamageInstance shield ->
             Effect.NextDamageInstance shield {NextDamageInstance.ref = Nothing, NextDamageInstance.whatRecipient = Nothing, NextDamageInstance.whoRecipient = Nothing}
           other -> other
-        shieldsOf = filter isPreventionShield . cardResolutionEffects . S.combinedFace
+        shieldsOf = filter isPreventionShield . CardSpec.cardResolutionEffects . S.combinedFace
     Spec.assertBool s (not (any shieldNamingNothingOffends (shieldsOf hands))) "the real Mending Hands names its recipient"
     Spec.assertBool s (any (shieldNamingNothingOffends . strip) (shieldsOf hands)) "and the same shield with that name removed is rejected"
     Spec.assertBool s (not (any shieldNamingNothingOffends (shieldsOf deflection))) "the real Divine Deflection describes its recipients instead"
@@ -4014,17 +4017,17 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- approximate. See unpreventableScopeOffends.
   Spec.it s "no card narrows CR 615.12's \"damage can't be prevented\" by player" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace (any (uncurry unpreventableScopeOffends) . cardPlayerScopes) . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace (any (uncurry unpreventableScopeOffends) . cardPlayerScopes) . Printing.card) ps
     -- Guards against a vacuous sweep: with no such effect in the pool at all
     -- this would pass whatever the classification said. Spider-Punk is the card
     -- that prints one.
-    Spec.assertBool s (any (anyFace (any (isUnpreventable . snd) . cardPlayerScopes) . Printing.card) ps) "the pool has a card printing unpreventable damage"
+    Spec.assertBool s (any (CardSpec.anyFace (any (isUnpreventable . snd) . cardPlayerScopes) . Printing.card) ps) "the pool has a card printing unpreventable damage"
     Spec.assertEqWith s "CR 615.12 names no player, so its carrier is scoped to every player" (fmap (S.nameOf . Printing.card) offenders) []
   -- See devotionIncreaseOffends; Altar of the Pantheon is the card that
   -- prints one, and rescoped to every player it is what the lint rejects.
   Spec.it s "no card authors a devotion increase Parun.Engine.Devotion cannot read" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace devotionIncreaseOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace devotionIncreaseOffends . Printing.card) ps
     altar <- S.printingOf s registry "Altar of the Pantheon"
     let card = S.combinedFace altar
         widen ability = ability {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.AnyPlayer}
@@ -4073,8 +4076,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- which only Resolve can bake. See unpreventablePatternOffends.
   Spec.it s "no card authors a recipient into CR 615.12's damage pattern" $ do
     ps <- S.allPrintings s corpus
-    let patterns = concatMap (overFaces (fmap snd . cardPlayerScopes) . Printing.card) ps
-        offenders = filter (anyFace (any (unpreventablePatternOffends . snd) . cardPlayerScopes) . Printing.card) ps
+    let patterns = concatMap (CardSpec.overFaces (fmap snd . cardPlayerScopes) . Printing.card) ps
+        offenders = filter (CardSpec.anyFace (any (unpreventablePatternOffends . snd) . cardPlayerScopes) . Printing.card) ps
     -- The non-vacuity guard, and the guard that the AUTHORABLE axes really are
     -- authored: Spider-Punk narrows nothing and Excruciator writes
     -- Filter.IsSource, so the sweep has both a permissive and a narrowed pattern
@@ -4126,8 +4129,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- the dataflow sweep over that report is what rejects a dangling name.
   Spec.it s "no printed static ability names a recipient slot on CR 615.12's damage pattern" $ do
     ps <- S.allPrintings s corpus
-    let printedSlots = concatMap (overFaces (concatMap (PlayerEffect.Engine.boundRecipientSlots . PlayerStaticAbility.effect) . Face.playerAbilities) . Printing.card) ps
-        storedSlots = concatMap (overFaces (concatMap (PlayerEffect.Engine.boundRecipientSlots . snd) . Maybe.mapMaybe storedPlayerScope . cardResolutionEffects) . Printing.card) ps
+    let printedSlots = concatMap (CardSpec.overFaces (concatMap (PlayerEffect.Engine.boundRecipientSlots . PlayerStaticAbility.effect) . Face.playerAbilities) . Printing.card) ps
+        storedSlots = concatMap (CardSpec.overFaces (concatMap (PlayerEffect.Engine.boundRecipientSlots . snd) . Maybe.mapMaybe storedPlayerScope . CardSpec.cardResolutionEffects) . Printing.card) ps
     -- The non-vacuity guard: Whippoorwill really does write one, on the carrier
     -- that can read it.
     Spec.assertBool s (elem (SlotName.MkSlotName (Text.pack "target")) storedSlots) "Whippoorwill's stored clause names its target slot"
@@ -4149,9 +4152,9 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     let typeless c = Set.null (TypeLine.types (Face.typeLine c))
         offends card =
           let printed = NonEmpty.toList (Card.Type.faces card)
-              minted = concatMap mintedFacesTagged printed
+              minted = concatMap CardSpec.mintedFacesTagged printed
            in any typeless printed
-                || any (\(kind, face) -> typeless face /= (kind == MintedEmblem)) minted
+                || any (\(kind, face) -> typeless face /= (kind == CardSpec.MintedEmblem)) minted
         offenders = filter (offends . Printing.card) ps
     Spec.assertEqWith s "only an emblem is typeless" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 306.5 / 306.5a: the other card-type biconditional, the Aura/enchant
@@ -4166,7 +4169,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let isPlaneswalker c = Set.member CardType.Planeswalker (TypeLine.types (Face.typeLine c))
         offends c = isPlaneswalker c /= Maybe.isJust (Face.loyalty c)
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "planeswalker iff loyalty" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 313.6 / 313.7: the same biconditional again, and the tightest of the
   -- family, since rule 313.6 and rule 313.7 each say "each vanguard card has" one
@@ -4177,7 +4180,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let isVanguard c = Set.member CardType.Vanguard (TypeLine.types (Face.typeLine c))
         offends c = isVanguard c /= Maybe.isJust (Face.vanguard c)
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "vanguard iff modifiers" (fmap (S.nameOf . Printing.card) offenders) []
   -- Parun.Engine.Setup.takeGameStartActions takes Face.gameStartActions off a
   -- player's vanguard only (CR 902.7), so the field on any other card is never
@@ -4189,7 +4192,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     let offends c =
           (not (null (Face.gameStartActions c)) && not (Set.member CardType.Vanguard (TypeLine.types (Face.typeLine c))))
             || any (Maybe.isJust . HandAction.condition) (Face.gameStartActions c)
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card in the pool but a vanguard begins the game with something" (fmap (S.nameOf . Printing.card) offenders) []
     avatar <- S.combinedFace <$> S.printingOf s registry "Elvish Champion Avatar"
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
@@ -4205,7 +4208,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let grants c = not (null [() | SpecialAction.PerformAsASorcery _ <- Face.specialActions c])
         offends c = grants c && not (Set.member CardType.Plane (TypeLine.types (Face.typeLine c)))
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card in the pool but a plane grants a sorcery-timed special action" (fmap (S.nameOf . Printing.card) offenders) []
     gates <- S.combinedFace <$> S.printingOf s registry "Talon Gates"
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
@@ -4223,7 +4226,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let isBattle c = Set.member CardType.Battle (TypeLine.types (Face.typeLine c))
         offends c = isBattle c /= Maybe.isJust (Face.defense c)
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "battle iff defense" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 309.4 / 309.1: the third biconditional, on the same terms. A dungeon
   -- without rooms has nowhere for CR 309.4a's venture marker to go; a non-dungeon
@@ -4233,7 +4236,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let isDungeon c = Set.member CardType.Dungeon (TypeLine.types (Face.typeLine c))
         offends c = isDungeon c /= not (Seq.null (Face.rooms c))
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "dungeon iff rooms" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 309.4 / 309.5a: every arrow points at a room this card actually has. An
   -- out-of-range exit would be offered by Prompt.ChooseRoom and then move the
@@ -4244,7 +4247,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           let rooms = Face.rooms c
               inRange e = RoomIndex.unwrap e < Natural.length rooms
            in not (all (all inRange . DungeonRoom.exits) rooms)
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "arrows in range" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 309.6: the BOTTOMMOST room is where the dungeon ends, and
   -- Parun.Engine.Dungeon.isBottommost reads that off the position. This lint is
@@ -4255,10 +4258,10 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let offends c = case Seq.viewr (Face.rooms c) of
           Seq.EmptyR -> False
-          earlier Seq.:> lastRoom ->
+          earlier :> lastRoom ->
             not (Set.null (DungeonRoom.exits lastRoom))
               || any (Set.null . DungeonRoom.exits) earlier
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "one dead end, and it is last" (fmap (S.nameOf . Printing.card) offenders) []
   -- There is deliberately NO fourth biconditional here pairing the creature card
   -- type with a printed power, and the omission is a decision rather than a gap.
@@ -4275,7 +4278,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "CR 208.1 a card has a printed power iff it has a printed toughness" $ do
     ps <- S.allPrintings s corpus
     let offends c = Maybe.isJust (Face.power c) /= Maybe.isJust (Face.toughness c)
-        offenders = filter (anyFace offends . Printing.card) ps
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "power iff toughness" (fmap (S.nameOf . Printing.card) offenders) []
   -- What makes Parun.Engine.Card.faceNamed's answer unique, and so what makes
   -- referring to a face BY NAME well-defined (CR 709.4a). Held over the whole
@@ -4357,8 +4360,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- The rejecting direction, proven against a hand-built offender rather than a
   -- card file: a card that repeats a face name must not be loadable.
   Spec.it s "the lint itself catches a card that repeats a face name" $ do
-    let wax = vanillaFace "Wax" instantLine
-        offender = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Split, Card.Type.faces = wax NonEmpty.:| [wax]}
+    let wax = CardSpec.vanillaFace "Wax" CardSpec.instantLine
+        offender = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Split, Card.Type.faces = wax :| [wax]}
     Spec.assertBool s (distinctFaceNamesOffends offender) "two faces sharing one name are rejected"
   -- CR 709.5h names "a PARTICULAR half", and CR 709.5j says which halves there
   -- are: "Some cards refer to a 'door' of a Room permanent. A door is a half of
@@ -4417,7 +4420,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- Every half but the left one restated, so each mutation below is a
         -- disagreement rather than a card-wide edit the lint would accept.
         retype f = case Card.Type.faces card of
-          x NonEmpty.:| xs -> card {Card.Type.faces = x NonEmpty.:| fmap f xs}
+          x :| xs -> card {Card.Type.faces = x :| fmap f xs}
         addType face =
           face
             { Face.typeLine =
@@ -4475,7 +4478,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     garrison <- S.printingOf s registry "Hanweir Garrison"
     ranger <- S.printingOf s registry "Daybreak Ranger"
     let card = Printing.card battlements
-        stitched = card {Card.Type.faces = NonEmpty.head (Card.Type.faces card) NonEmpty.:| [NonEmpty.head (Card.Type.faces (Printing.card garrison))]}
+        stitched = card {Card.Type.faces = NonEmpty.head (Card.Type.faces card) :| [NonEmpty.head (Card.Type.faces (Printing.card garrison))]}
     Spec.assertBool s (not (meldFaceCountOffends card)) "the real Hanweir Battlements is accepted"
     Spec.assertBool s (meldFaceCountOffends stitched) "a meld card carrying a second face is rejected"
     -- NOT an offence on the double-faced layouts CR 712.1 lists: a
@@ -4484,27 +4487,27 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 611.2a, swept over the pool. See untilUsedOffends.
   Spec.it s "CR 611.2a no card writes UntilUsed where nothing uses it up" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace untilUsedOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFace ((/= 0) . spendableUntilUseds) . Printing.card) ps) "the pool has a card writing a spendable UntilUsed"
+    let offenders = filter (CardSpec.anyFace untilUsedOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace ((/= 0) . spendableUntilUseds) . Printing.card) ps) "the pool has a card writing a spendable UntilUsed"
     Spec.assertEqWith s "UntilUsed sits only on a player effect a cast, a land play or an adapt uses up, or a delayed trigger" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces rather than card files: one
   -- on a player-effect axis no cast uses up, one on another carrier altogether.
   Spec.it s "the lint itself catches UntilUsed where nothing uses it up" $ do
     berserker <- S.printingOf s registry "Hardened Berserker"
     let planted effect =
-          (vanillaFace "Planted" instantLine)
+          (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
                 Mint.oneMode (Seq.singleton effect)
             }
         prohibition = Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) PlayerEffect.CantCastSpells)
         pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget (Duration.UntilUsed Nothing) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
-    Spec.assertBool s (not (anyFace untilUsedOffends (Printing.card berserker))) "the real Hardened Berserker is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace untilUsedOffends (Printing.card berserker))) "the real Hardened Berserker is accepted"
     Spec.assertBool s (untilUsedOffends (planted prohibition)) "a prohibition no cast uses up is rejected"
     Spec.assertBool s (untilUsedOffends (planted pump)) "a continuous effect on an object is rejected"
   -- CR 707.9b, swept over the pool. See ownPowerToughnessOffends.
   Spec.it s "CR 707.9b no card writes an own power and toughness on a copy with no earlier object" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace ownPowerToughnessOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace ownPowerToughnessOffends . Printing.card) ps
     Spec.assertEqWith s "an own power and toughness sits only where the copy has earlier values" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Applied Geometry's token with its 0/0 restated.
   Spec.it s "the lint itself catches an own power and toughness on a token copy" $ do
@@ -4512,19 +4515,19 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     let restate exception = case exception of
           CopyException.SetPowerToughness _ -> CopyException.SetPowerToughness CopyPowerToughness.Own
           _ -> exception
-        restated = [Effect.CreateCopy e {CreateCopy.exceptions = fmap restate (CreateCopy.exceptions e)} | Effect.CreateCopy e <- concatMap cardAuthoredEffects (Card.Type.faces (Printing.card geometry))]
-        planted = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.fromList restated)}
-    Spec.assertBool s (not (anyFace ownPowerToughnessOffends (Printing.card geometry))) "the real Applied Geometry is accepted"
+        restated = [Effect.CreateCopy e {CreateCopy.exceptions = fmap restate (CreateCopy.exceptions e)} | Effect.CreateCopy e <- concatMap CardSpec.cardAuthoredEffects (Card.Type.faces (Printing.card geometry))]
+        planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList restated)}
+    Spec.assertBool s (not (CardSpec.anyFace ownPowerToughnessOffends (Printing.card geometry))) "the real Applied Geometry is accepted"
     Spec.assertBool s (ownPowerToughnessOffends planted) "a token copy taking its own power and toughness is rejected"
   -- CR 120.1, swept over the pool. See damageRecipientOffends.
   Spec.it s "CR 120.1 no card writes a damage tally's recipient players beside DealtTo" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace damageRecipientOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace damageRecipientOffends . Printing.card) ps
     Spec.assertEqWith s "a damage tally names recipient players only beside DealtBy" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the same tally both ways.
   Spec.it s "the lint itself catches a damage tally's recipient players beside DealtTo" $ do
     let planted direction =
-          (vanillaFace "Planted" instantLine)
+          (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
                 Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)))) Nothing Nothing)))
             }
@@ -4533,13 +4536,13 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 608.2i, swept over the pool. See tallyWindowOffends.
   Spec.it s "CR 608.2i no card writes a tally window nothing prints" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace tallyWindowOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFace writesGameDiscardTally . Printing.card) ps) "the pool has a card writing a discard tally this game"
+    let offenders = filter (CardSpec.anyFace tallyWindowOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace writesGameDiscardTally . Printing.card) ps) "the pool has a card writing a discard tally this game"
     Spec.assertEqWith s "every tally reads a window a printing words" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: each tally over each turn.
   Spec.it s "the lint itself catches a tally window nothing prints" $ do
     let you = PlayerRef.Relative PlayerRelation.You
-        planted quantity = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you quantity Nothing Nothing)))}
+        planted quantity = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw you quantity Nothing Nothing)))}
         drawn which = planted (Quantity.Type.Tallied (TurnTally.CardsDrawn which) you)
         lost which = planted (Quantity.Type.LifeChanged (LifeTally.MkLifeTally you LifeDirection.Lost which))
         cast which = planted (Quantity.Type.SpellsCast (SpellTally.MkSpellTally you which))
@@ -4559,8 +4562,8 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 611.2a, swept over the pool. See oncePerEffectOffends.
   Spec.it s "CR 611.2a no card writes OncePerEffect where no stored row carries it" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace oncePerEffectOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFace ((/= 0) . storedOncePerEffects) . Printing.card) ps) "the pool has a card writing a stored OncePerEffect"
+    let offenders = filter (CardSpec.anyFace oncePerEffectOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace ((/= 0) . storedOncePerEffects) . Printing.card) ps) "the pool has a card writing a stored OncePerEffect"
     Spec.assertEqWith s "OncePerEffect sits only on a permission a resolution stores" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Johann's static permission, restated.
   Spec.it s "the lint itself catches OncePerEffect on a static ability" $ do
@@ -4570,32 +4573,32 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           PlayerEffect.CastFrom grant -> PlayerEffect.CastFrom grant {CastFromZone.limit = PermissionLimit.OncePerEffect}
           _ -> effect
         planted face = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = restate (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
-    Spec.assertBool s (not (anyFace oncePerEffectOffends (Printing.card raphael))) "the real Raphael is accepted"
-    Spec.assertBool s (not (anyFace oncePerEffectOffends (Printing.card johann))) "the real Johann is accepted"
-    Spec.assertBool s (anyFace (oncePerEffectOffends . planted) (Printing.card johann)) "a static permission budgeted per effect is rejected"
+    Spec.assertBool s (not (CardSpec.anyFace oncePerEffectOffends (Printing.card raphael))) "the real Raphael is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace oncePerEffectOffends (Printing.card johann))) "the real Johann is accepted"
+    Spec.assertBool s (CardSpec.anyFace (oncePerEffectOffends . planted) (Printing.card johann)) "a static permission budgeted per effect is rejected"
   -- CR 611.2a, swept over the pool. See windowOffends.
   Spec.it s "CR 611.2a no card writes a next-turn window where nothing asks whether it began" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace windowOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFace ((/= 0) . begunWindows) . Printing.card) ps) "the pool has a card writing a window"
+    let offenders = filter (CardSpec.anyFace windowOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace ((/= 0) . begunWindows) . Printing.card) ps) "the pool has a card writing a window"
     Spec.assertEqWith s "a window sits only on a carrier that asks Expiry.begun" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the evasion and the
   -- continuous effect, two carriers that never ask.
   Spec.it s "the lint itself catches a window where nothing asks whether it began" $ do
     taunt <- S.printingOf s registry "Taunt"
     relay <- S.printingOf s registry "Galvanic Relay"
-    let planted effect = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.singleton effect)}
+    let planted effect = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton effect)}
         creatures = Filter.Type.HasCardType CardType.Creature
         evasion = Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.DuringYourNextTurn creatures creatures)
         pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.DuringYourNextTurn (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching creatures) Nothing)
-    Spec.assertBool s (not (anyFace windowOffends (Printing.card taunt))) "the real Taunt is accepted"
-    Spec.assertBool s (not (anyFace windowOffends (Printing.card relay))) "the real Galvanic Relay is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace windowOffends (Printing.card taunt))) "the real Taunt is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace windowOffends (Printing.card relay))) "the real Galvanic Relay is accepted"
     Spec.assertBool s (windowOffends (planted evasion)) "an evasion is rejected"
     Spec.assertBool s (windowOffends (planted pump)) "a continuous effect on an object is rejected"
   -- Swept over the pool. See combatPhaseSeatOffends.
   Spec.it s "no card counts a combat-phase window against a seat" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace combatPhaseSeatOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace combatPhaseSeatOffends . Printing.card) ps
     Spec.assertEqWith s "a combat-phase window names a bound object's controller" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Sizzling Soloist's requirement against its
   -- controller's opponent.
@@ -4603,34 +4606,34 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     soloist <- S.printingOf s registry "Sizzling Soloist"
     let opponent = PlayerRef.Relative PlayerRelation.Opponent
         requirement = Effect.RequireAttack (RequireAttack.MkRequireAttack (Duration.DuringNextOf (NextWindowOf.MkNextWindowOf NextWindow.CombatPhase opponent)) (RestrictedCreatures.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing)
-        planted = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.singleton requirement)}
-    Spec.assertBool s (not (anyFace combatPhaseSeatOffends (Printing.card soloist))) "the real Sizzling Soloist is accepted"
+        planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton requirement)}
+    Spec.assertBool s (not (CardSpec.anyFace combatPhaseSeatOffends (Printing.card soloist))) "the real Sizzling Soloist is accepted"
     Spec.assertBool s (combatPhaseSeatOffends planted) "a window counted against an opponent is rejected"
   -- CR 500.8, swept over the pool. See thatCombatPhaseOffends.
   Spec.it s "CR 500.8 no card writes during or at that combat phase without adding one" $ do
     ps <- S.allPrintings s corpus
-    let writes = (/= 0) . jsonAtoms (Text.pack "DuringThatCombatPhase") . Codec.encode (Face.Codec.codec Card.Codec.codec)
-        offenders = filter (anyFace thatCombatPhaseOffends . Printing.card) ps
-    Spec.assertBool s (any (anyFace writes . Printing.card) ps) "the pool has a card writing the duration"
+    let writes = (/= 0) . FilterPositionLintSpec.jsonAtoms (Text.pack "DuringThatCombatPhase") . Codec.encode (Face.Codec.codec Card.Codec.codec)
+        offenders = filter (CardSpec.anyFace thatCombatPhaseOffends . Printing.card) ps
+    Spec.assertBool s (any (CardSpec.anyFace writes . Printing.card) ps) "the pool has a card writing the duration"
     Spec.assertEqWith s "the duration follows an added combat phase" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Bumi's restriction with no phase added.
   Spec.it s "the lint itself catches that combat phase with no phase added after its anchor" $ do
     bumi <- S.printingOf s registry "Bumi, Unleashed"
     let restriction = Effect.ForbidAttack (ForbidAttack.MkForbidAttack Duration.DuringThatCombatPhase (RestrictedCreatures.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing)
-        planted = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.singleton restriction)}
-    Spec.assertBool s (not (anyFace thatCombatPhaseOffends (Printing.card bumi))) "the real Bumi, Unleashed is accepted"
+        planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton restriction)}
+    Spec.assertBool s (not (CardSpec.anyFace thatCombatPhaseOffends (Printing.card bumi))) "the real Bumi, Unleashed is accepted"
     Spec.assertBool s (thatCombatPhaseOffends planted) "a restriction naming no added phase is rejected"
     war <- S.printingOf s registry "World at War"
     let arm = Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger (AbilityName.MkAbilityName (Text.pack "that combat")) (Onset.FromThatCombatPhase PhaseAnchor.SecondMainPhase) Nothing Nothing Nothing)
         hereOnly = Effect.AddPhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain] PhaseGrant.ThereIs)
-        misanchored = (vanillaFace "Planted" instantLine) {Face.spell = Mint.oneMode (Seq.fromList [hereOnly, arm])}
-    Spec.assertBool s (not (anyFace thatCombatPhaseOffends (Printing.card war))) "the real World at War is accepted"
+        misanchored = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList [hereOnly, arm])}
+    Spec.assertBool s (not (CardSpec.anyFace thatCombatPhaseOffends (Printing.card war))) "the real World at War is accepted"
     Spec.assertBool s (thatCombatPhaseOffends misanchored) "an onset naming a combat phase added after another anchor is rejected"
 
   -- CR 400.7j / 608.2h, swept over the pool. See hiddenMoveCountOffends.
   Spec.it s "CR 400.7j no card counts a slot an unrevealed move put into a hidden zone as bound" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace hiddenMoveCountOffends . Printing.card) ps
+    let offenders = filter (CardSpec.anyFace hiddenMoveCountOffends . Printing.card) ps
     Spec.assertEqWith s "no unrevealed hidden arrival is counted as bound" (fmap (S.nameOf . Printing.card) offenders) []
   -- Both directions on real cards: Dark Confidant reveals what it puts into its
   -- hand, and Nurturing Pixie reads its returned permanent as it was; the same
@@ -4639,11 +4642,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     confidant <- S.printingOf s registry "Dark Confidant"
     pixie <- S.printingOf s registry "Nurturing Pixie"
     let face = S.combinedFace pixie
-        slots = hiddenMoveSlots (cardAuthoredEffects face)
-    Spec.assertBool s (not (anyFace hiddenMoveCountOffends (Printing.card confidant))) "the real Dark Confidant is accepted"
+        slots = hiddenMoveSlots (CardSpec.cardAuthoredEffects face)
+    Spec.assertBool s (not (CardSpec.anyFace hiddenMoveCountOffends (Printing.card confidant))) "the real Dark Confidant is accepted"
     Spec.assertBool s (not (hiddenMoveCountOffends face)) "the real Nurturing Pixie is accepted"
     Spec.assertBool s (not (null slots)) "Nurturing Pixie binds its unrevealed return"
-    Spec.assertBool s (hiddenMoveCountOffendsIn (cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
+    Spec.assertBool s (hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
@@ -4658,14 +4661,14 @@ spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
 -- untilUsedOffends' reason.
 thatCombatPhaseOffends :: Face.Face Card.Type.Card -> Bool
 thatCombatPhaseOffends card =
-  let effects = cardAuthoredEffects card
+  let effects = CardSpec.cardAuthoredEffects card
       addsCombatAfter anchor effect = case effect of
         Effect.AddPhases added -> AddPhases.after added == anchor && elem ExtraPhase.ExtraCombat (AddPhases.phases added)
         _ -> False
       armedAfter effect = case effect of
         Effect.ArmDelayedTrigger arm | Onset.FromThatCombatPhase anchor <- ArmDelayedTrigger.onset arm -> [anchor]
         _ -> []
-      during = [PhaseAnchor.ThisPhase | jsonAtoms (Text.pack "DuringThatCombatPhase") (Codec.encode (Face.Codec.codec Card.Codec.codec) card) /= 0]
+      during = [PhaseAnchor.ThisPhase | FilterPositionLintSpec.jsonAtoms (Text.pack "DuringThatCombatPhase") (Codec.encode (Face.Codec.codec Card.Codec.codec) card) /= 0]
    in any (\anchor -> not (any (addsCombatAfter anchor) effects)) (during <> foldMap armedAfter effects)
 
 -- CR 611.2a: a "during X's next turn" duration arms a window that
@@ -4677,7 +4680,7 @@ thatCombatPhaseOffends card =
 windowOffends :: Face.Face Card.Type.Card -> Bool
 windowOffends card =
   let encoded = Codec.encode (Face.Codec.codec Card.Codec.codec) card
-   in sum (fmap (\tag -> jsonAtoms (Text.pack tag) encoded) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows card
+   in sum (fmap (\tag -> FilterPositionLintSpec.jsonAtoms (Text.pack tag) encoded) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows card
 
 -- Unprinted: a Quantity.DamageDealtThisTurn naming recipient players
 -- (Parun.Types.ObjectDamage's to) beside DealtTo, where the tallied object is
@@ -4760,7 +4763,7 @@ askingDurations card =
         Effect.SkipPhase e -> Just (SkipPhase.duration e)
         Effect.Prohibit e -> Just (Prohibit.duration e)
         _ -> Nothing
-   in Maybe.mapMaybe asking (cardAuthoredEffects card)
+   in Maybe.mapMaybe asking (CardSpec.cardAuthoredEffects card)
 
 -- | The discard of the cards a ref names, binding nothing.
 discardsThese :: ObjectRef.ObjectRef -> Effect.Effect card ability
@@ -4772,7 +4775,7 @@ discardsThese ref = Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard r
 -- die-roll modifier it has none, and offends. Counted against the ENCODED face
 -- for jsonAtoms' reason.
 oncePerEffectOffends :: Face.Face Card.Type.Card -> Bool
-oncePerEffectOffends card = jsonAtoms (Text.pack "OncePerEffect") (Codec.encode (Face.Codec.codec Card.Codec.codec) card) /= storedOncePerEffects card
+oncePerEffectOffends card = FilterPositionLintSpec.jsonAtoms (Text.pack "OncePerEffect") (Codec.encode (Face.Codec.codec Card.Codec.codec) card) /= storedOncePerEffects card
 
 -- How many OncePerEffect budgets this face writes on a stored permission.
 storedOncePerEffects :: Face.Face Card.Type.Card -> Int
@@ -4780,7 +4783,7 @@ storedOncePerEffects card =
   let stored effect = case effect of
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.CastFrom grant)) -> CastFromZone.limit grant == PermissionLimit.OncePerEffect
         _ -> False
-   in length (filter stored (cardAuthoredEffects card))
+   in length (filter stored (CardSpec.cardAuthoredEffects card))
 
 -- CR 707.9b: CopyPowerToughness.Own reads the copying object's own values
 -- (Projection.View.applyCopyException), which a token copy (CR 707.1) or a copy
@@ -4793,7 +4796,7 @@ ownPowerToughnessOffends card =
         Effect.CreateCopy e -> any own (CreateCopy.exceptions e)
         Effect.CopyStackObject e -> any own (CopyStackObject.exceptions e)
         _ -> False
-   in any offends (cardAuthoredEffects card)
+   in any offends (CardSpec.cardAuthoredEffects card)
 
 -- CR 611.2a: Duration.UntilUsed arms Expiry.WhenUsed, which only
 -- Parun.Engine.PlayerEffect.spentByCast, spentByLandPlay and
@@ -4804,7 +4807,7 @@ ownPowerToughnessOffends card =
 -- jsonAtoms' reason: a carrier cardAuthoredEffects misses is an offence rather
 -- than a blind spot.
 untilUsedOffends :: Face.Face Card.Type.Card -> Bool
-untilUsedOffends card = jsonAtoms (Text.pack "UntilUsed") (Codec.encode (Face.Codec.codec Card.Codec.codec) card) /= spendableUntilUseds card
+untilUsedOffends card = FilterPositionLintSpec.jsonAtoms (Text.pack "UntilUsed") (Codec.encode (Face.Codec.codec Card.Codec.codec) card) /= spendableUntilUseds card
 
 -- How many UntilUsed durations this face writes where a cast, a land play, an
 -- adapt or a delayed trigger's firing uses them up.
@@ -4819,7 +4822,7 @@ spendableUntilUseds card =
         -- watches, so a slot here would bind nothing.
         Effect.ArmDelayedTrigger arm -> ArmDelayedTrigger.duration arm == Just (Duration.UntilUsed Nothing)
         _ -> False
-   in length (filter spendable (cardAuthoredEffects card))
+   in length (filter spendable (CardSpec.cardAuthoredEffects card))
 
 -- CR 400.7j / 608.2h: Scope.OverBound's AsBound reading finds a bound arrival
 -- only in a public zone or where it was revealed (Parun.Engine.Count's
@@ -4828,12 +4831,12 @@ spendableUntilUseds card =
 -- BoundReading.BeforeMove's last known information (Nurturing Pixie). A move
 -- whose ref is a revealed slot's is exempt: Dark Confidant.
 hiddenMoveCountOffends :: Face.Face Card.Type.Card -> Bool
-hiddenMoveCountOffends card = hiddenMoveCountOffendsIn (cardAuthoredEffects card) (Codec.encode (Face.Codec.codec Card.Codec.codec) card)
+hiddenMoveCountOffends card = hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects card) (Codec.encode (Face.Codec.codec Card.Codec.codec) card)
 
 -- hiddenMoveCountOffends over a face's effects and its encoding, which is
 -- where a clause condition's Count is reached too.
 hiddenMoveCountOffendsIn :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Value.Value -> Bool
-hiddenMoveCountOffendsIn effects encoded = any (\slot -> occurrences (asBound slot) encoded /= 0) (hiddenMoveSlots effects)
+hiddenMoveCountOffendsIn effects encoded = any (\slot -> FilterPositionLintSpec.occurrences (asBound slot) encoded /= 0) (hiddenMoveSlots effects)
 
 -- The slots a MoveToZone binds to its arrivals in a hidden zone, its ref not
 -- a revealed slot's.
@@ -5149,11 +5152,11 @@ exileOnlyRiders grant =
 -- rejection.
 cardMovesOntoGroupUnasked :: Face.Face Card.Type.Card -> Bool
 cardMovesOntoGroupUnasked face =
-  let effects = cardResolutionEffects face
+  let effects = CardSpec.cardResolutionEffects face
       modals =
-        faceModals face
-          <> fmap ActivatedAbility.modal (grantedActivatedAbilities face)
-          <> fmap TriggeredAbility.modal (grantedTriggeredAbilities face)
+        CardSpec.faceModals face
+          <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face)
+          <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
       targeted = [slot | modal <- modals, mode <- Foldable.toList (Modal.modes modal), (slot, targetSlot) <- Map.toList (Mode.targetSlots mode), SlotCount.plural (TargetSlot.count targetSlot)]
       plural = Set.fromList (targeted <> concatMap boundPlurally effects)
       unasked kinds = case kinds of
@@ -5181,7 +5184,7 @@ takesAtMostOne player quantity = case quantity of
 
 -- Does this encoding hold a Goaded tag that is not the bare, unbaked one?
 bakesGoader :: Value.Value -> Bool
-bakesGoader encoded = jsonAtoms (Text.pack "Goaded") encoded /= occurrences (Value.object [Value.pair "type" (Value.string "Goaded")]) encoded
+bakesGoader encoded = FilterPositionLintSpec.jsonAtoms (Text.pack "Goaded") encoded /= FilterPositionLintSpec.occurrences (Value.object [Value.pair "type" (Value.string "Goaded")]) encoded
 
 -- Whether a face's sacrifice trigger, printed, granted or delayed, names a cause
 -- `p` accepts (CR 702.82b).
@@ -5192,7 +5195,7 @@ sacrificeTriggerCaused p face =
         TriggerCondition.AnyOf conditions -> any caused conditions
         TriggerCondition.CausedBy narrowed -> caused (CausedBy.condition narrowed)
         _ -> False
-   in any (caused . TriggeredAbility.condition) (Face.triggeredAbilities face <> grantedTriggeredAbilities face <> delayedDeclarations face)
+   in any (caused . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
 
 -- Whether a face authors a CR 614.1c sacrifice-any-number whose cause `p`
 -- accepts.
@@ -5201,4 +5204,4 @@ sacrificeAnyNumberCaused p face =
   let caused replacement = case replacement of
         ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.SacrificeAnyNumber payload)) -> p (SacrificeAnyNumber.cause payload)
         _ -> False
-   in any (any caused . entryMembers) (cardReplacementEffects face <> fmap PrintedReplacement.effect (grantedReplacements face))
+   in any (any caused . CardSpec.entryMembers) (CardSpec.cardReplacementEffects face <> fmap PrintedReplacement.effect (CardSpec.grantedReplacements face))

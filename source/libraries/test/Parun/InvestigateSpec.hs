@@ -15,7 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
@@ -1282,7 +1282,7 @@ wildEvocationSpec s registry =
 
 -- CR 601.2c's announcement, answered with a stated number for every variable
 -- slot -- where S.identityAnswer announces as many as the board allows.
-announcingCount :: Natural -> Prompt.Prompt r -> r
+announcingCount :: Natural.Natural -> Prompt.Prompt r -> r
 announcingCount n p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> fmap (const n) offers
   _ -> S.identityAnswer p
@@ -1290,7 +1290,7 @@ announcingCount n p = case p of
 -- Announces `n` targets per slot and aims them at `wanted`, in that order of
 -- preference. S.identityAnswer would take the least Recipients instead, which on
 -- these boards is not what the assertions are about.
-takingTargets :: Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
+takingTargets :: Natural.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 takingTargets n wanted p = case p of
   Prompt.AnnounceTargets {} -> announcingCount n p
   Prompt.ChooseTargets _ _ _ sets -> S.preferring (maybe False (\oid -> elem oid wanted) . Recipient.objectOf) sets

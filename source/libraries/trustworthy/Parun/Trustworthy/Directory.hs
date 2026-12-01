@@ -4,24 +4,15 @@
 -- package does not mark Safe. Trustworthy because each is an ordinary 'IO'
 -- action on paths, breaking neither type safety nor module abstraction.
 module Parun.Trustworthy.Directory
-  ( createDirectoryIfMissing,
-    doesDirectoryExist,
-    doesFileExist,
-    getTemporaryDirectory,
-    listDirectory,
-    removeDirectoryRecursive,
-    removeFile,
-    removePathForcibly,
+  ( Directory.createDirectoryIfMissing,
+    Directory.doesDirectoryExist,
+    Directory.doesFileExist,
+    Directory.getTemporaryDirectory,
+    Directory.listDirectory,
+    Directory.removeDirectoryRecursive,
+    Directory.removeFile,
+    Directory.removePathForcibly,
   )
 where
 
-import System.Directory
-  ( createDirectoryIfMissing,
-    doesDirectoryExist,
-    doesFileExist,
-    getTemporaryDirectory,
-    listDirectory,
-    removeDirectoryRecursive,
-    removeFile,
-    removePathForcibly,
-  )
+import qualified System.Directory as Directory

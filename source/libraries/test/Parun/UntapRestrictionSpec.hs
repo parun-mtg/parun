@@ -43,7 +43,7 @@ module Parun.UntapRestrictionSpec where
 
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -280,7 +280,7 @@ orbBoard s registry winter = do
 
 -- The untap step with every ChooseAnyNumber answered by `pick` over what it
 -- offers and the most it says may be named.
-untapAnswering :: ([ObjectId.ObjectId] -> Maybe Natural -> Set.Set ObjectId.ObjectId) -> GameState.GameState -> GameState.GameState
+untapAnswering :: ([ObjectId.ObjectId] -> Maybe Natural.Type.Natural -> Set.Set ObjectId.ObjectId) -> GameState.GameState -> GameState.GameState
 untapAnswering pick gs = S.runPure answer gs (Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Untap))
   where
     answer :: Prompt.Prompt r -> r

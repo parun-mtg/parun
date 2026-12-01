@@ -39,7 +39,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Quantity as Quantity
@@ -257,7 +257,7 @@ playerVote another resolving source picks gs =
    in (asked, after)
 
 -- The tally map bound at the vote's slot on `holder`.
-boundTally :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Map.Map PlayerId.PlayerId Natural)
+boundTally :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Map.Map PlayerId.PlayerId Natural.Natural)
 boundTally holder gs = Game.lookupObject holder gs >>= Map.lookup votesSlot . Object.bindings >>= Binding.votes
 
 -- Quantity.VotesReceived for one seat, read through the resolution's own

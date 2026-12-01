@@ -6,16 +6,11 @@
 -- breaking neither type safety nor module abstraction. JSString's constructor
 -- is exported because the FFI marshals a newtype only when it is in scope.
 module Parun.Trustworthy.Wasm
-  ( JSString (..),
-    JSVal,
-    fromJSString,
-    toJSString,
+  ( Prim.JSString (..),
+    Prim.JSVal,
+    Prim.fromJSString,
+    Prim.toJSString,
   )
 where
 
-import GHC.Wasm.Prim
-  ( JSString (JSString),
-    JSVal,
-    fromJSString,
-    toJSString,
-  )
+import qualified GHC.Wasm.Prim as Prim

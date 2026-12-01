@@ -38,9 +38,9 @@ import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.Layout as Layout
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Prompt as Prompt
@@ -164,7 +164,7 @@ soldierToken =
 -- Parun.Engine.Resolve.Common.effectIsImpossible never refuses this arm.
 --
 -- `settle` is Event.drawSeries' (CR 614.11a).
-recruit :: Settle.Settle -> PlayerId -> Game ()
+recruit :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()
 recruit settle pid = do
   -- CR 121.2a: the one-card draw is one replaceable instruction.
   Event.drawInstruction settle DrawKind.Other Set.empty pid 1

@@ -8,9 +8,10 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.TeamId as Codec.TeamId
 import qualified Parun.JsonCodec.Arm as Arm
@@ -93,7 +94,7 @@ verdictOf told outcome = case outcome of
 -- the game, Parun.Web.Question.decisive): lost for that seat, won for the
 -- other of two, and stopped for the rest; and what is said of it, a won or
 -- lost game's result first, as `said` holds it.
-leftEarly :: Natural -> Text.Text -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> (Verdict, [Text.Text])
+leftEarly :: Natural.Natural -> Text.Text -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> (Verdict, [Text.Text])
 leftEarly count why leaver told =
   let others = [p | n <- [1 .. count], let p = Command.idOf n, p /= leaver]
       left = Wording.player leaver <> Text.pack " " <> why <> Text.pack "."
@@ -127,24 +128,24 @@ data Ending = MkEnding
     shared :: Bool,
     -- | Each seat's life as the game went, a sample whenever it or the turn
     -- changed (sampled), each beside the turn it was in.
-    trail :: [(Natural, [(PlayerId.PlayerId, Integer)])]
+    trail :: [(Natural.Natural, [(PlayerId.PlayerId, Integer)])]
   }
   deriving (Eq, Show)
 
 -- | The trail with each seat's life at this turn added, where it or the
 -- turn changed since the last sample, so the trail ends on the turn last
 -- seen though no life changed in it.
-sampled :: Natural -> [(PlayerId.PlayerId, Integer)] -> Seq.Seq (Natural, [(PlayerId.PlayerId, Integer)]) -> Seq.Seq (Natural, [(PlayerId.PlayerId, Integer)])
-sampled turn now trail' = if Seq.lookup (Seq.length trail' - 1) trail' == Just (turn, now) then trail' else trail' Seq.|> (turn, now)
+sampled :: Natural.Natural -> [(PlayerId.PlayerId, Integer)] -> Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)]) -> Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])
+sampled turn now trail' = if Seq.lookup (Seq.length trail' - 1) trail' == Just (turn, now) then trail' else trail' |> (turn, now)
 
 -- | What a page has seen of a game, from the views its seats were shown.
 data Seen = MkSeen
   { -- | How far each seat has read each game's log (Log.unseen).
-    marks :: Map.Map (PlayerId.PlayerId, Natural) (Natural, Natural),
+    marks :: Map.Map (PlayerId.PlayerId, Natural.Natural) (Natural.Natural, Natural.Natural),
     -- | The entries each seat has read so far, oldest first.
     logged :: Map.Map PlayerId.PlayerId (Seq.Seq Log.Entry),
     -- | Each seat's life whenever it or the turn changed (sampled).
-    sampledLives :: Seq.Seq (Natural, [(PlayerId.PlayerId, Integer)])
+    sampledLives :: Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])
   }
   deriving (Eq, Show)
 
@@ -222,7 +223,7 @@ view kept ending =
 -- and each seat's final life written on it, and the numbers it tells: turns
 -- played, and each seat's final and lowest life and biggest single loss;
 -- the seat `me` called "You", its line bolder.
-summary :: Maybe PlayerId.PlayerId -> [(Natural, [(PlayerId.PlayerId, Integer)])] -> Html.Html msg
+summary :: Maybe PlayerId.PlayerId -> [(Natural.Natural, [(PlayerId.PlayerId, Integer)])] -> Html.Html msg
 summary me samples =
   let seats = ListUtils.nubOrd (concatMap (fmap fst . snd) samples)
       lifeOf pid sample = Maybe.fromMaybe 0 (lookup pid (snd sample))

@@ -14,7 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Protocol as Protocol
@@ -39,12 +39,12 @@ none :: Clocks
 none = MkClocks Map.empty Nothing Nothing
 
 -- | Each of these seats given so many minutes, or none untimed.
-starting :: Maybe Natural -> Set.Set PlayerId.PlayerId -> Clocks
+starting :: Maybe Natural.Type.Natural -> Set.Set PlayerId.PlayerId -> Clocks
 starting minutes seats = none {left = foldMap (\m -> Map.fromSet (const (60 * Natural.toDouble m)) seats) minutes}
 
 -- | The lobby's choices of time per seat, in minutes, each with its value
 -- and its label, after none.
-choices :: [(Maybe Natural, (String, String))]
+choices :: [(Maybe Natural.Type.Natural, (String, String))]
 choices = (Nothing, ("off", "Off")) : [(Just m, (show m, show m <> " minutes")) | m <- [5, 10, 20, 30, 60]]
 
 -- | The seat's clock started at this time.

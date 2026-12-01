@@ -1,7 +1,7 @@
 module Parun.Types.CandidateCost where
 
 import qualified Control.Monad as Monad
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.Condition as Condition
@@ -70,7 +70,7 @@ data CandidateCost = MkCandidateCost
     -- candidate, a granted alternative included. Parun.Engine.Cast binds it under
     -- Binding.printedAlternativeCost, Baleful Mastery's "if the {1}{B} cost was
     -- paid".
-    printedAlternative :: Maybe Natural,
+    printedAlternative :: Maybe Natural.Natural,
     -- | CR 118.9: the alternative cost an effect applies (Omniscience, Leyline
     -- of Mutation), with the budget it spends: Just Nothing for an unlimited
     -- grant, Just its key under the granting object for a budgeted one (Warped

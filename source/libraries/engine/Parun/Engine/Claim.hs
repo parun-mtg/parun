@@ -4,15 +4,14 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
-import Parun.Types.Claim (Claim)
 import qualified Parun.Types.Claim as Claim
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Selection as Selection
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Threshold as Threshold
@@ -44,7 +43,7 @@ import qualified Parun.Types.Threshold as Threshold
 -- reaches 3 its Cryptex one, and Transmutation Font beside the only third name
 -- being a Black Lotus scenario
 -- transmutation-font-cannot-sacrifice-the-token-that-pays-its-mana.
-satisfiable :: [Claim] -> Bool
+satisfiable :: [Claim.Claim] -> Bool
 satisfiable claims =
   all
     (\axisClaims -> countable (merged axisClaims) && (all (Maybe.isNothing . Claim.selection) axisClaims || assignable axisClaims))
@@ -53,7 +52,7 @@ satisfiable claims =
 -- Hall's condition over one axis's merged entries, asked as the matching it is
 -- equivalent to: every entry takes its count of distinct objects out of its own
 -- pool (`fillable`, each object held once).
-countable :: [(Set.Set ObjectId, Natural)] -> Bool
+countable :: [(Set.Set ObjectId.ObjectId, Natural.Type.Natural)] -> Bool
 countable = fillable (const 1)
 
 -- Whether every entry can take its count out of the resources it reaches, no
@@ -62,7 +61,7 @@ countable = fillable (const 1)
 -- asking Hall's condition of every subset is exponential; see #6413. By Hall's
 -- theorem (an entry of count c is c slots sharing one neighbourhood) the two
 -- questions have one answer.
-fillable :: (Ord r) => (r -> Natural) -> [(Set.Set r, Natural)] -> Bool
+fillable :: (Ord r) => (r -> Natural.Type.Natural) -> [(Set.Set r, Natural.Type.Natural)] -> Bool
 fillable capacity entries =
   let indexed = zip [0 :: Int ..] entries
       reachOf = Map.fromList [(index, Set.filter ((> 0) . capacity) reach) | (index, (reach, _)) <- indexed]
@@ -117,7 +116,7 @@ fillable capacity entries =
 --
 -- A counted claim meeting no other pool is left to `countable`, which has
 -- already asked it, for that function's reason.
-assignable :: [Claim] -> Bool
+assignable :: [Claim.Claim] -> Bool
 assignable claims =
   let shared = objectsWantedTwice (fmap Claim.pool claims)
       selective = [(selection, Claim.pool claim, Claim.count claim) | claim <- claims, Just selection <- [Claim.selection claim]]
@@ -134,7 +133,7 @@ assignable claims =
       featureFor oid (selection, pool, _) = if Set.member oid pool then Just (featureOf oid selection) else Nothing
       keyOf oid = (fmap (featureFor oid) selective, Set.fromList [position | (position, (pool, _)) <- counted, Set.member oid pool])
       objects = Set.unions (fmap (\(_, pool, _) -> pool) selective <> fmap (fst . snd) counted)
-      classes = zip [0 :: Int ..] (Map.toList (Map.fromListWith (+) [(keyOf oid, 1 :: Natural) | oid <- Set.toList objects]))
+      classes = zip [0 :: Int ..] (Map.toList (Map.fromListWith (+) [(keyOf oid, 1 :: Natural.Type.Natural) | oid <- Set.toList objects]))
       initial = Map.fromList [(index, n) | (index, (_, n)) <- classes]
       -- Each class a selection could draw on, with its feature there and how
       -- many of it remain.
@@ -168,7 +167,7 @@ data Feature
   deriving (Eq, Ord)
 
 -- One pool object's feature to this selection.
-featureOf :: ObjectId -> Selection.Selection -> Feature
+featureOf :: ObjectId.ObjectId -> Selection.Selection -> Feature
 featureOf oid selection = case selection of
   Selection.Reaching threshold -> Amount (Map.findWithDefault 0 oid (Threshold.amounts threshold))
   Selection.KeptApart _ values -> Apart (Map.findWithDefault Set.empty oid values)
@@ -176,7 +175,7 @@ featureOf oid selection = case selection of
 
 -- Every minimal selection out of these classes, each an index, its feature and
 -- how many it holds, as a number per class.
-selections :: Selection.Selection -> [(Int, Feature, Natural)] -> [[(Int, Natural)]]
+selections :: Selection.Selection -> [(Int, Feature, Natural.Type.Natural)] -> [[(Int, Natural.Type.Natural)]]
 selections selection candidates = case selection of
   Selection.Reaching threshold ->
     reaching (Threshold.total threshold) (List.sortOn (\(_, amount, _) -> negate amount) [(index, amount, held) | (index, Amount amount, held) <- candidates, amount > 0])
@@ -189,7 +188,7 @@ selections selection candidates = case selection of
 -- Every way to take `need` objects out of these classes, no two sharing a
 -- value (CR 201.2b). A class holding a value gives at most one, since its
 -- members share it; a class holding none, any number.
-apart :: (Ord v) => Natural -> [(Int, Set.Set v, Natural)] -> [[(Int, Natural)]]
+apart :: (Ord v) => Natural.Type.Natural -> [(Int, Set.Set v, Natural.Type.Natural)] -> [[(Int, Natural.Type.Natural)]]
 apart need candidates
   | need == 0 = [[]]
   | otherwise = case candidates of
@@ -203,7 +202,7 @@ apart need candidates
 -- amount and how many it holds, the largest amount first: as a number per
 -- class. Minimal because the last class taken is the one that reaches it, and
 -- it holds the smallest amount taken.
-reaching :: Integer -> [(Int, Integer, Natural)] -> [[(Int, Natural)]]
+reaching :: Integer -> [(Int, Integer, Natural.Type.Natural)] -> [[(Int, Natural.Type.Natural)]]
 reaching need candidates
   | need <= 0 = [[]]
   | otherwise = case candidates of
@@ -222,10 +221,10 @@ reaching need candidates
 -- The objects that appear in two or more of these pools -- what makes a pool
 -- meet another one. Counted rather than compared pairwise, so this is linear in
 -- the pools' total size where the pairwise question is quadratic.
-objectsWantedTwice :: [Set.Set ObjectId] -> Set.Set ObjectId
+objectsWantedTwice :: [Set.Set ObjectId.ObjectId] -> Set.Set ObjectId.ObjectId
 objectsWantedTwice pools =
   Map.keysSet
-    . Map.filter (> (1 :: Natural))
+    . Map.filter (> (1 :: Natural.Type.Natural))
     $ Map.fromListWith
       (+)
       ( do
@@ -244,10 +243,10 @@ objectsWantedTwice pools =
 -- Parun.Engine.Mana.payableResolutionsGiven is the reader: a source whose claims
 -- meet no other group's is worth taking as many times as it can be, so it offers
 -- one option instead of one per repeat.
-contested :: [[Claim]] -> Set.Set (ClaimAxis.ClaimAxis, ObjectId)
+contested :: [[Claim.Claim]] -> Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId)
 contested groups =
   Map.keysSet
-    . Map.filter (> (1 :: Natural))
+    . Map.filter (> (1 :: Natural.Type.Natural))
     $ Map.fromListWith
       (+)
       ( do
@@ -271,7 +270,7 @@ contested groups =
 --
 -- Parun.Engine.Mana.payableResolutionsGiven's relaxation is the reader: on a
 -- board CR 118.3 admits, those claims take at most this many objects per axis.
-contendedReach :: Set.Set (ClaimAxis.ClaimAxis, ObjectId) -> [Claim] -> Set.Set (ClaimAxis.ClaimAxis, ObjectId)
+contendedReach :: Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId) -> [Claim.Claim] -> Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId)
 contendedReach marked claims =
   let keysOf claim = Set.map ((,) (Claim.axis claim)) (Claim.pool claim)
       pools = fmap keysOf (Set.toList (Set.fromList claims))
@@ -281,7 +280,7 @@ contendedReach marked claims =
    in grow marked
 
 -- Whether any of these claims draws on an object `contested` above marked.
-contends :: Set.Set (ClaimAxis.ClaimAxis, ObjectId) -> [Claim] -> Bool
+contends :: Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId) -> [Claim.Claim] -> Bool
 contends marked = any (\claim -> any (\oid -> Set.member (Claim.axis claim, oid) marked) (Claim.pool claim))
 
 -- How many times over could every one of these claims be met, given that each
@@ -291,7 +290,7 @@ contends marked = any (\claim -> any (\oid -> Set.member (Claim.axis claim, oid)
 -- since a claimless payment is limited by something this module cannot see. A
 -- claim with a selection is counted at its fewest (`objectsOf`), which
 -- OVERSTATES its repeats; Parun.Engine.Cost.uncountedCeiling caps them.
-repeats :: [Claim] -> Natural
+repeats :: [Claim.Claim] -> Natural.Type.Natural
 repeats claims =
   let axes = filter (any ((> 0) . snd)) (fmap merged (byAxis claims))
       timesOver n = all (countable . fmap (fmap (n *))) axes
@@ -308,12 +307,12 @@ repeats claims =
 -- counts of claims sharing a pool, so n copies of a claim and one claim of n
 -- times the count are the same question, and `assignable` takes a selective
 -- claim's count as that many selections.
-scale :: Natural -> [Claim] -> [Claim]
+scale :: Natural.Type.Natural -> [Claim.Claim] -> [Claim.Claim]
 scale n = fmap (\claim -> claim {Claim.count = n * Claim.count claim})
 
 -- How many objects a claim takes at the least: its count, or with a selection
 -- that many selections of the fewest objects one can hold.
-objectsOf :: Claim -> Natural
+objectsOf :: Claim.Claim -> Natural.Type.Natural
 objectsOf claim = case Claim.selection claim of
   Nothing -> Claim.count claim
   Just (Selection.Reaching threshold) ->
@@ -324,7 +323,7 @@ objectsOf claim = case Claim.selection claim of
 
 -- The fewest of these amounts reaching `threshold` together: the largest first,
 -- until they do. Every amount, where they never do.
-fewestReaching :: Integer -> [Integer] -> Natural
+fewestReaching :: Integer -> [Integer] -> Natural.Type.Natural
 fewestReaching threshold amounts =
   let go reached picked = case picked of
         [] -> 0
@@ -334,14 +333,14 @@ fewestReaching threshold amounts =
    in go 0 (List.sortBy (flip compare) (filter (> 0) amounts))
 
 -- A claim's threshold, where its selection is one.
-thresholdOf :: Claim -> Maybe Threshold.Threshold
+thresholdOf :: Claim.Claim -> Maybe Threshold.Threshold
 thresholdOf claim = case Claim.selection claim of
   Just (Selection.Reaching threshold) -> Just threshold
   _ -> Nothing
 
 -- Whether a claim's selection reads its objects' values (CR 201.2b, 205.3m)
 -- rather than an amount.
-readsValues :: Claim -> Bool
+readsValues :: Claim.Claim -> Bool
 readsValues claim = case Claim.selection claim of
   Just (Selection.KeptApart _ _) -> True
   Just (Selection.SharingOne _ _) -> True
@@ -349,7 +348,7 @@ readsValues claim = case Claim.selection claim of
   Nothing -> False
 
 -- The claim with one object written out of its pool and its selection.
-without :: ObjectId -> Claim -> Claim
+without :: ObjectId.ObjectId -> Claim.Claim -> Claim.Claim
 without oid claim =
   claim
     { Claim.pool = Set.delete oid (Claim.pool claim),
@@ -362,7 +361,7 @@ without oid claim =
       Selection.SharingOne n types -> Selection.SharingOne n (Map.delete oid types)
 
 -- The claims grouped by the axis they draw on.
-byAxis :: [Claim] -> [[Claim]]
+byAxis :: [Claim.Claim] -> [[Claim.Claim]]
 byAxis claims = Map.elems (Map.fromListWith (flip (<>)) (fmap (\claim -> (Claim.axis claim, [claim])) claims))
 
 -- One axis's claims merged into the pools they draw on: one entry per DISTINCT
@@ -375,5 +374,5 @@ byAxis claims = Map.elems (Map.fromListWith (flip (<>)) (fmap (\claim -> (Claim.
 -- the claims. What it buys is the size of the enumeration: it is exponential in
 -- the number of distinct pools rather than in the number of activations, so a
 -- source repeatable ten times still asks about one pool.
-merged :: [Claim] -> [(Set.Set ObjectId, Natural)]
+merged :: [Claim.Claim] -> [(Set.Set ObjectId.ObjectId, Natural.Type.Natural)]
 merged claims = Map.toList (Map.fromListWith (+) (fmap (\claim -> (Claim.pool claim, objectsOf claim)) claims))

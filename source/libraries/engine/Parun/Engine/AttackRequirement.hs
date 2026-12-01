@@ -28,11 +28,10 @@ import qualified Parun.Types.ActiveAttackRequirement as ActiveAttackRequirement
 import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.DraftNote as DraftNote
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RequiredDefender as RequiredDefender
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -109,7 +108,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- be decided per blocker. Every attacking restriction parun models is either per
 -- creature -- already inside Combat.canAttack -- or about the whole declaration,
 -- which no per-creature predicate could carry either.
-instances :: [ObjectId] -> [AttackTarget.AttackTarget] -> GameState -> Requirement.Instances (ObjectId, AttackTarget.AttackTarget)
+instances :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> GameState.GameState -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget)
 instances candidates targets gs =
   let gathered = gathering candidates targets gs
    in Requirement.gather (concatMap (\(atoms, _, _) -> atoms) gathered) (concatMap (\(_, sets, _) -> sets) gathered) []
@@ -121,13 +120,13 @@ instances candidates targets gs =
 -- the player (RequirementArity.AnySubject, Trove of Temptation) requires no
 -- creature. Proved by the Firkraag, Cunning Instigator scenario whose Alluring
 -- Siren names a player the creature cannot attack (CR 803.1a).
-required :: [ObjectId] -> [AttackTarget.AttackTarget] -> GameState -> Set.Set ObjectId
+required :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 required candidates targets gs =
   Set.fromList (concatMap (\(_, _, subjects) -> subjects) (gathering candidates targets gs))
 
 -- The walk behind `instances` and `required`: per requirement, its pairs, its
 -- groups and the creatures its subject axis names.
-gathering :: [ObjectId] -> [AttackTarget.AttackTarget] -> GameState -> [([(ObjectId, AttackTarget.AttackTarget)], [Set.Set (ObjectId, AttackTarget.AttackTarget)], [ObjectId])]
+gathering :: [ObjectId.ObjectId] -> [AttackTarget.AttackTarget] -> GameState.GameState -> [([(ObjectId.ObjectId, AttackTarget.AttackTarget)], [Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget)], [ObjectId.ObjectId])]
 gathering candidates targets gs =
   let -- Hoisted out of the walk as BlockRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a requirement.
@@ -287,7 +286,7 @@ gathering candidates targets gs =
       -- action sees it, and a clamp there would order two such seats alike. The
       -- default is unreachable, Game.opponentsOf naming only seats
       -- GameState.players holds.
-      lifeOf :: PlayerId -> GameState -> Integer
+      lifeOf :: PlayerId.PlayerId -> GameState.GameState -> Integer
       lifeOf pid state = maybe 0 Player.life (Map.lookup pid (GameState.players state))
       -- CR 508.1d's second shape -- "or that it attacks if some condition is
       -- met" -- read as an "as long as" clause (CR 611.3a) and asked exactly as

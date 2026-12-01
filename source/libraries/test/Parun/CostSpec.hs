@@ -20,7 +20,9 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Functor
+import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -51,7 +53,7 @@ import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
-import Parun.SpecialActionSpec (humiliatedBoard)
+import qualified Parun.SpecialActionSpec as SpecialActionSpec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
@@ -1621,7 +1623,7 @@ halfLifeSpec s registry =
                   (S.battlefield S.alice [S.aliased "betrayal" (S.permanent "Murderous Betrayal"), S.settled "swamp" "Swamp", S.settled "confluence" "Mana Confluence"])
                     { Seat.life = life
                     }
-            built <- S.buildBoardOrFail s registry (S.board (mine NonEmpty.:| [S.battlefield S.bob [S.permanent "Goblin Piker"]]) S.alice S.precombatMain)
+            built <- S.buildBoardOrFail s registry (S.board (mine :| [S.battlefield S.bob [S.permanent "Goblin Piker"]]) S.alice S.precombatMain)
             betrayal <- maybe (Spec.assertFailure s "no Murderous Betrayal") pure (Map.lookup (Label.MkLabel (Text.pack "betrayal")) (Staged.objects built))
             pure
               ( betrayal,
@@ -2121,7 +2123,7 @@ kindleTheInnerFlameSpec s registry =
     Spec.it s "CR 701.4a three Elementals across both zones pay the flashback cost" $ do
       (kindle, ripper, _, gs) <- kindleBoard s registry "Gaea's Protector" []
       let resolved = S.runPure (targeting ripper) (S.runPure (targeting ripper) gs (S.cast S.alice kindle)) Stack.resolveTop
-          minted = Set.toList (GameState.battlefield resolved) List.\\ Set.toList (GameState.battlefield gs)
+          minted = Set.toList (GameState.battlefield resolved) \\ Set.toList (GameState.battlefield gs)
       Spec.assertEqWith s "CR 707.2 the flashback cast resolved into one token copy of the Ripper" (fmap (\o -> Projection.namesOf o resolved) minted) [Set.singleton (cardNamed "Sickle Ripper")]
       Spec.assertBool s (all (\o -> Projection.hasKeyword Keyword.Haste o resolved) minted) "CR 707.9a and the copy has haste"
       Spec.assertEqWith s "CR 701.4a the Protector was revealed out of her hand" (S.revealsOf resolved) [(S.alice, Set.singleton (cardNamed "Gaea's Protector"))]
@@ -2148,7 +2150,7 @@ kindleTheInnerFlameSpec s registry =
           asks = State.execState (Engine.runGame offered gs (S.cast S.alice kindle)) []
       case asks of
         pool@[first, second, _, _] : _ ->
-          Spec.assertEqWith s "CR 701.4a three asks, each without the objects already beheld" asks [pool, pool List.\\ [first], pool List.\\ [first, second]]
+          Spec.assertEqWith s "CR 701.4a three asks, each without the objects already beheld" asks [pool, pool \\ [first], pool \\ [first, second]]
         _ -> Spec.assertFailure s ("expected a first ask over four Elementals, got " <> show asks)
 
 -- alice's Kindle in her graveyard over two Mountains, a Glacial Crasher and a
@@ -3179,12 +3181,12 @@ avengeSpec s registry =
           setup =
             S.board
               ( seat S.alice
-                  NonEmpty.:| [ (seat S.bob) {Seat.battlefield = Seq.singleton (S.settled "raider" "Goblin Piker")},
-                                (seat S.carol)
-                                  { Seat.battlefield = Seq.fromList (replicate 4 (S.permanent "Plains")),
-                                    Seat.hand = Seq.singleton (S.aliased "avenge" (S.cardSetup "Avenge"))
-                                  }
-                              ]
+                  :| [ (seat S.bob) {Seat.battlefield = Seq.singleton (S.settled "raider" "Goblin Piker")},
+                       (seat S.carol)
+                         { Seat.battlefield = Seq.fromList (replicate 4 (S.permanent "Plains")),
+                           Seat.hand = Seq.singleton (S.aliased "avenge" (S.cardSetup "Avenge"))
+                         }
+                     ]
               )
               S.alice
               S.precombatMain
@@ -3310,7 +3312,7 @@ humiliationSpec s registry =
           piker <- S.printingOf s registry "Goblin Piker"
           humiliation <- S.printingOf s registry "Patriar's Humiliation"
           unsummon <- S.printingOf s registry "Unsummon"
-          pure (humiliatedBoard base victim plains island piker humiliation unsummon)
+          pure (SpecialActionSpec.humiliatedBoard base victim plains island piker humiliation unsummon)
     -- Two spells were cast this turn, so a Thrasta keeping its ability costs
     -- {4}{G}{G}, and six Forests pay it.
     Spec.it s "CR 601.2f a Thrasta that perpetually lost all abilities is not reduced" $ do
@@ -5452,13 +5454,13 @@ groupedActivationSpec s = Spec.describe s "Grouped mana activations" $ do
       green = unit (ManaType.Colored Color.Green)
       red = unit (ManaType.Colored Color.Red)
       blue = unit (ManaType.Colored Color.Blue)
-      activation oid spent added = ManaActivation.MkManaActivation {ManaActivation.sources = ObjectId.MkObjectId oid NonEmpty.:| [], ManaActivation.spent = spent, ManaActivation.added = added, ManaActivation.reversible = True}
+      activation oid spent added = ManaActivation.MkManaActivation {ManaActivation.sources = ObjectId.MkObjectId oid :| [], ManaActivation.spent = spent, ManaActivation.added = added, ManaActivation.reversible = True}
       -- Llanowar Elves' {G} pays Skyshroud Elf's {1}, which adds {R}.
       elves = activation 1 [] [green]
       skyshroud = activation 2 [green] [red]
       -- A third spends {U} from the pool the window opened on.
       outside = activation 3 [blue] [green]
-      members = elves NonEmpty.:| [skyshroud, outside]
+      members = elves :| [skyshroud, outside]
   Spec.it s "CR 734.1 a group whose member spent another member's mana replays as its members do" $ do
     Spec.assertEqWith s "the members in order replay" (Cost.replayActivations [blue] (NonEmpty.toList members)) (Just [red, green])
     Spec.assertEqWith s "and so does the group" (Cost.replayActivations [blue] [Cost.groupActivations members]) (Just [red, green])

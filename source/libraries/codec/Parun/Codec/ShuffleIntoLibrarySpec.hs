@@ -1,6 +1,6 @@
 module Parun.Codec.ShuffleIntoLibrarySpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ShuffleIntoLibrary as ShuffleIntoLibrary
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.ShuffleIntoLibrary" $ do
       ShuffleIntoLibrary.codec
       ( ShuffleIntoLibrary.MkShuffleIntoLibrary
           { ShuffleIntoLibrary.library = Nothing,
-            ShuffleIntoLibrary.ref = ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "hand")) NonEmpty.:| [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "graveyard"))]),
+            ShuffleIntoLibrary.ref = ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "hand")) :| [ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "graveyard"))]),
             ShuffleIntoLibrary.slot = Nothing
           }
       )

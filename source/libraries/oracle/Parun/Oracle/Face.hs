@@ -3,7 +3,7 @@
 module Parun.Oracle.Face where
 
 import qualified Data.List as List
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -36,7 +36,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 -- here.
 token :: (Keyword.Keyword -> [Text.Text]) -> Card.Card -> [(Text.Text, Text.Text)]
 token named card = case Card.faces card of
-  face NonEmpty.:| []
+  face :| []
     | Card.layout card == Layout.Normal,
       Just (Quantity.Literal p) <- fmap Power.unwrap (Face.power face),
       Just (Quantity.Literal t) <- fmap Toughness.unwrap (Face.toughness face),

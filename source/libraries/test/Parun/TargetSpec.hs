@@ -71,7 +71,6 @@
 -- the stack.
 module Parun.TargetSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -349,7 +348,7 @@ pentarchPaladinSpec s registry = Spec.describe s "Pentarch Paladin" $ do
                           }
                     }
                 )
-                (S.cast S.bob murderId Monad.>> Stack.resolveTop)
+                (S.cast S.bob murderId >> Stack.resolveTop)
             resolved = resolve murdered
         Spec.assertBool s (not (S.onBattlefield pikerId resolved)) "the Piker is destroyed by the dead Paladin's ability"
         Spec.assertBool s (not (S.onBattlefield paladinId murdered)) "because the Paladin had already left before it resolved"

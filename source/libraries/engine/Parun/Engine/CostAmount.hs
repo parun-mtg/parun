@@ -6,11 +6,10 @@ module Parun.Engine.CostAmount where
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
 import qualified Data.Monoid as Monoid
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Types.CardsFromHand as CardsFromHand
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
@@ -31,7 +30,7 @@ import qualified Parun.Types.TapPermanents as TapPermanents
 -- component carrying it. X's mana half is Parun.Engine.Cost.substituteX's; a
 -- count announced beside it (March of Wretched Sorrow's cards exiled) has no
 -- other half.
-substituteAnnounced :: SlotName.SlotName -> Natural -> Cost keyword -> Cost keyword
+substituteAnnounced :: SlotName.SlotName -> Natural.Natural -> Cost.Cost keyword -> Cost.Cost keyword
 substituteAnnounced slot n cost = cost {Cost.components = fmap (fixCriteria . Identity.runIdentity . traverseAmount (Identity.Identity . fixAt)) (Cost.components cost)}
   where
     fixAt amount = if amount == CostAmount.Announced slot then CostAmount.Fixed n else amount

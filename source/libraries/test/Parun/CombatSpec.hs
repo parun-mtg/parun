@@ -17,6 +17,7 @@ module Parun.CombatSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -360,7 +361,7 @@ defendingPlayerSpec s registry = Spec.describe s "DefendingPlayer" $ do
                   { TurnRegisters.activePlayer = S.alice
                   }
             )
-            (Setup.emptyGame (S.carol NonEmpty.:| [S.alice, S.bob]))
+            (Setup.emptyGame (S.carol :| [S.alice, S.bob]))
 
     Spec.assertEqWith s "bob, the seat after alice, comes first" (Combat.attackableOpponents rotated) [S.bob, S.carol]
     let rotatedFour =
@@ -370,7 +371,7 @@ defendingPlayerSpec s registry = Spec.describe s "DefendingPlayer" $ do
                   { TurnRegisters.activePlayer = S.alice
                   }
             )
-            (Setup.emptyGame (S.carol NonEmpty.:| [S.dave, S.alice, S.bob]))
+            (Setup.emptyGame (S.carol :| [S.dave, S.alice, S.bob]))
 
     Spec.assertEqWith s "and the wrap-around follows the seating, not the ids" (Combat.attackableOpponents rotatedFour) [S.bob, S.carol, S.dave]
   Spec.it s "CR 506.2 the designation does not outlive the combat phase" $ do
@@ -2395,7 +2396,7 @@ creatureBattleDeclarationSpec s registry = Spec.describe s "CreatureBattleDeclar
                 (S.battlefield S.alice [S.settled "first" "Plains", S.settled "second" "Plains"])
                   { Seat.hand = Seq.singleton (S.aliased "spell" (S.cardSetup "Synthetic Siege Muster"))
                   }
-              setup = S.board (mine NonEmpty.:| [S.playerSetup S.bob]) S.alice S.declareAttackers
+              setup = S.board (mine :| [S.playerSetup S.bob]) S.alice S.declareAttackers
               choices =
                 Choices.none
                   { Choices.modes = Just (Seq.singleton (ModeIndex.MkModeIndex mode)),

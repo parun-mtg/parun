@@ -10,19 +10,18 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Types.Bookkeeping as Bookkeeping
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.Phase as Phase
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -30,13 +29,13 @@ import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TriggerCondition as TriggerCondition
-import Parun.Types.TriggeredAbility (TriggeredAbility)
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 
 -- CR 726.2's end step draw. Controller-scoped to the monarch, so
 -- @Relative You@ plus the monarch as "you" is exactly the monarch's own end
 -- step.
-endStepDraw :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+endStepDraw :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 endStepDraw =
   Mint.trigger
     (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
@@ -44,7 +43,7 @@ endStepDraw =
 
 -- CR 726.2's crown steal. Controlled by the current monarch; makes a DIFFERENT
 -- player (the damager's controller) the monarch.
-crownSteal :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+crownSteal :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 crownSteal =
   Mint.trigger
     TriggerCondition.CreatureDealtCombatDamageToMonarch
@@ -63,7 +62,7 @@ crownSteal =
 -- either way. Proved by Parun.EventTriggerSpec's "CR 726.4/800.4d lethal combat
 -- damage to the monarch crowns the active player, not the damager's
 -- controller".
-abilities :: GameState -> [(PlayerId, TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]
+abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs = case GameState.monarch gs of
   Nothing -> []
   Just monarch -> [(monarch, endStepDraw), (monarch, crownSteal)]
@@ -97,7 +96,7 @@ abilities gs = case GameState.monarch gs of
 -- between two settles at all. data/scenarios/library-order/'s "a crown that goes
 -- to an opponent and back inside one resolution still frees the prisoner" is the
 -- proof (see #208).
-crown :: PlayerId -> GameState -> GameState
+crown :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 crown pid gs =
   if GameState.monarch gs == Just pid
     then gs
@@ -151,7 +150,7 @@ crown pid gs =
 -- directly, and rightly: it crowns nobody, so it records no event and marks no
 -- watch. "An opponent becomes the monarch" is never satisfied by there being no
 -- monarch.
-reassignOnDeparture :: PlayerId -> Game ()
+reassignOnDeparture :: PlayerId.PlayerId -> Game.Type.Game ()
 reassignOnDeparture leaving = do
   held <- State.gets GameState.monarch
   Monad.when (held == Just leaving) $ do

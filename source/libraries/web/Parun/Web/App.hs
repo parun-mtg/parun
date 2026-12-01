@@ -5,7 +5,7 @@ module Parun.Web.App where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Patch as Patch
@@ -36,7 +36,7 @@ step app msg running =
 
 -- | An event of this type at the end of the path, sent to the handler the
 -- shown view has for it (Html.handler); Nothing where none handles it.
-dispatch :: App model msg -> Text.Text -> Seq.Seq Natural -> Running model msg -> Maybe (Running model msg, Seq.Seq (Patch.Patch msg))
+dispatch :: App model msg -> Text.Text -> Seq.Seq Natural.Natural -> Running model msg -> Maybe (Running model msg, Seq.Seq (Patch.Patch msg))
 dispatch app event path running = case Html.handler event path $ shown running of
   Nothing -> Nothing
   Just msg -> Just $ step app msg running

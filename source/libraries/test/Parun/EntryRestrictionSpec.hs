@@ -43,9 +43,9 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import Parun.PreventionSpec (wasAskedToReplace)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
-import Parun.ShieldCounterSpec (aimingAtObject)
+import qualified Parun.ShieldCounterSpec as ShieldCounterSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
@@ -245,7 +245,7 @@ replacedTokenCase s registry = do
         queen <- S.printingOf s registry "Queen Allenal of Ruadach"
         let (dryadId, g1) = S.addPermanent dryad S.alice (S.landsInPlay island 3)
             (g2, spell) = S.handOne counterpart (place S.alice (season : queen : worms) g1)
-        let (after, responses) = run (aimingAtObject dryadId) spell g2
+        let (after, responses) = run (ShieldCounterSpec.aimingAtObject dryadId) spell g2
         pure (arrivals g2 after, after, responses)
       squirrel worms = do
         mountain <- S.printingOf s registry "Mountain"
@@ -256,18 +256,18 @@ replacedTokenCase s registry = do
         limb <- S.printingOf s registry "Life and Limb"
         let (pikerId, g1) = S.addPermanent piker S.bob (S.landsInPlay mountain 4)
             (g2, spell) = S.handOne employment (place S.alice (chatterfang : nexus : limb : worms) g1)
-        pure (fst (run (aimingAtObject pikerId) spell g2))
+        pure (fst (run (ShieldCounterSpec.aimingAtObject pikerId) spell g2))
   Spec.it s "CR 616.1 without Worms the Arbor's token copy is doubled and brings a Soldier" $ do
     (arrived, after, responses) <- arbor []
     Spec.assertEqWith s "the Soldier was created" (onBoard S.alice "Soldier Token" after > 0) True
     Spec.assertEqWith s "and the Arbor's copies beside it" (length arrived > onBoard S.alice "Soldier Token" after) True
-    Spec.assertBool s (wasAskedToReplace responses) "alice ordered the two replacements"
+    Spec.assertBool s (PreventionSpec.wasAskedToReplace responses) "alice ordered the two replacements"
   Spec.it s "CR 614.17c a token copy of a land under Worms is not created, and nothing replaces it" $ do
     worms <- S.printingOf s registry "Worms of the Earth"
     (arrived, after, responses) <- arbor [worms]
     Spec.assertEqWith s "the counterpart resolved into alice's graveyard (CR 608.2n)" (elem (named "Cackling Counterpart") (namesIn Zone.Graveyard S.alice after)) True
     Spec.assertEqWith s "CR 111.5 no copy, and CR 614.17c no Soldier" arrived []
-    Spec.assertBool s (not (wasAskedToReplace responses)) "CR 614.17c no replacement was offered"
+    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace responses)) "CR 614.17c no replacement was offered"
   Spec.it s "CR 614.1a without Worms the Treasure brings a Squirrel" $ do
     after <- squirrel []
     Spec.assertEqWith s "one Treasure" (onBoard S.alice "Treasure Token" after) 1

@@ -42,8 +42,8 @@
 -- Those are damageSpec and defeatSpec below.
 module Parun.BattleSpec where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -447,7 +447,7 @@ sacrificedMidToll s registry theirs hers = do
           pay :: Prompt.Prompt r -> r
           pay p = case p of
             Prompt.ChooseManaSource _ _ _ candidates _ ->
-              List.find (== mountain) (NonEmpty.toList candidates) Applicative.<|> List.find (== ironworks) (NonEmpty.toList candidates)
+              Foldable.asum [List.find (== mountain) (NonEmpty.toList candidates), List.find (== ironworks) (NonEmpty.toList candidates)]
             Prompt.ChooseSacrifices _ _ _ candidates _ _ -> Set.filter (== battle) (Set.fromList candidates)
             _ -> attackTheBattle battle p
           after = S.runPure pay declaring (Combat.declareAttackers S.manaPerformer S.alice)

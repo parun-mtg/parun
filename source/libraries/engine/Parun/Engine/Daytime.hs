@@ -31,7 +31,6 @@ module Parun.Engine.Daytime where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -39,14 +38,12 @@ import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Restamp as Restamp
-import Parun.Types.Daytime (Daytime)
 import qualified Parun.Types.Daytime as Daytime
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 
 -- | CR 702.145: does this permanent have daybound, or nightbound, as the layer
@@ -59,7 +56,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 --
 -- MEMBERSHIP, not a count: both rules ask whether a permanent HAS the keyword, so
 -- a second instance turns nothing over twice.
-hasKeyword :: Keyword.Keyword -> Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> Bool
+hasKeyword :: Keyword.Keyword -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
 hasKeyword kw pcs oid = case Map.lookup oid pcs of
   Nothing -> False
   Just pc -> Map.member kw (PC.keywords pc)
@@ -83,7 +80,7 @@ hasKeyword kw pcs oid = case Map.lookup oid pcs of
 --
 -- Ascending, so the answer is deterministic; `turnDue` below re-orders it into CR
 -- 613.7m's before anything is written.
-dueToTurn :: GameState -> [ObjectId]
+dueToTurn :: GameState.GameState -> [ObjectId.ObjectId]
 dueToTurn gs = case GameState.daytime gs of
   Nothing -> []
   Just designation ->
@@ -140,7 +137,7 @@ dueToTurn gs = case GameState.daytime gs of
 -- record here reddens that case's hand assertion and leaves every case in
 -- Parun.DaytimeSpec green, the one asserting the permanent turned over included:
 -- the record is what is lost, not the turn.
-turnDue :: Game Bool
+turnDue :: Game.Type.Game Bool
 turnDue = do
   gs <- State.get
   case dueToTurn gs of
@@ -183,7 +180,7 @@ turnDue = do
 -- not "day becomes night" (Firmament Sage's ruling of 2021-09-24).
 -- data/scenarios/firmament-sage-draws-when-day-becomes-night-not-when-it-first-becomes-day.json
 -- proves both halves.
-becomes :: Daytime -> Game Bool
+becomes :: Daytime.Daytime -> Game.Type.Game Bool
 becomes designation = do
   gs <- State.get
   case GameState.daytime gs of
@@ -238,7 +235,7 @@ becomes designation = do
 -- projecting only if one is found -- would be exact today only because nothing
 -- in the pool grants daybound, and that is a claim about the card pool rather
 -- than about the rules.
-settle :: Game Bool
+settle :: Game.Type.Game Bool
 settle = do
   gs <- State.get
   case GameState.daytime gs of
@@ -273,7 +270,7 @@ settle = do
 -- CR 502.2a's reading for the shared team turns option needs no arm here: the
 -- count is the most any one player on the previous active team cast, which
 -- answers "none of them" and "any of them two or more" alike.
-untapCheck :: Game Bool
+untapCheck :: Game.Type.Game Bool
 untapCheck = do
   gs <- State.get
   case GameState.daytime gs of

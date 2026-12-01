@@ -23,7 +23,6 @@ module Parun.Engine.PlayerDesignation where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -33,14 +32,13 @@ import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.CardType as CardType
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -50,7 +48,7 @@ import qualified Parun.Types.Supertype as Supertype
 -- Engine.performSettle's loop going -- a mark gained here turns on the "as long
 -- as you have" clauses that read it, and CR 702.131d\/702.195c want those applied
 -- before triggers are checked.
-settle :: Game Bool
+settle :: Game.Type.Game Bool
 settle = do
   gs <- State.get
   let gains = gaining (Projection.projectAll gs) gs
@@ -81,7 +79,7 @@ settle = do
 --
 -- Ascending, and the two rules in a fixed order, so the pass's writes are
 -- deterministic.
-gaining :: Map ObjectId PC.ProjectedCharacteristics -> GameState -> [(PlayerId, PlayerDesignation.PlayerDesignation)]
+gaining :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
 gaining pcs gs =
   owed Keyword.Ascend PlayerDesignation.CitysBlessing citysBlessingThreshold (const True)
     <> owed Keyword.Storied PlayerDesignation.EnduringStory 3 storyMaterial
@@ -103,7 +101,7 @@ gaining pcs gs =
     carriers = [([c], PC.keywords pc) | (oid, c) <- controlled, Just pc <- [Map.lookup oid pcs]] <> planar
     counted matches pid = length [() | (oid, c) <- controlled, c == pid, maybe False matches (Map.lookup oid pcs)]
     holds pid mark = maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))
-    owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId, PlayerDesignation.PlayerDesignation)]
+    owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
     owed kw mark threshold matches =
       [ (pid, mark)
       | pid <- Map.keys (GameState.players gs),
@@ -124,7 +122,7 @@ storyMaterial pc =
 -- | The ACTION half of both rules: "you get\/have [the mark] for the rest of the
 -- game". A set-insert and nothing else -- CR 702.131c and CR 702.195b give each
 -- mark no rules meaning beyond being a marker, and no rule takes either back.
-grant :: PlayerId -> PlayerDesignation.PlayerDesignation -> GameState -> GameState
+grant :: PlayerId.PlayerId -> PlayerDesignation.PlayerDesignation -> GameState.GameState -> GameState.GameState
 grant pid mark gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.designations = Set.insert mark (Player.designations p)}) pid (GameState.players gs)}
 
@@ -153,7 +151,7 @@ grant pid mark gs =
 -- that has one hands `settle` the same mark an instant later, so no gameplay-level
 -- assertion can tell the two apart. Rule 702.131a's own wording is what it rests
 -- on.
-ascendOnSpellResolution :: ObjectId -> PlayerId -> Game ()
+ascendOnSpellResolution :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 ascendOnSpellResolution oid controller = do
   gs <- State.get
   let ascends =

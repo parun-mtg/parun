@@ -12,7 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
@@ -47,7 +47,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
@@ -59,7 +59,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- Move every object a player owns onto their library (mirror of
 -- SetupSpec.poolToLibrary), to craft a known-size, identity-shuffled library.
-poolToLibrary :: PlayerId -> GameState.GameState -> GameState.GameState
+poolToLibrary :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 poolToLibrary pid gs =
   let mine = Map.keys (Map.filter (\o -> Object.owner o == pid) (GameState.objects gs))
       onLibrary o = o {Object.zone = Zone.Library}
@@ -81,10 +81,10 @@ libraryGameWith settings mountain n =
       addMany pid g = List.foldl' (\h _ -> snd (S.addPermanent mountain pid h)) g (replicate n ())
    in poolToLibrary S.bob (poolToLibrary S.alice (addMany S.bob (addMany S.alice g0)))
 
-libSize :: PlayerId -> GameState.GameState -> Int
+libSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 libSize pid gs = length (Game.zoneMembers Zone.Library pid gs)
 
-libBottom :: Int -> PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+libBottom :: Int -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 libBottom k pid gs = reverse (take k (reverse (Game.zoneMembers Zone.Library pid gs)))
 
 -- Keep always: reproduces the pre-mulligan draw.
@@ -94,7 +94,7 @@ keepAnswer p = case p of
   _ -> S.identityAnswer p
 
 -- Mulligan while fewer than `k` taken, then keep. Bottom the first `count`.
-mulliganUpTo :: Natural -> Prompt.Prompt r -> r
+mulliganUpTo :: Natural.Natural -> Prompt.Prompt r -> r
 mulliganUpTo k p = case p of
   Prompt.DeclareMulligan _ _ offer ->
     if MulliganOffer.taken offer < k then MulliganDecision.Mulligan else MulliganDecision.Keep
@@ -125,7 +125,7 @@ run3 answer gs = snd (Engine.runGamePure answer gs (Mulligan.openingHands S.perf
 -- further mulligans"): a hand of zero is a forced keep and is never asked. So
 -- counting asks is how CR 103.5c's second clause -- the free mulligan does not
 -- count toward the number of mulligans a player may take -- becomes observable.
-recordAlwaysMulligan :: Prompt.Prompt r -> State.State [PlayerId] r
+recordAlwaysMulligan :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
 recordAlwaysMulligan p = case p of
   Prompt.DeclareMulligan _ pid _ -> do
     State.modify' (pid :)
@@ -222,7 +222,7 @@ usePowder p = case p of
 -- Takes the offered CR 103.5b action whose index is `i`, and always keeps.
 -- Answering by INDEX is the whole point: the fixture card grants two actions, so
 -- the ObjectId alone would not say which of them was taken.
-useActionAt :: Natural -> Prompt.Prompt r -> r
+useActionAt :: Natural.Natural -> Prompt.Prompt r -> r
 useActionAt i p = case p of
   Prompt.MulliganAction _ _ candidates ->
     List.find (\(_, index) -> index == HandActionIndex.MkHandActionIndex i) candidates
@@ -272,7 +272,7 @@ twofoldLeylineGame leyline mountain n =
 -- Takes the CR 103.6 action at the next index of `picks` on each offer, declines
 -- once the list runs out or the index is not offered, and keeps; every offer's
 -- candidate list is recorded. By INDEX for useActionAt's reason.
-takeOpeningAt :: [Natural] -> Prompt.Prompt r -> State.State [[(ObjectId.ObjectId, HandActionIndex.HandActionIndex)]] r
+takeOpeningAt :: [Natural.Natural] -> Prompt.Prompt r -> State.State [[(ObjectId.ObjectId, HandActionIndex.HandActionIndex)]] r
 takeOpeningAt picks p = case p of
   Prompt.OpeningHandAction _ _ candidates -> do
     seen <- State.get
@@ -407,7 +407,7 @@ recordWindowRound p = case p of
 -- alice keeps at once; bob mulligans twice then keeps. Every window is
 -- declined, and each offer's player is recorded, so a test can prove a player
 -- who has kept is never offered again.
-recordWindowPlayers :: Prompt.Prompt r -> State.State [PlayerId] r
+recordWindowPlayers :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
 recordWindowPlayers p = case p of
   Prompt.MulliganAction _ pid _ -> do
     State.modify' (pid :)
@@ -420,7 +420,7 @@ recordWindowPlayers p = case p of
 -- and mulligans her twice before keeping; everyone else keeps at once. What the
 -- offer SAYS is the point: `taken` and the cards the next mulligan would bottom
 -- are different numbers once CR 103.5c's free mulligan exists.
-recordOffers :: Prompt.Prompt r -> State.State [(Natural, Natural)] r
+recordOffers :: Prompt.Prompt r -> State.State [(Natural.Natural, Natural.Natural)] r
 recordOffers p = case p of
   Prompt.DeclareMulligan _ pid offer ->
     if pid == S.alice
@@ -487,7 +487,7 @@ declineOpeningAction p = case p of
 
 -- Records the prompt stream as tags, so a test can prove CR 103.6's window opens
 -- only once the whole CR 103.5 process is complete, and in turn order.
-recordOpeningOrder :: Prompt.Prompt r -> State.State [(Text.Text, PlayerId)] r
+recordOpeningOrder :: Prompt.Prompt r -> State.State [(Text.Text, PlayerId.PlayerId)] r
 recordOpeningOrder p = case p of
   Prompt.DeclareMulligan _ pid _ -> do
     State.modify' ((Text.pack "declare", pid) :)
@@ -499,7 +499,7 @@ recordOpeningOrder p = case p of
 
 -- Records each DeclareMulligan's pid, so the test can assert a kept player is
 -- not asked again. Alice keeps immediately; bob mulligans twice then keeps.
-recordAsks :: Prompt.Prompt r -> State.State [PlayerId] r
+recordAsks :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
 recordAsks p = case p of
   Prompt.DeclareMulligan _ pid offer -> do
     State.modify' (pid :)

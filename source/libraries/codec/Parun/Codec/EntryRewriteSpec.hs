@@ -1,6 +1,6 @@
 module Parun.Codec.EntryRewriteSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -387,6 +387,6 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     Common.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.InOrder (EntryRewrite.ChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType Nothing) NonEmpty.:| [EntryRewrite.OrTapped (OrTapped.MkOrTapped (EntryPrice.PayLife 2) Nothing Nothing)]))
+      (EntryRewrite.InOrder (EntryRewrite.ChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType Nothing) :| [EntryRewrite.OrTapped (OrTapped.MkOrTapped (EntryPrice.PayLife 2) Nothing Nothing)]))
       " {\"type\":\"InOrder\",\"value\":[{\"type\":\"ChooseQuality\",\"value\":{\"type\":\"Subtype\",\"value\":{\"family\":\"BasicLandType\"}}},{\"type\":\"OrTapped\",\"value\":{\"price\":{\"type\":\"PayLife\",\"value\":2}}}]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

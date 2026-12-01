@@ -1,6 +1,6 @@
 module Parun.Codec.QuantitySpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -547,7 +547,7 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     Common.assertCodec
       s
       Quantity.codec
-      (Quantity.AtMost (AtMost.MkAtMost (Quantity.InSlot (SlotName.MkSlotName (Text.pack "dealt"))) (Quantity.Literal 3 NonEmpty.:| [])))
+      (Quantity.AtMost (AtMost.MkAtMost (Quantity.InSlot (SlotName.MkSlotName (Text.pack "dealt"))) (Quantity.Literal 3 :| [])))
       " {\"type\":\"AtMost\",\"value\":{\"quantity\":{\"type\":\"InSlot\",\"value\":\"dealt\"},\"limits\":[{\"type\":\"Literal\",\"value\":3}]}} "
   -- CR 702.191a's amount.
   Spec.it s "ManaSpent" $

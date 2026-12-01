@@ -12,12 +12,12 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Defender as Defender
-import Parun.Engine.Event.Binding (admitsAttacker, admitsDeparture, admittedAt, admittedAttackers, admittedDepartures, admittedPreventedSources, attackedBy, combatDamagerOn, declaringPlayers, postEventView, teamDeclaration)
+import qualified Parun.Engine.Event.Binding as Event.Binding
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
@@ -61,7 +61,7 @@ import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
-import Parun.Types.Binding (Binding)
+import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.BlockRole as BlockRole
@@ -114,9 +114,7 @@ import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipOutcome as FlipOutcome
-import Parun.Types.GameEvent (GameEvent)
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
@@ -141,7 +139,7 @@ import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -161,7 +159,7 @@ import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerExpends as PlayerExpends
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -195,7 +193,6 @@ import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.Transformed as Transformed
-import Parun.Types.TriggerCondition (TriggerCondition)
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerSource as TriggerSource
@@ -208,7 +205,6 @@ import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
-import Parun.Types.Zone (Zone)
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -216,7 +212,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- this turn, read out of the turn-scoped event log. Only Combat.declareAttackers
 -- appends the event, which keeps CR 508.4's creature put onto the battlefield
 -- attacking -- one that never attacked -- out of the count.
-declarationsOf :: ObjectId -> GameState -> Int
+declarationsOf :: ObjectId.ObjectId -> GameState.GameState -> Int
 declarationsOf bearer gs =
   let declaredIt event = case event of
         GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared oid _ _ _ _ _) -> oid == bearer
@@ -232,11 +228,11 @@ declarationsOf bearer gs =
 -- CR 508.1k has already made it attacking, so an Equipment CR 704.5n has
 -- unattached since still equips it (data/scenarios's
 -- super-soldier-serum-fires-though-the-attack-toll-knocks-it-off-its-host).
-attacks :: Filter.Context -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> [GameEvent] -> GameState -> ObjectId -> PlayerId -> AttackTrigger.AttackTrigger -> GameEvent -> Bool
+attacks :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackTrigger.AttackTrigger -> GameEvent.GameEvent -> Bool
 attacks context board atEvent groupEvents gs bearer you trigger event = case (trigger, event) of
   (AttackTrigger.Attacker t, GameEvent.AttackerDeclared d) ->
     let attacker = AttackerDeclared.attacker d
-     in admittedAt context board gs attacker (AttackerTrigger.creature t)
+     in Event.Binding.admittedAt context board gs attacker (AttackerTrigger.creature t)
           && attackerTargetHolds context gs bearer you (AttackerTrigger.target t) d
           && attackCompanyHolds context board gs attacker (AttackerTrigger.company t) d
           && case AttackerTrigger.frequency t of
@@ -276,7 +272,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
         -- apart (docs/decisions.md, "Whom Attuma's Merfolk attack").
         countHolds = case AttackedTrigger.attackers t of
           Nothing -> True
-          Just count -> reachesFloor count (fmap (declaredPower gs) (Foldable.toList (attackedBy board gs bearer you t payload)))
+          Just count -> reachesFloor count (fmap (declaredPower gs) (Foldable.toList (Event.Binding.attackedBy board gs bearer you t payload)))
      in attackerHolds && attackedHolds && countHolds
   -- CR 508.3c / 508.3d: once per declaration, the declaring player read off the
   -- event rather than TurnRegisters.activePlayer: under the shared team turns
@@ -292,12 +288,12 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- the team's count.
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) ->
     let relation = DeclarationTrigger.player t
-        leads = not (teamDeclaration context relation) || List.find (Filter.relationHolds context relation you) [p | GameEvent.AttackersDeclared p <- groupEvents] == Just attacker
+        leads = not (Event.Binding.teamDeclaration context relation) || List.find (Filter.relationHolds context relation you) [p | GameEvent.AttackersDeclared p <- groupEvents] == Just attacker
      in Filter.relationHolds context relation you attacker
           && leads
           && case DeclarationTrigger.attackers t of
             Nothing -> True
-            Just count -> reachesFloor count (fmap (declaredPower gs) (Foldable.toList (admittedAttackers board gs bearer you (AttackCount.filter count) (declaringPlayers context relation you attacker))))
+            Just count -> reachesFloor count (fmap (declaredPower gs) (Foldable.toList (Event.Binding.admittedAttackers board gs bearer you (AttackCount.filter count) (Event.Binding.declaringPlayers context relation you attacker))))
           && case DeclarationTrigger.frequency t of
             TriggerFrequency.EveryTime -> True
             -- "For the first time each turn" narrows the EVENT, so an earlier
@@ -310,7 +306,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
             TriggerFrequency.FirstTimeEachTurn ->
               let qualifies declared = case DeclarationTrigger.attackers t of
                     Nothing -> True
-                    Just count -> reachesFloor count [stampedPower d | d <- declared, admitsAttacker board gs bearer you (AttackCount.filter count) (AttackerDeclared.attacker d)]
+                    Just count -> reachesFloor count [stampedPower d | d <- declared, Event.Binding.admitsAttacker board gs bearer you (AttackCount.filter count) (AttackerDeclared.attacker d)]
                in length (filter qualifies (declarationsBy attacker gs)) <= 1
           -- As the Attacker arm's: asked of the game the event left, never re-checked
           -- (CR 603.4). data/scenarios's
@@ -323,7 +319,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- off `board` too: data/scenarios's
   -- cloak-of-confusion-fires-though-the-block-toll-knocks-it-off-its-host
   -- proves it.
-  (AttackTrigger.Unblocked f, GameEvent.AttackerUnblocked u) -> admittedAt context board gs (AttackerUnblocked.attacker u) f
+  (AttackTrigger.Unblocked f, GameEvent.AttackerUnblocked u) -> Event.Binding.admittedAt context board gs (AttackerUnblocked.attacker u) f
   _ -> False
 
 -- CR 508.3c / 107.1b: whether declared creatures with these powers, measured,
@@ -336,7 +332,7 @@ reachesFloor count powers = case AttackCount.measure count of
 -- The power AttackerDeclared stamped on this creature as it attacked (Desert
 -- Were-Worm's ruling), the latest declaration's when it attacked in several
 -- combat phases.
-declaredPower :: GameState -> ObjectId -> Integer
+declaredPower :: GameState.GameState -> ObjectId.ObjectId -> Integer
 declaredPower gs oid =
   Maybe.fromMaybe 0 . Maybe.listToMaybe $
     [ stampedPower d
@@ -351,7 +347,7 @@ stampedPower = Maybe.fromMaybe 0 . PC.power . ObjectSnapshot.characteristics . A
 -- CR 508.3c: each declaration `attacker` made this turn, oldest first: the
 -- turn's AttackerDeclared events for that player, cut at each
 -- GameEvent.AttackersDeclared closing one.
-declarationsBy :: PlayerId -> GameState -> [[AttackerDeclared.AttackerDeclared]]
+declarationsBy :: PlayerId.PlayerId -> GameState.GameState -> [[AttackerDeclared.AttackerDeclared]]
 declarationsBy attacker gs = go [] (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)))
   where
     go pending events = case events of
@@ -363,7 +359,7 @@ declarationsBy attacker gs = go [] (fmap LoggedEvent.event (Foldable.toList (Tur
       _ : rest -> go pending rest
 
 -- CR 508.3a: whether the declared attacker is attacking what the trigger asks.
-attackerTargetHolds :: Filter.Context -> GameState -> ObjectId -> PlayerId -> AttackerTarget.AttackerTarget -> AttackerDeclared.AttackerDeclared -> Bool
+attackerTargetHolds :: Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackerTarget.AttackerTarget -> AttackerDeclared.AttackerDeclared -> Bool
 attackerTargetHolds context gs bearer you target d = case target of
   AttackerTarget.AnyTarget -> True
   -- CR 508.5 / 508.5a resolve an attacked planeswalker to its controller, and
@@ -391,7 +387,7 @@ attackerTargetHolds context gs bearer you target d = case target of
 
 -- CR 506.5 / 506.6 / 702.149a: whether the rest of the declaration is what the
 -- trigger asks.
-attackCompanyHolds :: Filter.Context -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> AttackCompany.AttackCompany -> AttackerDeclared.AttackerDeclared -> Bool
+attackCompanyHolds :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> AttackCompany.AttackCompany -> AttackerDeclared.AttackerDeclared -> Bool
 attackCompanyHolds context board gs attacker company d = case company of
   AttackCompany.AnyCompany -> True
   -- "The ONLY creature declared": one number, never a floor.
@@ -403,7 +399,7 @@ attackCompanyHolds context board gs attacker company d = case company of
   -- Each companion is read off the declaration's board sample (admittedAt, CR
   -- 603.10), so one CR 704.5g has destroyed since still has its power.
   AttackCompany.WithAnother f ->
-    let admits other = other /= attacker && admittedAt context board gs other f
+    let admits other = other /= attacker && Event.Binding.admittedAt context board gs other f
      in any admits (Map.keys (declaredTargets gs))
 
 -- CR 506.5 / 506.6 / 702.149a: this combat's declaration, each creature declared
@@ -415,7 +411,7 @@ attackCompanyHolds context board gs attacker company d = case company of
 -- and hopeful-initiate-trains-beside-a-co-attacker-that-died-after-the-declaration
 -- prove it. Count.declaredThisCombat leaves out a creature lost before CR
 -- 508.1k (docs/decisions.md, "Attacks alone after a sacrificed co-attacker").
-declaredTargets :: GameState -> Map.Map ObjectId AttackTarget.AttackTarget
+declaredTargets :: GameState.GameState -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget
 declaredTargets gs = Map.fromList [(AttackerDeclared.attacker d, AttackerDeclared.target d) | d <- Count.declaredThisCombat gs]
 
 -- CR 509.3e on the effect road (BlockProducer.ByEffect): whether this arrival
@@ -423,7 +419,7 @@ declaredTargets gs = Map.fromList [(AttackerDeclared.attacker d, AttackerDeclare
 -- GameEvent.BecameBlocking per arrival, each carrying the same sets before and
 -- after, so the crossing is answered on the least arrival and refused on the
 -- rest. Parun.CombatCostSpec's SwitchBlockers group proves it for both forms.
-answersEffectCrossing :: ObjectId -> Set.Set ObjectId -> Set.Set ObjectId -> Bool
+answersEffectCrossing :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> Bool
 answersEffectCrossing blocker before after = Set.lookupMin (Set.difference after before) == Just blocker
 
 -- CR 509.3: whether `event` fires a Parun.Types.BlockTrigger. The role says
@@ -443,9 +439,9 @@ answersEffectCrossing blocker before after = Set.lookupMin (Set.difference after
 -- being answered: CR 603.3 puts these triggers on the stack the next time a
 -- player would receive priority, and CR 614.16 can double one token-making
 -- effect into several arrivals at once.
-blocks :: Filter.Context -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> BlockTrigger.BlockTrigger -> GameEvent -> Bool
+blocks :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> BlockTrigger.BlockTrigger -> GameEvent.GameEvent -> Bool
 blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) event =
-  let admits = admittedAt context board gs
+  let admits = Event.Binding.admittedAt context board gs
       tally others = Natural.length . Set.filter (`admits` others)
    in case (role, count, event) of
         -- CR 509.3a: the GROUPED event, which is that rule's "generally ...
@@ -519,7 +515,7 @@ blocks context board gs (BlockTrigger.MkBlockTrigger role creature count _ _) ev
 -- the attack declaration. Counted per VEHICLE, and CR 400.7 mints a new object
 -- on a zone change, so a Vehicle that left and returned becomes crewed for the
 -- first time again.
-crewingsOf :: ObjectId -> GameState -> Int
+crewingsOf :: ObjectId.ObjectId -> GameState.GameState -> Int
 crewingsOf bearer gs =
   let crewedIt event = case event of
         GameEvent.BecameCrewed ev -> Crewing.vehicle ev == bearer
@@ -562,7 +558,7 @@ crewingsOf bearer gs =
 -- against the live pools rather than its own board (CR 603.2), so
 -- Parun.FilterPositionLintSpec's castTriggerCriteria admits the atom only in a
 -- cast trigger with no ordinal.
-castOrdinal :: Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe Zone -> PlayerId -> ObjectId -> GameState -> Maybe Natural
+castOrdinal :: Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe Zone.Zone -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Type.Natural
 castOrdinal context predicate fromZone caster spell gs =
   let counted cast =
         SpellWasCast.player cast == caster
@@ -576,14 +572,14 @@ castOrdinal context predicate fromZone caster spell gs =
 -- alone for "your", and the active players any other reference names off
 -- `bearer` -- one seat outside the shared team turns option, where
 -- Turn.activePlayers is the active player alone.
-stepPlayers :: GameState -> ObjectId -> TurnScope.TurnScope -> PlayerId -> [PlayerId]
+stepPlayers :: GameState.GameState -> ObjectId.ObjectId -> TurnScope.TurnScope -> PlayerId.PlayerId -> [PlayerId.PlayerId]
 stepPlayers gs bearer scope own =
   let named = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) (Projection.sourceContext gs (Just own) bearer) gs
    in filter (Turn.scopeNames named gs scope own) (Turn.activePlayers gs)
 
 -- CR 603.2b: is this the step the StepBegins names, at its ordinal, on a turn
 -- its scope admits? The StepBegins condition's match, and a draw trigger's step.
-stepBeginsAdmits :: (PlayerRef.PlayerRef -> Maybe [PlayerId]) -> GameState -> PlayerId -> StepBegins.StepBegins -> StepBegan.StepBegan -> Bool
+stepBeginsAdmits :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameState.GameState -> PlayerId.PlayerId -> StepBegins.StepBegins -> StepBegan.StepBegan -> Bool
 stepBeginsAdmits scopeNamed gs you (StepBegins.MkStepBegins wanted ordinal scope) (StepBegan.MkStepBegan began active) =
   began == wanted
     && Maybe.maybe True (== stepsOfKindBegun wanted gs) ordinal
@@ -593,7 +589,7 @@ stepBeginsAdmits scopeNamed gs you (StepBegins.MkStepBegins wanted ordinal scope
 -- player had drawn this turn before it began; Nothing before the turn's first
 -- step. Off the turn's log, whose last StepBegan is the step under way;
 -- comprehensions, as Turn.stepsBegun is, so no arm falls through.
-drawsBeforeStep :: PlayerId -> GameState -> Maybe (StepBegan.StepBegan, Natural)
+drawsBeforeStep :: PlayerId.PlayerId -> GameState.GameState -> Maybe (StepBegan.StepBegan, Natural.Type.Natural)
 drawsBeforeStep drawer gs =
   let logged = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
       lastBegan = Maybe.listToMaybe [(i, b) | (i, GameEvent.StepBegan b) <- reverse (zip [0 :: Int ..] logged)]
@@ -614,7 +610,7 @@ drawsBeforeStep drawer gs =
 -- priority boundary.
 --
 -- Turn.stepsBegun reads the log; `isMainPhase` is exhaustive over Phase.
-stepsOfKindBegun :: Phase.Phase -> GameState -> Natural
+stepsOfKindBegun :: Phase.Phase -> GameState.GameState -> Natural.Type.Natural
 stepsOfKindBegun wanted =
   let ofKind phase = if isMainPhase wanted then isMainPhase phase else phase == wanted
    in Natural.length . filter ofKind . Turn.stepsBegun
@@ -637,7 +633,7 @@ isMainPhase phase = case phase of
 -- CR 122.6: a placement off the battlefield is not "counters put on" anything,
 -- asked of the event's snapshot so a card's filter need not ask a zone of a
 -- permanent the counter killed (the mikey-and-leo scenarios prove both).
-countersMoved :: GameState -> PlayerId -> CounterTrigger.CounterTrigger -> GameEvent -> Maybe (Either PlayerId ObjectId, Natural, Natural)
+countersMoved :: GameState.GameState -> PlayerId.PlayerId -> CounterTrigger.CounterTrigger -> GameEvent.GameEvent -> Maybe (Either PlayerId.PlayerId ObjectId.ObjectId, Natural.Type.Natural, Natural.Type.Natural)
 countersMoved gs you counterTrigger event = case (CounterTrigger.motion counterTrigger, event) of
   (CounterMotion.Put relation, GameEvent.CountersPut (CountersPlaced.MkCountersPlaced putter oid kind before after snapshot))
     | wanted kind && ObjectSnapshot.zone snapshot == Zone.Battlefield && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Right oid, before, after)
@@ -659,7 +655,7 @@ admitsKind which kind = case which of
 -- names on this permanent, on the battlefield as countersMoved asks, or on
 -- this player; Nothing for none. Stalwart Successor names any kind, U.S.S.
 -- Enterprise-D, Galaxy-Class charge counters.
-firstPlacementOn :: WhichCounters.WhichCounters Keyword.Type.Keyword -> Either PlayerId ObjectId -> GameState -> Maybe GameEvent
+firstPlacementOn :: WhichCounters.WhichCounters Keyword.Type.Keyword -> Either PlayerId.PlayerId ObjectId.ObjectId -> GameState.GameState -> Maybe GameEvent.GameEvent
 firstPlacementOn which holder gs =
   let placedOnIt event = case event of
         GameEvent.CountersPut placed -> holder == Right (CountersPlaced.object placed) && admitsKind which (CountersPlaced.kind placed) && ObjectSnapshot.zone (CountersPlaced.snapshot placed) == Zone.Battlefield
@@ -672,7 +668,7 @@ firstPlacementOn which holder gs =
 -- against `you`, the keyword off the event (CR 702.165a's "a backup ability"),
 -- the filter off `atEvent`'s view of the targeting object, its last known
 -- information once gone (CR 115.1b's "an Aura spell").
-targetingAdmitted :: Filter.Context -> GameState -> GameState -> PlayerId -> BecomesTargetedTrigger.BecomesTargetedTrigger -> BecameTarget.BecameTarget -> Bool
+targetingAdmitted :: Filter.Context -> GameState.GameState -> GameState.GameState -> PlayerId.PlayerId -> BecomesTargetedTrigger.BecomesTargetedTrigger -> BecameTarget.BecameTarget -> Bool
 targetingAdmitted context atEvent gs you c t =
   Set.member (BecameTarget.kind t) (BecomesTargetedTrigger.kinds c)
     && PlayerRelation.holds (Game.teams gs) (BecomesTargetedTrigger.relation c) you (BecameTarget.controller t)
@@ -681,7 +677,7 @@ targetingAdmitted context atEvent gs you c t =
 
 -- CR 601.2c: the first event this turn that made this recipient a target of a
 -- spell or ability the condition admits; Nothing for none.
-firstTargetingOf :: Filter.Context -> GameState -> GameState -> PlayerId -> BecomesTargetedTrigger.BecomesTargetedTrigger -> Recipient.Recipient -> Maybe BecameTarget.BecameTarget
+firstTargetingOf :: Filter.Context -> GameState.GameState -> GameState.GameState -> PlayerId.PlayerId -> BecomesTargetedTrigger.BecomesTargetedTrigger -> Recipient.Recipient -> Maybe BecameTarget.BecameTarget
 firstTargetingOf context atEvent gs you c targeted =
   Foldable.find
     (\t -> BecameTarget.targeted t == targeted && targetingAdmitted context atEvent gs you c t)
@@ -705,14 +701,14 @@ firstTargetingOf context atEvent gs you c targeted =
 --
 -- Batching is not read here, `leaves`' reason: `batchScoped` plus
 -- eventTriggers' dedup fires a Batching.OneOrMore trigger once (CR 603.2c).
-enters :: Filter.Context -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> PlayerId -> EntersTrigger.EntersTrigger -> GameEvent -> Bool
+enters :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> EntersTrigger.EntersTrigger -> GameEvent.GameEvent -> Bool
 enters context board gs bearer you t event = case Game.enteredBattlefieldChange event of
   Nothing -> False
   Just zc -> watched (ZoneChange.object zc) && entryTriggers gs you bearer zc
   where
     watched entrant = case EntersTrigger.permanent t of
       ActingPermanent.Self -> entrant == bearer
-      ActingPermanent.Matching f -> maybe False (\view -> Filter.matches context view f) (postEventView board gs entrant)
+      ActingPermanent.Matching f -> maybe False (\view -> Filter.matches context view f) (Event.Binding.postEventView board gs entrant)
 
 -- CR 603.6c: a permanent left the battlefield for a destination the trigger
 -- admits, and it is the permanent the trigger watches. An empty destination set
@@ -763,7 +759,7 @@ enters context board gs bearer you t event = case Game.enteredBattlefieldChange 
 -- Batching.OneOrMore trigger answers True for every member of its CR 704.3 /
 -- 608.2f batch, and `batchScoped` plus eventTriggers' dedup within each
 -- Parun.Types.EventGroup is what fires it once (CR 603.2c).
-leaves :: Map.Map SlotName.SlotName Binding -> Filter.Context -> Maybe GameState -> GameState -> ObjectId -> PlayerId -> LeavesTrigger.LeavesTrigger -> GameEvent -> Bool
+leaves :: Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context -> Maybe GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> LeavesTrigger.LeavesTrigger -> GameEvent.GameEvent -> Bool
 leaves bindings context before gs bearer you t event = case event of
   GameEvent.Moved moved ->
     let zc = Moved.change moved
@@ -832,7 +828,7 @@ leaves bindings context before gs bearer you t event = case event of
 -- no zone. Parun.OutsideTheGameSpec's Spirit Mascot case proves it.
 --
 -- Batching is not read here, `leaves`' reason.
-leavesZone :: Maybe GameState -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent -> Bool
+leavesZone :: Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
 leavesZone before board gs bearer you admitsTurn t event = case event of
   GameEvent.Moved m
     | ZoneChange.from (Moved.change m) == LeavesZoneTrigger.from t,
@@ -840,13 +836,13 @@ leavesZone before board gs bearer you admitsTurn t event = case event of
       maybe True (== ZoneChange.to (Moved.change m)) (LeavesZoneTrigger.to t) ->
         admitsTurn t
           && seen (Moved.revealed m)
-          && not (Seq.null (admittedDepartures gs bearer you t m))
+          && not (Seq.null (Event.Binding.admittedDepartures gs bearer you t m))
           && entryTriggers gs you bearer (Moved.change m)
           && deathTriggers before before you bearer (Moved.change m)
   GameEvent.LeftTheGame l
     | LeftTheGame.from l == LeavesZoneTrigger.from t,
       Maybe.isNothing (LeavesZoneTrigger.to t) ->
-        admitsTurn t && admitsDeparture gs bearer you t (LeftTheGame.object l)
+        admitsTurn t && Event.Binding.admitsDeparture gs bearer you t (LeftTheGame.object l)
   -- CR 731.3's departure split, whose origin is the battlefield.
   _ -> False
   where
@@ -897,7 +893,7 @@ leavesZone before board gs bearer you admitsTurn t event = case event of
 -- it, CR 400.7 having minted the arrival a fresh id.
 --
 -- Batching is not read here, `leaves`' reason.
-putIntoZone :: Filter.Context -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> Maybe GameState -> GameState -> ObjectId -> PlayerId -> (PutIntoZoneTrigger.PutIntoZoneTrigger -> Bool) -> PutIntoZoneTrigger.PutIntoZoneTrigger -> GameEvent -> Bool
+putIntoZone :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (PutIntoZoneTrigger.PutIntoZoneTrigger -> Bool) -> PutIntoZoneTrigger.PutIntoZoneTrigger -> GameEvent.GameEvent -> Bool
 putIntoZone context board atEvent before gs bearer you admitsTurn t event = case event of
   GameEvent.Moved m -> admits (Moved.revealed m) (Moved.duringResolution m) (Moved.change m)
   GameEvent.CardArrived zc -> admits True False zc
@@ -932,7 +928,7 @@ putIntoZone context board atEvent before gs bearer you admitsTurn t event = case
 -- there (PlayerEffect.commandCarrier), which no such move takes away?
 -- data/scenarios/planechase/the-dark-barony-sees-a-discarded-nonblack-card.json
 -- is the proof of the second.
-standsThrough :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> Bool
+standsThrough :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Bool
 standsThrough board gs bearer = Map.member bearer board || PlayerEffect.commandCarrier bearer gs
 
 -- CR 603.10a's third and fourth families for a card leaving a zone: a card
@@ -955,12 +951,12 @@ putIntoZoneLooksBack t = Game.isHiddenZone (PutIntoZoneTrigger.to t) || Set.memb
 -- The planeswalker is judged through `board` as damageBy's Filter is: the
 -- damage that empties it of loyalty buries it (CR 704.5i) before the log is
 -- scanned, and it was a planeswalker that player controlled when it was dealt.
-dealtToRelated :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> (PlayerId -> Bool) -> Bool -> Recipient.Recipient -> Bool
+dealtToRelated :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> (PlayerId.PlayerId -> Bool) -> Bool -> Recipient.Recipient -> Bool
 dealtToRelated board gs related orTheirPlaneswalkers target
   | Just pid <- Recipient.playerOf target = related pid
   | orTheirPlaneswalkers,
     Just oid <- Recipient.objectOf target =
-      maybe False theirPlaneswalker (postEventView board gs oid)
+      maybe False theirPlaneswalker (Event.Binding.postEventView board gs oid)
   | otherwise = False
   where
     theirPlaneswalker view = Set.member CardType.Planeswalker (Filter.cardTypes view) && maybe False related (Filter.controller view)
@@ -983,7 +979,7 @@ dealtToRelated board gs related orTheirPlaneswalkers target
 -- for. That the filed board is read rather than the live one is a regression
 -- fence: the suite stays green under the live read, since no scenario has a
 -- silencer leave between the entry and the scan.
-entryTriggers :: GameState -> PlayerId -> ObjectId -> ZoneChange.ZoneChange -> Bool
+entryTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ZoneChange.ZoneChange -> Bool
 entryTriggers gs you bearer zc =
   ZoneChange.to zc /= Zone.Battlefield
     || not (PlayerEffect.silencesEntry you (ZoneChange.object zc) bearer (atEntry gs (ZoneChange.object zc)))
@@ -1000,7 +996,7 @@ entryTriggers gs you bearer zc =
 -- filed before it, answers True. LeavesZone's gate and PutIntoZone's look-back
 -- one are regression fences: no card in data/cards watches a graveyard arrival
 -- from the battlefield through either (grep, 2026-11-14).
-deathTriggers :: Maybe GameState -> Maybe GameState -> PlayerId -> ObjectId -> ZoneChange.ZoneChange -> Bool
+deathTriggers :: Maybe GameState.GameState -> Maybe GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ZoneChange.ZoneChange -> Bool
 deathTriggers effects before you bearer zc =
   ZoneChange.from zc /= Zone.Battlefield
     || ZoneChange.to zc /= Zone.Graveyard
@@ -1023,7 +1019,7 @@ deathTriggers effects before you bearer zc =
 -- with no board filed before it counts none. Whether the bearer is a
 -- permanent (CR 110.1) or an emblem (CR 114.4) is the effect's
 -- (EntriesTrigger.bearers).
-additionalMoveTriggers :: GameState -> PlayerId -> ObjectId -> EventGroup.EventGroup -> Bool -> ZoneChange.ZoneChange -> Natural
+additionalMoveTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> ZoneChange.ZoneChange -> Natural.Type.Natural
 additionalMoveTriggers gs you bearer group looksBack zc
   | ZoneChange.to zc == Zone.Battlefield =
       let atIt = atEntry gs (ZoneChange.object zc)
@@ -1044,7 +1040,7 @@ additionalMoveTriggers gs you bearer group looksBack zc
 -- event, whether the ability's permanent stays or leaves). A look-back ability's event with
 -- no such board left the battlefield as it was: CR 701.6a's countering and CR
 -- 701.31's planeswalking move no permanent, so the after board answers.
-additionalTriggers :: GameState -> PlayerId -> ObjectId -> TriggeredAbility.TriggeredAbility card ability -> EventGroup.EventGroup -> Bool -> Natural
+additionalTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility card ability -> EventGroup.EventGroup -> Bool -> Natural.Type.Natural
 additionalTriggers gs you bearer ability group looksBack = maybe 0 (PlayerEffect.additionalTriggers you bearer ability) (bearerBoard gs bearer group looksBack)
 
 -- CR 613.11 / 101.2: may `ability`, `you`'s triggered ability of `bearer`,
@@ -1052,7 +1048,7 @@ additionalTriggers gs you bearer ability group looksBack = maybe 0 (PlayerEffect
 -- event (Nowhere to Run's "ward abilities of those creatures don't trigger")?
 -- Read off `additionalTriggers`' board, so the silencer must stand on it; a
 -- bearer that was no permanent then answers True.
-bearerTriggers :: GameState -> PlayerId -> ObjectId -> TriggeredAbility.TriggeredAbility card ability -> EventGroup.EventGroup -> Bool -> Bool
+bearerTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility card ability -> EventGroup.EventGroup -> Bool -> Bool
 bearerTriggers gs you bearer ability group looksBack = maybe True (not . PlayerEffect.silencesTriggers you bearer ability) (bearerBoard gs bearer group looksBack)
 
 -- CR 603.2d / 508.3: how many additional times an ability of `you`'s that
@@ -1061,7 +1057,7 @@ bearerTriggers gs you bearer ability group looksBack = maybe True (not . PlayerE
 -- names them, so none for an ability no creature attacking caused). The
 -- bearer and the effects are read off `additionalTriggers`' board, the
 -- attackers off the board after the declaration.
-additionalAttackTriggers :: GameState -> PlayerId -> ObjectId -> EventGroup.EventGroup -> Bool -> Set.Set ObjectId -> Natural
+additionalAttackTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> Set.Set ObjectId.ObjectId -> Natural.Type.Natural
 additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoard gs bearer group looksBack of
   Just board | not (Set.null causers) -> PlayerEffect.additionalMoveTriggers TriggeringMove.Attacking you (Set.toList causers) (bearer, board) board (gameAfter group gs)
   _ -> 0
@@ -1071,14 +1067,14 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- life (Dr. Beverly Crusher), one per effect admitting it; none for any other
 -- event, another player's gain included. The bearer and the effects are read
 -- off `additionalTriggers`' board.
-additionalLifeGainTriggers :: GameState -> PlayerId -> ObjectId -> EventGroup.EventGroup -> Bool -> GameEvent -> Natural
+additionalLifeGainTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> GameEvent.GameEvent -> Natural.Type.Natural
 additionalLifeGainTriggers gs you bearer group looksBack event = case (event, bearerBoard gs bearer group looksBack) of
   (GameEvent.LifeGained change, Just board) | LifeChange.player change == you -> PlayerEffect.additionalMoveTriggers TriggeringMove.GainingLife you [] (bearer, board) board board
   _ -> 0
 
 -- The board `bearer`'s ability on the event of `group` reads, while the bearer
 -- is a permanent on it (`additionalTriggers`).
-bearerBoard :: GameState -> ObjectId -> EventGroup.EventGroup -> Bool -> Maybe GameState
+bearerBoard :: GameState.GameState -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> Maybe GameState.GameState
 bearerBoard gs bearer group looksBack =
   let after = gameAfter group gs
       before = if looksBack then Maybe.maybeToList (Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))) else []
@@ -1086,13 +1082,13 @@ bearerBoard gs bearer group looksBack =
 
 -- The game filed immediately after `entrant` entered the battlefield, or the
 -- live game for an entry none is filed for.
-atEntry :: GameState -> ObjectId -> GameState
+atEntry :: GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 atEntry gs entrant = maybe gs (`gameAfter` gs) (Game.entryGroup entrant gs)
 
 -- The game Event.Trigger.fileBoards filed immediately after the events of
 -- `group` (Snapshots.boardAfterEvent), or `live` for a group none is filed for
 -- yet.
-gameAfter :: EventGroup.EventGroup -> GameState -> GameState
+gameAfter :: EventGroup.EventGroup -> GameState.GameState -> GameState.GameState
 gameAfter group live = Map.findWithDefault live group (Snapshots.boardAfterEvent (GameState.snapshots live))
 
 -- CR 603.2: can any trigger condition read this event? The one exhaustive answer
@@ -1100,7 +1096,7 @@ gameAfter group live = Map.findWithDefault live group (Snapshots.boardAfterEvent
 -- here and nowhere else, since the arms of matchesTriggerGiven fall through on
 -- events they don't read. True promises that an arm reads it; False skips every
 -- arm, so an arm added for a False event never fires until this changes.
-anyTriggerReads :: GameEvent -> Bool
+anyTriggerReads :: GameEvent.GameEvent -> Bool
 anyTriggerReads event = case event of
   GameEvent.Moved {} -> True
   GameEvent.CardArrived {} -> True
@@ -1205,20 +1201,20 @@ anyTriggerReads event = case event of
 -- too late; the one filed before it (Snapshots.boardBeforeEvent) is a
 -- look-back's (CR 603.10a). The group's logged events are the whole CR 608.2f
 -- batch, for an arm that totals over it.
-matchesTriggerGiven :: Map.Map SlotName.SlotName Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> EventGroup.EventGroup -> GameState -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> Bool
+matchesTriggerGiven :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> EventGroup.EventGroup -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 matchesTriggerGiven bindings frozen board group gs =
   let groupEvents = [LoggedEvent.event logged | logged <- Foldable.toList (Turn.eventsThisTurn gs), LoggedEvent.group logged == group]
    in matchesAt bindings frozen board (gameAfter group gs) (Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))) groupEvents gs
 
 -- matchesTriggerGiven with the two filed games and the group's events in hand,
 -- which an arm asking it again of an inner condition passes on.
-matchesAt :: Map.Map SlotName.SlotName Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> Maybe GameState -> [GameEvent] -> GameState -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> Bool
+matchesAt :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you cond event =
   anyTriggerReads event && armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you cond event
 
 -- The arm for this condition, which reads the event it watches and falls through
 -- on the rest. Past anyTriggerReads, so only matchesAt calls it.
-armMatches :: Map.Map SlotName.SlotName Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> Maybe GameState -> [GameEvent] -> GameState -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> Bool
+armMatches :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you cond event = case cond of
   TriggerCondition.Enters t -> enters bearerContext board gs bearer you t event
   -- CR 603.2b: this step began, on a turn the scope admits, and -- for a card
@@ -1252,7 +1248,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   -- killed.
   TriggerCondition.DealsDamage watched -> case event of
     GameEvent.DamageDealt ev ->
-      damageBy (Filter.withDealtTargets (ProjectionView.viewOfRecipient (postEventView board gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)
+      damageBy (Filter.withDealtTargets (ProjectionView.viewOfRecipient (Event.Binding.postEventView board gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)
         && dealtTo watched ev
         -- "For the first time each turn" (Stensia) narrows the EVENT
         -- (Parun.Types.TriggerFrequency; docs/decisions.md, "What a short
@@ -1313,13 +1309,13 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   -- the ability's controller (Event.Trigger.inherentTriggers). The damager is
   -- read off the event's sample, for combatDamagerOn's reason.
   TriggerCondition.CreatureDealtCombatDamageToMonarch -> case event of
-    GameEvent.DamageDealt _ -> Maybe.isJust (combatDamagerOn board you event)
+    GameEvent.DamageDealt _ -> Maybe.isJust (Event.Binding.combatDamagerOn board you event)
     _ -> False
   -- CR 727.2, the same reading one rule over, the holder being "you". Firing
   -- once per damagers' controller is `batchScoped` and `batchPartition`, never
   -- this arm.
   TriggerCondition.CreaturesDealtCombatDamageToInitiative -> case event of
-    GameEvent.DamageDealt _ -> Maybe.isJust (combatDamagerOn board you event)
+    GameEvent.DamageDealt _ -> Maybe.isJust (Event.Binding.combatDamagerOn board you event)
     _ -> False
   -- CR 727.2's third ability is controlled by the player who TOOK the
   -- initiative, so the taker is "you".
@@ -1733,7 +1729,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   TriggerCondition.SelfPreventsDamage f -> case event of
     GameEvent.DamagePrevented prevented ->
       Replacement.printedBy (DamagePrevented.by prevented) == Just bearer
-        && not (Map.null (admittedPreventedSources bearerContext gs f prevented))
+        && not (Map.null (Event.Binding.admittedPreventedSources bearerContext gs f prevented))
     _ -> False
   -- CR 119.3 / 119.9: a player the relation admits gained or lost life, on a
   -- turn the scope admits. The changing player comes off the event, and CR 109.5
@@ -2583,7 +2579,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- The land as it arrived (CR 400.7i), read the way a Matching Enters
         -- reads an entrant, so Fires of Mount Doom's Filter.IsBound names the
         -- permanent Cast.playLand's follow moved the binding onto.
-        && maybe False (\view -> Filter.matches (leftPile gs bearer (LandPlayed.exiledWith played) (LandPlayed.land played) bearerContext) view (PlaysLand.filter p)) (postEventView board gs (LandPlayed.land played))
+        && maybe False (\view -> Filter.matches (leftPile gs bearer (LandPlayed.exiledWith played) (LandPlayed.land played) bearerContext) view (PlaysLand.filter p)) (Event.Binding.postEventView board gs (LandPlayed.land played))
     _ -> False
   -- CR 701.62b: Paranormal Analyst's "whenever you manifest dread", which an
   -- empty library still fires -- why it watches the keyword action's own event
@@ -2822,7 +2818,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
     -- Scenario imodane-the-pyrohammer-burns-opponents-only-for-damage-to-the-spells-single-target.
     damageBy seen watched oid = case watched of
       ActingPermanent.Self -> oid == bearer
-      ActingPermanent.Matching f -> maybe False (\view -> Filter.matches bearerContext (seen (Count.lastZoned gs oid view)) f) (postEventView board gs oid)
+      ActingPermanent.Matching f -> maybe False (\view -> Filter.matches bearerContext (seen (Count.lastZoned gs oid view)) f) (Event.Binding.postEventView board gs oid)
     -- The kind and recipients a DealsDamage trigger admits.
     dealtTo watched ev =
       all (== DamageEvent.kind ev) (DamageTrigger.kind watched)
@@ -2853,7 +2849,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
             DamageRecipient.Permanent cardType qualifier ->
               let dealt = Filter.dealtTargetsContext ev bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
                in Set.member cardType (Projection.damagedCardTypes gs target)
-                    && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.lastZoned gs oid view) qualifier) (postEventView board gs oid)) (Recipient.objectOf target)
+                    && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.lastZoned gs oid view) qualifier) (Event.Binding.postEventView board gs oid)) (Recipient.objectOf target)
 
 -- CR 106.12a's second half: did an activation that produced @produced@ produce
 -- the mana this condition specified? The narrowing half of the
@@ -2870,7 +2866,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
 --
 -- EXHAUSTIVE with no wildcard: a specification the rule adds owes an answer
 -- here, and -Werror is what makes it.
-producedSpecified :: GameState -> ObjectId -> ManaSpecification.ManaSpecification -> Set.Set ManaType.ManaType -> Bool
+producedSpecified :: GameState.GameState -> ObjectId.ObjectId -> ManaSpecification.ManaSpecification -> Set.Set ManaType.ManaType -> Bool
 producedSpecified gs bearer specified produced = case specified of
   -- CR 106.12a's first half, "is tapped for mana": Parun.Engine.Cost.applyManaTriggers
   -- records the event only where the activation produced mana, so there is
@@ -2890,7 +2886,7 @@ producedSpecified gs bearer specified produced = case specified of
 -- event, on the four events that record one. Every other event records no
 -- cause, so a CausedBy condition never matches it: a card whose condition
 -- reads a cause off another event would add its field here.
-causeOf :: GameEvent -> Maybe Cause.Cause
+causeOf :: GameEvent.GameEvent -> Maybe Cause.Cause
 causeOf event = case event of
   GameEvent.Moved moved -> Moved.causedBy moved
   GameEvent.Discarded discarded -> Discarded.causedBy discarded
@@ -2906,7 +2902,7 @@ causeOf event = case event of
 -- happened, `atEvent` (CR 113.7). data/scenarios/keyword-trigger's Mistbind
 -- Clique scenarios prove the second clause, the firesong-and-sunspeaker
 -- scenarios the last two.
-causeAdmitted :: Filter.Context -> GameState -> GameState -> ObjectId -> PlayerId -> CausedBy.CausedBy condition -> Cause.Cause -> Bool
+causeAdmitted :: Filter.Context -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> CausedBy.CausedBy condition -> Cause.Cause -> Bool
 causeAdmitted context atEvent gs bearer you narrowed cause =
   PlayerRelation.holds (Game.teams gs) (CausedBy.controller narrowed) you (Cause.controller cause)
     && all (\family -> Cause.source cause == bearer && Cause.keyword cause == Just family) (CausedBy.sourceKeyword narrowed)
@@ -2918,7 +2914,7 @@ causeAdmitted context atEvent gs bearer you narrowed cause =
 -- IsExiledWithSource reads the card as it was in exile (Voltaic Visionary's
 -- "a card exiled with this creature"). The scenarios named for Voltaic
 -- Visionary prove it.
-leftPile :: GameState -> ObjectId -> Maybe ExileLink.ExileLink -> ObjectId -> Filter.Context -> Filter.Context
+leftPile :: GameState.GameState -> ObjectId.ObjectId -> Maybe ExileLink.ExileLink -> ObjectId.ObjectId -> Filter.Context -> Filter.Context
 leftPile gs bearer link arrived context = case Game.linkSeenBy bearer gs =<< link of
   Just l -> context {Filter.sourceExiled = Map.insert arrived l (Filter.sourceExiled context)}
   Nothing -> context

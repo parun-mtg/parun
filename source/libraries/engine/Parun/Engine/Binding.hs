@@ -1,34 +1,27 @@
 module Parun.Engine.Binding where
 
-import Control.Applicative ((<|>))
+import Control.Monad ((<=<))
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Sequence (Seq)
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Read as Text.Read
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
-import Parun.Types.Binding (Binding)
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledPile as ExiledPile
-import Parun.Types.ModeIndex (ModeIndex)
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
-import Parun.Types.PlayerId (PlayerId)
-import Parun.Types.ProjectedCharacteristics (ProjectedCharacteristics)
-import Parun.Types.Recipient (Recipient)
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
-import Parun.Types.SlotName (SlotName)
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.TapState as TapState
@@ -36,25 +29,25 @@ import qualified Parun.Types.TapState as TapState
 -- CR 601.2b: the reserved slot under which a spell's single chosen X is stored.
 -- No card's targetSlots may name it (lint-enforced): X is not a target, so it
 -- needs a key the target namespace cannot collide with.
-variableX :: SlotName
+variableX :: SlotName.SlotName
 variableX = SlotName.MkSlotName (Text.pack "X")
 
 -- CR 700.2: the reserved slot under which a modal spell's chosen modes are
 -- stored. No card's targetSlots may name it (lint-enforced): a mode is not a
 -- target. Distinct from variableX.
-chosenModes :: SlotName
+chosenModes :: SlotName.SlotName
 chosenModes = SlotName.MkSlotName (Text.pack "modes")
 
 -- CR 700.2e: the reserved slot under which the player who chose a spell's
 -- modes is bound, Fatal Lore's "that player". Stamped only for a face whose
 -- Face.modeChooser is not @You@. No card's targetSlots may name it: the chooser
 -- is not a target.
-modeChooser :: SlotName
+modeChooser :: SlotName.SlotName
 modeChooser = SlotName.MkSlotName (Text.pack "modeChooser")
 
 -- CR 707.5: the reserved slot under which an object's copy snapshot is stored.
 -- No card's targetSlots may name it: a copy source is not a target.
-copySource :: SlotName
+copySource :: SlotName.SlotName
 copySource = SlotName.MkSlotName (Text.pack "copySource")
 
 -- CR 111.3 / 731.2a: the reserved slot under which an object's OWN copiable
@@ -62,7 +55,7 @@ copySource = SlotName.MkSlotName (Text.pack "copySource")
 -- a copy's as it was created, a merged permanent's merge -- so a later copy
 -- effect stamped under `copySource` above covers them without erasing them. No
 -- card's targetSlots may name it: an object's own values are not a target.
-ownCopySource :: SlotName
+ownCopySource :: SlotName.SlotName
 ownCopySource = SlotName.MkSlotName (Text.pack "ownCopySource")
 
 -- CR 731.2i / 707.8a: the reserved slot under which an object's own values
@@ -71,21 +64,21 @@ ownCopySource = SlotName.MkSlotName (Text.pack "ownCopySource")
 -- token copy's other face -- its CR 731.2h flipped reading nested as PC.flipped
 -- as the current one's is. No card's targetSlots may name it: an object's own
 -- values are not a target.
-turnedCopySource :: SlotName
+turnedCopySource :: SlotName.SlotName
 turnedCopySource = SlotName.MkSlotName (Text.pack "turnedCopySource")
 
 -- CR 731.2e / 731.2f: the reserved slot under which a face-up MERGED permanent
 -- holding a face-down component keeps the reading of its merge with every
 -- component face up, while `ownCopySource` above holds the one in force
 -- (`setMergeCopy`). No card's targetSlots may name it: a merge is not a target.
-upMergeSource :: SlotName
+upMergeSource :: SlotName.SlotName
 upMergeSource = SlotName.MkSlotName (Text.pack "upMergeSource")
 
 -- CR 701.20a / 731.2a: the reserved slot under which a MERGED permanent's
 -- reading of its merge with each side's copy effects left out is stored, where
 -- it differs from `ownCopySource`'s -- what a reveal of the face-down pile
 -- shows. No card's targetSlots may name it: a merge is not a target.
-shownMergeSource :: SlotName
+shownMergeSource :: SlotName.SlotName
 shownMergeSource = SlotName.MkSlotName (Text.pack "shownMergeSource")
 
 -- CR 702.165d: the reserved slot under which a triggered ability's SOURCE's
@@ -93,7 +86,7 @@ shownMergeSource = SlotName.MkSlotName (Text.pack "shownMergeSource")
 -- (Parun.Engine.Engine.placeBorne), so what backup grants is fixed then rather
 -- than read off the source at resolution. No card's targetSlots may name it: a
 -- source is not a target.
-placedSourceCopy :: SlotName
+placedSourceCopy :: SlotName.SlotName
 placedSourceCopy = SlotName.MkSlotName (Text.pack "placedSourceCopy")
 
 -- CR 113.7: the reserved slot under which a triggered ability's SOURCE object
@@ -124,7 +117,7 @@ placedSourceCopy = SlotName.MkSlotName (Text.pack "placedSourceCopy")
 -- before comparing, rather than adding them to the declared side. Loosening it
 -- back to a subset check would silently retire its "declared but never read"
 -- half, which is the shape the ability lints carried until #1043.
-triggerSource :: SlotName
+triggerSource :: SlotName.SlotName
 triggerSource = SlotName.MkSlotName (Text.pack "self")
 
 -- CR 109.5: the reserved slot under which a spell's or an ability's CONTROLLER
@@ -154,7 +147,7 @@ triggerSource = SlotName.MkSlotName (Text.pack "self")
 -- "No card's targetSlots may name it" is lint-enforced as for the names above,
 -- and reaches spells and abilities alike: a card declaring a "you" target slot
 -- would be prompted for a target and have the answer clobbered by setYou.
-you :: SlotName
+you :: SlotName.SlotName
 you = SlotName.MkSlotName (Text.pack "you")
 
 -- CR 603.2: the reserved slot under which the PLAYER an event trigger's event
@@ -179,7 +172,7 @@ you = SlotName.MkSlotName (Text.pack "you")
 -- slot is the printed PHRASE rather than the fact: CR 508.3a's is the defending
 -- player CR 508.5 resolves, and rule 508.3b's is the player attacked, which CR
 -- 508.1b announced. Each is what "that player" means on the card that reads it.
-triggerPlayer :: SlotName
+triggerPlayer :: SlotName.SlotName
 triggerPlayer = SlotName.MkSlotName (Text.pack "thatPlayer")
 
 -- CR 802.2a: the reserved slot under which the defending player a spell or
@@ -192,7 +185,7 @@ triggerPlayer = SlotName.MkSlotName (Text.pack "thatPlayer")
 --
 -- Not a target, so CR 608.2b re-validates nothing -- `gatePlayers`' posture,
 -- and the same "no card's targetSlots may name it" sweep applies.
-chosenDefendingPlayers :: SlotName
+chosenDefendingPlayers :: SlotName.SlotName
 chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers")
 
 -- CR 118.12a: the reserved slot under which the players a resolution cost's
@@ -224,7 +217,7 @@ chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers"
 -- "no card's targetSlots may name it" rule applies here too, under the same
 -- sweep, and Parun.CardSpec's dataflow lint answers a read of it only for a mode
 -- one of whose clauses states a gate.
-gatePlayers :: SlotName
+gatePlayers :: SlotName.SlotName
 gatePlayers = SlotName.MkSlotName (Text.pack "thosePlayers")
 
 -- CR 603.5: the reserved slot under which the players who TOOK a clause's
@@ -245,7 +238,7 @@ gatePlayers = SlotName.MkSlotName (Text.pack "thosePlayers")
 -- the same "no card's targetSlots may name it" sweep applies. Parun.CardSpec's
 -- dataflow lint answers a read of it only for a mode one of whose clauses prints
 -- a "may".
-mayPlayers :: SlotName
+mayPlayers :: SlotName.SlotName
 mayPlayers = SlotName.MkSlotName (Text.pack "thoseWhoMay")
 
 -- CR 608.2d / 701.55d: the reserved slot under which the players who ANNOUNCED
@@ -266,7 +259,7 @@ mayPlayers = SlotName.MkSlotName (Text.pack "thoseWhoMay")
 -- the same "no card's targetSlots may name it" sweep applies. Parun.CardSpec's
 -- dataflow lint answers a read of it only for a mode one of whose clauses is
 -- half of an either-or.
-facingPlayers :: SlotName
+facingPlayers :: SlotName.SlotName
 facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 
 -- CR 400.7e / CR 603.6c: the reserved slot under which a zone-change trigger's
@@ -347,7 +340,7 @@ facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 -- graveyard this way" (Paranormal Analyst) is another plural: a CR 701.40f
 -- refusal puts both looked-at cards there. A OneOrMore batch is the third (CR
 -- 603.2c): Dunbarrow Revivalist's entrants, Hedge Shredder's milled lands.
-became :: SlotName
+became :: SlotName.SlotName
 became = SlotName.MkSlotName (Text.pack "became")
 
 -- The card a zone change put into a HAND, the arrival CR 400.7e withholds from
@@ -357,7 +350,7 @@ became = SlotName.MkSlotName (Text.pack "became")
 -- `became` stands unchanged. Stamped by Parun.Engine.Event.Binding.eventBindings
 -- for TriggerCondition.LeavesZone; reserved and not a target, `became`'s
 -- posture.
-handArrival :: SlotName
+handArrival :: SlotName.SlotName
 handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 
 -- CR 603.2: the reserved slot under which the AMOUNT an event trigger's event
@@ -414,7 +407,7 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 -- count, MoveToZone's incarnation -- would write it to the source, which
 -- evaluateFor's InSlot arm reads FIRST, shadowing the event's amount with the
 -- card's own. Parun.CardSpec's reservedBindings is that sweep.
-eventAmount :: SlotName
+eventAmount :: SlotName.SlotName
 eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 
 -- CR 615.5 / 615.13 / 120.1: the reserved slot under which a prevention's
@@ -447,7 +440,7 @@ eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 -- Not a target (CR 115.10a; nothing was chosen), so the same CR 608.2b posture
 -- and the same "no card's targetSlots may name it" sweep as `became`, and the
 -- binding-side sweep `eventAmount` has.
-preventedDamageSource :: SlotName
+preventedDamageSource :: SlotName.SlotName
 preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 
 -- CR 614.1c: the reserved slot under which an as-enters sacrifice records HOW
@@ -471,7 +464,7 @@ preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as eventAmount.
-sacrificedCount :: SlotName
+sacrificedCount :: SlotName.SlotName
 sacrificedCount = SlotName.MkSlotName (Text.pack "thatMany")
 
 -- CR 701.21a: the reserved slot under which the permanent a COST payment
@@ -497,7 +490,7 @@ sacrificedCount = SlotName.MkSlotName (Text.pack "thatMany")
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedCount above.
-sacrificedPermanent :: SlotName
+sacrificedPermanent :: SlotName.SlotName
 sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 
 -- CR 601.2h: the reserved slot under which the permanents a COST payment
@@ -508,7 +501,7 @@ sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
-returnedPermanent :: SlotName
+returnedPermanent :: SlotName.SlotName
 returnedPermanent = SlotName.MkSlotName (Text.pack "thatReturnedPermanent")
 
 -- CR 601.2h: the reserved slot under which the permanents a COST payment
@@ -518,7 +511,7 @@ returnedPermanent = SlotName.MkSlotName (Text.pack "thatReturnedPermanent")
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
-exiledPermanent :: SlotName
+exiledPermanent :: SlotName.SlotName
 exiledPermanent = SlotName.MkSlotName (Text.pack "thatExiledPermanent")
 
 -- CR 601.2h: the reserved slot under which the card a COST payment exiled the
@@ -546,7 +539,7 @@ exiledPermanent = SlotName.MkSlotName (Text.pack "thatExiledPermanent")
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
-exiledCard :: SlotName
+exiledCard :: SlotName.SlotName
 exiledCard = SlotName.MkSlotName (Text.pack "thatExiledCard")
 
 -- CR 702.167c: the reserved slot under which a CostComponent.ExileMaterials
@@ -557,7 +550,7 @@ exiledCard = SlotName.MkSlotName (Text.pack "thatExiledCard")
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
-craftMaterials :: SlotName
+craftMaterials :: SlotName.SlotName
 craftMaterials = SlotName.MkSlotName (Text.pack "thoseCraftMaterials")
 
 -- CR 601.2h: the reserved slot under which a CostComponent.ExileCardsTotalling
@@ -567,7 +560,7 @@ craftMaterials = SlotName.MkSlotName (Text.pack "thoseCraftMaterials")
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
-totalledExiles :: SlotName
+totalledExiles :: SlotName.SlotName
 totalledExiles = SlotName.MkSlotName (Text.pack "thoseExiledCards")
 
 -- CR 702.167c: the ExileLink.ability a craft material's link carries, so "the
@@ -598,7 +591,7 @@ creatorLink = AbilityName.MkAbilityName (Text.pack "exiledByThisCreator")
 -- (Projection's GainAbility arm). Two identically worded abilities from two
 -- sources are then two abilities to a restriction on their use, and none is the
 -- holder's own ability of that name. Reserved, as craftLink is.
-acquiredFrom :: ObjectId -> Maybe AbilityName.AbilityName -> AbilityName.AbilityName
+acquiredFrom :: ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> AbilityName.AbilityName
 acquiredFrom oid = maybe card (qualified card)
   where
     card = AbilityName.MkAbilityName (acquiredPrefix <> Text.pack (show (ObjectId.unwrap oid)))
@@ -609,11 +602,11 @@ isAcquired :: AbilityName.AbilityName -> Bool
 isAcquired = Text.isPrefixOf acquiredPrefix . AbilityName.unwrap
 
 -- Whether acquiredFrom drew this name from `oid`.
-isAcquiredFrom :: ObjectId -> AbilityName.AbilityName -> Bool
+isAcquiredFrom :: ObjectId.ObjectId -> AbilityName.AbilityName -> Bool
 isAcquiredFrom oid name = pairOf (Just name) == Just (acquiredFrom oid Nothing)
 
 -- The object acquiredFrom drew this name from, if it did.
-acquiredSource :: AbilityName.AbilityName -> Maybe ObjectId
+acquiredSource :: AbilityName.AbilityName -> Maybe ObjectId.ObjectId
 acquiredSource name = do
   card <- pairOf (Just name)
   case Text.Read.decimal (Text.drop (Text.length acquiredPrefix) (AbilityName.unwrap card)) of
@@ -648,7 +641,7 @@ nameAsRead reader name = maybe name (`qualified` name) (pairOf reader)
 -- data/scenarios/koh-the-face-stealer-arms-the-delayed-trigger-of-the-chosen-card.json
 -- is the proof. The precedence is a regression fence: no board in the suite
 -- has a holder and its lending card declare one name.
-delayedAsRead :: Maybe AbilityName.AbilityName -> Map AbilityName.AbilityName a -> Map AbilityName.AbilityName a
+delayedAsRead :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName a -> Map.Map AbilityName.AbilityName a
 delayedAsRead reader declared = case pairOf reader of
   Nothing -> declared
   Just card ->
@@ -679,7 +672,7 @@ delayedAsRead reader declared = case pairOf reader of
 -- acquired that way. OfAbility names one exiling ability as the reader means
 -- it (nameAsRead); AsItEntered and CraftMaterials the reserved ones under
 -- entryExileLink and craftLink.
-isLinkedExile :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ExiledPile.ExiledPile -> ObjectId -> ExileLink.ExileLink -> Bool
+isLinkedExile :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ExiledPile.ExiledPile -> ObjectId.ObjectId -> ExileLink.ExileLink -> Bool
 isLinkedExile reader acquisition pile src link =
   ExileLink.source link == src && ExileLink.acquisition link == acquisition && case pile of
     -- creatorLink marks a token's or an emblem's view (linkAsSeenBy), which
@@ -701,7 +694,7 @@ isLinkedExile reader acquisition pile src link =
 -- its OfCreator pile reads, for a token it names (ExileLink.tokens) or a card
 -- in the creator's OwnAbilities pile; Nothing for any other object.
 -- Parun.Engine.Game.linkSeenBy reads `creator` off the board.
-linkAsSeenBy :: ObjectId -> Maybe ObjectId -> ExileLink.ExileLink -> Maybe ExileLink.ExileLink
+linkAsSeenBy :: ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> ExileLink.ExileLink -> Maybe ExileLink.ExileLink
 linkAsSeenBy src creator link
   | ExileLink.source link == src = Just link
   | Set.member src (ExileLink.tokens link) || any (\c -> isLinkedExile Nothing Acquisition.Own ExiledPile.OwnAbilities c link) creator =
@@ -734,13 +727,13 @@ acquiredPrefix = Text.pack "acquiredFrom"
 -- CR 607.1a: the kept ability counts as printed on the holder, so CR 607.2b's pair
 -- holds; CR 607.5 gives a second instance the copy brought only its own pair.
 -- Volatile Chimera's 2016-08-23 ruling is the neighbouring case (CR 607.2n).
-keptAbility :: ObjectId -> Maybe AbilityName.AbilityName -> AbilityName.AbilityName
+keptAbility :: ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> AbilityName.AbilityName
 keptAbility holder = maybe kept (qualified kept)
   where
     kept = AbilityName.MkAbilityName (keptPrefix <> Text.pack (show (ObjectId.unwrap holder)))
 
 -- | Whether keptAbility named this ability kept by `holder`.
-isKeptOn :: ObjectId -> AbilityName.AbilityName -> Bool
+isKeptOn :: ObjectId.ObjectId -> AbilityName.AbilityName -> Bool
 isKeptOn holder name =
   let kept = AbilityName.unwrap (keptAbility holder Nothing)
       t = AbilityName.unwrap name
@@ -759,7 +752,7 @@ keptPrefix = Text.pack "keptByCopy"
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
-discardedCard :: SlotName
+discardedCard :: SlotName.SlotName
 discardedCard = SlotName.MkSlotName (Text.pack "thatDiscardedCard")
 
 -- CR 400.7j: the reserved slot under which the card a PutExiledIntoGraveyard
@@ -768,7 +761,7 @@ discardedCard = SlotName.MkSlotName (Text.pack "thatDiscardedCard")
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
-graveyardedCard :: SlotName
+graveyardedCard :: SlotName.SlotName
 graveyardedCard = SlotName.MkSlotName (Text.pack "thatGraveyardedCard")
 
 -- CR 601.2f: the reserved slot under which the permanents a COST payment TAPPED
@@ -796,7 +789,7 @@ graveyardedCard = SlotName.MkSlotName (Text.pack "thatGraveyardedCard")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as sacrificedPermanent above.
-tappedPermanent :: SlotName
+tappedPermanent :: SlotName.SlotName
 tappedPermanent = SlotName.MkSlotName (Text.pack "thatTappedPermanent")
 
 -- CR 113.7 / 602.2 / 201.5a: in the cost, an effect or a clause's condition of
@@ -807,7 +800,7 @@ tappedPermanent = SlotName.MkSlotName (Text.pack "thatTappedPermanent")
 -- arm bakes it into the granter's id, so two Poles grant two abilities, each
 -- naming its own. An ability reading it by slot is named for its granter there
 -- too, and setGranter binds it as the ability is activated or put on the stack.
-grantingPermanent :: SlotName
+grantingPermanent :: SlotName.SlotName
 grantingPermanent = SlotName.MkSlotName (Text.pack "thatGrantingPermanent")
 
 -- CR 701.26b: the permanent that became untapped, stamped for a
@@ -815,11 +808,11 @@ grantingPermanent = SlotName.MkSlotName (Text.pack "thatGrantingPermanent")
 -- "that permanent's controller" -- or untapped to pay a
 -- CostComponent.TapPermanents, Benthic Explorers' "that land".
 -- tappedPermanent's posture.
-untappedPermanent :: SlotName
+untappedPermanent :: SlotName.SlotName
 untappedPermanent = SlotName.MkSlotName (Text.pack "thatUntappedPermanent")
 
 -- The slot naming the permanent that became tapped or untapped (CR 701.26).
-tapStatePermanent :: TapState.TapState -> SlotName
+tapStatePermanent :: TapState.TapState -> SlotName.SlotName
 tapStatePermanent status = case status of
   TapState.Tapped -> tappedPermanent
   TapState.Untapped -> untappedPermanent
@@ -830,7 +823,7 @@ tapStatePermanent status = case status of
 -- and framed there for a clause's CR 707.9 condition too (Undercover
 -- Operative's "that creature"). Not a target, so the same "no card's
 -- targetSlots may name it" sweep as tappedPermanent above.
-copiedObject :: SlotName
+copiedObject :: SlotName.SlotName
 copiedObject = SlotName.MkSlotName (Text.pack "thatCopiedObject")
 
 -- CR 601.2f again, for the OTHER tapping component: the permanents a
@@ -856,7 +849,7 @@ copiedObject = SlotName.MkSlotName (Text.pack "thatCopiedObject")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as tappedPermanent above.
-tappedForTotalPower :: SlotName
+tappedForTotalPower :: SlotName.SlotName
 tappedForTotalPower = SlotName.MkSlotName (Text.pack "thatTappedForTotalPower")
 
 -- CR 601.2h, for the component that CHOOSES a card and moves nothing:
@@ -883,7 +876,7 @@ tappedForTotalPower = SlotName.MkSlotName (Text.pack "thatTappedForTotalPower")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as the slots above.
-revealedCard :: SlotName
+revealedCard :: SlotName.SlotName
 revealedCard = SlotName.MkSlotName (Text.pack "thatRevealedCard")
 
 -- CR 701.4a: the reserved slot under which the objects a CostComponent.Behold
@@ -910,10 +903,10 @@ revealedCard = SlotName.MkSlotName (Text.pack "thatRevealedCard")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above.
-definingCard :: SlotName
+definingCard :: SlotName.SlotName
 definingCard = SlotName.MkSlotName (Text.pack "thatDefiningCard")
 
-beheldObject :: SlotName
+beheldObject :: SlotName.SlotName
 beheldObject = SlotName.MkSlotName (Text.pack "thatBeheldObject")
 
 -- CR 701.59a: the reserved slot under which the cards a
@@ -925,7 +918,7 @@ beheldObject = SlotName.MkSlotName (Text.pack "thatBeheldObject")
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above. Nor a CR 609.7a
 -- referent: Parun.Engine.Resolve.Common.referentsOfBindings drops it.
-collectedEvidence :: SlotName
+collectedEvidence :: SlotName.SlotName
 collectedEvidence = SlotName.MkSlotName (Text.pack "thatCollectedEvidence")
 
 -- CR 701.67a: the reserved slot under which a CostComponent.Waterbend payment
@@ -936,7 +929,7 @@ collectedEvidence = SlotName.MkSlotName (Text.pack "thatCollectedEvidence")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above.
-waterbendCost :: SlotName
+waterbendCost :: SlotName.SlotName
 waterbendCost = SlotName.MkSlotName (Text.pack "thatWaterbendCost")
 
 -- CR 701.68a: the reserved slot under which a CostComponent.Blight payment
@@ -947,7 +940,7 @@ waterbendCost = SlotName.MkSlotName (Text.pack "thatWaterbendCost")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above.
-blightCost :: SlotName
+blightCost :: SlotName.SlotName
 blightCost = SlotName.MkSlotName (Text.pack "thatBlightCost")
 
 -- CR 118.9 / 601.2b: the reserved slot under which Parun.Engine.Cast binds,
@@ -960,7 +953,7 @@ blightCost = SlotName.MkSlotName (Text.pack "thatBlightCost")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above.
-printedAlternativeCost :: SlotName
+printedAlternativeCost :: SlotName.SlotName
 printedAlternativeCost = SlotName.MkSlotName (Text.pack "thatAlternativeCost")
 
 -- CR 118.1 / 601.2h: the reserved slot under which a
@@ -972,14 +965,14 @@ printedAlternativeCost = SlotName.MkSlotName (Text.pack "thatAlternativeCost")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above.
-removedCounters :: SlotName
+removedCounters :: SlotName.SlotName
 removedCounters = SlotName.MkSlotName (Text.pack "thatManyCountersRemoved")
 
 -- CR 606.4 / 606.5: the reserved slot under which a loyalty ability's payment
 -- binds how many loyalty counters it removed -- the combined cost actually paid,
 -- not the printed one (Way of the Mind Sculptor). Folded onto the ability by
 -- Parun.Engine.Activate, removedCounters' road; not a target either.
-loyaltyRemoved :: SlotName
+loyaltyRemoved :: SlotName.SlotName
 loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 
 -- CR 400.7d: the part of a spell's binding environment the permanent it
@@ -995,7 +988,7 @@ loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 -- is the other slot a cost binds for a later "if" to read, and Scryfall
 -- `o:beheld -t:instant -t:sorcery`, 2026-09-25, returns no permanent that reads
 -- it. A permanent printing "if a [quality] was beheld" would want it here.
-paidCostRecord :: Map SlotName Binding -> Map SlotName Binding
+paidCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 paidCostRecord bindings = Map.restrictKeys bindings (Set.fromList [collectedEvidence, waterbendCost, returnedPermanent])
 
 -- CR 400.7d / 609.7a: what of paidCostRecord an ability the permanent TRIGGERS
@@ -1004,7 +997,7 @@ paidCostRecord bindings = Map.restrictKeys bindings (Set.fromList [collectedEvid
 -- no triggered text names. Parun.ScenarioSpec's "CR 609.7a a web-slung
 -- permanent's trigger does not refer to the creature returned for its cost"
 -- proves it.
-triggeredCostRecord :: Map SlotName Binding -> Map SlotName Binding
+triggeredCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 triggeredCostRecord = Map.delete returnedPermanent . paidCostRecord
 
 -- CR 702.122b / 702.171c: the reserved slot under which the VEHICLE a creature
@@ -1025,7 +1018,7 @@ triggeredCostRecord = Map.delete returnedPermanent . paidCostRecord
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above.
-crewedOrSaddled :: SlotName
+crewedOrSaddled :: SlotName.SlotName
 crewedOrSaddled = SlotName.MkSlotName (Text.pack "thatCrewedOrSaddled")
 
 -- CR 702.122e's rider: the reserved slot under which the creatures that paid
@@ -1046,7 +1039,7 @@ crewedOrSaddled = SlotName.MkSlotName (Text.pack "thatCrewedOrSaddled")
 -- set, and these are named, never targeted (CR 115.10a). The set carries no
 -- order the game gives it, so nothing may read it positionally; the only reader
 -- in the pool counts it.
-crewers :: SlotName
+crewers :: SlotName.SlotName
 crewers = SlotName.MkSlotName (Text.pack "thoseThatCrewedIt")
 
 -- CR 106.12a: the reserved slot under which the permanent that was TAPPED FOR
@@ -1071,7 +1064,7 @@ crewers = SlotName.MkSlotName (Text.pack "thoseThatCrewedIt")
 --
 -- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as the slots above.
-manaSource :: SlotName
+manaSource :: SlotName.SlotName
 manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
 
 -- CR 603.6c: the reserved slot under which the permanent a leaves-the-battlefield
@@ -1114,7 +1107,7 @@ manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
 -- `sacrificedPermanent`. Swept on the BINDING side too, for `eventAmount`'s
 -- reason: a card writing this name into an effect's bound SlotName would shadow
 -- the event's permanent with its own object.
-departedPermanent :: SlotName
+departedPermanent :: SlotName.SlotName
 departedPermanent = SlotName.MkSlotName (Text.pack "thatDepartedPermanent")
 
 -- CR 400.7e: the new object an Attached Leaves' enchanted permanent became in
@@ -1124,7 +1117,7 @@ departedPermanent = SlotName.MkSlotName (Text.pack "thatDepartedPermanent")
 -- `became`. Reserved and not a target, `became`'s posture; a group for a
 -- melded host (CR 713.8c), Event.Binding.setArrivals' shape. Kept only for an
 -- ability that reads it (CR 609.7a, Event.Trigger.arrivalsIfRead).
-departedCard :: SlotName
+departedCard :: SlotName.SlotName
 departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 
 -- CR 113.7 / 614.6: the reserved slot under which the source of the spell or
@@ -1134,7 +1127,7 @@ departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 -- sweep as `departedPermanent`; its reads are CR 608.2h's last known information
 -- through Parun.Engine.Resolve.Slots.effectViewOf, the cycled card having left
 -- the hand as the cost was paid.
-causingSource :: SlotName
+causingSource :: SlotName.SlotName
 causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
 
 -- CR 614.1a / 614.6: the reserved slot under which the permanent whose
@@ -1144,7 +1137,7 @@ causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
 -- land", Edge of Malacol's "it", Soul-Scar Mage's "that creature". Not a target (nothing was chosen), so the same CR
 -- 608.2b posture and the same "no card's targetSlots may name it" sweep as
 -- `departedPermanent`.
-sparedPermanent :: SlotName
+sparedPermanent :: SlotName.SlotName
 sparedPermanent = SlotName.MkSlotName (Text.pack "thatSparedPermanent")
 
 -- CR 701.66a: the reserved slot under which the land an earthbend animated is
@@ -1158,7 +1151,7 @@ sparedPermanent = SlotName.MkSlotName (Text.pack "thatSparedPermanent")
 -- what a card called its slot. Not a target of the delayed ability (CR 115.10a):
 -- the target was chosen by the spell or ability that earthbent, and nothing
 -- re-checks it at CR 608.2b.
-earthbentLand :: SlotName
+earthbentLand :: SlotName.SlotName
 earthbentLand = SlotName.MkSlotName (Text.pack "thatEarthbentLand")
 
 -- CR 701.65a: the reserved slot under which the objects an airbend exiled are
@@ -1171,13 +1164,13 @@ earthbentLand = SlotName.MkSlotName (Text.pack "thatEarthbentLand")
 -- Reserved rather than the card's own slot name, earthbentLand's reason: the
 -- instruction lives in the engine (rule 701 being the rulebook's), so it cannot
 -- know what a card called its slot.
-airbentObjects :: SlotName
+airbentObjects :: SlotName.SlotName
 airbentObjects = SlotName.MkSlotName (Text.pack "thoseAirbentObjects")
 
 -- CR 701.57a: the reserved slot naming the cards a discover exiled, written by
 -- the walk Parun.Engine.Discover.walk mints and read by its later steps.
 -- Reserved for airbentObjects' reason.
-discoveredCards :: SlotName
+discoveredCards :: SlotName.SlotName
 discoveredCards = SlotName.MkSlotName (Text.pack "thoseDiscoverExiles")
 
 -- CR 701.72a: the reserved slot naming the PERMANENTS an assimilate names,
@@ -1185,19 +1178,19 @@ discoveredCards = SlotName.MkSlotName (Text.pack "thoseDiscoverExiles")
 -- Parun.Engine.Resolve.Arms.Counters's Assimilate arm and never stored: the
 -- instructions Parun.Engine.Assimilate writes run inside that arm, and nothing
 -- after it reads them. Reserved for airbentObjects' reason.
-assimilatedPermanents :: SlotName
+assimilatedPermanents :: SlotName.SlotName
 assimilatedPermanents = SlotName.MkSlotName (Text.pack "thoseAssimilatedPermanents")
 
 -- The Unstable FAQ's reassemble: the reserved slot naming the Contraption whose
 -- control a reassemble takes, placed in the arm's own `legal` by
 -- Parun.Engine.Resolve.Arms.Counters's Reassemble arm and never stored, as
 -- assimilatedPermanents is. Reserved for airbentObjects' reason.
-reassembledContraption :: SlotName
+reassembledContraption :: SlotName.SlotName
 reassembledContraption = SlotName.MkSlotName (Text.pack "thatReassembledContraption")
 
 -- CR 701.72b: assimilatedPermanents' twin naming the CARDS in other zones,
 -- which rule 701.72b puts onto the battlefield.
-assimilatedCards :: SlotName
+assimilatedCards :: SlotName.SlotName
 assimilatedCards = SlotName.MkSlotName (Text.pack "thoseAssimilatedCards")
 
 -- CR 601.2i: the reserved slot under which a cast trigger's WATCHED SPELL is
@@ -1244,14 +1237,14 @@ assimilatedCards = SlotName.MkSlotName (Text.pack "thoseAssimilatedCards")
 -- A CR 305.1 land play binds its land here too, never a spell: the one "it"
 -- a CR 603.1b "play a land or cast a spell" names under both branches
 -- (Cemetery Protector), which Event.eventBindingSlots' intersection needs.
-castSpell :: SlotName
+castSpell :: SlotName.SlotName
 castSpell = SlotName.MkSlotName (Text.pack "thatSpell")
 
 -- CR 305.1 / 614.1d: the reserved slot naming the land a play is putting onto
 -- the battlefield, read by the entry row a permission's rider installs for that
 -- one play (Parun.Engine.Cast.installLandEntry). Not a target, `castSpell`'s
 -- posture.
-playedLand :: SlotName
+playedLand :: SlotName.SlotName
 playedLand = SlotName.MkSlotName (Text.pack "thatPlayedLand")
 
 -- CR 115.1 / 601.2c: the reserved slot naming, as one group, every OBJECT the
@@ -1262,14 +1255,14 @@ playedLand = SlotName.MkSlotName (Text.pack "thatPlayedLand")
 -- changed later (CR 115.7) is not seen (docs/decisions.md, "Which objects a
 -- cast trigger's "those creatures" names"). An empty group where the spell
 -- targets no object. Not a target, `castSpell`'s posture.
-castSpellTargets :: SlotName
+castSpellTargets :: SlotName.SlotName
 castSpellTargets = SlotName.MkSlotName (Text.pack "thatSpellsTargets")
 
 -- CR 107.3e: the reserved slot holding the X the spell under `castSpell` was
 -- cast or copied with (CR 707.10), 0 where it has none -- Zaxara, the
 -- Exemplary's "put X +1/+1 counters". Read off the stack object when the
 -- trigger binds, so countering the spell first changes nothing (CR 601.2b).
-castSpellX :: SlotName
+castSpellX :: SlotName.SlotName
 castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
 
 -- CR 602.2a / 603.3: the reserved slot under which an ABILITY'S OWN STACK
@@ -1299,7 +1292,7 @@ castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
 -- times it has resolved this turn -- not because printed text names the ability as
 -- some other object, and counting it would undo rule 609.7a's stop at "a spell on
 -- the stack".
-thisAbility :: SlotName
+thisAbility :: SlotName.SlotName
 thisAbility = SlotName.MkSlotName (Text.pack "thisAbility")
 
 -- CR 601.2c: the reserved slot under which a spell's or an activated ability's
@@ -1313,18 +1306,18 @@ thisAbility = SlotName.MkSlotName (Text.pack "thisAbility")
 -- 601.2h payment for a cost to read it in. A damage recipient's qualifier is
 -- framed with it too, from the source's deal-time targets
 -- (Parun.Engine.Filter.dealtTargetsContext).
-announcedTargets :: SlotName
+announcedTargets :: SlotName.SlotName
 announcedTargets = SlotName.MkSlotName (Text.pack "announcedTargets")
 
 -- Bind every object a slot map names under announcedTargets.
-setAnnouncedTargets :: Map SlotName (Set Recipient) -> Map SlotName Binding -> Map SlotName Binding
+setAnnouncedTargets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAnnouncedTargets chosen =
   let objects = Set.fromList (concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))
    in if Set.null objects then id else Map.insert announcedTargets (toObjects (Seq.fromList (Set.toAscList objects)))
 
 -- A gate's aiming with announcedTargets added, the shape Cost.announcedSlots
 -- reads off a stamped object: every OBJECT the aiming names, as a group.
-withAnnouncedTargets :: Map SlotName (Set Recipient) -> Map SlotName (Set Recipient)
+withAnnouncedTargets :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 withAnnouncedTargets aiming =
   let objects = Set.unions (Map.elems (objectsOfSlots aiming))
    in if Set.null objects then aiming else Map.insert announcedTargets (Set.map Recipient.ToObject objects) aiming
@@ -1362,7 +1355,7 @@ withAnnouncedTargets aiming =
 -- "no card's targetSlots may name it" sweep as `castSpell`. A dead id is possible
 -- and is the payload's problem: the targeting spell can be countered by something
 -- else before the trigger reading this slot resolves.
-targetingObject :: SlotName
+targetingObject :: SlotName.SlotName
 targetingObject = SlotName.MkSlotName (Text.pack "thatTargetingObject")
 
 -- CR 602.2b / 601.2i / 603.3b: the reserved slot under which the ABILITY whose
@@ -1371,7 +1364,7 @@ targetingObject = SlotName.MkSlotName (Text.pack "thatTargetingObject")
 -- posture: not a target. An ability countered while the
 -- trigger waits is still copied, from what Parun.Engine.Game.cease filed in
 -- Snapshots.stackArchive (CR 608.2h).
-thatAbility :: SlotName
+thatAbility :: SlotName.SlotName
 thatAbility = SlotName.MkSlotName (Text.pack "thatAbility")
 
 -- CR 509.3d: the reserved slot under which the CREATURE THAT BLOCKED the bearer
@@ -1394,7 +1387,7 @@ thatAbility = SlotName.MkSlotName (Text.pack "thatAbility")
 -- "no card's targetSlots may name it" sweep as `triggerPlayer` and `became`. A
 -- dead id is possible and is the payload's problem, as it is for those: the
 -- blocker can leave the battlefield before the trigger resolves.
-blockingCreature :: SlotName
+blockingCreature :: SlotName.SlotName
 blockingCreature = SlotName.MkSlotName (Text.pack "thatBlocker")
 
 -- CR 509.3b: `blockingCreature`'s mirror -- the reserved slot under which the
@@ -1410,7 +1403,7 @@ blockingCreature = SlotName.MkSlotName (Text.pack "thatBlocker")
 --
 -- One slot, never a group, and not a target: the same posture as
 -- `blockingCreature`, for the same reasons.
-blockedCreature :: SlotName
+blockedCreature :: SlotName.SlotName
 blockedCreature = SlotName.MkSlotName (Text.pack "thatAttacker")
 
 -- CR 506.5: the reserved slot under which the creature that was declared as an
@@ -1441,7 +1434,7 @@ blockedCreature = SlotName.MkSlotName (Text.pack "thatAttacker")
 -- posture and the same "no card's targetSlots may name it" sweep as
 -- `blockingCreature`; a dead id by resolution is the payload's problem, as it is
 -- there.
-attackingCreature :: SlotName
+attackingCreature :: SlotName.SlotName
 attackingCreature = SlotName.MkSlotName (Text.pack "thatAttackingCreature")
 
 -- CR 608.2e: the reserved slot under which a CR 608.2f loop's body reads the
@@ -1455,7 +1448,7 @@ attackingCreature = SlotName.MkSlotName (Text.pack "thatAttackingCreature")
 --
 -- A GROUP (Binding.objects, its players in Binding.targets): named, never
 -- targeted (CR 115.10a).
-chosenForOthers :: SlotName
+chosenForOthers :: SlotName.SlotName
 chosenForOthers = SlotName.MkSlotName (Text.pack "thoseChosenForOthers")
 
 -- CR 508.3c: the reserved slot under which the attackers a batch attack trigger
@@ -1471,7 +1464,7 @@ chosenForOthers = SlotName.MkSlotName (Text.pack "thoseChosenForOthers")
 -- 115.10a), and a set CR 611.2c freezes when a resolution's effect begins, so a
 -- creature that joins the attack later is not among them. Unordered; nothing may
 -- read it positionally.
-attackingCreatures :: SlotName
+attackingCreatures :: SlotName.SlotName
 attackingCreatures = SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")
 
 -- CR 508.3d / 508.3e: the reserved slot under which the player who DECLARED the
@@ -1499,7 +1492,7 @@ attackingCreatures = SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")
 --
 -- Not a target (nothing was chosen), so the same CR 608.2b posture and the same
 -- "no card's targetSlots may name it" sweep as `attackingCreature`.
-attackingPlayer :: SlotName
+attackingPlayer :: SlotName.SlotName
 attackingPlayer = SlotName.MkSlotName (Text.pack "thatAttackingPlayer")
 
 -- CR 603.2c / 510.2: the reserved slot under which the CONTROLLER of the
@@ -1513,7 +1506,7 @@ attackingPlayer = SlotName.MkSlotName (Text.pack "thatAttackingPlayer")
 -- attacking (CR 510.1d's blocker, its damage redirected by CR 614.9), and CR
 -- 805.10c's "attacking player" names one of several seats where this names the
 -- one whose creatures connected.
-damagersController :: SlotName
+damagersController :: SlotName.SlotName
 damagersController = SlotName.MkSlotName (Text.pack "thatDamagersController")
 
 -- CR 120.1: the reserved slot under which the OBJECT THAT DEALT the damage --
@@ -1543,7 +1536,7 @@ damagersController = SlotName.MkSlotName (Text.pack "thatDamagersController")
 -- "no card's targetSlots may name it" sweep as `blockingCreature`. A dead id is
 -- possible and is the payload's problem: a trampler can die to its blocker in the
 -- same CR 510.2 event.
-combatDamager :: SlotName
+combatDamager :: SlotName.SlotName
 combatDamager = SlotName.MkSlotName (Text.pack "thatDamager")
 
 -- CR 603.2c: the reserved slot under which a batch damage trigger's damagers
@@ -1555,7 +1548,7 @@ combatDamager = SlotName.MkSlotName (Text.pack "thatDamager")
 -- A GROUP (Binding.objects), `attackingCreatures`' reason, beside the singular
 -- `combatDamager` that one event's damager takes: named, never targeted, and
 -- unordered.
-combatDamagers :: SlotName
+combatDamagers :: SlotName.SlotName
 combatDamagers = SlotName.MkSlotName (Text.pack "thoseDamagers")
 
 -- CR 702.134c: the reserved slot under which the creature that WAS MENTORED is
@@ -1578,7 +1571,7 @@ combatDamagers = SlotName.MkSlotName (Text.pack "thoseDamagers")
 -- target (nothing was chosen), so the same CR 608.2b posture and the same "no
 -- card's targetSlots may name it" sweep as `blockingCreature`; a dead id by
 -- resolution is the payload's problem, as it is there.
-mentoredCreature :: SlotName
+mentoredCreature :: SlotName.SlotName
 mentoredCreature = SlotName.MkSlotName (Text.pack "thatMentoredCreature")
 
 -- CR 702.110b's "a creature": the creature that was exploited, which Profaner
@@ -1595,7 +1588,7 @@ mentoredCreature = SlotName.MkSlotName (Text.pack "thatMentoredCreature")
 -- 608.2b posture and the same "no card's targetSlots may name it" sweep as
 -- `blockingCreature`; the object is in a graveyard by the time the trigger
 -- resolves, and CR 608.2h's last-known reader is what answers for it.
-exploitedCreature :: SlotName
+exploitedCreature :: SlotName.SlotName
 exploitedCreature = SlotName.MkSlotName (Text.pack "thatExploitedCreature")
 
 -- CR 701.3a's "that creature": the object the BEARER became attached to, which
@@ -1611,7 +1604,7 @@ exploitedCreature = SlotName.MkSlotName (Text.pack "thatExploitedCreature")
 -- two attachments are two events. Not a target (nothing was chosen), so the same
 -- CR 608.2b posture and the same "no card's targetSlots may name it" sweep as
 -- `blockingCreature`.
-attachedHost :: SlotName
+attachedHost :: SlotName.SlotName
 attachedHost = SlotName.MkSlotName (Text.pack "thatHost")
 
 -- CR 701.3d's "that permanent": the object the bearer became UNATTACHED from,
@@ -1632,25 +1625,25 @@ attachedHost = SlotName.MkSlotName (Text.pack "thatHost")
 -- returns Captain's Hook, Grafted Exoskeleton, Grafted Wargear, Killer Cosplay
 -- and Stitcher's Graft, and every one of them names the ex-host as a whole
 -- object rather than reading anything off it.
-unattachedHost :: SlotName
+unattachedHost :: SlotName.SlotName
 unattachedHost = SlotName.MkSlotName (Text.pack "thatFormerHost")
 
 -- CR 701.3a / 701.3d's "that Aura" read by a bystander (AttachmentEnd.Neither):
 -- the attachment, which Eriette, the Beguiler's duration and mana value
 -- comparison read. The host is `attachedHost` or `unattachedHost` as ever.
 -- Reserved and not a target, `attachedHost`'s posture.
-attachingObject :: SlotName
+attachingObject :: SlotName.SlotName
 attachingObject = SlotName.MkSlotName (Text.pack "thatAttachment")
 
 -- A binding that names one object and nothing else -- what a token bound by a
 -- Create (CR 603.7c) or a trigger's source slot holds.
-toObject :: ObjectId -> Binding
+toObject :: ObjectId.ObjectId -> Binding.Binding
 toObject oid = toRecipients (Set.singleton (Recipient.ToObject oid))
 
 -- The general form of toObject and toPlayer below: a binding that names these
 -- recipients and nothing else. CR 601.2c's answer for one slot, which is a set
 -- because one instance of the word "target" may take several.
-toRecipients :: Set Recipient -> Binding
+toRecipients :: Set.Set Recipient.Recipient -> Binding.Binding
 toRecipients rs = Binding.empty {Binding.targets = if Set.null rs then Nothing else Just rs}
 
 -- A binding that names SEVERAL objects and nothing else -- what a Create binds
@@ -1660,21 +1653,21 @@ toRecipients rs = Binding.empty {Binding.targets = if Set.null rs then Nothing e
 -- toObject's plural, and a distinct field rather than a list of
 -- Recipients: this is a definition and never a target (CR 115.10a), so it is not
 -- subject to CR 608.2b.
-toObjects :: Seq ObjectId -> Binding
+toObjects :: Seq.Seq ObjectId.ObjectId -> Binding.Binding
 toObjects oids = Binding.empty {Binding.objects = Just oids}
 
 -- A binding that names one player and nothing else -- CR 730.1b's subgame winner
 -- and CR 608.2d's chosen opponent, both bound by Parun.Engine.Resolve's
 -- bindPlayerSlot. Mirrors toObject, but the recipient is a player (ToPlayer),
 -- not an object.
-toPlayer :: PlayerId -> Binding
+toPlayer :: PlayerId.PlayerId -> Binding.Binding
 toPlayer pid = toRecipients (Set.singleton (Recipient.ToPlayer pid))
 
 -- toPlayer's plural: a binding that names SEVERAL players and nothing else --
 -- CR 118.12a's per-player gate answer, bound by Parun.Engine.Resolve under
 -- `gatePlayers`. Rides `targets` rather than `objects` for toPlayer's reason: a
 -- player is a Recipient (CR 115.1) and the objects field holds ObjectIds.
-toPlayers :: Set PlayerId -> Binding
+toPlayers :: Set.Set PlayerId.PlayerId -> Binding.Binding
 toPlayers = toRecipients . Set.map Recipient.ToPlayer
 
 -- A binding that names one NUMBER and nothing else -- what a Destroy that
@@ -1683,56 +1676,56 @@ toPlayers = toRecipients . Set.map Recipient.ToPlayer
 -- (Quantity.InSlot). Mirrors toObject and toPlayer, but the value is an
 -- amount rather than a recipient, so it rides the same field CR 601.2b's chosen
 -- X does.
-toAmount :: Natural -> Binding
+toAmount :: Natural.Natural -> Binding.Binding
 toAmount n = Binding.empty {Binding.amount = Just n}
 
 -- | A binding that holds one placed sticker and nothing else (CR 123.6e).
-toSticker :: StickerRef.StickerRef -> Binding
+toSticker :: StickerRef.StickerRef -> Binding.Binding
 toSticker ref = Binding.empty {Binding.sticker = Just ref}
 
 -- | A binding that holds one player vote's tally (CR 701.38a), naming the
 -- players who received a vote as its players, so PlayerRef.EachPlayerExcept
 -- over the slot is Círdan the Shipwright's "each player who received no
 -- votes". Not a target, so CR 608.2b re-validates nothing (`gatePlayers`).
-toVotes :: Map PlayerId Natural -> Binding
+toVotes :: Map.Map PlayerId.PlayerId Natural.Natural -> Binding.Binding
 toVotes tally = (toPlayers (Map.keysSet (Map.filter (> 0) tally))) {Binding.votes = Just tally}
 
 -- Bind an object under the reserved triggerSource slot. Dedicated and
 -- single-purpose, so the insert cannot clobber another binding -- as below.
-setTriggerSource :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setTriggerSource :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setTriggerSource oid = Map.insert triggerSource (toObject oid)
 
 -- CR 201.5a / 608.2h: bind the object an ability's name was acquired from
 -- (acquiredFrom) under the reserved grantingPermanent slot, so the granted
 -- ability reads its granter by slot, off its last known information once it
 -- has left. Nothing is bound for a name acquiredFrom did not give.
-setGranter :: Maybe AbilityName.AbilityName -> Map SlotName Binding -> Map SlotName Binding
+setGranter :: Maybe AbilityName.AbilityName -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setGranter name = maybe id (Map.insert grantingPermanent . toObject) (acquiredSource =<< name)
 
 -- Bind a player under the reserved you slot.
-setYou :: PlayerId -> Map SlotName Binding -> Map SlotName Binding
+setYou :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setYou pid = Map.insert you (toPlayer pid)
 
 -- Bind a player under the reserved modeChooser slot (CR 700.2e).
-setModeChooser :: PlayerId -> Map SlotName Binding -> Map SlotName Binding
+setModeChooser :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setModeChooser pid = Map.insert modeChooser (toPlayer pid)
 
 -- Bind a player under the reserved triggerPlayer slot.
-setTriggerPlayer :: PlayerId -> Map SlotName Binding -> Map SlotName Binding
+setTriggerPlayer :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setTriggerPlayer pid = Map.insert triggerPlayer (toPlayer pid)
 
 -- Bind an object under the reserved became slot (CR 400.7e).
-setBecame :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setBecame :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setBecame oid = Map.insert became (toObject oid)
 
 -- Bind an object under the reserved handArrival slot.
-setHandArrival :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setHandArrival :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setHandArrival oid = Map.insert handArrival (toObject oid)
 
 -- Bind objects under the reserved preventedDamageSource slot (CR 615.13): every
 -- source one application covered, as recipients, so ObjectRef.InSlot names them
 -- all.
-setPreventedDamageSources :: Set ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setPreventedDamageSources :: Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setPreventedDamageSources oids = Map.insert preventedDamageSource (toRecipients (Set.map Recipient.ToObject oids))
 
 -- setBecame for a plural: the SEVERAL cards a melded permanent became as it left
@@ -1741,107 +1734,107 @@ setPreventedDamageSources oids = Map.insert preventedDamageSource (toRecipients 
 -- ObjectRef.InSlot reader acts on each of them.
 -- Parun.Engine.Event.Binding.setArrivals says why the shape differs from
 -- setBecame's.
-setBecameGroup :: Seq ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setBecameGroup :: Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setBecameGroup oids = Map.insert became (toObjects oids)
 
 -- Bind an object under the reserved slot for the status it became (CR 701.26).
-setTapStatePermanent :: TapState.TapState -> ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setTapStatePermanent :: TapState.TapState -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setTapStatePermanent status oid = Map.insert (tapStatePermanent status) (toObject oid)
 
 -- Bind an object under the reserved manaSource slot (CR 106.12a).
-setManaSource :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setManaSource :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setManaSource oid = Map.insert manaSource (toObject oid)
 
 -- Bind an object under the reserved departedPermanent slot (CR 603.10a).
-setDepartedPermanent :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setDepartedPermanent :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDepartedPermanent oid = Map.insert departedPermanent (toObject oid)
 
 -- Bind an object under the reserved castSpell slot (CR 601.2i).
-setCastSpell :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setCastSpell :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCastSpell oid = Map.insert castSpell (toObject oid)
 
 -- Bind a spell's X under the reserved castSpellX slot (CR 107.3e).
-setCastSpellX :: Natural -> Map SlotName Binding -> Map SlotName Binding
+setCastSpellX :: Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCastSpellX n = Map.insert castSpellX (toAmount n)
 
 -- Bind a spell's targets under the reserved castSpellTargets slot (CR 115.1):
 -- its objects as a group, its players as recipients.
-setCastSpellTargets :: Set Recipient -> Map SlotName Binding -> Map SlotName Binding
+setCastSpellTargets :: Set.Set Recipient.Recipient -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCastSpellTargets targets =
   let players = Set.filter (Maybe.isJust . Recipient.playerOf) targets
    in Map.insert castSpellTargets ((toObjects (Seq.fromList (Maybe.mapMaybe Recipient.objectOf (Set.toAscList targets)))) {Binding.targets = if Set.null players then Nothing else Just players})
 
 -- Bind an object under the reserved thisAbility slot (CR 602.2a, 603.3).
-setThisAbility :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setThisAbility :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setThisAbility oid = Map.insert thisAbility (toObject oid)
 
 -- Bind an object under the reserved targetingObject slot (CR 601.2c).
-setTargetingObject :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setTargetingObject :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setTargetingObject oid = Map.insert targetingObject (toObject oid)
 
 -- Bind an object under the reserved thatAbility slot (CR 602.2b / 603.3b).
-setThatAbility :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setThatAbility :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setThatAbility oid = Map.insert thatAbility (toObject oid)
 
 -- Bind an object under the reserved blockingCreature slot (CR 509.3d).
-setBlockingCreature :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setBlockingCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setBlockingCreature oid = Map.insert blockingCreature (toObject oid)
 
 -- Bind an object under the reserved blockedCreature slot (CR 509.3b).
-setBlockedCreature :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setBlockedCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setBlockedCreature oid = Map.insert blockedCreature (toObject oid)
 
 -- Bind an object under the reserved attackingCreature slot (CR 506.5).
-setAttackingCreature :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setAttackingCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAttackingCreature oid = Map.insert attackingCreature (toObject oid)
 
 -- Bind the counted or attacking creatures under the reserved attackingCreatures
 -- slot (CR 508.3b / 508.3c).
-setAttackingCreatures :: Seq ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setAttackingCreatures :: Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAttackingCreatures oids = Map.insert attackingCreatures (toObjects oids)
 
 -- Bind a player under the reserved attackingPlayer slot (CR 508.3d / 508.3e).
-setAttackingPlayer :: PlayerId -> Map SlotName Binding -> Map SlotName Binding
+setAttackingPlayer :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAttackingPlayer pid = Map.insert attackingPlayer (toPlayer pid)
 
 -- Bind a player under the reserved damagersController slot (CR 603.2c).
-setDamagersController :: PlayerId -> Map SlotName Binding -> Map SlotName Binding
+setDamagersController :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDamagersController pid = Map.insert damagersController (toPlayer pid)
 
 -- Bind an object under the reserved combatDamager slot (CR 510.2).
-setCombatDamager :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setCombatDamager :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCombatDamager oid = Map.insert combatDamager (toObject oid)
 
 -- Bind objects under the reserved combatDamagers slot (CR 603.2c).
-setCombatDamagers :: Seq ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setCombatDamagers :: Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCombatDamagers oids = Map.insert combatDamagers (toObjects oids)
 
 -- Bind an object under the reserved mentoredCreature slot (CR 702.134c).
-setMentoredCreature :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setMentoredCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setMentoredCreature oid = Map.insert mentoredCreature (toObject oid)
 
 -- Bind an object under the reserved exploitedCreature slot (CR 702.110b).
-setExploitedCreature :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setExploitedCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setExploitedCreature oid = Map.insert exploitedCreature (toObject oid)
 
 -- Bind an object under the reserved crewedOrSaddled slot (CR 702.122b / 702.171c).
-setCrewedOrSaddled :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setCrewedOrSaddled :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCrewedOrSaddled oid = Map.insert crewedOrSaddled (toObject oid)
 
 -- Bind the crewing creatures under the reserved crewers slot (CR 702.122e).
-setCrewers :: Set ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setCrewers :: Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCrewers oids = Map.insert crewers (toObjects (Seq.fromList (Set.toList oids)))
 
 -- Bind an object under the reserved attachedHost slot (CR 701.3a).
-setAttachedHost :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setAttachedHost :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAttachedHost oid = Map.insert attachedHost (toObject oid)
 
 -- Bind an object under the reserved attachingObject slot (CR 701.3a).
-setAttachingObject :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setAttachingObject :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAttachingObject oid = Map.insert attachingObject (toObject oid)
 
 -- Bind an object under the reserved unattachedHost slot (CR 701.3d).
-setUnattachedHost :: ObjectId -> Map SlotName Binding -> Map SlotName Binding
+setUnattachedHost :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setUnattachedHost oid = Map.insert unattachedHost (toObject oid)
 
 -- Fold the slots a COST PAYMENT bound (Parun.Types.Payment.Paid) into a binding
@@ -1858,17 +1851,17 @@ setUnattachedHost oid = Map.insert unattachedHost (toObject oid)
 -- evidence was collected" after a collection of two cards is Vitu-Ghazi
 -- Inspector's. Such a slot is the one kind that fills BOTH fields; they name the
 -- same objects, so no reader can see them disagree.
-setPaid :: Map SlotName Binding -> Map SlotName Binding -> Map SlotName Binding
+setPaid :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setPaid = Map.union
 
 -- The objects one cost component took, bound under a reserved slot in setPaid's
 -- shape.
-paidObjects :: SlotName -> Set Recipient -> Map SlotName Binding
+paidObjects :: SlotName.SlotName -> Set.Set Recipient.Recipient -> Map.Map SlotName.SlotName Binding.Binding
 paidObjects slot recipients = Map.singleton slot (paidRecipients recipients)
 
 -- setPaid's shape for a payment's objects: the recipients, and the same objects
 -- as a group once there are two.
-paidRecipients :: Set Recipient -> Binding
+paidRecipients :: Set.Set Recipient.Recipient -> Binding.Binding
 paidRecipients recipients =
   let oids = Maybe.mapMaybe Recipient.objectOf (Set.toAscList recipients)
    in if length oids >= 2
@@ -1881,29 +1874,29 @@ paidRecipients recipients =
 -- reserved name, and what that names is the pair -- which onlyOne then declines
 -- to read as a single object, rather than silently answering with whichever
 -- component was paid first. Amounts are SUMMED for the same reason.
-mergePaid :: Map SlotName Binding -> Map SlotName Binding -> Map SlotName Binding
+mergePaid :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 mergePaid =
   let recipientsOf b = Maybe.fromMaybe Set.empty (Binding.targets b)
       merge a b =
         (paidRecipients (Set.union (recipientsOf a) (recipientsOf b)))
-          { Binding.amount = ((+) <$> Binding.amount a <*> Binding.amount b) <|> Binding.amount a <|> Binding.amount b
+          { Binding.amount = Foldable.asum [(+) <$> Binding.amount a <*> Binding.amount b, Binding.amount a, Binding.amount b]
           }
    in Map.unionWith merge
 
 -- Bind a number under the reserved eventAmount slot (CR 603.2).
-setEventAmount :: Natural -> Map SlotName Binding -> Map SlotName Binding
+setEventAmount :: Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setEventAmount n = Map.insert eventAmount (toAmount n)
 
 -- The modes chosen for a spell, read from its binding environment. Empty when
 -- absent (defensive; cast always stamps it, forced or prompted).
-modesOf :: Map SlotName Binding -> Seq ModeIndex
+modesOf :: Map.Map SlotName.SlotName Binding.Binding -> Seq.Seq ModeIndex.ModeIndex
 modesOf m = Maybe.fromMaybe Seq.empty (Binding.modes =<< Map.lookup chosenModes m)
 
 -- Project the chosen targets (CR 601.2c) out of a binding environment, dropping
 -- slots with no target. An empty set is dropped with them: a slot whose count
 -- was announced as zero (CR 115.6) is not a filled slot, and CR 608.2b's fizzle
 -- measures the filled ones.
-targetsOf :: Map SlotName Binding -> Map SlotName (Set Recipient)
+targetsOf :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 targetsOf = Map.filter (not . Set.null) . Map.mapMaybe Binding.targets
 
 -- The ONE object each of a binding environment's TARGET slots names, for a
@@ -1911,7 +1904,7 @@ targetsOf = Map.filter (not . Set.null) . Map.mapMaybe Binding.targets
 -- "that creature" trigger conditions. oneBySlot's object half over the
 -- environment's own targets; a Filter.Context's slot map is objectsBySlot
 -- below, which keeps a slot naming several.
-objectSlots :: Map SlotName Binding -> Map SlotName ObjectId
+objectSlots :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName ObjectId.ObjectId
 objectSlots = objectsIn . targetsOf
 
 -- The PLAYER each target slot names, objectSlots' twin on the other kind of
@@ -1920,12 +1913,12 @@ objectSlots = objectsIn . targetsOf
 --
 -- No CR 608.2b legality filter: the slot this is read for is `triggerPlayer`,
 -- which the EVENT bound and which was never a target to become illegal.
-playerSlots :: Map SlotName Binding -> Map SlotName PlayerId
+playerSlots :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName PlayerId.PlayerId
 playerSlots = playersIn . targetsOf
 
 -- playersBySlot over a whole environment's own targets, objectsBySlot's twin
 -- in slotObjects below.
-slotPlayers :: Map SlotName Binding -> Map SlotName (Set PlayerId)
+slotPlayers :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId)
 slotPlayers = playersBySlot . targetsOf
 
 -- What Parun.Engine.Filter.Context's slotPlayers holds: every PLAYER each target
@@ -1938,7 +1931,7 @@ slotPlayers = playersBySlot . targetsOf
 -- slot, so a slot naming only an object is here with an empty set and
 -- Count.slotPlayers declines it rather than falling back to the source's
 -- bindings, which for an ability is #1783's read.
-playersBySlot :: Map SlotName (Set Recipient) -> Map SlotName (Set PlayerId)
+playersBySlot :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId)
 playersBySlot = fmap (Set.fromList . Maybe.mapMaybe Recipient.playerOf . Set.toList)
 
 -- oneBySlot's player half, over the PROJECTED targets a resolution already
@@ -1946,12 +1939,12 @@ playersBySlot = fmap (Set.fromList . Maybe.mapMaybe Recipient.playerOf . Set.toL
 -- that way: its arms carry CR 601.2c's chosen recipients (already filtered by
 -- CR 608.2b) rather than the object's bindings, and that is what a CR 611.2b
 -- duration's condition is baked against at Parun.Engine.Expiry.arm.
-playersIn :: Map SlotName (Set Recipient) -> Map SlotName PlayerId
+playersIn :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName PlayerId.PlayerId
 playersIn = Map.mapMaybe Recipient.playerOf . oneBySlot
 
 -- oneBySlot's object half, playersIn's twin: what Parun.Engine.Quantity.bakeBound
 -- bakes a HolderOfBound ... Itself to as a CR 611.2b duration begins.
-objectsIn :: Map SlotName (Set Recipient) -> Map SlotName ObjectId
+objectsIn :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName ObjectId.ObjectId
 objectsIn = Map.mapMaybe Recipient.objectOf . oneBySlot
 
 -- The ONE recipient each slot of a TARGET map names: the singular read every
@@ -1971,7 +1964,7 @@ objectsIn = Map.mapMaybe Recipient.objectOf . oneBySlot
 -- where it happens to hold one. Parun.AbilitySlotLintSpec's "no multi-target
 -- slot is read one at a time" is the same fence for a slot CR 601.2c gave
 -- several targets.
-oneBySlot :: Map SlotName (Set Recipient) -> Map SlotName Recipient
+oneBySlot :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Recipient.Recipient
 oneBySlot = Map.mapMaybe onlyOne
 
 -- The ONE recipient a slot names, or Nothing when it names none or several. What
@@ -1979,32 +1972,32 @@ oneBySlot = Map.mapMaybe onlyOne
 -- 601.2c lets a slot hold several, and a reader that cannot take them must not
 -- silently take one of them. Parun.Engine.Filter.slotOneObject states the same
 -- doctrine over a Filter.Context's whole slot.
-onlyOne :: Set Recipient -> Maybe Recipient
+onlyOne :: Set.Set Recipient.Recipient -> Maybe Recipient.Recipient
 onlyOne rs = case Set.toList rs of
   [r] -> Just r
   _ -> Nothing
 
 -- The amount (X) bound at a slot, if any.
-amountOf :: SlotName -> Map SlotName Binding -> Maybe Natural
+amountOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe Natural.Natural
 amountOf slot m = Binding.amount =<< Map.lookup slot m
 
 -- The objects bound as a GROUP at a slot, if any. Nothing when the slot holds a
 -- single target instead, or nothing at all -- so a reader that offers both shapes
 -- can tell "them" from "it" without a tag.
-objectsOf :: SlotName -> Map SlotName Binding -> Maybe (Seq ObjectId)
+objectsOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe (Seq.Seq ObjectId.ObjectId)
 objectsOf slot m = Binding.objects =<< Map.lookup slot m
 
 -- Every GROUP binding an environment holds, keyed by slot: objectsOf over the
 -- whole map, for a reader that wants them all at once rather than one name at a
 -- time. objectsBySlot's group half.
-groupsOf :: Map SlotName Binding -> Map SlotName (Seq ObjectId)
+groupsOf :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Seq.Seq ObjectId.ObjectId)
 groupsOf = Map.mapMaybe Binding.objects
 
 -- objectsBySlot over a whole environment's own targets, as announced: no CR
 -- 608.2b re-check, which is right for every caller -- CR 603.4's
 -- intervening-"if" is checked at CR 608.2a, before targets are re-checked, and
 -- the rest read an announcement or a payment rather than a resolution.
-slotObjects :: Map SlotName Binding -> Map SlotName (Set ObjectId)
+slotObjects :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId)
 slotObjects m = objectsBySlot (targetsOf m) m
 
 -- THE answer to "what does each slot name", for every
@@ -2020,7 +2013,7 @@ slotObjects m = objectsBySlot (targetsOf m) m
 -- the recipients CR 608.2b left legal at resolution
 -- (Parun.Engine.Resolve.Slots.effectContext). Only the KEYS of `bindings` are
 -- read beside its groups, so a target CR 608.2b dropped stays dropped.
-recipientsBySlot :: Map SlotName (Set Recipient) -> Map SlotName Binding -> Map SlotName (Set Recipient)
+recipientsBySlot :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 recipientsBySlot targets bindings =
   Map.unionsWith
     Set.union
@@ -2034,52 +2027,52 @@ recipientsBySlot targets bindings =
 -- reader that can take no more than one narrows through
 -- Parun.Engine.Filter.slotOneObject; IsBound and Count's OverBound take the set,
 -- so Command the Dreadhorde's "those cards" is both of its targets.
-objectsBySlot :: Map SlotName (Set Recipient) -> Map SlotName Binding -> Map SlotName (Set ObjectId)
+objectsBySlot :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId)
 objectsBySlot targets bindings = objectsOfSlots (recipientsBySlot targets bindings)
 
 -- The object half of a recipient map, a slot naming no object dropped.
-objectsOfSlots :: Map SlotName (Set Recipient) -> Map SlotName (Set ObjectId)
+objectsOfSlots :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId)
 objectsOfSlots = Map.filter (not . Set.null) . fmap (Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList)
 
 -- The copy snapshot stored on an object, if any (CR 707.2): a copy effect's
 -- stamp, over the object's own (`ownCopySource`).
-copyOf :: Map SlotName Binding -> Maybe ProjectedCharacteristics
-copyOf m = Binding.copy =<< (Map.lookup copySource m <|> Map.lookup ownCopySource m)
+copyOf :: Map.Map SlotName.SlotName Binding.Binding -> Maybe ProjectedCharacteristics.ProjectedCharacteristics
+copyOf m = Binding.copy =<< Foldable.asum [Map.lookup copySource m, Map.lookup ownCopySource m]
 
 -- A copy effect's stamp alone, without the object's own values beneath it
 -- (CR 707.2, 613.2a).
-copyEffectOf :: Map SlotName Binding -> Maybe ProjectedCharacteristics
+copyEffectOf :: Map.Map SlotName.SlotName Binding.Binding -> Maybe ProjectedCharacteristics.ProjectedCharacteristics
 copyEffectOf m = Binding.copy =<< Map.lookup copySource m
 
 -- The copy stamps alone, copyOf's two slots: what a card carries onto the
 -- stack as it is cast (CR 601.2a, Parun.Engine.Cast.carryCopyIntoSpell).
-copyStamps :: Map SlotName Binding -> Map SlotName Binding
+copyStamps :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 copyStamps m = Map.restrictKeys m (Set.fromList [copySource, ownCopySource])
 
 -- The source's copiable values as this triggered ability was put on the stack,
 -- if they were stamped (CR 702.165d).
-placedSourceCopyOf :: Map SlotName Binding -> Maybe ProjectedCharacteristics
+placedSourceCopyOf :: Map.Map SlotName.SlotName Binding.Binding -> Maybe ProjectedCharacteristics.ProjectedCharacteristics
 placedSourceCopyOf m = Binding.copy =<< Map.lookup placedSourceCopy m
 
 -- Stamp them, under `placedSourceCopy` above.
-setPlacedSourceCopy :: ProjectedCharacteristics -> Map SlotName Binding -> Map SlotName Binding
+setPlacedSourceCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setPlacedSourceCopy pc = Map.insert placedSourceCopy (Binding.empty {Binding.copy = Just pc})
 
 -- CR 707.3: stamp a copy effect's snapshot under the reserved copySource slot,
 -- over whatever an earlier one stamped there. The object's own values
 -- (`setOwnCopy`) stay beneath it (CR 613.7).
-setCopy :: ProjectedCharacteristics -> Map SlotName Binding -> Map SlotName Binding
+setCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setCopy pc = Map.insert copySource (Binding.empty {Binding.copy = Just pc})
 
 -- CR 111.3 / 707.2: stamp an object's own copiable values as it is created --
 -- a token's or a copy's -- or as it merges (CR 731.2a), under `ownCopySource`.
 -- Later than any copy effect stamped before it (CR 613.7), so that stamp goes.
-setOwnCopy :: ProjectedCharacteristics -> Map SlotName Binding -> Map SlotName Binding
+setOwnCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setOwnCopy pc = Map.insert ownCopySource (Binding.empty {Binding.copy = Just pc}) . Map.delete copySource
 
 -- CR 707.8a / 731.2i: stamp an object's own values with it turned over, under
 -- `turnedCopySource`, beside the ones `setOwnCopy` stamps.
-setTurnedCopy :: ProjectedCharacteristics -> Map SlotName Binding -> Map SlotName Binding
+setTurnedCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setTurnedCopy pc = Map.insert turnedCopySource (Binding.empty {Binding.copy = Just pc})
 
 -- CR 731.2a with CR 731.2i: readings of one merge, the current one as the
@@ -2094,7 +2087,7 @@ setTurnedCopy pc = Map.insert turnedCopySource (Binding.empty {Binding.copy = Ju
 -- characteristics and the reading with every component face up waits under
 -- `upMergeSource` for CR 731.2f's turn (`unstashMergeCopy`); Nothing where the
 -- two agree. The shown reading is stored where it differs from that one.
-setMergeCopy :: ProjectedCharacteristics -> ProjectedCharacteristics -> Maybe ProjectedCharacteristics -> ProjectedCharacteristics -> Map SlotName Binding -> Map SlotName Binding
+setMergeCopy :: ProjectedCharacteristics.ProjectedCharacteristics -> ProjectedCharacteristics.ProjectedCharacteristics -> Maybe ProjectedCharacteristics.ProjectedCharacteristics -> ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setMergeCopy pc turnedPc upPc shownPc =
   Map.alter (const (if shownPc == Maybe.fromMaybe pc upPc then Nothing else Just (Binding.empty {Binding.copy = Just shownPc}))) shownMergeSource
     . Map.alter (const (fmap (\up -> Binding.empty {Binding.copy = Just up}) upPc)) upMergeSource
@@ -2108,7 +2101,7 @@ setMergeCopy pc turnedPc upPc shownPc =
 -- double-faced component, so a pile that turns has no turned reading of its own.
 -- Parun.Engine.Game.withFacing and Parun.Engine.Event.merge's reading of such a
 -- pile with its components turned up are the callers.
-unstashMergeCopy :: Map SlotName Binding -> Map SlotName Binding
+unstashMergeCopy :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 unstashMergeCopy m = case Map.lookup upMergeSource m of
   Just up -> Map.insert ownCopySource up (Map.insert turnedCopySource up (Map.delete upMergeSource m))
   Nothing -> m
@@ -2121,14 +2114,14 @@ unstashMergeCopy m = case Map.lookup upMergeSource m of
 -- reading (`shownMergeSource`) stays: it is read face down alone, and CR 731.2j
 -- keeps a pile holding a face-up double-faced component from ever being turned
 -- so.
-turnCopy :: Map SlotName Binding -> Map SlotName Binding
+turnCopy :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 turnCopy m = case (Map.lookup ownCopySource m, Map.lookup turnedCopySource m) of
   (Just current, Just turned) -> Map.insert ownCopySource turned (Map.insert turnedCopySource current m)
   _ -> m
 
 -- CR 613.7 / 731.2a: is this merged permanent's copy stamp still its merge's,
 -- rather than a later copy effect's that covers it?
-mergeStampHolds :: Map SlotName Binding -> Bool
+mergeStampHolds :: Map.Map SlotName.SlotName Binding.Binding -> Bool
 mergeStampHolds m = Map.member turnedCopySource m && not (Map.member copySource m)
 
 -- CR 708.10: these bindings without a copy effect's stamp -- the card beneath
@@ -2136,7 +2129,7 @@ mergeStampHolds m = Map.member turnedCopySource m && not (Map.member copySource 
 -- (`ownCopySource`): a token's or a copy's (CR 111.3), and a merge's (CR
 -- 731.2a), read with the copy effects its sides had left out
 -- (`shownMergeSource`).
-withoutCopyEffect :: Map SlotName Binding -> Map SlotName Binding
+withoutCopyEffect :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 withoutCopyEffect m = maybe id (Map.insert ownCopySource) (Map.lookup shownMergeSource m) (Map.delete copySource m)
 
 -- Build the binding environment stamped on a stack object at cast: the chosen
@@ -2146,10 +2139,10 @@ withoutCopyEffect m = maybe id (Map.insert ownCopySource) (Map.lookup shownMerge
 -- insertWith rather than insert so a future binding kind sharing a slot keeps
 -- both choices instead of clobbering one.
 fromChoices ::
-  Map SlotName (Set Recipient) ->
-  Maybe Natural ->
-  Seq ModeIndex ->
-  Map SlotName Binding
+  Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
+  Maybe Natural.Natural ->
+  Seq.Seq ModeIndex.ModeIndex ->
+  Map.Map SlotName.SlotName Binding.Binding
 fromChoices targets mAmount mModes =
   let fromTargets = Map.filter (Maybe.isJust . Binding.targets) (fmap toRecipients targets)
       withX = case mAmount of
@@ -2162,40 +2155,40 @@ fromChoices targets mAmount mModes =
 
 -- CR 601.2d: each divided slot's announced division, stamped beside the
 -- slot's targets.
-setDivisions :: Map SlotName (Map Recipient Natural) -> Map SlotName Binding -> Map SlotName Binding
+setDivisions :: Map.Map SlotName.SlotName (Map.Map Recipient.Recipient Natural.Natural) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDivisions divisions bindings = Map.foldrWithKey (\slot division -> Map.insertWith mergeBinding slot (Binding.empty {Binding.division = Just division})) bindings divisions
 
 -- CR 601.2d: what each divided slot's division gave this recipient, matched by
 -- referent so a recipient retagged on its way to the effect still finds its
 -- part. A slot that gave it nothing has no key.
-sharesOf :: Recipient -> Map SlotName Binding -> Map SlotName Natural
-sharesOf recipient = Map.mapMaybe (fmap snd . List.find (Recipient.sameReferent recipient . fst) . Map.toList Monad.<=< Binding.division)
+sharesOf :: Recipient.Recipient -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Natural.Natural
+sharesOf recipient = Map.mapMaybe (fmap snd . List.find (Recipient.sameReferent recipient . fst) . Map.toList <=< Binding.division)
 
 -- CR 601.2b: the counts announced beside X (Parun.Engine.Cost.announcedCounts),
 -- each bound as an amount under its own slot, as `fromChoices` binds X.
-fromAnnounced :: Map SlotName Natural -> Map SlotName Binding
+fromAnnounced :: Map.Map SlotName.SlotName Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding
 fromAnnounced = fmap (\n -> Binding.empty {Binding.amount = Just n})
 
 -- Combine two bindings for the same slot, preferring the left's present choice
 -- in each field. Inputs are disjoint per field by construction, so this is a
 -- total, order-independent merge.
-mergeBinding :: Binding -> Binding -> Binding
+mergeBinding :: Binding.Binding -> Binding.Binding -> Binding.Binding
 mergeBinding a b =
   Binding.MkBinding
-    { Binding.targets = Binding.targets a <|> Binding.targets b,
-      Binding.amount = Binding.amount a <|> Binding.amount b,
-      Binding.modes = Binding.modes a <|> Binding.modes b,
-      Binding.copy = Binding.copy a <|> Binding.copy b,
-      Binding.objects = Binding.objects a <|> Binding.objects b,
-      Binding.sticker = Binding.sticker a <|> Binding.sticker b,
-      Binding.votes = Binding.votes a <|> Binding.votes b,
-      Binding.division = Binding.division a <|> Binding.division b,
-      Binding.perMember = Binding.perMember a <|> Binding.perMember b
+    { Binding.targets = Foldable.asum [Binding.targets a, Binding.targets b],
+      Binding.amount = Foldable.asum [Binding.amount a, Binding.amount b],
+      Binding.modes = Foldable.asum [Binding.modes a, Binding.modes b],
+      Binding.copy = Foldable.asum [Binding.copy a, Binding.copy b],
+      Binding.objects = Foldable.asum [Binding.objects a, Binding.objects b],
+      Binding.sticker = Foldable.asum [Binding.sticker a, Binding.sticker b],
+      Binding.votes = Foldable.asum [Binding.votes a, Binding.votes b],
+      Binding.division = Foldable.asum [Binding.division a, Binding.division b],
+      Binding.perMember = Foldable.asum [Binding.perMember a, Binding.perMember b]
     }
 
 -- CR 400.7h: `recipient` with a naming of `old` renamed to `new`, keeping its
 -- kind.
-renameRecipientObject :: ObjectId -> ObjectId -> Recipient.Recipient -> Recipient.Recipient
+renameRecipientObject :: ObjectId.ObjectId -> ObjectId.ObjectId -> Recipient.Recipient -> Recipient.Recipient
 renameRecipientObject old new recipient =
   let rename oid = if oid == old then new else oid
    in case recipient of
@@ -2209,7 +2202,7 @@ renameRecipientObject old new recipient =
 -- CR 400.7h: `binding` with every naming of `old` renamed to `new`, each
 -- recipient keeping its kind. Built field by field, as mergeBinding is, so a
 -- new field is a missing-field error here rather than silently kept.
-renameObject :: ObjectId -> ObjectId -> Binding -> Binding
+renameObject :: ObjectId.ObjectId -> ObjectId.ObjectId -> Binding.Binding -> Binding.Binding
 renameObject old new binding =
   let rename oid = if oid == old then new else oid
       renameRecipient = renameRecipientObject old new

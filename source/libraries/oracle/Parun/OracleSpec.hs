@@ -3,6 +3,7 @@
 module Parun.OracleSpec where
 
 import qualified Control.Monad as Monad
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -272,7 +273,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "render prints a choice inside an equip cost" $ do
     let three = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) []
         discarding = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice)]
-        equip = Keyword.Equip (Equip.MkEquip (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) [three NonEmpty.:| [discarding]] Nothing EquipTarget.Creature Nothing)
+        equip = Keyword.Equip (Equip.MkEquip (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) [three :| [discarding]] Nothing EquipTarget.Creature Nothing)
     Spec.assertEq s (Just (Text.pack "Equip\8212Pay {3} or discard a card.")) (Oracle.render (card Layout.Normal [[equip]]))
 
   -- CR 602.5b: crew's rider, Luxurious Locomotive's, likewise.
@@ -467,7 +468,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Whenever Spark deals 6 or more damage to an opponent, that player discards a card.")) (Oracle.render (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) 6 TriggerFrequency.EveryTime)) [discard (PlayerRef.InSlot thatPlayer) 1]))
     -- Stensia's, of any creature, once per creature per turn.
     Spec.assertBool s (Oracle.says (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.HasCardType CardType.Creature)) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) 0 TriggerFrequency.FirstTimeEachTurn)) [gainLife 1]) spark (Text.pack "Whenever a creature deals damage to one or more players for the first time each turn, you gain 1 life.")) "Stensia's first time unsaid"
-    let sentry = on (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.IsSource (BlockCount.EachCreature (Filter.HasCardType CardType.Creature)) Batching.EachOccurrence Nothing)) [destroy (ObjectRef.AllOf (ObjectRef.InSlot thatAttacker NonEmpty.:| [ObjectRef.InSlot self])) Regenerability.Regenerable]
+    let sentry = on (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.IsSource (BlockCount.EachCreature (Filter.HasCardType CardType.Creature)) Batching.EachOccurrence Nothing)) [destroy (ObjectRef.AllOf (ObjectRef.InSlot thatAttacker :| [ObjectRef.InSlot self])) Regenerability.Regenerable]
     Spec.assertEq s (Just (Text.pack "Whenever Spark blocks a creature, destroy that creature and it.")) (Oracle.render sentry)
     Spec.assertBool s (Oracle.says sentry spark (Text.pack "When this creature blocks a creature, destroy that creature and this creature.")) "Loyal Sentry's wording unsaid"
     Spec.assertBool s (Oracle.says sentry spark (Text.pack "When this creature blocks a creature, destroy both creatures.")) "Alaborn Zealot's wording unsaid"
@@ -480,7 +481,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertBool s (Oracle.says roc spark (Text.pack "Whenever this creature blocks a creature without flying, this creature gets +1/+0 until end of turn.")) "the name after the event unsaid"
     Spec.assertEq s (Just (Text.pack "Whenever Spark enters or attacks, you gain 1 life.")) (Oracle.render (on (TriggerCondition.AnyOf [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]) [gainLife 1]))
     let creature = Filter.HasCardType CardType.Creature
-        both = ObjectRef.AllOf (ObjectRef.InSlot thatAttacker NonEmpty.:| [ObjectRef.InSlot thatBlocker])
+        both = ObjectRef.AllOf (ObjectRef.InSlot thatAttacker :| [ObjectRef.InSlot thatBlocker])
     Spec.assertEq s (Just (Text.pack "Whenever Spark blocks or becomes blocked by a creature, it deals 3 damage to that creature.")) (Oracle.render (on (TriggerCondition.AnyOf [TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.IsSource (BlockCount.EachCreature creature) Batching.EachOccurrence Nothing), TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource (BlockCount.EachCreature creature) Batching.EachOccurrence Nothing)]) [damageBy [(both, Quantity.Literal 3)]]))
     let raptor = on (TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.OneOrMore False False 0)) [gainLifeBy (Quantity.InSlot (SlotName.MkSlotName (Text.pack "thatMuch")))]
     Spec.assertEq s (Just (Text.pack "Whenever Spark is dealt damage, you gain that much life.")) (Oracle.render raptor)
@@ -576,11 +577,11 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "render prints a cost choice after the shared cost" $ do
     let life = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.PayLife (CostAmount.Fixed 2)]
         one = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []
-        choosing = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [CostComponent.TapThis]) (damage [(you, 3)])) {ActivatedAbility.costChoices = [CostChoice.MkCostChoice (life NonEmpty.:| [one])]}
-        alone = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) (damage [(you, 3)])) {ActivatedAbility.costChoices = [CostChoice.MkCostChoice (life NonEmpty.:| [one])]}
+        choosing = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [CostComponent.TapThis]) (damage [(you, 3)])) {ActivatedAbility.costChoices = [CostChoice.MkCostChoice (life :| [one])]}
+        alone = (activated (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) (damage [(you, 3)])) {ActivatedAbility.costChoices = [CostChoice.MkCostChoice (life :| [one])]}
     Spec.assertBool s (elem (Text.pack "{3}, {T}, Pay 2 life or {1}: Spark deals 3 damage to you.") (concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [choosing]}))))) "after {3}, {T}"
     Spec.assertBool s (elem (Text.pack "Pay 2 life or {1}: Spark deals 3 damage to you.") (concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [alone]}))))) "with no {0} before it"
-    Spec.assertBool s (elem (Text.pack "Ward\8212Pay 2 life or {1}.") (concat (Oracle.abilities (card Layout.Normal [[Keyword.Ward (Ward.MkWard (life NonEmpty.:| [one]) Nothing)]])))) "a ward choosing"
+    Spec.assertBool s (elem (Text.pack "Ward\8212Pay 2 life or {1}.") (concat (Oracle.abilities (card Layout.Normal [[Keyword.Ward (Ward.MkWard (life :| [one]) Nothing)]])))) "a ward choosing"
 
   -- CR 113.2c: a paragraph break starts another ability, so the renderer breaks
   -- only a spell's instructions, whose sentences it pairs as one unit.
@@ -918,10 +919,10 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let choosing options = spell [(clause [counter]) {Clause.payGate = Just ((gate PayBranch.IfNotPaid (PlayerRef.HolderOfBound Holder.Controller Hop.Itself target) (mana [ManaSymbol.Generic 1])) {PayGate.cost = CostChoice.MkCostChoice options})}] spellSlot
         life = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.PayLife (CostAmount.Fixed 1)]}
         discards = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.And []) CardSelection.ByChoice)]}
-    Spec.assertEq s (Just (Text.pack "Counter target spell unless its controller pays {1} or 1 life.")) (Oracle.render (choosing (mana [ManaSymbol.Generic 1] NonEmpty.:| [life])))
-    Spec.assertEq s (Just (Text.pack "Counter target spell unless its controller discards a card or pays 1 life.")) (Oracle.render (choosing (discards NonEmpty.:| [life])))
+    Spec.assertEq s (Just (Text.pack "Counter target spell unless its controller pays {1} or 1 life.")) (Oracle.render (choosing (mana [ManaSymbol.Generic 1] :| [life])))
+    Spec.assertEq s (Just (Text.pack "Counter target spell unless its controller discards a card or pays 1 life.")) (Oracle.render (choosing (discards :| [life])))
     -- A third option has no rendering yet, so the card stays unrendered.
-    Spec.assertEq s Nothing (Oracle.render (choosing (mana [ManaSymbol.Generic 1] NonEmpty.:| [life, discards])))
+    Spec.assertEq s Nothing (Oracle.render (choosing (mana [ManaSymbol.Generic 1] :| [life, discards])))
     let seer = triggered (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [(clause [draw (PlayerRef.Relative PlayerRelation.You) 1]) {Clause.payGate = Just (gate PayBranch.IfPaid (PlayerRef.InSlot you) (mana [ManaSymbol.Generic 1, ManaSymbol.OfType (ManaType.Colored Color.Blue)]))}] []
     Spec.assertEq s [[Text.pack "When Spark dies, you may pay {1}{U}. If you do, draw a card.", Text.pack "When Spark die, you may pay {1}{U}. If you do, draw a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [seer]})))
     let mountain = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.HasSubtype Subtype.Mountain) Set.empty)]

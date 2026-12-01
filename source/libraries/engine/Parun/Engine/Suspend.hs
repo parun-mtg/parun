@@ -29,14 +29,13 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
-import Parun.Types.Keyword (Keyword)
+import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
-import Parun.Types.PlayerId (PlayerId)
-import Parun.Types.ProjectedCharacteristics (ProjectedCharacteristics)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
@@ -54,7 +53,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- `offBoard` is a Projection.projectOffBoard map of `gs`, or empty to project
 -- the card afresh (#9709).
-suspendOf :: Map.Map ObjectId ProjectedCharacteristics -> ObjectId -> GameState -> Maybe (Suspend.Suspend Keyword)
+suspendOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe (Suspend.Suspend Keyword.Type.Keyword)
 suspendOf offBoard oid gs = do
   _ <- Game.cardOfHandMember oid gs
   Keyword.suspend (Map.keysSet (PC.keywords (Projection.projectEachGiven offBoard oid gs)))
@@ -91,7 +90,7 @@ suspendOf offBoard oid gs = do
 --
 -- ONE HALF, the combined card's own name: rule 116.2f's subject is a card rather
 -- than a half, and no printing has suspend on a multi-faced card.
-canSuspend :: Map.Map ObjectId ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Bool
+canSuspend :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canSuspend offBoard pid oid gs = case suspendOf offBoard oid gs of
   Nothing -> False
   Just ability ->
@@ -101,7 +100,7 @@ canSuspend offBoard pid oid gs = case suspendOf offBoard oid gs of
 
 -- Every card this player may suspend right now -- what Action.Suspend is built
 -- from, and the shape Plot.plottable and Foretell.foretellable have.
-suspendable :: Map.Map ObjectId ProjectedCharacteristics -> PlayerId -> GameState -> [ObjectId]
+suspendable :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 suspendable offBoard pid gs = filter (\oid -> canSuspend offBoard pid oid gs) (Game.zoneMembers Zone.Hand pid gs)
 
 -- CR 702.62a: pay the suspend cost and exile the card from hand with N time
@@ -139,7 +138,7 @@ suspendable offBoard pid gs = filter (\oid -> canSuspend offBoard pid oid gs) (G
 -- defines "suspended" out of state the game already holds -- exiled, has
 -- suspend, has a time counter -- so there is nothing to write down, and no
 -- reader can disagree with the board.
-suspend :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> ObjectId -> Game ()
+suspend :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 suspend perform pid oid = do
   before <- State.get
   Monad.when (canSuspend Map.empty pid oid before) $ do

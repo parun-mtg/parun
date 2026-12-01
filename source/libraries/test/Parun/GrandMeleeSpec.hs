@@ -15,13 +15,14 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
@@ -43,7 +44,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import Parun.Types.PlayerId (PlayerId)
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
@@ -454,9 +454,9 @@ spec s registry = Spec.describe s "GrandMelee" $ do
     Spec.assertEqWith s "CR 733.3 seat 4's activation is offered where the other stack moved on" (Map.lookup (seat 4) offers) (Just [True, True])
   where
     seat = PlayerId.MkPlayerId
-    seats :: [Natural] -> [PlayerId]
+    seats :: [Natural.Natural] -> [PlayerId.PlayerId]
     seats = fmap seat
-    seated n = Setup.emptyGame (seat 0 NonEmpty.:| fmap seat [1 .. n - 1])
+    seated n = Setup.emptyGame (seat 0 :| fmap seat [1 .. n - 1])
     holders gs = fmap (PlayerId.unwrap . TurnMarker.holder) (GameState.turnMarkers gs)
     onMain gs =
       gs
@@ -469,7 +469,7 @@ spec s registry = Spec.describe s "GrandMelee" $ do
 
 -- The seat of `n` whose turn begins `turns` turns in casts Capture of
 -- Jingzhou, then Meditate, in that turn's first main phase.
-captureAndMeditate :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural -> Int -> GameState.GameState
+captureAndMeditate :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Natural -> Int -> GameState.GameState
 captureAndMeditate forest island capture meditate n turns =
   let begun :: GameState.GameState
       begun = Maybe.fromMaybe (melee forest n) (Maybe.listToMaybe (reverse (fmap snd (turnStates turns (melee forest n)))))
@@ -481,11 +481,11 @@ captureAndMeditate forest island capture meditate n turns =
    in resolve (S.runPure S.identityAnswer captured (S.cast caster meditateId))
 
 -- A Grand Melee game of `n` seats, each with ten Forests in their library.
-melee :: (Stack.HasCallStack) => Printing.Printing -> Natural -> GameState.GameState
+melee :: (Stack.HasCallStack) => Printing.Printing -> Natural.Natural -> GameState.GameState
 melee forest n =
   let pids = fmap PlayerId.MkPlayerId [0 .. n - 1]
-      start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 NonEmpty.:| drop 1 pids))
-      stock :: (Stack.HasCallStack) => GameState.GameState -> PlayerId -> GameState.GameState
+      start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
+      stock :: (Stack.HasCallStack) => GameState.GameState -> PlayerId.PlayerId -> GameState.GameState
       stock gs pid = iterate (snd . S.addLibraryCard forest pid) gs !! 10
    in Foldable.foldl' stock start pids
 
@@ -502,7 +502,7 @@ untilPhase phase gs0 =
 
 -- Run units of this marker's turn alone, worked, until its registers satisfy
 -- `done`. Bounded at 400 units.
-driveMarker :: Natural -> (TurnRegisters.TurnRegisters -> Bool) -> GameState.GameState -> GameState.GameState
+driveMarker :: Natural.Natural -> (TurnRegisters.TurnRegisters -> Bool) -> GameState.GameState -> GameState.GameState
 driveMarker n done = go (400 :: Int) . Engine.workOn n
   where
     go budget gs
@@ -510,13 +510,13 @@ driveMarker n done = go (400 :: Int) . Engine.workOn n
       | otherwise = go (budget - 1) (Engine.workOn n (S.runPure S.identityAnswer gs (Engine.runUnit False)))
 
 -- Every running turn's number and marker, the worked one's first.
-runningTurns :: GameState.GameState -> [(Natural, Natural)]
+runningTurns :: GameState.GameState -> [(Natural.Natural, Natural.Natural)]
 runningTurns gs =
   [(TurnRegisters.turnNumber (GameState.turn gs), w) | w <- Maybe.maybeToList (Turn.workedMarker gs)] <> [(TurnRegisters.turnNumber r, n) | (n, r) <- Map.toList (GameState.parkedTurns gs)]
 
 -- The next `n` turns to begin, in the order CR 807.4b numbers them, each with
 -- the state as it begins, its turn worked. Bounded at 400 units a turn.
-turnStates :: Int -> GameState.GameState -> [((PlayerId, Bool), GameState.GameState)]
+turnStates :: Int -> GameState.GameState -> [((PlayerId.PlayerId, Bool), GameState.GameState)]
 turnStates n gs0 =
   let highest gs = maximum (fmap fst (runningTurns gs))
       go k budget gs
@@ -532,12 +532,12 @@ turnStates n gs0 =
    in go n 400 gs0
 
 -- Who takes each of the next `n` turns, and whether it is an extra turn.
-turnsAfter :: Int -> GameState.GameState -> [(PlayerId, Bool)]
+turnsAfter :: Int -> GameState.GameState -> [(PlayerId.PlayerId, Bool)]
 turnsAfter n gs = fmap fst (turnStates n gs)
 
 -- Records who is asked Prompt.Concede and who Prompt.ChooseAction, in order;
 -- everything is answered as S.identityAnswer answers it.
-recordAsked :: Prompt.Prompt r -> State.State ([PlayerId], [PlayerId]) r
+recordAsked :: Prompt.Prompt r -> State.State ([PlayerId.PlayerId], [PlayerId.PlayerId]) r
 recordAsked p = case p of
   Prompt.Concede pid -> do
     State.modify' (\(conceding, acting) -> (conceding <> [pid], acting))
@@ -550,7 +550,7 @@ recordAsked p = case p of
 -- Records who is asked Prompt.ChooseTurnMarker and what it offers, and
 -- answers the last marker offered; finds what a search can, and casts as
 -- S.castAnswer does.
-chooseLast :: Prompt.Prompt r -> State.State [(PlayerId, [Natural])] r
+chooseLast :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, [Natural.Natural])] r
 chooseLast p = case p of
   Prompt.ChooseTurnMarker _ pid markers -> do
     State.modify' (<> [(pid, NonEmpty.toList markers)])
@@ -559,7 +559,7 @@ chooseLast p = case p of
   _ -> pure (S.castAnswer p)
 
 -- How many objects are on each running turn's stack, by marker number.
-stackSizes :: GameState.GameState -> Map.Map Natural Int
+stackSizes :: GameState.GameState -> Map.Map Natural.Natural Int
 stackSizes gs = Map.insert (Maybe.fromMaybe 0 (Turn.workedMarker gs)) (length (TurnRegisters.stack (GameState.turn gs))) (fmap (length . TurnRegisters.stack) (GameState.parkedTurns gs))
 
 -- Seat 4 holds priority in its worked marker 2's precombat main phase window
@@ -595,7 +595,7 @@ recordTargets p = case p of
 -- Run up to `budget` scheduler units, each tapper in `laps` lapping as
 -- `lapping` scripts it, until a running turn reaches combat, and answer each tapper's record of whether its activation was on the
 -- menu at the head of a lap.
-lapUnits :: Map.Map PlayerId (PlayerId, ObjectId.ObjectId) -> Int -> GameState.GameState -> Map.Map PlayerId [Bool]
+lapUnits :: Map.Map PlayerId.PlayerId (PlayerId.PlayerId, ObjectId.ObjectId) -> Int -> GameState.GameState -> Map.Map PlayerId.PlayerId [Bool]
 lapUnits laps budget0 gs0 = fmap (\(_, _, offered) -> offered) (go budget0 gs0 (fmap (const (0, 0, [])) laps))
   where
     go budget gs lapped
@@ -612,7 +612,7 @@ lapUnits laps budget0 gs0 = fmap (\(_, _, offered) -> offered) (go budget0 gs0 (
 -- offer is recorded; 1, the rouser passes on the ability; 2, they activate the
 -- Rouser once it has resolved, aimed at the tapper; 3, the tapper passes on
 -- it. Every other prompt passes or declines.
-lapping :: Map.Map PlayerId (PlayerId, ObjectId.ObjectId) -> Prompt.Prompt r -> State.State (Map.Map PlayerId (Int, Int, [Bool])) r
+lapping :: Map.Map PlayerId.PlayerId (PlayerId.PlayerId, ObjectId.ObjectId) -> Prompt.Prompt r -> State.State (Map.Map PlayerId.PlayerId (Int, Int, [Bool])) r
 lapping laps p = case p of
   Prompt.ChooseAction _ pid actions -> do
     lapped <- State.get

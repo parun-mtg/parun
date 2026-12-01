@@ -5,7 +5,6 @@
 -- (Parun.Browser.Shell) lists them and moves between these.
 module Parun.Browser.Replay where
 
-import Control.Applicative ((<|>))
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
@@ -16,7 +15,7 @@ import qualified Data.IORef as IORef
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Extra.Natural as Natural
@@ -62,7 +61,7 @@ data Exit
   = MkToList
   | -- | Plays on from this position, the host at the seat viewed as
     -- (Web.Replay.MkBranch).
-    MkPlayOn Natural PlayerId.PlayerId
+    MkPlayOn Natural.Type.Natural PlayerId.PlayerId
 
 -- | The scenario at a position as a seat sees it (the player's of a game
 -- finished here, `played`, else the first), replayed afresh at each
@@ -78,7 +77,7 @@ data Exit
 -- While no tap waits, the runs go on ahead a few positions at a time, so a
 -- later position is kept before it is asked for; a step's taps
 -- queued while the engine works add up to one move.
-viewer :: Browser.Page Screen.Event -> (Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> Natural -> IO Exit
+viewer :: Browser.Page Screen.Event -> (Natural.Type.Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> Natural.Type.Natural -> IO Exit
 viewer page moved registry name played scenario given = do
   kept <- IORef.newIORef Map.empty
   logs <- IORef.newIORef Map.empty
@@ -157,8 +156,8 @@ viewer page moved registry name played scenario given = do
             Web.Replay.MkScrub -> maybe (go playing at stop viewing reading) (moveTo . min count) (Read.readMaybe (Text.unpack value))
             Web.Replay.MkPlay on -> go (on && at < count) at stop viewing reading
             Web.Replay.MkSeat pid -> go playing at stop pid reading
-            Web.Replay.MkTable (Web.Question.MkRead object) -> go playing at stop viewing (readingOf object True <|> reading)
-            Web.Replay.MkTable (Web.Question.MkPeek object) | not held -> go playing at stop viewing (readingOf object False <|> reading)
+            Web.Replay.MkTable (Web.Question.MkRead object) -> go playing at stop viewing (Foldable.asum [readingOf object True, reading])
+            Web.Replay.MkTable (Web.Question.MkPeek object) | not held -> go playing at stop viewing (Foldable.asum [readingOf object False, reading])
             Web.Replay.MkTable Web.Question.MkUnpeek | not held -> go playing at stop viewing Nothing
             Web.Replay.MkTable Web.Question.MkClose -> go playing at stop viewing Nothing
             Web.Replay.MkDownload k -> mapM_ (downloadPlayed k) played >> go playing at stop viewing reading

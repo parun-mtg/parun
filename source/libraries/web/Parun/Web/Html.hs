@@ -2,13 +2,13 @@
 -- handler in it sends. Pure, so a view is built and tested natively.
 module Parun.Web.Html where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
+import Data.Sequence (ViewL ((:<)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Web.Attribute as Attribute
@@ -84,13 +84,13 @@ inert html = case html of
         kids = case children node of
           MkUnkeyed items -> MkUnkeyed (fmap inert items)
           MkKeyed items -> MkKeyed (fmap (Bifunctor.second inert) items)
-     in MkElement (MkNode (tag node) (if control && not already then kept Seq.|> Attribute.MkProperty disabled Text.empty else kept) kids)
+     in MkElement (MkNode (tag node) (if control && not already then kept |> Attribute.MkProperty disabled Text.empty else kept) kids)
 
 -- | The node a path of child indices leads to from the root, if any.
-at :: Seq.Seq Natural -> Html msg -> Maybe (Html msg)
+at :: Seq.Seq Natural.Type.Natural -> Html msg -> Maybe (Html msg)
 at path html = case Seq.viewl path of
   Seq.EmptyL -> Just html
-  i Seq.:< rest -> case html of
+  i :< rest -> case html of
     MkText _ -> Nothing
     MkElement node -> do
       n <- Natural.toInt i
@@ -100,22 +100,22 @@ at path html = case Seq.viewl path of
 -- | The message an event of this type sends when it happens at the end of the
 -- path: the handler of the deepest node on the path that has one, as the
 -- event bubbles. Nothing where no node handles it, or the path leads nowhere.
-handler :: Text.Text -> Seq.Seq Natural -> Html msg -> Maybe msg
+handler :: Text.Text -> Seq.Seq Natural.Type.Natural -> Html msg -> Maybe msg
 handler event path html = Monad.join $ along event path html
 
 -- | handler, or Nothing where the path leads nowhere.
-along :: Text.Text -> Seq.Seq Natural -> Html msg -> Maybe (Maybe msg)
+along :: Text.Text -> Seq.Seq Natural.Type.Natural -> Html msg -> Maybe (Maybe msg)
 along event path html = case html of
   MkText _ -> if Seq.null path then Just Nothing else Nothing
   MkElement node ->
     let own = Foldable.foldl' (\found attribute -> case attribute of Attribute.MkOn name msg | name == event -> Just msg; _ -> found) Nothing $ attributes node
      in case Seq.viewl path of
           Seq.EmptyL -> Just own
-          i Seq.:< rest -> do
+          i :< rest -> do
             n <- Natural.toInt i
             child <- Seq.lookup n . childList $ children node
             below <- along event rest child
-            Just $ below <|> own
+            Just $ Foldable.asum [below, own]
 
 -- | The view as HTML source, escaped; event handlers are left out, since the
 -- page dispatches events itself.
@@ -145,15 +145,15 @@ content html = case html of
   MkElement node -> foldMap content (childList (children node))
 
 -- | The path to the first node, in document order, that the predicate holds of.
-search :: (Html msg -> Bool) -> Html msg -> Maybe (Seq.Seq Natural)
+search :: (Html msg -> Bool) -> Html msg -> Maybe (Seq.Seq Natural.Type.Natural)
 search wanted html
   | wanted html = Just Seq.empty
   | otherwise = case html of
       MkText _ -> Nothing
-      MkElement node -> Foldable.asum (Seq.mapWithIndex (\i child -> fmap (Int.toNaturalSaturating i Seq.<|) (search wanted child)) (childList (children node)))
+      MkElement node -> Foldable.asum (Seq.mapWithIndex (\i child -> fmap (Int.toNaturalSaturating i <|) (search wanted child)) (childList (children node)))
 
 -- | The path to the first element with this tag whose text is this.
-labelled :: Text.Text -> Text.Text -> Html msg -> Maybe (Seq.Seq Natural)
+labelled :: Text.Text -> Text.Text -> Html msg -> Maybe (Seq.Seq Natural.Type.Natural)
 labelled name label = search $ \html -> case html of
   MkElement node -> tag node == name && content html == label
   MkText _ -> False

@@ -25,7 +25,6 @@
 module Parun.Engine.ActivationProhibition where
 
 import qualified Data.Map.Strict as Map
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Engine.IgnoredAbility as IgnoredAbility
 import qualified Parun.Engine.Projection as Projection
@@ -35,13 +34,11 @@ import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.Keyword (Keyword)
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -58,7 +55,7 @@ import qualified Parun.Types.TextWord as TextWord
 -- CR 605.1a's kind is NOT applied here. `cantActivate` asks about one activation
 -- window and `namedSubjects` about the whole ability, so which rows survive is
 -- the reader's question rather than the walk's.
-gathered :: GameState -> [(ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)]
+gathered :: GameState.GameState -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)]
 gathered gs =
   let -- Hoisted out of the walk as ObjectRestriction.restricted hoists
       -- them, and both unforced until some permanent actually declares a
@@ -107,13 +104,13 @@ gathered gs =
 -- Parun.Engine.CombatRestriction.restricted gives: a caller narrowing a whole
 -- battlefield asks this once and tests against the answer, where a predicate
 -- would re-walk the battlefield per candidate.
-cantActivate :: AbilityKind.AbilityKind -> Cost Keyword -> [ObjectId] -> GameState -> Set ObjectId
+cantActivate :: AbilityKind.AbilityKind -> Cost.Cost Keyword.Keyword -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 cantActivate asked cost candidates gs = cantActivateGiven (Projection.projectAll gs) (Projection.controlGrants gs) (gathered gs) asked cost candidates gs
 
 -- The same question given a board the caller has already walked: `rows` MUST be
 -- `gathered gs`'s own answer, and `pcs` and `grants` the same board's, which a
 -- per-ability loop takes once rather than per ability.
-cantActivateGiven :: Map.Map ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityKind.AbilityKind -> Cost Keyword -> [ObjectId] -> GameState -> Set ObjectId
+cantActivateGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityKind.AbilityKind -> Cost.Cost Keyword.Keyword -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 cantActivateGiven pcs grants rows asked cost candidates gs =
   let -- CR 605.1a's division, asked of the row rather than of the ability:
       -- Nothing is every activated ability (Arrest, Volrath's Curse), and a
@@ -160,7 +157,7 @@ cantActivateGiven pcs grants rows asked cost candidates gs =
 --
 -- The ignore is NOT applied, Parun.Engine.CombatRestriction.namedSubjects' reason:
 -- CR 116.2d forbids no repeat, so the offer has to stand after it has been taken.
-namedSubjects :: ObjectId -> AbilityName.AbilityName -> GameState -> [ObjectId]
+namedSubjects :: ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> [ObjectId.ObjectId]
 namedSubjects source name gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
@@ -178,7 +175,7 @@ namedSubjects source name gs =
 --
 -- CR 612.1 again, on the other half of the same printed sentence: the AFFECTED
 -- set is rewritten before it is asked.
-named :: Map.Map ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> ObjectId -> [(TextWord.TextWord, TextWord.TextWord)] -> ActivationProhibition.ActivationProhibition -> ObjectId -> GameState -> Bool
+named :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> ObjectId.ObjectId -> [(TextWord.TextWord, TextWord.TextWord)] -> ActivationProhibition.ActivationProhibition -> ObjectId.ObjectId -> GameState.GameState -> Bool
 named pcs grants source changes prohibition candidate gs =
   let affected = ActivationProhibition.affected prohibition
    in Projection.affectsOn
@@ -191,7 +188,7 @@ named pcs grants source changes prohibition candidate gs =
 
 -- CR 107.5: whether a prohibition reaching these costs reaches this one.
 -- {Q} is CR 107.6's own symbol, and tapping OTHER permanents names no symbol.
-reachesCost :: ProhibitedCost.ProhibitedCost -> Cost Keyword -> Bool
+reachesCost :: ProhibitedCost.ProhibitedCost -> Cost.Cost Keyword.Keyword -> Bool
 reachesCost reach cost = case reach of
   ProhibitedCost.EveryCost -> True
   ProhibitedCost.WithTapSymbol -> elem CostComponent.TapThis (Cost.components cost)
@@ -201,9 +198,9 @@ reachesCost reach cost = case reach of
 --
 -- Not a cheaper computation, just a narrower one -- the walk above is over the
 -- battlefield either way, and the candidate list it filters is the singleton.
-prohibited :: AbilityKind.AbilityKind -> Cost Keyword -> ObjectId -> GameState -> Bool
+prohibited :: AbilityKind.AbilityKind -> Cost.Cost Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 prohibited kind cost oid gs = Set.member oid (cantActivate kind cost [oid] gs)
 
 -- `prohibited` given a board the caller has already walked (cantActivateGiven).
-prohibitedGiven :: Map.Map ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityKind.AbilityKind -> Cost Keyword -> ObjectId -> GameState -> Bool
+prohibitedGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityKind.AbilityKind -> Cost.Cost Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 prohibitedGiven pcs grants rows kind cost oid gs = Set.member oid (cantActivateGiven pcs grants rows kind cost [oid] gs)

@@ -24,13 +24,12 @@
 -- second are both resolved here, so neither crosses into Parun.Engine.Combat.
 module Parun.Engine.CombatRestriction where
 
-import qualified Control.Applicative as Applicative
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Set (Set)
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Defender as Defender
@@ -72,15 +71,14 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -111,7 +109,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- Detain and a stored prohibition are outside the intersection because they name
 -- no defending player at all (see `detained` and `attackProhibited`): rule 701.35a
 -- forbids the declaration outright.
-cantAttack :: [ObjectId] -> GameState -> Set ObjectId
+cantAttack :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 cantAttack candidates gs =
   let seats = case Defender.defendingPlayers gs of
         -- No defending player: the one reading `lifted` calls Nothing, which is
@@ -146,7 +144,7 @@ cantAttack candidates gs =
 -- entry it must consult (CR 508.5's defending player), so a planeswalker's
 -- controller answers for an attack on their planeswalker. Nothing of the source
 -- survives into the answer, `cantBeBlockedBy`'s posture.
-cantAttackDefender :: [ObjectId] -> [PlayerId] -> GameState -> Set (ObjectId, PlayerId)
+cantAttackDefender :: [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, PlayerId.PlayerId)
 cantAttackDefender candidates players gs =
   let rows = gathered gs
       forSeat player =
@@ -160,7 +158,7 @@ cantAttackDefender candidates players gs =
 -- right now says CAN'T BE ATTACKED. The Aetherspark's, while it is attached to
 -- a creature. `cantAttackDefender`'s shape: one gather, the gate read at the
 -- permanent's seat.
-cantBeAttacked :: [(ObjectId, PlayerId)] -> GameState -> Set ObjectId
+cantBeAttacked :: [(ObjectId.ObjectId, PlayerId.PlayerId)] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 cantBeAttacked targets gs =
   let rows = gathered gs
       forSeat seat = restrictedIn (filter (not . lifted (Just seat) gs) rows) unattackable [oid | (oid, at) <- targets, at == seat] gs
@@ -178,7 +176,7 @@ cantBeAttacked targets gs =
 -- seats (Parun.CombatSpec's CR 205.3m group), where the declaring defender is
 -- also the first one. A regression fence rather than a proven behaviour, and the
 -- mutation that swaps this seat for the old one leaves the suite green.
-cantBlock :: Maybe PlayerId -> [ObjectId] -> GameState -> Set ObjectId
+cantBlock :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 cantBlock defending candidates gs =
   Set.unions
     [ restricted blocking defending candidates gs,
@@ -210,7 +208,7 @@ cantBlock defending candidates gs =
 --
 -- Only the rows naming no AimedAt: a row that does is CR 802.3a's per-seat
 -- residue, and `cantAttackPlayer` is where it lands.
-attackProhibited :: [ObjectId] -> GameState -> Set ObjectId
+attackProhibited :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 attackProhibited candidates gs =
   let unaimed = filter (Maybe.isNothing . ActiveAttackProhibition.aimedAt) (liveAttackProhibitions gs)
    in Set.fromList (concatMap (storedSubjects candidates gs) unaimed)
@@ -228,7 +226,7 @@ attackProhibited candidates gs =
 -- restriction and CR 802.3a's aimed one -- share one answer.
 -- data/scenarios/combat/cr-611-2a-the-window-follows-the-giant-to-bob-so-it-cannot-attack-on-his-turn.json
 -- is the proof.
-liveAttackProhibitions :: GameState -> [ActiveAttackProhibition.ActiveAttackProhibition]
+liveAttackProhibitions :: GameState.GameState -> [ActiveAttackProhibition.ActiveAttackProhibition]
 liveAttackProhibitions gs =
   filter (Expiry.begun gs . ActiveAttackProhibition.expiry) (StoredEffects.attackProhibitions (GameState.stored gs))
 
@@ -243,7 +241,7 @@ liveAttackProhibitions gs =
 -- CR 109.5's "you" in the Filter is the STORED controller, not the source's
 -- projected one: the source is a sorcery in a graveyard by now, with no
 -- controller to project (Parun.Types.ActivePlayerEffect's argument).
-storedSubjects :: [ObjectId] -> GameState -> ActiveAttackProhibition.ActiveAttackProhibition -> [ObjectId]
+storedSubjects :: [ObjectId.ObjectId] -> GameState.GameState -> ActiveAttackProhibition.ActiveAttackProhibition -> [ObjectId.ObjectId]
 storedSubjects candidates gs active =
   RestrictedCreatures.covered (ActiveAttackProhibition.controller active) (ActiveAttackProhibition.source active) (ActiveAttackProhibition.affected active) candidates gs
 
@@ -265,7 +263,7 @@ storedSubjects candidates gs active =
 -- modifies the rules rather than an object's characteristics, so no
 -- Parun.Types.Modification could have carried it and Parun.Engine.Projection sees
 -- nothing of it.
-blockProhibited :: [ObjectId] -> GameState -> Set ObjectId
+blockProhibited :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 blockProhibited = RestrictedCreatures.prohibited Prohibition.Block
 
 -- CR 701.35a: the detained permanents among `candidates`, which that rule forbids
@@ -279,37 +277,37 @@ blockProhibited = RestrictedCreatures.prohibited Prohibition.Block
 -- stored posture Parun.Engine.BlockRequirement's own rows take. It also names no
 -- Parun.Types.Affected: rule 701.35a's subject is one permanent the resolution
 -- already chose, and Parun.Engine.Detain records it on that permanent.
-detained :: [ObjectId] -> GameState -> Set ObjectId
+detained :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 detained candidates gs = Set.fromList (filter (`Detain.detained` gs) candidates)
 
 -- What one "alone" effect demands of the declaration holding its creature:
 -- how many of these OTHER creatures it must, or must not, hold.
 data Company = MkCompany
   { others :: CompanyCount.CompanyCount,
-    creatures :: Set ObjectId
+    creatures :: Set.Set ObjectId.ObjectId
   }
   deriving (Eq, Show)
 
 -- CR 508.1c / CR 509.1b: whether a declaration, given as its membership test,
 -- obeys this demand.
-companyHolds :: (ObjectId -> Bool) -> Company -> Bool
+companyHolds :: (ObjectId.ObjectId -> Bool) -> Company -> Bool
 companyHolds declared company = not (companyLacking declared company) && not (any declared (companyRefused company))
 
 -- Whether a declaration is still short of the company this demand wants.
-companyLacking :: (ObjectId -> Bool) -> Company -> Bool
+companyLacking :: (ObjectId.ObjectId -> Bool) -> Company -> Bool
 companyLacking declared company = case others company of
   CompanyCount.AtLeastOthers n -> toInteger (Set.size (Set.filter declared (creatures company))) < toInteger n
   CompanyCount.NoOthers -> False
 
 -- The creatures this demand keeps out of its creature's declaration.
-companyRefused :: Company -> Set ObjectId
+companyRefused :: Company -> Set.Set ObjectId.ObjectId
 companyRefused company = case others company of
   CompanyCount.AtLeastOthers _ -> Set.empty
   CompanyCount.NoOthers -> creatures company
 
 -- Whether the declaration's size settles this demand, given every other creature
 -- the search can declare: the demand is one companion, and any of them would do.
-companyBySize :: Set ObjectId -> Company -> Bool
+companyBySize :: Set.Set ObjectId.ObjectId -> Company -> Bool
 companyBySize declarable company = others company == CompanyCount.AtLeastOthers 1 && Set.isSubsetOf declarable (creatures company)
 
 -- CR 508.1c together with CR 506.5: for each (creature, defending player) pair
@@ -327,7 +325,7 @@ companyBySize declarable company = others company == CompanyCount.AtLeastOthers 
 -- creature, so a gate naming the defending player is read at the seat THAT
 -- creature is announced against, `cantAttackDefender`'s shape and its one
 -- gather. Parun.CombatSpec's PerDefenderWholeRestriction group is the proof.
-cantAttackAlone :: [ObjectId] -> [PlayerId] -> GameState -> Map.Map (ObjectId, PlayerId) [Company]
+cantAttackAlone :: [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, PlayerId.PlayerId) [Company]
 cantAttackAlone candidates players gs =
   let rows = gathered gs
       forSeat player = Map.mapKeys (\oid -> (oid, player)) (companionsIn (filter (not . lifted (Just player) gs) rows) attackingAlone candidates candidates gs)
@@ -337,7 +335,7 @@ cantAttackAlone candidates players gs =
 -- over the `subjects` the declaring player could block with and the `pool` the
 -- whole block is drawn from (CR 805.10d's team). Mogg Flunkies; Okk. Read at
 -- the declaring seat, `cantBlock`'s reason.
-cantBlockAlone :: Maybe PlayerId -> [ObjectId] -> [ObjectId] -> GameState -> Map.Map ObjectId [Company]
+cantBlockAlone :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId [Company]
 cantBlockAlone defending subjects pool gs = companionsIn (inForce defending gs) blockingAlone subjects pool gs
 
 -- CR 508.1c through CR 802.3a: the bounds in force right now on how many
@@ -356,11 +354,11 @@ data AttackLimits = MkAttackLimits
     -- player is read per attacking creature, at its seat). An ungated bound
     -- counts every seat. Empty when no unscoped bound is in force. Silent
     -- Arbiter; Synthetic Tidal Palisade for the gated reading.
-    whole :: Map.Map (Set PlayerId) Natural,
+    whole :: Map.Map (Set.Set PlayerId.PlayerId) Natural.Natural,
     -- | CR 802.3a's second sentence, keyed by what the bound counts the
     -- attackers of. A key absent from the map is unbounded. Crawlspace; Tomik,
     -- Orzhov Lawmage.
-    perTarget :: Map.Map Attacked Natural
+    perTarget :: Map.Map Attacked Natural.Natural
   }
   deriving (Eq, Show)
 
@@ -368,10 +366,10 @@ data AttackLimits = MkAttackLimits
 data Attacked
   = -- | CR 802.3a: the creatures attacking this player, not their planeswalkers
     -- or battles (Crawlspace's ruling).
-    AttackedPlayer PlayerId
+    AttackedPlayer PlayerId.PlayerId
   | -- | CR 306.6 / 310.5: the creatures attacking this permanent, under either
     -- of CR 506.3's arms naming it.
-    AttackedPermanent ObjectId
+    AttackedPermanent ObjectId.ObjectId
   deriving (Eq, Ord, Show)
 
 -- | The key an announcement counts against. Exhaustive, so a fourth of CR
@@ -413,7 +411,7 @@ attacked target = case target of
 -- and a PlayerScope, neither of which is a word a text-changing effect reaches
 -- (`cantAttackPlayer` makes the second half of that argument). The gate itself
 -- was already rewritten and asked in `lifted`.
-attackLimit :: GameState -> AttackLimits
+attackLimit :: GameState.GameState -> AttackLimits
 attackLimit gs =
   let rows = filter (reachesDeclarer (Just (TurnRegisters.activePlayer (GameState.turn gs))) gs) (gathered gs)
       tighter acc n = Just (maybe n (min n) acc)
@@ -427,7 +425,7 @@ attackLimit gs =
         _ -> Nothing
       atSource row@(source, _, restriction) = case attackingMoreThan restriction of
         Just (n, Just AttackLimitScope.Source)
-          | not (lifted (Battle.protectorOf source gs Applicative.<|> Projection.controllerOf source gs) gs row) -> Just (AttackedPermanent source, n)
+          | not (lifted (Foldable.asum [Battle.protectorOf source gs, Projection.controllerOf source gs]) gs row) -> Just (AttackedPermanent source, n)
         _ -> Nothing
       tightest select = List.foldl' tighter Nothing . Maybe.mapMaybe select
       forSeat player = tightest (scopedAt player) (filter (not . lifted (Just player) gs) rows)
@@ -448,7 +446,7 @@ attackLimit gs =
 
 -- CR 509.1b, the blocking counterpart. Silent Arbiter's second sentence: the
 -- bounds naming no attacker, judged against the whole declaration.
-blockLimit :: Maybe PlayerId -> GameState -> Bounds
+blockLimit :: Maybe PlayerId.PlayerId -> GameState.GameState -> Bounds
 blockLimit =
   bounded
     ( \restriction -> case blockingBound restriction of
@@ -463,9 +461,9 @@ blockLimit =
 -- more than" already admits none.
 data Bounds = MkBounds
   { -- | The fewest blockers a nonzero count may be. Phyrexian Colossus.
-    fewest :: Natural,
+    fewest :: Natural.Natural,
     -- | The most there may be, or Nothing when unbounded. Charging Rhino.
-    most :: Maybe Natural
+    most :: Maybe Natural.Natural
   }
   deriving (Eq, Show)
 
@@ -479,7 +477,7 @@ instance Monoid Bounds where
 
 -- A bound's printed comparison against its printed number, as an interval.
 -- "Fewer than none" admits only none, which `admits` grants anyway.
-boundsOf :: Comparison.Comparison -> Natural -> Bounds
+boundsOf :: Comparison.Comparison -> Natural.Natural -> Bounds
 boundsOf comparison n = case comparison of
   Comparison.Exactly -> MkBounds n (Just n)
   Comparison.AtLeast -> MkBounds n Nothing
@@ -499,7 +497,7 @@ admits (MkBounds low high) count =
 -- reads, so its gate, CR 801.10 cut and CR 509.1b intersection hold here
 -- unchanged; the attackers named are resolved as
 -- `restrictedIn` resolves a subject, CR 612.1's rewrite included.
-blockedLimits :: Maybe PlayerId -> [ObjectId] -> GameState -> Map.Map ObjectId Bounds
+blockedLimits :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId Bounds
 blockedLimits defending attackers gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
@@ -624,7 +622,7 @@ blocksNot cr = case cr of
 -- creature can't attack" full stop. CR 506.3's kinds ride along for the same
 -- reason: which announcements at that seat are barred is the rest of the
 -- sentence, not a second restriction.
-attackingPlayer :: CombatRestriction.CombatRestriction -> Maybe (Affected.Affected, PlayerScope.PlayerScope, Set AttackTargetKind.AttackTargetKind)
+attackingPlayer :: CombatRestriction.CombatRestriction -> Maybe (Affected.Affected, PlayerScope.PlayerScope, Set.Set AttackTargetKind.AttackTargetKind)
 attackingPlayer cr = case cr of
   CombatRestriction.CantAttack {} -> Nothing
   CombatRestriction.CantBlock {} -> Nothing
@@ -644,7 +642,7 @@ attackingPlayer cr = case cr of
 --
 -- Each answers the scope beside the number: the attacking one what CR 802.3a's
 -- bound counts the attackers of, the blocking one the attackers a per-attacker bound counts against.
-attackingMoreThan :: CombatRestriction.CombatRestriction -> Maybe (Natural, Maybe AttackLimitScope.AttackLimitScope)
+attackingMoreThan :: CombatRestriction.CombatRestriction -> Maybe (Natural.Natural, Maybe AttackLimitScope.AttackLimitScope)
 attackingMoreThan cr = case cr of
   CombatRestriction.CantAttack {} -> Nothing
   CombatRestriction.CantBlock {} -> Nothing
@@ -712,7 +710,7 @@ amountOf cr = case cr of
 -- CR 612.1 text change the affected set gets. Bind it once per row: the number
 -- is one thunk shared by every candidate, and a row no candidate reaches
 -- evaluates nothing.
-amountFrame :: GameState -> (ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Filter.Context -> Filter.Context
+amountFrame :: GameState.GameState -> (ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Filter.Context -> Filter.Context
 amountFrame gs (source, changes, restriction) = case amountOf restriction of
   Nothing -> id
   Just quantity ->
@@ -736,7 +734,7 @@ amountFrame gs (source, changes, restriction) = case amountOf restriction of
 -- checks and the text change belong: both are properties of the SOURCE and of the
 -- printed sentence, and neither depends on whether the reader wants a set of
 -- creatures or a number.
-gathered :: GameState -> [(ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction)]
+gathered :: GameState.GameState -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction)]
 gathered gs =
   let -- Hoisted out of the walk as AttackRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a restriction.
@@ -969,7 +967,7 @@ gathered gs =
 -- Nothing is the reading with NO defending player to name, which leaves the atom
 -- False (Filter.matches) and so leaves the restriction in force -- the honest
 -- answer outside combat, there being no attack to make.
-lifted :: Maybe PlayerId -> GameState -> (ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Bool
+lifted :: Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Bool
 lifted defending gs (source, changes, restriction) = case gate restriction of
   Nothing -> False
   Just condition ->
@@ -985,7 +983,7 @@ lifted defending gs (source, changes, restriction) = case gate restriction of
 -- The rows `gathered` found whose CR 508.1c / CR 509.1b gate does not lift them,
 -- judged against the defending player the caller names. Every reader below goes
 -- through this rather than through `gathered`.
-inForce :: Maybe PlayerId -> GameState -> [(ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction)]
+inForce :: Maybe PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction)]
 inForce defending gs = filter (not . lifted defending gs) (gathered gs)
 
 -- The shared walk behind the SUBJECT-CARRYING questions above, over the
@@ -1008,13 +1006,13 @@ inForce defending gs = filter (not . lifted defending gs) (gathered gs)
 -- declaration CR 508.1c's Example calls legal. `cantAttackDefender` names
 -- creatures that are in some legal declaration too, and for CR 802.3a's reason
 -- rather than CR 506.5's: what is refused is one ANNOUNCEMENT.
-restricted :: (CombatRestriction.CombatRestriction -> Maybe Affected.Affected) -> Maybe PlayerId -> [ObjectId] -> GameState -> Set ObjectId
+restricted :: (CombatRestriction.CombatRestriction -> Maybe Affected.Affected) -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 restricted select defending candidates gs = restrictedIn (inForce defending gs) select candidates gs
 
 -- `restricted` against rows the caller has already gated, so a reader asking the
 -- same board once per defending player pays for one gather rather than one each
 -- (cantAttackDefender).
-restrictedIn :: [(ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction)] -> (CombatRestriction.CombatRestriction -> Maybe Affected.Affected) -> [ObjectId] -> GameState -> Set ObjectId
+restrictedIn :: [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction)] -> (CombatRestriction.CombatRestriction -> Maybe Affected.Affected) -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 restrictedIn rows select candidates gs =
   let -- CR 613.11 puts these effects after every layer, so the affected set is
       -- One whole-board projection and one grant walk for the whole walk, both
@@ -1070,7 +1068,7 @@ restrictedIn rows select candidates gs =
 -- pairing: Okk's "a creature with greater power" compares against Okk, which
 -- is the restricted creature and not necessarily the source. Rewritten by the
 -- same `changes` as the subject, both being words on the source's card.
-companionsIn :: [(ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction)] -> (CombatRestriction.CombatRestriction -> Maybe AloneUnless.AloneUnless) -> [ObjectId] -> [ObjectId] -> GameState -> Map.Map ObjectId [Company]
+companionsIn :: [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction)] -> (CombatRestriction.CombatRestriction -> Maybe AloneUnless.AloneUnless) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId [Company]
 companionsIn rows select subjects pool gs =
   let fromRow row@(_, changes, restriction) = case select restriction of
         Nothing -> []
@@ -1102,7 +1100,7 @@ companionsIn rows select subjects pool gs =
 -- EVERY subject-naming arm, through `subjectOf`, rather than the one selector a
 -- particular declaration reads: the offer is about the ability, and one payment
 -- lifts whatever that ability states.
-namedSubjects :: ObjectId -> AbilityName.AbilityName -> GameState -> [ObjectId]
+namedSubjects :: ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> [ObjectId.ObjectId]
 namedSubjects source name gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
@@ -1178,7 +1176,7 @@ subjectOf cr = case cr of
 -- The power is read off the full projection (CR 613), as skulk's is in
 -- Parun.Engine.Combat.skulkAllowsGiven, and read at the moment the declaration is
 -- checked -- CR 509.1b's second paragraph is what says nothing re-checks it after.
-cantBeBlockedBy :: Maybe PlayerId -> [ObjectId] -> [ObjectId] -> GameState -> Set (ObjectId, ObjectId)
+cantBeBlockedBy :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 cantBeBlockedBy defending blockers attackers gs =
   let -- One whole-board projection and one grant walk for the whole walk, both
       -- unforced until some permanent actually reaches `named`.
@@ -1237,7 +1235,7 @@ cantBeBlockedBy defending blockers attackers gs =
 -- differ once a teammate's creature blocks under the shared team turns option
 -- (CR 805.10d), or once a block is switched. Parun.CombatSpec's
 -- DefendingPlayerOfBlockGate group is the proof.
-barredBlocks :: [ObjectId] -> [ObjectId] -> GameState -> Set (ObjectId, ObjectId)
+barredBlocks :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 barredBlocks blockers attackers gs =
   let seatOf attacker = Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere attacker gs
       bySeat = Map.fromListWith (flip (<>)) (fmap (\attacker -> (seatOf attacker, [attacker])) attackers)
@@ -1263,7 +1261,7 @@ barredBlocks blockers attackers gs =
 -- by creatures in the same sector" compares each blocker with the attacker it
 -- would block. Parun.SpaceSculptorSpec's "CR 702.158e Space Beleren's +1 lets a
 -- creature be blocked only from its own sector" is the proof.
-storedEvasions :: [ObjectId] -> [ObjectId] -> GameState -> Set (ObjectId, ObjectId)
+storedEvasions :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 storedEvasions blockers attackers gs =
   let evading active =
         let context = Projection.sourceContext gs (Just (ActiveEvasion.controller active)) (ActiveEvasion.source active)
@@ -1280,7 +1278,7 @@ storedEvasions blockers attackers gs =
 -- Ironclaw Curse's "the enchanted creature's toughness" compare against the
 -- blocker. Both read off the projection (CR 613), at the moment the
 -- declaration is checked.
-cantBlockCreatures :: Maybe PlayerId -> [ObjectId] -> [ObjectId] -> GameState -> Set (ObjectId, ObjectId)
+cantBlockCreatures :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 cantBlockCreatures defending blockers attackers gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
@@ -1334,7 +1332,7 @@ cantBlockCreatures defending blockers attackers gs =
 -- scope is read against the controller the resolution stored (CR 109.5). One
 -- answer on this axis, so Parun.Engine.Combat.barredAnnouncements never learns
 -- which carrier a row came from.
-cantAttackPlayer :: [ObjectId] -> [PlayerId] -> GameState -> Set (ObjectId, PlayerId, AttackTargetKind.AttackTargetKind)
+cantAttackPlayer :: [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)
 cantAttackPlayer candidates players gs =
   let rows = gathered gs
       stored active = case ActiveAttackProhibition.aimedAt active of
@@ -1387,7 +1385,7 @@ cantAttackPlayer candidates players gs =
 -- not others. Each of `permanents` comes with its defending player (CR 508.5)
 -- and its CR 506.3 kind; the filter is read live against the stored controller
 -- (CR 611.2c, CR 109.5), as `storedSubjects` reads the affected class.
-cantAttackPermanent :: [ObjectId] -> [(ObjectId, PlayerId, AttackTargetKind.AttackTargetKind)] -> GameState -> Set (ObjectId, ObjectId)
+cantAttackPermanent :: [ObjectId.ObjectId] -> [(ObjectId.ObjectId, PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 cantAttackPermanent candidates permanents gs =
   let fromRow active = case ActiveAttackProhibition.aimedAt active of
         Just (AimedAt.MkAimedAt aimed kinds (Just f)) ->
@@ -1400,7 +1398,7 @@ cantAttackPermanent candidates permanents gs =
 
 -- Whether a stored row's AimedPlayers names this seat: CR 109.5 read against the
 -- controller the resolution stored.
-storedAimsAt :: GameState -> ActiveAttackProhibition.ActiveAttackProhibition -> AimedPlayers.AimedPlayers -> PlayerId -> Bool
+storedAimsAt :: GameState.GameState -> ActiveAttackProhibition.ActiveAttackProhibition -> AimedPlayers.AimedPlayers -> PlayerId.PlayerId -> Bool
 storedAimsAt gs active aimed pid = case aimed of
   AimedPlayers.Scoped scope -> PlayerEffect.inScope pid (ActiveAttackProhibition.controller active) gs scope
   AimedPlayers.BoundPlayer bound -> pid == bound
@@ -1421,7 +1419,7 @@ storedAimsAt gs active aimed pid = case aimed of
 -- another, and the only words a bound prints beyond its gate are a number and a
 -- comparison, which no text-changing effect in the pool reaches. The gate itself
 -- was already rewritten and asked in `inForce`.
-bounded :: (CombatRestriction.CombatRestriction -> Maybe Bounds) -> Maybe PlayerId -> GameState -> Bounds
+bounded :: (CombatRestriction.CombatRestriction -> Maybe Bounds) -> Maybe PlayerId.PlayerId -> GameState.GameState -> Bounds
 bounded select defending gs =
   mconcat (Maybe.mapMaybe (\(_, _, restriction) -> select restriction) (filter (reachesDeclarer defending gs) (inForce defending gs)))
 
@@ -1437,7 +1435,7 @@ bounded select defending gs =
 -- regression fence: Astral Arena prints one, but its declarer is always in the
 -- planar controller's range -- the active player (CR 901.6) declaring
 -- attackers, or a defending player they could attack (CR 801.3).
-reachesDeclarer :: Maybe PlayerId -> GameState -> (ObjectId, a, b) -> Bool
+reachesDeclarer :: Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, a, b) -> Bool
 reachesDeclarer declarer gs (source, _, _) = case declarer of
   Just pid
     | not (Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))))) && not (Plane.exemptFromRange source gs) ->

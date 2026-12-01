@@ -7,7 +7,6 @@
 -- Parun.ReplacementSpec, which keeps the machinery.
 module Parun.PreventionSpec where
 
-import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -538,7 +537,7 @@ auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
         -- Grist's -2 alone, paid, so the delayed trigger is armed and its
         -- captured environment holds the ability's own id. Its reflexive trigger
         -- is left unplaced, which is what keeps the entry WAITING.
-        armed = S.runPure (payingGate fodder) board (Activate.activateAbility S.alice gristId minusTwo Monad.>> Stack.resolveTop)
+        armed = S.runPure (payingGate fodder) board (Activate.activateAbility S.alice gristId minusTwo >> Stack.resolveTop)
         -- The id the entry still names, read off the stack while the -2 is on it
         -- rather than guessed.
         onStack = S.runPure (payingGate fodder) board (Activate.activateAbility S.alice gristId minusTwo)
@@ -547,9 +546,9 @@ auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
           [] -> gristId
         rest =
           Activate.activateAbility S.alice fireEater (theAbility ghitu)
-            Monad.>> Activate.activateAbility S.alice replicaId (theAbility replica)
-            Monad.>> Stack.resolveTop
-            Monad.>> Stack.resolveTop
+            >> Activate.activateAbility S.alice replicaId (theAbility replica)
+            >> Stack.resolveTop
+            >> Stack.resolveTop
         after src = S.runPure (choosePlayerAndSource S.alice src) armed rest
     -- THE gameplay assertion: naming the ceased ability gets alice the FALLBACK,
     -- and the fallback prevents the Fire-Eater's 2. An engine that let the
@@ -670,7 +669,7 @@ testOfFaithSpec s registry = Spec.describe s "Test of Faith (CR 615.5)" $ do
         (pinger, g2) = S.addPermanent sorcerer S.alice g1
         (g3, spellId) = S.handOne testOfFaith g2
         shielded = castAndResolve (aimCreature victim) g3 spellId
-        ping g = S.runPure (aimCreature victim) g (Activate.activateAbility S.alice pinger (theAbility sorcerer) Monad.>> Stack.resolveTop)
+        ping g = S.runPure (aimCreature victim) g (Activate.activateAbility S.alice pinger (theAbility sorcerer) >> Stack.resolveTop)
         after = ping shielded
         control = ping g3
     Spec.assertEqWith s "setup: the shield holds 3" (shieldsLeft shielded) [3]
@@ -753,8 +752,8 @@ decoratedGriffinSpec s registry = Spec.describe s "Decorated Griffin (CR 510.2)"
     let base = S.landsInPlay plains 2
         (bird, g1) = S.addPermanent griffin S.alice base
         (pinger, g2) = S.addPermanent sorcerer S.alice g1
-        shielded = S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice bird (theAbility griffin) Monad.>> Stack.resolveTop)
-        ping g = S.runPure (aimPlayer S.alice) g (Activate.activateAbility S.alice pinger (theAbility sorcerer) Monad.>> Stack.resolveTop)
+        shielded = S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice bird (theAbility griffin) >> Stack.resolveTop)
+        ping g = S.runPure (aimPlayer S.alice) g (Activate.activateAbility S.alice pinger (theAbility sorcerer) >> Stack.resolveTop)
         after = ping shielded
         -- The CONTROL is the same board with the ability never activated, so
         -- the only difference is the shield.

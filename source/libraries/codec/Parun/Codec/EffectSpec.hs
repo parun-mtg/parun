@@ -1,7 +1,7 @@
 module Parun.Codec.EffectSpec where
 
 import qualified Data.Either as Either
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -1023,7 +1023,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (Text.pack "Ornithopter" NonEmpty.:| [])) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You)))
+      (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Written (Text.pack "Ornithopter" :| [])) Conjure.defaultSelection False ConjureDestination.Hand Nothing (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"Conjure\",\"value\":{\"cards\":{\"type\":\"Written\",\"value\":[\"Ornithopter\"]},\"destination\":{\"type\":\"Hand\"}}} "
   -- Toralf's Disciple's form: a stated count and a library.
   Spec.it s "Conjure with a stated count" $
@@ -1031,7 +1031,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Conjure (Conjure.MkConjure (Quantity.Literal 4) (ConjureCards.Written (Text.pack "Lightning Bolt" NonEmpty.:| [])) Conjure.defaultSelection False (ConjureDestination.Library Nothing) Nothing (PlayerRef.Relative PlayerRelation.You)))
+      (Effect.Conjure (Conjure.MkConjure (Quantity.Literal 4) (ConjureCards.Written (Text.pack "Lightning Bolt" :| [])) Conjure.defaultSelection False (ConjureDestination.Library Nothing) Nothing (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"Conjure\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":4},\"cards\":{\"type\":\"Written\",\"value\":[\"Lightning Bolt\"]},\"destination\":{\"type\":\"Library\"}}} "
   -- Both ObjectRef arms have to survive. A count of one is elided, so both of
   -- these write the ref alone.
@@ -1471,7 +1471,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (CardName.MkCardName (Text.pack "Disenchant") NonEmpty.:| [CardName.MkCardName (Text.pack "Black Lotus")])) 1 CastOffer.defaultValue Nothing CopyChoice.CastOne))
+      (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (CardName.MkCardName (Text.pack "Disenchant") :| [CardName.MkCardName (Text.pack "Black Lotus")])) 1 CastOffer.defaultValue Nothing CopyChoice.CastOne))
       " {\"type\":\"OfferNamedCopy\",\"value\":{\"names\":{\"type\":\"Unchosen\",\"value\":[\"Disenchant\",\"Black Lotus\"]}}} "
   -- CR 104.3e, a bare PlayerRef too. Door to Nothingness writes the targeted
   -- spelling; Final Fortune and the Pacts write this self one.
@@ -2706,7 +2706,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "a" NonEmpty.:| [Text.pack "b"])) True False (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "a" :| [Text.pack "b"])) True False (QualityChooser.EachPlayer ChoiceDistinct.MayRepeat)))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":\"MayRepeat\"},\"linked\":true,\"quality\":{\"type\":\"Word\",\"value\":[\"a\",\"b\"]}}} "
   Spec.it s "ChooseQuality refuses each player choosing a number" $
     Spec.assertBool

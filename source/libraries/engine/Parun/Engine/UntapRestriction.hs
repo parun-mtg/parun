@@ -28,9 +28,8 @@
 module Parun.Engine.UntapRestriction where
 
 import qualified Data.List as List
-import Data.Set (Set)
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -40,9 +39,8 @@ import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -72,7 +70,7 @@ import qualified Parun.Types.UntapScope as UntapScope
 -- FULL projection rather than a layer-bounded one. CR 611.3a's "as long as"
 -- (`while`) is asked once per restriction, as AttackRequirement's is, with the
 -- same word swap.
-gathered :: [ObjectId] -> GameState -> [(UntapHold.UntapHold, Set ObjectId)]
+gathered :: [ObjectId.ObjectId] -> GameState.GameState -> [(UntapHold.UntapHold, Set.Set ObjectId.ObjectId)]
 gathered candidates gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs
@@ -155,7 +153,7 @@ gathered candidates gs =
 -- player's permanents but those an effect keeps tapped, and a cap keeps tapped
 -- only what exceeds it (CR 101.2). Maximal, not the largest set: Smoke's ruling
 -- lets an animated land be the one creature and the one land.
-settle :: [(Natural, Set ObjectId)] -> Set ObjectId -> [ObjectId] -> Set ObjectId -> Set ObjectId
+settle :: [(Natural.Type.Natural, Set.Set ObjectId.ObjectId)] -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId
 settle caps elective offered chosen =
   let fits taken oid = all (\(n, counted) -> not (Set.member oid counted) || Natural.length (Set.intersection counted taken) < n) caps
       add taken oid = if fits taken oid then Set.insert oid taken else taken
@@ -166,5 +164,5 @@ settle caps elective offered chosen =
 -- untapped (UntapHold.Never: Blossombind, or a stored row's
 -- UntapScope.AnyUntap)? Asked by Parun.Engine.Event's untap
 -- funnel, so the untap step, Effect.Untap and CR 107.6's untap symbol all see it.
-cantBecomeUntapped :: ObjectId -> GameState -> Bool
+cantBecomeUntapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
 cantBecomeUntapped oid gs = any (\(hold, named) -> hold == UntapHold.Never && Set.member oid named) (gathered [oid] gs)

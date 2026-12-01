@@ -30,31 +30,30 @@ import qualified Data.Sequence as Seq
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Effect as Effect
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
-import Parun.Types.TriggeredAbility (TriggeredAbility)
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- CR 727.2 / 701.49d: "ventures into Undercity" -- a venture indicating the
 -- dungeon type Undercity (CR 205.3p), which Parun.Engine.Dungeon.enterable reads
 -- and which Undercity's own "you can't enter this dungeon unless you 'venture
 -- into Undercity'" requires.
-ventureIntoUndercity :: Effect.Effect Card (GrantedAbility.GrantedAbility Card)
+ventureIntoUndercity :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ventureIntoUndercity = Effect.Venture (Just Subtype.Undercity)
 
 -- CR 727.2, first: "at the beginning of the upkeep of the player who has the
 -- initiative, that player ventures into Undercity". Controller-scoped to the
 -- holder, so @Relative You@ plus the holder as "you" is exactly the holder's own
 -- upkeep.
-upkeepVenture :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+upkeepVenture :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 upkeepVenture =
   Mint.trigger
     Mint.yourUpkeep
@@ -64,7 +63,7 @@ upkeepVenture =
 -- combat damage to the player who has the initiative, the controller of those
 -- creatures takes the initiative". Controlled by the current holder; hands the
 -- designation to a DIFFERENT player.
-combatHandoff :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+combatHandoff :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 combatHandoff =
   Mint.trigger
     TriggerCondition.CreaturesDealtCombatDamageToInitiative
@@ -72,7 +71,7 @@ combatHandoff =
 
 -- CR 727.2, third: "whenever a player takes the initiative, that player ventures
 -- into Undercity". CR 727.5 is this ability's rule -- it fires on a re-take too.
-takeVenture :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+takeVenture :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 takeVenture = Mint.trigger TriggerCondition.PlayerTookInitiative (Seq.singleton ventureIntoUndercity)
 
 -- CR 727.2: the initiative's inherent abilities, each paired with its
@@ -98,7 +97,7 @@ takeVenture = Mint.trigger TriggerCondition.PlayerTookInitiative (Seq.singleton 
 -- belongs to the departed holder, whom CR 800.4d keeps off the stack. Proved by
 -- Parun.InitiativeSpec's "CR 727.4/800.4d lethal combat damage to the holder
 -- hands the initiative to the active player, not the damager's controller".
-abilities :: GameState -> [(PlayerId, TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]
+abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs =
   let held = case GameState.initiative gs of
         Nothing -> []
@@ -115,7 +114,7 @@ abilities gs =
 -- "causes the last triggered ability in 727.2 to trigger but does not create a
 -- second initiative designation". The Just write is that second sentence -- one
 -- designation, moved or left where it is -- and the event is the first.
-takeInitiative :: PlayerId -> GameState -> GameState
+takeInitiative :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 takeInitiative pid gs = Event.recordEvent (GameEvent.TookInitiative pid) gs {GameState.initiative = Just pid}
 
 -- | CR 727.4: hand the initiative on when its holder leaves the game. Who takes
@@ -128,7 +127,7 @@ takeInitiative pid gs = Event.recordEvent (GameEvent.TookInitiative pid) gs {Gam
 -- Nothing left to take it is CR 104.4a's draw, every seat leaving at once, and no
 -- rule names a taker. Answered Nothing rather than left naming the departed holder, because a designation held
 -- by a player who has left the game is a state no rule describes.
-reassignOnDeparture :: PlayerId -> Game ()
+reassignOnDeparture :: PlayerId.PlayerId -> Game.Type.Game ()
 reassignOnDeparture leaving = do
   held <- State.gets GameState.initiative
   Monad.when (held == Just leaving) $ do

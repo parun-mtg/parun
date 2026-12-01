@@ -11,11 +11,11 @@ module Parun.Engine.Summoning where
 import qualified Data.Map.Strict as Map
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Sickness as Sickness
 
@@ -29,14 +29,14 @@ import qualified Parun.Types.Sickness as Sickness
 -- CR 702.10b and CR 702.10c say the same thing for different actions, so one
 -- predicate serves both. Haste is read through the projection, so a GRANTED
 -- haste (Act of Treason's rider) counts exactly as a printed one does.
-settledOrHasty :: PlayerId -> ObjectId -> GameState -> Bool
+settledOrHasty :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 settledOrHasty = settledOrHastyGiven Map.empty
 
 -- The same predicate against a pre-projected board, so a caller sweeping the
 -- battlefield reads haste out of the one projection it already took rather than
 -- projecting per creature (#200). See Projection.projectGiven for what the
 -- board is and why Map.empty above is the same answer.
-settledOrHastyGiven :: Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Bool
+settledOrHastyGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 settledOrHastyGiven pcs pid oid gs = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj ->

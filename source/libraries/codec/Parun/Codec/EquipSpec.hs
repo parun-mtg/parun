@@ -1,6 +1,6 @@
 module Parun.Codec.EquipSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Equip as Equip
 import qualified Parun.Codec.EquipTarget as EquipTarget
@@ -94,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.Equip" $ do
           { Equip.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []},
             Equip.costChoices =
               [ Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []}
-                  NonEmpty.:| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.TapThis]}]
+                  :| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.TapThis]}]
               ],
             Equip.quality = Nothing,
             Equip.target = EquipTarget.Creature,

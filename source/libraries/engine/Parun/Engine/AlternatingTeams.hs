@@ -5,7 +5,6 @@ module Parun.Engine.AlternatingTeams where
 import qualified Data.Set as Set
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.PlayerId as PlayerId
@@ -17,7 +16,7 @@ import qualified Parun.Types.Teams as Teams
 -- three. The attack option is the caller's; CR 811.2a's range of influence is
 -- only recommended and CR 811.2c's deploy creatures option is off in
 -- GameSettings.plain, so neither is written here.
-setUp :: Teams.Teams -> GameState -> Maybe GameState
+setUp :: Teams.Teams -> GameState.GameState -> Maybe GameState.GameState
 setUp teams gs =
   let settings = MatchScope.settings (GameState.match gs)
       optionAllowed = case GameSettings.attackOption settings of

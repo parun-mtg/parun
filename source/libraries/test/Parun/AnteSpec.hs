@@ -10,6 +10,7 @@ module Parun.AnteSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -109,7 +110,7 @@ spec s registry = Spec.describe s "Ante" $ do
   Spec.it s "CR 407.2 an ante game antes one card from each library before the opening hands" $ do
     mountain <- S.printingOf s registry "Mountain"
     let deck = Deck.fromCards (Map.singleton mountain 10)
-        matchup = (S.alice, deck) NonEmpty.:| [(S.bob, deck)]
+        matchup = (S.alice, deck) :| [(S.bob, deck)]
         (anted, asked) = startedWith anteGame matchup
         (plain, plainAsked) = startedWith GameSettings.plain matchup
     Spec.assertEqWith s "CR 407.2 each player has one card in the ante" (fmap (\pid -> length (anteOf pid anted)) [S.alice, S.bob]) [1, 1]
@@ -119,7 +120,7 @@ spec s registry = Spec.describe s "Ante" $ do
   -- An empty library antes nothing and asks nothing; a lone card is not a draw.
   Spec.it s "CR 407.2 an empty library antes nothing and a one-card library is not asked" $ do
     mountain <- S.printingOf s registry "Mountain"
-    let matchup = (S.alice, Deck.fromCards (Map.singleton mountain 1)) NonEmpty.:| [(S.bob, Deck.fromCards Map.empty)]
+    let matchup = (S.alice, Deck.fromCards (Map.singleton mountain 1)) :| [(S.bob, Deck.fromCards Map.empty)]
         (anted, asked) = startedWith anteGame matchup
     Spec.assertEqWith s "CR 407.2 alice's one card is in the ante, bob has none" (length (anteOf S.alice anted), length (anteOf S.bob anted)) (1, 0)
     Spec.assertEqWith s "and nobody was asked to draw at random" asked []
@@ -128,7 +129,7 @@ spec s registry = Spec.describe s "Ante" $ do
   Spec.it s "CR 407.2 three seats each ante one card of their own, in turn order" $ do
     mountain <- S.printingOf s registry "Mountain"
     let deckOf n = Deck.fromCards (Map.singleton mountain n)
-        matchup = (S.alice, deckOf 10) NonEmpty.:| [(S.bob, deckOf 11), (S.carol, deckOf 12)]
+        matchup = (S.alice, deckOf 10) :| [(S.bob, deckOf 11), (S.carol, deckOf 12)]
         (anted, asked) = startedWith anteGame matchup
     Spec.assertEqWith s "CR 407.2 each seat's own card is in the ante" (fmap (\pid -> length (anteOf pid anted)) [S.alice, S.bob, S.carol]) [1, 1, 1]
     Spec.assertEqWith s "drawn from each seat's own library, in turn order" (fmap length asked) [10, 11, 12]
@@ -159,7 +160,7 @@ spec s registry = Spec.describe s "Ante" $ do
   Spec.it s "CR 728.2/407.2 a restart returns the ante to the libraries and antes one card each again" $ do
     mountain <- S.printingOf s registry "Mountain"
     let deck = Deck.fromCards (Map.singleton mountain 20)
-        (anted, _) = startedWith anteGame ((S.alice, deck) NonEmpty.:| [(S.bob, deck)])
+        (anted, _) = startedWith anteGame ((S.alice, deck) :| [(S.bob, deck)])
         restarted = S.runPure S.identityAnswer anted (Setup.restartGame S.performer Set.empty S.alice)
         inAnte oid = fmap Object.zone (Game.lookupObject oid restarted) == Just Zone.Ante
     Spec.assertEqWith s "CR 407.2 two cards in the ante again, each really there" (Set.size (GameState.ante restarted), all inAnte (Set.toList (GameState.ante restarted))) (2, True)
@@ -170,7 +171,7 @@ spec s registry = Spec.describe s "Ante" $ do
   Spec.it s "CR 728.1/728.2 a restart pays nothing, and an ownership change outlives it" $ do
     mountain <- S.printingOf s registry "Mountain"
     let deck = Deck.fromCards (Map.singleton mountain 20)
-        (anted, _) = startedWith anteGame ((S.alice, deck) NonEmpty.:| [(S.bob, deck)])
+        (anted, _) = startedWith anteGame ((S.alice, deck) :| [(S.bob, deck)])
     case anteOf S.bob anted of
       [bobs] -> do
         let taken = Game.setOwner bobs S.alice anted
@@ -267,7 +268,7 @@ spec s registry = Spec.describe s "Ante" $ do
         (birdId, parent) = S.addObjectIn Zone.Hand bird S.bob (stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers))))
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
     case Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.bob birdId sub of
-      (Just (inSub NonEmpty.:| []), crossed) -> do
+      (Just (inSub :| []), crossed) -> do
         let anted = S.departs Departure.Type.Conceded S.bob (S.runPure S.identityAnswer crossed (Event.changeZone Settle.none inSub Zone.Ante))
             back = Setup.funnelBack anted (Setup.applyCrossings anted parent)
         Spec.assertEqWith s "CR 730.5 bob's main-game library holds his nine and the Bird" (length (Game.zoneMembers Zone.Library S.bob back)) 10
@@ -369,7 +370,7 @@ spec s registry = Spec.describe s "Ante" $ do
   Spec.it s "CR 108.3 every card a game starts with carries its own identity" $ do
     mountain <- S.printingOf s registry "Mountain"
     let deck = Deck.fromCards (Map.singleton mountain 10)
-        (started, _) = startedWith anteGame ((S.alice, deck) NonEmpty.:| [(S.bob, deck)])
+        (started, _) = startedWith anteGame ((S.alice, deck) :| [(S.bob, deck)])
         cards = filter (\obj -> case Object.source obj of Source.OfCard _ -> True; _ -> False) (Map.elems (GameState.objects started))
         identities = fmap Object.identity cards
         serials = fmap (fmap CardIdentity.serial) identities

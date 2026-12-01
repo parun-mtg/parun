@@ -3,8 +3,8 @@
 
 module Parun.Engine.Replay where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -12,7 +12,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Modal as Modal
@@ -30,12 +30,10 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.DamageEvent as DamageEvent
-import Parun.Types.Desync (Desync)
 import qualified Parun.Types.Desync as Desync
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.ForageMode as ForageMode
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.GuessAnswer as GuessAnswer
@@ -45,15 +43,13 @@ import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MutateSide as MutateSide
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Program as Program
-import Parun.Types.Prompt (Prompt)
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import Parun.Types.Response (Response)
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -65,10 +61,10 @@ import qualified Parun.Types.XDecision as XDecision
 -- | Run `game`, also handing back every answer it was given, in the order it
 -- asked. What lets a caller tell an identical repeated answer from a different
 -- one (Parun.Engine.Resolve.Common.payAgain) without seeing the prompts.
-recording :: Game a -> Game (a, [Response])
+recording :: Game.Game a -> Game.Game (a, [Response.Response])
 recording game = State.StateT (go . State.runStateT game)
   where
-    go :: Program.Program (Asked.Asked GameState.GameState) (a, GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response]), GameState)
+    go :: Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response.Response]), GameState.GameState)
     go program = case program of
       Program.Return (a, gs) -> Program.Return ((a, []), gs)
       Program.Then asked k -> Program.Then asked (\answer -> fmap (\((a, rest), gs) -> ((a, encode (Asked.prompt asked) answer : rest), gs)) (go (k answer)))
@@ -76,15 +72,15 @@ recording game = State.StateT (go . State.runStateT game)
 -- | `recording`'s inverse: run `game` answering its questions from `answers`,
 -- each answer the next question's for as long as it fits, and ask from there on.
 -- A re-run of a choice already made, so no question is asked twice (CR 101.4).
-replaying :: [Response] -> Game a -> Game a
+replaying :: [Response.Response] -> Game.Game a -> Game.Game a
 replaying answers = fmap fst . replayingRest answers
 
 -- | `replaying`, also handing back the answers `game` did not use, for the rest
 -- of the same choice run later (Parun.Engine.Resolve.Effect.payGatePaid).
-replayingRest :: [Response] -> Game a -> Game (a, [Response])
+replayingRest :: [Response.Response] -> Game.Game a -> Game.Game (a, [Response.Response])
 replayingRest answers game = State.StateT (go answers . State.runStateT game)
   where
-    go :: [Response] -> Program.Program (Asked.Asked GameState.GameState) (a, GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response]), GameState)
+    go :: [Response.Response] -> Program.Program (Asked.Asked GameState.GameState) (a, GameState.GameState) -> Program.Program (Asked.Asked GameState.GameState) ((a, [Response.Response]), GameState.GameState)
     go remaining program = case program of
       Program.Return (a, gs) -> Program.Return ((a, remaining), gs)
       Program.Then asked k -> case remaining of
@@ -93,7 +89,7 @@ replayingRest answers game = State.StateT (go answers . State.runStateT game)
 
 -- Flatten an answer into the log. The GADT refines 'r' per branch, so each
 -- constructor pairs with the response that carries its payload.
-encode :: Prompt r -> r -> Response
+encode :: Prompt.Prompt r -> r -> Response.Response
 encode p answer = case p of
   Prompt.Shuffle _ -> Response.Shuffled answer
   Prompt.RandomFirstPlayer _ -> Response.DeterminedFirstPlayer answer
@@ -294,7 +290,7 @@ encode p answer = case p of
 -- prompt constructors, and the exhaustiveness that protects us is on Prompt --
 -- the GADT that refines r -- which is still total. A new Response constructor
 -- correctly decodes to Nothing.
-decode :: Prompt r -> Response -> Maybe r
+decode :: Prompt.Prompt r -> Response.Response -> Maybe r
 decode p response = case p of
   Prompt.Shuffle _ -> case response of
     Response.Shuffled ids -> Just ids
@@ -878,7 +874,7 @@ decode p response = case p of
 -- that reached this function (Parun.Types.Desync); a caller that ignores the
 -- report is reading a different game's final state. Each arm below notes only
 -- why its answer is legal, and ChooseCardName says why it deliberately is not.
-defaultAnswer :: Prompt r -> r
+defaultAnswer :: Prompt.Prompt r -> r
 defaultAnswer p = case p of
   Prompt.Shuffle ids -> ids
   -- CR 730.2: the head of the turn order is always a legal starting player.
@@ -1557,9 +1553,9 @@ swapDefault families = Maybe.fromMaybe (TextWord.Type.SubtypeWord Subtype.Mounta
 -- halves drop it: a transcript is a positional list of ANSWERS, and a subgame's
 -- questions are answered from the same list in the order they are asked -- which
 -- is exactly what lets one transcript replay a game containing a CR 730 subgame.
-record :: (forall r. Prompt r -> r) -> GameState -> Game a -> ((a, GameState), [Response])
+record :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> Game.Game a -> ((a, GameState.GameState), [Response.Response])
 record answer gs game =
-  let step :: Prompt r -> State.State [Response] r
+  let step :: Prompt.Prompt r -> State.State [Response.Response] r
       step p = do
         let value = answer p
         State.modify' (encode p value :)
@@ -1583,12 +1579,12 @@ record answer gs game =
 -- replay cannot tell a prompt the engine gained from one it lost, so there is
 -- no resync that is right in both directions; consuming nothing on a mismatch
 -- is the conservative half of that.
-replay :: [Response] -> GameState -> Game a -> ((a, GameState), Maybe Desync)
+replay :: [Response.Response] -> GameState.GameState -> Game.Game a -> ((a, GameState.GameState), Maybe Desync.Desync)
 replay responses gs game =
-  let step :: Prompt r -> State.State (Natural, [Response], Maybe Desync) r
+  let step :: Prompt.Prompt r -> State.State (Natural.Type.Natural, [Response.Response], Maybe Desync.Desync) r
       step p = do
         (asked, remaining, desync) <- State.get
-        let stall d = State.put (succ asked, remaining, desync <|> Just d)
+        let stall d = State.put (succ asked, remaining, Foldable.asum [desync, Just d])
         case remaining of
           [] -> do
             stall (Desync.Exhausted asked)
@@ -1607,7 +1603,7 @@ replay responses gs game =
 -- The Response a ChooseAnyNumber answer is recorded as: one constructor per
 -- AnyNumberOf, so replaying a transcript against the wrong kind of choice acts on
 -- nothing rather than sacrificing what should have been revealed.
-anyNumberResponse :: AnyNumberOf.AnyNumberOf -> Set.Set ObjectId -> Response
+anyNumberResponse :: AnyNumberOf.AnyNumberOf -> Set.Set ObjectId.ObjectId -> Response.Response
 anyNumberResponse purpose = case purpose of
   AnyNumberOf.Permanents -> Response.ChoseAnyNumberOfPermanents
   AnyNumberOf.CardsFromAmong -> Response.ChoseCardsFromAmong

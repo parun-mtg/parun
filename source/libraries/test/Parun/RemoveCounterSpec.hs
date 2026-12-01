@@ -11,7 +11,7 @@ import qualified Data.Map as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -39,15 +39,15 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
 -- One CR 608.2d division prompt as the answerer below records it: which of the
 -- three, its count, and its offer.
 data Asked
-  = AtLeast Natural (Map.Map ObjectId.ObjectId Natural)
-  | Among Natural (Map.Map ObjectId.ObjectId Natural)
-  | UpTo Natural (Map.Map ObjectId.ObjectId Natural)
+  = AtLeast Natural.Natural (Map.Map ObjectId.ObjectId Natural.Natural)
+  | Among Natural.Natural (Map.Map ObjectId.ObjectId Natural.Natural)
+  | UpTo Natural.Natural (Map.Map ObjectId.ObjectId Natural.Natural)
   deriving (Eq, Show)
 
 -- Answers every division prompt with the division given, recording each, and
 -- everything else with `rest`. PINNED, Parun.CostSpec's posture: an answerer
 -- searching for a legal division would repair a mutated check.
-recording :: Map.Map ObjectId.ObjectId Natural -> (forall a. Prompt.Prompt a -> a) -> Prompt.Prompt r -> State.State [Asked] r
+recording :: Map.Map ObjectId.ObjectId Natural.Natural -> (forall a. Prompt.Prompt a -> a) -> Prompt.Prompt r -> State.State [Asked] r
 recording answer rest p = case p of
   Prompt.ChooseCounterRemovalAtLeast _ _ _ n offered -> do
     State.modify' (<> [AtLeast n offered])
@@ -179,7 +179,7 @@ quest = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "quest"))
 
 -- The board overseerSpec's cases share, described above it. The counts are the
 -- Overseer's and the Forest's.
-overseerBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> Natural -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+overseerBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> Natural.Natural -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 overseerBoard s registry onOverseer onForest = do
   overseer <- S.printingOf s registry "Overseer of Vault 76"
   forest <- S.printingOf s registry "Forest"

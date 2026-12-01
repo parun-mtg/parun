@@ -4,6 +4,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -11,7 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Turn as Turn
@@ -318,7 +319,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "a seat past the table" (set (Lobby.MkEmperorSeat 1) "6" six) six
       Spec.assertBool s (refused (set Lobby.MkVariant "emperor" (withBots 4))) "CR 809.6: teams of unequal size"
       Spec.assertEqWith s "CR 809.1: three teams of three at nine seats" (fmap GameSettings.teams (Lobby.settings (set Lobby.MkVariant "emperor" (withBots 8)))) (Right (teamsOf [0, 0, 0, 1, 1, 1, 2, 2, 2]))
-      Spec.assertEqWith s "each team's emperor menu" (fmap (\team -> handled ("<select class=\"deck-menu\" id=\"emperor-" <> show team <> "\"") six) [0, 1 :: Natural]) [Just (Lobby.MkEmperorSeat 0), Just (Lobby.MkEmperorSeat 1)]
+      Spec.assertEqWith s "each team's emperor menu" (fmap (\team -> handled ("<select class=\"deck-menu\" id=\"emperor-" <> show team <> "\"") six) [0, 1 :: Natural.Natural]) [Just (Lobby.MkEmperorSeat 0), Just (Lobby.MkEmperorSeat 1)]
       Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"4\" selected=\"\">Player 5</option>") (Html.toText (Lobby.view six))) "the emperor in its menu"
       Spec.assertEqWith s "no emperor menu in another variant" (handled "<select class=\"deck-menu\" id=\"emperor-0\"" (set Lobby.MkVariant "team-vs-team" six)) Nothing
       Spec.assertEqWith s "CR 809.3c: no attack option" (handled "<select class=\"deck-menu\" id=\"option-attack\"" six) Nothing
@@ -618,7 +619,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
 
   Spec.describe s "dealt" $ do
     Spec.it s "never deals a bot a deck smaller than its fewest" $ do
-      let sizes :: Map.Map Text.Text Natural
+      let sizes :: Map.Map Text.Text Natural.Natural
           sizes = Map.fromList [(Text.pack "demo-a", 12), (Text.pack "sampler", 10), (Text.pack "starter", 22), (Text.pack "deck-a", 30), (Text.pack "theme", 40), (Text.pack "big", 60)]
           deals yours = Lobby.dealt everyRoll (\name -> [Map.findWithDefault 0 name sizes >= Lobby.fewestDealt yours]) (Seq.fromList (Map.keys sizes))
       Spec.assertEqWith s "against 40" (Set.fromList (deals 40)) (Set.fromList [Just (Text.pack "theme"), Just (Text.pack "big")])
@@ -836,7 +837,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
 
   Spec.describe s "rematch" $ do
     Spec.it s "returns to the decks played, the invited slot still connected, and nobody ready" $ do
-      let back = Lobby.rematch ((a, Text.pack "list a") NonEmpty.:| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 5) Map.empty
+      let back = Lobby.rematch ((a, Text.pack "list a") :| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 5) Map.empty
       Spec.assertEq s (Lobby.mine back, Lobby.theirs back) (Just a, [Just b, Nothing])
       Spec.assertEq s (Map.toList (fmap (\i -> (Lobby.linkNumber i, Lobby.connected i, Lobby.guestDeck i, Lobby.guestReady i)) (Lobby.invites back))) [(1, (5, True, Just (Text.pack "list c"), False))]
       Spec.assertEqWith s "a new invite takes a link number of its own" (fmap Lobby.linkNumber (Map.lookup 2 (Lobby.invites (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty back)))) (Just 6)
@@ -844,7 +845,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertBool s (Lobby.starts (Lobby.heard 1 (Link.MkReady True) (Lobby.update Lobby.MkReady Text.empty back))) "starts once both are ready"
 
     Spec.it s "returns a player on this screen to their slot and their deck" $ do
-      let back = Lobby.rematch ((a, Text.pack "list a") NonEmpty.:| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 1) (Map.fromList [(0, Link.MkYours), (1, Link.MkHandedOver)])
+      let back = Lobby.rematch ((a, Text.pack "list a") :| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 1) (Map.fromList [(0, Link.MkYours), (1, Link.MkHandedOver)])
       Spec.assertEq s (Lobby.theirs back, Lobby.locals back, Map.keys (Lobby.invites back)) ([Just b, Nothing], Map.singleton 0 Link.MkYours, [1])
 
   Spec.describe s "withDecks" $ do

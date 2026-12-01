@@ -17,14 +17,14 @@ module Parun.VanguardSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
@@ -124,7 +124,7 @@ commandNames :: GameState.GameState -> [CardName.CardName]
 commandNames gs = fmap (\oid -> maybe (CardName.MkCardName (Text.pack "?")) S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers Zone.Command S.alice gs)
 
 -- One noncombat hit, the shape Parun.Engine.Damage.applyDamage takes.
-hit :: ObjectId.ObjectId -> Recipient.Recipient -> Natural -> DamageEvent.DamageEvent
+hit :: ObjectId.ObjectId -> Recipient.Recipient -> Natural.Natural -> DamageEvent.DamageEvent
 hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
 
 -- How much life `pid` lost between the two boards. A difference rather than a
@@ -171,7 +171,7 @@ playedOn answer gs =
 -- Wizard.
 seshiroAgainstChampion :: Printing.Printing -> Printing.Printing -> Printing.Printing -> GameState.GameState
 seshiroAgainstChampion bears seshiro champion =
-  S.opening 1 1 (choosing Subtype.Wizard) ((S.alice, deckOf bears (Just seshiro)) NonEmpty.:| [(S.bob, deckOf bears (Just champion))])
+  S.opening 1 1 (choosing Subtype.Wizard) ((S.alice, deckOf bears (Just seshiro)) :| [(S.bob, deckOf bears (Just champion))])
 
 -- Alice's cards in her hand and library that are `chosen`, and how many there are.
 ofChosenType :: Subtype.Subtype -> GameState.GameState -> ([ObjectId.ObjectId], Int)
@@ -415,7 +415,7 @@ spec s registry = Spec.describe s "Vanguard" $ do
         answer p = case p of
           Prompt.ChooseSubtype {} -> Subtype.Wizard
           _ -> keepAnswer p
-        begun = S.opening 1 1 answer ((S.alice, deckOf bears (Just seshiro)) NonEmpty.:| [(S.bob, deckOf bears Nothing)])
+        begun = S.opening 1 1 answer ((S.alice, deckOf bears (Just seshiro)) :| [(S.bob, deckOf bears Nothing)])
         wizards pid zone = filter (Set.member Subtype.Wizard . (`Projection.subtypesOf` begun)) (Game.zoneMembers zone pid begun)
     Spec.assertEqWith s "every card in alice's hand is a Wizard" (length (wizards S.alice Zone.Hand)) (handSize begun)
     Spec.assertEqWith s "and every card in her library" (wizards S.alice Zone.Library) (Game.zoneMembers Zone.Library S.alice begun)
@@ -430,7 +430,7 @@ spec s registry = Spec.describe s "Vanguard" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     inkEyes <- S.printingOf s registry "Ink-Eyes, Servant of Oni Avatar"
     let mixed = (deckOf mountain Nothing) {Deck.cards = Map.fromList [(mountain, 15), (bears, 15)]}
-        beganWith deck = S.opening 1 1 keepAnswer ((S.alice, deckOf mountain (Just inkEyes)) NonEmpty.:| [(S.bob, deck)])
+        beganWith deck = S.opening 1 1 keepAnswer ((S.alice, deckOf mountain (Just inkEyes)) :| [(S.bob, deck)])
         begun = beganWith mixed
         lands = beganWith (deckOf mountain Nothing)
         namesIn pid zone = fmap (\oid -> fmap S.nameOf (Game.cardOf oid begun)) (Game.zoneMembers zone pid begun)
@@ -451,7 +451,7 @@ spec s registry = Spec.describe s "Vanguard" $ do
         answer p = case p of
           Prompt.DeclareMulligan {} -> MulliganDecision.Keep
           _ -> S.castAnswer p
-        begun = S.opening 1 1 answer ((S.alice, deckOf elves (Just avatar)) NonEmpty.:| [(S.bob, deckOf elves Nothing)])
+        begun = S.opening 1 1 answer ((S.alice, deckOf elves (Just avatar)) :| [(S.bob, deckOf elves Nothing)])
         named = CardName.MkCardName . Text.pack
         tokens pid = filter (\oid -> fmap S.nameOf (Game.cardOf oid begun) == Just (named "Elf Token")) (Game.zoneMembers Zone.Battlefield pid begun)
     Spec.assertEqWith s "alice cast a Llanowar Elves on turn one with the Elf's {G}" (S.countOnBattlefieldByName (named "Llanowar Elves") S.alice begun) 1
@@ -468,12 +468,12 @@ spec s registry = Spec.describe s "Vanguard" $ do
   Spec.it s "a vanguard's at-the-beginning-of-the-game life payment sets how many cards Maralen looks at" $ do
     mountain <- S.printingOf s registry "Mountain"
     maralen <- S.printingOf s registry "Maralen of the Mornsong Avatar"
-    let paying :: Natural -> Prompt.Prompt r -> r
+    let paying :: Natural.Natural -> Prompt.Prompt r -> r
         paying n p = case p of
           Prompt.ChooseNumber _ pid _ _ _ _ | pid == S.alice -> n
           _ -> keepAnswer p
         drawn gs = TurnRegisters.turnNumber (GameState.turn gs) == 3 && TurnRegisters.phase (GameState.turn gs) == Phase.PrecombatMain
-        begunPaying n = S.openingUntil drawn 1 (paying n) ((S.alice, deckOf mountain (Just maralen)) NonEmpty.:| [(S.bob, deckOf mountain Nothing)])
+        begunPaying n = S.openingUntil drawn 1 (paying n) ((S.alice, deckOf mountain (Just maralen)) :| [(S.bob, deckOf mountain Nothing)])
         five = begunPaying 5
         none = begunPaying 0
         looked gs = length [() | GameEvent.Looked l <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs))), Looked.player l == S.alice]
@@ -498,7 +498,7 @@ spec s registry = Spec.describe s "Vanguard" $ do
           Prompt.OpeningHandAction _ _ candidates -> Maybe.listToMaybe candidates
           Prompt.ChooseOptional {} -> OptionalDecision.Exercises
           _ -> keepAnswer p
-        begun = S.opening 1 1 answer ((S.alice, deckOf vitality (Just avatar)) NonEmpty.:| [(S.bob, deckOf vitality Nothing)])
+        begun = S.opening 1 1 answer ((S.alice, deckOf vitality (Just avatar)) :| [(S.bob, deckOf vitality Nothing)])
         leylines pid = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Leyline of Vitality")) pid begun
     Spec.assertEqWith s "each began the game with seven Leylines" (leylines S.alice, leylines S.bob) (7, 7)
     Spec.assertEqWith s "alice began it with her Elf" (length (elfTokens S.alice begun)) 1

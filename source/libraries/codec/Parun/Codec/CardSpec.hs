@@ -1,6 +1,7 @@
 module Parun.Codec.CardSpec where
 
 import qualified Data.Either as Either
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -138,7 +139,7 @@ spec s = Spec.describe s "Parun.Codec.Card" $ do
           Card.MkCard
             { Card.layout = Layout.Normal,
               Card.synthetic = False,
-              Card.faces = face "Wax" NonEmpty.:| [face "Wane"]
+              Card.faces = face "Wax" :| [face "Wane"]
             }
     -- assertJsonCodec rather than a bare encode-then-decode round trip: only
     -- pinning the literal proves the "layout" key is ABSENT for Normal, which a

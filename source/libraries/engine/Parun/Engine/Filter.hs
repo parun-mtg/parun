@@ -67,7 +67,6 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expansion as Expansion
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -2194,7 +2193,7 @@ contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, sou
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
 -- 607.2n), its players (CR 109.5) and who is still seated (CR 800.5)
 -- filled from the state, the facts about the table a match may ask.
-contextIn :: GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
+contextIn :: GameState.GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
 contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = GameState.exiledBeforeGame gs, playerRecords = GameState.players gs}
 
 -- CR 122.6 / 122.6a: how many counters of this kind, or of any kind for

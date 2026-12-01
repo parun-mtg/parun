@@ -7,12 +7,13 @@ module Parun.Play.Bot where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Filter as Filter
@@ -66,7 +67,7 @@ import qualified Parun.Types.XDecision as XDecision
 bot :: (Monad m) => [CardName.CardName] -> Answerer.Answerer (Asked.Asked PlayerView.PlayerView) (State.StateT Generator.Type.Generator m)
 bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseAction _ _ actions -> maybe (pure Action.Pass) Generator.pick (NonEmpty.nonEmpty actions)
-  Prompt.DeclareMulligan {} -> Generator.pick (MulliganDecision.Keep NonEmpty.:| [MulliganDecision.Mulligan])
+  Prompt.DeclareMulligan {} -> Generator.pick (MulliganDecision.Keep :| [MulliganDecision.Mulligan])
   Prompt.Bottom _ _ cards count -> fmap (List.genericTake count) (Generator.shuffle cards)
   Prompt.ChooseDiscard _ _ cards count _ -> fmap (List.genericTake count) (Generator.shuffle cards)
   Prompt.DeclareAttackers _ _ attackers -> Monad.filterM (const coin) attackers
@@ -76,10 +77,10 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseAttackTarget _ _ _ targets -> Generator.pick targets
   Prompt.DeclareBlockers _ _ blockers _ ->
     fmap (Map.fromList . Maybe.catMaybes) . Traversable.for blockers $ \(blocker, blockable) ->
-      fmap (fmap (\attacker -> (blocker, Set.singleton attacker))) (Generator.pick (Nothing NonEmpty.:| fmap Just blockable))
+      fmap (fmap (\attacker -> (blocker, Set.singleton attacker))) (Generator.pick (Nothing :| fmap Just blockable))
   Prompt.ChooseTargets _ _ _ slots -> traverse (\(count, legal) -> fmap (Set.fromList . List.genericTake count) (Generator.shuffle (Set.toList legal))) slots
   Prompt.ChooseManaSource _ _ _ sources _ -> fmap Just (Generator.pick sources)
-  Prompt.ChooseExtraManaSource _ _ sources -> Generator.pick (Nothing NonEmpty.<| fmap Just sources)
+  Prompt.ChooseExtraManaSource _ _ sources -> Generator.pick (NonEmpty.cons Nothing (fmap Just sources))
   Prompt.ChooseManaToSpend _ _ units -> Generator.pick units
   Prompt.ChooseManaSpentOnX _ _ _ shares -> Generator.pick shares
   Prompt.ChooseX _ _ _ _ least greatest -> fmap XDecision.Announces (Generator.between least greatest)
@@ -118,7 +119,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- The printed "and/or": any nonempty group of the places.
   Prompt.ChooseSearchZones _ _ places -> someOf places
   Prompt.ChooseCost _ _ _ candidates _ _ -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) candidates
-  Prompt.CallCoin {} -> Generator.pick (CoinFace.Heads NonEmpty.:| [CoinFace.Tails])
+  Prompt.CallCoin {} -> Generator.pick (CoinFace.Heads :| [CoinFace.Tails])
   -- CR 615.7: every share of the shield, each event taking at most its own
   -- damage (Parun.Engine.Replacement.askAllocation's gate).
   Prompt.AllocateDamage _ _ events share -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (allocations (fmap DamageEvent.amount events) share)
@@ -148,7 +149,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- CR 701.56a: each candidate left alone, given a time counter, or losing one.
   Prompt.ChooseTimeTravel _ _ _ candidates ->
     fmap (Map.fromList . Maybe.catMaybes) . Traversable.for candidates $ \candidate ->
-      fmap (fmap ((,) candidate)) (Generator.pick (Nothing NonEmpty.:| fmap Just [TimeTravelChoice.Add, TimeTravelChoice.Remove]))
+      fmap (fmap ((,) candidate)) (Generator.pick (Nothing :| fmap Just [TimeTravelChoice.Add, TimeTravelChoice.Remove]))
   -- CR 400.11c: any count in range, each card any offer; Parun.Engine.Event's
   -- settleOutside drops a name past its copies and tops up to the floor.
   Prompt.ChooseFromOutsideTheGame _ _ candidates least most -> do
@@ -189,7 +190,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.Rethrow {} -> exercisesOrDeclines
   Prompt.ChooseOfferedCastSpell _ _ options -> Generator.pick options
   -- CR 707.5: any candidate, or the card's "may" declined.
-  Prompt.ChooseCopyTarget _ _ _ candidates -> Generator.pick (Nothing NonEmpty.:| fmap Just candidates)
+  Prompt.ChooseCopyTarget _ _ _ candidates -> Generator.pick (Nothing :| fmap Just candidates)
   Prompt.ChooseAnyNumber _ _ _ _ candidates most _ -> fmap Set.fromList (atMost (Maybe.fromMaybe (List.genericLength candidates) most) candidates)
   -- CR 510.1c-e / 702.19b-c: every division whose gates this creature's
   -- damage clears beside what the step's attacking creatures announced so far;
@@ -201,7 +202,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- CR 601.2d / 115.7f: every division the prompt allows.
   Prompt.ChooseDivision _ _ _ dividing targets ->
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Target.divides dividing targets) (divisions (NonEmpty.toList targets) (Dividing.total dividing)))
-  Prompt.ChooseToPay {} -> Generator.pick (PaymentDecision.Declines NonEmpty.:| [PaymentDecision.Pays])
+  Prompt.ChooseToPay {} -> Generator.pick (PaymentDecision.Declines :| [PaymentDecision.Pays])
   Prompt.ChoosePermanent _ _ _ candidates _ _ -> Generator.pick candidates
   Prompt.ChooseCardFromAmong _ _ _ candidates -> Generator.pick candidates
   Prompt.ChooseSacrifices _ _ _ candidates count _ -> fmap (Set.fromList . List.genericTake count) (Generator.shuffle candidates)
@@ -229,8 +230,8 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseDistributedMovedCounters _ _ _ spread offered recipients -> spreadMoved spread offered (NonEmpty.toList recipients)
   -- CR 608.2d: any branch left to choose, or neither where each branch
   -- carries its own decline.
-  Prompt.ChooseClause _ _ _ _ branches neither _ -> Generator.pick ((if neither then (Nothing NonEmpty.<|) else id) (fmap Just branches))
-  Prompt.ChooseGuess {} -> Generator.pick (GuessAnswer.Holds NonEmpty.:| [GuessAnswer.DoesNotHold])
+  Prompt.ChooseClause _ _ _ _ branches neither _ -> Generator.pick ((if neither then NonEmpty.cons Nothing else id) (fmap Just branches))
+  Prompt.ChooseGuess {} -> Generator.pick (GuessAnswer.Holds :| [GuessAnswer.DoesNotHold])
   -- CR 107.1c: an unbounded number, a bid's included, reaches one past its
   -- floor, so a bid tops the high bid by one or declines.
   Prompt.ChooseNumber _ _ _ least _ greatest -> Generator.between least (Maybe.fromMaybe (least + 1) greatest)
@@ -272,7 +273,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseRingBearer _ _ candidates -> Generator.pick candidates
   Prompt.ChooseRoom _ _ _ rooms -> Generator.pick rooms
   Prompt.ChooseSticker _ _ _ stickers -> Generator.pick stickers
-  Prompt.ChooseVote _ _ _ choices abstain -> Generator.pick ((if abstain then (Nothing NonEmpty.<|) else id) (fmap Just choices))
+  Prompt.ChooseVote _ _ _ choices abstain -> Generator.pick ((if abstain then NonEmpty.cons Nothing else id) (fmap Just choices))
   -- Any index into the offer.
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (Asked.prompt asked) (NonEmpty.toList events)
   Prompt.ChooseDieResult _ _ _ results -> indexInto (Asked.prompt asked) (NonEmpty.toList results)
@@ -298,14 +299,14 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   -- Each of these is a decision both of whose answers the prompt allows: an
   -- optional cost asked only where it is payable (Parun.Engine.Cast), forage
   -- only where both halves can be carried out.
-  Prompt.ChooseBuyback {} -> Generator.pick (BuybackDecision.Declines NonEmpty.:| [BuybackDecision.BuysBack])
-  Prompt.ChooseEntwine {} -> Generator.pick (EntwineDecision.Declines NonEmpty.:| [EntwineDecision.Entwines])
-  Prompt.ChooseForage {} -> Generator.pick (ForageMode.ExileCards NonEmpty.:| [ForageMode.SacrificeFood])
-  Prompt.ChooseParity {} -> Generator.pick (Parity.Odd NonEmpty.:| [Parity.Even])
-  Prompt.ChooseMutateSide {} -> Generator.pick (MutateSide.Over NonEmpty.:| [MutateSide.Under])
-  Prompt.ChooseLibraryEnd {} -> Generator.pick (LibraryPosition.Top NonEmpty.:| [LibraryPosition.Bottom])
-  Prompt.ChooseClash {} -> Generator.pick (LibraryPosition.Top NonEmpty.:| [LibraryPosition.Bottom])
-  Prompt.ReturnCommander {} -> Generator.pick (CommandZoneDecision.Leaves NonEmpty.:| [CommandZoneDecision.Returns])
+  Prompt.ChooseBuyback {} -> Generator.pick (BuybackDecision.Declines :| [BuybackDecision.BuysBack])
+  Prompt.ChooseEntwine {} -> Generator.pick (EntwineDecision.Declines :| [EntwineDecision.Entwines])
+  Prompt.ChooseForage {} -> Generator.pick (ForageMode.ExileCards :| [ForageMode.SacrificeFood])
+  Prompt.ChooseParity {} -> Generator.pick (Parity.Odd :| [Parity.Even])
+  Prompt.ChooseMutateSide {} -> Generator.pick (MutateSide.Over :| [MutateSide.Under])
+  Prompt.ChooseLibraryEnd {} -> Generator.pick (LibraryPosition.Top :| [LibraryPosition.Bottom])
+  Prompt.ChooseClash {} -> Generator.pick (LibraryPosition.Top :| [LibraryPosition.Bottom])
+  Prompt.ReturnCommander {} -> Generator.pick (CommandZoneDecision.Leaves :| [CommandZoneDecision.Returns])
   -- CR 614.1a: either kind, or the draw left standing.
   Prompt.ChooseLandOrNonland {} -> orNone [LandOrNonland.Land, LandOrNonland.Nonland]
   -- CR 601.2b / 702.33c: any count up to the limit, "any number of times"
@@ -324,12 +325,12 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
 
 -- | Any index into the items, each equally likely, or the prompt's default
 -- where there is none.
-indexInto :: (Monad m) => Prompt.Prompt Natural -> [a] -> State.StateT Generator.Type.Generator m Natural
+indexInto :: (Monad m) => Prompt.Prompt Natural.Type.Natural -> [a] -> State.StateT Generator.Type.Generator m Natural.Type.Natural
 indexInto prompt items = pickOr (Replay.defaultAnswer prompt) (zipWith const [0 ..] items)
 
 -- | Any of the items or none, each equally likely.
 orNone :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m (Maybe a)
-orNone items = Generator.pick (Nothing NonEmpty.:| fmap Just items)
+orNone items = Generator.pick (Nothing :| fmap Just items)
 
 -- | Any of the options, each equally likely, or the fallback where there is
 -- none.
@@ -338,17 +339,17 @@ pickOr fallback = maybe (pure fallback) Generator.pick . NonEmpty.nonEmpty
 
 -- | Every division of the offered counters, each permanent giving from none
 -- to all it carries, zero shares left out.
-removals :: (Ord k) => Map.Map k Natural -> [Map.Map k Natural]
+removals :: (Ord k) => Map.Map k Natural.Type.Natural -> [Map.Map k Natural.Type.Natural]
 removals offered = fmap (Map.filter (> 0) . Map.fromList) (traverse (\(key, carried) -> fmap ((,) key) [0 .. carried]) (Map.toList offered))
 
 -- | Any count of each key from none to its tally, each such answer equally
 -- likely, zero counts left out.
-upTo :: (Monad m) => Map.Map k Natural -> State.StateT Generator.Type.Generator m (Map.Map k Natural)
+upTo :: (Monad m) => Map.Map k Natural.Type.Natural -> State.StateT Generator.Type.Generator m (Map.Map k Natural.Type.Natural)
 upTo = fmap (Map.filter (> 0)) . traverse (Generator.between 0)
 
 -- | The draw again until it names something, so each nonempty answer stays
 -- equally likely; empty only when the tallies offer nothing.
-untilSome :: (Monad m) => Map.Map k Natural -> State.StateT Generator.Type.Generator m (Map.Map r v) -> State.StateT Generator.Type.Generator m (Map.Map r v)
+untilSome :: (Monad m) => Map.Map k Natural.Type.Natural -> State.StateT Generator.Type.Generator m (Map.Map r v) -> State.StateT Generator.Type.Generator m (Map.Map r v)
 untilSome offered draw
   | all (== 0) offered = pure Map.empty
   | otherwise = do
@@ -359,7 +360,7 @@ untilSome offered draw
 -- spread allows equally likely: each kind's tally up to all of it, at least
 -- one counter in all, all of it, one kind's count of it, or at most one
 -- counter in all (Parun.Types.MoveSpread).
-spreadMoved :: (Monad m, Ord k, Ord r) => MoveSpread.MoveSpread -> Map.Map k Natural -> [r] -> State.StateT Generator.Type.Generator m (Map.Map r (Map.Map k Natural))
+spreadMoved :: (Monad m, Ord k, Ord r) => MoveSpread.MoveSpread -> Map.Map k Natural.Type.Natural -> [r] -> State.StateT Generator.Type.Generator m (Map.Map r (Map.Map k Natural.Type.Natural))
 spreadMoved spread offered recipients = case spread of
   MoveSpread.AnyNumber -> perKind (\held -> concatMap (divisions recipients) [0 .. held])
   MoveSpread.AtLeastOne -> untilSome offered (perKind (\held -> concatMap (divisions recipients) [0 .. held]))
@@ -375,23 +376,23 @@ spreadMoved spread offered recipients = case spread of
 -- likely; among more, any seat, each equally likely.
 starting :: (Monad m, Eq a) => a -> NonEmpty.NonEmpty a -> State.StateT Generator.Type.Generator m a
 starting chooser seats = case seats of
-  one NonEmpty.:| [two] -> fmap (\plays -> if plays == (chooser == one) then one else two) coin
+  one :| [two] -> fmap (\plays -> if plays == (chooser == one) then one else two) coin
   _ -> Generator.pick seats
 
 -- | A subset of at most so many of the items, each such subset equally
 -- likely: its size drawn by how many subsets have it, then its members.
-atMost :: (Monad m) => Natural -> [a] -> State.StateT Generator.Type.Generator m [a]
+atMost :: (Monad m) => Natural.Type.Natural -> [a] -> State.StateT Generator.Type.Generator m [a]
 atMost most items = do
-  let total = List.genericLength items :: Natural
+  let total = List.genericLength items :: Natural.Type.Natural
   size <- weighted (fmap (\size -> (size, choose total size)) [0 .. min most total])
   fmap (List.genericTake size) (Generator.shuffle items)
 
 -- | A subset of at least so many of the items, each such subset equally
 -- likely, or all of them where there are fewer: atMost's draw over the sizes
 -- from the floor up.
-atLeast :: (Monad m) => Natural -> [a] -> State.StateT Generator.Type.Generator m [a]
+atLeast :: (Monad m) => Natural.Type.Natural -> [a] -> State.StateT Generator.Type.Generator m [a]
 atLeast least items = do
-  let total = List.genericLength items :: Natural
+  let total = List.genericLength items :: Natural.Type.Natural
   size <- weighted (fmap (\size -> (size, choose total size)) [min least total .. total])
   fmap (List.genericTake size) (Generator.shuffle items)
 
@@ -413,23 +414,23 @@ reaching threshold candidates
 
 -- | For each suffix of the values, the whole list first and the empty one
 -- last, how many of its subsets sum to at least a total.
-reachCounts :: [Integer] -> NonEmpty.NonEmpty (Integer -> Natural)
+reachCounts :: [Integer] -> NonEmpty.NonEmpty (Integer -> Natural.Type.Natural)
 reachCounts values = case values of
   [] -> pure (\total -> if total <= 0 then 1 else 0)
   value : rest ->
-    let later@(next NonEmpty.:| _) = reachCounts rest
+    let later@(next :| _) = reachCounts rest
         least = sum (filter (< 0) values)
         table = Map.fromList [(total, next total + next (total - value)) | total <- [least + 1 .. sum (filter (> 0) values)]]
         count total
           | total <= least = 2 ^ List.length values
           | otherwise = Map.findWithDefault 0 total table
-     in count NonEmpty.<| later
+     in NonEmpty.cons count later
 
 -- | Any of the items in any order, each such sequence equally likely: its
 -- length drawn by how many sequences have it, then its members.
 arrangement :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [a]
 arrangement items = do
-  let total = List.genericLength items :: Natural
+  let total = List.genericLength items :: Natural.Type.Natural
   size <- weighted (fmap (\size -> (size, product [total - size + 1 .. total])) [0 .. total])
   fmap (List.genericTake size) (Generator.shuffle items)
 
@@ -440,30 +441,30 @@ partition :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [[a]]
 partition items = case items of
   [] -> pure []
   first : rest -> do
-    let others = List.genericLength rest :: Natural
+    let others = List.genericLength rest :: Natural.Type.Natural
     companions <- weighted (fmap (\k -> (k, choose others k * bell (others - k))) [0 .. others])
     shuffled <- Generator.shuffle rest
     let (block, remaining) = List.genericSplitAt companions shuffled
     fmap ((first : block) :) (partition remaining)
 
 -- | One of the values, each as likely as its weight, which are not all zero.
-weighted :: (Monad m) => [(Natural, Natural)] -> State.StateT Generator.Type.Generator m Natural
+weighted :: (Monad m) => [(Natural.Type.Natural, Natural.Type.Natural)] -> State.StateT Generator.Type.Generator m Natural.Type.Natural
 weighted options = do
   draw <- Generator.between 0 (sum (fmap snd options) - 1)
   pure (maybe 0 fst (List.find ((> draw) . snd) (zip (fmap fst options) (scanl1 (+) (fmap snd options)))))
 
 -- | How many ways to choose k of n.
-choose :: Natural -> Natural -> Natural
+choose :: Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural
 choose n k = product [n - k + 1 .. n] `div` product [1 .. k]
 
 -- | How many partitions a set of n items has.
-bell :: Natural -> Natural
+bell :: Natural.Type.Natural -> Natural.Type.Natural
 bell = List.genericIndex bells
   where
     bells = 1 : fmap (\n -> sum (zipWith (\k b -> choose n k * b) [0 .. n] bells)) [0 ..]
 
 -- | A permutation of the items' indices, each equally likely.
-order :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [Natural]
+order :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [Natural.Type.Natural]
 order items = Generator.shuffle (zipWith const [0 ..] items)
 
 -- | The items in any order, cut at any point, each such answer equally likely.
@@ -482,7 +483,7 @@ someOf items = do
 
 -- | Every way to spend the whole amount over the caps, each share within its
 -- own.
-allocations :: [Natural] -> Natural -> [[Natural]]
+allocations :: [Natural.Type.Natural] -> Natural.Type.Natural -> [[Natural.Type.Natural]]
 allocations caps amount = case caps of
   [] -> [[] | amount == 0]
   cap : rest -> do
@@ -490,7 +491,7 @@ allocations caps amount = case caps of
     fmap (share :) (allocations rest (amount - share))
 
 -- | Every way to divide an amount among the keys, zero shares left out.
-divisions :: (Ord k) => [k] -> Natural -> [Map.Map k Natural]
+divisions :: (Ord k) => [k] -> Natural.Type.Natural -> [Map.Map k Natural.Type.Natural]
 divisions keys amount = case keys of
   [] -> [Map.empty | amount == 0]
   key : rest -> do
@@ -499,7 +500,7 @@ divisions keys amount = case keys of
 
 -- | A "may" taken or declined, each equally likely.
 exercisesOrDeclines :: (Monad m) => State.StateT Generator.Type.Generator m OptionalDecision.OptionalDecision
-exercisesOrDeclines = Generator.pick (OptionalDecision.Exercises NonEmpty.:| [OptionalDecision.Declines])
+exercisesOrDeclines = Generator.pick (OptionalDecision.Exercises :| [OptionalDecision.Declines])
 
 coin :: (Monad m) => State.StateT Generator.Type.Generator m Bool
-coin = Generator.pick (True NonEmpty.:| [False])
+coin = Generator.pick (True :| [False])

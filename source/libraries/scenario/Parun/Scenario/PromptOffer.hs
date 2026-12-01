@@ -17,7 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.AbilityName as Codec.AbilityName
 import qualified Parun.Codec.CardName as Codec.CardName
 import qualified Parun.Codec.CombatDamageOption as Codec.CombatDamageOption
@@ -551,19 +551,19 @@ looked namer gs told cards = fields (told <> [("from", objects namer cards), ("n
 -- | A prompt answered by a set of what it lists: its source, what else the
 -- seat is told, the least and most it may pick where the rules bound them, and
 -- under @"among"@ each candidate spelled as an element of the answer.
-subset :: Reply.Namer -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> (Maybe Natural, Maybe Natural) -> [R.Reply] -> R.Reply
+subset :: Reply.Namer -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> (Maybe Natural.Type.Natural, Maybe Natural.Type.Natural) -> [R.Reply] -> R.Reply
 subset namer source told (least, most) = listing namer "among" source (told <> [("least", natural n) | Just n <- [least]] <> [("most", natural n) | Just n <- [most]])
 
 -- | A prompt answered by an amount per item: its source where it has one,
 -- what else the seat is told, the least and most the amounts add up to where
 -- the rules bound them, and under @"amounts"@ the answer it would be were each
 -- item to take the most it may, so a key is spelled as the answer spells it.
-amounts :: Reply.Namer -> Prompt.Prompt r -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> (Maybe Natural, Maybe Natural) -> r -> R.Reply
+amounts :: Reply.Namer -> Prompt.Prompt r -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> (Maybe Natural.Type.Natural, Maybe Natural.Type.Natural) -> r -> R.Reply
 amounts namer prompt source told (least, most) caps =
   fields ([("source", object namer s) | Just s <- [source]] <> told <> [("least", natural n) | Just n <- [least]] <> [("most", natural n) | Just n <- [most]] <> [("amounts", Reply.encode (Reply.shapeOf prompt) namer caps)])
 
 -- | Exactly a count, or every candidate where there are fewer.
-exactly :: Natural -> [a] -> (Maybe Natural, Maybe Natural)
+exactly :: Natural.Type.Natural -> [a] -> (Maybe Natural.Type.Natural, Maybe Natural.Type.Natural)
 exactly count candidates = let n = min count (Natural.length candidates) in (Just n, Just n)
 
 -- | A yes or no, yes first.
@@ -617,7 +617,7 @@ choosing namer prompt key source told = listing namer key source told . fmap (Re
 -- | A prompt answered by an index into what it lists: its source where it
 -- has one, what else the seat is told, each index under @"options"@, and under
 -- @"entries"@ the entry each one picks, as the client names it.
-indexing :: Reply.Namer -> Prompt.Prompt Natural -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> [R.Reply] -> R.Reply
+indexing :: Reply.Namer -> Prompt.Prompt Natural.Type.Natural -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> [R.Reply] -> R.Reply
 indexing namer prompt source told entries = choosing namer prompt "options" source (told <> [("entries", R.Array entries)]) (zipWith const [0 ..] entries)
 
 -- | CR 616.1: a replacement entry as its source and, where it renders, the
@@ -794,7 +794,7 @@ object = Reply.encode Reply.object
 objects :: Reply.Namer -> [ObjectId.ObjectId] -> R.Reply
 objects = Reply.encode (Reply.list Reply.object)
 
-natural :: Natural -> R.Reply
+natural :: Natural.Type.Natural -> R.Reply
 natural = R.Number . toInteger
 
 -- | What each candidate of a threshold prompt adds toward its total, in the

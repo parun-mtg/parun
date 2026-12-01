@@ -3,7 +3,7 @@ module Parun.CommandLine.Bare.ConfigSpec where
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine.Bare.Config as Config
 import qualified Parun.CommandLine.Bare.Flag as Flag
 import qualified Parun.Spec as Spec
@@ -25,5 +25,5 @@ spec s = Spec.describe s "Parun.CommandLine.Bare.Config" $ do
     Spec.it s "refuses an extra argument" $
       Spec.assertEq s (configured [] (Just 0) [] ["x"]) (Left "unexpected argument: x")
   where
-    configured :: [String] -> Maybe Natural -> [Flag.Flag] -> [String] -> Either String Config.Config
+    configured :: [String] -> Maybe Natural.Natural -> [Flag.Flag] -> [String] -> Either String Config.Config
     configured required most fs = Bifunctor.first (\(Exception.SomeException e) -> Exception.displayException e) . Config.fromFlags required most fs

@@ -3,7 +3,7 @@ module Parun.CommandLineSpec where
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.CommandLine" $ do
   where
     parsed :: [String] -> Either String ([String], [String])
     parsed = Bifunctor.first shown . CommandLine.options [GetOpt.Option "x" [] (GetOpt.ReqArg id "N") "", GetOpt.Option [] ["why"] (GetOpt.ReqArg id "N") ""]
-    checked :: [String] -> Maybe Natural -> [String] -> Either String ()
+    checked :: [String] -> Maybe Natural.Natural -> [String] -> Either String ()
     checked required most = Bifunctor.first shown . CommandLine.positionals required most
     found :: (Bool, DataRoot.DataRoot) -> IO (Either String (Bool, DataRoot.DataRoot))
     found = fmap (Bifunctor.first shown) . Exception.try . CommandLine.withData fst snd

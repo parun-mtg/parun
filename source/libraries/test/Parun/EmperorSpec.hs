@@ -12,6 +12,7 @@
 module Parun.EmperorSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -78,7 +79,7 @@ spec s registry = Spec.describe s "Emperor" $ do
   Spec.it s "CR 809.4 a randomly determined emperor goes first" $ do
     forest <- S.printingOf s registry "Forest"
     let deck = Deck.fromCards (Map.singleton forest 20)
-        matchup = fmap (\pid -> (pid, deck)) (S.alice NonEmpty.:| drop 1 seats)
+        matchup = fmap (\pid -> (pid, deck)) (S.alice :| drop 1 seats)
         ((_, started), drawnFrom) = State.runState (Engine.runGame secondDrawn emperorGame (Setup.newGame S.performer matchup)) []
     Spec.assertEqWith s "CR 809.4 erin takes the first turn, turn order to her left" (TurnRegisters.activePlayer (GameState.turn started), GameState.seating started) (erin, [erin, frank, S.alice, S.bob, S.carol, S.dave])
     Spec.assertEqWith s "the draw was among the emperors alone" drawnFrom [[S.bob, erin]]
@@ -124,7 +125,7 @@ spec s registry = Spec.describe s "Emperor" $ do
     -- Emperor.setUp's game, or the bare table where it refuses the seating,
     -- which the ranges test would catch.
     emperorGame = Maybe.fromMaybe table (Emperor.setUp teams emperors table)
-    table = Setup.emptyGame (S.alice NonEmpty.:| drop 1 seats)
+    table = Setup.emptyGame (S.alice :| drop 1 seats)
     resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
     onMainOf pid gs =
       gs
@@ -160,6 +161,6 @@ secondDrawn p = case p of
   Prompt.RandomFirstPlayer candidates -> do
     State.modify' (<> [NonEmpty.toList candidates])
     pure $ case candidates of
-      _ NonEmpty.:| (second : _) -> second
-      first NonEmpty.:| [] -> first
+      _ :| (second : _) -> second
+      first :| [] -> first
   _ -> pure (S.identityAnswer p)

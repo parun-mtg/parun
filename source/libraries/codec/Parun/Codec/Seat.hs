@@ -2,7 +2,7 @@
 
 module Parun.Codec.Seat where
 
-import qualified Control.Monad as Monad
+import Control.Monad ((>=>))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -84,7 +84,7 @@ symbols =
   Common.scalar
     Schema.string
     (Codec.encode Common.text . Text.pack . fmap letterOf)
-    (Codec.decode Common.text Monad.>=> (traverse typeOf . Text.unpack))
+    (Codec.decode Common.text >=> (traverse typeOf . Text.unpack))
   where
     letterOf manaType = case manaType of
       ManaType.Colored Color.White -> 'W'

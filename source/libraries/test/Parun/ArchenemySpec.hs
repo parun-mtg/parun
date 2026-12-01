@@ -8,13 +8,14 @@ module Parun.ArchenemySpec where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
@@ -37,7 +38,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MatchScope as MatchScope
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
@@ -58,7 +59,7 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
     soil <- S.printingOf s registry "The Very Soil Shall Shake"
     let alices = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.fromList [(look, 2), (soil, 1)])}
         bobs = Deck.fromCards (Map.singleton forest 20)
-        started = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) NonEmpty.:| [(S.bob, bobs)]))
+        started = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, bobs)]))
     Spec.assertEqWith s "CR 904.5 alice has 40 life and bob 20" (S.lifeOf S.alice started, S.lifeOf S.bob started) (Just 40, Just 20)
     Spec.assertEqWith s "CR 904.4 all three schemes are in her scheme deck" (length (Archenemy.deckOf S.alice started)) 3
     Spec.assertEqWith s "none is face up" (Archenemy.faceUp started) []
@@ -74,7 +75,7 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
     look <- S.printingOf s registry "Look Skyward and Despair"
     let plain = Deck.fromCards (Map.singleton forest 20)
         schemer = plain {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton look 2)}
-        started bobs = S.runPure lastDrawn (Setup.emptyGame S.threePlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, plain) NonEmpty.:| [(S.bob, bobs), (S.carol, schemer)]))
+        started bobs = S.runPure lastDrawn (Setup.emptyGame S.threePlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, plain) :| [(S.bob, bobs), (S.carol, schemer)]))
         sides gs = (fmap (`Game.opponentsOf` gs) [S.alice, S.bob, S.carol], Turn.sharesTurn gs S.alice S.bob)
     Spec.assertEqWith s "CR 904.6 carol takes the first turn, the cyclic order kept" (TurnRegisters.activePlayer (GameState.turn (started plain)), GameState.seating (started plain)) (S.carol, [S.carol, S.alice, S.bob])
     Spec.assertEqWith s "CR 500.7 it is carol's first turn of the game and nobody else's" (GameState.turnsBegun (started plain)) (Map.singleton TurnKind.AnyTurn (Map.singleton S.carol 1))
@@ -96,7 +97,7 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
         teamed shared =
           let gs = Setup.emptyGame S.threePlayers
            in gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.sharedTeamLife = shared}}}
-        started shared = S.runPure S.identityAnswer (teamed shared) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) NonEmpty.:| [(S.bob, commanderDeck), (S.carol, commanderDeck)]))
+        started shared = S.runPure S.identityAnswer (teamed shared) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, commanderDeck), (S.carol, commanderDeck)]))
         lives gs = (S.lifeOf S.alice gs, S.lifeOf S.bob gs, S.lifeOf S.carol gs)
         struck = S.runPure S.identityAnswer (started True) (Event.loseLifeTotal LifeLossCause.ByEffect S.bob 7)
         poisoned = S.settleSba (S.addPlayerCounter PlayerCounterKind.Poison 10 S.carol struck)
@@ -143,7 +144,7 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
     timesifter <- S.printingOf s registry "Timesifter"
     let alices = (Deck.fromCards (Map.singleton bears 20)) {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton mine 1)}
         bobs = Deck.fromCards (Map.singleton forest 20)
-        dealt = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) NonEmpty.:| [(S.bob, bobs)]))
+        dealt = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, bobs)]))
         started = S.landsFor timesifter S.alice 1 dealt
         drawsLogged = length [() | GameEvent.Drew _ <- fmap LoggedEvent.event (Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing started))]
         atDraw n = upTo n (Phase.Beginning BeginningStep.DrawStep) started
@@ -156,7 +157,7 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
 
 -- Step the game until turn n's `step` is current, WITHOUT running it. Bounded,
 -- so a schedule that never reaches it stops rather than looping.
-upTo :: Natural -> Phase.Phase -> GameState.GameState -> GameState.GameState
+upTo :: Natural.Natural -> Phase.Phase -> GameState.GameState -> GameState.GameState
 upTo n step =
   let go budget g =
         if budget <= (0 :: Int) || Maybe.isJust (GameState.result g) || (TurnRegisters.turnNumber (GameState.turn g), TurnRegisters.phase (GameState.turn g)) == (n, step)
@@ -198,10 +199,10 @@ inMain pid gs =
           }
     }
 
-names :: [ObjectId] -> GameState.GameState -> [String]
+names :: [ObjectId.ObjectId] -> GameState.GameState -> [String]
 names oids gs = Maybe.mapMaybe (\oid -> fmap (Text.unpack . CardName.unwrap . Face.name) (Game.faceOf oid gs)) oids
 
-creaturesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId]
+creaturesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 creaturesOf pid gs = filter (`Projection.isCreatureOf` gs) (Projection.controls pid gs)
 
 -- Every Prompt.RandomFirstPlayer answered with its last candidate; everything

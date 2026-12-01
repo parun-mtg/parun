@@ -73,7 +73,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -1128,7 +1128,7 @@ commanderInPlay pid gs =
 -- a sum, which is CR 702.124d -- "consider damage from each of your two
 -- commanders separately" -- so a partner pair's two entries stay apart here as
 -- they do in Player.commanderDamage.
-tallyFrom :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> [Natural]
+tallyFrom :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> [Natural.Natural]
 tallyFrom owner victim gs =
   let tally = foldMap Player.commanderDamage (Map.lookup victim (GameState.players gs))
       designated = foldMap Player.commander (Map.lookup owner (GameState.players gs))

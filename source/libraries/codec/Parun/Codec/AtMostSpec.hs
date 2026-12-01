@@ -1,6 +1,6 @@
 module Parun.Codec.AtMostSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AtMost as AtMost
@@ -23,7 +23,7 @@ spec s = Spec.describe s "Parun.Codec.AtMost" $ do
     Common.assertCodec
       s
       codec
-      AtMost.MkAtMost {AtMost.quantity = slot "dealt", AtMost.limits = slot "life" NonEmpty.:| [slot "toughness"]}
+      AtMost.MkAtMost {AtMost.quantity = slot "dealt", AtMost.limits = slot "life" :| [slot "toughness"]}
       " {\"quantity\":{\"type\":\"InSlot\",\"value\":\"dealt\"},\"limits\":[{\"type\":\"InSlot\",\"value\":\"life\"},{\"type\":\"InSlot\",\"value\":\"toughness\"}]} "
   Spec.it s "has a schema" $ Common.assertHasSchema s codec
   where

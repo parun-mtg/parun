@@ -10,6 +10,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (Seq ((:<|)), ViewL ((:<)), (<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -178,10 +179,10 @@ manaMode m = case (Foldable.toList (Mode.clauses m), Map.null (Mode.targetSlots 
 -- split there: the symbols that instruction adds, and the mode without it.
 manaThen :: Mode.Mode Card.Card Continuous.Ability -> Maybe (Text.Text, Mode.Mode Card.Card Continuous.Ability)
 manaThen m = case Seq.viewl (Mode.clauses m) of
-  c Seq.:< cs
-    | e Seq.:< es <- Seq.viewl (Clause.effects c),
+  c :< cs
+    | e :< es <- Seq.viewl (Clause.effects c),
       Just symbols <- manaMode m {Mode.clauses = Seq.singleton c {Clause.effects = Seq.singleton e}} ->
-        let rest = if Seq.null es then cs else c {Clause.effects = es} Seq.<| cs
+        let rest = if Seq.null es then cs else c {Clause.effects = es} <| cs
          in if Seq.null rest then Nothing else Just (symbols, m {Mode.clauses = rest})
   _ -> Nothing
 
@@ -211,7 +212,7 @@ mode context m = named' <> chosen
     chosen = do
       [(s, slot)] <- [Map.toList (Mode.targetSlots m)]
       (_, c) : _ <- [clauses']
-      e Seq.:<| _ <- [Clause.effects c]
+      e :<| _ <- [Clause.effects c]
       -- The first instruction must render without the slot: one that renders
       -- nothing names no slot only by failing (Archon of Cruelty's "target
       -- opponent sacrifices ...").

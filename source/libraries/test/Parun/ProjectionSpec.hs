@@ -4075,7 +4075,7 @@ clonedAkiriExchangeBoard akiri sentry ring clone exchange =
       (_, b2) = S.addPermanent ring S.alice b1
       (_, b3) = S.addPermanent ring S.alice b2
       (_, staged) = S.spellOnStack clone S.alice b3
-      before = S.runPure (copyNamed akiriId) staged (Stack.resolveTop Monad.>> Engine.settleForPriority)
+      before = S.runPure (copyNamed akiriId) staged (Stack.resolveTop >> Engine.settleForPriority)
    in case Scenario.namedObjects Existence.Live (CardName.MkCardName (Text.pack "Clone")) before of
         [cloneId] ->
           let (_, entered) = S.entersWithTrigger exchange S.alice before
@@ -4148,7 +4148,7 @@ fullTextSpec s registry = Spec.describe s "HasFullText" $ do
     clone <- S.printingOf s registry "Clone"
     let (shifterId, board) = shapeshifterBoard shapeshifter sorcerer sentry
         (_, staged) = S.spellOnStack clone S.bob board
-        copied = S.runPure (copyNamed shifterId) staged (Stack.resolveTop Monad.>> Engine.settleForPriority)
+        copied = S.runPure (copyNamed shifterId) staged (Stack.resolveTop >> Engine.settleForPriority)
     case Scenario.namedObjects Existence.Live (CardName.MkCardName (Text.pack "Clone")) copied of
       [cloneId] -> do
         Spec.assertEqWith s "bob's Clone is a 0/1 Volrath's Shapeshifter" (Projection.namesOf cloneId copied, S.powerToughnessOf cloneId copied) (Set.singleton (CardName.MkCardName (Text.pack "Volrath's Shapeshifter")), Just (0, 1))
@@ -4487,7 +4487,7 @@ exchangeTextBoxSpec s registry = Spec.describe s "ExchangeTextBoxes" $ do
     clone <- S.printingOf s registry "Clone"
     let (sentryId, _, _, _, after) = exchangeOfWordsBoard sentry sorcerer piker exchange
         (_, staged) = S.spellOnStack clone S.alice after
-        copied = S.runPure (copyNamed sentryId) staged (Stack.resolveTop Monad.>> Engine.settleForPriority)
+        copied = S.runPure (copyNamed sentryId) staged (Stack.resolveTop >> Engine.settleForPriority)
     case Maybe.listToMaybe (Scenario.namedObjects Existence.Live (CardName.MkCardName (Text.pack "Clone")) copied) of
       Nothing -> Spec.assertFailure s "the Clone should be on the battlefield"
       Just cloneId -> do

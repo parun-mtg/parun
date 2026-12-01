@@ -1,17 +1,17 @@
 module Parun.Types.KeywordExpansion where
 
-import Data.Set (Set)
-import Numeric.Natural (Natural)
-import Parun.Types.ActivatedAbility (ActivatedAbility)
+import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AttachRestriction as AttachRestriction
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
-import Parun.Types.CastingPermission (CastingPermission)
+import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import Parun.Types.ReplacementEffect (ReplacementEffect)
-import Parun.Types.TriggeredAbility (TriggeredAbility)
+import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- | CR 702: everything rule 702 mints for one keyword, one field per kind of
 -- thing minted. Parun.Engine.Keyword.expansionOf is the one exhaustive answer,
@@ -23,19 +23,19 @@ import Parun.Types.TriggeredAbility (TriggeredAbility)
 data KeywordExpansion = MkKeywordExpansion
   { -- | CR 603: the triggered abilities the keyword, held that many times,
     -- states (CR 113.2c: one per instance unless its rule says otherwise).
-    triggered :: Natural -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)],
+    triggered :: Natural.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 602.1 / 113.6b: the activated abilities it states from a hand.
-    fromHand :: [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)],
+    fromHand :: [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 602.1 / 113.6b: the activated abilities it states from a graveyard.
-    fromGraveyard :: [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)],
+    fromGraveyard :: [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 602.1: the activated abilities it states, held that many times, on
     -- the battlefield.
-    onBattlefield :: Natural -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)],
+    onBattlefield :: Natural.Natural -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 601.3: the casting permissions it grants the face of those card
     -- types.
-    permissions :: Set CardType.CardType -> [CastingPermission],
+    permissions :: Set.Set CardType.CardType -> [CastingPermission.CastingPermission],
     -- | CR 614: the replacement effects it states, held that many times.
-    replacements :: Natural -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))],
+    replacements :: Natural.Natural -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))],
     -- | CR 508.1c / 509.1b: the combat restrictions it states.
     combatRestrictions :: [CombatRestriction.CombatRestriction],
     -- | CR 701.3a / 101.2: the prohibitions on what may become attached to it.

@@ -12,7 +12,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.Encoding.Error as Error
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Uri.Query as Query
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Text.Read as Read
@@ -30,7 +30,7 @@ data Route
   | -- | The list of replays.
     MkReplays
   | -- | A replay at this position, watched or played on from there.
-    MkReplay Way Web.Replay.Source Natural
+    MkReplay Way Web.Replay.Source Natural.Natural
   deriving (Eq, Show)
 
 -- | Whether the game a host's link joins has started.
@@ -94,7 +94,7 @@ parse query =
       given = fmap (Bifunctor.bimap decoded decoded) . Query.parse $ Encoding.encodeUtf8 query
       field key = lookup (Text.pack key) given
       named key = fmap (\value -> if Text.null value then Nothing else Just value) (field key)
-      at = Maybe.fromMaybe (0 :: Natural) (field "at" >>= Read.readMaybe . Text.unpack)
+      at = Maybe.fromMaybe (0 :: Natural.Natural) (field "at" >>= Read.readMaybe . Text.unpack)
       -- An older link's value, each seat's filling, is passed over.
       way = maybe MkWatching (const MkPlayingOn) (field "branch")
       replay source = MkReplay way source at

@@ -3,6 +3,7 @@
 -- protocol; how a client asks and reads an answer is its own.
 module Parun.Play.Offer where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
@@ -12,7 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.CounterKind as Codec.CounterKind
@@ -295,7 +296,7 @@ manaSource reply = do
 -- mana ability (CR 605.3a), which a client need not ask about.
 onlyPass :: R.Reply -> Maybe Integer
 onlyPass offer = do
-  kinds <- Protocol.arrayOf offer >>= mapM (Protocol.field "action" Monad.>=> textOf)
+  kinds <- Protocol.arrayOf offer >>= mapM (Protocol.field "action" >=> textOf)
   Monad.guard (all (`elem` [Text.pack "Pass", Text.pack "ActivateManaAbility"]) kinds)
   fmap toInteger (List.elemIndex (Text.pack "Pass") kinds)
 
@@ -350,7 +351,7 @@ forgone view source = case objectOf source >>= (`Map.lookup` Wording.objects vie
 -- owed: each colored symbol the pool cannot pay, the generic mana the rest of
 -- the pool does not cover. Nothing when the cost holds a symbol other than
 -- generic or one type of mana.
-owing :: PlayerView.PlayerView -> R.Reply -> Maybe ([ManaType.ManaType], Natural)
+owing :: PlayerView.PlayerView -> R.Reply -> Maybe ([ManaType.ManaType], Natural.Type.Natural)
 owing view offer = do
   cost <- Protocol.field "cost" offer >>= decoded Codec.ManaCost.codec
   owed <- mapM owedOf (ManaCost.unwrap cost)
@@ -395,7 +396,7 @@ targetName view legal reply =
 
 -- | A ChooseTargets offer's source and its slots: name, how many, and the
 -- legal recipients.
-slotsOf :: Question.Question -> Maybe (R.Reply, [(R.Reply, Natural, [R.Reply])])
+slotsOf :: Question.Question -> Maybe (R.Reply, [(R.Reply, Natural.Type.Natural, [R.Reply])])
 slotsOf question = do
   let offer = Question.offer question
   source <- Protocol.field "source" offer
@@ -523,7 +524,7 @@ resultName view result carry =
 
 -- | An amount-per-item offer's shape with these amounts in amountLeaves'
 -- order, a map leaving out each key that takes none.
-fillAmounts :: R.Reply -> [Natural] -> R.Reply
+fillAmounts :: R.Reply -> [Natural.Type.Natural] -> R.Reply
 fillAmounts caps = fst . go caps
   where
     go reply typed = case reply of

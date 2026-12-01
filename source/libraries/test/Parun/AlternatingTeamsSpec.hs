@@ -4,7 +4,7 @@
 -- data/scenarios/alternating-teams.
 module Parun.AlternatingTeamsSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified GHC.Stack as Stack
@@ -51,6 +51,6 @@ spec s _ = Spec.describe s "AlternatingTeams" $ do
       False
   where
     seats n = fmap PlayerId.MkPlayerId [0 .. n - 1]
-    game n = Setup.emptyGame (S.alice NonEmpty.:| drop 1 (seats n))
+    game n = Setup.emptyGame (S.alice :| drop 1 (seats n))
     teamsOf ts = Teams.MkTeams (Map.fromList (zip (fmap PlayerId.MkPlayerId [0 ..]) (fmap TeamId.MkTeamId ts)))
     withOption option gs = gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.attackOption = option}}}

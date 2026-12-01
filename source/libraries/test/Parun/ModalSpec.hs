@@ -11,7 +11,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -395,7 +395,7 @@ triggerAnswerSpec s registry = Spec.describe s "Judging a trigger's mode announc
 
 -- Answers the nth ChooseModes prompt (counting from 0) with `pick n`, and every
 -- other prompt as posed.
-answeringModes :: (Natural -> [Natural]) -> Prompt.Prompt r -> State.State Natural r
+answeringModes :: (Natural.Natural -> [Natural.Natural]) -> Prompt.Prompt r -> State.State Natural.Natural r
 answeringModes pick p = case p of
   Prompt.ChooseModes {} -> do
     n <- State.get
@@ -423,7 +423,7 @@ permanentSlot = SlotName.MkSlotName (Text.pack "permanent")
 -- its own legal set, so the answer stays total.
 chooseTwo :: [ModeIndex.ModeIndex] -> [(SlotName.SlotName, Recipient.Recipient)] -> Prompt.Prompt r -> r
 chooseTwo idxs picks p =
-  let pickFor :: SlotName.SlotName -> (Natural, Set.Set Recipient.Recipient) -> Set.Set Recipient.Recipient
+  let pickFor :: SlotName.SlotName -> (Natural.Natural, Set.Set Recipient.Recipient) -> Set.Set Recipient.Recipient
       pickFor slot (_, legal) = case lookup slot picks of
         Just recipient -> Set.singleton recipient
         Nothing -> maybe Set.empty Set.singleton (Set.lookupMin legal)

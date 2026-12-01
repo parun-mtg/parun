@@ -1,6 +1,6 @@
 module Parun.Types.CastingRestriction where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -110,7 +110,7 @@ data CastingRestriction
     DuringTurn TurnScope.TurnScope
   | -- | CR 601.3: not castable during the caster's first this-many turns of the
     -- game -- Serra Avenger's "your first, second, or third turns" is 3.
-    NotDuringFirstTurns Natural
+    NotDuringFirstTurns Natural.Natural
   | -- | CR 601.3: castable only if this condition holds (Illusory Angel).
     OnlyIf Condition.Condition
   | -- | CR 601.2h: each mana spent on the spell's X pays as this symbol -- {B}

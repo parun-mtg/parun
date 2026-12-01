@@ -5,11 +5,10 @@ module Parun.Engine.Script where
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
-import Parun.Types.Prompt (Prompt)
 import qualified Parun.Types.Prompt as Prompt
 
 -- Deterministic scripted answerers: whole games played without a person, for
@@ -33,7 +32,7 @@ import qualified Parun.Types.Prompt as Prompt
 -- develops even with 'casting' driving it: measured over one match,
 -- front-discard yields 4 land plays and no combat, back-discard yields 72 land
 -- plays and 66 declare-attackers prompts.
-discardNewest :: [a] -> Natural -> [a]
+discardNewest :: [a] -> Natural.Natural -> [a]
 discardNewest ids n = List.genericTake n (reverse ids)
 
 -- 'Replay.defaultAnswer', but sacrificing nothing.
@@ -42,14 +41,14 @@ discardNewest ids n = List.genericTake n (reverse ids)
 -- the minimal subset, so a default answer never throws a permanent away.
 -- 'Replay.defaultAnswer' takes the maximal one, which is right for a replay
 -- degrading gracefully and wrong for anything meant to develop a board.
-declining :: Prompt r -> r
+declining :: Prompt.Prompt r -> r
 declining p = case p of
   Prompt.ChooseAnyNumber _ _ _ AnyNumberOf.ToSacrifice _ _ _ -> Set.empty
   _ -> Replay.defaultAnswer p
 
 -- What the whole-game scripts below share: 'declining', plus the discard a long
 -- unattended game needs to keep developing.
-scripted :: Prompt r -> r
+scripted :: Prompt.Prompt r -> r
 scripted p = case p of
   Prompt.ChooseDiscard _ _ ids n _ -> discardNewest ids n
   _ -> declining p
@@ -74,7 +73,7 @@ castElsePlay actions =
 -- Never takes an action: the goldfish game, where nothing is ever cast and the
 -- turn structure alone is exercised. Overrides 'Replay.defaultAnswer', which
 -- takes the FIRST legal action rather than passing.
-passing :: Prompt r -> r
+passing :: Prompt.Prompt r -> r
 passing p = case p of
   Prompt.ChooseAction {} -> Action.Pass
   _ -> scripted p
@@ -85,14 +84,14 @@ passing p = case p of
 -- battlefield, so no mana ever exists, so 'Action.legalActions' never offers a
 -- Cast and the filter is always empty -- which is how three benchmarks came to
 -- execute the same goldfish game (#66).
-casting :: Prompt r -> r
+casting :: Prompt.Prompt r -> r
 casting p = case p of
   Prompt.ChooseAction _ _ actions -> castElsePlay actions
   _ -> scripted p
 
 -- 'casting', plus attacking with everything and blocking everything onto the
 -- first attacker: the script that exercises combat.
-fighting :: Prompt r -> r
+fighting :: Prompt.Prompt r -> r
 fighting p = case p of
   Prompt.DeclareAttackers _ _ ids -> ids
   Prompt.DeclareBlockers _ _ mine attackers -> case attackers of

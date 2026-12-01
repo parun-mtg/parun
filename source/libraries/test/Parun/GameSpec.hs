@@ -8,6 +8,7 @@ module Parun.GameSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -15,7 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Binding as Binding
@@ -559,7 +560,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     -- library is empty, so her opening draw decks her (CR 704.5b) and the
     -- subgame ends during setup -- long enough to record an ask if one were
     -- made, which is what the transcript is inspected for.
-    let g0 = Setup.emptyGame (S.alice NonEmpty.:| [])
+    let g0 = Setup.emptyGame (S.alice :| [])
         (_, log_) = Replay.record S.identityAnswer g0 Engine.playSubgame
         isRoll r = case r of
           Response.DeterminedFirstPlayer _ -> True
@@ -1656,7 +1657,7 @@ mandatoryLoopSpec s = Spec.describe s "the mandatory-loop guard (CR 104.4b)" $ d
 
 -- An otherwise-idle two-player game in which `n` events have happened since any
 -- player was last offered a choice.
-atGap :: Natural -> GameState.GameState
+atGap :: Natural.Type.Natural -> GameState.GameState
 atGap n =
   (Setup.emptyGame S.bothPlayers)
     { GameState.bookkeeping = (GameState.bookkeeping (Setup.emptyGame S.bothPlayers)) {Bookkeeping.nextTimestamp = Timestamp.MkTimestamp n, Bookkeeping.lastChoice = Timestamp.MkTimestamp 0}
@@ -1802,7 +1803,7 @@ sindbadAnswer p = case p of
 -- match's CR 100.6a subgame tally as the one dial between them. Returns the
 -- board, the state the trigger was placed from (what Replay.record re-runs) and
 -- the state the priority loop leaves.
-sindbadCombat :: Printing.Printing -> Printing.Printing -> Natural -> (GameState.GameState, GameState.GameState, GameState.GameState)
+sindbadCombat :: Printing.Printing -> Printing.Printing -> Natural.Type.Natural -> (GameState.GameState, GameState.GameState, GameState.GameState)
 sindbadCombat mountain sindbad subgamesSoFar =
   let (gs0, _, _, _) = S.threePlayerCombat [sindbad] [] []
       -- Straight onto each library, never through poolToLibraryG: that sweeps
@@ -1886,7 +1887,7 @@ libraryCard printing pid gs =
         gs1
           { GameState.objects = Map.adjust onLibrary oid (GameState.objects gs1),
             GameState.hand = Map.adjust (Seq.filter (/= oid)) pid (GameState.hand gs1),
-            GameState.library = Map.insertWith (flip (Seq.><)) pid (Seq.singleton oid) (GameState.library gs1)
+            GameState.library = Map.insertWith (flip (<>)) pid (Seq.singleton oid) (GameState.library gs1)
           }
       )
 

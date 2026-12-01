@@ -6,19 +6,17 @@ module Parun.Engine.GrandMelee where
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection.View as View
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MatchScope as MatchScope
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
-import Parun.Types.TurnMarker (TurnMarker)
 import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
@@ -27,7 +25,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- option and CR 807.2c's options off -- and its turn markers, handed out from
 -- the active player. CR 807.3's random seating is
 -- Parun.Engine.Setup.randomSeating's.
-setUp :: GameState -> GameState
+setUp :: GameState.GameState -> GameState.GameState
 setUp gs =
   handOut
     gs
@@ -48,7 +46,7 @@ setUp gs =
 -- left, numbered in that order; the first marker's turn is the game's first.
 -- Nothing outside the variant. Parun.Engine.Setup calls it again once CR
 -- 103.1's starting player is settled.
-handOut :: GameState -> GameState
+handOut :: GameState.GameState -> GameState.GameState
 handOut gs
   | not (GameSettings.grandMelee (MatchScope.settings (GameState.match gs))) = gs
   | otherwise =
@@ -68,14 +66,14 @@ handOut gs
 
 -- | CR 807.4a: how many markers this many players have, never fewer than one
 -- (docs/decisions.md, "Whether a Grand Melee game keeps a turn marker").
-markersFor :: Natural -> Natural
+markersFor :: Natural.Type.Natural -> Natural.Type.Natural
 markersFor players = max 1 (div players 4)
 
 -- | CR 807.5a: whether a player gets priority for the stack of
 -- GameState.turn -- its marker (the active player's), or the
 -- controller of an object on that stack, is within their range of
 -- influence. Everyone outside the variant.
-eligible :: GameState -> PlayerId -> Bool
+eligible :: GameState.GameState -> PlayerId.PlayerId -> Bool
 eligible gs pid =
   not (GameSettings.grandMelee (MatchScope.settings (GameState.match gs)))
     -- CR 800.4j: a departed holder's marker stays at their seat until their
@@ -84,47 +82,47 @@ eligible gs pid =
     || any (\controller -> Game.inRangeOf pid controller gs) (Maybe.mapMaybe (`View.controllerOf` gs) (TurnRegisters.stack (GameState.turn gs)))
 
 -- Every other seat, departed ones included, nearest `pid`'s left first.
-seatsLeftOf :: PlayerId -> GameState -> [PlayerId]
+seatsLeftOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 seatsLeftOf pid gs =
   let order = GameState.seating gs
    in drop 1 (dropWhile (/= pid) order) <> takeWhile (/= pid) order
 
 -- The still-playing players to `pid`'s left, nearest first, `pid` excluded.
-leftOf :: PlayerId -> GameState -> [PlayerId]
+leftOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 leftOf pid gs = filter (`List.elem` Game.stillPlaying gs) (seatsLeftOf pid gs)
 
 -- The still-playing players to `pid`'s right, nearest first, `pid` excluded.
-rightOf :: PlayerId -> GameState -> [PlayerId]
+rightOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 rightOf pid gs = reverse (leftOf pid gs)
 
 -- Whether another marker is held within three seats of this one, on the side
 -- `side` lists. CR 807.4d's seats are the still-playing players'
 -- (docs/decisions.md, "Which seats Grand Melee's three-seat window counts").
-crowded :: (PlayerId -> GameState -> [PlayerId]) -> TurnMarker -> GameState -> Bool
+crowded :: (PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]) -> TurnMarker.TurnMarker -> GameState.GameState -> Bool
 crowded side marker gs =
   let near = take 3 (side (TurnMarker.holder marker) gs)
    in any (\other -> TurnMarker.number other /= TurnMarker.number marker && List.elem (TurnMarker.holder other) near) (GameState.turnMarkers gs)
 
 -- | CR 807.4d: a marker whose holder can't begin their turn yet.
-blocked :: TurnMarker -> GameState -> Bool
+blocked :: TurnMarker.TurnMarker -> GameState.GameState -> Bool
 blocked = crowded leftOf
 
-overMarker :: Natural -> (TurnMarker -> TurnMarker) -> GameState -> GameState
+overMarker :: Natural.Type.Natural -> (TurnMarker.TurnMarker -> TurnMarker.TurnMarker) -> GameState.GameState -> GameState.GameState
 overMarker n f gs = gs {GameState.turnMarkers = fmap (\m -> if TurnMarker.number m == n then f m else m) (GameState.turnMarkers gs)}
 
-markerNumbered :: Natural -> GameState -> Maybe TurnMarker
+markerNumbered :: Natural.Type.Natural -> GameState.GameState -> Maybe TurnMarker.TurnMarker
 markerNumbered n gs = List.find ((== n) . TurnMarker.number) (GameState.turnMarkers gs)
 
 -- CR 807.4c: the marker goes to the player on its holder's left, whose turn
 -- under it is still to come.
-passLeft :: TurnMarker -> GameState -> GameState
+passLeft :: TurnMarker.TurnMarker -> GameState.GameState -> GameState.GameState
 passLeft marker gs = case leftOf (TurnMarker.holder marker) gs of
   next : _ -> overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.holder = next, TurnMarker.underWay = False, TurnMarker.owesTurn = True, TurnMarker.lapsed = False}) gs
   [] -> overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.underWay = False}) gs
 
 -- | CR 807.4e / 807.4g: designate a marker for removal this many more times.
 -- One whose holder is not taking a turn is removed at once.
-designate :: Natural -> Natural -> GameState -> GameState
+designate :: Natural.Type.Natural -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 designate times n gs
   | times == 0 = gs
   | otherwise =
@@ -135,7 +133,7 @@ designate times n gs
 
 -- | CR 807.4g: remove a marker, the marker to its right inheriting its
 -- designations but one. The last marker stays, its designations dropped.
-remove :: TurnMarker -> GameState -> GameState
+remove :: TurnMarker.TurnMarker -> GameState.GameState -> GameState.GameState
 remove marker gs
   | length (GameState.turnMarkers gs) <= 1 = overMarker (TurnMarker.number marker) (\m -> m {TurnMarker.removals = 0}) gs
   | otherwise =
@@ -146,11 +144,11 @@ remove marker gs
 
 -- | The departed seats immediately to `pid`'s right, nearest first, up to the
 -- first player still in the game.
-departedRightOf :: PlayerId -> GameState -> [PlayerId]
+departedRightOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 departedRightOf pid gs = takeWhile (`List.notElem` Game.stillPlaying gs) (reverse (seatsLeftOf pid gs))
 
 -- The marker nearest `pid`'s right, `pid`'s own seat looked at last.
-nearestRightOf :: PlayerId -> GameState -> Maybe TurnMarker
+nearestRightOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe TurnMarker.TurnMarker
 nearestRightOf pid gs =
   let seats = reverse (seatsLeftOf pid gs) <> [pid]
       heldBy seat = List.find ((== seat) . TurnMarker.holder) (GameState.turnMarkers gs)
@@ -162,7 +160,7 @@ nearestRightOf pid gs =
 -- it to end (passTurn). Each marker the departures cost is designated on the
 -- marker nearest a departed seat's right, the lowest-numbered such marker when
 -- they name several. Nothing outside the variant.
-departed :: [PlayerId] -> GameState -> GameState
+departed :: [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
 departed pids gs
   | not (GameSettings.grandMelee (MatchScope.settings (GameState.match gs))) || null (GameState.turnMarkers gs) = gs
   | otherwise =
@@ -177,20 +175,20 @@ departed pids gs
 -- costs, markers already designated for removal disregarded. Read before or
 -- after they leave: the departing players are not counted either way. None
 -- outside the variant, which has no markers.
-cost :: [PlayerId] -> GameState -> Natural
+cost :: [PlayerId.PlayerId] -> GameState.GameState -> Natural.Type.Natural
 cost pids gs =
   let counted = Natural.minusSaturating (Natural.length (GameState.turnMarkers gs)) (sum (fmap TurnMarker.removals (GameState.turnMarkers gs)))
    in Natural.minusSaturating counted (markersFor (Natural.length (filter (`List.notElem` pids) (Game.stillPlaying gs))))
 
 -- | CR 901.14b: the marker numbered `n` stops carrying planar control.
-lapse :: Natural -> GameState -> GameState
+lapse :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 lapse n = overMarker n (\m -> m {TurnMarker.lapsed = True})
 
 -- | CR 807.4c / 807.4g / 807.4i: the marker numbered `n` once its holder's
 -- turn ends. Removed if designated; kept if its holder's ordinary turn is
 -- still to come, or if they have an extra turn pending and no marker within
 -- three seats to their right; passed left otherwise.
-passTurn :: Natural -> GameState -> GameState
+passTurn :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 passTurn n gs = case markerNumbered n gs of
   Nothing -> gs
   Just marker ->
@@ -208,7 +206,7 @@ passTurn n gs = case markerNumbered n gs of
 -- | CR 807.4d: the marker whose turn begins next among those with none under
 -- way -- the first in number order whose holder can begin, or failing one the
 -- first.
-nextMarker :: GameState -> Maybe TurnMarker
+nextMarker :: GameState.GameState -> Maybe TurnMarker.TurnMarker
 nextMarker gs =
   let idle = filter (not . TurnMarker.underWay) (GameState.turnMarkers gs)
    in Maybe.listToMaybe (filter (\m -> not (blocked m gs)) idle <> idle)
@@ -216,7 +214,7 @@ nextMarker gs =
 -- | CR 807.4i / 807.4j: begin this marker's turn -- its holder's most recently
 -- created extra turn if they have one pending, and their ordinary turn under
 -- it otherwise.
-begin :: TurnMarker -> GameState -> (Maybe ExtraTurn.ExtraTurn, GameState)
+begin :: TurnMarker.TurnMarker -> GameState.GameState -> (Maybe ExtraTurn.ExtraTurn, GameState.GameState)
 begin marker gs =
   let pid = TurnMarker.holder marker
    in case List.find ((== pid) . ExtraTurn.taker) (GameState.extraTurns gs) of

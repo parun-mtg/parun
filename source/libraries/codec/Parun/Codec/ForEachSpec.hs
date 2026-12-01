@@ -1,6 +1,6 @@
 module Parun.Codec.ForEachSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -108,7 +108,7 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
                 PayGate.MkPayGate
                   { PayGate.payer = PlayerRef.Relative PlayerRelation.AnyPlayer,
                     PayGate.grouping = PayerGrouping.Severally,
-                    PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.PayLife (CostAmount.Fixed 1)] NonEmpty.:| []),
+                    PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.PayLife (CostAmount.Fixed 1)] :| []),
                     PayGate.basis = Nothing,
                     PayGate.branch = PayBranch.IfNonePaid,
                     PayGate.obligation = PayObligation.Optional,

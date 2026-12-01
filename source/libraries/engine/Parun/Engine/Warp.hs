@@ -20,10 +20,9 @@
 module Parun.Engine.Warp where
 
 import qualified Data.Map.Strict as Map
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- CR 702.185b: what makes it a warped card, stamped with the turn the warp
@@ -37,7 +36,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- Takes an ObjectId and nothing else, Parun.Engine.Plot's invariant: it never asks
 -- which CARD is being warped, so the opcode's arm hands it CR 400.7's exiled
 -- incarnation rather than the permanent that left the battlefield.
-becomeWarped :: ObjectId -> GameState -> GameState
+becomeWarped :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomeWarped newId gs =
   gs
     { GameState.objects =

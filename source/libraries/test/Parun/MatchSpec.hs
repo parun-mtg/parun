@@ -6,6 +6,7 @@ import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -77,10 +78,10 @@ spec s registry = Spec.describe s "Match" $ do
         (Left reason, _) -> Spec.assertFailure s (Text.unpack reason)
 
   Spec.it s "CR 103.1 three seats sit in turn order from the first, and their game replays clean to its result" $ do
-    one NonEmpty.:| _ <- fmap snd <$> BotSpec.sevens s registry
-    let decks = one NonEmpty.:| [one, one]
+    one :| _ <- fmap snd <$> BotSpec.sevens s registry
+    let decks = one :| [one, one]
         matchup = Command.seated 2 decks
-    Spec.assertEqWith s "turn order" (fmap fst matchup) (fmap PlayerId.MkPlayerId (1 NonEmpty.:| [2, 0]))
+    Spec.assertEqWith s "turn order" (fmap fst matchup) (fmap PlayerId.MkPlayerId (1 :| [2, 0]))
     (outcome, Match.MkPlayed {Match.timeline = timeline}) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 1 [] decks
     Spec.assertEqWith s "every seat answers" (Set.fromList (Foldable.toList (fmap (When.player . Timed.when) timeline))) (Set.fromList (fmap (Label.MkLabel . Text.pack) ["player1", "player2", "player3"]))
     replayed <- Scenario.run registry (saved matchup timeline)

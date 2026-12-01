@@ -15,7 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Card as Card
@@ -1013,7 +1013,7 @@ openTheWaySpec s registry =
             )
       named = Just . CardName.MkCardName . Text.pack
       -- Announces this X, and rotates whatever batch the bottoming offers.
-      answering :: Natural -> Prompt.Prompt r -> r
+      answering :: Natural.Natural -> Prompt.Prompt r -> r
       answering x p = case p of
         Prompt.ChooseX {} -> XDecision.Announces x
         Prompt.Shuffle batch -> case batch of

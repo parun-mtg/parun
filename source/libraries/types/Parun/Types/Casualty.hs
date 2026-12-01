@@ -1,7 +1,7 @@
 module Parun.Types.Casualty where
 
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Supertype as Supertype
 
@@ -16,7 +16,7 @@ import qualified Parun.Types.Supertype as Supertype
 -- rather than a list of CopyException, which imports Keyword and so cannot be
 -- named here (Parun.Types.Equip's timesEachTurn's reason).
 data Casualty = MkCasualty
-  { amount :: Maybe Natural,
+  { amount :: Maybe Natural.Natural,
     copyLoses :: Set.Set Supertype.Supertype,
     copyLoyalty :: Maybe Loyalty.Loyalty
   }

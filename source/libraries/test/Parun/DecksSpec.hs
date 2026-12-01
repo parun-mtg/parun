@@ -10,7 +10,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -72,7 +72,7 @@ spec s dataRoot registry = do
           settled <- Command.settle dataRoot GameSettings.plain Nothing [(path "calling-all-angels", one), (path "wretched-ranks", two)]
           case settled of
             Right format -> do
-              let matchup = (S.alice, DeckList.deck one) NonEmpty.:| [(S.bob, DeckList.deck two)]
+              let matchup = (S.alice, DeckList.deck one) :| [(S.bob, DeckList.deck two)]
                   (_, (_, opened)) = RecordSpec.watched (Just 1) 1 GameSettings.plain {GameSettings.format = format} RecordSpec.bots Map.empty matchup
                   seen gs = [(Player.life p, length (Game.zoneMembers Zone.Command pid gs)) | (pid, p) <- Map.toList (GameState.players gs)]
               Spec.assertEqWith s "each seat's life and command zone" (fmap seen opened) (Just [(40, 1), (40, 1)])
@@ -97,7 +97,7 @@ spec s dataRoot registry = do
     -- play would not survive.
     played :: (Stack.HasCallStack) => (PlayerId.PlayerId, Deck.Deck) -> (PlayerId.PlayerId, Deck.Deck) -> IO ()
     played seatOne seatTwo = do
-      let matchup = seatOne NonEmpty.:| [seatTwo]
+      let matchup = seatOne :| [seatTwo]
           (_, (timeline, _)) = RecordSpec.watched (Just 6) 1 GameSettings.plain RecordSpec.bots Map.empty matchup
       Spec.assertBool s (not (null timeline)) "played"
       RecordSpec.replaysClean s registry (RecordSpec.saved matchup timeline)

@@ -61,7 +61,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Card as Card
@@ -211,7 +211,7 @@ roomPermanent gs =
 -- The riders an effect that merely puts a permanent onto the battlefield asks
 -- for: CR 110.5b's untapped and face up, no CR 508.1 attacking entry, and CR
 -- 712.11's untransformed default.
-plainEntry :: EntryRiders.EntryRiders Natural ability
+plainEntry :: EntryRiders.EntryRiders Natural.Natural ability
 plainEntry = EntryRiders.defaultValue
 
 -- The second Room's two doors, and the burn spell the CR 707.2a case below reads

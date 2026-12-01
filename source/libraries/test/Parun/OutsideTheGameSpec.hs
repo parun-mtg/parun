@@ -41,7 +41,9 @@ module Parun.OutsideTheGameSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
+import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -64,7 +66,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Extra.Int as Int
-import Parun.PreventionSpec (answersFor, wasAskedToReplace)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -84,7 +86,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -346,7 +348,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 400.11b: cast, its trigger put the card she owns outside the game into her hand" (printingsIn Zone.Hand S.alice afterCast) [signInBlood]
     Spec.assertEqWith s "CR 603.4: put onto the battlefield uncast, it wished for nothing" (printingsIn Zone.Hand S.alice afterPut) []
     Spec.assertEqWith s "and the pool is spent only the first way" (Map.size (poolOf S.alice afterCast), Map.size (poolOf S.alice afterPut)) (0, 1)
-    Spec.assertEqWith s "setup: the Avatar is on the battlefield both ways" (printingsIn Zone.Battlefield S.alice afterCast List.\\ [island, island, island, island, mountain], printingsIn Zone.Battlefield S.alice afterPut List.\\ [island, island, island, island, mountain]) ([avatar], [avatar])
+    Spec.assertEqWith s "setup: the Avatar is on the battlefield both ways" (printingsIn Zone.Battlefield S.alice afterCast \\ [island, island, island, island, mountain], printingsIn Zone.Battlefield S.alice afterPut \\ [island, island, island, island, mountain]) ([avatar], [avatar])
   -- CR 103.2a: the sideboard is set aside before the game, which is the one path
   -- every case above skips by writing Player.outsideTheGame directly.
   Spec.it s "CR 103.2a a deck's sideboard is recorded on its player and minted into no zone" $ do
@@ -629,9 +631,9 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         withSource source gs = gs {GameState.objects = Map.adjust (\o -> o {Object.source = source}) mergedId (GameState.objects gs)}
         cubwardenIdentity = Game.lookupObject mergedId g2 >>= Object.identity
         pikerIdentity = Just (CardIdentity.MkCardIdentity 99 S.bob)
-        merged = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting cubwardenIdentity Nothing) NonEmpty.:| [MergeComponent.OfCard (ComponentCard.MkComponentCard pikerPrinting pikerIdentity Nothing)]))) g2
-        tokenTopped = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfToken pikerPrinting NonEmpty.:| [MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing)]))) g2
-        overToken = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing) NonEmpty.:| [MergeComponent.OfToken pikerPrinting]))) g2
+        merged = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting cubwardenIdentity Nothing) :| [MergeComponent.OfCard (ComponentCard.MkComponentCard pikerPrinting pikerIdentity Nothing)]))) g2
+        tokenTopped = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfToken pikerPrinting :| [MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing)]))) g2
+        overToken = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing) :| [MergeComponent.OfToken pikerPrinting]))) g2
         creature = Filter.HasCardType CardType.Creature
         wishing parent = snd (Engine.runGamePure exercising (Setup.subgameStateFrom S.alice parent) (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand creature True Set.empty Nothing) mergedId S.alice))
     let reported = [(fmap (S.nameOf . Printing.card) (Game.printingOfObject oid (wishing merged)), change) | c <- Foldable.toList (Ante.ownershipChanges (wishing merged)), let oid = OwnershipChange.object c; change = (OwnershipChange.startingOwner c, OwnershipChange.owner c)]
@@ -894,7 +896,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 616.1 through the smaller Djinn nothing did" (printingsIn Zone.Hand S.alice viaPlain) []
     Spec.assertEqWith s "CR 400.11b the Giant left the pool only the first way" (Map.size (poolOf S.alice viaPumped), Map.size (poolOf S.alice viaPlain)) (0, 1)
     Spec.assertEqWith s "CR 614.6 both ways the draw was replaced" (length (Game.zoneMembers Zone.Library S.alice viaPumped), length (Game.zoneMembers Zone.Library S.alice viaPlain)) (2, 2)
-    Spec.assertBool s (wasAskedToReplace (answersFor (preferringRow pumped) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
+    Spec.assertBool s (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor (preferringRow pumped) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
   -- The other side of the classification: two Rings of Ma'rûf, both activated,
   -- install two rows alike in `effect` whose filter (`And []`) reads nothing of
   -- either Ring, so either one brings in the same card and there is nothing to
@@ -910,7 +912,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           ability : _ -> S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice secondId ability >> Stack.resolveTop)
           [] -> g1
     Spec.assertEqWith s "setup: both Rings were exiled, so both rows stand" (Set.member secondId (GameState.battlefield twice), length (StoredEffects.replacements (GameState.stored twice))) (False, 2)
-    Spec.assertBool s (not (wasAskedToReplace (answersFor S.identityAnswer twice (Event.drawCard Settle.none S.alice)))) "no ChooseReplacement was raised"
+    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor S.identityAnswer twice (Event.drawCard Settle.none S.alice)))) "no ChooseReplacement was raised"
     Spec.assertEqWith s "CR 400.11c and the card she owns outside the game reached her hand" (printingsIn Zone.Hand S.alice (S.runPure S.identityAnswer twice (Event.drawCard Settle.none S.alice))) [signInBlood]
   -- The two Rings' rows again, each re-aimed at a filter reading the source's
   -- COLOURS (Filter.Shares Color Source) and re-sourced onto a red Goblin
@@ -941,7 +943,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     -- THE BEHAVIOUR, ahead of every proxy.
     Spec.assertEqWith s "CR 616.1 through the red Piker's row the Hill Giant reached her hand" (printingsIn Zone.Hand S.alice (drawn red)) [giant]
     Spec.assertEqWith s "CR 616.1 through the blue Merfolk's row nothing did" (printingsIn Zone.Hand S.alice (drawn blue)) []
-    Spec.assertBool s (wasAskedToReplace (answersFor (preferringRow red) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
+    Spec.assertBool s (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor (preferringRow red) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
   -- CR 407.3: "when not playing for ante ... these cards can't be brought into
   -- the game from outside the game". Contract from Below is a sorcery, so
   -- Burning Wish's filter admits it; the pair differs only in the setting.
@@ -1267,7 +1269,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     let choseOutside r = case r of
           Response.ChoseFromOutsideTheGame _ -> True
           _ -> False
-        asked = answersFor (extrapolating [] S.carol) gs (S.cast S.alice spellId >> Stack.resolveTop)
+        asked = PreventionSpec.answersFor (extrapolating [] S.carol) gs (S.cast S.alice spellId >> Stack.resolveTop)
     Spec.assertEqWith s "and one name is no choice: nobody was asked which cards" (length (filter choseOutside asked)) 0
   -- Opposition Agent's "they exile each card they find" reaches a card found
   -- outside the game too: bob's Agent, and alice searching her library and
@@ -1304,7 +1306,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     let searched r = case r of
           Response.Searched _ -> True
           _ -> False
-        asked = answersFor (turtling False (turtlesFound board)) (turtlesState board) (S.cast S.alice (turtlesSpell board) >> Stack.resolveTop)
+        asked = PreventionSpec.answersFor (turtling False (turtlesFound board)) (turtlesState board) (S.cast S.alice (turtlesSpell board) >> Stack.resolveTop)
     Spec.assertEqWith s "CR 701.23j and her library's two, which the cards out there complete, were asked once" (length (filter searched asked)) 1
   -- CR 400.11: a card the search revealed outside the game stays out there
   -- until the later clause brings it in, so the move to her hand is no move
@@ -1361,7 +1363,7 @@ researchBoard s registry = do
   pure (ready, researchId, (signInBlood, miasma, dragon, bolt), printingsIn Zone.Library S.alice ready)
 
 -- alice casts one half of a split card by name (CR 709.3), paying from her lands.
-castHalf :: String -> ObjectId.ObjectId -> Game ()
+castHalf :: String -> ObjectId.ObjectId -> Game.Type.Game ()
 castHalf half oid = Cast.castSpell S.manaPerformer S.alice oid (CardName.MkCardName (Text.pack half)) Facing.FaceUp
 
 -- Research's two answers: the cards it brings in, named by POSITION in the offer

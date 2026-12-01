@@ -17,17 +17,16 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.EnteringTogether as EnteringTogether
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
-import Parun.Types.Timestamp (Timestamp)
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 613.7m: the order a batch of objects receiving timestamps at the same
@@ -62,7 +61,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Proved by Parun.RestampSpec, whose two boards separate the keys: the seat's own
 -- choice on the transform road, and APNAP across two seats on the nightfall one.
-order :: [ObjectId] -> Game [ObjectId]
+order :: [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 order oids = do
   gs <- State.get
   let apnap = Game.apnapOrder gs
@@ -89,7 +88,7 @@ order oids = do
 -- exiled a melded or merged permanent, orders the cards it became, which have
 -- just been put into exile with stamps from `start` on. Permutes those stamps in
 -- place (`reassign`); asked at two or more, filtered by Game.permute.
-orderFor :: PlayerId -> Timestamp -> [ObjectId] -> Game ()
+orderFor :: PlayerId.PlayerId -> Timestamp.Timestamp -> [ObjectId.ObjectId] -> Game.Type.Game ()
 orderFor pid start arrivals = case arrivals of
   _ : _ : _ -> do
     gs <- State.get
@@ -133,7 +132,7 @@ orderFor pid start arrivals = case arrivals of
 -- battlefield entered at one moment, whichever instruction or iteration did it.
 -- Proved by Parun.RestampSpec's Mirror Match board, and on the conjure road by
 -- its Ornate Imitations board.
-settle :: Timestamp -> [ObjectId] -> Game ()
+settle :: Timestamp.Timestamp -> [ObjectId.ObjectId] -> Game.Type.Game ()
 settle start arrivals = do
   gs <- State.get
   case Scratch.enteringTogether (GameState.scratch gs) of
@@ -150,7 +149,7 @@ settle start arrivals = do
 
 -- The permutation `settle` asks for: the batch's stamps, pooled and sorted, dealt
 -- out again block by block in `ordered`, each block in its own old order.
-reassign :: Timestamp -> [ObjectId] -> GameState -> GameState
+reassign :: Timestamp.Timestamp -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 reassign start ordered gs =
   let objects = GameState.objects gs
       effects = StoredEffects.continuousEffects (GameState.stored gs)
@@ -179,7 +178,7 @@ reassign start ordered gs =
 -- CR 613.7m over the permanents one instruction turns over: those CR 613.7g
 -- restamps, ordered as `order` above orders them, and then the merged ones,
 -- which take no stamp (Game.takesTurnStamp) and so are no part of the choice.
-orderTurning :: [ObjectId] -> Game [ObjectId]
+orderTurning :: [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 orderTurning oids = do
   gs <- State.get
   let (stamped, unstamped) = List.partition (`Game.takesTurnStamp` gs) oids

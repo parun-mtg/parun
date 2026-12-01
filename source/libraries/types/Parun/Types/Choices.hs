@@ -2,7 +2,7 @@ module Parun.Types.Choices where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CostOffer as CostOffer
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -19,14 +19,14 @@ data Choices = MkChoices
     -- than one; each prompt takes the slots it offers.
     targetsBySlot :: Map.Map SlotName.SlotName (Seq.Seq Reference.Reference),
     modes :: Maybe (Seq.Seq ModeIndex.ModeIndex),
-    x :: Maybe Natural,
+    x :: Maybe Natural.Natural,
     cost :: Maybe ManaCost.ManaCost,
     -- | What offered the cost wanted, where `cost` alone leaves two candidates
     -- (CR 601.2b).
     costOffer :: Maybe CostOffer.CostOffer,
     -- | CR 601.2h's permutation of the non-mana cost components' printed
     -- indices.
-    costOrder :: Maybe [Natural],
+    costOrder :: Maybe [Natural.Natural],
     -- | Each source in the order asked, Nothing declining one.
     manaSources :: Seq.Seq (Maybe Reference.Reference),
     manaYields :: Seq.Seq Mana.Mana

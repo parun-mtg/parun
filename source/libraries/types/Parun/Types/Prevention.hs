@@ -1,7 +1,7 @@
 module Parun.Types.Prevention where
 
 import qualified Data.Map as Map
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PreventionRider as PreventionRider
@@ -46,7 +46,7 @@ import qualified Parun.Types.Recipient as Recipient
 -- it.
 data Prevention = MkPrevention
   { by :: CandidateId.CandidateId,
-    amounts :: Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural),
+    amounts :: Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural.Natural),
     rider :: Maybe PreventionRider.PreventionRider
   }
   deriving (Eq, Ord, Show)

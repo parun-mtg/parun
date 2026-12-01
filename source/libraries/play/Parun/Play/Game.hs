@@ -13,7 +13,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -148,7 +148,7 @@ underneath = Trans.lift . Trans.lift
 -- takes the first turn, the bot through 'Bot.starting' and any other seat by
 -- `ask`, which is Nothing at the end of input. Each step is told through
 -- `tell`.
-starter :: (Monad m) => (Text.Text -> m ()) -> (Natural -> NonEmpty.NonEmpty Natural -> m (Maybe Natural)) -> NonEmpty.NonEmpty Natural -> PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe Natural)
+starter :: (Monad m) => (Text.Text -> m ()) -> (Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> m (Maybe Natural.Natural)) -> NonEmpty.NonEmpty Natural.Natural -> PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe Natural.Natural)
 starter tell ask seats options = case PlayOptions.first options of
   Just seat -> pure (Just seat)
   Nothing -> do

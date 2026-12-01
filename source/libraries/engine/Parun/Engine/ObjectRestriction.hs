@@ -26,14 +26,12 @@
 -- (Parun.Engine.Resolve.Arms.Objects.designate).
 module Parun.Engine.ObjectRestriction where
 
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -47,7 +45,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- Parun.Engine.CombatRestriction.restricted gives: a caller narrowing a whole
 -- battlefield asks this once and tests against the answer, where a predicate
 -- would re-walk the battlefield per candidate.
-restricted :: RestrictedAction.RestrictedAction -> [ObjectId] -> GameState -> Set ObjectId
+restricted :: RestrictedAction.RestrictedAction -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 restricted action candidates gs =
   let -- Hoisted out of the walk as AttackRequirement.instances hoists them, and
       -- both unforced until some permanent actually declares a prohibition.
@@ -109,5 +107,5 @@ restricted action candidates gs =
 --
 -- Not a cheaper computation, just a narrower one -- the walk above is over the
 -- battlefield either way, and the candidate list it filters is the singleton.
-prohibited :: RestrictedAction.RestrictedAction -> ObjectId -> GameState -> Bool
+prohibited :: RestrictedAction.RestrictedAction -> ObjectId.ObjectId -> GameState.GameState -> Bool
 prohibited action oid gs = Set.member oid (restricted action [oid] gs)

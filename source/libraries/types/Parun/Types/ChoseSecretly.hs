@@ -1,6 +1,6 @@
 module Parun.Types.ChoseSecretly where
 
-import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SecretChoice as SecretChoice
 
@@ -9,6 +9,6 @@ import qualified Parun.Types.SecretChoice as SecretChoice
 -- ruling, 2024-02-02).
 data ChoseSecretly = MkChoseSecretly
   { choice :: SecretChoice.SecretChoice,
-    audience :: Set PlayerId.PlayerId
+    audience :: Set.Set PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)

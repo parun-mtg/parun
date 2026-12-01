@@ -1,7 +1,7 @@
 -- Covers Parun.Types.Filter, Parun.Types.PlayerRelation, Parun.Engine.Filter.
 module Parun.FilterSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -2229,7 +2229,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches quiet (blackCreature {Filter.dealtDamageTo = Set.singleton (player 0, DamageKind.Combat, Set.empty, True)}) bySlot)) "the candidate's own damage is not asked"
       Spec.assertBool s (not (Filter.matches (quiet {Filter.sourceDealtDamage = Set.singleton (player 0, DamageKind.Combat, Set.empty, True)}) blackCreature bySlot)) "nor the source's"
       -- The filler's own context: an answered slot naming no object refuses.
-      let framed slot = Projection.framedBySlots (Setup.emptyGame (PlayerId.MkPlayerId 0 NonEmpty.:| [PlayerId.MkPlayerId 1])) (Map.singleton yours slot) self
+      let framed slot = Projection.framedBySlots (Setup.emptyGame (PlayerId.MkPlayerId 0 :| [PlayerId.MkPlayerId 1])) (Map.singleton yours slot) self
       Spec.assertBool s (not (Filter.matches (framed Set.empty) blackCreature bySlot)) "a slot answered with no target"
       Spec.assertBool s (not (Filter.matches (framed (Set.singleton (player 0))) blackCreature bySlot)) "a slot holding only a player"
       Spec.assertBool s (Filter.matches self blackCreature bySlot) "CR 601.2c: a slot not yet chosen constrains nothing"

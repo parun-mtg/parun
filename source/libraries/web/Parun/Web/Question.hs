@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import Data.List ((\\))
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -15,7 +16,7 @@ import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.CombatDamageOption as Codec.CombatDamageOption
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
@@ -70,7 +71,7 @@ data Event
   = -- | Answers with this reply.
     MkAnswer R.Reply
   | -- | Picks this option of this group, or drops it if picked.
-    MkToggle Natural Natural
+    MkToggle Natural.Type.Natural Natural.Type.Natural
   | -- | Answers with the options picked.
     MkSubmit
   | -- | Answers with the reply typed as JSON into the element.
@@ -98,7 +99,7 @@ data Event
   | -- | Ends the preview.
     MkUnpeek
   | -- | Makes this blocker the one the next attacker tapped is for.
-    MkFocus Natural
+    MkFocus Natural.Type.Natural
   | -- | Passes now, and the priorities after it until this stop (passesFor).
     MkSkip Until
   | -- | Narrows a long choice to the options matching the text typed (combo).
@@ -108,7 +109,7 @@ data Event
 -- | Where an answer stands after an event.
 data Outcome
   = -- | Still picking, these options so far, each a group's and its index.
-    MkPicking (Set.Set (Natural, Natural))
+    MkPicking (Set.Set (Natural.Type.Natural, Natural.Type.Natural))
   | -- | Answered.
     MkReplied R.Reply
   | -- | Not answered, and why.
@@ -133,8 +134,8 @@ data Picker = MkPicker
 data Group = MkGroup
   { title :: Text.Text,
     options :: [(R.Reply, Text.Text)],
-    least :: Natural,
-    most :: Natural,
+    least :: Natural.Type.Natural,
+    most :: Natural.Type.Natural,
     exclusive :: Bool,
     sorting :: Maybe Text.Text
   }
@@ -169,7 +170,7 @@ data Until
     -- empty, and declares no attackers.
     MkTurns Through
   | -- | The seat's priority in this step of this turn.
-    MkStep Natural Phase.Phase
+    MkStep Natural.Type.Natural Phase.Phase
   | -- | Something on the stack.
     MkStacked
   deriving (Eq, Show)
@@ -177,7 +178,7 @@ data Until
 -- | Where a stop passing turns ends.
 data Through
   = -- | The end of this turn.
-    MkThisTurn Natural
+    MkThisTurn Natural.Type.Natural
   | -- | The seat's own next turn, through every other player's.
     MkOwnTurn
   deriving (Eq, Show)
@@ -276,7 +277,7 @@ automatic setting request = case Text.unpack (Question.kind question) of
 -- each recipient in turn and the rest to the last, a split a trampler's
 -- excess allows (CR 510.1c, 702.19b), for the seat to change or confirm;
 -- nothing picked for any other.
-initial :: Request.Request -> Set.Set (Natural, Natural)
+initial :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural)
 initial request = case (Text.unpack (Question.kind question), damageOf request) of
   ("AssignCombatDamage", Just (lethal, total)) ->
     let lastIndex = length lethal - 1
@@ -305,7 +306,7 @@ initial request = case (Text.unpack (Question.kind question), damageOf request) 
     offer = Question.offer question
 
 -- | A damage assignment's recipients with their lethal damage, and its total.
-damageOf :: Request.Request -> Maybe ([(R.Reply, Natural)], Natural)
+damageOf :: Request.Request -> Maybe ([(R.Reply, Natural.Type.Natural)], Natural.Type.Natural)
 damageOf request = do
   let offer = Question.offer (Request.question request)
   lethal <- Protocol.field "lethal" offer >>= Protocol.arrayOf >>= mapM Protocol.entryOf
@@ -355,19 +356,19 @@ oneTap shown offer sources = case (sources, Offer.owing shown offer) of
   ([(_, yields)], Just (colored, generic)) -> all (pays colored generic) yields
   _ -> False
   where
-    pays colored generic yield = null (colored List.\\ yield) && Natural.length yield >= Natural.length colored + generic
+    pays colored generic yield = null (colored \\ yield) && Natural.length yield >= Natural.length colored + generic
 
 -- | What the question screen shows besides the request: the options picked
 -- so far, the card the seat is reading, and the game log.
 data Screen = MkScreen
-  { selected :: Set.Set (Natural, Natural),
+  { selected :: Set.Set (Natural.Type.Natural, Natural.Type.Natural),
     reading :: Maybe Card.Reading,
     -- | Everything the seat has seen happen, oldest first.
     logged :: Seq.Seq Log.Entry,
     -- | How many of the newest entries arrived since the seat last decided.
-    fresh :: Natural,
+    fresh :: Natural.Type.Natural,
     -- | The blocker an attacker's tile assigns to when tapped (MkFocus).
-    focus :: Maybe Natural,
+    focus :: Maybe Natural.Type.Natural,
     level :: Level,
     -- | The Oracle text of each object the seat sees (Card.written).
     written :: Map.Map ObjectId.ObjectId [Text.Text],
@@ -492,7 +493,7 @@ seatChip named board =
   ]
 
 -- | A subgame's mark on the turn bar (CR 730.1a), and how deep it is.
-subgameChip :: Natural -> [Html.Html msg]
+subgameChip :: Natural.Type.Natural -> [Html.Html msg]
 subgameChip depth =
   [ Element.el "span" ["subgame"] [Element.attr "title" (Text.pack "A subgame: the main game waits until it ends (CR 730)")] [Element.string (if depth == 1 then "Subgame" else "Subgame, " <> show depth <> " deep")]
   | depth > 0
@@ -637,7 +638,7 @@ actionLabel texts shown option = Offer.actionName shown $ case (option, Protocol
 -- a card the seat may act with is lit and opens its sheet; a payment's
 -- sources pay when tapped; an option of a picker toggles when tapped, where
 -- it is offered once; every other tile opens its sheet.
-cues :: Request.Request -> Set.Set (Natural, Natural) -> Maybe Natural -> Board.Marks Event
+cues :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Maybe Natural.Type.Natural -> Board.Marks Event
 cues request chosen focused =
   let question = Request.question request
       offer = Question.offer question
@@ -647,7 +648,7 @@ cues request chosen focused =
       sources = case Text.unpack (Question.kind question) of
         kind | kind `elem` ["ChooseManaSource", "ChooseExtraManaSource"] -> Map.fromList [(oid, source) | (source, _) <- foldMap (Maybe.mapMaybe Offer.manaSource) (Protocol.field "sources" offer >>= Protocol.arrayOf), Just oid <- [Offer.objectOf source]]
         _ -> Map.empty
-      offered :: [(Natural, Natural, R.Reply)]
+      offered :: [(Natural.Type.Natural, Natural.Type.Natural, R.Reply)]
       offered = case picker request of
         Just chooser | Maybe.isNothing (ordering request), Maybe.isNothing (piles request) -> [(g, i, option) | (g, group) <- zip [0 ..] (groups chooser), (i, (option, _)) <- zip [0 ..] (options group)]
         _ -> []
@@ -779,7 +780,7 @@ atPriority :: Request.Request -> Bool
 atPriority request = Question.kind (Request.question request) == Text.pack "ChooseAction" && Maybe.isNothing (Question.for (Request.question request))
 
 -- | What an event does, the options picked so far being `picked`.
-step :: Request.Request -> Set.Set (Natural, Natural) -> Event -> Text.Text -> Outcome
+step :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Event -> Text.Text -> Outcome
 step request picked event typed = case event of
   MkAnswer reply -> MkReplied reply
   MkToggle g i
@@ -845,7 +846,7 @@ step request picked event typed = case event of
 -- | What is wrong with a group's count of picks, outside its bounds: too
 -- few ("Pick 1 first.", "Pick at least 2 first.") or too many ("Pick only
 -- 1.", "Pick at most 2.").
-misPicked :: Group -> Natural -> String
+misPicked :: Group -> Natural.Type.Natural -> String
 misPicked group count
   | count < least group = "Pick " <> (if least group == most group then "" else "at least ") <> show (least group) <> " first."
   | otherwise = "Pick " <> (if least group == most group then "only " else "at most ") <> show (most group) <> "."
@@ -980,7 +981,7 @@ picker request = do
             MkPicker
               [MkGroup (maybe Text.empty stepName (Maybe.listToMaybe (reverse path))) [(R.Number (toInteger n), Text.pack (show n)) | n <- [0 .. cap]] 0 1 True Nothing | (path, cap) <- leaves]
               ( \chosen ->
-                  let typed :: [Natural]
+                  let typed :: [Natural.Type.Natural]
                       typed = [maybe 0 Integer.toNaturalSaturating (Maybe.listToMaybe [n | R.Number n <- picks]) | picks <- chosen]
                    in if Protocol.amountsFit offer typed then Right (Offer.fillAmounts caps typed) else Left (Text.pack "Choose amounts" <> totalBounds offer <> Text.pack ".")
               )
@@ -1083,7 +1084,7 @@ typedReply request =
   where
     question = Request.question request
 
-form :: Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> Set.Set (Natural, Natural) -> Maybe Natural -> Text.Text -> [Html.Html Event]
+form :: Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Maybe Natural.Type.Natural -> Text.Text -> [Html.Html Event]
 form request texts picked focused typed = case Text.unpack (Question.kind question) of
   "PlayOrDraw" -> heading "Play first or draw?" : [button (MkAnswer option) (Offer.tagName word) | option@(R.Text word) <- Foldable.fold (Protocol.arrayOf offer)]
   -- CR 103.1: among three or more seats, the seat to take the first turn.
@@ -1347,7 +1348,7 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
     | Just chooser <- picker request ->
         -- One box per screen: the first group too long for a button each
         -- filters through it, any later one shows them all.
-        let boxed = Maybe.listToMaybe [g | (g, group) <- zip [0 :: Natural ..] (groups chooser), length (collapsed (const True) (options group)) > comboPast]
+        let boxed = Maybe.listToMaybe [g | (g, group) <- zip [0 :: Natural.Type.Natural ..] (groups chooser), length (collapsed (const True) (options group)) > comboPast]
          in concat
               [ Html.element (Text.pack "h2") [] (Mana.rich $ title group <> (if Text.any Char.isDigit (title group) then Text.empty else Text.pack (" (choose " <> bounds group <> ")")))
                   : fmap nudge (Maybe.maybeToList (sorting group))

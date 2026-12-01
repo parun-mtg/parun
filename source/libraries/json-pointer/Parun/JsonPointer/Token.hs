@@ -2,6 +2,7 @@ module Parun.JsonPointer.Token where
 
 import qualified Control.Applicative as Applicative
 import qualified Data.ByteString.Builder as Builder
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.Zepto as Zepto
 
@@ -20,9 +21,11 @@ decode = MkToken . Text.pack <$> Applicative.many decodeChar
 
 decodeChar :: Zepto.Parser Char
 decodeChar =
-  ('/' <$ Zepto.string (Text.pack "~1"))
-    Applicative.<|> ('~' <$ Zepto.string (Text.pack "~0"))
-    Applicative.<|> Zepto.satisfy (/= '/')
+  Foldable.asum
+    [ '/' <$ Zepto.string (Text.pack "~1"),
+      '~' <$ Zepto.string (Text.pack "~0"),
+      Zepto.satisfy (/= '/')
+    ]
 
 -- | Encodes a token for use in a JSON Pointer string. Escapes @~@ as @~0@ and
 -- @\/@ as @~1@. Per RFC 6901, we must encode @~@ before @\/@ to maintain

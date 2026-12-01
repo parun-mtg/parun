@@ -29,13 +29,12 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.CardType as CardType
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 
@@ -45,7 +44,7 @@ import qualified Parun.Types.Prompt as Prompt
 -- 113.7a), so Space Beleren's -5 still finds its sectors after the Beleren is
 -- gone. A phased-out sculptor is no permanent at all (CR 702.26b), which
 -- GameState.battlefield already says.
-sustained :: GameState -> Bool
+sustained :: GameState.GameState -> Bool
 sustained gs =
   let onBattlefield = any (\oid -> Projection.hasKeyword Keyword.SpaceSculptor oid gs) (Set.toList (GameState.battlefield gs))
       sourceSculpts oid = case Game.abilitySourceOf oid gs of
@@ -56,7 +55,7 @@ sustained gs =
 -- The permanents, phased out ones included: a sector lapses for those too,
 -- since CR 702.158b ends it on a condition about the sculptor rather than on
 -- anything that happens to the permanent.
-permanents :: GameState -> [ObjectId]
+permanents :: GameState.GameState -> [ObjectId.ObjectId]
 permanents gs = Set.toList (GameState.battlefield gs) <> Map.keys (GameState.phasedOut gs)
 
 inASector :: Object.Object -> Bool
@@ -71,15 +70,15 @@ inASector = any Sector.isSector . Object.designations
 -- one resolution (Felidar Guardian) leaves, and nothing sustains the sectors,
 -- before it comes back. Parun.SpaceSculptorSpec's "CR 702.158b the sectors end
 -- when no player controls a sculptor, even for a moment" is the proof.
-lapse :: GameState -> GameState
+lapse :: GameState.GameState -> GameState.GameState
 lapse gs = if lapses gs then strip gs else gs
 
 -- Whether `lapse` acts on this board.
-lapses :: GameState -> Bool
+lapses :: GameState.GameState -> Bool
 lapses gs = any (maybe False inASector . (`Game.lookupObject` gs)) (permanents gs) && not (sustained gs)
 
 -- Every sector off every permanent.
-strip :: GameState -> GameState
+strip :: GameState.GameState -> GameState.GameState
 strip gs =
   let unmark o = o {Object.designations = Set.filter (not . Sector.isSector) (Object.designations o)}
    in gs {GameState.objects = List.foldl' (flip (Map.adjust unmark)) (GameState.objects gs) (permanents gs)}
@@ -87,7 +86,7 @@ strip gs =
 -- `lapse` as a CR 704.3 settle step, reporting whether it acted so the settle
 -- loops: CR 704.5u then owes the creatures a sector again if a sculptor is
 -- still around (one whose ability alone kept them, say, having just resolved).
-settle :: Game Bool
+settle :: Game.Type.Game Bool
 settle = do
   gs <- State.get
   let acted = lapses gs
@@ -109,7 +108,7 @@ settle = do
 --
 -- Reports whether anyone was asked: a creature no seat controls asks nobody, and
 -- reporting it would keep CR 704.3's loop from coming to rest.
-assign :: (GameEvent.GameEvent -> GameState -> GameState) -> Map.Map ObjectId PC.ProjectedCharacteristics -> GameState -> Game Bool
+assign :: (GameEvent.GameEvent -> GameState.GameState -> GameState.GameState) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Game.Type.Game Bool
 assign record pcs gs =
   let field = Set.toList (GameState.battlefield gs)
       sculptors = filter (\oid -> Projection.hasKeywordGiven pcs Keyword.SpaceSculptor oid gs) field

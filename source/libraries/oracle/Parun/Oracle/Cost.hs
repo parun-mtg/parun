@@ -5,6 +5,7 @@ module Parun.Oracle.Cost where
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -317,8 +318,8 @@ payment self named c = case (Cost.mana c, Cost.components c) of
 -- creature of their choice or pays 3 life" (Indulgent Tormentor).
 paymentChoice :: Text.Text -> (k -> [Text.Text]) -> NonEmpty.NonEmpty (Cost.Cost k) -> [(Text.Text, Text.Text)]
 paymentChoice self named options = case options of
-  only NonEmpty.:| [] -> payment self named only
-  one NonEmpty.:| [other] -> do
+  only :| [] -> payment self named only
+  one :| [other] -> do
     (second, third) <- payment self named one
     (second', third') <- payment self named other
     let either' a b = a <> Text.pack " or " <> b

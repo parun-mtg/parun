@@ -25,9 +25,9 @@ import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
+import Data.Sequence ((|>))
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Game as Game
@@ -42,16 +42,15 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastActivation as PastActivation
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RiderClause as RiderClause
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -89,7 +88,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- CR 605.3a's mana window off Parun.Types.ManaOption, which carries it for this.
 -- Nothing is CR 305.6's intrinsic route, which is printed on no card and prints
 -- no rider, so no arm here can be asked of it.
-restrictionsOk :: PlayerId -> ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> [ActivationRestriction.ActivationRestriction] -> GameState -> Bool
+restrictionsOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> [ActivationRestriction.ActivationRestriction] -> GameState.GameState -> Bool
 restrictionsOk pid srcId ability restrictions gs = all (restrictionMet pid srcId ability gs) restrictions
 
 -- Does the game state satisfy this one printed clause?
@@ -99,7 +98,7 @@ restrictionsOk pid srcId ability restrictions gs = all (restrictionMet pid srcId
 -- Parun.Engine.Condition.holds evaluates every Quantity in one against an object,
 -- while CR 602.5b's two counted riders are keyed to it. Every other arm reads a
 -- phase, a turn or the combat record and ignores it.
-restrictionMet :: PlayerId -> ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState -> ActivationRestriction.ActivationRestriction -> Bool
+restrictionMet :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ActivationRestriction.ActivationRestriction -> Bool
 restrictionMet pid srcId ability gs restriction = case restriction of
   -- CR 307.5's three conjuncts, and Turn.sorcerySpeedWindow is that window shared
   -- with CR 307.1's casting gate: two rules, the same three facts, one copy.
@@ -231,7 +230,7 @@ restrictionMet pid srcId ability gs restriction = case restriction of
 -- activation arm above the board after CR 601.2a's move, Parun.Engine.Cast's
 -- CastingRestriction.OnlyIf the board before it. One evaluation, the board its
 -- parameter.
-onlyIfHolds :: PlayerId -> ObjectId -> GameState -> Condition.Type.Condition -> Bool
+onlyIfHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Condition.Type.Condition -> Bool
 onlyIfHolds pid srcId board =
   Condition.holds
     (Projection.fullView board)
@@ -290,7 +289,7 @@ relaxedBy clause restriction = case restriction of
 -- Parun.Engine.Activate writes before the payment, so Loot, the Pathfinder's
 -- exhaust mana ability is no longer granted once Elvish Refueler's has begun --
 -- data/scenarios' elvish-refueler case proves it at the next priority.
-riderOk :: PlayerId -> ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> [ActivationRestriction.ActivationRestriction] -> [RiderClause.RiderClause] -> GameState -> Bool
+riderOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> [ActivationRestriction.ActivationRestriction] -> [RiderClause.RiderClause] -> GameState.GameState -> Bool
 riderOk pid srcId ability printed grants gs =
   restrictionsOk pid srcId ability printed gs
     || ( not (null grants)
@@ -316,7 +315,7 @@ riderOk pid srcId ability printed grants gs =
 -- is a REGRESSION FENCE: it is reached only by equal instances one granter or
 -- one printing repeats, and no card in data/cards/ grants a rider ability twice
 -- from one source.
-unspent :: Natural -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural -> GameState -> Bool
+unspent :: Natural.Natural -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural -> GameState.GameState -> Bool
 unspent limit srcId this spent gs = case Map.findWithDefault 0 (Projection.printedActivatedAbility srcId gs this) spent of
   n
     | n < limit -> True
@@ -338,7 +337,7 @@ unspent limit srcId this spent gs = case Map.findWithDefault 0 (Projection.print
 -- TurnRegisters.activatedThisTurn, cleared at the handoff (Engine.beginTurnOf), and
 -- an entry for a source the cost sacrificed is kept rather than dropped: object
 -- ids are not reused, so it can name nothing else before the turn ends.
-recordActivation :: ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> GameState
+recordActivation :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> GameState.GameState
 recordActivation srcId ability gs =
   let key = Projection.printedActivatedAbility srcId gs ability
       perGameLimited r = case r of
@@ -371,7 +370,7 @@ recordActivation srcId ability gs =
 -- mid-roll one. Initiates of the Ebon Hand observes the mana road. The mid-roll
 -- one is a regression fence: Professor Hojo, the one first-limited reducer in
 -- data/cards/, names a target, which that road's abilities don't have.
-logActivation :: GameState -> PlayerId -> ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> AbilityKind.AbilityKind -> Set.Set ObjectId -> GameState -> GameState
+logActivation :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> AbilityKind.AbilityKind -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 logActivation asOf pid srcId ability kind targets gs =
   let logged source =
         PastActivation.MkPastActivation
@@ -388,7 +387,7 @@ logActivation asOf pid srcId ability kind targets gs =
           gs
             { GameState.turn =
                 (GameState.turn gs)
-                  { TurnRegisters.activationsThisTurn = TurnRegisters.activationsThisTurn (GameState.turn gs) Seq.|> logged source
+                  { TurnRegisters.activationsThisTurn = TurnRegisters.activationsThisTurn (GameState.turn gs) |> logged source
                   }
             }
 
@@ -466,7 +465,7 @@ refusedMidPayment restriction = case restriction of
 
 -- The mana an activation under these restrictions may spend
 -- (PaymentSubject.Activating): every SpendOnly's narrowing, intersected.
-spendable :: ObjectId -> [ActivationRestriction.ActivationRestriction] -> GameState -> ManaNarrowing.ManaNarrowing
+spendable :: ObjectId.ObjectId -> [ActivationRestriction.ActivationRestriction] -> GameState.GameState -> ManaNarrowing.ManaNarrowing
 spendable srcId restrictions gs =
   let narrowings = [narrowingFor srcId specified gs | ActivationRestriction.SpendOnly specified <- restrictions]
       types = case Maybe.mapMaybe ManaNarrowing.types narrowings of
@@ -477,7 +476,7 @@ spendable srcId restrictions gs =
 -- CR 601.2h / 602.2b: the mana one spend rule of `srcId`'s admits. A chosen
 -- colour is the source's (CR 607.2d), read through CR 608.2h's last known
 -- information.
-narrowingFor :: ObjectId -> ManaSpecification.ManaSpecification -> GameState -> ManaNarrowing.ManaNarrowing
+narrowingFor :: ObjectId.ObjectId -> ManaSpecification.ManaSpecification -> GameState.GameState -> ManaNarrowing.ManaNarrowing
 narrowingFor srcId specified gs = case specified of
   ManaSpecification.AnyMana -> ManaNarrowing.none
   ManaSpecification.ChosenColor -> ofTypes (Set.map ManaType.Colored (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors (Game.acquisitionOf srcId gs) srcId gs)))

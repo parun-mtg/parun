@@ -10,7 +10,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Limit as Limit
@@ -70,7 +70,7 @@ match fold observers answerer settings limits orders matchup =
 -- | Whole steps (CR 500.1) from a state, until the game has a result, the
 -- budget is spent, or the predicate holds. In Grand Melee the budget counts
 -- Engine.runStep's units instead (CR 807.4b).
-drive :: (Monad m) => [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Natural -> (GameState.GameState -> m Bool) -> GameState.GameState -> m GameState.GameState
+drive :: (Monad m) => [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Natural.Natural -> (GameState.GameState -> m Bool) -> GameState.GameState -> m GameState.GameState
 drive observers answerer budget stop gs = do
   stopping <- stop gs
   if budget == 0 || Maybe.isJust (GameState.result gs) || stopping

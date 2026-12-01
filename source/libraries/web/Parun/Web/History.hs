@@ -13,7 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Color as Codec.Color
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.Extra.Int as Int
@@ -45,7 +45,7 @@ data Game = MkGame
     -- shared screen's game.
     verdict :: Ending.Verdict,
     -- | The turn it ended in.
-    turns :: Natural,
+    turns :: Natural.Type.Natural,
     -- | The result and how each player left (Ending.said).
     said :: [Text.Text],
     -- | Every seat, in seat order.
@@ -180,7 +180,7 @@ seatNames :: Game -> Map.Map Text.Text Text.Text
 seatNames game =
   let count = Natural.length (seats game)
       named (n, seat) = (Label.unwrap <$> Map.lookup (Command.idOf n) (Command.labels count), if who seat == MkYou && not (shared game) then Text.pack "You" else Wording.player (Command.idOf n))
-   in Map.fromList [(label, name) | (Just label, name) <- fmap named (zip [1 :: Natural ..] (seats game))]
+   in Map.fromList [(label, name) | (Just label, name) <- fmap named (zip [1 :: Natural.Type.Natural ..] (seats game))]
 
 -- | Whether another player played on this screen, so the game takes no
 -- seat's side.

@@ -2,6 +2,7 @@
 
 module Parun.Codec.Ward where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.Cost as Cost
@@ -21,4 +22,4 @@ codec keywordCodec = Fields.object $ do
   cost <- Fields.required "cost" (Cost.codec keywordCodec) (NonEmpty.head . Ward.cost)
   orCosts <- Fields.defaulted "orCosts" [] (Common.list (Cost.codec keywordCodec)) (NonEmpty.tail . Ward.cost)
   perEach <- Fields.defaulted "perEach" Nothing (Common.maybe (KeywordCount.codec keywordCodec)) Ward.perEach
-  pure Ward.MkWard {Ward.cost = cost NonEmpty.:| orCosts, Ward.perEach = perEach}
+  pure Ward.MkWard {Ward.cost = cost :| orCosts, Ward.perEach = perEach}

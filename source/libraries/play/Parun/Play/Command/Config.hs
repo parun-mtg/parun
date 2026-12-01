@@ -9,7 +9,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
@@ -47,7 +47,7 @@ fromFlags fs positional = do
   let (botFlags, otherFlags) = List.partition isBotFlag fs
   config <- Monad.foldM applyFlag initial (otherFlags <> botFlags)
   let o = options config
-      count = List.genericLength positional :: Natural
+      count = List.genericLength positional :: Natural.Natural
   Monad.unless (help config) $ do
     CommandLine.positionals ["DECK", "DECK"] Nothing positional
     Monad.forM_ (List.find (> count) (Maybe.maybeToList (PlayOptions.first o) <> Set.toList (Map.keysSet (PlayOptions.bots o) <> PlayOptions.arrangesGraveyard o))) $ \n ->
@@ -95,12 +95,12 @@ isBotFlag flag = case flag of
   _ -> False
 
 -- | The seat a flag's argument names, from 1.
-seatNamed :: (Catch.MonadThrow m) => String -> m Natural
+seatNamed :: (Catch.MonadThrow m) => String -> m Natural.Natural
 seatNamed s = CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (>= 1) (Read.readMaybe s))
 
 -- | The first seat of so many that nobody plays: one not the bot's, in a game
 -- not over the line protocol.
-unplayed :: PlayOptions.PlayOptions -> Natural -> Maybe Natural
+unplayed :: PlayOptions.PlayOptions -> Natural.Natural -> Maybe Natural.Natural
 unplayed o count
   | PlayOptions.json o = Nothing
   | otherwise = List.find (`Map.notMember` PlayOptions.bots o) [1 .. count]
@@ -122,4 +122,4 @@ command =
     }
   where
     -- The seats a `SEAT=` prefix completes to: a table of four's.
-    seats = fmap show [1 .. 4 :: Natural]
+    seats = fmap show [1 .. 4 :: Natural.Natural]

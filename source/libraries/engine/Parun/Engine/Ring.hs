@@ -65,7 +65,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -78,7 +78,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Operand as Operand
@@ -87,7 +87,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
@@ -515,18 +515,18 @@ theRingCantBeBlockedByGreaterPower =
 -- zoneMembers slices the command zone by OWNER, which is the right cut: CR 114.2
 -- makes an emblem owned and controlled by the player who got it, and nothing
 -- moves an emblem afterwards.
-theRings :: PlayerId -> GameState.GameState -> [ObjectId]
+theRings :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 theRings pid gs =
   let named oid = fmap Face.name (Game.faceOf oid gs) == Just theRingName
    in filter named (Game.zoneMembers Zone.Command pid gs)
 
 -- CR 701.54c: does this player already have an emblem named The Ring?
-hasTheRing :: PlayerId -> GameState.GameState -> Bool
+hasTheRing :: PlayerId.PlayerId -> GameState.GameState -> Bool
 hasTheRing pid gs = not (null (theRings pid gs))
 
 -- CR 701.54c: how many times the Ring has tempted this player. Zero for a player
 -- not in the game, which no caller here reaches.
-temptationsOf :: PlayerId -> GameState.GameState -> Natural.Natural
+temptationsOf :: PlayerId.PlayerId -> GameState.GameState -> Natural.Natural
 temptationsOf pid gs = maybe 0 Player.ringTemptations (Map.lookup pid (GameState.players gs))
 
 -- CR 701.54c's three "as long as" sentences, applied: rewrite this player's
@@ -543,7 +543,7 @@ temptationsOf pid gs = maybe 0 Player.ringTemptations (Map.lookup pid (GameState
 -- equivalent only because ringTemptations never decreases -- an ability the
 -- emblem does not have and one that exists and declines to trigger differ the
 -- moment a count can fall -- and CR 701.54c says the emblem does not have it.
-refreshTheRing :: PlayerId -> Game ()
+refreshTheRing :: PlayerId.PlayerId -> Game.Type.Game ()
 refreshTheRing pid =
   State.modify' $ \gs ->
     let card = theRingEmblem (temptationsOf pid gs)
@@ -552,7 +552,7 @@ refreshTheRing pid =
         -- mints one, which is what makes the emblem's four incarnations four
         -- entries rather than one mutated in place.
         (printingId, interned) = Game.intern (Printing.ofCard card) gs
-        rewrite :: ObjectId -> Map.Map ObjectId Object.Object -> Map.Map ObjectId Object.Object
+        rewrite :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
         rewrite = Map.adjust (Game.setSource (Source.OfEmblem printingId))
      in interned {GameState.objects = foldr rewrite (GameState.objects interned) (theRings pid interned)}
 
@@ -569,7 +569,7 @@ refreshTheRing pid =
 -- would notice today (CR 400.7 makes the leaver a new object and Object.newIncarnation
 -- already clears it), which is the point: the invariant is "at most one per
 -- player" and it should not depend on that.
-designate :: PlayerId -> ObjectId -> Game ()
+designate :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 designate pid oid =
   State.modify' $ \gs ->
     let unmark o = if Object.ringBearerFor o == Just pid then o {Object.ringBearerFor = Nothing} else o
@@ -601,7 +601,7 @@ designate pid oid =
 -- still tempted" proves the EVENT is recorded on such a board. That it reaches a
 -- trigger is not proved -- the pool's one observer (Nazgul) is a creature its own
 -- controller would have to choose, so no creatureless board carries one.
-tempt :: PlayerId -> Game ()
+tempt :: PlayerId.PlayerId -> Game.Type.Game ()
 tempt pid = do
   gs0 <- State.get
   -- CR 701.54c, first: the emblem, and only if they have none. Minted at the
@@ -669,7 +669,7 @@ tempt pid = do
 -- third per-settle sample was added to a loop that already pays two). Almost every
 -- board has no Ring-bearer at all, and such a board pays one battlefield walk and
 -- no projection.
-endOnControlChange :: Game ()
+endOnControlChange :: Game.Type.Game ()
 endOnControlChange = do
   gs <- State.get
   let marked =
@@ -705,7 +705,7 @@ endOnControlChange = do
 -- Still read by no RULE -- what reads CR 701.54e in anger is the emblem's own
 -- text, and every ability of it that parun mints reaches the designation through
 -- `yourRingBearer` instead. Parun.RingSpec proves the designation through it.
-isRingBearerOf :: PlayerId -> ObjectId -> GameState.GameState -> Bool
+isRingBearerOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isRingBearerOf pid oid gs =
   Set.member oid (GameState.battlefield gs)
     && Projection.controllerOf oid gs == Just pid

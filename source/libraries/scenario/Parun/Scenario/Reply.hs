@@ -6,7 +6,7 @@
 -- resolve, so decoding yields 'Needs' rather than the answer itself.
 module Parun.Scenario.Reply where
 
-import qualified Control.Monad as Monad
+import Control.Monad ((>=>))
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -15,7 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.CardName as Codec.CardName
 import qualified Parun.Codec.CardType as Codec.CardType
 import qualified Parun.Codec.CastFromZone as Codec.CastFromZone
@@ -107,8 +107,8 @@ instance Monad Needs where
   needs >>= f = case needs of
     Done a -> f a
     Failed e -> Failed e
-    NeedObject r k -> NeedObject r (k Monad.>=> f)
-    NeedPlayer l k -> NeedPlayer l (k Monad.>=> f)
+    NeedObject r k -> NeedObject r (k >=> f)
+    NeedPlayer l k -> NeedPlayer l (k >=> f)
 
 -- | How a recording names what an answer refers to.
 data Namer = MkNamer
@@ -133,16 +133,16 @@ viaCodec codec =
 object :: Shape ObjectId.ObjectId
 object =
   MkShape
-    (decode reference Monad.>=> (`NeedObject` Done))
+    (decode reference >=> (`NeedObject` Done))
     (\namer -> encode reference namer . nameObject namer)
 
 player :: Shape PlayerId.PlayerId
 player =
   MkShape
-    (decode text Monad.>=> (\t -> NeedPlayer (Label.MkLabel t) Done))
+    (decode text >=> (\t -> NeedPlayer (Label.MkLabel t) Done))
     (\namer -> encode text namer . Label.unwrap . namePlayer namer)
 
-natural :: Shape Natural
+natural :: Shape Natural.Type.Natural
 natural = viaCodec Common.natural
 
 text :: Shape Text.Text
@@ -151,7 +151,7 @@ text = viaCodec Common.text
 reference :: Shape Reference.Reference
 reference = viaCodec Codec.Reference.codec
 
-wrapped :: (Natural -> a) -> (a -> Natural) -> Shape a
+wrapped :: (Natural.Type.Natural -> a) -> (a -> Natural.Type.Natural) -> Shape a
 wrapped into outOf = MkShape (fmap into . decode natural) (\n -> encode natural n . outOf)
 
 -- | A nullary enum spelled by its constructor's name.
@@ -169,7 +169,7 @@ named options =
 -- | A count, or the one nullary answer `other` spelled by its constructor's
 -- name: a variable's announcement or a kicker count beside its withdrawal (CR
 -- 734.1).
-countOr :: (Show a) => (Natural -> a) -> (a -> Maybe Natural) -> a -> Shape a
+countOr :: (Show a) => (Natural.Type.Natural -> a) -> (a -> Maybe Natural.Type.Natural) -> a -> Shape a
 countOr into outOf other =
   MkShape
     (\v -> case v of R.Text _ -> decode (named [other]) v; _ -> fmap into (decode natural v))
@@ -186,7 +186,7 @@ indexed options =
           x : _ -> Done x
           [] -> Failed (Text.pack ("expected an index below " <> show (Natural.length options)))
     )
-    (\namer x -> maybe R.Null (encode natural namer . fst) (List.find ((== x) . snd) (zip [0 :: Natural ..] options)))
+    (\namer x -> maybe R.Null (encode natural namer . fst) (List.find ((== x) . snd) (zip [0 :: Natural.Type.Natural ..] options)))
 
 unsupported :: Text.Text -> Shape a
 unsupported what = MkShape (const (Failed (Text.pack "no Answer for " <> what))) (\_ _ -> R.Null)
@@ -197,7 +197,7 @@ elements v = case v of
   _ -> Failed (Text.pack "expected an array")
 
 list :: Shape a -> Shape [a]
-list shape = MkShape (elements Monad.>=> traverse (decode shape)) (\namer -> R.Array . fmap (encode shape namer))
+list shape = MkShape (elements >=> traverse (decode shape)) (\namer -> R.Array . fmap (encode shape namer))
 
 seqOf :: Shape a -> Shape (Seq.Seq a)
 seqOf shape = MkShape (fmap Seq.fromList . decode (list shape)) (\namer -> encode (list shape) namer . Foldable.toList)
@@ -215,7 +215,7 @@ pairOf :: Shape a -> Shape b -> Shape (a, b)
 pairOf sa sb =
   MkShape
     ( elements
-        Monad.>=> \xs -> case xs of
+        >=> \xs -> case xs of
           [a, b] -> (,) <$> decode sa a <*> decode sb b
           _ -> Failed (Text.pack "expected a pair")
     )
@@ -225,7 +225,7 @@ tripleOf :: Shape a -> Shape b -> Shape c -> Shape (a, b, c)
 tripleOf sa sb sc =
   MkShape
     ( elements
-        Monad.>=> \xs -> case xs of
+        >=> \xs -> case xs of
           [a, b, c] -> (,,) <$> decode sa a <*> decode sb b <*> decode sc c
           _ -> Failed (Text.pack "expected a triple")
     )
@@ -242,7 +242,7 @@ recipient :: Shape Recipient.Recipient
 recipient =
   MkShape
     ( elements
-        Monad.>=> \xs -> case xs of
+        >=> \xs -> case xs of
           [tag, x] -> do
             t <- decode text tag
             case Text.unpack t of
@@ -268,7 +268,7 @@ attackTarget :: Shape AttackTarget.AttackTarget
 attackTarget =
   MkShape
     ( elements
-        Monad.>=> \xs -> case xs of
+        >=> \xs -> case xs of
           [tag, x] -> do
             t <- decode text tag
             case Text.unpack t of

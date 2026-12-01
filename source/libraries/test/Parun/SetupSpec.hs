@@ -10,6 +10,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -17,7 +18,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Cards as Cards
 import qualified Parun.Codec.ActiveReplacementSpec as ActiveReplacementSpec
 import qualified Parun.Codec.DelayedTriggerSpec as DelayedTriggerSpec
@@ -99,7 +100,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prohibition as Prohibition
@@ -488,7 +489,7 @@ greenBlackSetupSpec s registry = Spec.describe s "GreenBlackSetup" $ do
 
 -- Add n Mountains to pid's battlefield, discarding the ids (used to bulk up a
 -- pool of owned cards). replicate n () avoids a list comprehension (CLAUDE.md).
-addMany :: Printing.Printing -> Int -> PlayerId -> GameState.GameState -> GameState.GameState
+addMany :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addMany mountain n pid gs =
   List.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
 
@@ -501,7 +502,7 @@ addMany mountain n pid gs =
 -- if this listed the same fields the implementation does, a field the
 -- implementation missed would be missing here too and the assertion would pass
 -- for the wrong reason.
-dirtied :: PlayerId -> Object.Object -> Object.Object
+dirtied :: PlayerId.PlayerId -> Object.Object -> Object.Object
 dirtied pid object =
   object
     { Object.tapped = TapState.Tapped,
@@ -744,7 +745,7 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
 -- helper then relocates a player's battlefield objects into their library so a
 -- test can set up a known library size without drawing. replicate/fold avoid a
 -- list comprehension (CLAUDE.md).
-poolToLibrary :: PlayerId -> GameState.GameState -> GameState.GameState
+poolToLibrary :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 poolToLibrary pid gs =
   let mine = Map.keys (Map.filter (\o -> Object.owner o == pid) (GameState.objects gs))
       onLibrary o = o {Object.zone = Zone.Library}
@@ -1181,7 +1182,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         outerId = ObjectId.MkObjectId 9001
         parent =
           g2
-            { GameState.outsideObjects = Map.singleton outerId (OutsideObject.MkOutsideObject S.alice printingId Facing.FaceUp (ComponentCard.MkComponentCard printingId Nothing Nothing NonEmpty.:| []))
+            { GameState.outsideObjects = Map.singleton outerId (OutsideObject.MkOutsideObject S.alice printingId Facing.FaceUp (ComponentCard.MkComponentCard printingId Nothing Nothing :| []))
             }
         sub0 = Setup.subgameStateFrom S.alice parent
         (_, crossedSub) = Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice outerId sub0
@@ -1284,7 +1285,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     academy <- S.printingOf s registry "Academy at Tolaria West"
     tazeem <- S.printingOf s registry "Tazeem"
     let planes p = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.singleton p 1)}
-        game = Setup.newGame S.performer ((S.alice, planes academy) NonEmpty.:| [(S.bob, planes tazeem)])
+        game = Setup.newGame S.performer ((S.alice, planes academy) :| [(S.bob, planes tazeem)])
         ((_, started), shuffles) = State.runState (Engine.runGame (recordShuffles S.identityAnswer) (Setup.gameWith communalPlanes S.bothPlayers) game) []
         planar = Set.fromList (Planechase.faceUp started <> Planechase.deckOf S.bob started)
     Spec.assertEqWith s "one plane is face up and the other in the communal deck" (length (Planechase.faceUp started), length (Planechase.deckOf S.bob started)) (1, 1)
@@ -1504,7 +1505,7 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
 
 -- supplementaryBoard under this rule family, alice's deck with this many of the
 -- named card beside its Forests and her sideboard these.
-exileBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe RuleFamily.RuleFamily -> String -> Natural -> [(String, Natural)] -> m GameState.GameState
+exileBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe RuleFamily.RuleFamily -> String -> Natural.Natural -> [(String, Natural.Natural)] -> m GameState.GameState
 exileBoard s registry family name copies sideboard = do
   exiler <- S.printingOf s registry name
   held <- Monad.forM sideboard (\(card, n) -> fmap (\printing -> (printing, n)) (S.printingOf s registry card))
@@ -1520,7 +1521,7 @@ runExiling pick answer before = State.runState (Engine.runGameAsked (exiling pic
 -- mulligan declaration, each card exiled before that game with the name it is
 -- linked by.
 data Exiling
-  = OfferedExile Int PlayerId [String] Natural Natural
+  = OfferedExile Int PlayerId.PlayerId [String] Natural.Natural Natural.Natural
   | Linked Int [(String, String)]
   deriving (Eq, Show)
 
@@ -1551,7 +1552,7 @@ conspiracyBoard s registry = do
   supplementaryBoard s registry id (\d -> d {Deck.sideboard = Map.fromList [(powerPlay, 1), (mountain, 1)]})
 
 -- This player's sideboard pool by name, in name order.
-poolNames :: PlayerId -> GameState.GameState -> [(String, Natural)]
+poolNames :: PlayerId.PlayerId -> GameState.GameState -> [(String, Natural.Natural)]
 poolNames pid gs =
   List.sort
     [ (Text.unpack (CardName.unwrap (S.nameOf card)), n)
@@ -1562,8 +1563,8 @@ poolNames pid gs =
 -- What `conspiring` saw, each with how deep it was asked: CR 315.2's offer, to
 -- whom, its cards by name and its bounds; and a CR 103.5 mulligan declaration.
 data Conspired
-  = Offered Int PlayerId [String] Natural Natural
-  | Declared Int PlayerId
+  = Offered Int PlayerId.PlayerId [String] Natural.Natural Natural.Natural
+  | Declared Int PlayerId.PlayerId
   deriving (Eq, Show)
 
 -- CR 315.2's choice taken whole when `taking`, else declined; every other

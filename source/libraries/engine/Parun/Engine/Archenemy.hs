@@ -26,16 +26,15 @@ import qualified Parun.Engine.Scheme as Scheme
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Deck as Deck
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PendingTrigger as PendingTrigger
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.SideDeck as SideDeck
@@ -47,19 +46,19 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 
 -- | CR 904.3: this player's scheme deck, top first.
-deckOf :: PlayerId -> GameState -> [ObjectId]
+deckOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 deckOf = Game.sideDeckOf SideDeck.Scheme
 
 -- | CR 904.2a / 904.12b: is this player an archenemy? They brought a scheme
 -- deck.
-isArchenemy :: PlayerId -> GameState -> Bool
+isArchenemy :: PlayerId.PlayerId -> GameState.GameState -> Bool
 isArchenemy pid gs = Map.member pid (Game.sideDecksOf SideDeck.Scheme gs)
 
 -- | CR 904.2a: the one player of this matchup bringing a scheme deck, when
 -- exactly one does. Nothing for CR 904.12's Supervillain Rumble, whose every
 -- player is an archenemy and which keeps a random starting player (CR
 -- 904.12c), nor for a game with no archenemy.
-sole :: [(PlayerId, Deck.Deck)] -> Maybe PlayerId
+sole :: [(PlayerId.PlayerId, Deck.Deck)] -> Maybe PlayerId.PlayerId
 sole matchup = case [pid | (pid, deck) <- matchup, not (Map.null (Map.findWithDefault Map.empty SideDeck.Scheme (Deck.sideDecks deck)))] of
   [pid] -> Just pid
   _ -> Nothing
@@ -68,7 +67,7 @@ sole matchup = case [pid | (pid, deck) <- matchup, not (Map.null (Map.findWithDe
 -- on one (CR 904.2a) and every other seat on the other (CR 904.2b), with the
 -- attack multiple players and shared team turns options (CR 805.1). No choice
 -- is made: CR 904.13's Commander option keeps the same two teams.
-setUp :: PlayerId -> GameState -> GameState
+setUp :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 setUp archenemy gs =
   let teamOf pid = TeamId.MkTeamId (if pid == archenemy then 0 else 1)
    in gs
@@ -89,7 +88,7 @@ lifeBonus :: Integer
 lifeBonus = 20
 
 -- | CR 314.4: the face-up scheme cards.
-faceUp :: GameState -> [ObjectId]
+faceUp :: GameState.GameState -> [ObjectId.ObjectId]
 faceUp gs = filter (`Scheme.isScheme` gs) (Set.toAscList (GameState.command gs))
 
 -- | CR 701.32 / 904.9: this archenemy sets a scheme in motion -- the one
@@ -104,7 +103,7 @@ faceUp gs = filter (`Scheme.isScheme` gs) (Set.toAscList (GameState.command gs))
 -- CR 101.2 / 614.17c: nothing happens, and nothing is replaced, while an effect
 -- says schemes can't be set in motion (All in Good Time,
 -- PlayerEffect.schemesCantBeSetInMotion).
-setInMotion :: Maybe ObjectId -> PlayerId -> Game ()
+setInMotion :: Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 setInMotion named pid = do
   gs <- State.get
   Monad.unless (PlayerEffect.schemesCantBeSetInMotion gs) $ do
@@ -124,7 +123,7 @@ setInMotion named pid = do
 -- 701.32c). Before it, with the scheme face up, its "as you set this scheme in
 -- motion" row is applied (ReplacementEffect.SetInMotionR), so a trigger reads
 -- that choice made.
-setOne :: PlayerId -> ObjectId -> Game ()
+setOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 setOne pid oid = do
   gs <- State.get
   Monad.when (Scheme.isScheme oid gs) $ do
@@ -139,12 +138,12 @@ setOne pid oid = do
     State.modify' (Trigger.fileBoards . Event.recordEvent (GameEvent.TurnedUpOffDeck (TurnedUpOffDeck.MkTurnedUpOffDeck SideDeck.Scheme pid oid Set.empty)))
 
 -- | CR 701.33a: may this scheme be abandoned? Only a face-up ongoing one.
-canAbandon :: ObjectId -> GameState -> Bool
+canAbandon :: ObjectId.ObjectId -> GameState.GameState -> Bool
 canAbandon oid gs = Set.member oid (GameState.command gs) && Scheme.isScheme oid gs && Scheme.isOngoing oid gs
 
 -- | CR 701.33b: turn this scheme face down and put it on the bottom of its
 -- owner's scheme deck. Nothing for one CR 701.33a does not allow.
-abandon :: ObjectId -> Game ()
+abandon :: ObjectId.ObjectId -> Game.Type.Game ()
 abandon oid = do
   gs <- State.get
   Monad.when (canAbandon oid gs) (State.modify' (toBottom oid))
@@ -153,7 +152,7 @@ abandon oid = do
 -- scheme deck, face down, a new object (CR 400.9). data/scenarios/archenemy's
 -- "CR 400.9 an abandoned scheme set in motion again is a new object" proves
 -- it.
-toBottom :: ObjectId -> GameState -> GameState
+toBottom :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 toBottom oid gs = maybe gs (\obj -> Event.turnFaceDownToBottom SideDeck.Scheme (Object.owner obj) oid gs) (Game.lookupObject oid gs)
 
 -- | CR 704.6e / 314.6: the face-up non-ongoing schemes to put on the bottom of
@@ -164,7 +163,7 @@ toBottom oid gs = maybe gs (\obj -> Event.turnFaceDownToBottom SideDeck.Scheme (
 -- has not scanned, Parun.Engine.Dungeon.finished's reason: this pass runs before
 -- Engine.placePendingTriggers, so an ability triggered on such an event is in
 -- no stack and no batch yet.
-abandonedBySba :: GameState -> [ObjectId]
+abandonedBySba :: GameState.GameState -> [ObjectId.ObjectId]
 abandonedBySba gs =
   let spent = filter (\oid -> not (Scheme.isOngoing oid gs)) (faceUp gs)
       schemeOnStack = any fromScheme (Game.allStacks gs)

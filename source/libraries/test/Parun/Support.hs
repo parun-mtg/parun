@@ -13,9 +13,11 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -23,7 +25,7 @@ import qualified Data.Text.IO as TextIO
 import qualified Data.Unique as Unique
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Cards as Cards
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Cast as Cast
@@ -303,7 +305,7 @@ board seats active step =
 -- The shape nearly every combat script wants, written in one line.
 duel :: (Stack.HasCallStack) => Phase.Phase -> [Placement.Placement] -> [Placement.Placement] -> Board.Board
 duel step mine theirs =
-  board (battlefield alice mine NonEmpty.:| [battlefield bob theirs]) alice step
+  board (battlefield alice mine :| [battlefield bob theirs]) alice step
 
 -- The phases and steps a script names, so a test writes `S.declareAttackers`
 -- rather than spelling out Phase.Combat CombatStep.DeclareAttackers.
@@ -319,7 +321,7 @@ postcombatMain = Phase.PostcombatMain
 aliasRef :: String -> Reference.Reference
 aliasRef = Reference.Labelled . Label.MkLabel . Text.pack
 
-namedRef :: String -> Natural -> Reference.Reference
+namedRef :: String -> Natural.Type.Natural -> Reference.Reference
 namedRef name = Reference.Printed Existence.Live (CardName.MkCardName (Text.pack name))
 
 attack :: [Reference.Reference] -> Move.Move
@@ -331,7 +333,7 @@ block =
     . Map.fromListWith Set.union
     . fmap (Bifunctor.second Set.singleton)
 
-assignDamage :: [(Reference.Reference, Natural)] -> Move.Move
+assignDamage :: [(Reference.Reference, Natural.Type.Natural)] -> Move.Move
 assignDamage = Move.AssignDamage . Map.fromList
 
 castAction :: Reference.Reference -> Choices.Choices -> Move.Move
@@ -345,7 +347,7 @@ activateAction ref = Move.Activate . Activation.MkActivation ref Nothing
 
 -- activateAction for a source offering several abilities (a planeswalker), by
 -- the ability's index in Projection.abilitiesOf.
-activateAbility :: Reference.Reference -> Natural -> Choices.Choices -> Move.Move
+activateAbility :: Reference.Reference -> Natural.Type.Natural -> Choices.Choices -> Move.Move
 activateAbility ref index = Move.Activate . Activation.MkActivation ref (Just index)
 
 chooseDefender :: PlayerId.PlayerId -> Move.Move
@@ -357,7 +359,7 @@ attackPlayer = Move.ChooseAttackTarget . seatRef
 -- One entry written without its turn number, which `turn` stamps on. The turn
 -- is written once per turn rather than once per entry, since a script names far
 -- more entries than turns.
-newtype Untimed = MkUntimed (Natural -> Timed.Timed)
+newtype Untimed = MkUntimed (Natural.Type.Natural -> Timed.Timed)
 
 on :: Phase.Phase -> PlayerId.PlayerId -> Move.Move -> Untimed
 on step pid verb =
@@ -375,18 +377,18 @@ onSource step pid source verb =
   let MkUntimed f = on step pid verb
    in MkUntimed (\number -> (f number) {Timed.source = Just source})
 
-turn :: Natural -> [Untimed] -> Seq.Seq Timed.Timed
+turn :: Natural.Type.Natural -> [Untimed] -> Seq.Seq Timed.Timed
 turn number entries = Seq.fromList (fmap (\(MkUntimed f) -> f number) entries)
 
 bothPlayers :: NonEmpty.NonEmpty PlayerId.PlayerId
-bothPlayers = alice NonEmpty.:| [bob]
+bothPlayers = alice :| [bob]
 
 -- CR 800.1: a multiplayer game is one that BEGINS with more than two players.
 -- The two-player suite is not generalized -- two-player Magic is a supported,
 -- correct configuration with its own rules (CR 102.2, CR 103.8a) and the
 -- assertions describing it are accurate. A third seat is added alongside.
 threePlayers :: NonEmpty.NonEmpty PlayerId.PlayerId
-threePlayers = alice NonEmpty.:| [bob, carol]
+threePlayers = alice :| [bob, carol]
 
 -- The deckless three-seat board: turn order [alice, bob, carol], alice active,
 -- all three still playing. The base for unit-level departure, turn-order and
@@ -462,7 +464,7 @@ inTeams teams gs =
 
 -- CR 801.2a: the board handed in, every seat of it given the same range of
 -- influence and differing in nothing else, inTeams's posture.
-withRange :: Natural -> GameState.GameState -> GameState.GameState
+withRange :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 withRange range gs =
   let ranges = RangeOfInfluence.MkRangeOfInfluence (Map.fromList (fmap (\pid -> (pid, range)) (GameState.seating gs)))
    in gs {GameState.match = (GameState.match gs) {MatchScope.settings = (MatchScope.settings (GameState.match gs)) {GameSettings.rangeOfInfluence = ranges}}}
@@ -471,7 +473,7 @@ withRange range gs =
 -- distinguish two candidate answers (a departure walk with only one
 -- still-playing seat left has nowhere else to land, whoever it's anchored on).
 fourPlayers :: NonEmpty.NonEmpty PlayerId.PlayerId
-fourPlayers = alice NonEmpty.:| [bob, carol, dave]
+fourPlayers = alice :| [bob, carol, dave]
 
 -- The deckless four-seat board: turn order [alice, bob, carol, dave], alice
 -- active, all four still playing. Mirrors threePlayerGame for a fourth seat.
@@ -592,7 +594,7 @@ greenBlack :: (Monad m) => Cards.Fetch m -> m (NonEmpty.NonEmpty (PlayerId.Playe
 greenBlack fetch = do
   green <- Cards.greenDeck fetch
   black <- Cards.blackDeck fetch
-  pure ((alice, green) NonEmpty.:| [(bob, black)])
+  pure ((alice, green) :| [(bob, black)])
 
 -- The same card mix as greenBlack at half the counts. EngineSpec needs the
 -- cast-and-combat interaction, not a tournament-length deck-out.
@@ -601,7 +603,7 @@ shortGreenBlack fetch = do
   green <- Cards.greenDeck fetch
   black <- Cards.blackDeck fetch
   let halve deck = deck {Deck.cards = fmap (`div` 2) (Deck.cards deck)}
-  pure ((alice, halve green) NonEmpty.:| [(bob, halve black)])
+  pure ((alice, halve green) :| [(bob, halve black)])
 
 -- An eight-basic-land mirror: no spell can be cast and no creature can attack, so
 -- the only loss condition reachable is CR 704.5b deck-out. EngineSpec plays it out.
@@ -662,7 +664,7 @@ optionYielding wanted candidates =
 -- that one slot may take several targets.
 preferring ::
   (Recipient.Recipient -> Bool) ->
-  Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient) ->
+  Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) ->
   Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 preferring wanted =
   fmap
@@ -677,7 +679,7 @@ preferring wanted =
 -- before the division became the shielded side's to choose -- so a test written
 -- against the old order question reads the same through this. A test whose
 -- subject is the SPLIT itself answers Prompt.AllocateDamage directly.
-allocateInOrder :: (Ord k) => (DamageEvent.DamageEvent -> k) -> [DamageEvent.DamageEvent] -> Natural -> [Natural]
+allocateInOrder :: (Ord k) => (DamageEvent.DamageEvent -> k) -> [DamageEvent.DamageEvent] -> Natural.Type.Natural -> [Natural.Type.Natural]
 allocateInOrder rank events share =
   let spend left entries = case entries of
         [] -> []
@@ -697,11 +699,11 @@ identityAnswer p = case p of
 
 -- A match set up and played to the end of turn `final`, or to its result if
 -- that comes first: a game's opening, for a case that needs no ending.
-playedThrough :: (Monad m) => Natural -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m GameState.GameState
+playedThrough :: (Monad m) => Natural.Type.Natural -> [Observer.Observer m] -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m GameState.GameState
 playedThrough final = playedUntil (pastTurn final)
 
 -- Whether the game is past turn `final`, playedThrough's stop.
-pastTurn :: Natural -> GameState.GameState -> Bool
+pastTurn :: Natural.Type.Natural -> GameState.GameState -> Bool
 pastTurn final gs = TurnRegisters.turnNumber (GameState.turn gs) > final
 
 -- playedThrough, stopping at the first ask on a board the predicate holds of.
@@ -713,7 +715,7 @@ playedUntil stop observers answerer matchup = do
 -- playedThrough for seats that answer without a monad, each library shuffled
 -- from `seed`: unshuffled, a deck's lands can sit under everything else and
 -- its first turns hold no play at all.
-opening :: Natural -> Word.Word32 -> (forall r. Prompt.Prompt r -> r) -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> GameState.GameState
+opening :: Natural.Type.Natural -> Word.Word32 -> (forall r. Prompt.Prompt r -> r) -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> GameState.GameState
 opening final = openingUntil (pastTurn final)
 
 -- opening, stopping where playedUntil does.
@@ -962,7 +964,7 @@ performer = Resolve.performHandAction Engine.playSubgame
 newGameDrawingLast :: Printing.Printing -> GameState.GameState -> (GameState.GameState, [[PlayerId.PlayerId]])
 newGameDrawingLast card seated =
   let deck = Deck.fromCards (Map.singleton card 20)
-      matchup = fmap (\pid -> (pid, deck)) (Maybe.fromMaybe (alice NonEmpty.:| []) (NonEmpty.nonEmpty (GameState.seating seated)))
+      matchup = fmap (\pid -> (pid, deck)) (Maybe.fromMaybe (alice :| []) (NonEmpty.nonEmpty (GameState.seating seated)))
       lastDrawn :: Prompt.Prompt r -> State.State [[PlayerId.PlayerId]] r
       lastDrawn p = case p of
         Prompt.RandomPlayer candidates -> NonEmpty.last candidates <$ State.modify' (<> [NonEmpty.toList candidates])
@@ -1058,7 +1060,7 @@ addLibraryCard printing pid gs =
    in ( oid,
         gs2
           { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.library = Map.insertWith (Seq.><) pid (Seq.singleton oid) (GameState.library gs2)
+            GameState.library = Map.insertWith (<>) pid (Seq.singleton oid) (GameState.library gs2)
           }
       )
 
@@ -1078,7 +1080,7 @@ addGraveyardCard printing pid gs =
    in ( oid,
         gs2
           { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.graveyard = Map.insertWith (flip (Seq.><)) pid (Seq.singleton oid) (GameState.graveyard gs2)
+            GameState.graveyard = Map.insertWith (flip (<>)) pid (Seq.singleton oid) (GameState.graveyard gs2)
           }
       )
 
@@ -1133,7 +1135,7 @@ addHandCard printing pid gs =
    in ( oid,
         gs2
           { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.hand = Map.insertWith (Seq.><) pid (Seq.singleton oid) (GameState.hand gs2)
+            GameState.hand = Map.insertWith (<>) pid (Seq.singleton oid) (GameState.hand gs2)
           }
       )
 
@@ -1376,7 +1378,7 @@ combatGame :: Game.Type.Game ()
 combatGame =
   let go n = do
         gs <- State.get
-        if n <= (0 :: Natural) || Maybe.isJust (GameState.result gs) || not (inCombatPhase (TurnRegisters.phase (GameState.turn gs)))
+        if n <= (0 :: Natural.Type.Natural) || Maybe.isJust (GameState.result gs) || not (inCombatPhase (TurnRegisters.phase (GameState.turn gs)))
           then pure ()
           else do
             Engine.runStep
@@ -1457,7 +1459,7 @@ countOnBattlefieldByName wanted pid gs =
   let named oid = fmap nameOf (Game.cardOf oid gs) == Just wanted
    in length (filter named (Game.zoneMembers Zone.Battlefield pid gs))
 
-damageOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural
+damageOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Type.Natural
 damageOf oid gs = fmap Object.damage (Game.lookupObject oid gs)
 
 -- Projection.powerOf and Projection.toughnessOf, paired -- the shape an
@@ -1466,7 +1468,7 @@ damageOf oid gs = fmap Object.damage (Game.lookupObject oid gs)
 powerToughnessOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Integer, Integer)
 powerToughnessOf oid gs = (,) <$> Projection.powerOf oid gs <*> Projection.toughnessOf oid gs
 
-markDamage :: ObjectId.ObjectId -> Natural -> GameState.GameState -> GameState.GameState
+markDamage :: ObjectId.ObjectId -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 markDamage oid n gs =
   gs {GameState.objects = Map.adjust (\o -> o {Object.damage = n}) oid (GameState.objects gs)}
 
@@ -1552,7 +1554,7 @@ withLastTurn events gs =
         (GameState.history gs)
           { History.pastTurns =
               History.pastTurns (GameState.history gs)
-                Seq.|> PastTurn.MkPastTurn
+                |> PastTurn.MkPastTurn
                   { PastTurn.activePlayers = [TurnRegisters.activePlayer (GameState.turn gs)],
                     PastTurn.events = events,
                     PastTurn.draws = Map.empty
@@ -1565,7 +1567,7 @@ withLastTurn events gs =
 -- Game.spellsCastLastTurn reads, stated without playing the turn.
 -- Parun.DaytimeSpec's handoff case proves through the rules what it stands in
 -- for.
-afterCasting :: Natural -> GameState.GameState -> GameState.GameState
+afterCasting :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 afterCasting n gs =
   let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics (Just Zone.Hand) Nothing Map.empty Set.empty Nothing)
    in withLastTurn (TurnRegisters.events (GameState.turn (withEvents (List.genericReplicate n spell) gs))) gs
@@ -1718,7 +1720,7 @@ tapObject oid gs =
 -- bypassing the PutCounters opcode -- so a projection or SBA test can set up
 -- counters without resolving a spell. Stamps the kind (CR 613.7c) as the real
 -- funnel does, so the placement orders after everything already on the board.
-addCounter :: CounterKind.CounterKind Keyword.Keyword -> Natural -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+addCounter :: CounterKind.CounterKind Keyword.Keyword -> Natural.Type.Natural -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 addCounter kind n oid gs =
   let (ts, gs1) = Game.freshTimestamp gs
       bump obj =
@@ -1760,14 +1762,14 @@ attachTo rider host gs =
 -- Put `n` counters of a player-counter kind directly onto a player, bypassing
 -- the diversion/effect that would add them -- so an SBA or cost test can set up
 -- poison or energy without resolving anything.
-addPlayerCounter :: PlayerCounterKind.PlayerCounterKind -> Natural -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+addPlayerCounter :: PlayerCounterKind.PlayerCounterKind -> Natural.Type.Natural -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 addPlayerCounter kind n pid gs =
   let bump player = player {Player.counters = Map.insertWith (+) kind n (Player.counters player)}
    in gs {GameState.players = Map.adjust bump pid (GameState.players gs)}
 
 -- How many counters of a kind an object has (absent kind = zero). The object
 -- mirror of playerCounterOf below.
-counterOf :: CounterKind.CounterKind Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural
+counterOf :: CounterKind.CounterKind Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 counterOf kind oid gs =
   maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
 
@@ -1777,7 +1779,7 @@ onBattlefield :: ObjectId.ObjectId -> GameState.GameState -> Bool
 onBattlefield oid gs = fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Battlefield
 
 -- How many counters of a kind a player has (absent kind = zero).
-playerCounterOf :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> Natural
+playerCounterOf :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 playerCounterOf kind pid gs =
   maybe 0 (Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
 

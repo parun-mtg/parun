@@ -5,7 +5,6 @@
 -- to start a new deck or import one.
 module Parun.Web.Decks where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
@@ -150,7 +149,7 @@ savedAs name screen = browsed DeckBrowser.imported screen {selected = Just name,
 -- | The deck selected on coming back from the builder opened on `opened`:
 -- the deck it saved, else that one.
 returning :: Maybe Text.Text -> Builder.Builder -> Maybe Text.Text
-returning opened built = Builder.savedAs built Applicative.<|> opened
+returning opened built = Foldable.asum [Builder.savedAs built, opened]
 
 -- | The screen without this deck, nothing selected.
 deleted :: Text.Text -> Decks -> Decks

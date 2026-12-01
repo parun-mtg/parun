@@ -16,7 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
@@ -463,7 +463,7 @@ forthEorlingasSpec s registry =
       declareAttackers = Phase.Combat CombatStep.DeclareAttackers
       -- CR 601.2b's X, and nothing else pinned: the answer is what makes X
       -- tokens rather than none.
-      choosingX :: Natural -> Prompt.Prompt r -> r
+      choosingX :: Natural.Natural -> Prompt.Prompt r -> r
       choosingX x p = case p of
         Prompt.ChooseX {} -> XDecision.Announces x
         _ -> S.identityAnswer p

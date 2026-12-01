@@ -1,5 +1,6 @@
 module Parun.Codec.TokenRSpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -76,7 +77,7 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
       ( TokenR.MkTokenR
           { TokenR.matching = TokenPattern.MkTokenPattern {TokenPattern.whose = ControllerRelation.Related PlayerRelation.You, TokenPattern.whatToken = Filter.HasCardType CardType.Artifact, TokenPattern.effectsOnly = False, TokenPattern.firstEachTurn = False},
             TokenR.scaling = Nothing,
-            TokenR.plus = Just (TokenPlus.Instead (soldier NonEmpty.:| [])),
+            TokenR.plus = Just (TokenPlus.Instead (soldier :| [])),
             TokenR.optional = False
           }
       )

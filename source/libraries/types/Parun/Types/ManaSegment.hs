@@ -1,6 +1,6 @@
 module Parun.Types.ManaSegment where
 
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.GameState as GameState
 
 -- | A stretch of a CR 605.3a mana window that one activation wrote, between
 -- two states. An activation whose own cost opened a nested window owns the
@@ -12,7 +12,7 @@ data ManaSegment = MkManaSegment
     -- Parun.Types.ManaWindow.activated.
     activation :: Int,
     -- | The state it began on.
-    opened :: GameState,
+    opened :: GameState.GameState,
     -- | The state it ended on.
-    closed :: GameState
+    closed :: GameState.GameState
   }

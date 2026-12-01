@@ -1,5 +1,6 @@
 module Parun.Codec.StaticAbilitySpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -60,7 +61,7 @@ spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
           Nothing
           Nothing
           False
-          (Modification.LoseAllAbilities Nothing NonEmpty.:| [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 1)) (Just (Quantity.Literal 1)))])
+          (Modification.LoseAllAbilities Nothing :| [Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 1)) (Just (Quantity.Literal 1)))])
       )
       " {\"affected\":{\"type\":\"Attached\"},\"modifications\":[{\"type\":\"LoseAllAbilities\"},{\"type\":\"SetBasePowerToughness\",\"value\":{\"power\":{\"type\":\"Literal\",\"value\":1},\"toughness\":{\"type\":\"Literal\",\"value\":1}}}]} "
   -- The "as long as" gate (CR 611.3a), Kird Ape's shape: the same ability plus

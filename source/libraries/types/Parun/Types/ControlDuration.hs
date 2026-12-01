@@ -1,6 +1,6 @@
 module Parun.Types.ControlDuration where
 
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 
 -- | How long one player's control of another lasts, which is the axis CR 724
 -- splits on: rule 724.1's effects run for a whole turn, and rule 724.2's two
@@ -22,7 +22,7 @@ data ControlDuration
     UntilResolutionEnds
   | -- | CR 724.2: only while the object resolves, and dormant until then (Word
     -- of Command's forced spell).
-    WhileResolving ObjectId
+    WhileResolving ObjectId.ObjectId
   | -- | CR 724.2: while the controlled player searches their library (Opposition
     -- Agent), installed and lifted by the search itself.
     WhileSearching

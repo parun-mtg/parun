@@ -9,6 +9,7 @@
 -- lets a count read the projection without the module cycle or the recursion.
 module Parun.Engine.Count where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -74,7 +75,6 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
@@ -93,14 +93,14 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -125,7 +125,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- The characteristics of a candidate, as of the layers the CALLER has already
 -- applied. Nothing when the candidate has no view -- an unknown id, or an
 -- object the caller's bound projection cannot describe.
-type ViewOf = ObjectId -> Maybe Filter.View
+type ViewOf = ObjectId.ObjectId -> Maybe Filter.View
 
 -- Reads a per-member quantity off one candidate. INJECTED for the same
 -- module-cycle reason ViewOf is: Parun.Engine.Quantity imports this module and
@@ -136,7 +136,7 @@ type ViewOf = ObjectId -> Maybe Filter.View
 -- only the second: its view is a CR 608.2i snapshot of a past event, so a
 -- reader demanding an object could never answer one. For an InZone
 -- candidate the view IS `viewOf` of the id beside it, so the two agree.
-type QuantityOf quantity = Maybe ObjectId -> Filter.View -> quantity -> Maybe Integer
+type QuantityOf quantity = Maybe ObjectId.ObjectId -> Filter.View -> quantity -> Maybe Integer
 
 -- CR 800.4i: does a per-member quantity tally what players DID, so that a
 -- player who has left the game still answers it? Injected beside QuantityOf,
@@ -155,7 +155,7 @@ type CandidateCounters quantity = quantity -> Maybe PlayerCounterKind.PlayerCoun
 -- It propagates, which is what every caller but one wants: CR 208.2a's substituted 0 is a different rule, scoped to a
 -- characteristic-defining ability and applied by
 -- Parun.Engine.Quantity.determine.
-evaluate :: ViewOf -> QuantityOf quantity -> TalliesWhatHappened quantity -> CandidateCounters quantity -> Filter.Context -> GameState -> Count.Type.Count quantity -> Maybe Integer
+evaluate :: ViewOf -> QuantityOf quantity -> TalliesWhatHappened quantity -> CandidateCounters quantity -> Filter.Context -> GameState.GameState -> Count.Type.Count quantity -> Maybe Integer
 evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs count =
   let predicate = Count.Type.filter count
       aggregation = Count.Type.aggregation count
@@ -308,13 +308,13 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
 -- there (go-ninja-go-exiles-a-token-cosmogoyf-does-not-count). A library's
 -- members stay whole: Warp World's "that many" counts a token shuffled in
 -- (warp-world-counts-a-token-but-reveals-only-cards).
-residents :: Zone.Zone -> PlayerId -> GameState -> [ObjectId]
+residents :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 residents zone = if List.elem zone [Zone.Graveyard, Zone.Hand, Zone.Exile] then Game.cardsIn zone else Game.zoneMembers zone
 
 -- CR 608.2h: the ids a slot's members are read as, under the BoundReading:
 -- each as bound, or each arrival swapped for the id it departed as. Shared by
 -- Scope.OverBound and Filter.HoldsBoundAtLeast's bake.
-boundRead :: GameState -> BoundReading.BoundReading -> [ObjectId] -> [ObjectId]
+boundRead :: GameState.GameState -> BoundReading.BoundReading -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 boundRead gs reading bound = case reading of
   BoundReading.AsBound -> bound
   BoundReading.BeforeMove -> fmap (\oid -> Maybe.fromMaybe oid (departedAs gs oid)) bound
@@ -323,7 +323,7 @@ boundRead gs reading bound = case reading of
 -- One a later part of the effect can find, or a discard the predicate asks
 -- nothing of the characteristics of. Scope.OverBound's membership, shared with
 -- Filter.HoldsBoundAtLeast's bake.
-boundMember :: GameState -> Aggregation.Aggregation quantity -> Filter.Type.Filter keyword -> ObjectId -> Bool
+boundMember :: GameState.GameState -> Aggregation.Aggregation quantity -> Filter.Type.Filter keyword -> ObjectId.ObjectId -> Bool
 boundMember gs aggregation predicate oid =
   findableAfterMove gs oid || (countsWithoutCharacteristics aggregation predicate && wasDiscarded gs oid)
 
@@ -346,7 +346,7 @@ boundMember gs aggregation predicate oid =
 -- under Library of Leng it goes to the top of that library unrevealed, and the
 -- spell does not.
 --
-findableAfterMove :: GameState -> ObjectId -> Bool
+findableAfterMove :: GameState.GameState -> ObjectId.ObjectId -> Bool
 findableAfterMove gs oid = case Game.lookupObject oid gs of
   -- The id is the one that DEPARTED, which is the shape a slot bound before the
   -- move has -- Hour of Glory's "if that creature was a God", read off the
@@ -361,7 +361,7 @@ findableAfterMove gs oid = case Game.lookupObject oid gs of
 
 -- CR 701.9a: did a discard put this incarnation where it is? Event.discard
 -- records the id its move minted, which is the id a discard's slot binds.
-wasDiscarded :: GameState -> ObjectId -> Bool
+wasDiscarded :: GameState.GameState -> ObjectId.ObjectId -> Bool
 wasDiscarded gs oid =
   let discarded event = case event of
         GameEvent.Discarded d -> Discarded.card d == oid
@@ -392,7 +392,7 @@ countsWithoutCharacteristics aggregation predicate =
 
 -- The arm above's public-zone question about an id that IS live: a binding that
 -- holds the arrival.
-arrivedFindable :: GameState -> ObjectId -> Bool
+arrivedFindable :: GameState.GameState -> ObjectId.ObjectId -> Bool
 arrivedFindable gs oid = case Game.lookupObject oid gs of
   Nothing -> False
   Just object -> not (Game.isHiddenZone (Object.zone object)) || revealedArriving gs oid || revealedInPlace gs oid
@@ -400,7 +400,7 @@ arrivedFindable gs oid = case Game.lookupObject oid gs of
 -- Was this incarnation revealed where it lies (CR 701.20a)? A reveal moves
 -- nothing, so the slot binds the live id: Diviner's Lockbox's top card
 -- (data/scenarios' diviners-lockbox cases).
-revealedInPlace :: GameState -> ObjectId -> Bool
+revealedInPlace :: GameState.GameState -> ObjectId.ObjectId -> Bool
 revealedInPlace gs oid =
   let revealed event = case LoggedEvent.event event of
         GameEvent.Revealed r -> Revealed.card r == oid
@@ -410,7 +410,7 @@ revealedInPlace gs oid =
 -- Was the card revealed as it left the zone this incarnation arrived from?
 -- The Moved entry naming this id as its arrival gives the departed id; a
 -- Revealed entry naming that id is the reveal (CR 701.20a).
-revealedArriving :: GameState -> ObjectId -> Bool
+revealedArriving :: GameState.GameState -> ObjectId.ObjectId -> Bool
 revealedArriving gs oid =
   let departed = departedAs gs oid
       revealed event = case LoggedEvent.event event of
@@ -420,7 +420,7 @@ revealedArriving gs oid =
 
 -- CR 400.7: the id this incarnation had before the move that made it, off the
 -- Moved entry naming it as an arrival; Nothing if no move this turn made it.
-departedAs :: GameState -> ObjectId -> Maybe ObjectId
+departedAs :: GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId
 departedAs gs oid =
   let departure event = case LoggedEvent.event event of
         GameEvent.Moved m | Foldable.elem oid (Moved.arrivals m) -> Just (ZoneChange.departed (Moved.change m))
@@ -446,7 +446,7 @@ departedAs gs oid =
 -- none of them is a characteristic of the candidate. This one is -- "was dealt
 -- damage this turn" is asked of the candidate itself -- which is why it rides the view and
 -- so answers on the target path too, where nothing bakes.
-playerView :: GameState -> PlayerId -> Filter.View
+playerView :: GameState.GameState -> PlayerId.PlayerId -> Filter.View
 playerView gs pid =
   (Filter.playerView pid)
     { Filter.dealtDamageThisTurn = damageThisTurn ((== Just pid) . Game.damagedPlayer) gs,
@@ -462,7 +462,7 @@ playerView gs pid =
 -- CR 109.1: does a player Filter match this player? The Scope.OverPlayers
 -- fold's match, one candidate at a time, for a reference that narrows players
 -- rather than counting them (ObjectRef.Players, Disorder).
-playerMatches :: ViewOf -> Filter.Context -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId -> Bool
+playerMatches :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Bool
 playerMatches viewOf context gs predicate pid =
   Filter.matches context (playerView gs pid) (bakePerspective viewOf context gs pid predicate)
 
@@ -477,7 +477,7 @@ playerMatches viewOf context gs predicate pid =
 -- The candidate is held as "you" for the INNER count only; the outer context rides
 -- through unchanged, so a nested atom reading the perspective still reads the real
 -- one. That is the asymmetry the whole atom exists for.
-bakePerspective :: ViewOf -> Filter.Context -> GameState -> PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
+bakePerspective :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
 bakePerspective viewOf context gs candidate predicate =
   let recur = bakePerspective viewOf context gs candidate
    in case predicate of
@@ -565,14 +565,14 @@ bakePerspective viewOf context gs candidate predicate =
 -- `player` is the tapper (TappedForMana.player), not the permanent's
 -- controller, so a land tapped under Piracy counts for Piracy's controller.
 -- Proved by the scenarios in data/scenarios/desolation.
-tappedForManaThisTurn :: ViewOf -> Filter.Context -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId -> Bool
+tappedForManaThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Bool
 tappedForManaThisTurn viewOf context gs inner candidate =
   let admits tapped = TappedForMana.player tapped == candidate && Filter.matches context (snapshotOverLive viewOf gs (TappedForMana.snapshot tapped)) inner
    in any admits (Maybe.mapMaybe (Game.tappedForManaOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- CR 608.2i: an object as a log entry's snapshot shows it (asSnapshotted), over
 -- its view now or as it last was.
-snapshotOverLive :: ViewOf -> GameState -> ObjectSnapshot.ObjectSnapshot -> Filter.View
+snapshotOverLive :: ViewOf -> GameState.GameState -> ObjectSnapshot.ObjectSnapshot -> Filter.View
 snapshotOverLive viewOf gs snapshot =
   let -- The snapshot's own view where no object or record answers for the
       -- id: a fence, since a permanent that left files a record.
@@ -599,7 +599,7 @@ truth b = if b then Filter.Type.And [] else Filter.Type.Not (Filter.Type.And [])
 -- CR 109.5's "you" or about the source is still said about the real ones. The
 -- candidate's own board is expressed by the controller test here rather than by a
 -- HeldBy Controller conjunct, which could only ever name a relation.
-controlledMatching :: ViewOf -> Filter.Context -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId -> Integer
+controlledMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
 controlledMatching viewOf context gs inner pid =
   let matching oid = case viewOf oid of
         Nothing -> False
@@ -610,7 +610,7 @@ controlledMatching viewOf context gs inner pid =
 -- HasAttached's reverse of AttachedTo, and `bakePerspective`'s door onto the
 -- board for it. Narrowed to the battlefield, as Parun.Engine.Projection's
 -- attachedViews narrows for the object-side sweep.
-attachersOfPlayer :: GameState -> PlayerId -> [ObjectId]
+attachersOfPlayer :: GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
 attachersOfPlayer gs candidate =
   filter
     (\attacher -> (Game.lookupObject attacher gs >>= Object.attachedTo >>= Recipient.playerOf) == Just candidate)
@@ -632,7 +632,7 @@ keep predicate context mv = case mv of
 --
 -- `evaluated` is the view of the object the surrounding quantity is evaluated
 -- against (Filter.evaluatedView), which CardTypesShared intersects with.
-aggregate :: QuantityOf quantity -> Maybe Filter.View -> Aggregation.Aggregation quantity -> [(Maybe ObjectId, Filter.View)] -> Integer
+aggregate :: QuantityOf quantity -> Maybe Filter.View -> Aggregation.Aggregation quantity -> [(Maybe ObjectId.ObjectId, Filter.View)] -> Integer
 aggregate quantityOf evaluated aggregation members = case aggregation of
   Aggregation.Members -> toInteger (length members)
   Aggregation.Distinct DistinctOf.CardTypes -> toInteger (Set.size (Set.unions (fmap (Filter.cardTypes . snd) members)))
@@ -730,7 +730,7 @@ aggregate quantityOf evaluated aggregation members = case aggregation of
 -- rather than their objects, and Parun.CountSpec's Tyranid Invasion group is
 -- what proves CR 102.1's departed seat stays out. Through Scope.InZone it still
 -- is not: CR 800.4a already emptied every zone a departing player owned.
-playersFor :: ViewOf -> Filter.Context -> GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId]
+playersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 playersFor viewOf context gs =
   Players.named
     Players.MkReads
@@ -739,8 +739,8 @@ playersFor viewOf context gs =
         Players.slotPlayers = slotPlayers context gs,
         Players.slotObject = (`Filter.slotOneObject` context),
         Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
-        Players.controllerOf = viewOf Monad.>=> Filter.controller,
-        Players.ownerOf = viewOf Monad.>=> Filter.owner,
+        Players.controllerOf = viewOf >=> Filter.controller,
+        Players.ownerOf = viewOf >=> Filter.owner,
         Players.acquisitionOf = (`Game.acquisitionOf` gs),
         Players.roster = Players.table (Filter.perspective context) gs,
         Players.reaches = const True
@@ -765,7 +765,7 @@ zoneHolder context ref = case ref of
 -- this turn is judged by where it stood (Game.wasInRangeOf); CR 801.18 lifts
 -- the cut for a planar source. docs/decisions.md, "Which range a tally of what
 -- happened reads through".
-historyPlayersFor :: ViewOf -> Filter.Context -> GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId]
+historyPlayersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 historyPlayersFor viewOf context gs =
   let reach = Filter.perspective context >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
    in Players.named
@@ -775,8 +775,8 @@ historyPlayersFor viewOf context gs =
             Players.slotPlayers = slotPlayers context gs,
             Players.slotObject = (`Filter.slotOneObject` context),
             Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
-            Players.controllerOf = viewOf Monad.>=> Filter.controller,
-            Players.ownerOf = viewOf Monad.>=> Filter.owner,
+            Players.controllerOf = viewOf >=> Filter.controller,
+            Players.ownerOf = viewOf >=> Filter.owner,
             Players.acquisitionOf = (`Game.acquisitionOf` gs),
             Players.roster = filter (\pid -> all (\you -> Game.wasInRangeOf you pid gs) reach) (GameState.seating gs),
             Players.reaches = const True
@@ -788,7 +788,7 @@ historyPlayersFor viewOf context gs =
 -- bindings exist, and Soul Bleed's "enchanted creature's controller" reads the
 -- host of the Aura through that slot. Turn.turnScopeAdmits takes this as its
 -- reader.
-scopePlayers :: ViewOf -> Filter.Context -> GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId]
+scopePlayers :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 scopePlayers viewOf context = playersFor viewOf (withSourceSlot context)
 
 -- CR 113.7: `context` with the source slot naming its source where nothing
@@ -823,7 +823,7 @@ withSourceSlot context = case Filter.source context of
 -- A floating replacement's condition never takes the fallback for a slot its
 -- row captured: Parun.Types.ActiveReplacement.slots holds the installing
 -- resolution's players beside its objects, and framedBySlots keys them here.
-slotPlayers :: Filter.Context -> GameState -> SlotName.SlotName -> Maybe [PlayerId]
+slotPlayers :: Filter.Context -> GameState.GameState -> SlotName.SlotName -> Maybe [PlayerId.PlayerId]
 slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) of
   Just pids -> Just (Set.toList pids)
   Nothing -> do
@@ -849,7 +849,7 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 -- permanent that left. Injected rather than imported, for the reason ViewOf
 -- itself is: Parun.Engine.Projection imports this module. `context` is the
 -- count's own, which a damage recipient is judged in (CR 109.5's "you").
-snapshotView :: ViewOf -> Filter.Context -> GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
+snapshotView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
 snapshotView viewOf context gs shape event = case event of
   GameEvent.Moved (Moved.MkMoved zc snapshot _ _ _ _ seenArriving _ arrivedAs _) -> case shape of
     EventShape.MovedBetween (MovedBetween.MkMovedBetween from to) ->
@@ -1265,7 +1265,7 @@ oncePerObject shape = case shape of
 -- since taken (Iron Man, Master of Machines): the `before` of its first
 -- control change, else the view's own controller. A move to any zone but the
 -- battlefield mints an id no change can name.
-asArrived :: GameState -> ObjectId -> Filter.View -> Filter.View
+asArrived :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Filter.View
 asArrived gs oid view = view {Filter.controller = Game.firstControllerThisTurn oid (Filter.controller view) gs}
 
 -- CR 713.8e's destination narrowed by the printed clause's origin: the arrival
@@ -1299,7 +1299,7 @@ arrivalMatches arrival zc =
 -- battlefield; the MovedFrom arm refuses it (Game.leftOrigin). Once
 -- the token has left, the CardArrivedIn arm reads the record its departure
 -- filed, clauses and all (LastKnown.lapsedGrants).
-departedView :: ViewOf -> GameState -> ZoneChange.ZoneChange -> PC.ProjectedCharacteristics -> Filter.View
+departedView :: ViewOf -> GameState.GameState -> ZoneChange.ZoneChange -> PC.ProjectedCharacteristics -> Filter.View
 departedView viewOf gs zc snapshot = case Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)) of
   Just lastKnown -> lastKnownView viewOf (ZoneChange.departed zc) gs lastKnown {LastKnown.characteristics = snapshot}
   Nothing -> (viewOfSnapshot (deployIn gs (ZoneChange.from zc)) Nothing Nothing (Game.isToken (ZoneChange.object zc) gs) Map.empty (ZoneChange.from zc) Zone.Battlefield Set.empty snapshot) {Filter.isCard = Game.isCardObject (ZoneChange.object zc) gs, Filter.doubleFaced = Game.isDoubleFacedCard (ZoneChange.object zc) gs}
@@ -1314,20 +1314,20 @@ departedView viewOf gs zc snapshot = case Map.lookup (ZoneChange.departed zc) (S
 -- Game.liveOrLastKnown rather than `live`'s Nothing decides which, because
 -- Projection.fullView answers Just a blank view for an id naming nothing, and a
 -- blank view is not a token (the CardArrived arm above).
-orLastKnown :: ViewOf -> GameState -> ViewOf
+orLastKnown :: ViewOf -> GameState.GameState -> ViewOf
 orLastKnown live gs oid = Monad.join (Game.liveOrLastKnown (const (live oid)) (Just . lastKnownView live oid gs) oid gs)
 
 -- CR 113.7a / 608.2h: orLastKnown with a departed object's view placed in the
 -- zone its record says it last existed in, so IsInZone can ask where it was:
 -- Kaya, Spirits' Justice's "creatures you control and/or creature cards in
 -- your graveyard", through Filter.BeforeMove.
-orLastZoned :: ViewOf -> GameState -> ViewOf
+orLastZoned :: ViewOf -> GameState.GameState -> ViewOf
 orLastZoned live gs oid = fmap (lastZoned gs oid) (orLastKnown live gs oid)
 
 -- CR 113.7a / 608.2h: a departed object's view placed in the zone its record
 -- says it last existed in, which lastKnownView leaves Nothing; the view
 -- unchanged while the object exists.
-lastZoned :: GameState -> ObjectId -> Filter.View -> Filter.View
+lastZoned :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Filter.View
 lastZoned gs oid view = case Game.lastKnownOf oid gs of
   Just lastKnown -> view {Filter.zone = Just (LastKnown.zone lastKnown)}
   Nothing -> view
@@ -1376,7 +1376,7 @@ lastZoned gs oid view = case Game.lastKnownOf oid gs of
 --
 -- Every other object field is the snapshot's blank, which is what the live read
 -- answers for an id naming nothing too: no zone, no targets, no designations.
-lastKnownView :: ViewOf -> ObjectId -> GameState -> LastKnown.LastKnown -> Filter.View
+lastKnownView :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> LastKnown.LastKnown -> Filter.View
 lastKnownView peers oid gs lastKnown =
   let deploy = deployIn gs (LastKnown.zone lastKnown)
    in ( viewOfSnapshot
@@ -1494,7 +1494,7 @@ lastKnownView peers oid gs lastKnown =
 -- arrival attacking nor its blocking twin counts. An attack answers its CR
 -- 508.1b announcement's kind as declared, whatever became of the thing attacked
 -- (War Historian's ruling of 2023-04-14).
-declaredThisTurn :: ObjectId -> GameState -> Set.Set (DeclaredRole.DeclaredRole Void.Void)
+declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (DeclaredRole.DeclaredRole Void.Void)
 declaredThisTurn oid gs =
   let rolesOf event = case event of
         GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared declared _ target _ _ _) | declared == oid -> [DeclaredRole.Attacked Nothing, DeclaredRole.Attacked (Just (Game.attackTargetKind target))]
@@ -1509,12 +1509,12 @@ declaredThisTurn oid gs =
 -- road only the blocker's entry is left out: a creature put onto the
 -- battlefield blocking never "blocked", but the attacker was blocked by it (CR
 -- 509.3d).
-blocksThisTurn :: ViewOf -> ObjectId -> GameState -> [(BlockRole.BlockRole, Filter.View)]
+blocksThisTurn :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> [(BlockRole.BlockRole, Filter.View)]
 blocksThisTurn viewOf oid gs = fmap (fmap (snapshotOverLive viewOf gs)) (blockPartnersThisTurn oid gs)
 
 -- `blocksThisTurn`'s blocks, each partner as the snapshot the block recorded,
 -- before it is laid over the live view.
-blockPartnersThisTurn :: ObjectId -> GameState -> [(BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)]
+blockPartnersThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [(BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)]
 blockPartnersThisTurn oid gs =
   let partnered event = case event of
         GameEvent.BecameBlocking b ->
@@ -1532,7 +1532,7 @@ blockPartnersThisTurn oid gs =
 -- rigo-streetwise-mentor-draws-when-the-small-attacker-dies-after-the-attack
 -- proves it. CR 508.4's creature put onto the battlefield attacking is in
 -- neither.
-declaredThisCombat :: GameState -> [AttackerDeclared.AttackerDeclared]
+declaredThisCombat :: GameState.GameState -> [AttackerDeclared.AttackerDeclared]
 declaredThisCombat gs =
   List.reverse (ListUtils.nubOrdOn AttackerDeclared.attacker (List.reverse declared))
   where
@@ -1545,7 +1545,7 @@ declaredThisCombat gs =
 -- CR 508.1a-d: could this object have been declared as an attacker in one of
 -- this turn's declare attackers steps? The record those steps wrote as each
 -- declaration began.
-couldAttackThisTurn :: ObjectId -> GameState -> Bool
+couldAttackThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
 couldAttackThisTurn oid gs = Set.member oid (Turn.tallyThisTurn TurnRegisters.couldAttackThisTurn gs)
 
 -- CR 508.1a / 509.1a: from the COMBAT record, which CR 511.3 does clear -- and
@@ -1553,35 +1553,35 @@ couldAttackThisTurn oid gs = Set.member oid (Turn.tallyThisTurn TurnRegisters.co
 -- the AttackerDeclared and BecameBlocking events after the payment these are
 -- read during, so a fold over them would be False for exactly the creatures
 -- being declared.
-declaredAttackerThisCombat :: ObjectId -> GameState -> Bool
+declaredAttackerThisCombat :: ObjectId.ObjectId -> GameState.GameState -> Bool
 declaredAttackerThisCombat oid gs = Set.member oid (Combat.declaredAttackers (TurnRegisters.combat (GameState.turn gs)))
 
 -- CR 508.3b / 805.10c: the same record's other half, indexed by TARGET rather
 -- than by attacker, and answered as the attacking players who declared it. A
 -- permanent is named as AttackTarget.OfPlaneswalker or AttackTarget.OfBattle;
 -- playerView answers CR 508.3b's third subject off the same record.
-declaredAttackedBy :: ObjectId -> GameState -> Set.Set PlayerId
+declaredAttackedBy :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 declaredAttackedBy oid gs =
   declaredAttackedAs (AttackTarget.OfPlaneswalker oid) gs <> declaredAttackedAs (AttackTarget.OfBattle oid) gs
 
 -- CR 805.10c: the attacking players whose declaration named this target.
-declaredAttackedAs :: AttackTarget.AttackTarget -> GameState -> Set.Set PlayerId
+declaredAttackedAs :: AttackTarget.AttackTarget -> GameState.GameState -> Set.Set PlayerId.PlayerId
 declaredAttackedAs target gs =
   Map.keysSet (Map.filter (Set.member target) (Combat.declaredAttackedBy (TurnRegisters.combat (GameState.turn gs))))
 
 -- CR 509.1a: declaredAttackerThisCombat's record, for the blockers.
-declaredBlockerThisCombat :: ObjectId -> GameState -> Bool
+declaredBlockerThisCombat :: ObjectId.ObjectId -> GameState.GameState -> Bool
 declaredBlockerThisCombat oid gs = Set.member oid (Combat.declaredBlockers (TurnRegisters.combat (GameState.turn gs)))
 
 -- CR 506.7: the same record's requirement half.
-hadToAttackThisCombat :: ObjectId -> GameState -> Bool
+hadToAttackThisCombat :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hadToAttackThisCombat oid gs = Set.member oid (Combat.hadToAttack (TurnRegisters.combat (GameState.turn gs)))
 
 -- CR 121.1, 701.17a, 608.2i: how this object left a library this turn. Only
 -- a mill appends the event, so a surveil's or an explore's bin stays
 -- out; only Event.drawCard stamps the tally, so a tutor stays out. The tally
 -- is per player and in draw order, so its last entry is that player's latest.
-leftLibraryThisTurn :: ObjectId -> GameState -> Set.Set LibraryDeparture.LibraryDeparture
+leftLibraryThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set LibraryDeparture.LibraryDeparture
 leftLibraryThisTurn oid gs =
   let milledIt event = case event of
         GameEvent.Milled (Milled.MkMilled _ cards) -> Foldable.elem oid cards
@@ -1595,12 +1595,12 @@ leftLibraryThisTurn oid gs =
 -- Object.damage -- CR 120.6 removes the marks on a regeneration, CR 701.69a heals
 -- them away and CR 120.3d/120.3e mark none at all for wither or infect, and any
 -- such creature was still dealt damage this turn.
-dealtDamageThisTurn :: ObjectId -> GameState -> [DamageEvent.DamageEvent]
+dealtDamageThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [DamageEvent.DamageEvent]
 dealtDamageThisTurn oid = damageThisTurn ((== Just oid) . Game.damagedObject)
 
 -- The turn's damage events whose log entry the predicate admits, for an
 -- object's or a player's Filter.dealtDamageThisTurn.
-damageThisTurn :: (GameEvent.GameEvent -> Bool) -> GameState -> [DamageEvent.DamageEvent]
+damageThisTurn :: (GameEvent.GameEvent -> Bool) -> GameState.GameState -> [DamageEvent.DamageEvent]
 damageThisTurn admits gs =
   [ ev
   | logged <- Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing gs),
@@ -1611,12 +1611,12 @@ damageThisTurn admits gs =
 -- CR 700.10: was this object the source of an ability activated this turn?
 -- Every logged activation counts, resolved or not, whoever activated it and
 -- whether or not the object still has the ability.
-activatedThisTurn :: ObjectId -> GameState -> Bool
+activatedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
 activatedThisTurn oid gs = any ((== oid) . ObjectSnapshot.object . PastActivation.source) (Turn.activationsThisTurn gs)
 
 -- CR 603.2 / 608.2i: what this object did this turn, off the log's
 -- GameEvent.PermanentActed entries naming its id.
-actedThisTurn :: ObjectId -> GameState -> Set.Set PermanentAction.PermanentAction
+actedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PermanentAction.PermanentAction
 actedThisTurn oid gs =
   let actOf event = case event of
         GameEvent.PermanentActed (PermanentActed.MkPermanentActed action actor _) | actor == oid -> Just action
@@ -1629,7 +1629,7 @@ actedThisTurn oid gs =
 -- candidate.
 -- GameEvent.Crewed is written as the cost is paid, so a crew ability that never
 -- resolves still leaves the relation behind.
-crewedThisTurn :: ObjectId -> GameState -> Set.Set ObjectId
+crewedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 crewedThisTurn oid gs =
   let crewedByIt event = case event of
         GameEvent.Crewed crewed
@@ -1639,7 +1639,7 @@ crewedThisTurn oid gs =
 
 -- CR 702.171c: crewedThisTurn one keyword over, for the Mounts this object
 -- saddled.
-saddledThisTurn :: ObjectId -> GameState -> Set.Set ObjectId
+saddledThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 saddledThisTurn oid gs =
   let saddledByIt event = case event of
         GameEvent.Saddled saddled
@@ -1652,7 +1652,7 @@ saddledThisTurn oid gs =
 -- Event.putCounters records a placement that landed nothing as no event, so a
 -- counter a replacement removed entirely was never put; Event.removeCounters
 -- likewise records no removal of nothing.
-countersMovedThisTurn :: ObjectId -> GameState -> Map.Map (Maybe PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural
+countersMovedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (Maybe PlayerId.PlayerId, CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural
 countersMovedThisTurn oid gs =
   let movedOnIt event = case event of
         GameEvent.CountersPut placed
@@ -1670,7 +1670,7 @@ countersMovedThisTurn oid gs =
 -- event's kind (CR 510 / 608), for a card that asks about combat damage alone,
 -- and whether the event came during the combat phase in progress
 -- (Turn.eventsThisCombat).
-dealtDamageTo :: ObjectId -> GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType, Bool)
+dealtDamageTo :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType, Bool)
 dealtDamageTo oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
       sinceCombatBegan = Seq.length (Turn.eventsThisCombat gs)
@@ -1683,7 +1683,7 @@ dealtDamageTo oid gs =
 -- CR 120.1 / 400.7: the same answer for every earlier turn of the game. An id
 -- names one object for its whole life, so the earlier turns' damage by this id
 -- is damage by this object.
-dealtDamageEarlier :: ObjectId -> GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType)
+dealtDamageEarlier :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType)
 dealtDamageEarlier oid gs =
   Set.fromList [(DamageEvent.target ev, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev) | ev <- Foldable.toList (Game.damageBeforeThisTurn gs), DamageEvent.source ev == oid]
 
@@ -1702,7 +1702,7 @@ dealtDamageEarlier oid gs =
 -- still on the stack answers too. A spell that never resolved contributes only
 -- itself. Parun.Engine.Filter's ConvokedSourceThisTurn compares the set against
 -- the source it is evaluating for.
-convokedThisTurn :: ObjectId -> GameState -> Set.Set ObjectId
+convokedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 convokedThisTurn oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
       convokedByIt event = case event of
@@ -1715,7 +1715,7 @@ convokedThisTurn oid gs =
 -- CR 702.51c / 400.7d: the creatures that convoked this object, or the spell
 -- that became it, off the record the cast's payment wrote -- so a convoker that
 -- has since left is still one (Quantity.Convokers).
-convokersOf :: ObjectId -> [GameEvent.GameEvent] -> Set.Set ObjectId
+convokersOf :: ObjectId.ObjectId -> [GameEvent.GameEvent] -> Set.Set ObjectId.ObjectId
 convokersOf oid events =
   Set.unions [Convoking.convokedBy convoked | GameEvent.Convoked convoked <- events, let spell = Convoking.spell convoked, spell == oid || elem oid (becamePermanents spell events)]
 
@@ -1723,7 +1723,7 @@ convokersOf oid events =
 -- round: the permanents one object became by resolving off the stack, read
 -- off the move log. A list rather than a Maybe for CR 713.8's several arrivals,
 -- which no permanent spell reaches today.
-becamePermanents :: ObjectId -> [GameEvent.GameEvent] -> [ObjectId]
+becamePermanents :: ObjectId.ObjectId -> [GameEvent.GameEvent] -> [ObjectId.ObjectId]
 becamePermanents spell events =
   [ arrival
   | GameEvent.Moved m <- events,
@@ -1814,7 +1814,7 @@ insetFramesOf pc =
 -- clauses that did not hold there
 -- (Projection.View.lapsedGrantsOf), since the snapshot carries each granted
 -- ability with its clause unasked.
-viewOfSnapshot :: Bool -> Maybe PlayerId -> Maybe PlayerId -> Bool -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural -> Zone.Zone -> Zone.Zone -> Set.Set Condition.Condition -> PC.ProjectedCharacteristics -> Filter.View
+viewOfSnapshot :: Bool -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Bool -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural -> Zone.Zone -> Zone.Zone -> Set.Set Condition.Condition -> PC.ProjectedCharacteristics -> Filter.View
 viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snapshot =
   Filter.MkView
     { -- CR 201.1 off the snapshot, which carries the set: this reads what the
@@ -2191,7 +2191,7 @@ overlaySnapshot deploy zone home lapsed snapshot live =
 -- characteristics and controller then -- over `live`, its view now or as it
 -- last was, for what no snapshot holds. A look-back count over this turn's
 -- entries or attacks reads it.
-asSnapshotted :: GameState -> ObjectSnapshot.ObjectSnapshot -> Filter.View -> Filter.View
+asSnapshotted :: GameState.GameState -> ObjectSnapshot.ObjectSnapshot -> Filter.View -> Filter.View
 asSnapshotted gs snapshot live =
   overlaySnapshot
     (deployIn gs (ObjectSnapshot.zone snapshot))
@@ -2203,5 +2203,5 @@ asSnapshotted gs snapshot live =
 
 -- Does CR 804.2 reach an object snapshotted as it left, or while it was in,
 -- this zone? Only a permanent's (CR 109.2), and only in a game using the option.
-deployIn :: GameState -> Zone.Zone -> Bool
+deployIn :: GameState.GameState -> Zone.Zone -> Bool
 deployIn gs zone = zone == Zone.Battlefield && GameSettings.deployCreatures (MatchScope.settings (GameState.match gs))

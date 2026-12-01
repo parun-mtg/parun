@@ -18,14 +18,14 @@
 module Parun.AttractionSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Engine as Engine
@@ -50,14 +50,14 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
@@ -89,7 +89,7 @@ bumperCars :: CardName.CardName
 bumperCars = CardName.MkCardName (Text.pack "Bumper Cars")
 
 -- A printing of `card` with these lights (CR 718.1).
-lit :: [Natural] -> Printing.Printing -> Printing.Printing
+lit :: [Natural.Natural] -> Printing.Printing -> Printing.Printing
 lit numbers card = card {Printing.lights = Set.fromList numbers}
 
 -- The two Bumper Cars printings the file uses.
@@ -98,7 +98,7 @@ carsA = lit [2, 3, 6]
 carsF = lit [4, 5, 6]
 
 -- `pid` brings these Attractions, and nothing else.
-withAttractions :: PlayerId -> [Printing.Printing] -> GameState.GameState -> GameState.GameState
+withAttractions :: PlayerId.PlayerId -> [Printing.Printing] -> GameState.GameState -> GameState.GameState
 withAttractions pid printings gs =
   S.runPure S.identityAnswer gs (Setup.createDeck pid (Deck.fromCards Map.empty) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) [(p, 1) | p <- printings])})
 
@@ -137,20 +137,20 @@ openSpec s registry = Spec.describe s "Open an Attraction" $ do
 
 -- Start a game in which alice brings `attractions` beside ten Swamps, answering
 -- every shuffle by reversing it. Answers the final board and every shuffle asked.
-started :: Printing.Printing -> [Printing.Printing] -> (GameState.GameState, [[ObjectId]])
+started :: Printing.Printing -> [Printing.Printing] -> (GameState.GameState, [[ObjectId.ObjectId]])
 started swamp attractions =
   let deck = (Deck.fromCards (Map.singleton swamp 10)) {Deck.sideDecks = Map.singleton SideDeck.Attraction (Map.fromListWith (+) [(p, 1) | p <- attractions])}
-      answering :: Prompt.Prompt r -> State.State [[ObjectId]] r
+      answering :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
       answering p = case p of
         Prompt.Shuffle ids -> State.modify' (ids :) >> pure (reverse ids)
         _ -> pure (S.identityAnswer p)
-      ((_, after), shuffles) = State.runState (Engine.runGame answering (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, deck) NonEmpty.:| [(S.bob, Deck.fromCards (Map.singleton swamp 10))]))) []
+      ((_, after), shuffles) = State.runState (Engine.runGame answering (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, deck) :| [(S.bob, Deck.fromCards (Map.singleton swamp 10))]))) []
    in (after, reverse shuffles)
 
 -- The board every visit case starts from: alice controls `attraction` and a
 -- Goblin Piker, bob controls a Goblin Piker, and it is alice's precombat main
 -- phase. Answers alice's Piker, then bob's, then the Attraction.
-visitBoard :: Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId, ObjectId, ObjectId)
+visitBoard :: Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 visitBoard piker attraction =
   let (mine, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
       (theirs, g2) = S.addPermanent piker S.bob g1
@@ -171,9 +171,9 @@ visitBoard piker attraction =
 -- Run `game` answering each die from `rolls` in turn, every target slot with
 -- `target` alone, and everything else as S.identityAnswer does. Answers the
 -- final board and the sizes of the dice asked for.
-rolling :: [Natural] -> ObjectId -> GameState.GameState -> Game a -> (GameState.GameState, [Natural])
+rolling :: [Natural.Natural] -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game a -> (GameState.GameState, [Natural.Natural])
 rolling rolls target gs game =
-  let answering :: Prompt.Prompt r -> State.State ([Natural], [Natural]) r
+  let answering :: Prompt.Prompt r -> State.State ([Natural.Natural], [Natural.Natural]) r
       answering p = case p of
         Prompt.RollDie sides -> do
           (pending, sizes) <- State.get
@@ -187,7 +187,7 @@ rolling rolls target gs game =
    in (after, reverse asked)
 
 -- The roll to visit, then everything it triggered resolved.
-visitWith :: [Natural] -> ObjectId -> GameState.GameState -> (GameState.GameState, [Natural])
+visitWith :: [Natural.Natural] -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, [Natural.Natural])
 visitWith rolls target gs =
   rolling rolls target gs (Engine.runTurnBasedActions Phase.PrecombatMain >> Engine.priorityLoop)
 
@@ -286,7 +286,7 @@ gamerName :: CardName.CardName
 gamerName = CardName.MkCardName (Text.pack "The Most Dangerous Gamer")
 
 -- The battlefield objects whose printed card has this name.
-namedOn :: CardName.CardName -> GameState.GameState -> [ObjectId]
+namedOn :: CardName.CardName -> GameState.GameState -> [ObjectId.ObjectId]
 namedOn wanted gs = filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just wanted) (Set.toList (GameState.battlefield gs))
 
 -- The Most Dangerous Gamer's power on this board, the +1/+1 counters its
@@ -300,7 +300,7 @@ gamerPower gs = fmap (`Projection.powerOf` gs) (namedOn gamerName gs)
 -- o:permanent or o:nonland), 2026-09-25, finds only self-replacements and
 -- graveyard or library prohibitions; a card stopping an artifact entering from
 -- the command zone would replace this fixture.
-exileEnteringAttractions :: ObjectId -> ActiveReplacement.ActiveReplacement
+exileEnteringAttractions :: ObjectId.ObjectId -> ActiveReplacement.ActiveReplacement
 exileEnteringAttractions src =
   ActiveReplacement.MkActiveReplacement
     { ActiveReplacement.effect = ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR (ZoneChangePattern.MkZoneChangePattern (Just Zone.Battlefield) (ControllerRelation.Related PlayerRelation.AnyPlayer) (Filter.Type.HasSubtype Subtype.Attraction) Nothing Nothing False) Zone.Exile False False LibraryPosition.defaultValue False Nothing Seq.empty),

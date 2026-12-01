@@ -15,12 +15,11 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SideDeck as SideDeck
@@ -45,28 +44,28 @@ isPhenomenonFace face = Set.member CardType.Phenomenon (TypeLine.types (Face.typ
 -- | CR 311.2 / 312.2: is this object a plane or phenomenon card? Read off the
 -- printed face, for Parun.Engine.Vanguard.isVanguard's reason: the card never
 -- leaves the command zone, where nothing can copy it or change its type.
-isPlanarCard :: ObjectId -> GameState -> Bool
+isPlanarCard :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isPlanarCard oid gs = maybe False isPlanarFace (Game.faceOf oid gs)
 
 -- | CR 901.15c: the seat whose GameState.sideDecks entry holds this player's
 -- planar deck: the player themselves, or under the single planar deck option the
 -- one seat keyed, which holds the communal deck. Which seat that is is storage,
 -- not ownership (CR 901.15b), and it stays keyed after its player leaves.
-planarDeckHolder :: PlayerId -> GameState -> PlayerId
+planarDeckHolder :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId
 planarDeckHolder pid gs
   | GameSettings.singlePlanarDeck (MatchScope.settings (GameState.match gs)) = maybe pid fst (Map.lookupMin (Game.sideDecksOf SideDeck.Planar gs))
   | otherwise = pid
 
 -- | The seat whose GameState.sideDecks entry holds this player's side deck of
 -- this kind: planarDeckHolder for the planar deck, the player otherwise.
-deckHolder :: SideDeck.SideDeck -> PlayerId -> GameState -> PlayerId
+deckHolder :: SideDeck.SideDeck -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId
 deckHolder kind pid gs = if kind == SideDeck.Planar then planarDeckHolder pid gs else pid
 
 -- | CR 901.10 / 901.10b: the owner of the phenomenon card this object is a
 -- triggered ability from, or a copy of one (CR 707.10b), and Nothing for any
 -- other object. Through last-known information, since the rule asks it once the
 -- phenomenon has left the game with its owner.
-phenomenonOwnerOf :: ObjectId -> GameState -> Maybe PlayerId
+phenomenonOwnerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 phenomenonOwnerOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfTrigger triggered)
     | maybe False isPhenomenonFace (Game.faceOfWithLastKnown source gs) -> Game.ownerWithLastKnown source gs
@@ -79,7 +78,7 @@ phenomenonOwnerOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
 -- on the stack (CR 707.10). Parun.PlanechaseSpec's "CR 707.10 a copy of a
 -- phenomenon's ability is its copier's while the phenomenon's owner plays"
 -- proves the owner gate.
-isOrphanedPhenomenonAbility :: ObjectId -> GameState -> Bool
+isOrphanedPhenomenonAbility :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isOrphanedPhenomenonAbility oid gs = maybe False (`List.notElem` Game.stillPlaying gs) (phenomenonOwnerOf oid gs)
 
 -- | CR 311.5 / 312.4 / 901.6: the planar controller, normally the active
@@ -98,12 +97,12 @@ isOrphanedPhenomenonAbility oid gs = maybe False (`List.notElem` Game.stillPlayi
 --
 -- In Grand Melee, the planar controller of the turn being worked, read off its
 -- active player; each marker's is 'markerController'.
-planarController :: GameState -> PlayerId
+planarController :: GameState.GameState -> PlayerId.PlayerId
 planarController gs = Game.primaryOf gs (heirOf (TurnRegisters.activePlayer (GameState.turn gs)) gs)
 
 -- CR 800.4p / 901.6: this seat's player while they play, and once they have
 -- left the next still-playing seat in turn order.
-heirOf :: PlayerId -> GameState -> PlayerId
+heirOf :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId
 heirOf seat gs =
   let playing = Game.stillPlaying gs
       order = Turn.turnOrder gs
@@ -114,19 +113,19 @@ heirOf seat gs =
 -- carries: its holder's, the active player of its turn, or while the marker
 -- waits at a departed holder's seat (CR 807.4c) CR 901.6's heir's. Nobody's
 -- once CR 901.14b has ended it (TurnMarker.lapsed).
-markerController :: TurnMarker.TurnMarker -> GameState -> Maybe PlayerId
+markerController :: TurnMarker.TurnMarker -> GameState.GameState -> Maybe PlayerId.PlayerId
 markerController marker gs
   | TurnMarker.lapsed marker = Nothing
   | otherwise = Just (heirOf (TurnMarker.holder marker) gs)
 
 -- | CR 901.14a: is this a Grand Melee Planechase game's board, where each turn
 -- marker carries its own planar controller?
-isGrandMelee :: GameState -> Bool
+isGrandMelee :: GameState.GameState -> Bool
 isGrandMelee gs = GameSettings.grandMelee (MatchScope.settings (GameState.match gs))
 
 -- | CR 901.6 / 901.14a: every planar controller: 'planarController', or in
 -- Grand Melee each turn marker's ('markerController').
-planarControllers :: GameState -> [PlayerId]
+planarControllers :: GameState.GameState -> [PlayerId.PlayerId]
 planarControllers gs
   | isGrandMelee gs = Maybe.mapMaybe (`markerController` gs) (GameState.turnMarkers gs)
   | otherwise = [planarController gs]
@@ -136,7 +135,7 @@ planarControllers gs
 -- turn marker it was turned face up under (Object.planarMarker;
 -- docs/decisions.md, "Which planar controller controls a Grand Melee plane").
 -- Nothing for a card whose marker carries no planar control.
-planarControllerOf :: Object.Object -> GameState -> Maybe PlayerId
+planarControllerOf :: Object.Object -> GameState.GameState -> Maybe PlayerId.PlayerId
 planarControllerOf obj gs
   | isGrandMelee gs = Object.planarMarker obj >>= \n -> List.find ((== n) . TurnMarker.number) (GameState.turnMarkers gs) >>= (`markerController` gs)
   | otherwise = Just (planarController gs)
@@ -146,7 +145,7 @@ planarControllerOf obj gs
 -- owner controls everything else there (CR 114.2, CR 902.6) -- and, unreached,
 -- a Grand Melee planar card whose marker carries no planar control, which
 -- Parun.Engine.Planechase puts on the bottom first.
-commandControllerOf :: ObjectId -> Object.Object -> GameState -> PlayerId
+commandControllerOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> PlayerId.PlayerId
 commandControllerOf oid obj gs
   | isPlanarCard oid gs = Maybe.fromMaybe (Object.owner obj) (planarControllerOf obj gs)
   | otherwise = Object.owner obj
@@ -164,7 +163,7 @@ commandControllerOf oid obj gs
 -- Parun.PlanechaseSpec's "CR 801.18 Akoum's chaos still reaches outside the
 -- range after Akoum leaves the game" proves it, and its "CR 901.13 a Grand
 -- Melee Tazeem reaches only its controller's range" the Grand Melee exception.
-exemptFromRange :: ObjectId -> GameState -> Bool
+exemptFromRange :: ObjectId.ObjectId -> GameState.GameState -> Bool
 exemptFromRange oid gs = not (isGrandMelee gs) && maybe False isPlanarFace (Game.faceOfWithLastKnown oid gs)
 
 -- | CR 801.10 / 801.11 / 801.18: whose range of influence an ability of this
@@ -184,7 +183,7 @@ exemptFromRange oid gs = not (isGrandMelee gs) && maybe False isPlanarFace (Game
 -- takes a card from the graveyard of an opponent outside", "Strixhaven's chaos
 -- returns a card from the graveyard of a player outside" and "Prime
 -- Minister's Cabinet Room's vote is cast by a player outside" prove them.
-rangePerspective :: ObjectId -> PlayerId -> GameState -> Maybe PlayerId
+rangePerspective :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe PlayerId.PlayerId
 rangePerspective source controller gs = if exemptFromRange source gs then Nothing else Just controller
 
 -- | CR 901.12c: does an ability of this source read "you" as the planar team?
@@ -195,7 +194,7 @@ rangePerspective source controller gs = if exemptFromRange source gs then Nothin
 -- controller alone (docs/decisions.md, "A plane's you is the planar team").
 -- Read by Parun.Engine.SourceContext.framedWith's Filter.youIsTeam, and through
 -- 'planarYous' by the readers of a "you" no Filter holds.
-readsYouAsTeam :: ObjectId -> GameState -> Bool
+readsYouAsTeam :: ObjectId.ObjectId -> GameState.GameState -> Bool
 readsYouAsTeam source gs = GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && exemptFromRange source gs
 
 -- | The players a "you" of this source's ability names: its controller, and
@@ -205,7 +204,7 @@ readsYouAsTeam source gs = GameSettings.twoHeadedGiant (MatchScope.settings (Gam
 -- (Resolve.Slots.objectRefObjects), but for a move (CR 810.5,
 -- Resolve.Arms.Zones.moveToZone); ascend counts and blesses the team
 -- (PlayerDesignation.gaining).
-planarYous :: ObjectId -> PlayerId -> GameState -> [PlayerId]
+planarYous :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 planarYous source controller gs
   | readsYouAsTeam source gs = controller : filter (Teams.sameTeam (Game.teams gs) controller) (Game.stillPlaying gs)
   | otherwise = [controller]
@@ -214,7 +213,7 @@ planarYous source controller gs
 -- "you" read as the planar team under 'readsYouAsTeam', baked into the stored
 -- effect the instruction installs (Resolve.Arms.Objects' affectPlayers and
 -- forbidAttack) -- Izzet Steam Maze's "spells you cast this turn cost {3} less".
-teamScope :: ObjectId -> GameState -> PlayerScope.PlayerScope -> PlayerScope.PlayerScope
+teamScope :: ObjectId.ObjectId -> GameState.GameState -> PlayerScope.PlayerScope -> PlayerScope.PlayerScope
 teamScope source gs scope = case scope of
   PlayerScope.Related relation | readsYouAsTeam source gs -> PlayerScope.Related (PlayerRelation.asPlanarTeam relation)
   _ -> scope

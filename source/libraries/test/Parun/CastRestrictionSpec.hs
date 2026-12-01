@@ -15,8 +15,8 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
-import Parun.CastSpec (aliceOnTurn, rallyBoard, tapStateOf)
+import qualified Numeric.Natural as Natural
+import qualified Parun.CastSpec as CastSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -83,7 +83,7 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
     piker <- S.printingOf s registry "Goblin Piker"
     plains <- S.printingOf s registry "Plains"
     rally <- S.printingOf s registry "Rally the Troops"
-    let (bobsRally, _, _, board) = rallyBoard piker plains rally
+    let (bobsRally, _, _, board) = CastSpec.rallyBoard piker plains rally
     Spec.assertBool s (not (S.castable S.bob bobsRally board)) "not castable"
     Spec.assertBool s (not (any (S.isCastOf bobsRally) (Action.legalActions S.bob board))) "and not offered"
   -- CR 508.6 on CR 500.1's span: "you've been attacked this step" asks about ONE
@@ -105,7 +105,7 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
     belated <- S.printingOf s registry "Synthetic Belated Rally"
     mountain <- S.printingOf s registry "Mountain"
     bolt <- S.printingOf s registry "Lightning Bolt"
-    let (_, _, _, board) = rallyBoard piker plains rally
+    let (_, _, _, board) = CastSpec.rallyBoard piker plains rally
         (bobsBelated, withBelated) = S.addHandCard belated S.bob board
         (boltId, withBolt) = S.addHandCard bolt S.bob (snd (S.addPermanent mountain S.bob withBelated))
         attacked = S.runPure S.aggressiveAnswer withBolt (Combat.declareAttackers S.manaPerformer S.alice)
@@ -143,7 +143,7 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
     piker <- S.printingOf s registry "Goblin Piker"
     plains <- S.printingOf s registry "Plains"
     rally <- S.printingOf s registry "Rally the Troops"
-    let (bobsRally, _, _, board) = rallyBoard piker plains rally
+    let (bobsRally, _, _, board) = CastSpec.rallyBoard piker plains rally
         mine = Projection.controls S.alice board
         joined = S.runPure S.identityAnswer board (Foldable.traverse_ (Combat.putOntoBattlefieldAttacking AttackChoice.Any) mine)
         combat = TurnRegisters.combat (GameState.turn joined)
@@ -171,7 +171,7 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
     rally <- S.printingOf s registry "Rally the Troops"
     mountain <- S.printingOf s registry "Mountain"
     bolt <- S.printingOf s registry "Lightning Bolt"
-    let (_, _, _, board) = rallyBoard piker plains rally
+    let (_, _, _, board) = CastSpec.rallyBoard piker plains rally
         (boltId, withBolt) = S.addHandCard bolt S.alice (snd (S.addPermanent mountain S.alice board))
     Spec.assertBool s (S.castable S.alice boltId withBolt) "castable"
     Spec.assertBool s (elem (A.Cast boltId (S.printingName bolt) Facing.FaceUp) (Action.legalActions S.alice withBolt)) "and offered as a legal action"
@@ -663,12 +663,12 @@ waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
     let (forestId, withForest) = S.addPermanent forest S.alice (S.landsInPlay forest 0)
         (_, withPyromancer) = S.addPermanent pyromancer S.alice withForest
         (_, withInterdiction) = S.addPermanent interdiction S.alice withPyromancer
-        (gs, oid) = S.handOne waxWane (aliceOnTurn withInterdiction)
+        (gs, oid) = S.handOne waxWane (CastSpec.aliceOnTurn withInterdiction)
         cast = S.runPure S.identityAnswer gs (Cast.castSpell S.manaPerformer S.alice oid waxName Facing.FaceUp)
         after = S.runPure S.identityAnswer cast Engine.priorityLoop
         elemental = CardName.MkCardName (Text.pack "Elemental Token")
     Spec.assertEqWith s "the redirect fired, so nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
-    Spec.assertEqWith s "CR 601.2h the Forest paid Wax's {G}" (tapStateOf forestId cast) (Just TapState.Tapped)
+    Spec.assertEqWith s "CR 601.2h the Forest paid Wax's {G}" (CastSpec.tapStateOf forestId cast) (Just TapState.Tapped)
     Spec.assertEqWith s "CR 601.2i Young Pyromancer saw a cast" (S.countOnBattlefieldByName elemental S.alice after) 1
     Spec.assertEqWith s "and the card stays in exile, never resolving" (length (Game.zoneMembers Zone.Exile S.alice after)) 1
 
@@ -815,7 +815,7 @@ wearTearSpec s registry = Spec.describe s "WearTear" $ do
         (gs, oid) = S.handOne fork withPrison
         fusedFork = CardName.MkCardName (Text.pack "Synthetic Fork Choice//Synthetic Fork Chance")
         pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
-        choosing :: Natural -> Prompt.Prompt r -> r
+        choosing :: Natural.Natural -> Prompt.Prompt r -> r
         choosing mode p = case p of
           Prompt.ChooseModes {} -> Seq.singleton (ModeIndex.MkModeIndex mode)
           _ -> S.identityAnswer p
@@ -904,7 +904,7 @@ boundedBoard mountain plains piker sphere blaze artifacts =
       )
 
 -- Announces this X and answers everything else the ordinary way.
-answerBoundedX :: Natural -> Prompt.Prompt r -> r
+answerBoundedX :: Natural.Natural -> Prompt.Prompt r -> r
 answerBoundedX n p = case p of
   Prompt.ChooseX {} -> XDecision.Announces n
   _ -> S.identityAnswer p
@@ -1647,7 +1647,7 @@ heartsBoards s registry = do
   pure (one_, two, spellId)
 
 -- Every number CR 601.2c's announcement carried while casting this spell.
-announcedCounts :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> [Natural]
+announcedCounts :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> [Natural.Natural]
 announcedCounts spellId gs = do
   counts <- [c | Response.AnnouncedTargets c <- snd (Replay.record S.identityAnswer gs (S.cast S.alice spellId))]
   Map.elems counts
@@ -1749,7 +1749,7 @@ soulImmolationBoard mountain piker guard wolves immolation =
 -- Announces this X, and pays the blight onto the Palace Guard -- alice controls
 -- two creatures, so CR 701.68a's choice is a real prompt and pinning it keeps
 -- the counters off the creature the ceiling is read from being an accident.
-answerSoulImmolation :: ObjectId.ObjectId -> Natural -> Prompt.Prompt r -> r
+answerSoulImmolation :: ObjectId.ObjectId -> Natural.Natural -> Prompt.Prompt r -> r
 answerSoulImmolation guardId n p = case p of
   Prompt.ChooseX {} -> XDecision.Announces n
   Prompt.ChooseBlight {} -> guardId
@@ -1946,7 +1946,7 @@ teferiSorcerySpeedSpec s registry = Spec.describe s "Teferi, Mage of Zhalfir" $ 
     teferi <- S.printingOf s registry "Teferi, Mage of Zhalfir"
     forest <- S.printingOf s registry "Forest"
     wurm <- S.printingOf s registry "Panglacial Wurm"
-    let open = S.landsFor forest S.bob 7 (aliceOnTurn S.threePlayerGame)
+    let open = S.landsFor forest S.bob 7 (CastSpec.aliceOnTurn S.threePlayerGame)
         stocked = snd (S.addLibraryCard wurm S.bob open)
         board = addTeferi teferi stocked
         offers gs = length (Cast.castableWhileSearching Nothing S.bob gs)
@@ -1980,7 +1980,7 @@ teferiSorceryBoard mountain bolt =
       (aliceBolt, gs4) = S.addHandCard bolt S.alice gs3
       (bobBolt, gs5) = S.addHandCard bolt S.bob gs4
       (carolBolt, gs6) = S.addHandCard bolt S.carol gs5
-   in (aliceBolt, bobBolt, carolBolt, aliceOnTurn gs6)
+   in (aliceBolt, bobBolt, carolBolt, CastSpec.aliceOnTurn gs6)
 
 addTeferi :: Printing.Printing -> GameState.GameState -> GameState.GameState
 addTeferi teferi gs = snd (S.addPermanent teferi S.alice gs)
@@ -2046,7 +2046,7 @@ drannithBoard island thinkTwice =
       (bobHand, gs5) = S.addHandCard thinkTwice S.bob gs4
       (aliceGrave, gs6) = S.addGraveyardCard thinkTwice S.alice gs5
       (carolGrave, gs7) = S.addGraveyardCard thinkTwice S.carol gs6
-   in (bobGrave, bobHand, aliceGrave, carolGrave, aliceOnTurn gs7)
+   in (bobGrave, bobHand, aliceGrave, carolGrave, CastSpec.aliceOnTurn gs7)
 
 withMagistrate :: Printing.Printing -> GameState.GameState -> GameState.GameState
 withMagistrate magistrate gs = snd (S.addPermanent magistrate S.alice gs)
@@ -2090,7 +2090,7 @@ senTripletsBoard island thinkTwice triplets =
       -- CR 104.3c: Think Twice draws, and a seat drawing from an empty library
       -- loses before any assertion runs.
       stocked = List.foldl' (\g pid -> snd (S.addLibraryCard island pid g)) gs8 [S.alice, S.bob, S.carol]
-   in (aliceSpell, bobSpell, carolSpell, aliceOnTurn stocked)
+   in (aliceSpell, bobSpell, carolSpell, CastSpec.aliceOnTurn stocked)
 
 -- CR 603.3d: the trigger's target is chosen as it goes on the stack, so the
 -- answerer is needed at the settle and not only at the resolution. bob is the
@@ -2326,7 +2326,7 @@ senReboundBoard mountain staggershock triplets =
       (bobSpell, gs3) = S.addHandCard staggershock S.bob gs2
       (aliceSpell, gs4) = S.addHandCard staggershock S.alice gs3
       stocked = List.foldl' (\g pid -> snd (S.addLibraryCard mountain pid g)) gs4 [S.alice, S.bob, S.carol]
-   in (aliceSpell, bobSpell, aliceOnTurn stocked)
+   in (aliceSpell, bobSpell, CastSpec.aliceOnTurn stocked)
 
 -- `takeOnly` plus Staggershock's target, PICKED OUT OF THE OFFERED SET rather
 -- than built (CR 608.2b), so the spell resolves rather than fizzling and the card
@@ -2642,7 +2642,7 @@ hinataBoard mountain hinata piker fealty mountains =
       (first, g2) = S.addPermanent piker S.bob g1
       (second, g3) = S.addPermanent piker S.bob g2
       (fealtyId, g4) = S.addHandCard fealty S.alice g3
-   in (first, second, fealtyId, aliceOnTurn g4)
+   in (first, second, fealtyId, CastSpec.aliceOnTurn g4)
 
 -- Twisted Fealty's "target" slot at `stolen` and its "creature" slot at `roled`,
 -- each filtered from the offered set rather than built, and the "up to one"
@@ -2707,7 +2707,7 @@ hinataSpec s registry = Spec.describe s "Hinata, Dawn-Crowned" $ do
         (deadPiker, g2) = S.addGraveyardCard piker S.alice g1
         (castPiker, g3) = S.spellOnStack piker S.bob g2
         (commandId, g4) = S.addHandCard command S.alice g3
-        board = aliceOnTurn g4
+        board = CastSpec.aliceOnTurn g4
         answer :: Prompt.Prompt r -> r
         answer prompt = case prompt of
           Prompt.ChooseModes {} -> Seq.fromList (fmap ModeIndex.MkModeIndex [0, 2])

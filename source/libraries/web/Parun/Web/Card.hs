@@ -4,13 +4,13 @@
 -- with it.
 module Parun.Web.Card where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -424,7 +424,7 @@ oracle lookUp o = do
       faces = shown <> others
       -- The characteristics the names came from (Wording.cardNames), and
       -- ownEffects is beside whichever they are.
-      now = ObjectView.face o Applicative.<|> ObjectView.characteristics o
+      now = Foldable.asum [ObjectView.face o, ObjectView.characteristics o]
       -- The faces it shows whose characteristics it has, by their names: a
       -- split card's halves off the stack (CR 709.4), the half cast (CR
       -- 709.3b), a Room's unlocked doors (CR 709.5); and those together.
@@ -437,7 +437,7 @@ oracle lookUp o = do
       placed = not (Set.null (ObjectView.unlockedHalves o)) || null had
       locked f = placed && any (any (`Set.notMember` ObjectView.unlockedHalves o) . Engine.Card.halfPositionOf (Face.name f)) room
       whole = case (now, had) of
-        (Just c, one : more@(_ : _)) -> Just (wordingOf own c (one NonEmpty.:| more))
+        (Just c, one : more@(_ : _)) -> Just (wordingOf own c (one :| more))
         -- A Room with no door unlocked has neither door's rules text (CR 709.5).
         (Just c, []) | Just card <- room, placed -> Just (wording own c (Engine.Card.roomFace Set.empty card))
         _ -> Nothing

@@ -7,7 +7,6 @@ module Parun.Engine.ManaFilter where
 import qualified Data.Set as Set
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaType as ManaType
-import Parun.Types.ManaUnit (ManaUnit)
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ProductionTag as ProductionTag
 
@@ -29,5 +28,5 @@ matchesType :: ManaFilter.ManaFilter -> ManaType.ManaType -> Bool
 matchesType filter_ = matchesMade filter_ Set.empty
 
 -- | The same question about a unit in a pool.
-matches :: ManaFilter.ManaFilter -> ManaUnit -> Bool
+matches :: ManaFilter.ManaFilter -> ManaUnit.ManaUnit -> Bool
 matches filter_ unit = matchesMade filter_ (ManaUnit.tags unit) (ManaUnit.manaType unit)

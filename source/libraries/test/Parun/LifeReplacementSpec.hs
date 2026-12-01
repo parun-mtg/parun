@@ -7,7 +7,6 @@
 -- machinery.
 module Parun.LifeReplacementSpec where
 
-import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -19,7 +18,7 @@ import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Stack as Stack
-import Parun.PreventionSpec (atLife, attackNoBlock, bobAttacks, inMainPhase, theAbility)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -76,7 +75,7 @@ worshipSpec s registry = Spec.describe s "Worship (CR 120.4c)" $ do
     let base = S.landsInPlay plains 2
         (_, g1) = S.addPermanent worship S.alice base
         (_, g2) = S.addPermanent celestine S.bob g1
-        after = S.runCombat attackNoBlock (bobAttacks (atLife S.alice 2 g2))
+        after = S.runCombat PreventionSpec.attackNoBlock (PreventionSpec.bobAttacks (PreventionSpec.atLife S.alice 2 g2))
     Spec.assertEqWith s "alice controls no creature, so she takes all 3 and ends at -1" (S.lifeOf S.alice after) (Just (-1))
 
 -- Fills every target slot with bob, the opponent whose life total the exchange
@@ -133,8 +132,8 @@ bloodletterSpec s registry = Spec.describe s "Bloodletter of Aclazotz (CR 119.4 
         (alicesGreed, g3) = S.addPermanent greed S.alice g2
         (_, g4) = S.addLibraryCard piker S.alice g3
         (bobsPiker, g5) = S.addPermanent piker S.bob g4
-        base = atLife S.alice 2 (S.landsFor swamp S.alice 3 g5)
-        paid = S.runPure S.identityAnswer base (Activate.activateAbility S.alice alicesGreed (theAbility greed))
+        base = PreventionSpec.atLife S.alice 2 (S.landsFor swamp S.alice 3 g5)
+        paid = S.runPure S.identityAnswer base (Activate.activateAbility S.alice alicesGreed (PreventionSpec.theAbility greed))
         damaged =
           S.runPure
             S.identityAnswer
@@ -189,11 +188,11 @@ bloodletterSpec s registry = Spec.describe s "Bloodletter of Aclazotz (CR 119.4 
                           TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep
                         }
                   )
-                  (atLife S.alice aliceLife (atLife S.bob bobLife (atLife S.carol 13 g2)))
+                  (PreventionSpec.atLife S.alice aliceLife (PreventionSpec.atLife S.bob bobLife (PreventionSpec.atLife S.carol 13 g2)))
            in (mirrorId, upkeep)
         exchange aliceLife bobLife =
           let (mirrorId, gs) = board aliceLife bobLife
-           in S.runPure exchangingWithBob gs (Activate.activateAbility S.alice mirrorId (theAbility mirror) Monad.>> Stack.resolveTop)
+           in S.runPure exchangingWithBob gs (Activate.activateAbility S.alice mirrorId (PreventionSpec.theAbility mirror) >> Stack.resolveTop)
         bobLower = exchange 5 22
         aliceLower = exchange 22 5
     Spec.assertEqWith s "CR 701.12c bob's loss of 17 is doubled to 34: 22 - 34 = -12, not alice's 5" (S.lifeOf S.bob bobLower) (Just (-12))
@@ -300,7 +299,7 @@ wordsBoard plains wordsOfWorship stock arm =
       g2 = snd (S.addLibraryCard stock S.alice (snd (S.addLibraryCard stock S.alice g1)))
       final =
         if arm
-          then S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice enchantment (theAbility wordsOfWorship) >> Stack.resolveTop)
+          then S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice enchantment (PreventionSpec.theAbility wordsOfWorship) >> Stack.resolveTop)
           else g2
    in (final, enchantment)
 
@@ -311,7 +310,7 @@ emptyLibraryBoard :: Printing.Printing -> Printing.Printing -> GameState.GameSta
 emptyLibraryBoard plains wordsOfWorship =
   let base = S.landsInPlay plains 1
       (enchantment, g1) = S.addPermanent wordsOfWorship S.alice base
-   in S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice enchantment (theAbility wordsOfWorship) >> Stack.resolveTop)
+   in S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice enchantment (PreventionSpec.theAbility wordsOfWorship) >> Stack.resolveTop)
 
 -- CR 121.2a / 616.1g: Alms Collector ({3}{W} Creature -- Cat Cleric, 3/4, "Flash /
 -- If an opponent would draw two or more cards, instead you and that player each
@@ -349,8 +348,8 @@ almsCollectorSpec s registry = Spec.describe s "Alms Collector (CR 121.2a)" $ do
     wordsOfWorship <- S.printingOf s registry "Words of Worship"
     let (gs, held) = collectorBoard island piker collector recall True
         (enchantment, g1) = S.addPermanent wordsOfWorship S.alice gs
-        armed = S.runPure S.identityAnswer (S.landsFor plains S.alice 1 g1) (Activate.activateAbility S.alice enchantment (theAbility wordsOfWorship) Monad.>> Stack.resolveTop)
-        after = S.runPure (atPlayerAnswer S.bob) armed (S.cast S.carol held Monad.>> Stack.resolveTop)
+        armed = S.runPure S.identityAnswer (S.landsFor plains S.alice 1 g1) (Activate.activateAbility S.alice enchantment (PreventionSpec.theAbility wordsOfWorship) >> Stack.resolveTop)
+        after = S.runPure (atPlayerAnswer S.bob) armed (S.cast S.carol held >> Stack.resolveTop)
     Spec.assertEqWith s "CR 614.6 alice's half of the rewrite was itself replaced, so she gained 5" (S.lifeOf S.alice after) (Just 25)
     Spec.assertEqWith s "and drew nothing" (S.handSize S.alice after) 0
     Spec.assertEqWith s "CR 121.2a bob still drew the one card the replacement left him" (S.handSize S.bob after) 1
@@ -376,7 +375,7 @@ collectorBoard island piker collector recall collecting =
   let g0 = S.threePlayerGame
       g1 = if collecting then snd (S.addPermanent collector S.alice g0) else g0
       (held, g2) = S.addHandCard recall S.carol (stockLibraries piker g1)
-   in (inMainPhase S.alice (S.landsFor island S.carol 1 g2), held)
+   in (PreventionSpec.inMainPhase S.alice (S.landsFor island S.carol 1 g2), held)
 
 -- CR 614.6 with CR 119.4: Ashiok, Wicked Manipulator ({3}{B}{B} Legendary
 -- Planeswalker -- Ashiok, loyalty 5, "If you would pay life while your library
@@ -452,7 +451,7 @@ boonReflectionSpec s registry = Spec.describe s "Boon Reflection (CR 119.10 / 61
     let armed extra =
           let (_, g1) = S.addPermanent bond S.bob (S.landsInPlay plains 2)
               (_, g2) = S.addPermanent celestine S.bob g1
-           in S.runCombat attackNoBlock (bobAttacks (extra g2))
+           in S.runCombat PreventionSpec.attackNoBlock (PreventionSpec.bobAttacks (extra g2))
         doubled = armed (snd . S.addPermanent boon S.bob)
         control = armed id
     Spec.assertEqWith s "CR 614.1a bob's lifelink 3 becomes 6" (S.lifeOf S.bob doubled) (Just 26)
@@ -480,7 +479,7 @@ ashiokSpec s registry = Spec.describe s "Ashiok, Wicked Manipulator (CR 119.4 / 
         (_, g4) = S.addLibraryCard piker S.alice g3
         (_, g5) = S.addLibraryCard piker S.alice g4
         ready = S.landsFor swamp S.alice 1 g5
-        after = S.runPure S.identityAnswer ready (Activate.activateAbility S.alice alicesGreed (theAbility greed))
+        after = S.runPure S.identityAnswer ready (Activate.activateAbility S.alice alicesGreed (PreventionSpec.theAbility greed))
     Spec.assertEqWith s "CR 614.6 the loss never happens, so alice is still at 20" (S.lifeOf S.alice after) (Just 20)
     Spec.assertEqWith s "and the 2 life she would have paid is 2 cards exiled instead" (length (Game.zoneMembers Zone.Exile S.alice after)) 2
     Spec.assertEqWith s "leaving the ONE card that was under them, by identity" (Game.zoneMembers Zone.Library S.alice after) [bottom]
@@ -496,7 +495,7 @@ ashiokSpec s registry = Spec.describe s "Ashiok, Wicked Manipulator (CR 119.4 / 
         (alicesGreed, g2) = S.addPermanent greed S.alice g1
         (_, g3) = S.addLibraryCard piker S.alice g2
         ready = S.landsFor swamp S.alice 1 g3
-        after = S.runPure S.identityAnswer ready (Activate.activateAbility S.alice alicesGreed (theAbility greed))
+        after = S.runPure S.identityAnswer ready (Activate.activateAbility S.alice alicesGreed (PreventionSpec.theAbility greed))
     Spec.assertEqWith s "CR 119.4 one card cannot cover a payment of 2, so alice pays: 20 - 2 = 18" (S.lifeOf S.alice after) (Just 18)
     Spec.assertEqWith s "and nothing is exiled" (length (Game.zoneMembers Zone.Exile S.alice after)) 0
     Spec.assertEqWith s "her one card is still in her library" (length (Game.zoneMembers Zone.Library S.alice after)) 1

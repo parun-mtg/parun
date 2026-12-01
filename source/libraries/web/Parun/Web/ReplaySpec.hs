@@ -6,7 +6,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
   Spec.describe s "view" $ do
     Spec.it s "steps back only past the start and on only before the end" $ do
       let page at = Html.toText . Replay.view $ frame {Replay.position = at}
-          off :: (Stack.HasCallStack) => String -> Natural -> Bool
+          off :: (Stack.HasCallStack) => String -> Natural.Natural -> Bool
           off label at = Text.isInfixOf (Text.pack "disabled=\"\"") . Text.takeWhile (/= '>') . snd . Text.breakOn (Text.pack ("aria-label=\"" <> label <> "\"")) $ page at
       Spec.assertEq s (fmap (\label -> (off label 0, off label 3)) ["First position", "Previous turn", "Previous position", "Next position", "Next turn", "Last position"]) [(True, False), (True, False), (True, False), (False, True), (False, True), (False, True)]
 
@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "previous turn" (fmap (going "Previous turn") [1, 2, 3]) (fmap Just [0, 0, 2])
 
     Spec.it s "steps from where it stands when read, so taps queued meanwhile add up" $ do
-      let from :: Natural -> [Replay.Step] -> Natural
+      let from :: Natural.Natural -> [Replay.Step] -> Natural.Natural
           from = Foldable.foldl' (Replay.stepTo [0, 2, 4] 6)
       Spec.assertEqWith s "three steps on" (from 1 (replicate 3 Replay.MkStepOn)) 4
       Spec.assertEqWith s "two turns on" (from 1 [Replay.MkTurnOn, Replay.MkTurnOn]) 4
@@ -86,7 +86,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       let page playing at = Replay.view frame {Replay.playing = playing, Replay.position = at}
           tapped label playing at = step label (page playing at) >>= \path -> Html.handler (Text.pack "click") path (page playing at)
           marked playing at = Text.isInfixOf (Text.pack "<main class=\"game replay autoplaying\"") (Html.toText (page playing at))
-          off :: (Stack.HasCallStack) => String -> Natural -> Bool
+          off :: (Stack.HasCallStack) => String -> Natural.Natural -> Bool
           off label at = Text.isInfixOf (Text.pack "disabled=\"\"") . Text.takeWhile (/= '>') . snd . Text.breakOn (Text.pack ("aria-label=\"" <> label <> "\"")) . Html.toText $ page False at
       Spec.assertEqWith s "play" (tapped "Play" False 1) (Just (Replay.MkPlay True))
       Spec.assertEqWith s "pause" (tapped "Pause" True 1) (Just (Replay.MkPlay False))
@@ -267,13 +267,13 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "again" (tapped "Play on again") (Just Replay.MkBranch)
 
 -- | The path to the step button a screen reader names this.
-step :: String -> Html.Html msg -> Maybe (Seq.Seq Natural)
+step :: String -> Html.Html msg -> Maybe (Seq.Seq Natural.Natural)
 step label = Html.search $ \node -> case node of
   Html.MkElement n -> Html.tag n == Text.pack "button" && Html.spoken node == Text.pack label
   Html.MkText _ -> False
 
 -- | A question of this seat's of this kind and offer.
-request :: Natural -> String -> Reply.Reply -> Request.Request
+request :: Natural.Natural -> String -> Reply.Reply -> Request.Request
 request seat kind offer = Request.MkRequest Nothing (Question.MkQuestion (PlayerId.MkPlayerId seat) (Text.pack kind) offer Nothing Nothing) Nothing 0
 
 -- | Two seats, as a scenario labels them.

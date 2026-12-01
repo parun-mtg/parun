@@ -1,6 +1,7 @@
 module Parun.Executable where
 
 import qualified Control.Exception as Exception
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Builder as Builder
@@ -14,7 +15,7 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Benchmark
 import qualified Parun.Benchmark.Config
 import qualified Parun.Codec.Card as Card
@@ -220,7 +221,7 @@ oracleCommand arguments = bare "oracle" "" [] (Just 0) arguments >>= oracle . Ba
 -- ('Bare.Flag.reading'), under the usage of its name and positional arguments
 -- ('Bare.Flag.usage'), those checked against the names required and the most
 -- allowed; or the exit refusing it.
-bare :: String -> String -> [String] -> Maybe Natural -> [String] -> IO Bare.Config.Config
+bare :: String -> String -> [String] -> Maybe Natural.Natural -> [String] -> IO Bare.Config.Config
 bare name positional required most arguments = CommandLine.configured (Bare.Flag.usage Bare.Flag.reading name positional) Bare.Config.help (Bare.Flag.fromArguments Bare.Flag.reading arguments >>= uncurry (Bare.Config.fromFlags required most) >>= CommandLine.withData Bare.Config.help Bare.Config.dataRoot)
 
 -- | Reads script/ingest/candidates.jq's reduction of MTGJSON's AtomicCards and
@@ -354,7 +355,7 @@ translate dataRoot mtgishPath candidatesPath out set requested = do
     inSet code value = do
       fields <- Common.asObject value
       name <- Common.field "name" fields >>= Common.asText
-      sets <- maybe (Right []) (Common.asArray Monad.>=> traverse Common.asText) (Common.optionalField "printings" fields)
+      sets <- maybe (Right []) (Common.asArray >=> traverse Common.asText) (Common.optionalField "printings" fields)
       pure [name | elem code sets]
 
 -- A file's text, or an exit naming it when it is not UTF-8.

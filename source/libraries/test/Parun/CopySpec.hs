@@ -148,7 +148,6 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PaymentDecision as PaymentDecision
@@ -174,7 +173,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- The battlefield objects whose PRINTED card has this name (a printed card is
 -- unchanged by copying -- only the object's projected characteristics change).
-printedOnBattlefield :: String -> GameState.GameState -> [ObjectId]
+printedOnBattlefield :: String -> GameState.GameState -> [ObjectId.ObjectId]
 printedOnBattlefield name gs =
   let isIt oid = maybe False (\f -> Face.name f == CardName.MkCardName (Text.pack name)) (Game.faceOf oid gs)
    in filter isIt (Set.toList (GameState.battlefield gs))
@@ -182,18 +181,18 @@ printedOnBattlefield name gs =
 -- Whether an object is still on the battlefield -- what a destroy is read
 -- through, where printedOnBattlefield above answers by PRINTED name and so
 -- cannot tell two copies of one card apart.
-onBattlefield :: ObjectId -> GameState.GameState -> Bool
+onBattlefield :: ObjectId.ObjectId -> GameState.GameState -> Bool
 onBattlefield oid gs = Set.member oid (GameState.battlefield gs)
 
-clonesOnBattlefield :: GameState.GameState -> [ObjectId]
+clonesOnBattlefield :: GameState.GameState -> [ObjectId.ObjectId]
 clonesOnBattlefield = printedOnBattlefield "Clone"
 
-cloneOnBattlefield :: GameState.GameState -> Maybe ObjectId
+cloneOnBattlefield :: GameState.GameState -> Maybe ObjectId.ObjectId
 cloneOnBattlefield = Maybe.listToMaybe . clonesOnBattlefield
 
 -- The highest-id (most recently entered) object in a list. Total (no partial
 -- `maximum`): sort descending by Down, take the head via listToMaybe.
-newest :: [ObjectId] -> Maybe ObjectId
+newest :: [ObjectId.ObjectId] -> Maybe ObjectId.ObjectId
 newest = Maybe.listToMaybe . List.sortOn Ord.Down
 
 -- Answers the as-enters copy choice with ONE NAMED object, whatever else is
@@ -205,7 +204,7 @@ newest = Maybe.listToMaybe . List.sortOn Ord.Down
 -- the lying interpreter. legalCopyTargets is the ONLY thing enforcing CR
 -- 614.12a's same-batch exclusion, so an unchecked answer would let a Clone copy
 -- something it may not.
-copyNamed :: ObjectId -> Prompt.Prompt r -> r
+copyNamed :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 copyNamed wanted p = case p of
   Prompt.ChooseCopyTarget {} -> Just wanted
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
@@ -234,7 +233,7 @@ declineCopy p = case p of
 -- orders any trigger batch as it arrives. Pinned rather than searched, `rites`'
 -- posture: an answerer that looked for a legal creature would find the other one
 -- after a mutation and repair the assertion.
-targeting :: ObjectId -> Prompt.Prompt r -> r
+targeting :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 targeting victim p = case p of
   Prompt.ChooseTargets _ _ _ sets -> Map.map (const (Set.singleton (Recipient.ToCreature victim))) sets
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
@@ -245,7 +244,7 @@ targeting victim p = case p of
 -- instead of building a Recipient: the pool decides which constructor the offer
 -- wears, and a hand-built one of another shape is a different recipient that CR
 -- 608.2b's re-read at resolution drops silently.
-aimByFiltering :: ObjectId -> Prompt.Prompt r -> r
+aimByFiltering :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimByFiltering oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter ((== Just oid) . Recipient.objectOf) offered) sets
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
@@ -253,7 +252,7 @@ aimByFiltering oid p = case p of
   _ -> S.identityAnswer p
 
 -- The tokens on the battlefield (CR 111.6), newest first.
-tokensOnBattlefield :: GameState.GameState -> [ObjectId]
+tokensOnBattlefield :: GameState.GameState -> [ObjectId.ObjectId]
 tokensOnBattlefield gs = List.sortOn Ord.Down (filter (`Game.isToken` gs) (Set.toList (GameState.battlefield gs)))
 
 -- alice casts `spell` (paying from lands already in play) and the stack top
@@ -299,7 +298,7 @@ readiedForAlice gs =
 -- `aimByFiltering`, plus CR 603.5's "you may" taken. Vesuvan Doppelganger's
 -- quoted trigger is both optional and targeted, and declining it would leave the
 -- copy it already is.
-becomesCopyOf :: ObjectId -> Prompt.Prompt r -> r
+becomesCopyOf :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 becomesCopyOf victim p = case p of
   Prompt.ChooseOptional {} -> OptionalDecision.Exercises
   _ -> aimByFiltering victim p
@@ -951,7 +950,7 @@ spec s registry = Spec.describe s "Parun.Engine.Copy" $ do
 -- hand, so a second card in it must be appended. Group-local rather than in
 -- Parun.Support: Parun.CounterspellSpec keeps its own copy of the same shape, and
 -- Parun.Support rebuilds every spec in the tree.
-handAppend :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> (ObjectId, GameState.GameState)
+handAppend :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 handAppend printing pid gs =
   let (printingId, gsP) = Game.intern printing gs
       (oid, gs1) = Game.freshObjectId gsP
@@ -963,7 +962,7 @@ handAppend printing pid gs =
    in ( oid,
         gs2
           { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.hand = Map.insertWith (Seq.><) pid (Seq.singleton oid) (GameState.hand gs2)
+            GameState.hand = Map.insertWith (<>) pid (Seq.singleton oid) (GameState.hand gs2)
           }
       )
 
@@ -985,7 +984,7 @@ promisesCarol p = case p of
   _ -> S.identityAnswer p
 
 -- The stack's top object, which after a cast is the spell just cast.
-topOfStack :: GameState.GameState -> Maybe ObjectId
+topOfStack :: GameState.GameState -> Maybe ObjectId.ObjectId
 topOfStack = Maybe.listToMaybe . (TurnRegisters.stack . GameState.turn)
 
 -- Resolve one object and settle: CR 704 runs between resolutions, which is
@@ -995,7 +994,7 @@ resolveOne answer gs = snd (Engine.runGamePure answer gs (Stack.resolveTop >> En
 
 -- Synthetic Mimicry's announcement, pinned per slot name and FILTERED out of the
 -- offered set for pinTarget's reason: `subject` becomes a copy of `original`.
-aimMimicry :: ObjectId -> ObjectId -> Prompt.Prompt r -> r
+aimMimicry :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 aimMimicry subjectId originalId p = case p of
   Prompt.ChooseTargets _ _ _ asked ->
     Map.mapWithKey
@@ -1155,7 +1154,7 @@ drainStack answer =
 -- Evangel is a black 2/2 with no abilities at all, alice's Giant Spider a green
 -- 2/4 whose one keyword (reach) mints nothing, and Setup.emptyGame puts no land
 -- down. Returns the Shapeshifter, the Evangel, the Spider and the board.
-becameCopyBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId, ObjectId, ObjectId, GameState.GameState)
+becameCopyBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 becameCopyBoard shapeshifter evangel spider original =
   let (shifterId, board0) = S.addPermanent shapeshifter S.alice (Setup.emptyGame S.bothPlayers)
       (evangelId, board1) = S.addPermanent evangel S.bob board0
@@ -1169,7 +1168,7 @@ becameCopyBoard shapeshifter evangel spider original =
 
 -- Mark `amount` damage on one permanent through the funnel that consults the
 -- replacement effects, then run CR 704's state-based actions.
-dealTo :: ObjectId -> ObjectId -> Natural.Natural -> GameState.GameState -> GameState.GameState
+dealTo :: ObjectId.ObjectId -> ObjectId.ObjectId -> Natural.Natural -> GameState.GameState -> GameState.GameState
 dealTo src victim amount gs =
   S.settleSba
     ( S.runPure
@@ -1382,7 +1381,7 @@ copiedAbilitySpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
 -- reordering of the card file cannot silently aim these cases at the
 -- spell-copying legs and have the activation refuse for want of a target --
 -- copyPermanentSpell's reason, one ability along.
-engineAbilityCopyingAbilities :: ObjectId -> GameState.GameState -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+engineAbilityCopyingAbilities :: ObjectId.ObjectId -> GameState.GameState -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 engineAbilityCopyingAbilities engineId gs =
   List.find
     ((== Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) . Cost.Type.mana . ActivatedAbility.cost)
@@ -1566,7 +1565,7 @@ zadaSpec s registry =
       -- The Growth is aimed at Zada and at nothing else, which is the trigger's
       -- whole condition; the copies' targets are the effect's and reach no
       -- prompt at all.
-      atZada :: ObjectId -> Prompt.Prompt r -> r
+      atZada :: ObjectId.ObjectId -> Prompt.Prompt r -> r
       atZada zadaId p = case p of
         Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter ((== Just zadaId) . Recipient.objectOf) offered) asked
         _ -> S.identityAnswer p
@@ -1648,7 +1647,7 @@ ivySpec s registry =
               -- bob aims the Growth at his Spider and carol the Cancel at the
               -- Growth's stack object (CR 400.7 gave it a new id), each FILTERED
               -- out of the offered set.
-              aimed :: [ObjectId] -> Prompt.Prompt r -> r
+              aimed :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
               aimed victims p = case p of
                 Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter (maybe False (`elem` victims) . Recipient.objectOf) offered) asked
                 Prompt.ChooseOptional {} -> OptionalDecision.Exercises
@@ -1690,7 +1689,7 @@ ivySpec s registry =
           Spec.assertEqWith s "CR 701.6a the countered Growth pumped nothing, and the Spider stays 2/4" (S.powerToughnessOf spiderId after) (Just (2, 4))
 
 -- The stack's last object, failing the test on an empty stack.
-lastOnStack :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> m ObjectId
+lastOnStack :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> m ObjectId.ObjectId
 lastOnStack s g = maybe (Spec.assertFailure s "the stack is empty") (pure . snd) (List.unsnoc (TurnRegisters.stack (GameState.turn g)))
 
 -- CR 115.1's "targets only a single ..." NARROWED by a description of the one
@@ -1731,7 +1730,7 @@ leylineOfResonanceSpec s registry =
       -- recipient: CR 608.2b re-reads what was chosen. Reaches the cast and CR
       -- 707.10c's re-target prompt alike, so each phase below is run with its
       -- own.
-      aimAt :: ObjectId -> Prompt.Prompt r -> r
+      aimAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
       aimAt oid p = case p of
         Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter ((== Just oid) . Recipient.objectOf) offered) asked
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
@@ -1768,7 +1767,7 @@ leylineOfResonanceSpec s registry =
 -- alice with one copy of `card` in her graveyard and `lands` untapped, holding
 -- priority in her main phase with an empty stack, so CR 602.5d's sorcery timing
 -- is met. `twins` more copies of `card` sit on her battlefield.
-graveyardCopyBoard :: Printing.Printing -> Printing.Printing -> Int -> Int -> (ObjectId, [ObjectId], GameState.GameState)
+graveyardCopyBoard :: Printing.Printing -> Printing.Printing -> Int -> Int -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
 graveyardCopyBoard card land lands twins =
   let add (ids, gs) _ = let (oid, gs') = S.addPermanent card S.alice gs in (ids <> [oid], gs')
       (twinIds, withTwins) = List.foldl' add ([], S.landsInPlay land lands) [1 .. twins]
@@ -1788,14 +1787,14 @@ graveyardCopyBoard card land lands twins =
 -- Activate the one ability the graveyard card offers and resolve it, under a
 -- given answerer, for a token whose own entry asks something (Vizier of Many
 -- Faces' copy choice).
-activateFromGraveyardWith :: (forall r. Prompt.Prompt r -> r) -> ObjectId -> GameState.GameState -> GameState.GameState
+activateFromGraveyardWith :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 activateFromGraveyardWith answer gyId gs = case Activatable.abilitiesFor gyId gs of
   [ability] -> S.runPure answer gs (Activate.activateAbility S.alice gyId ability >> Stack.resolveTop)
   _ -> gs
 
 -- Is Doom Blade, sitting in alice's hand, castable? CR 601.2c: only with a legal
 -- target, and its one slot is "target nonblack creature".
-doomBladeOffered :: ObjectId -> GameState.GameState -> Bool
+doomBladeOffered :: ObjectId.ObjectId -> GameState.GameState -> Bool
 doomBladeOffered bladeId gs =
   any
     ( \a -> case a of
@@ -1954,18 +1953,18 @@ naming reference name decision p = case p of
   _ -> S.identityAnswer p
 
 -- alice casts Clone and copies `original` as it enters (CR 707.5).
-cloneOnto :: Printing.Printing -> ObjectId -> GameState.GameState -> GameState.GameState
+cloneOnto :: Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 cloneOnto clone original board =
   let (_, staged) = S.spellOnStack clone S.alice board
    in snd (Engine.runGamePure (copyingOnto original) staged (Stack.resolveTop >> Engine.settleForPriority))
 
-copyingOnto :: ObjectId -> Prompt.Prompt r -> r
+copyingOnto :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 copyingOnto original p = case p of
   Prompt.ChooseCopyTarget {} -> Just original
   _ -> S.identityAnswer p
 
 -- Aims every target slot at this card when it is offered.
-targetingCard :: ObjectId -> Prompt.Prompt r -> r
+targetingCard :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 targetingCard card p = case p of
   Prompt.ChooseTargets _ _ _ sets -> S.preferring ((== Just card) . Recipient.objectOf) sets
   _ -> S.identityAnswer p

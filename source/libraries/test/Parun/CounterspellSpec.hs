@@ -30,7 +30,7 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Natural as Natural
-import Parun.PreventionSpec (newestNamed)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -1521,7 +1521,7 @@ homecomingChain s registry cardName swap = do
       (evolutionId, g4) = S.addHandCard artificialEvolution S.alice g3
       onStack = S.runPure (aimAtObject pikerCardId) g4 (S.cast S.alice homecomingId)
       after = resolveHacked swap onStack evolutionId
-  pure (newestNamed (S.printingName piker) after, after)
+  pure (PreventionSpec.newestNamed (S.printingName piker) after, after)
 
 -- Synthetic Warding Sigil {W} Instant, whole text: "Put a hexproof from Zombies
 -- counter on target creature." Effect.PutCounters' kind. Synthetic for Warded

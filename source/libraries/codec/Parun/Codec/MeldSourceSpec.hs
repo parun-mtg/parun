@@ -1,6 +1,6 @@
 module Parun.Codec.MeldSourceSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MeldSource as MeldSource
 import qualified Parun.JsonCodec.Common as Common
@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.MeldSource" $ do
       MeldSource.codec
       MeldSource.MkMeldSource
         { MeldSource.result = PrintingId.MkPrintingId 8,
-          MeldSource.components = ComponentCard.MkComponentCard (PrintingId.MkPrintingId 9) Nothing Nothing NonEmpty.:| [ComponentCard.MkComponentCard (PrintingId.MkPrintingId 10) Nothing Nothing]
+          MeldSource.components = ComponentCard.MkComponentCard (PrintingId.MkPrintingId 9) Nothing Nothing :| [ComponentCard.MkComponentCard (PrintingId.MkPrintingId 10) Nothing Nothing]
         }
       " {\"result\":8,\"components\":[{\"printing\":9},{\"printing\":10}]} "
   Spec.it s "has a schema" $

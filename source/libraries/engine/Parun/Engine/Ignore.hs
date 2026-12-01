@@ -27,15 +27,14 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Expiry as Expiry
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
-import Parun.Types.Keyword (Keyword)
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StoredEffects as StoredEffects
 
@@ -53,7 +52,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- grant the permission on one of several, and each grant is its own offer. No
 -- printing grants two -- the four producers print one sentence each -- so the
 -- list is a singleton for every card in the pool.
-ignoreGrants :: ObjectId -> GameState -> [(AbilityName.AbilityName, Cost.Type.Cost Keyword)]
+ignoreGrants :: ObjectId.ObjectId -> GameState.GameState -> [(AbilityName.AbilityName, Cost.Type.Cost Keyword.Keyword)]
 ignoreGrants oid gs =
   Maybe.mapMaybe
     ( \action -> case action of
@@ -65,7 +64,7 @@ ignoreGrants oid gs =
 -- What this permanent charges to be ignored under this ability's name, if its
 -- rules text grants that at all. FIRST grant wins where a face somehow named
 -- one ability twice; no printing does.
-ignoreCostOf :: ObjectId -> AbilityName.AbilityName -> GameState -> Maybe (Cost.Type.Cost Keyword)
+ignoreCostOf :: ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> Maybe (Cost.Type.Cost Keyword.Keyword)
 ignoreCostOf oid name gs = case fmap snd (filter (\(n, _) -> n == name) (ignoreGrants oid gs)) of
   [] -> Nothing
   c : _ -> Just c
@@ -105,7 +104,7 @@ ignoreCostOf oid name gs = case fmap snd (filter (\(n, _) -> n == name) (ignoreG
 -- spends the cost again and changes nothing else -- which is why affectedBy is
 -- asked over the UNFILTERED gather rather than over
 -- Parun.Engine.PlayerEffect.applying.
-canIgnore :: PlayerId -> ObjectId -> AbilityName.AbilityName -> GameState -> Bool
+canIgnore :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> Bool
 canIgnore pid oid name gs = case ignoreCostOf oid name gs of
   Nothing -> False
   Just cost -> (PlayerEffect.affectedBy pid oid name gs || affectedThrough pid oid name gs) && Cost.canPay PaymentSubject.ForNeither pid oid cost gs
@@ -118,7 +117,7 @@ canIgnore pid oid name gs = case ignoreCostOf oid name gs of
 -- Both object-axis carriers, since Volrath's Curse's one sentence states its
 -- combat restrictions and its activation prohibition under the same name; each
 -- answers a list of ids and neither hands over a constructor.
-affectedThrough :: PlayerId -> ObjectId -> AbilityName.AbilityName -> GameState -> Bool
+affectedThrough :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> Bool
 affectedThrough pid oid name gs =
   any
     (\subject -> Projection.controllerOf subject gs == Just pid)
@@ -127,7 +126,7 @@ affectedThrough pid oid name gs =
 -- Every (permanent, ability name) this player may pay to ignore right now, in
 -- battlefield order -- what Action.Ignore is built from, the shape
 -- Room.unlockable has.
-ignorable :: PlayerId -> GameState -> [(ObjectId, AbilityName.AbilityName)]
+ignorable :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, AbilityName.AbilityName)]
 ignorable pid gs = do
   oid <- Set.toAscList (GameState.battlefield gs)
   (name, _) <- ignoreGrants oid gs
@@ -146,7 +145,7 @@ ignorable pid gs = do
 -- Parun.Types.Duration, and CR 116.2d's is not printed as one -- see
 -- Parun.Types.SpecialAction on why the duration is not carried. CR 514.2 is what
 -- AtCleanup means, and "until end of turn" is what every producer says.
-ignore :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> ObjectId -> AbilityName.AbilityName -> Game ()
+ignore :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName -> Game.Game ()
 ignore perform pid oid name = do
   before <- State.get
   case ignoreCostOf oid name before of

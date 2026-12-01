@@ -13,7 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Phase as Codec.Phase
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Offer as Offer
@@ -101,7 +101,7 @@ data Step
 
 -- | The position a step goes to from `at`, of `count` positions, turns
 -- beginning at `starts`.
-stepTo :: [Natural] -> Natural -> Natural -> Step -> Natural
+stepTo :: [Natural.Type.Natural] -> Natural.Type.Natural -> Natural.Type.Natural -> Step -> Natural.Type.Natural
 stepTo starts count at way = case way of
   MkToStart -> 0
   MkTurnBack -> Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter (< at) starts)))
@@ -180,11 +180,11 @@ data Frame = MkFrame
     seats :: [(PlayerId.PlayerId, Text.Text)],
     viewer :: PlayerId.PlayerId,
     -- | How many entries the run has taken: from 0 to `positions`.
-    position :: Natural,
+    position :: Natural.Type.Natural,
     -- | How many entries the timeline holds.
-    positions :: Natural,
+    positions :: Natural.Type.Natural,
     -- | The positions at which a turn begins (turnStarts), ascending.
-    turns :: [Natural],
+    turns :: [Natural.Type.Natural],
     -- | Whether the replay steps on by itself: page.js presses the next
     -- step while the page is marked so (`view`).
     playing :: Bool,
@@ -199,7 +199,7 @@ data Frame = MkFrame
     outcome :: Text.Text,
     -- | CR 730.1a: how many games the board's game is nested inside, as
     -- Request.depth counts them.
-    depth :: Natural,
+    depth :: Natural.Type.Natural,
     -- | The entry the run takes next in a line (lineOf); Nothing at the end.
     entryLine :: Maybe Text.Text,
     -- | The question the entry answers or is checked at, as its seat is sent it.
@@ -235,7 +235,7 @@ logOf = snd . readOn unread
 
 -- | A log read: how far the seat has read each game's (Log.unseen), and its
 -- entries, oldest first.
-type Logged = (Map.Map (PlayerId.PlayerId, Natural) (Natural, Natural), Seq.Seq Log.Entry)
+type Logged = (Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), Seq.Seq Log.Entry)
 
 -- | Nothing read yet.
 unread :: Logged
@@ -413,7 +413,7 @@ seatName frame pid = maybe (Wording.player pid) snd (List.find ((== pid) . fst) 
 
 -- | The positions at which a turn begins: the first entry's, and each
 -- entry's whose turn differs from the entry's before it.
-turnStarts :: [Timed.Timed] -> [Natural]
+turnStarts :: [Timed.Timed] -> [Natural.Type.Natural]
 turnStarts timed =
   let turned = fmap (When.turn . Timed.when) timed
    in [i | (i, t, before) <- zip3 [0 ..] turned (Nothing : fmap Just turned), Just t /= before]

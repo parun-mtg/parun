@@ -10,6 +10,7 @@ module Parun.PlanechaseSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -17,8 +18,8 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
-import Parun.CastProhibitionSpec (playEveryLand)
+import qualified Numeric.Natural as Natural
+import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.CombatRestriction as CombatRestriction
@@ -110,7 +111,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     tazeem <- S.printingOf s registry "Tazeem"
     let alices = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList [academy, tazeem]))}
         bobs = Deck.fromCards (Map.singleton forest 20)
-        started = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) NonEmpty.:| [(S.bob, bobs)]))
+        started = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, bobs)]))
     Spec.assertEqWith s "one plane is face up" (length (Planechase.faceUp started)) 1
     Spec.assertEqWith s "and the other is still alice's planar deck" (length (Planechase.deckOf S.alice started)) 1
     Spec.assertEqWith s "and neither is in her library" (length (Game.zoneMembers Zone.Library S.alice started)) 13
@@ -321,7 +322,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
         (second, withSecond) = S.addPermanent piker S.carol withFirst
         (bobs, withBobs) = S.addPermanent piker S.bob withSecond
         ranged = S.withRange 1 (inMain S.alice (S.markDamage dying 3 withBobs))
-        share :: PlayerId.PlayerId -> Recipient.Recipient -> Natural
+        share :: PlayerId.PlayerId -> Recipient.Recipient -> Natural.Natural
         share pid r = if (pid == S.carol) == (Recipient.objectOf r == Just first) then 2 else 1
         answer :: Prompt.Prompt r -> r
         answer p = case p of
@@ -491,8 +492,8 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     board <- planarBoard s registry ["Naya", "Academy at Tolaria West"]
     buried <- planarBoard s registry ["Academy at Tolaria West", "Naya"]
     let withHand gs = inMain S.alice (List.foldl' (\g _ -> snd (S.addHandCard mountain S.alice g)) gs [1 .. 5 :: Int])
-        played = playEveryLand (withHand board)
-        held = playEveryLand (withHand buried)
+        played = CastProhibitionSpec.playEveryLand (withHand board)
+        held = CastProhibitionSpec.playEveryLand (withHand buried)
     Spec.assertEqWith s "CR 305.2 under Naya all five Mountains landed" (S.countOnBattlefieldByName (S.printingName mountain) S.alice played) 5
     Spec.assertEqWith s "with Naya in the planar deck only one did" (S.countOnBattlefieldByName (S.printingName mountain) S.alice held) 1
     Spec.assertEqWith s "and four are still in her hand" (S.handSize S.alice held) 4
@@ -791,8 +792,8 @@ grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
     planes <- traverse (S.printingOf s registry) ["Tazeem", "Academy at Tolaria West", "Naya"]
     let deck = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))}
         pids = fmap PlayerId.MkPlayerId [0 .. 7]
-        start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 NonEmpty.:| drop 1 pids))
-        started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 NonEmpty.:| drop 1 pids)))
+        start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
+        started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 :| drop 1 pids)))
         faceUps = List.sort [(Projection.controllerOf oid started, fmap Object.owner (Game.lookupObject oid started)) | oid <- Planechase.faceUp started]
         holders = List.sort [(Just pid, Just pid) | pid <- fmap TurnMarker.holder (GameState.turnMarkers started)]
     Spec.assertEqWith s "the premise: two markers" (length (GameState.turnMarkers started)) 2
@@ -943,7 +944,7 @@ grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
 -- Run marker `n`'s Grand Melee units alone, each answered by `answer`, until
 -- `phase` is the one its turn runs next; each target menu offered meanwhile,
 -- by slot, appended to the list. Bounded at 400 units.
-unitsOf :: (forall r. Prompt.Prompt r -> r) -> Natural -> Phase.Phase -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]) -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)])
+unitsOf :: (forall r. Prompt.Prompt r -> r) -> Natural.Natural -> Phase.Phase -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]) -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)])
 unitsOf answer n phase = go (400 :: Int)
   where
     go budget (gs, offers)
@@ -959,7 +960,7 @@ unitsOf answer n phase = go (400 :: Int)
       _ -> pure (answer p)
 
 -- Marker `n`'s turn's registers, worked or parked.
-registersOf :: Natural -> GameState.GameState -> Maybe TurnRegisters.TurnRegisters
+registersOf :: Natural.Natural -> GameState.GameState -> Maybe TurnRegisters.TurnRegisters
 registersOf n gs
   | Turn.workedMarker gs == Just n = Just (GameState.turn gs)
   | otherwise = Map.lookup n (GameState.parkedTurns gs)
@@ -968,13 +969,13 @@ registersOf n gs
 -- seat named bringing a planar deck stacked in the order named, top first,
 -- twenty Forests in every library, and each marker holder's starting plane face
 -- up under their marker (CR 901.14a). No opening hands.
-meleePlanarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
+meleePlanarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
 meleePlanarBoard s registry n seats = do
   forest <- S.printingOf s registry "Forest"
   planar <- traverse (\(pid, order) -> (\planes -> (pid, Map.fromSet (const 1) (Set.fromList planes))) <$> traverse (S.printingOf s registry) order) seats
   let pids = fmap PlayerId.MkPlayerId [0 .. n - 1]
       deck pid = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = maybe Map.empty (Map.singleton SideDeck.Planar) (List.lookup pid planar)}
-      start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 NonEmpty.:| drop 1 pids))
+      start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
       built = S.runPure S.identityAnswer start (mapM_ (\pid -> Setup.createDeck pid (deck pid)) pids)
       rank order oid = maybe (length order) (\face -> Maybe.fromMaybe (length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
       stacked = Game.overSideDecks SideDeck.Planar (Map.mapWithKey (\pid d -> maybe d (\order -> Seq.sortOn (rank order) d) (List.lookup pid seats))) built
@@ -1124,7 +1125,7 @@ enigmaAnswer alices bobs p = case p of
 
 -- The planar die shows `n`, and a choice among cards takes the last one
 -- offered, which is not the default.
-rollingKeepingLast :: Natural -> Prompt.Prompt r -> r
+rollingKeepingLast :: Natural.Natural -> Prompt.Prompt r -> r
 rollingKeepingLast n p = case p of
   Prompt.ChooseCardFromAmong _ _ _ candidates -> NonEmpty.last candidates
   _ -> rolling n p
@@ -1226,7 +1227,7 @@ endStep pid gs =
    in S.runPure S.identityAnswer begun Engine.priorityLoop
 
 -- Answer the planar die with this number and everything else by identity.
-rolling :: Natural -> Prompt.Prompt r -> r
+rolling :: Natural.Natural -> Prompt.Prompt r -> r
 rolling n p = case p of
   Prompt.RollDie _ -> n
   _ -> S.identityAnswer p
@@ -1268,7 +1269,7 @@ bottomFirst gs bottommost p = case p of
   _ -> S.identityAnswer p
 
 -- alice rolls the planar die showing `n`, and whatever it triggers resolves.
-rollAndResolve :: Natural -> GameState.GameState -> GameState.GameState
+rollAndResolve :: Natural.Natural -> GameState.GameState -> GameState.GameState
 rollAndResolve n gs = S.runPure (rolling n) gs (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
 
 -- Raiders' Allegiance, Plane -- Ixalan (un-set, Oracle text checked on

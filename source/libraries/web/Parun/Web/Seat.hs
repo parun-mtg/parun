@@ -9,7 +9,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Play.Wording as Wording
@@ -60,7 +60,7 @@ data Seat = MkSeat
     latest :: Map.Map PlayerId.PlayerId Request.Request,
     -- | The game as each seat the page plays sees it at a decision another
     -- seat makes since, and its depth (stand).
-    standing :: Map.Map PlayerId.PlayerId (PlayerView.PlayerView, Natural),
+    standing :: Map.Map PlayerId.PlayerId (PlayerView.PlayerView, Natural.Natural),
     -- | Every timed seat's clock (Web.Clock): a guest's page keeps what the
     -- host last sent it (Web.Clock.heard).
     clocks :: Web.Clock.Clocks,
@@ -82,7 +82,7 @@ loggedFor :: PlayerId.PlayerId -> Seat -> Seq.Seq Log.Entry
 loggedFor seat = Ending.loggedFor seat . sighted
 
 -- | How many entries a seat has logged since it last answered itself.
-freshOf :: PlayerId.PlayerId -> Seat -> Natural
+freshOf :: PlayerId.PlayerId -> Seat -> Natural.Natural
 freshOf seat state = Int.toNaturalSaturating (Seq.length (loggedFor seat state) - Map.findWithDefault 0 seat (decided state))
 
 -- | The page's state with the entries of the view its seat has not read yet
@@ -99,7 +99,7 @@ keepAsked request state =
 
 -- | The page's state with the game as `seat` sees it at a decision another
 -- seat makes, at this depth (Request.depth).
-stand :: PlayerId.PlayerId -> PlayerView.PlayerView -> Natural -> Seat -> Seat
+stand :: PlayerId.PlayerId -> PlayerView.PlayerView -> Natural.Natural -> Seat -> Seat
 stand seat shown depth state = state {standing = Map.insert seat (shown, depth) (standing state)}
 
 -- | What the seat the screen faces is shown while another seat decides: the

@@ -1,6 +1,6 @@
 module Parun.Types.PlayerCountersAre where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 
@@ -8,6 +8,6 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 data PlayerCountersAre = MkPlayerCountersAre
   { player :: Label.Label,
     kind :: PlayerCounterKind.PlayerCounterKind,
-    count :: Natural
+    count :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

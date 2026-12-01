@@ -1,6 +1,6 @@
 module Parun.Codec.ConjureCardsSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ConjureCards as ConjureCards
@@ -25,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.ConjureCards" $ do
     Common.assertCodec
       s
       codec
-      (ConjureCards.Written (Text.pack "Ornithopter" NonEmpty.:| []))
+      (ConjureCards.Written (Text.pack "Ornithopter" :| []))
       " {\"type\":\"Written\",\"value\":[\"Ornithopter\"]} "
   Spec.it s "Duplicate" $
     Common.assertCodec

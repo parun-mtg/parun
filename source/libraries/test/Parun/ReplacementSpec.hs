@@ -20,7 +20,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Parun.DamageReplacementSpec (graveyardNames)
+import qualified Parun.DamageReplacementSpec as DamageReplacementSpec
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Damage as Damage
@@ -34,7 +34,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import Parun.PreventionSpec (aimObject, answersFor, castAndResolve, counterBoard, countersOn, leylineShape, newestNamed, raceAnswer, theAbility, wasAskedForEntryOption, wasAskedToReplace)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -153,8 +153,8 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     let (_, g0) = S.addPermanent restInPeace S.alice (Setup.emptyGame S.bothPlayers)
         (_, g1) = S.addPermanent restInPeace S.alice g0
         (piker, g2) = S.addPermanent pikerPrinting S.bob g1
-        asked = answersFor S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
-    Spec.assertBool s (not (wasAskedToReplace asked)) "no ChooseReplacement was raised"
+        asked = PreventionSpec.answersFor S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
+    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace asked)) "no ChooseReplacement was raised"
   -- The other side of Replacement.readsApplier, and the reason it exists rather
   -- than a blanket "compare the controller too". Rest in Peace's pattern is
   -- the trivial Filter under ControllerRelation.Related AnyPlayer, so alice's copy
@@ -169,9 +169,9 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         (_, g1) = S.addPermanent restInPeace S.bob g0
         (piker, g2) = S.addPermanent pikerPrinting S.bob g1
         after = S.runPure S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
-        asked = answersFor S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
+        asked = PreventionSpec.answersFor S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
     Spec.assertEqWith s "the Piker was exiled, not buried" (Set.size (GameState.exile after)) 1
-    Spec.assertBool s (not (wasAskedToReplace asked)) "no ChooseReplacement was raised"
+    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace asked)) "no ChooseReplacement was raised"
   -- CR 704.3: "the game checks for any of the listed conditions for
   -- state-based actions, then performs all applicable state-based actions
   -- simultaneously as a single event." So the put-into-graveyard batch one
@@ -266,12 +266,12 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
                   { TurnRegisters.priority = Just S.alice
                   }
             }
-        activated = S.runPure (aimObject aura) ready (Activate.activateAbility S.alice coatingId (theAbility coating))
-        coated = S.runPure (aimObject aura) activated Stack.resolveTop
+        activated = S.runPure (PreventionSpec.aimObject aura) ready (Activate.activateAbility S.alice coatingId (PreventionSpec.theAbility coating))
+        coated = S.runPure (PreventionSpec.aimObject aura) activated Stack.resolveTop
         (withSpell, spellId) = S.handOne animator coated
-        entered = S.runPure (aimObject aura) withSpell (S.cast S.alice spellId >> Stack.resolveTop)
-        triggered = S.runPure (aimObject aura) entered Engine.settleForPriority
-        animated = S.runPure (aimObject aura) triggered Stack.resolveTop
+        entered = S.runPure (PreventionSpec.aimObject aura) withSpell (S.cast S.alice spellId >> Stack.resolveTop)
+        triggered = S.runPure (PreventionSpec.aimObject aura) entered Engine.settleForPriority
+        animated = S.runPure (PreventionSpec.aimObject aura) triggered Stack.resolveTop
         -- One pass, so the two state-based actions stay separately
         -- observable: CR 704.5p unattaches the animated Aura here and CR
         -- 704.5m buries it on the pass below.
@@ -314,7 +314,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         -- {B}: Regenerate this creature, activated and resolved, so the
         -- Skeletons carries CR 701.19a's shield and the Troll carries nothing
         -- but its printed text.
-        armed = S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice skel (theAbility drudgeSkeletons) >> Stack.resolveTop)
+        armed = S.runPure S.identityAnswer g2 (Activate.activateAbility S.alice skel (PreventionSpec.theAbility drudgeSkeletons) >> Stack.resolveTop)
         once = S.runPure S.identityAnswer armed (Event.destroy Settle.none Regenerability.Regenerable [troll, skel])
         twice = S.runPure S.identityAnswer once (Event.destroy Settle.none Regenerability.Regenerable [troll, skel])
     Spec.assertBool s (Set.member troll (GameState.battlefield once)) "the Troll survived the first destruction"
@@ -355,7 +355,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     uthdenTroll <- S.printingOf s registry "Uthden Troll"
     let base = S.landsInPlay mountain 1
         (troll, g1) = S.addPermanent uthdenTroll S.alice base
-        armed = S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice troll (theAbility uthdenTroll) >> Stack.resolveTop)
+        armed = S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice troll (PreventionSpec.theAbility uthdenTroll) >> Stack.resolveTop)
         -- 2 damage is lethal to a 2/2.
         hurt = S.runPure S.identityAnswer armed (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent troll (Recipient.ToCreature troll) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat])
         settled = S.settleSba hurt
@@ -394,11 +394,11 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     ashaya <- S.printingOf s registry "Ashaya, Soul of the Wild"
     bloodMoon <- S.printingOf s registry "Blood Moon"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, mine, _) = counterBoard forest battlegrowth [corpsejackMenace, ashaya, bloodMoon, pikerPrinting] []
+    let (gs, spellId, mine, _) = PreventionSpec.counterBoard forest battlegrowth [corpsejackMenace, ashaya, bloodMoon, pikerPrinting] []
     case mine of
       corpsejack : _ : _ : piker : _ ->
-        let after = castAndResolve (raceAnswer corpsejack piker) gs spellId
-         in Spec.assertEqWith s "one counter, not two" (countersOn CounterKind.PlusOnePlusOne piker after) 1
+        let after = PreventionSpec.castAndResolve (PreventionSpec.raceAnswer corpsejack piker) gs spellId
+         in Spec.assertEqWith s "one counter, not two" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne piker after) 1
       _ -> Spec.assertFailure s "fixture did not build four permanents"
   Spec.it s "CR 616.1 the engine ASKS -- it does not proceed on list order" $ do
     forest <- S.printingOf s registry "Forest"
@@ -406,11 +406,11 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     hardenedScales <- S.printingOf s registry "Hardened Scales"
     corpsejackMenace <- S.printingOf s registry "Corpsejack Menace"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, mine, _) = counterBoard forest battlegrowth [hardenedScales, corpsejackMenace, pikerPrinting] []
+    let (gs, spellId, mine, _) = PreventionSpec.counterBoard forest battlegrowth [hardenedScales, corpsejackMenace, pikerPrinting] []
     case mine of
       scales : _ : piker : _ ->
-        let asked = answersFor (raceAnswer scales piker) gs (S.cast S.alice spellId >> Stack.resolveTop)
-         in Spec.assertBool s (wasAskedToReplace asked) "a ChooseReplacement was raised"
+        let asked = PreventionSpec.answersFor (PreventionSpec.raceAnswer scales piker) gs (S.cast S.alice spellId >> Stack.resolveTop)
+         in Spec.assertBool s (PreventionSpec.wasAskedToReplace asked) "a ChooseReplacement was raised"
       _ -> Spec.assertFailure s "fixture did not build three permanents"
   Spec.it s "CR 614.1 Hardened Scales ignores a -1/-1 counter (whichKind)" $ do
     swamp <- S.printingOf s registry "Swamp"
@@ -421,8 +421,8 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         (scales, g1) = S.addPermanent hardenedScales S.alice base
         (piker, g2) = S.addPermanent pikerPrinting S.alice g1
         (g3, spellId) = S.handOne instillInfection g2
-        after = castAndResolve (raceAnswer scales piker) g3 spellId
-    Spec.assertEqWith s "one -1/-1 counter, unscaled" (countersOn CounterKind.MinusOneMinusOne piker after) 1
+        after = PreventionSpec.castAndResolve (PreventionSpec.raceAnswer scales piker) g3 spellId
+    Spec.assertEqWith s "one -1/-1 counter, unscaled" (PreventionSpec.countersOn CounterKind.MinusOneMinusOne piker after) 1
   -- CR 208.2b's own elision, at the ChoiceOf boundary: such an ability
   -- "lists two or more specific power and toughness values", so a
   -- single-option as-enters choice is not a 208.2b choice at all and
@@ -442,7 +442,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     let (src, g1) = S.addPermanent pikerPrinting S.alice (Setup.emptyGame S.bothPlayers)
         (mine, g2) = S.addPermanent pikerPrinting S.alice g1
         (theirs, g3) = S.addPermanent pikerPrinting S.bob g2
-        g4 = S.addReplacement (leylineShape src (fst (Game.freshTimestamp g3))) g3
+        g4 = S.addReplacement (PreventionSpec.leylineShape src (fst (Game.freshTimestamp g3))) g3
         after = S.runPure S.identityAnswer g4 (Event.changeZone Settle.none mine Zone.Graveyard >> Event.changeZone Settle.none theirs Zone.Graveyard)
     Spec.assertEqWith s "alice's own card reaches her graveyard" (length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     Spec.assertEqWith s "bob's does not" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 0
@@ -455,7 +455,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
         (src, g1) = S.addPermanent pikerPrinting S.alice (Setup.emptyGame S.bothPlayers)
         (oid, g2) = S.addPermanent pikerPrinting S.alice g1
-        g3 = S.addReplacement (leylineShape src (fst (Game.freshTimestamp g2))) g2
+        g3 = S.addReplacement (PreventionSpec.leylineShape src (fst (Game.freshTimestamp g2))) g2
         stolen =
           S.runPure S.identityAnswer g3 $
             Resolve.applyEffect S.noSource S.noSource S.bob (Map.singleton slot (Set.singleton (Recipient.ToObject oid))) (Map.singleton slot (Set.singleton (Recipient.ToObject oid))) (Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (ObjectRef.InSlot slot) Nothing (PlayerRef.Relative PlayerRelation.You)))
@@ -483,9 +483,9 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
               ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
             }
         g3 = S.addReplacement active g2
-        asked = answersFor S.identityAnswer g3 (Event.runEntry Settle.none Nothing Nothing Set.empty piker)
+        asked = PreventionSpec.answersFor S.identityAnswer g3 (Event.runEntry Settle.none Nothing Nothing Set.empty piker)
         after = S.runPure S.identityAnswer g3 (Event.runEntry Settle.none Nothing Nothing Set.empty piker)
-    Spec.assertBool s (not (wasAskedForEntryOption asked)) "no ChooseEntryOption was raised"
+    Spec.assertBool s (not (PreventionSpec.wasAskedForEntryOption asked)) "no ChooseEntryOption was raised"
     Spec.assertEqWith s "the sole option applied anyway" (Projection.powerOf piker after) (Just 3)
   -- #79: resolveDestruction answers with the SETTLED object, not a Bool. The
   -- identity of what the CR 616.1 loop hands back is what Event.destroy must
@@ -685,9 +685,9 @@ galvanicBlastSpec s registry =
       galvanicBlast <- S.printingOf s registry "Galvanic Blast"
       let (three, threeId) = metalcraftBoard mountain myr galvanicBlast 3 []
           (four, fourId) = metalcraftBoard mountain myr galvanicBlast 4 []
-          after = castAndResolve atBob three threeId
+          after = PreventionSpec.castAndResolve atBob three threeId
       Spec.assertEqWith s "at three, bob takes 4" (S.lifeOf S.bob after) (Just 16)
-      Spec.assertEqWith s "at four, still 4 -- not back down to the printed 2" (S.lifeOf S.bob (castAndResolve atBob four fourId)) (Just 16)
+      Spec.assertEqWith s "at four, still 4 -- not back down to the printed 2" (S.lifeOf S.bob (PreventionSpec.castAndResolve atBob four fourId)) (Just 16)
       -- CR 614.3's "until they're used up": the row applied, so Uses.Once spent
       -- it. Nothing is left to replace a later damage event this turn.
       Spec.assertEqWith s "and the one-shot was consumed" (StoredEffects.replacements (GameState.stored after)) []
@@ -782,10 +782,10 @@ voltaicSurgeSpec s registry =
       (_, (gs, surgeId, bolts, splitters)) <- board 3
       case (bolts, splitters) of
         ([first_, second], doomed : _) -> do
-          let armed = castAndResolve atBob gs surgeId
-              doubled = castAndResolve atBob armed first_
+          let armed = PreventionSpec.castAndResolve atBob gs surgeId
+              doubled = PreventionSpec.castAndResolve atBob armed first_
               shrunk = S.runPure S.identityAnswer doubled (Event.destroy Settle.none Regenerability.Regenerable [doomed])
-              after = castAndResolve atBob shrunk second
+              after = PreventionSpec.castAndResolve atBob shrunk second
           Spec.assertEqWith s "the first Firebolt is doubled while alice controls three artifacts" (S.lifeOf S.bob doubled) (Just 16)
           Spec.assertEqWith s "the second lands at its printed 2 once one artifact is gone" (S.lifeOf S.bob after) (Just 14)
           -- By NAME rather than by a controls-count: alice owns every artifact
@@ -894,7 +894,7 @@ gatherSpecimensSpec s registry =
         coatingId : _ ->
           let armed = S.runPure S.identityAnswer gs (S.cast S.alice gatherId >> Stack.resolveTop)
               after = S.runPure S.identityAnswer armed (S.cast S.bob coatingId >> Stack.resolveTop)
-           in case newestNamed (CardName.MkCardName $ Text.pack "Liquimetal Coating") after of
+           in case PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Liquimetal Coating") after of
                 Nothing -> Spec.assertFailure s "the Coating did not reach the battlefield"
                 Just coatingObj -> Spec.assertEqWith s "an artifact is not a creature" (Projection.controllerOf coatingObj after) (Just S.bob)
         _ -> Spec.assertFailure s "fixture did not deal bob a card"
@@ -914,14 +914,14 @@ gatherSpecimensSpec s registry =
           armed = resolveFor S.bob bobGather (resolveFor S.alice aliceGather gs)
           gone = S.runPure S.identityAnswer armed (Departure.leaveGame Departure.Type.Conceded S.alice)
           entry = S.cast S.carol moeba >> Stack.resolveTop
-          asked = answersFor S.identityAnswer gone entry
+          asked = PreventionSpec.answersFor S.identityAnswer gone entry
           after = S.runPure S.identityAnswer gone entry
           moebaName = CardName.MkCardName $ Text.pack "Narcomoeba"
       Spec.assertEqWith s "both rows were floating before alice left" (length (StoredEffects.replacements (GameState.stored armed))) 2
-      case newestNamed moebaName after of
+      case PreventionSpec.newestNamed moebaName after of
         Just moebaObj -> do
           Spec.assertEqWith s "bob's row is the only one left, so the creature is bob's" (Projection.controllerOf moebaObj after) (Just S.bob)
-          Spec.assertBool s (not (wasAskedToReplace asked)) "no ChooseReplacement was raised"
+          Spec.assertBool s (not (PreventionSpec.wasAskedToReplace asked)) "no ChooseReplacement was raised"
           Spec.assertEqWith s "only bob's row survived alice's departure" (length (StoredEffects.replacements (GameState.stored gone))) 1
         Nothing -> Spec.assertFailure s "the creature did not reach the battlefield"
 
@@ -979,8 +979,8 @@ kismetSpec s registry =
       kismet <- S.printingOf s registry "Kismet"
       coldsteel <- S.printingOf s registry "Coldsteel Heart"
       let (gs, _, heartId) = kismetBoard island pikerPrinting kismet coldsteel
-          asked = answersFor S.identityAnswer gs (S.cast S.alice heartId >> Stack.resolveTop)
-      Spec.assertBool s (wasAskedToReplace asked) "a ChooseReplacement was raised"
+          asked = PreventionSpec.answersFor S.identityAnswer gs (S.cast S.alice heartId >> Stack.resolveTop)
+      Spec.assertBool s (PreventionSpec.wasAskedToReplace asked) "a ChooseReplacement was raised"
 
 -- Galvanic Blast's metalcraft clause as a floating row: the damage THIS source is
 -- dealing, whatever its kind, becomes 4 (CR 614.15 / 614.1a). Uses.Unlimited
@@ -1056,7 +1056,7 @@ fixedEntryCostSpec s registry =
                 }
               (Cast.playLand Settle.none False S.alice lakeId Nothing)
       Spec.assertEqWith s "no Lake of the Dead entered" (onBattlefieldNamed "Lake of the Dead" after) 0
-      Spec.assertEqWith s "it is in alice's graveyard" (graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Lake of the Dead")]
+      Spec.assertEqWith s "it is in alice's graveyard" (DamageReplacementSpec.graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Lake of the Dead")]
       Spec.assertEqWith s "and the Forest is untouched" (onBattlefieldNamed "Forest" after) 1
     -- Storm the Festival puts Wood Elemental and Heart of Yavimaya onto the
     -- battlefield together, the Elemental's entry running first. Its first
@@ -1111,7 +1111,7 @@ festivalAfter s registry top = do
 
 -- Wood Elemental's power and toughness, read off the one on alice's battlefield.
 woodElementalSize :: GameState.GameState -> Maybe (Integer, Integer)
-woodElementalSize after = newestNamed (CardName.MkCardName (Text.pack "Wood Elemental")) after >>= \oid -> S.powerToughnessOf oid after
+woodElementalSize after = PreventionSpec.newestNamed (CardName.MkCardName (Text.pack "Wood Elemental")) after >>= \oid -> S.powerToughnessOf oid after
 
 -- alice controls `mountains` untapped Mountains and `forests` untapped Forests
 -- in a precombat main phase with priority, holding one card per printing in
@@ -1242,7 +1242,7 @@ darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
     let after = S.runPure dredging board (Event.drawCard Settle.none S.alice)
     Spec.assertEqWith s "CR 702.52a the Darkblast came back, and no library card was drawn" (handNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
     Spec.assertEqWith s "CR 701.17a three cards were milled, not one drawn" (length (Game.zoneMembers Zone.Library S.alice after)) 1
-    Spec.assertEqWith s "CR 614.6 and the graveyard holds those three alone" (length (graveyardNames S.alice after)) 3
+    Spec.assertEqWith s "CR 614.6 and the graveyard holds those three alone" (length (DamageReplacementSpec.graveyardNames S.alice after)) 3
   -- The CONTROL for the case above: the same board and the same answerer, one
   -- card short of rule 702.52a's "at least N cards in your library", which rule
   -- 702.52b is the other half of. Parun.Engine.Replacement.stocked keeps the row
@@ -1250,7 +1250,7 @@ darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
   Spec.it s "CR 702.52b a library short of three is not offered the dredge at all" $ do
     board <- dredgeBoard s registry 2
     let after = S.runPure dredging board (Event.drawCard Settle.none S.alice)
-    Spec.assertEqWith s "CR 702.52b the Darkblast stayed in the graveyard" (graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
+    Spec.assertEqWith s "CR 702.52b the Darkblast stayed in the graveyard" (DamageReplacementSpec.graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
     Spec.assertEqWith s "CR 121.1 so alice drew her card" (S.handSize S.alice after) 1
     Spec.assertEqWith s "and only that one card left her library" (length (Game.zoneMembers Zone.Library S.alice after)) 1
   -- The other CONTROL: rule 702.52a's "you MAY". Same board as the first case,
@@ -1259,7 +1259,7 @@ darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
   Spec.it s "CR 702.52a declining leaves the draw standing" $ do
     board <- dredgeBoard s registry 4
     let after = S.runPure S.identityAnswer board (Event.drawCard Settle.none S.alice)
-    Spec.assertEqWith s "CR 702.52a the Darkblast stayed in the graveyard" (graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
+    Spec.assertEqWith s "CR 702.52a the Darkblast stayed in the graveyard" (DamageReplacementSpec.graveyardNames S.alice after) [CardName.MkCardName (Text.pack "Darkblast")]
     Spec.assertEqWith s "CR 121.1 alice drew her card" (S.handSize S.alice after) 1
     Spec.assertEqWith s "and nothing was milled" (length (Game.zoneMembers Zone.Library S.alice after)) 3
 

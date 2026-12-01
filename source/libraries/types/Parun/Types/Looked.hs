@@ -1,6 +1,6 @@
 module Parun.Types.Looked where
 
-import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -12,6 +12,6 @@ data Looked = MkLooked
   { player :: PlayerId.PlayerId,
     card :: ObjectId.ObjectId,
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,
-    audience :: Set PlayerId.PlayerId
+    audience :: Set.Set PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)

@@ -19,7 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
@@ -46,15 +46,15 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Modification as Modification
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Power as Power
@@ -192,7 +192,7 @@ jaceToken =
 
 -- CR 606.4's "[−N]:" loyalty ability over one effect, an ability the rule
 -- defines the token with (CR 111.3) rather than one a keyword grants.
-loyaltyAbility :: Natural -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+loyaltyAbility :: Natural.Natural -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 loyaltyAbility n effect =
   ActivatedAbility.MkActivatedAbility
     { ActivatedAbility.costChoices = [],
@@ -228,7 +228,7 @@ counterKindOf kind = case kind of
 -- | The pool the choice is made out of: armiesOf, or CR 701.71a's "a Jace
 -- planeswalker token you control" -- projected type and subtype (CR 613.1d),
 -- and a token (CR 111.1), so a Jace CARD is not a candidate.
-candidatesOf :: AmassKind.AmassKind -> PlayerId -> GameState.GameState -> [ObjectId]
+candidatesOf :: AmassKind.AmassKind -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 candidatesOf kind pid gs = case kind of
   AmassKind.Army _ -> armiesOf pid gs
   AmassKind.EmpowerJace ->
@@ -245,7 +245,7 @@ candidatesOf kind pid gs = case kind of
 -- BOTH conjuncts are the rule's. Creature-ness and the Army type are the PROJECTED
 -- questions (CR 613.1d's layer 4), so an Army that has stopped being a creature is
 -- not a candidate and a creature that has been made an Army by something else is.
-armiesOf :: PlayerId -> GameState.GameState -> [ObjectId]
+armiesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 armiesOf pid gs =
   List.sort
     ( filter
@@ -280,7 +280,7 @@ armiesOf pid gs =
 -- caller binds it under the effect's slot for a later clause of the same
 -- resolution to read (Surrounded by Orcs). Nothing is rule 701.47b's impossible
 -- choice, the empty pool below, and not a failed amass.
-amass :: Settle.Settle -> PlayerId -> ObjectId -> ObjectId -> AmassKind.AmassKind -> Natural -> Game (Maybe ObjectId)
+amass :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> AmassKind.AmassKind -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
 amass settle pid source resolving kind n = do
   gs0 <- State.get
   -- First: the token, and only if they control no candidate.

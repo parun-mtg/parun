@@ -33,21 +33,19 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Card as Card.Type
-import Parun.Types.CardName (CardName)
-import Parun.Types.Cost (Cost)
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.Keyword (Keyword)
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 
 -- CR 709.5c: the halves of this permanent that are LOCKED -- "a particular half
@@ -70,7 +68,7 @@ import qualified Parun.Types.Zone as Zone
 -- existence one, so a permanent that copied a Room is offered the COPIED Room's
 -- doors. Parun.RoomSpec's "CR 709.5b a permanent that copied a Room is offered
 -- the copied Room's doors" is what proves it.
-lockedHalves :: ObjectId -> GameState -> [Face.Face Card.Type.Card]
+lockedHalves :: ObjectId.ObjectId -> GameState.GameState -> [Face.Face Card.Type.Card]
 lockedHalves = halvesWhere not
 
 -- CR 709.5c's other side, the halves that ARE unlocked -- the set CR 709.5g's
@@ -83,12 +81,12 @@ lockedHalves = halvesWhere not
 -- what a half is: a position in that set past the object's copiable halves is
 -- no half at all, and rule 709.5c scopes both questions to a permanent
 -- with a shared type line on the battlefield.
-unlockedHalves :: ObjectId -> GameState -> [Face.Face Card.Type.Card]
+unlockedHalves :: ObjectId.ObjectId -> GameState.GameState -> [Face.Face Card.Type.Card]
 unlockedHalves = halvesWhere id
 
 -- The two above, sharing rule 709.5c's gate and its printed order. The predicate
 -- reads whether the half has its unlocked designation.
-halvesWhere :: (Bool -> Bool) -> ObjectId -> GameState -> [Face.Face Card.Type.Card]
+halvesWhere :: (Bool -> Bool) -> ObjectId.ObjectId -> GameState.GameState -> [Face.Face Card.Type.Card]
 halvesWhere keep oid gs = Maybe.fromMaybe [] $ do
   obj <- Game.lookupObject oid gs
   card <- Game.halvesOf oid gs
@@ -111,7 +109,7 @@ halvesWhere keep oid gs = Maybe.fromMaybe [] $ do
 -- permanent, so a projected read would find the wrong object's. A face with no
 -- mana cost at all yields an unpayable one, which CR 118.6 is already the rule
 -- for -- no printed Room half is such a face.
-unlockCostOf :: Face.Face Card.Type.Card -> Cost Keyword
+unlockCostOf :: Face.Face Card.Type.Card -> Cost.Type.Cost Keyword.Keyword
 unlockCostOf face = Cost.Type.MkCost (Face.manaCost face) []
 
 -- CR 709.5e / 116.2m: may this player unlock this half of this permanent right
@@ -134,7 +132,7 @@ unlockCostOf face = Cost.Type.MkCost (Face.manaCost face) []
 --
 -- The PRIORITY clause has no conjunct, for the reason CR 116.2a's land play has
 -- none: legalActions is asked only of the priority holder.
-canUnlock :: PlayerId -> ObjectId -> CardName -> GameState -> Bool
+canUnlock :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 canUnlock pid oid half gs =
   case filter ((== half) . Face.name) (lockedHalves oid gs) of
     [] -> False
@@ -152,7 +150,7 @@ canUnlock pid oid half gs =
 -- which the payer makes (Cost.announceReductions).
 -- data/scenarios/inquisitive-glimmer-takes-one-off-the-unlock-costs-its-controller-pays
 -- proves it.
-unlockCost :: PlayerId -> ObjectId -> Face.Face Card.Type.Card -> GameState -> (CostAdjustments.CostAdjustments, Cost Keyword)
+unlockCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Keyword)
 unlockCost pid oid face gs =
   let adjustments = PlayerEffect.specialActionCostAdjustments CostedSpecialAction.Unlock pid oid gs
    in (adjustments, Cost.plusComponents adjustments (unlockCostOf face))
@@ -165,7 +163,7 @@ unlockCost pid oid face gs =
 -- player's choice (CR 709.5e says "a locked half"), and offering each as its own
 -- legal action is how the engine avoids making it. A Room with both doors shut
 -- and the mana for both offers two.
-unlockable :: PlayerId -> GameState -> [(ObjectId, CardName)]
+unlockable :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName)]
 unlockable pid gs =
   let forOne oid = fmap ((,) oid . Face.name) (filter (\face -> canUnlock pid oid (Face.name face) gs) (lockedHalves oid gs))
    in concatMap forOne (Set.toAscList (GameState.battlefield gs))
@@ -183,7 +181,7 @@ unlockable pid gs =
 -- change, so damage, counters, attachments, the CR 613.7d timestamp and every
 -- continuous effect naming the permanent ride through untouched, and no
 -- enters-the-battlefield ability is offered the newly opened door's text.
-unlock :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> ObjectId -> CardName -> Game ()
+unlock :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Game.Type.Game ()
 unlock perform pid oid half = do
   before <- State.get
   if not (canUnlock pid oid half before)

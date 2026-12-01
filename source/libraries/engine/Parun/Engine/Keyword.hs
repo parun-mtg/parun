@@ -1,15 +1,14 @@
 module Parun.Engine.Keyword where
 
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
@@ -17,9 +16,7 @@ import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Earthbend as Earthbend
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Extra.Natural as Natural
-import Parun.Types.AbilityName (AbilityName)
 import qualified Parun.Types.AbilityName as AbilityName
-import Parun.Types.ActivatedAbility (ActivatedAbility)
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
@@ -48,7 +45,6 @@ import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
-import Parun.Types.Card (Card)
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
@@ -57,7 +53,6 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastWindow as CastWindow
-import Parun.Types.CastingPermission (CastingPermission)
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -83,7 +78,6 @@ import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Copyability as Copyability
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
@@ -144,10 +138,9 @@ import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
-import Parun.Types.Filter (Filter)
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
-import Parun.Types.ForetellCost (ForetellCost)
+import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -159,7 +152,6 @@ import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.InZone as InZone
-import Parun.Types.Keyword (Keyword)
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCount as KeywordCount
@@ -204,7 +196,7 @@ import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.ObjectCount as ObjectCount
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Onset as Onset
@@ -225,7 +217,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -245,7 +237,6 @@ import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.Replace as Replace
-import Parun.Types.ReplacementEffect (ReplacementEffect)
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RequireAttack as RequireAttack
@@ -283,7 +274,6 @@ import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
-import Parun.Types.TriggeredAbility (TriggeredAbility)
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
@@ -331,7 +321,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- count in prose can: the next keyword must be answered here, once, rather than
 -- silently mint nothing. An arm names the fields it fills, and a field named
 -- with its neutral value carries the comment saying why that roster is empty.
-expansionOf :: Keyword -> KeywordExpansion.KeywordExpansion
+expansionOf :: Keyword.Keyword -> KeywordExpansion.KeywordExpansion
 expansionOf keyword = case keyword of
   Keyword.Deathtouch -> mempty
   Keyword.Defender -> mempty
@@ -1737,12 +1727,12 @@ expansionOf keyword = case keyword of
 
 -- CR 113.2c: what one instance mints, once per instance held -- perPayment
 -- with a mint that ignores the ordinal.
-perInstance :: [a] -> Natural -> [a]
+perInstance :: [a] -> Natural.Type.Natural -> [a]
 perInstance minted = concat . perPayment (const minted)
 
 -- CR 702.34a's clause, which CR 702.133a and 702.196a share: a permission to
 -- cast from a graveyard, granted only when the face is an instant or sorcery.
-castFromGraveyardIfInstantOrSorcery :: Set CardType.CardType -> [CastingPermission]
+castFromGraveyardIfInstantOrSorcery :: Set.Set CardType.CardType -> [CastingPermission.CastingPermission]
 castFromGraveyardIfInstantOrSorcery cardTypes =
   [ CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing False
   | Set.member CardType.Instant cardTypes || Set.member CardType.Sorcery cardTypes
@@ -1758,17 +1748,17 @@ castFromGraveyardIfInstantOrSorcery cardTypes =
 -- Order is the Map's, which is Keyword's Ord -- rule-number order, and stable. The
 -- CR 603.3b ordering prompt indexes into the scan's canonical order, so this being
 -- deterministic is what keeps that prompt reproducible.
-triggeredAbilitiesOf :: Map Keyword Natural -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+triggeredAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 triggeredAbilitiesOf counts = concatMap (uncurry abilitiesFor) (Map.toAscList counts)
 
 -- The triggered abilities one keyword, held `count` times, contributes, each
 -- stamped by `mintedTriggerBy`.
-abilitiesFor :: Keyword -> Natural -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+abilitiesFor :: Keyword.Keyword -> Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 abilitiesFor keyword = fmap (mintedTriggerBy keyword) . KeywordExpansion.triggered (expansionOf keyword)
 
 -- | CR 702: `mintedBy` for a triggered ability (TriggeredAbility.keyword),
 -- applied by the roster for `mintedBy`'s reason.
-mintedTriggerBy :: Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+mintedTriggerBy :: Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 mintedTriggerBy keyword ability = ability {TriggeredAbility.keyword = Just keyword}
 
 -- CR 702: record WHICH KEYWORD's rules this minted ability is under, which is
@@ -1782,7 +1772,7 @@ mintedTriggerBy keyword ability = ability {TriggeredAbility.keyword = Just keywo
 -- that states an activated ability is stamped whether or not whoever adds it
 -- remembers -- and so the stamp cannot disagree with the keyword it was minted
 -- from, which reconstructing the payload inside the minter could.
-mintedBy :: Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card) -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+mintedBy :: Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 mintedBy keyword ability = ability {ActivatedAbility.keyword = Just keyword}
 
 -- CR 602.1: the ACTIVATED abilities rule 702 gives a card while it sits in its
@@ -1794,11 +1784,11 @@ mintedBy keyword ability = ability {ActivatedAbility.keyword = Just keyword}
 -- CR 113.6b confines an ability to the zones it states, and rules 702.29a and
 -- 702.77a state the hand. The keyword set is the caller's:
 -- Activatable.abilitiesForGiven hands it the projection's.
-handAbilitiesOf :: Set Keyword -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+handAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 handAbilitiesOf = concatMap handAbilitiesFor . Set.toAscList
 
 -- The activated abilities one keyword states from a hand, stamped.
-handAbilitiesFor :: Keyword -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+handAbilitiesFor :: Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 handAbilitiesFor keyword = fmap (mintedBy keyword) (KeywordExpansion.fromHand (expansionOf keyword))
 
 -- CR 702.29a's whole ability, minted from the one cost the keyword carries.
@@ -1811,7 +1801,7 @@ handAbilitiesFor keyword = fmap (mintedBy keyword) (KeywordExpansion.fromHand (e
 -- that rule means by "an activation cost of a cycling ability", and it covers rule
 -- 702.29e's typecycling too, rule 702.29f making those cycling abilities and this
 -- one function minting both.
-cycling :: Cost Keyword -> Maybe (Filter Keyword) -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+cycling :: Cost.Cost Keyword.Keyword -> Maybe (Filter.Filter Keyword.Keyword) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 cycling cost searchFor =
   -- The only difference between rule 702.29a and rule 702.29e: what the ability
   -- does once its cost is paid. Everything above is shared, which is CR 702.29f
@@ -1884,7 +1874,7 @@ cycling cost searchFor =
 --
 -- Quantity.Literal and not a counter reading: N is written on the card, where
 -- modular's count is measured off the dying permanent.
-reinforce :: Natural -> Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+reinforce :: Natural.Type.Natural -> Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 reinforce n cost =
   let slot = TargetSlot.required Pool.Creatures Nothing
       effect =
@@ -1946,7 +1936,7 @@ reinforceTarget = SlotName.MkSlotName (Text.pack "reinforced")
 -- itself, which CR 701.23e is what makes load-bearing -- a search that does not
 -- say it does not do it. CR 113.8 makes the ability's controller the player who
 -- activated it, which is rule 702.53a's "your library" and "your hand" alike.
-transmute :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+transmute :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 transmute cost = searchForSameManaValue (cost {Cost.components = Cost.components cost <> [CostComponent.DiscardThis DiscardCause.Ordinary]}) (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.OfSource Measure.ManaValue))) SearchDestination.RevealThenHand
 
 -- CR 702.167a's whole ability: "[Cost], Exile this permanent, Exile [materials]
@@ -1963,7 +1953,7 @@ transmute cost = searchForSameManaValue (cost {Cost.components = Cost.components
 -- THE RETURN names Zone.Exile as its origin (CR 113.6m) and rides
 -- EntryRiders.transformed and EntryRiders.under's Owner, which are rule 702.167a's
 -- "transformed under its owner's control".
-craft :: Craft.Craft Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+craft :: Craft.Craft Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 craft spec =
   let printed = Craft.cost spec
       returned =
@@ -2010,14 +2000,14 @@ craft spec =
 --
 -- NO REVEAL in the destination, unlike transmute's: rule 702.71a states none,
 -- and CR 701.23e's reveal is only what a rule's own sentence asks for.
-transfigure :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+transfigure :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 transfigure cost = searchForSameManaValue (cost {Cost.components = Cost.components cost <> [CostComponent.SacrificeThis]}) (Filter.And [Filter.HasCardType CardType.Creature, Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.OfSource Measure.ManaValue))]) SearchDestination.Battlefield
 
 -- What CR 702.53a and CR 702.71a share once the cost, the quality and the
 -- destination are named: search your library for one card matching, then shuffle,
 -- at sorcery speed. Rule 702.53a's "Activate only as a sorcery" and rule 702.71a's
 -- are the same clause, so the two abilities differ in nothing else.
-searchForSameManaValue :: Cost Keyword -> Filter Keyword -> SearchDestination.SearchDestination -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+searchForSameManaValue :: Cost.Cost Keyword.Keyword -> Filter.Filter Keyword.Keyword -> SearchDestination.SearchDestination -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 searchForSameManaValue cost filter_ destination =
   let effect =
         Effect.Search
@@ -2116,7 +2106,7 @@ searchForSameManaValue cost filter_ destination =
 -- CR 702.49c is the `attacking` rider: the ninja attacks whatever the creature
 -- the cost returned was attacking, which the payment binds under
 -- Binding.returnedPermanent and CR 608.2h's last known information answers.
-ninjutsu :: Ninjutsu.Ninjutsu Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+ninjutsu :: Ninjutsu.Ninjutsu Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
   let returned =
         ReturnPermanents.MkReturnPermanents
@@ -2174,7 +2164,7 @@ ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
 -- each once (activatedAbilitiesOf below); this only says where else they are
 -- offered. The keyword set is the caller's: Activatable.abilitiesForGiven's
 -- command-zone arm hands it the projection's.
-commandZoneAbilitiesOf :: Set Keyword -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+commandZoneAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 commandZoneAbilitiesOf = handAbilitiesOf . Set.filter (Set.member Zone.Command . statedZones)
 
 -- CR 602.1: the ACTIVATED abilities rule 702 gives a card in a GRAVEYARD,
@@ -2187,11 +2177,11 @@ commandZoneAbilitiesOf = handAbilitiesOf . Set.filter (Set.member Zone.Command .
 --
 -- MEMBERSHIP and not a count: each of these abilities moves the one card, so a
 -- second instance has nothing left to do once the first has resolved.
-graveyardAbilitiesOf :: Set Keyword -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+graveyardAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 graveyardAbilitiesOf = concatMap graveyardAbilitiesFor . Set.toAscList
 
 -- The activated abilities one keyword states from a graveyard, stamped.
-graveyardAbilitiesFor :: Keyword -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+graveyardAbilitiesFor :: Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 graveyardAbilitiesFor keyword = fmap (mintedBy keyword) (KeywordExpansion.fromGraveyard (expansionOf keyword))
 
 -- CR 702.84a's whole ability, minted from the one cost the keyword carries, as
@@ -2221,7 +2211,7 @@ graveyardAbilitiesFor keyword = fmap (mintedBy keyword) (KeywordExpansion.fromGr
 -- pattern, scoped to the bound arrival rather than to the source. Uses.Unlimited,
 -- since rule 702.84a does not spend it: a permanent returned by the redirect's own
 -- output is in exile, so nothing re-fires.
-unearth :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+unearth :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 unearth cost =
   let returned =
         Effect.MoveToZone
@@ -2309,7 +2299,7 @@ unearthSlot = SlotName.MkSlotName (Text.pack "unearthed")
 
 -- The name rule 702.84a's delayed ability is filed under, decayedSacrificeName's
 -- position. A card may not declare one under this name (Parun.CardSpec).
-unearthExileName :: AbilityName
+unearthExileName :: AbilityName.AbilityName
 unearthExileName = AbilityName.MkAbilityName (Text.pack "unearth")
 
 -- CR 702.84a's "Exile it at the beginning of the next end step", as CR 513.2
@@ -2319,7 +2309,7 @@ unearthExileName = AbilityName.MkAbilityName (Text.pack "unearth")
 -- `origin` is Nothing and not the battlefield: rule 702.84a's companion redirect
 -- may already have exiled the permanent, and then this ability has nothing to
 -- move rather than a zone to disagree about.
-unearthExile :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+unearthExile :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 unearthExile =
   let effect =
         Effect.MoveToZone
@@ -2337,7 +2327,7 @@ unearthExile =
 
 -- CR 702.128a: embalm's token copy is white, has no mana cost, and is a Zombie
 -- in addition to its other types.
-embalm :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+embalm :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 embalm =
   graveyardTokenCopy
     [ CopyException.SetColors ChangeMode.Replace (Set.singleton Color.White),
@@ -2348,13 +2338,13 @@ embalm =
 -- CR 702.128b: a token created by a resolving embalm ability is embalmed. The
 -- marks a token has from the keyword whose ability created it; no other rule of
 -- CR 702 names one (eternalize's CR 702.129 states no "eternalized").
-createdMarks :: Keyword -> Set Designation.Designation
+createdMarks :: Keyword.Keyword -> Set.Set Designation.Designation
 createdMarks keyword = case keyword of
   Keyword.Embalm _ -> Set.singleton Designation.Embalmed
   _ -> Set.empty
 
 -- CR 702.129a: eternalize's is black and 4/4 as well, in the rule's order.
-eternalize :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+eternalize :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 eternalize =
   graveyardTokenCopy
     [ CopyException.SetColors ChangeMode.Replace (Set.singleton Color.Black),
@@ -2380,7 +2370,7 @@ eternalize =
 -- token's copiable values and a copy of the token inherits them, which
 -- data/scenarios/copy's cr-702-128a and cr-702-129a scenarios prove with a
 -- Clone.
-graveyardTokenCopy :: [CopyException.CopyException (GrantedAbility.GrantedAbility Card)] -> Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+graveyardTokenCopy :: [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 graveyardTokenCopy exceptions cost =
   let copied =
         Effect.CreateCopy
@@ -2431,7 +2421,7 @@ graveyardTokenCopy exceptions cost =
 -- says "this card's power"; they name one object, and an AgainstSlot read goes
 -- through the injected view, which is what lets CR 608.2h answer for a card the
 -- cost has already moved.
-scavenge :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+scavenge :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 scavenge cost =
   let slot = TargetSlot.required Pool.Creatures Nothing
       effect =
@@ -2501,7 +2491,7 @@ scavengeTarget = SlotName.MkSlotName (Text.pack "scavenged onto")
 -- clause condition guards the arming the way myriad's does: a solitaire game has
 -- no opponent, the loop mints nothing, and the delayed ability then sacrifices an
 -- empty batch.
-encore :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+encore :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 encore cost =
   let copied =
         Effect.CreateCopy
@@ -2584,14 +2574,14 @@ encoreTokenSlot = SlotName.MkSlotName (Text.pack "encore token")
 
 -- The name rule 702.141a's delayed ability is filed under, decayedSacrificeName's
 -- position. A card may not declare one under this name (Parun.AbilitySlotLintSpec).
-encoreSacrificeName :: AbilityName
+encoreSacrificeName :: AbilityName.AbilityName
 encoreSacrificeName = AbilityName.MkAbilityName (Text.pack "encore")
 
 -- CR 702.141a's "sacrifice them at the beginning of the next end step",
 -- blitzSacrifice's shape over the whole batch: CR 513.2's timing, once (CR
 -- 603.7b), on any player's turn. CR 701.21a keeps it a sacrifice, so an
 -- indestructible token still goes.
-encoreSacrifice :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+encoreSacrifice :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 encoreSacrifice = atNextEndStep (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot encoreTokenSlot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing})
 
 -- CR 602.1: the ACTIVATED abilities rule 702 gives a PERMANENT, handAbilitiesOf's
@@ -2604,7 +2594,7 @@ encoreSacrifice = atNextEndStep (Effect.Sacrifice SacrificeEffect.MkSacrificeEff
 -- 702.122a states a whole self-contained ability, so a permanent with crew twice
 -- has two of them to activate and two thresholds. Order is the Map's, for
 -- triggeredAbilitiesOf's reason.
-battlefieldAbilitiesOf :: Map Keyword Natural -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+battlefieldAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 battlefieldAbilitiesOf counts = concatMap (uncurry battlefieldAbilitiesFor) (Map.toAscList counts)
 
 -- | CR 702.1d: the keywords an object has, whole (PC.keywords) or through a
@@ -2612,12 +2602,12 @@ battlefieldAbilitiesOf counts = concatMap (uncurry battlefieldAbilitiesFor) (Map
 -- What a Filter reads; a keyword's own static ability reads PC.keywords, which
 -- a lent one is not in. data/scenarios/koh-the-face-stealer-with-borrowed-flanking-is-a-creature-with-flanking.json
 -- proves the second half.
-heldBy :: PC.ProjectedCharacteristics -> Map Keyword Natural
+heldBy :: PC.ProjectedCharacteristics -> Map.Map Keyword.Keyword Natural.Type.Natural
 heldBy pc = Map.unionWith (+) (PC.keywords pc) (Map.fromListWith (+) [(LentKeyword.keyword lent, 1) | lent <- PC.lentKeywords pc])
 
 -- | CR 702.164b: a creature's total toxic value sums the N of every toxic
 -- ability it has, with no redundancy clause -- which is why keywords are counted.
-totalToxicValue :: Map Keyword Natural -> Natural
+totalToxicValue :: Map.Map Keyword.Keyword Natural.Type.Natural -> Natural.Type.Natural
 totalToxicValue keywords =
   let value keyword count = case keyword of
         Keyword.Toxic n -> n * count
@@ -2630,7 +2620,7 @@ totalToxicValue keywords =
 -- nothing is minted for it. Unproven: no Filter in data/cards/ names such a
 -- keyword (`jq` over HasKeyword and HasKeywordFamily, 2026-11-13); "creature
 -- with cycling" would.
-lends :: Bool -> Keyword -> Natural -> Bool
+lends :: Bool -> Keyword.Keyword -> Natural.Type.Natural -> Bool
 lends triggered keyword count =
   let expansion = expansionOf keyword
    in not (null (KeywordExpansion.onBattlefield expansion count))
@@ -2640,7 +2630,7 @@ lends triggered keyword count =
 
 -- | CR 702.1 / 607.5: the triggered abilities of the keywords a card lends,
 -- each named for that card as its printed ones are (Binding.acquiredFrom).
-lentTriggeredAbilitiesOf :: [LentKeyword.LentKeyword] -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+lentTriggeredAbilitiesOf :: [LentKeyword.LentKeyword] -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 lentTriggeredAbilitiesOf = concatMap $ \lent ->
   if LentKeyword.triggered lent
     then fmap (\t -> t {TriggeredAbility.name = Just (maybe (LentKeyword.lender lent) (Binding.qualified (LentKeyword.lender lent)) (TriggeredAbility.name t))}) (abilitiesFor (LentKeyword.keyword lent) (LentKeyword.instances lent))
@@ -2648,7 +2638,7 @@ lentTriggeredAbilitiesOf = concatMap $ \lent ->
 
 -- | CR 702.1 / 602.5c: the battlefield activated abilities of the keywords a
 -- card lends, named likewise and under the lending effect's restrictions.
-lentBattlefieldAbilitiesOf :: [LentKeyword.LentKeyword] -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+lentBattlefieldAbilitiesOf :: [LentKeyword.LentKeyword] -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 lentBattlefieldAbilitiesOf = concatMap $ \lent ->
   fmap
     (\a -> a {ActivatedAbility.name = Just (maybe (LentKeyword.lender lent) (Binding.qualified (LentKeyword.lender lent)) (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> LentKeyword.restrictions lent})
@@ -2663,7 +2653,7 @@ lentBattlefieldAbilitiesOf = concatMap $ \lent ->
 -- HAS, not can activate here: CR 113.6 says where an ability FUNCTIONS, so crew
 -- is an ability of a Vehicle card in a library (CR 702.122a) as cycling is of a
 -- permanent. Parun.CompanionSpec's Consulate Dreadnought case is the board.
-activatedAbilitiesOf :: Bool -> Set Keyword -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)] -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+activatedAbilitiesOf :: Bool -> Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 activatedAbilitiesOf deploys keywords abilities =
   abilities
     <> handAbilitiesOf keywords
@@ -2672,7 +2662,7 @@ activatedAbilitiesOf deploys keywords abilities =
 
 -- The activated abilities one keyword, held `count` times, states on the
 -- battlefield, stamped.
-battlefieldAbilitiesFor :: Keyword -> Natural -> [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)]
+battlefieldAbilitiesFor :: Keyword.Keyword -> Natural.Type.Natural -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 battlefieldAbilitiesFor keyword count = fmap (mintedBy keyword) (KeywordExpansion.onBattlefield (expansionOf keyword) count)
 
 -- CR 702.122a's whole ability, minted from the one number the keyword carries.
@@ -2705,7 +2695,7 @@ battlefieldAbilitiesFor keyword count = fmap (mintedBy keyword) (KeywordExpansio
 -- (data/cards/synthetic-crewed-battery.json). Parun.Engine.Cost.tapCandidates is
 -- what supplies the set it reads, and Parun.CrewSpec's "CR 702.122d a creature
 -- Revoke Privileges enchants is not offered to pay" is the proving test.
-crew :: Crew.Crew -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+crew :: Crew.Crew -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 crew payload =
   let criterion =
         Filter.And
@@ -2773,7 +2763,7 @@ crew payload =
 -- The mark's END is not stated here: CR 400.7's new object drops it on a zone
 -- change, and rule 702.171b's "until the end of the turn" is
 -- Parun.Engine.Expiry.dropAtCleanup's clearedSaddles.
-saddle :: Natural -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+saddle :: Natural.Type.Natural -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 saddle n =
   let criterion =
         Filter.And
@@ -2830,7 +2820,7 @@ tapsCounted counts power toughness
 -- the permanent whose cost it pays matches the grant's filter: Sulu, Heroic
 -- Helmsman stations Spacecraft, so not a Planet, proved by the scenario
 -- `sulu-heroic-helmsman-stations-a-planet-with-his-power-untripled`.
-tapCountsOn :: (Filter Keyword -> Bool) -> TapKeyword.TapKeyword -> Map TapKeyword.TapKeyword [(Filter Keyword, TapCount.TapCount)] -> [TapCount.TapCount]
+tapCountsOn :: (Filter.Filter Keyword.Keyword -> Bool) -> TapKeyword.TapKeyword -> Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)] -> [TapCount.TapCount]
 tapCountsOn paying keyword counts = [count | (permanent, count) <- Map.findWithDefault [] keyword counts, paying permanent]
 
 -- CR 702.184a's whole ability, crew's neighbour above and levelUp's below.
@@ -2868,7 +2858,7 @@ tapCountsOn paying keyword counts = [count | (permanent, count) <- Map.findWithD
 -- Nothing because CR 722.4 says so outright: the ability is present at all times
 -- and may be activated at any number of charge counters.
 --
-station :: ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+station :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 station =
   let criterion =
         Filter.And
@@ -2938,7 +2928,7 @@ chargeCounter = CounterName.UnsafeMkCounterName (Text.pack "charge")
 -- CR 602.5d is the timing clause and the ONLY restriction. The condition is
 -- Nothing because CR 711.4 says so outright, so the ability is still offered past
 -- the last level symbol's range.
-levelUp :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+levelUp :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 levelUp cost =
   let gain = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Level [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
    in ActivatedAbility.MkActivatedAbility
@@ -2970,7 +2960,7 @@ levelUp cost =
 -- THE EFFECT names the permanent through Binding.triggerSource, so rule 702.107a's
 -- "this creature" is named and never TARGETED (CR 115.10a). CR 602.5d is the
 -- timing clause and the ONLY restriction.
-outlast :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+outlast :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 outlast cost =
   let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
    in ActivatedAbility.MkActivatedAbility
@@ -3030,7 +3020,7 @@ outlast cost =
 -- attached past CR 704.5n is the card's business (Luxior, Giada's Gift makes it
 -- a creature). The scenario "CR 702.6e equip planeswalker suits up Jace, and CR
 -- 704.5n leaves Luxior on him" proves both.
-equip :: Equip.Equip Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+equip :: Equip.Equip Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 equip payload =
   let narrowed kinds = Just (Filter.And (kinds <> (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) : Maybe.maybeToList (Equip.quality payload))))
       (slot, effect) = case Equip.target payload of
@@ -3080,7 +3070,7 @@ equipTarget = SlotName.MkSlotName (Text.pack "equipped")
 -- CR 301.6's separate restriction -- that a Fortification may only be attached
 -- to a land at all, and that a Fortification that is also a creature and not a
 -- land can't fortify -- is Parun.Engine.Attach's, and is not restated here.
-fortify :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+fortify :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 fortify cost =
   let slot =
         TargetSlot.required
@@ -3127,7 +3117,7 @@ fortifyTarget = SlotName.MkSlotName (Text.pack "fortified")
 --
 -- CR 702.151b's "stops being a creature" is not here: it is a static ability,
 -- minted by mintedStaticAbilitiesOf below.
-reconfigure :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+reconfigure :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 reconfigure cost =
   let slot =
         TargetSlot.required
@@ -3165,7 +3155,7 @@ reconfigureTarget = SlotName.MkSlotName (Text.pack "reconfigured")
 -- "Attached to a creature" is a count of the source among the battlefield's
 -- permanents attached to one, boast's spelling of a self-test below, so the
 -- host's creature-ness is read off the projection as it is activated (CR 602.5).
-reconfigureOff :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+reconfigureOff :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 reconfigureOff cost =
   ActivatedAbility.MkActivatedAbility
     { ActivatedAbility.costChoices = [],
@@ -3205,7 +3195,7 @@ reconfigureOff cost =
 -- card and the "may" are both announced as the ability resolves (CR 608.2d),
 -- by its controller (CR 109.5). "This permanent" is Binding.triggerSource,
 -- named and never TARGETED (CR 115.10a).
-auraSwap :: Cost Keyword -> ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+auraSwap :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 auraSwap cost =
   let chosen = ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.HasSubtype Subtype.Aura) HowMany.one Nothing
       effect = Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (ObjectRef.InSlot Binding.triggerSource) (ObjectRef.ChosenCardInHand chosen))
@@ -3235,18 +3225,18 @@ auraSwap cost =
 --
 -- The card types come along because rule 702.34a's permission is CONDITIONAL on
 -- them, and they are the types of the one FACE being proposed.
-castingPermissionsOf :: Set CardType.CardType -> Set Keyword -> [CastingPermission]
+castingPermissionsOf :: Set.Set CardType.CardType -> Set.Set Keyword.Keyword -> [CastingPermission.CastingPermission]
 castingPermissionsOf cardTypes = concatMap (permissionsFor cardTypes) . Set.toAscList
 
 -- The casting permissions one keyword grants a face of these card types.
-permissionsFor :: Set CardType.CardType -> Keyword -> [CastingPermission]
+permissionsFor :: Set.Set CardType.CardType -> Keyword.Keyword -> [CastingPermission.CastingPermission]
 permissionsFor cardTypes keyword = KeywordExpansion.permissions (expansionOf keyword) cardTypes
 
 -- | CR 702.127a's SECOND static ability: "this half of this split card can't be
 -- cast from any zone other than a graveyard". A PROHIBITION, so it is a question
 -- Parun.Engine.Cast asks of the zone it is about to offer. Membership rather than a
 -- count, rule 702.127a taking no parameter.
-hasAftermath :: Set Keyword -> Bool
+hasAftermath :: Set.Set Keyword.Keyword -> Bool
 hasAftermath = Set.member Keyword.Aftermath
 
 -- CR 702.8a: does this card's keyword set let it be played any time its
@@ -3262,7 +3252,7 @@ hasAftermath = Set.member Keyword.Aftermath
 -- for castingPermissionsOf: Cast.instantSpeed asks this of the proposed face's
 -- printed keywords AND of the object's post-layer ones, so Teferi, Mage of
 -- Zhalfir's grant to a card in a hand reaches it (Parun.CastSpec's Teferi pair).
-hasFlash :: Set Keyword -> Bool
+hasFlash :: Set.Set Keyword.Keyword -> Bool
 hasFlash = Set.member Keyword.Flash
 
 -- | CR 702.133a's ADDITIONAL cost, "discarding a card": whether this card's
@@ -3272,7 +3262,7 @@ hasFlash = Set.member Keyword.Flash
 -- A Bool rather than morphCosts' list: rule 702.133a states the cost
 -- itself, so there is nothing to read off the card. Membership rather than a
 -- count, the rule taking no parameter.
-hasJumpStart :: Set Keyword -> Bool
+hasJumpStart :: Set.Set Keyword.Keyword -> Bool
 hasJumpStart = Set.member Keyword.JumpStart
 
 -- | CR 702.81a's ADDITIONAL cost, "discarding a land card": whether this card's
@@ -3280,7 +3270,7 @@ hasJumpStart = Set.member Keyword.JumpStart
 -- its reasons -- a Bool because rule 702.81a states the cost itself, membership
 -- because the rule takes no parameter -- differing only in the QUALITY the
 -- discard names, which Cost.candidateCostsGiven writes as the criterion.
-hasRetrace :: Set Keyword -> Bool
+hasRetrace :: Set.Set Keyword.Keyword -> Bool
 hasRetrace = Set.member Keyword.Retrace
 
 -- CR 702.187b: every cost this card may be cast from the graveyard for under its
@@ -3295,7 +3285,7 @@ hasRetrace = Set.member Keyword.Retrace
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason. A costless
 -- mayhem (CR 702.187c) states no cost and contributes none; hasCostlessMayhem
 -- below is its reader.
-mayhemCosts :: Set Keyword -> [Cost Keyword]
+mayhemCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 mayhemCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Mayhem cost -> cost
@@ -3306,7 +3296,7 @@ mayhemCosts keywords =
 -- card from your graveyard if you discarded it this turn"? Membership rather
 -- than a count, the rule taking no parameter. Read by
 -- Parun.Engine.PlayerEffect.mayPlayByMayhem, which asks the zone and the discard.
-hasCostlessMayhem :: Set Keyword -> Bool
+hasCostlessMayhem :: Set.Set Keyword.Keyword -> Bool
 hasCostlessMayhem = Set.member (Keyword.Mayhem Nothing)
 
 -- CR 702.185a: every cost this card may be cast from its owner's HAND for under
@@ -3325,7 +3315,7 @@ hasCostlessMayhem = Set.member (Keyword.Mayhem Nothing)
 -- makes two of them a CHOICE.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-warpCosts :: Set Keyword -> [Cost Keyword]
+warpCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 warpCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Warp cost -> Just cost
@@ -3342,7 +3332,7 @@ warpCosts keywords =
 -- madness abilities an object has.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-madnessCosts :: Set Keyword -> [MadnessCost.MadnessCost Keyword]
+madnessCosts :: Set.Set Keyword.Keyword -> [MadnessCost.MadnessCost Keyword.Keyword]
 madnessCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Madness cost -> Just cost
@@ -3353,7 +3343,7 @@ madnessCosts keywords =
 -- the stated cost as printed, or that mana cost itself (Falkenrath Gorger).
 -- A card with no mana cost leaves the cost unpayable (CR 202.1b, 118.6), which
 -- Cost.mana's Nothing already means.
-madnessCostFor :: Maybe ManaCost.ManaCost -> MadnessCost.MadnessCost Keyword -> Cost Keyword
+madnessCostFor :: Maybe ManaCost.ManaCost -> MadnessCost.MadnessCost Keyword.Keyword -> Cost.Cost Keyword.Keyword
 madnessCostFor manaCost payload = case payload of
   MadnessCost.Stated cost -> cost
   MadnessCost.OwnManaCost -> Cost.MkCost {Cost.mana = manaCost, Cost.components = []}
@@ -3364,7 +3354,7 @@ madnessCostFor manaCost payload = case payload of
 -- priced at. Parun.Engine.Projection supplies the receiving object's mana cost,
 -- which a miracle's payload reduces (CR 118.7) and an escape's adds to, and
 -- grantedBy bakes a beam me up's unreturnable.
-withCost :: CostKeyword.CostKeyword -> Cost Keyword -> Keyword
+withCost :: CostKeyword.CostKeyword -> Cost.Cost Keyword.Keyword -> Keyword.Keyword
 withCost keyword cost = case keyword of
   CostKeyword.Flashback -> Keyword.Flashback cost
   CostKeyword.Scavenge -> Keyword.Scavenge cost
@@ -3412,7 +3402,7 @@ withCost keyword cost = case keyword of
 -- Asked of the COMBINED view's keywords (CR 709.4c: a split card has "each
 -- ability in the text box of each half"), so a card printing fuse on either half
 -- has it -- which is also why this takes a keyword set rather than a card.
-hasFuse :: Set Keyword -> Bool
+hasFuse :: Set.Set Keyword.Keyword -> Bool
 hasFuse = Set.member Keyword.Fuse
 
 -- CR 702.34a: every cost this card may be cast from the graveyard for, in
@@ -3430,7 +3420,7 @@ hasFuse = Set.member Keyword.Fuse
 --
 -- A wildcard rather than an exhaustive case: this asks about ONE named
 -- constructor rather than classifying every keyword.
-flashbackCosts :: Set Keyword -> [Cost Keyword]
+flashbackCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 flashbackCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Flashback cost -> Just cost
@@ -3447,7 +3437,7 @@ flashbackCosts keywords =
 -- than a sum.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-escapeCosts :: Set Keyword -> [Cost Keyword]
+escapeCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 escapeCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Escape cost -> Just cost
@@ -3465,7 +3455,7 @@ escapeCosts keywords =
 -- double-faced card's front face" and the spell it permits is the back face.
 -- Both read that face where the card lies, through
 -- Parun.Engine.Cost.frontFaceKeywords, so a granted disturb is priced and offered.
-disturbCosts :: Set Keyword -> [Cost Keyword]
+disturbCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 disturbCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Disturb cost -> Just cost
@@ -3482,7 +3472,7 @@ disturbCosts keywords =
 -- CR 702.180b settles which creature at CR 601.2b and CR 601.2f needs the amount
 -- before the tap happens. Parun.Engine.Cost.candidateCostsGiven is where that is
 -- assembled, emerge's shape one characteristic over.
-harmonizeCosts :: Set Keyword -> [Cost Keyword]
+harmonizeCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 harmonizeCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Harmonize cost -> Just cost
@@ -3492,7 +3482,7 @@ harmonizeCosts keywords =
 -- CR 702.196a: every beam me up ability this card has, flashbackCosts' shape and
 -- for its reason. The BARE payload: rule 702.196a's return of a creature rides
 -- in the candidate Parun.Engine.Cost.candidateCostsGiven assembles.
-beamMeUpCosts :: Set Keyword -> [BeamMeUp.BeamMeUp Keyword]
+beamMeUpCosts :: Set.Set Keyword.Keyword -> [BeamMeUp.BeamMeUp Keyword.Keyword]
 beamMeUpCosts keywords =
   let costOf keyword = case keyword of
         Keyword.BeamMeUp beamMeUp -> Just beamMeUp
@@ -3520,7 +3510,7 @@ beamMeUpCosts keywords =
 -- ask the latter, so sneak stays. Parun.ScenarioSpec's "CR 707.10 a Double
 -- Major copy of a web-slung Scarlet Spider was not cast using web-slinging"
 -- proves it.
-copiedCastUsing :: Maybe Keyword -> Maybe Keyword
+copiedCastUsing :: Maybe Keyword.Keyword -> Maybe Keyword.Keyword
 copiedCastUsing castUsing = case castUsing of
   Just (Keyword.Escape _) -> Nothing
   Just (Keyword.Suspend _) -> Nothing
@@ -3539,7 +3529,7 @@ copiedCastUsing castUsing = case castUsing of
 -- and a resolution that expects none cannot disagree. CR 707.10 carries the tag
 -- onto a copy (copiedCastUsing above), so a copy of an overloaded spell is
 -- targetless too.
-castOverloaded :: Maybe Keyword -> Bool
+castOverloaded :: Maybe Keyword.Keyword -> Bool
 castOverloaded castUsing = case castUsing of
   Just (Keyword.Overload _) -> True
   _ -> False
@@ -3571,7 +3561,7 @@ castOverloaded castUsing = case castUsing of
 -- withheld here would still leave the printed cost castable in that window, which
 -- is the opposite of what that rule says. A list and a wildcard for
 -- flashbackCosts' reasons.
-plainAlternativeCosts :: Set Keyword -> [(Keyword, Cost Keyword)]
+plainAlternativeCosts :: Set.Set Keyword.Keyword -> [(Keyword.Keyword, Cost.Cost Keyword.Keyword)]
 plainAlternativeCosts keywords =
   let withReturn criterion cost =
         cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents 1 criterion)]}
@@ -3628,7 +3618,7 @@ plainAlternativeCosts keywords =
 -- A question about the keyword's IDENTITY rather than a classification, which is
 -- what rule 702.190a is: the window is the rulebook's, stated nowhere but on this
 -- keyword.
-sneakWindowed :: Maybe Keyword -> Bool
+sneakWindowed :: Maybe Keyword.Keyword -> Bool
 sneakWindowed castUsing = case castUsing of
   Just (Keyword.Sneak _) -> True
   _ -> False
@@ -3643,7 +3633,7 @@ sneakWindowed castUsing = case castUsing of
 -- MEMBERSHIP, not a cost, because the widening is the same whatever the cost is;
 -- which cost may then be paid in that window is sneakWindowed's question, asked
 -- per candidate.
-hasSneak :: Set Keyword -> Bool
+hasSneak :: Set.Set Keyword.Keyword -> Bool
 hasSneak = any (sneakWindowed . Just) . Set.toList
 
 -- CR 702.117a: every cost this card may be cast for by surging, in ascending Set
@@ -3657,7 +3647,7 @@ hasSneak = any (sneakWindowed . Just) . Set.toList
 -- whether it may be paid.
 --
 -- A list and a wildcard for flashbackCosts' reasons.
-surgeCosts :: Set Keyword -> [Cost Keyword]
+surgeCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 surgeCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Surge cost -> Just cost
@@ -3676,7 +3666,7 @@ surgeCosts keywords =
 -- cost is what the candidate charges.
 --
 -- A list and a wildcard for flashbackCosts' reasons.
-emergeCosts :: Set Keyword -> [Emerge.Emerge Keyword]
+emergeCosts :: Set.Set Keyword.Keyword -> [Emerge.Emerge Keyword.Keyword]
 emergeCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Emerge emerge -> Just emerge
@@ -3686,7 +3676,7 @@ emergeCosts keywords =
 -- CR 702.48a: the quality of each offering this card has, in ascending Set
 -- order. Parun.Engine.Cost.candidateCostsGiven draws the sacrifice from it and
 -- Parun.Engine.Cast.cardTimingOk asks whether it is empty.
-offeringQualities :: Set Keyword -> [Filter Keyword]
+offeringQualities :: Set.Set Keyword.Keyword -> [Filter.Filter Keyword.Keyword]
 offeringQualities keywords =
   let qualityOf keyword = case keyword of
         Keyword.Offering quality -> Just quality
@@ -3699,7 +3689,7 @@ offeringQualities keywords =
 -- and for the same reason.
 --
 -- A list and a wildcard for flashbackCosts' reasons.
-spectacleCosts :: Set Keyword -> [Cost Keyword]
+spectacleCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 spectacleCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Spectacle cost -> Just cost
@@ -3712,7 +3702,7 @@ spectacleCosts keywords =
 -- same reason.
 --
 -- A list and a wildcard for flashbackCosts' reasons.
-prowlCosts :: Set Keyword -> [Cost Keyword]
+prowlCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 prowlCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Prowl cost -> Just cost
@@ -3723,7 +3713,7 @@ prowlCosts keywords =
 -- own combat-damage clause (Parun.Engine.Game.freerunningDamageThisTurn).
 --
 -- A list and a wildcard for flashbackCosts' reasons.
-freerunningCosts :: Set Keyword -> [Cost Keyword]
+freerunningCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 freerunningCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Freerunning cost -> Just cost
@@ -3738,7 +3728,7 @@ freerunningCosts keywords =
 -- cast from, which is the whole of rule 702.103a's first sentence.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-bestowCosts :: Set Keyword -> [Cost Keyword]
+bestowCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 bestowCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Bestow cost -> Just cost
@@ -3764,12 +3754,12 @@ bestowCosts keywords =
 -- proves.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-selfCostReductionsOf :: Map Keyword Natural -> [CostReduction.CostReduction]
+selfCostReductionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [CostReduction.CostReduction]
 selfCostReductionsOf = concatMap (\(keyword, n) -> concat (replicate (Natural.toIntSaturating n) (selfCostReductionsFor keyword))) . Map.toAscList
 
 -- CR 702.41a and CR 702.125a written out, each as the {1} and the count that
 -- rule states.
-selfCostReductionsFor :: Keyword -> [CostReduction.CostReduction]
+selfCostReductionsFor :: Keyword.Keyword -> [CostReduction.CostReduction]
 selfCostReductionsFor keyword = case keyword of
   -- CR 702.41a's "for each [text] YOU CONTROL": the card carries the [text] and
   -- the rule carries the control clause and the battlefield, so the Filter the
@@ -3826,7 +3816,7 @@ oneLessPerEach count =
 -- words.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-prototypes :: Set Keyword -> [Prototype.Prototype]
+prototypes :: Set.Set Keyword.Keyword -> [Prototype.Prototype]
 prototypes keywords =
   let inset keyword = case keyword of
         Keyword.Prototype prototype -> Just prototype
@@ -3845,7 +3835,7 @@ prototypes keywords =
 -- may be cast".
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-moreThanMeetsTheEyeCosts :: Set Keyword -> [Cost Keyword]
+moreThanMeetsTheEyeCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 moreThanMeetsTheEyeCosts keywords =
   let costOf keyword = case keyword of
         Keyword.MoreThanMeetsTheEye cost -> Just cost
@@ -3892,7 +3882,7 @@ bestowModifications =
 -- stack", which CR 113.6e reaches from wherever the cast begins.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-mutateCosts :: Set Keyword -> [Cost Keyword]
+mutateCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 mutateCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Mutate cost -> Just cost
@@ -3942,7 +3932,7 @@ mutateTarget =
 -- morph abilities a card has, and CR 702.37b's "a megamorph cost is a morph
 -- cost" puts both variants in it (Synthetic Twice-Veiled Adept). Distinct costs
 -- only: two abilities at one cost are one price to pay.
-morphCosts :: Set Keyword -> [Cost Keyword]
+morphCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 morphCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Morph (Morph.MkMorph cost _) -> Just cost
@@ -3967,7 +3957,7 @@ morphCosts keywords =
 -- A LIST for morphCosts' reason: rule 702.168 states no limit on how many
 -- disguise abilities a card has (Synthetic Twice-Masked Envoy). Distinct costs
 -- only.
-disguiseCosts :: Set Keyword -> [Cost Keyword]
+disguiseCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 disguiseCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Disguise cost -> Just cost
@@ -3991,7 +3981,7 @@ disguiseCosts keywords =
 --
 -- A wildcard rather than an exhaustive case, entwineCosts' reason: this asks
 -- about named constructors rather than classifying every keyword.
-optionalCost :: Keyword -> Maybe (Cost Keyword, Maybe Natural)
+optionalCost :: Keyword.Keyword -> Maybe (Cost.Cost Keyword.Keyword, Maybe Natural.Type.Natural)
 optionalCost keyword = case keyword of
   Keyword.Kicker cost -> Just (cost, Just 1)
   Keyword.Multikicker cost -> Just (cost, Nothing)
@@ -4035,7 +4025,7 @@ optionalCost keyword = case keyword of
 -- care which was paid, and this count cannot say. MTGJSON 2026-08-23 text search
 -- `(gains?|ha(ve|s)) (kicker|bargain)`, no hit; a card granting a spell kicker
 -- [cost] or bargain would refute it.
-paymentLimit :: Natural -> Keyword -> Maybe Natural
+paymentLimit :: Natural.Type.Natural -> Keyword.Keyword -> Maybe Natural.Type.Natural
 paymentLimit count keyword = fmap (* count) (snd =<< optionalCost keyword)
 
 -- CR 702.56b / 702.157b / 702.174a: is each instance of this optional cost
@@ -4048,7 +4038,7 @@ paymentLimit count keyword = fmap (* count) (snd =<< optionalCost keyword)
 -- Multikicker states no such rule and its payoffs read the total (CR
 -- 702.33c-e), so its instances are asked together. A wildcard, optionalCost's
 -- reason.
-paidPerInstance :: Keyword -> Bool
+paidPerInstance :: Keyword.Keyword -> Bool
 paidPerInstance keyword = case keyword of
   Keyword.Replicate _ -> True
   Keyword.Squad _ -> True
@@ -4059,7 +4049,7 @@ paidPerInstance keyword = case keyword of
 -- which names that instance's own payments (KeywordDesignator.OfInstance): CR
 -- 702.56b, 702.78b, 702.153b, 702.157b and 702.175b each have an instance
 -- trigger on its own payment alone.
-perPayment :: (Natural -> a) -> Natural -> [a]
+perPayment :: (Natural.Type.Natural -> a) -> Natural.Type.Natural -> [a]
 perPayment mint count = fmap mint [1 .. count]
 
 -- CR 702.153a's additional cost: "you may sacrifice a creature with power N or
@@ -4074,7 +4064,7 @@ perPayment mint count = fmap mint [1 .. count]
 --
 -- Nothing is casualty X: the power is compared against the X announced at CR
 -- 601.2b (Binding.variableX), which Parun.Engine.Cast.gateXs asks the cost at.
-casualtyCost :: Maybe Natural -> Cost Keyword
+casualtyCost :: Maybe Natural.Type.Natural -> Cost.Cost Keyword.Keyword
 casualtyCost amount =
   Cost.MkCost
     { Cost.mana = Just (ManaCost.MkManaCost []),
@@ -4092,7 +4082,7 @@ casualtyCost amount =
 -- third disjunct is what rule 702.166a's own list adds.
 --
 -- An EMPTY mana part, casualtyCost's reason.
-bargainCost :: Cost Keyword
+bargainCost :: Cost.Cost Keyword.Keyword
 bargainCost =
   Cost.MkCost
     { Cost.mana = Just (ManaCost.MkManaCost []),
@@ -4104,7 +4094,7 @@ bargainCost =
 -- alone, and rule 702.174a states the cost.
 --
 -- An EMPTY mana part, casualtyCost's reason.
-giftCost :: Gift.Gift -> Cost Keyword
+giftCost :: Gift.Gift -> Cost.Cost Keyword.Keyword
 giftCost something =
   Cost.MkCost
     { Cost.mana = Just (ManaCost.MkManaCost []),
@@ -4127,7 +4117,7 @@ giftCost something =
 -- may be tapped to pay.
 --
 -- An EMPTY mana part, casualtyCost's reason.
-teamworkCost :: Natural -> Cost Keyword
+teamworkCost :: Natural.Type.Natural -> Cost.Cost Keyword.Keyword
 teamworkCost n =
   Cost.MkCost
     { Cost.mana = Just (ManaCost.MkManaCost []),
@@ -4158,7 +4148,7 @@ teamworkCost n =
 -- reading exactly, and CR 302.6 does not reach the cost for that function's reason.
 --
 -- An EMPTY mana part, casualtyCost's reason.
-conspireCost :: Cost Keyword
+conspireCost :: Cost.Cost Keyword.Keyword
 conspireCost =
   Cost.MkCost
     { Cost.mana = Just (ManaCost.MkManaCost []),
@@ -4187,7 +4177,7 @@ conspireCost =
 -- and/or [cost 2]" is two kicker abilities on one object (Sunscape Battlemage),
 -- and CR 118.8a makes two additional costs a SUM rather than a choice. The
 -- summing is Parun.Engine.Cast.castProposed's, entwineCosts' arrangement exactly.
-optionalCosts :: Set Keyword -> [Keyword]
+optionalCosts :: Set.Set Keyword.Keyword -> [Keyword.Keyword]
 optionalCosts = filter (Maybe.isJust . optionalCost) . Set.toAscList
 
 -- CR 702.42a: every ADDITIONAL cost this card's controller may pay to choose all
@@ -4204,7 +4194,7 @@ optionalCosts = filter (Maybe.isJust . optionalCost) . Set.toAscList
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason: this asks
 -- about ONE named constructor rather than classifying every keyword.
-entwineCosts :: Set Keyword -> [Cost Keyword]
+entwineCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 entwineCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Entwine cost -> Just cost
@@ -4224,7 +4214,7 @@ entwineCosts keywords =
 --
 -- A wildcard rather than an exhaustive case, entwineCosts' reason: this asks
 -- about ONE named constructor rather than classifying every keyword.
-escalateCosts :: Set Keyword -> [Cost Keyword]
+escalateCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 escalateCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Escalate cost -> Just cost
@@ -4242,7 +4232,7 @@ escalateCosts keywords =
 -- Sunscape Battlemage prints two kickers would refute this and would want
 -- optionalCosts' list. First in ascending Set order, a tie break no
 -- printing reaches.
-buybackCost :: Set Keyword -> Maybe (Cost Keyword)
+buybackCost :: Set.Set Keyword.Keyword -> Maybe (Cost.Cost Keyword.Keyword)
 buybackCost keywords =
   let costOf keyword = case keyword of
         Keyword.Buyback cost -> Just cost
@@ -4251,7 +4241,7 @@ buybackCost keywords =
 
 -- CR 702.47a: every splice ability a card prints, which Parun.Engine.Cast offers
 -- as the card sits in its owner's hand.
-splices :: Set Keyword -> [Splice.Splice Keyword]
+splices :: Set.Set Keyword.Keyword -> [Splice.Splice Keyword.Keyword]
 splices keywords =
   let spliceOf keyword = case keyword of
         Keyword.Splice splicing -> Just splicing
@@ -4268,7 +4258,7 @@ splices keywords =
 -- A wildcard, and ONE ability per card (the ascending-least). No printing has
 -- two. A granted suspend prints neither half, so it is skipped: it has no
 -- special action to offer.
-suspend :: Set Keyword -> Maybe (Suspend.Suspend Keyword)
+suspend :: Set.Set Keyword.Keyword -> Maybe (Suspend.Suspend Keyword.Keyword)
 suspend keywords =
   let abilityOf keyword = case keyword of
         Keyword.Suspend ability -> ability
@@ -4278,7 +4268,7 @@ suspend keywords =
 -- CR 702.62b's "has suspend": any suspend at all, printed or granted, which is
 -- what the two triggered abilities and "suspended" ask. The keyword itself is
 -- the answer, for the tag the free cast leaves on the spell.
-suspendKeyword :: Set Keyword -> Maybe Keyword
+suspendKeyword :: Set.Set Keyword.Keyword -> Maybe Keyword.Keyword
 suspendKeyword keywords =
   let isSuspend keyword = case keyword of
         Keyword.Suspend _ -> True
@@ -4293,7 +4283,7 @@ suspendKeyword keywords =
 --
 -- A wildcard, and a LIST, morphCosts' shape: each plot ability is its own
 -- special action at its own cost (Synthetic Twice-Wanted Outlaw).
-plotCosts :: Set Keyword -> [Cost Keyword]
+plotCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 plotCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Plot cost -> Just cost
@@ -4315,7 +4305,7 @@ plotCosts keywords =
 --
 -- A wildcard, and a LIST, morphCosts' shape: rule 702.143a's "any foretell cost
 -- it has" (Synthetic Twice-Foretold Omen). Distinct payloads only.
-foretellCosts :: Set Keyword -> [ForetellCost Keyword]
+foretellCosts :: Set.Set Keyword.Keyword -> [ForetellCost.ForetellCost Keyword.Keyword]
 foretellCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Foretell cost -> Just cost
@@ -4329,11 +4319,11 @@ foretellCosts keywords =
 -- spending means there, and in whether CR 702.51c records the spending.
 data Substitute
   = -- | CR 702.126a / 701.67a / 602.1e: tap one untapped permanent the Filter admits.
-    TapUntapped (Filter Keyword)
+    TapUntapped (Filter.Filter Keyword.Keyword)
   | -- | CR 702.51a / 702.51c: tap one untapped creature the Filter admits, which convokes the spell.
-    TapToConvoke (Filter Keyword)
+    TapToConvoke (Filter.Filter Keyword.Keyword)
   | -- | CR 702.66a: exile one card the Filter admits from your own graveyard.
-    ExileFromGraveyard (Filter Keyword)
+    ExileFromGraveyard (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)
 
 -- CR 702.51a / 702.66a / 702.126a: what these keywords let the caster spend
@@ -4372,7 +4362,7 @@ data Substitute
 -- The case is a WILDCARD, morphCosts' caveat and for its reason: a new keyword
 -- stating this kind of substitute owes an arm here, and -Werror will not ask for
 -- it.
-manaSubstitutesFor :: ManaSymbol.ManaSymbol -> Set Keyword -> [Substitute]
+manaSubstitutesFor :: ManaSymbol.ManaSymbol -> Set.Set Keyword.Keyword -> [Substitute]
 manaSubstitutesFor symbol keywords =
   let untapped cardType narrower =
         Filter.And
@@ -4411,7 +4401,7 @@ manaSubstitutesFor symbol keywords =
 -- rule 702.127a asks only whether the cast came from a graveyard.
 -- Parun.Engine.Cast installs what this
 -- returns without ever inspecting it.
-castFromGraveyardReplacementsOf :: Set Keyword -> Maybe Keyword -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
+castFromGraveyardReplacementsOf :: Set.Set Keyword.Keyword -> Maybe Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 castFromGraveyardReplacementsOf keywords castFor =
   let paidFor keyword = castFor == Just keyword
    in -- The cost the cast PAID FOR, and not merely a flashback the card has:
@@ -4445,7 +4435,7 @@ castFromGraveyardReplacementsOf keywords castFor =
         -- reason.
         <> (if any (paidFor . Keyword.BeamMeUp) (beamMeUpCosts keywords) then [castFromGraveyardExile] else [])
 
-castFromGraveyardExile :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))
+castFromGraveyardExile :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
 castFromGraveyardExile =
   ReplacementEffect.ZoneChangeR
     ( ZoneChangeR.MkZoneChangeR
@@ -4481,7 +4471,7 @@ castFromGraveyardExile =
 -- every madness row makes the same redirect, so the CR 616.1 loop has nothing
 -- to tell them apart by. WHICH one applied is asked once the row has, by
 -- Parun.Engine.Event.discardReturning (`madnessChoice`).
-handReplacementsOf :: Set Keyword -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
+handReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 handReplacementsOf keywords = [madnessDiscardExile | not (null (madnessCosts keywords))]
 
 -- | The replacement effects rule 702 mints for a card in a GRAVEYARD, off the
@@ -4507,7 +4497,7 @@ handReplacementsOf keywords = [madnessDiscardExile | not (null (madnessCosts key
 -- where CR 108.4 gives it no controller and CR 108.4a substitutes its owner, and
 -- Parun.Engine.Replacement.applies reads the relation off the candidate's
 -- controller, which for a graveyard card is that owner.
-graveyardReplacementsOf :: Set Keyword -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
+graveyardReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 graveyardReplacementsOf keywords =
   let rowFor keyword = case keyword of
         Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False Nothing Nothing (DrawRewrite.Dredge n)))
@@ -4542,7 +4532,7 @@ graveyardReplacementsOf keywords =
 -- Rule 702.35a's "exiled THIS WAY" does NOT rest on that: the TRIGGER asks which
 -- replacement applied rather than where the card landed, so Rest in Peace's row
 -- chosen over this one under CR 616.1 offers no cast -- see `madnessCast`.
-madnessDiscardExile :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))
+madnessDiscardExile :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
 madnessDiscardExile =
   ReplacementEffect.ZoneChangeR
     ( ZoneChangeR.MkZoneChangeR
@@ -4576,12 +4566,12 @@ madnessDiscardExile =
 -- rule means, named after the rule rather than after the shape. A keyword whose
 -- meaning is a static ability is rare enough that a hundred-arm case would say
 -- nothing a reader could not get from the rule number.
-mintedStaticAbilitiesOf :: Set Keyword -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card)]
+mintedStaticAbilitiesOf :: Set.Set Keyword.Keyword -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)]
 mintedStaticAbilitiesOf =
   let staticsOf keyword = case keyword of
         Keyword.LivingMetal -> [livingMetal]
         Keyword.Dash _ -> [whilePaid (KeywordDesignator.OfFamily KeywordFamily.Dash) (NonEmpty.singleton (Modification.GainKeyword Keyword.Haste))]
-        Keyword.Blitz _ -> [whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste NonEmpty.:| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)])]
+        Keyword.Blitz _ -> [whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste :| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)])]
         Keyword.Reconfigure _ -> [reconfigured]
         Keyword.Impending _ -> [impendingNotCreature]
         _ -> []
@@ -4599,7 +4589,7 @@ mintedStaticAbilitiesOf =
 -- Quantity.CastUsing reads Object.castUsing, which CR 400.7 clears on any other
 -- zone change and CR 707.2 does not copy, so a flickered permanent and a Clone of
 -- this one both fail it. Parun.CastSpec's "Dash" group proves both.
-whilePaid :: KeywordDesignator.KeywordDesignator Keyword -> NonEmpty.NonEmpty (Modification.Modification (GrantedAbility.GrantedAbility Card)) -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card)
+whilePaid :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> NonEmpty.NonEmpty (Modification.Modification (GrantedAbility.GrantedAbility Card.Card)) -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
 whilePaid paid modifications =
   StaticAbility.MkStaticAbility
     { StaticAbility.affected = Affected.Matching Filter.IsSource,
@@ -4613,7 +4603,7 @@ whilePaid paid modifications =
 
 -- CR 702.152a's granted "When this permanent is put into a graveyard from the
 -- battlefield, draw a card" -- CR 700.4's "dies", a CR 603.10a look-back.
-blitzDraw :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+blitzDraw :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 blitzDraw =
   let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
    in Mint.trigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) (Seq.singleton effect)
@@ -4636,7 +4626,7 @@ blitzDraw =
 --
 -- No functionsFrom, leaving CR 113.6's battlefield default standing: rule
 -- 702.161a says "this permanent".
-livingMetal :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card)
+livingMetal :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
 livingMetal =
   StaticAbility.MkStaticAbility
     { StaticAbility.affected = Affected.Matching Filter.IsSource,
@@ -4655,7 +4645,7 @@ livingMetal =
       StaticAbility.characteristicDefining = False,
       StaticAbility.modifications =
         Modification.CardType ChangeMode.InAddition CardType.Artifact
-          NonEmpty.:| [Modification.CardType ChangeMode.InAddition CardType.Creature]
+          :| [Modification.CardType ChangeMode.InAddition CardType.Creature]
     }
 
 -- CR 702.151b: "attaching an Equipment with reconfigure to another creature
@@ -4681,7 +4671,7 @@ livingMetal =
 -- No functionsFrom, leaving CR 113.6's battlefield default standing: rule
 -- 702.151b speaks of an Equipment that is attached, which only the battlefield
 -- has.
-reconfigured :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card)
+reconfigured :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
 reconfigured =
   StaticAbility.MkStaticAbility
     { StaticAbility.affected = Affected.Matching (Filter.And [Filter.IsSource, Filter.AttachedTo (Filter.And [])]),
@@ -4700,7 +4690,7 @@ reconfigured =
 -- creature even with a time counter on it; the
 -- data/scenarios/cast/cr-702-176a-cast-for-impending-* scenarios prove both
 -- halves.
-impendingNotCreature :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card)
+impendingNotCreature :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
 impendingNotCreature =
   StaticAbility.MkStaticAbility
     { StaticAbility.affected = Affected.Matching Filter.IsSource,
@@ -4735,7 +4725,7 @@ impendingHolds =
 -- "Minted" rather than "entry" because CR 702.37b's megamorph rides the same
 -- function with a CR 614.1e replacement, so this answers with rows of two event
 -- classes; the CR 616.1 loop matches each against the event it is offered.
-mintedReplacementsOf :: Map Keyword Natural -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
+mintedReplacementsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 mintedReplacementsOf counts = concatMap (uncurry mintedReplacementsFor) (Map.toAscList counts)
 
 -- CR 702.176a's SECOND ability: "if you chose to pay this permanent's impending
@@ -4748,7 +4738,7 @@ mintedReplacementsOf counts = concatMap (uncurry mintedReplacementsFor) (Map.toA
 -- The keyword half is CR 614.12's look-ahead, and nothing in the suite
 -- observes it: dropping it leaves every case green, so it is a regression
 -- fence resting on that rule rather than a proved behaviour.
-castForReplacementsOf :: Maybe Keyword -> Map Keyword Natural -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
+castForReplacementsOf :: Maybe Keyword.Keyword -> Map.Map Keyword.Keyword Natural.Type.Natural -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 castForReplacementsOf castUsing counts = case castUsing of
   Just keyword@(Keyword.Impending impending)
     | Map.member keyword counts ->
@@ -4756,7 +4746,7 @@ castForReplacementsOf castUsing counts = case castUsing of
   _ -> []
 
 -- The replacement effects one keyword, held `count` times, states.
-mintedReplacementsFor :: Keyword -> Natural -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
+mintedReplacementsFor :: Keyword.Keyword -> Natural.Type.Natural -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 mintedReplacementsFor = KeywordExpansion.replacements . expansionOf
 
 -- The SHORT-CIRCUIT's voice: Projection.replacementsAffecting skips the whole
@@ -4768,7 +4758,7 @@ mintedReplacementsFor = KeywordExpansion.replacements . expansionOf
 -- there is any.
 --
 -- Impending is the one keyword whose row castForReplacementsOf mints instead.
-mintsReplacement :: Keyword -> Bool
+mintsReplacement :: Keyword.Keyword -> Bool
 mintsReplacement keyword = case keyword of
   Keyword.Impending _ -> True
   _ -> not (null (mintedReplacementsFor keyword 1))
@@ -4783,11 +4773,11 @@ mintsReplacement keyword = case keyword of
 --
 -- MEMBERSHIP and not a per-keyword count: a restriction is read by asking whether
 -- the creature is in the forbidden set, so a second copy forbids nothing further.
-mintedCombatRestrictionsOf :: Map Keyword Natural -> [CombatRestriction.CombatRestriction]
+mintedCombatRestrictionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [CombatRestriction.CombatRestriction]
 mintedCombatRestrictionsOf = concatMap mintedCombatRestrictionsFor . Map.keys
 
 -- The combat restrictions one keyword states.
-mintedCombatRestrictionsFor :: Keyword -> [CombatRestriction.CombatRestriction]
+mintedCombatRestrictionsFor :: Keyword.Keyword -> [CombatRestriction.CombatRestriction]
 mintedCombatRestrictionsFor = KeywordExpansion.combatRestrictions . expansionOf
 
 -- `mintsReplacement`'s twin, and read by the same kind of short-circuit:
@@ -4795,7 +4785,7 @@ mintedCombatRestrictionsFor = KeywordExpansion.combatRestrictions . expansionOf
 -- it walks -- the battlefield, the stored continuous effects, or a static
 -- ability functioning from one of the other zones -- could put a
 -- restriction-minting keyword on one.
-mintsCombatRestriction :: Keyword -> Bool
+mintsCombatRestriction :: Keyword.Keyword -> Bool
 mintsCombatRestriction = not . null . mintedCombatRestrictionsFor
 
 -- CR 701.3a with CR 101.2: every prohibition on what may become attached to a
@@ -4809,7 +4799,7 @@ mintsCombatRestriction = not . null . mintedCombatRestrictionsFor
 -- MEMBERSHIP and not a per-keyword count, again for that function's reason: a
 -- pairing is refused or it is not, so a second copy of the keyword refuses
 -- nothing further. CR 702.16m says as much for protection in particular.
-mintedAttachRestrictionsOf :: Map Keyword Natural -> [AttachRestriction.AttachRestriction]
+mintedAttachRestrictionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [AttachRestriction.AttachRestriction]
 mintedAttachRestrictionsOf = concatMap mintedAttachRestrictionsFor . Map.keys
 
 -- The same rows asked of the STANDING halves instead -- CR 704.5m's bury and CR
@@ -4817,7 +4807,7 @@ mintedAttachRestrictionsOf = concatMap mintedAttachRestrictionsFor . Map.keys
 -- where the function above serves CR 701.3a's move. The two questions differ only on
 -- rules 702.16n and 702.16p, so this narrows those rows rather than
 -- restating two hundred keyword arms.
-mintedRemovalRestrictionsOf :: Map Keyword Natural -> [AttachRestriction.AttachRestriction]
+mintedRemovalRestrictionsOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [AttachRestriction.AttachRestriction]
 mintedRemovalRestrictionsOf = concatMap mintedRemovalRestrictionsFor . Map.keys
 
 -- CR 702.16n: an Aura that grants protection and says "this effect doesn't
@@ -4835,7 +4825,7 @@ mintedRemovalRestrictionsOf = concatMap mintedRemovalRestrictionsFor . Map.keys
 -- The WILDCARD is right rather than absorbing: rules 702.16n and 702.16p are the
 -- only sentences in rule 702 that part removal from refusal, so every other
 -- keyword removes exactly what it refuses.
-mintedRemovalRestrictionsFor :: Keyword -> [AttachRestriction.AttachRestriction]
+mintedRemovalRestrictionsFor :: Keyword.Keyword -> [AttachRestriction.AttachRestriction]
 mintedRemovalRestrictionsFor keyword =
   let rows = mintedAttachRestrictionsFor keyword
       sparing spared row = row {AttachRestriction.attachers = Filter.And [AttachRestriction.attachers row, Filter.Not spared]}
@@ -4870,7 +4860,7 @@ mintedRemovalRestrictionsFor keyword =
 -- `already`, the host's attachments stamped no later than the granter (CR
 -- 613.7e restamps each attach, so that is "already attached when the effect
 -- started to apply").
-grantedBy :: ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural -> Maybe PlayerId -> [ObjectId] -> Keyword -> Keyword
+grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Keyword.Keyword -> Keyword.Keyword
 grantedBy granter chosen colorless subtype cardType number you already keyword = case withChoices chosen colorless subtype cardType number keyword of
   Keyword.Protection protection ->
     Keyword.Protection protection {Protection.spares = fmap spare (Protection.spares protection)}
@@ -4907,7 +4897,7 @@ grantedBy granter chosen colorless subtype cardType number you already keyword =
 -- grantedBy's first half, and Parun.Engine.Projection.freezeQuantities' whole
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
 -- by the time the grant is projected.
-withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural -> Keyword -> Keyword
+withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe CardType.CardType -> Maybe Natural.Type.Natural -> Keyword.Keyword -> Keyword.Keyword
 withChoices chosen colorless subtype cardType number keyword = case keyword of
   Keyword.Protection protection
     | Protection.quality protection == Filter.HasChosenColor ->
@@ -4975,7 +4965,7 @@ withChoices chosen colorless subtype cardType number keyword = case keyword of
 -- grantedBy does not call it: no static ability grants a permanent this
 -- quality (Scryfall o:"protection from each of your opponents", 2026-11-13,
 -- four cards; an Aura reading "enchanted creature has" it would refute this).
-withQualityPlayers :: (PlayerRelation.PlayerRelation -> [PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId) -> Keyword -> Keyword
+withQualityPlayers :: (PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]) -> (SlotName.SlotName -> Maybe PlayerId.PlayerId) -> Keyword.Keyword -> Keyword.Keyword
 withQualityPlayers related bound keyword = case keyword of
   Keyword.Protection protection -> case Protection.quality protection of
     Filter.OfRelatedPlayer relation -> Keyword.Protection protection {Protection.quality = Filter.Or (fmap Filter.OfSpecificPlayer (related relation))}
@@ -4984,7 +4974,7 @@ withQualityPlayers related bound keyword = case keyword of
   _ -> keyword
 
 -- The attachment prohibitions one keyword states.
-mintedAttachRestrictionsFor :: Keyword -> [AttachRestriction.AttachRestriction]
+mintedAttachRestrictionsFor :: Keyword.Keyword -> [AttachRestriction.AttachRestriction]
 mintedAttachRestrictionsFor = KeywordExpansion.attachRestrictions . expansionOf
 
 -- CR 702.177a: does rule 702 ADD RULES to the activated ability printed after
@@ -4998,7 +4988,7 @@ mintedAttachRestrictionsFor = KeywordExpansion.attachRestrictions . expansionOf
 -- is the closed direction -- a keyword of this shape that is not named here makes
 -- the lint reject the first card that writes it, which is where it would be
 -- noticed.
-addsRulesToPrintedAbility :: Keyword -> Bool
+addsRulesToPrintedAbility :: Keyword.Keyword -> Bool
 addsRulesToPrintedAbility keyword = case keyword of
   Keyword.Exhaust -> True
   Keyword.Boast -> True
@@ -5016,7 +5006,7 @@ addsRulesToPrintedAbility keyword = case keyword of
 -- reducesByManaCostOnEntry below answers for it. A class level bar's are CR
 -- 717.2a's "only if this Class is level N-1 and only as a sorcery"; its effect,
 -- "this Class's level becomes N", is the card's (Effect.SetClassLevel).
-printedRiders :: Keyword -> [ActivationRestriction.ActivationRestriction]
+printedRiders :: Keyword.Keyword -> [ActivationRestriction.ActivationRestriction]
 printedRiders keyword = case keyword of
   Keyword.Forecast ->
     [ ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step (Phase.Beginning BeginningStep.Upkeep)) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))),
@@ -5061,20 +5051,20 @@ printedRiders keyword = case keyword of
 -- permanent's mana cost when that permanent entered this turn? CR 702.193b's
 -- arithmetic is CR 118.7c's spill, which Parun.Types.AppliedReduction already
 -- performs for a reduction not confined to coloured mana.
-reducesByManaCostOnEntry :: Keyword -> Bool
+reducesByManaCostOnEntry :: Keyword.Keyword -> Bool
 reducesByManaCostOnEntry keyword = case keyword of
   Keyword.PowerUp -> True
   _ -> False
 
 -- Every rider the ability is bound by: the ones it prints plus printedRiders.
-restrictionsOf :: ActivatedAbility Card (GrantedAbility.GrantedAbility Card) -> [ActivationRestriction.ActivationRestriction]
+restrictionsOf :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [ActivationRestriction.ActivationRestriction]
 restrictionsOf ability = ActivatedAbility.restrictions ability <> foldMap printedRiders (ActivatedAbility.keyword ability)
 
 -- CR 602.5b: is the ability bound by a rider counting its activations, "only
 -- once" or "only N times each turn"? Parun.Engine.ActivationRestriction's
 -- recordActivation keeps the count; Parun.Engine.Projection names a grant of
 -- such an ability for its granter (Binding.acquiredFrom).
-countsActivations :: ActivatedAbility Card (GrantedAbility.GrantedAbility Card) -> Bool
+countsActivations :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
 countsActivations = any counted . restrictionsOf
   where
     counted restriction = case restriction of
@@ -5096,7 +5086,7 @@ countsActivations = any counted . restrictionsOf
 -- from, empty where it names none. CR 702.57a puts a printed forecast ability in
 -- a hand; CR 702.49a puts minted ninjutsu there, and CR 702.49d commander
 -- ninjutsu in a hand or the command zone.
-statedZones :: Keyword -> Set Zone.Zone
+statedZones :: Keyword.Keyword -> Set.Set Zone.Zone
 statedZones keyword = case keyword of
   Keyword.Forecast -> Set.singleton Zone.Hand
   Keyword.Ninjutsu (Ninjutsu.MkNinjutsu _ variant) -> case variant of
@@ -5114,7 +5104,7 @@ statedZones keyword = case keyword of
 -- read once. Parun.PlanechaseSpec's "CR 400.7b" group proves both answers,
 -- through The Caldaia's blitz, Hunting Velociraptor's prowl and Imoti,
 -- Celebrant of Bounty's cascade.
-functionsOnBattlefield :: Keyword -> Bool
+functionsOnBattlefield :: Keyword.Keyword -> Bool
 functionsOnBattlefield keyword = case keyword of
   -- CR 113.6's default for a permanent's abilities, or a part rule 702 puts on
   -- the battlefield beside its others: blitz's and dash's haste, evoke's,
@@ -5346,7 +5336,7 @@ functionsOnBattlefield keyword = case keyword of
 -- Battlemage's "its {1}{G} kicker" one of its two kicker costs (CR 702.33f).
 --
 -- A CITATION compared to a citation: nothing here reads what the ability does.
-designates :: KeywordDesignator.KeywordDesignator Keyword -> Keyword -> Bool
+designates :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword.Keyword -> Bool
 designates designator keyword = case designator of
   KeywordDesignator.OfFamily family -> familyOf keyword == Just family
   KeywordDesignator.OfKeyword whole -> paymentKey whole == paymentKey keyword
@@ -5367,7 +5357,7 @@ designates designator keyword = case designator of
 -- 607.2i, 607.5): Synthetic Generous Host's granted gift paid on Scrapshooter
 -- is not "the gift" Scrapshooter's trigger asks about, which the scenario
 -- cr-607-2i-scrapshooter-promised-only-the-host-s-gift-destroys-nothing proves.
-timesPaid :: KeywordDesignator.KeywordDesignator Keyword -> Map Keyword (Map KeywordInstance.KeywordInstance Natural) -> Natural
+timesPaid :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Natural.Type.Natural
 timesPaid designator paid = case designator of
   KeywordDesignator.OfInstance keyword ordinal ->
     Maybe.fromMaybe 0 (Seq.lookup (Natural.toIntSaturating ordinal - 1) . Seq.fromList . Map.elems =<< Map.lookup (paymentKey keyword) paid)
@@ -5383,7 +5373,7 @@ timesPaid designator paid = case designator of
 -- 613.1f)? The keyword itself, and with banding every "bands with other"
 -- (CR 702.22b). data/scenarios' Synthetic Unbanding Ouphe scenario proves the
 -- second.
-removedWith :: Keyword -> Keyword -> Bool
+removedWith :: Keyword.Keyword -> Keyword.Keyword -> Bool
 removedWith lost keyword =
   keyword == lost || (lost == Keyword.Banding && familyOf keyword == Just KeywordFamily.BandsWithOther)
 
@@ -5399,7 +5389,7 @@ removedWith lost keyword =
 -- EXHAUSTIVE, with no wildcard: adding a Keyword constructor must fail to compile
 -- until its family is decided, where a wildcard would silently answer Nothing for
 -- the next parameterized keyword.
-familyOf :: Keyword -> Maybe KeywordFamily.KeywordFamily
+familyOf :: Keyword.Keyword -> Maybe KeywordFamily.KeywordFamily
 familyOf keyword = case keyword of
   -- CR 702.139a's parameterized keyword: "a card with companion" drops the
   -- condition.
@@ -5642,7 +5632,7 @@ familyOf keyword = case keyword of
 -- the payload is an ordinary slot read and needs no opcode. NOT the ability's
 -- controller: CR 603.3a makes that the creature's controller, and the poison goes
 -- to their victim.
-poisonous :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+poisonous :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 poisonous n =
   let effect =
         Effect.GainPlayerCounters
@@ -5667,7 +5657,7 @@ poisonous n =
 -- LibraryPlacement are inert for an exile destination, no slot is bound since
 -- nothing later reads what arrived, and the origin zone is Nothing because
 -- TopOfLibrary can only name a card already in that library.
-ingest :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+ingest :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ingest =
   let effect =
         Effect.MoveToZone
@@ -5694,7 +5684,7 @@ myriadTokenSlot = SlotName.MkSlotName (Text.pack "myriad token")
 
 -- The name rule 702.116a's delayed ability is filed under, decayedSacrificeName's
 -- position. A card may not declare one under this name (Parun.AbilitySlotLintSpec).
-myriadExileName :: AbilityName
+myriadExileName :: AbilityName.AbilityName
 myriadExileName = AbilityName.MkAbilityName (Text.pack "myriad")
 
 -- CR 702.116a's "exile the tokens at end of combat", decayedSacrifice's timing
@@ -5708,7 +5698,7 @@ myriadExileName = AbilityName.MkAbilityName (Text.pack "myriad")
 -- clause condition rather than anything here: the arming opcode sits in a clause
 -- of its own that counts the minted batch, so a loop that minted nothing arms
 -- nothing and this ability is never filed.
-myriadExile :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+myriadExile :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 myriadExile =
   let effect =
         Effect.MoveToZone
@@ -5754,7 +5744,7 @@ myriadExile =
 -- Resolve.clauseIsInert cannot stand in for it: ArmDelayedTrigger reads more
 -- than its slots, so it never answers inert. Parun.AttackKeywordTriggerSpec's
 -- four-seat "picks nobody" case is what proves it.
-myriad :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+myriad :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 myriad =
   let copy =
         Effect.CreateCopy
@@ -5812,14 +5802,14 @@ mobilizeTokenSlot = SlotName.MkSlotName (Text.pack "mobilize token")
 
 -- The name rule 702.181a's delayed ability is filed under, decayedSacrificeName's
 -- position. A card may not declare one under this name (Parun.AbilitySlotLintSpec).
-mobilizeSacrificeName :: AbilityName
+mobilizeSacrificeName :: AbilityName.AbilityName
 mobilizeSacrificeName = AbilityName.MkAbilityName (Text.pack "mobilize")
 
 -- CR 702.181a's "sacrifice them at the beginning of the next end step",
 -- encoreSacrifice's shape over the whole batch: CR 513.2's timing, once (CR
 -- 603.7b), on any player's turn. CR 701.21a keeps it a sacrifice, so an
 -- indestructible token still goes.
-mobilizeSacrifice :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+mobilizeSacrifice :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 mobilizeSacrifice = atNextEndStep (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot mobilizeTokenSlot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing})
 
 -- CR 702.181a. CR 508.3a is what "attacks" means, so the condition is battle
@@ -5832,7 +5822,7 @@ mobilizeSacrifice = atNextEndStep (Effect.Sacrifice SacrificeEffect.MkSacrificeE
 -- The batch is BOUND so the delayed ability can name "them" (CR 603.7c reads the
 -- environment captured as it was armed), and the arm shares a clause with the
 -- create, myriad's arrangement.
-mobilize :: KeywordCount.KeywordCount Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+mobilize :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 mobilize n =
   let spawn =
         Effect.Create
@@ -5863,7 +5853,7 @@ mobilize n =
 -- (CR 608.2h). Power reads the triggered ability's source, the object carrying
 -- the keyword (CR 113.7); a tally's or a counter count's "you" is the ability's
 -- controller (CR 109.5).
-keywordCount :: KeywordCount.KeywordCount Keyword -> Quantity.Quantity
+keywordCount :: KeywordCount.KeywordCount Keyword.Keyword -> Quantity.Quantity
 keywordCount n = case n of
   KeywordCount.Fixed k -> Quantity.Literal (toInteger k)
   KeywordCount.Power -> Quantity.Measure Measure.Power
@@ -5872,7 +5862,7 @@ keywordCount n = case n of
 
 -- | CR 702.181a's token: 1\/1 red Warrior creature. Rule 702.181a names no name,
 -- so CR 111.4 supplies one -- rebelToken's shape one rule over.
-warriorToken :: Card
+warriorToken :: Card.Card
 warriorToken = creatureToken (Text.pack "Warrior Token") [Subtype.Warrior] (Set.singleton Color.Red) 1 1
 
 -- CR 702.189a, battle cry's condition again (CR 508.3a).
@@ -5892,7 +5882,7 @@ warriorToken = creatureToken (Text.pack "Warrior Token") [Subtype.Warrior] (Set.
 -- it watches, and an attack is neither an activated mana ability resolving nor
 -- mana being added (Parun.Engine.ManaAbility.firedFromManaAbility), so this uses
 -- the stack.
-firebending :: KeywordCount.KeywordCount Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+firebending :: KeywordCount.KeywordCount Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 firebending n =
   let added =
         Effect.Firebend
@@ -5919,7 +5909,7 @@ firebending n =
 -- The sacrifice is CR 701.21a's edict, so the SACRIFICING PLAYER chooses which
 -- permanents go. The Filter is the empty conjunction: rule 702.86a says "N
 -- permanents" with no qualification.
-annihilator :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+annihilator :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 annihilator n =
   let effect =
         Effect.PlayerSacrifices
@@ -5939,7 +5929,7 @@ annihilator n =
 -- printed words; OTHER is `Not IsSource`, which is why a battle-crying creature
 -- never pumps itself, and CR 611.2c fixing the set as the effect begins is why a
 -- token that arrives afterwards is not pumped.
-battleCry :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+battleCry :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 battleCry =
   let effect =
         Effect.ModifyTarget
@@ -5973,7 +5963,7 @@ battleCry =
 -- Optionality.Optional is rule 702.58a's "you may", CR 603.3a's controller's.
 -- MoveCounters.slot is Nothing: rule 702.58a names no later clause reading how
 -- many crossed.
-graft :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+graft :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 graft =
   let effect =
         Effect.MoveCounters
@@ -6021,13 +6011,13 @@ graft =
 -- entry the partner is chosen (CR 608.2d), and on another creature's entry the
 -- partner is the entrant the trigger already bound. Both pair the SOURCE with it,
 -- which is what makes one opcode enough.
-soulbond :: [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+soulbond :: [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 soulbond = [soulbondSelfEnters, soulbondOtherEnters]
 
 -- CR 702.95a's "another unpaired creature you control": "another" is Not
 -- IsSource, "you control" is HeldBy Controller You (CR 109.5), and "unpaired" is CR
 -- 702.95b's Not IsPaired. The rule's words rather than any card's.
-unpairedOther :: Filter Keyword
+unpairedOther :: Filter.Filter Keyword.Keyword
 unpairedOther =
   Filter.And
     [ Filter.HasCardType CardType.Creature,
@@ -6046,7 +6036,7 @@ soulbondSelfEligible =
 
 -- "At least one candidate", as CR 603.4 wants it: a Count of the scope's members
 -- the Filter keeps, against 1.
-atLeastOneMatching :: Scope.Scope Keyword -> Filter Keyword -> Condition.Condition
+atLeastOneMatching :: Scope.Scope Keyword.Keyword -> Filter.Filter Keyword.Keyword -> Condition.Condition
 atLeastOneMatching scope quality =
   Condition.Compares
     ( Compares.MkCompares
@@ -6063,7 +6053,7 @@ atLeastOneMatching scope quality =
 -- pay; the partner is ObjectRef.ChosenPermanents, which is CR 608.2d's choice
 -- rather than a target (rule 702.95a says "pair", never "target"), so it is asked
 -- only where two or more candidates make it a choice.
-soulbondSelfEnters :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+soulbondSelfEnters :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 soulbondSelfEnters =
   let clause =
         Mint.youMay
@@ -6099,7 +6089,7 @@ soulbondSelfEnters =
 -- are asked here rather than left to that rule because the two answers are then
 -- indistinguishable -- the pairing does not happen either way -- so there is
 -- nothing to put to anybody.
-soulbondOtherEnters :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+soulbondOtherEnters :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 soulbondOtherEnters =
   let clause =
         Mint.youMay
@@ -6130,7 +6120,7 @@ soulbondOtherEnters =
 -- explicitly: Condition.holds reads its missing power and toughness as CR
 -- 107.2's 0, which a creature entering would exceed.
 -- data/scenarios/condition's One with the Stars Raptor pair proves it.
-evolve :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+evolve :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 evolve =
   let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource ())
       entrantExceeds quantity =
@@ -6157,7 +6147,7 @@ evolve =
 --
 -- "THIS CREATURE" is the bearer, so the payload is battle cry's with
 -- Filter.IsSource rather than its negation.
-prowess :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+prowess :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 prowess =
   let effect =
         Effect.ModifyTarget
@@ -6187,14 +6177,14 @@ prowess =
 -- life lost this way" and CR 614.1 may leave a seat losing nothing --
 -- Parun.KeywordTriggerSpec's "CR 702.101a alice gained the total the two of them
 -- lost" is what proves it.
-extort :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+extort :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 extort =
   let drained = SlotName.MkSlotName (Text.pack "extorted")
       gate =
         PayGate.MkPayGate
           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
             PayGate.grouping = PayerGrouping.Severally,
-            PayGate.cost = CostChoice.MkCostChoice (extortCost NonEmpty.:| []),
+            PayGate.cost = CostChoice.MkCostChoice (extortCost :| []),
             PayGate.basis = Nothing,
             PayGate.branch = PayBranch.IfPaid,
             PayGate.obligation = PayObligation.Optional,
@@ -6213,7 +6203,7 @@ extort =
 
 -- CR 702.101a's {W/B}, fixed by the rule rather than printed on the card, which
 -- is why extort carries no cost payload where rule 702.21a's ward does.
-extortCost :: Cost Keyword
+extortCost :: Cost.Cost Keyword.Keyword
 extortCost =
   Cost.MkCost
     { Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.White) (ManaType.Colored Color.Black))]),
@@ -6245,7 +6235,7 @@ sourceIsCreature =
 -- it is an AgainstSlot: Quantity.ManaSpent aimed at no slot would read the
 -- bearer's own payment. Comparison.AtLeast over (power + 1) is evolve's spelling
 -- of a strict ">" (Parun.Types.Comparison).
-increment :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+increment :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 increment =
   let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
       spentExceeds quantity =
@@ -6270,7 +6260,7 @@ increment =
 -- Zero is an ordinary answer. CR 611.2d freezes it as this resolves, which the
 -- printed duration needs: CR 511.3 clears the record at end of combat, so a live
 -- re-read would shrink the pump to 0 the moment combat ended.
-melee :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+melee :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 melee =
   let bonus = Quantity.OpponentsAttacked AttackWindow.ThisCombat (PlayerRef.Relative PlayerRelation.You)
       effect =
@@ -6293,7 +6283,7 @@ melee =
 --
 -- CR 702.23b's "calculated only once per combat" is CR 611.2d's freeze and needs
 -- nothing of its own.
-rampage :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+rampage :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 rampage n =
   let bonus = Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal (toInteger n)) (Quantity.BlockersBeyond 1)))
       effect =
@@ -6318,7 +6308,7 @@ rampage n =
 -- "THE BLOCKING CREATURE" is the object the event named, bound under
 -- Binding.blockingCreature -- an ordinary slot read, and NOT a set sweep over
 -- whoever is blocking at resolution.
-flanking :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+flanking :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 flanking =
   Mint.trigger
     ( TriggerCondition.Blocks
@@ -6333,7 +6323,7 @@ flanking =
     (Seq.singleton flankingEffect)
 
 -- The -1/-1 rule 702.25a hands the blocker, read out of the slot CR 509.3d bound.
-flankingEffect :: Effect.Effect Card (GrantedAbility.GrantedAbility Card)
+flankingEffect :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 flankingEffect =
   Effect.ModifyTarget
     ( ModifyTarget.MkModifyTarget
@@ -6354,7 +6344,7 @@ flankingEffect =
 -- "THAT CREATURE" is the creature the event named, read out of
 -- Binding.attackingCreature -- NOT Filter.IsSource, which would pump the wrong
 -- permanent whenever a card other than the exalted bearer attacks.
-exalted :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+exalted :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 exalted =
   let effect =
         Effect.ModifyTarget
@@ -6386,19 +6376,19 @@ exalted =
 --
 -- The payload is prowess' with N in place of its 1, and both abilities carry it,
 -- rule 702.45a stating one.
-bushido :: Natural -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+bushido :: Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 bushido n = [bushidoBlocks n, bushidoBecomesBlocked n]
 
 -- CR 509.3a's half of rule 702.45a.
-bushidoBlocks :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+bushidoBlocks :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 bushidoBlocks = bushidoHalf (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.IsSource BlockCount.Once Batching.EachOccurrence Nothing))
 
 -- CR 509.3c's half of rule 702.45a.
-bushidoBecomesBlocked :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+bushidoBecomesBlocked :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 bushidoBecomesBlocked = bushidoHalf (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.IsSource BlockCount.Once Batching.EachOccurrence Nothing))
 
 -- The +N/+N the two halves share.
-bushidoHalf :: TriggerCondition.TriggerCondition -> Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+bushidoHalf :: TriggerCondition.TriggerCondition -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 bushidoHalf condition n =
   let effect =
         Effect.ModifyTarget
@@ -6425,7 +6415,7 @@ bushidoHalf condition n =
 -- ("the tapped creature"), bound at the arming to the creature the cost tapped.
 -- CR 611.2d freezes it as the ability resolves, so a creature that has since
 -- changed power still pumps by what it is worth then rather than at declaration.
-enlistReflexive :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+enlistReflexive :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 enlistReflexive =
   let effect =
         Effect.ModifyTarget
@@ -6448,7 +6438,7 @@ enlistReflexive =
 -- the declare blockers step, after the declaration, rather than with CR 508.2's
 -- attack triggers. Rule 509.1h's last sentence keeps a creature whose only blocker
 -- left combat from getting it.
-frenzy :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+frenzy :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 frenzy n =
   let effect =
         Effect.ModifyTarget
@@ -6467,7 +6457,7 @@ frenzy n =
 --
 -- Effect.LoseLife and not damage: rule 702.130a says "loses N life", so this is CR
 -- 119.3's life loss and none of CR 120's damage machinery sees it.
-afflict :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+afflict :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 afflict n =
   let effect =
         Effect.LoseLife
@@ -6490,7 +6480,7 @@ afflict n =
 -- 702.134c makes "a creature mentors another creature" a trigger event, so the
 -- placement has to be distinguishable from every other +1/+1 counter. The counter
 -- still goes through Event.putCounters, so CR 122.6's funnel is unaffected.
-mentor :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+mentor :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 mentor =
   let slot = TargetSlot.required Pool.Creatures (Just (Filter.And [Filter.IsAttacking Nothing, Filter.Measures (Measures.MkMeasures Measure.Power Comparison.LessThan (Operand.OfSource Measure.Power))]))
       effect = Effect.Mentor mentorTarget
@@ -6517,7 +6507,7 @@ mentorTarget = SlotName.MkSlotName (Text.pack "mentored")
 -- Through Effect.CounterAndMark, evolve's opcode: rule 702.149c makes "when
 -- this creature trains" mean the placement, so it has to be distinguishable from
 -- any other +1/+1 counter arriving.
-training :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+training :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 training =
   let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource ())
    in Mint.trigger
@@ -6548,7 +6538,7 @@ training =
 -- evaluates against the RESOLUTION -- "not locked in as the ability triggers".
 -- The KeywordCount the keyword stores is widened into a Quantity here
 -- (keywordCount); Parun.Types.Ward.perEach says why it is stored narrow.
-ward :: Ward.Ward Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+ward :: Ward.Ward Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ward w =
   let clause = Mint.mandatoryPaying gate (Seq.singleton effect)
       -- PayObligation.Optional and no offeredAt: rule 702.21a's "unless that
@@ -6582,7 +6572,7 @@ ward w =
 -- Onset.Immediately with no stated duration -- CR 603.7a's floor and CR 603.7b's
 -- default. Rule 702.147a gates neither end of the envelope, so the delayed
 -- ability watches from the moment it is armed and fires once.
-decayed :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+decayed :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 decayed =
   let effect =
         Effect.ArmDelayedTrigger
@@ -6612,12 +6602,12 @@ decayed =
 -- What no type enforces is a LATER keyword whose arm is written and whose row here
 -- is forgotten -- a dangling name is a silent no-op. Parun.CardSpec closes the
 -- other direction, so no card's declaration can shadow a row here.
-mintedDelayedAbilities :: Map AbilityName (TriggeredAbility Card (GrantedAbility.GrantedAbility Card))
+mintedDelayedAbilities :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 mintedDelayedAbilities = Map.fromList [(epicCopyName, epicCopy), (paradigmCopyName, paradigmCopy), (decayedSacrificeName, decayedSacrifice), (unearthExileName, unearthExile), (Earthbend.returnName, Earthbend.returnAbility), (dashReturnName, dashReturn), (blitzSacrificeName, blitzSacrifice), (myriadExileName, myriadExile), (encoreSacrificeName, encoreSacrifice), (mobilizeSacrificeName, mobilizeSacrifice), (warpExileName, warpExile)]
 
 -- The lookup Parun.Engine.Resolve does, which learns only that rule 702 declared
 -- an ability under this name and never which keyword did.
-mintedDelayedAbility :: AbilityName -> Maybe (TriggeredAbility Card (GrantedAbility.GrantedAbility Card))
+mintedDelayedAbility :: AbilityName.AbilityName -> Maybe (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 mintedDelayedAbility name = Map.lookup name mintedDelayedAbilities
 
 -- CR 702.109a's, CR 702.152a's and CR 702.185a's second static ability: the
@@ -6626,7 +6616,7 @@ mintedDelayedAbility name = Map.lookup name mintedDelayedAbilities
 -- Parun.Engine.Stack arms it on resolution with `becameSlot` bound to that
 -- permanent. Nothing for every other keyword, and for a spell cast for no
 -- keyword's cost.
-resolutionDelayedAbility :: Maybe Keyword -> Maybe AbilityName
+resolutionDelayedAbility :: Maybe Keyword.Keyword -> Maybe AbilityName.AbilityName
 resolutionDelayedAbility castUsing = case castUsing of
   Just (Keyword.Dash _) -> Just dashReturnName
   Just (Keyword.Blitz _) -> Just blitzSacrificeName
@@ -6642,7 +6632,7 @@ becameSlot = SlotName.MkSlotName (Text.pack "became permanent")
 -- The names rule 702.109a's, rule 702.152a's and rule 702.185a's delayed
 -- abilities are filed under. A card may not declare one under any of these names
 -- (Parun.AbilitySlotLintSpec).
-dashReturnName, blitzSacrificeName, warpExileName :: AbilityName
+dashReturnName, blitzSacrificeName, warpExileName :: AbilityName.AbilityName
 dashReturnName = AbilityName.MkAbilityName (Text.pack "dash")
 blitzSacrificeName = AbilityName.MkAbilityName (Text.pack "blitz")
 warpExileName = AbilityName.MkAbilityName (Text.pack "warp")
@@ -6650,7 +6640,7 @@ warpExileName = AbilityName.MkAbilityName (Text.pack "warp")
 -- CR 702.109a's "return the permanent this spell becomes to its owner's hand at
 -- the beginning of the next end step", unearthExile's shape with the hand for
 -- exile: CR 513.2's timing, @Relative AnyPlayer@, and no `origin`.
-dashReturn :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+dashReturn :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 dashReturn =
   let effect =
         Effect.MoveToZone
@@ -6671,19 +6661,19 @@ dashReturn =
 -- Sacrificer.EffectController: CR 603.7d makes the delayed ability's controller
 -- the spell's, and CR 701.21a lets that player sacrifice only a permanent they
 -- control.
-blitzSacrifice :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+blitzSacrifice :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 blitzSacrifice = atNextEndStep (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot becameSlot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing})
 
 -- CR 513.2's "at the beginning of the next end step", once (CR 603.7b), on any
 -- player's turn.
-atNextEndStep :: Effect.Effect Card (GrantedAbility.GrantedAbility Card) -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+atNextEndStep :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 atNextEndStep = atNextEndStepAll . Seq.singleton
 
 -- atNextEndStep for a rule stating more than one instruction, as CR 702.185a
 -- does. ONE CLAUSE and not one per effect: CR 608.2c follows the instructions in
 -- the order written, and warpExile's second effect reads the slot its first one
 -- bound, which a second clause would not see.
-atNextEndStepAll :: Seq.Seq (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+atNextEndStepAll :: Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 atNextEndStepAll =
   Mint.trigger (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))))
 
@@ -6702,7 +6692,7 @@ atNextEndStepAll =
 -- stamp is inert there, Cast.permitsCastWarped being asked only of exile.
 --
 -- FACE UP: rule 702.185a says only "exile", so the default facing stands.
-warpExile :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+warpExile :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 warpExile =
   let exiled =
         Effect.MoveToZone
@@ -6726,7 +6716,7 @@ warpedSlot = SlotName.MkSlotName (Text.pack "warped card")
 -- The name rule 702.147a's delayed ability is filed under. A card may not declare
 -- one under this name (Parun.CardSpec), which is what makes the fallback order in
 -- Parun.Engine.Resolve immaterial.
-decayedSacrificeName :: AbilityName
+decayedSacrificeName :: AbilityName.AbilityName
 decayedSacrificeName = AbilityName.MkAbilityName (Text.pack "decayed")
 
 -- CR 702.147a's "sacrifice it at end of combat", as CR 511.2 states the timing:
@@ -6737,7 +6727,7 @@ decayedSacrificeName = AbilityName.MkAbilityName (Text.pack "decayed")
 -- 603.7c makes that the environment captured as the ability was armed rather than
 -- a fresh read. CR 701.21a keeps it a sacrifice and not a destruction, so an
 -- indestructible attacker still goes.
-decayedSacrifice :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+decayedSacrifice :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 decayedSacrifice =
   let effect = Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot Binding.triggerSource, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}
    in Mint.trigger (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Combat CombatStep.EndOfCombat) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))) (Seq.singleton effect)
@@ -6753,7 +6743,7 @@ decayedSacrifice =
 -- prints one "may", and its "if you do" makes the untap conditional on the same
 -- answer (CR 118.12). The requirement's ATTACKER is Binding.triggerSource and
 -- never a target (CR 115.10a).
-provoke :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+provoke :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 provoke =
   let slot = TargetSlot.required Pool.Creatures (Just (Filter.ControlledByRole TurnRole.Defending))
       requirement =
@@ -6786,7 +6776,7 @@ provokeTarget = SlotName.MkSlotName (Text.pack "provoked")
 -- clause (CR 608.2e) would check only on resolution.
 --
 -- ONE clause holding BOTH effects, the rule printing one sentence.
-renown :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+renown :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 renown n =
   let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal (toInteger n)) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
       designate = Effect.Designate (Designate.MkDesignate Designation.Renowned Binding.triggerSource Nothing)
@@ -6802,18 +6792,18 @@ renown n =
 -- rule 702.105a prints no "if", and CR 608.2a would re-check one on resolution --
 -- so an opponent gaining life in response would wrongly remove the ability from
 -- the stack.
-dethrone :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+dethrone :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 dethrone =
   let grow = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing)
    in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.target = AttackerTarget.PlayerWithMostLife})) (Seq.singleton grow)
 
 -- CR 702.79a: persist. Its event is CR 700.4's dies, which is why the condition
 -- below is a self death.
-persist :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+persist :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 persist = returns CounterKind.MinusOneMinusOne
 
 -- CR 702.93a: undying, persist's mirror in +1/+1 counters.
-undying :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+undying :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 undying = returns CounterKind.PlusOnePlusOne
 
 -- The sentence both keywords state, in the counter kind that tells them apart: it
@@ -6835,7 +6825,7 @@ undying = returns CounterKind.PlusOnePlusOne
 -- `under`'s Owner is rule 702.79a's "under its owner's control", which CR 110.2a
 -- otherwise answers with the ability's controller: a permanent stolen at layer 2
 -- dies under the thief's control and still comes back to its owner.
-returns :: CounterKind.CounterKind Keyword.Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+returns :: CounterKind.CounterKind Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 returns kind =
   let back =
         Effect.MoveToZone
@@ -6862,7 +6852,7 @@ returns kind =
 -- Mulldrifter is not sacrificed" proves it. Quantity.CastUsing reads
 -- Object.castUsing, which is not a copiable value. Sacrificer.PermanentController
 -- for the rule's "its controller".
-evoke :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+evoke :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 evoke =
   let effect = Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot Binding.triggerSource, SacrificeEffect.sacrificer = Sacrificer.PermanentController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}
    in Mint.triggerIf
@@ -6873,13 +6863,13 @@ evoke =
 -- CR 702.157a's triggered ability: "When this creature enters, if its squad cost
 -- was paid, create a token that's a copy of it for each time its squad cost was
 -- paid."
-squad :: Cost Keyword -> Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+squad :: Cost.Cost Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 squad cost ordinal = paidTokenCopies (Keyword.Squad cost) (Quantity.TimesPaid (KeywordDesignator.OfInstance (Keyword.Squad cost) ordinal)) [] ordinal
 
 -- CR 702.175a's triggered ability: "When this permanent enters, if its offspring
 -- cost was paid, create a token that's a copy of it, except it's 1/1." CR 707.9b
 -- makes the 1/1 part of the token's copiable values.
-offspring :: Cost Keyword -> Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+offspring :: Cost.Cost Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 1 1))]
 
 -- CR 702.174b's triggered ability on a permanent: "When this permanent enters,
@@ -6906,7 +6896,7 @@ offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [
 -- position among the promised instances the permanent entered with, which is
 -- how Parun.Engine.Stack.settlePromises orders its payments and keys its
 -- promises.
-gift :: Gift.Gift -> Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+gift :: Gift.Gift -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 gift something ordinal =
   Mint.triggerIf
     (TriggerCondition.Enters EntersTrigger.defaultValue)
@@ -6921,7 +6911,7 @@ gift something ordinal =
 --
 -- `instance_` is which instance of the gift, and so which promise "the chosen
 -- player" reads (PlayerChoice.Promised).
-giftEffect :: Gift.Gift -> KeywordInstance.KeywordInstance -> Effect.Effect Card (GrantedAbility.GrantedAbility Card)
+giftEffect :: Gift.Gift -> KeywordInstance.KeywordInstance -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 giftEffect something instance_ =
   let chosen = PlayerRef.ChosenPlayerOfBound Binding.triggerSource (PlayerChoice.Promised (printedGift something) instance_)
    in case something of
@@ -6937,7 +6927,7 @@ giftEffect something instance_ =
 -- The creator is the SAME PlayerRef rule 702.174e's draw reads, which is what CR
 -- 111.2 asks for: the chosen player creates the token, so they own and control
 -- it, rather than CR 109.5's "you".
-giftToken :: PlayerRef.PlayerRef -> TapState.TapState -> Card -> Effect.Effect Card (GrantedAbility.GrantedAbility Card)
+giftToken :: PlayerRef.PlayerRef -> TapState.TapState -> Card.Card -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 giftToken chosen tapped token =
   Effect.Create
     Create.MkCreate
@@ -6956,7 +6946,7 @@ giftToken chosen tapped token =
 -- named for it (CR 111.4), which is what a CR 612.2a text change of the gift's
 -- word reaches. Rule 702.174f's "tapped" is a rider on the CREATION and not text
 -- on the token, so it rides EntryRiders.
-blueCreatureToken :: Subtype.Subtype -> Integer -> Integer -> Card
+blueCreatureToken :: Subtype.Subtype -> Integer -> Integer -> Card.Card
 blueCreatureToken subtype =
   let name = Text.unwords (Maybe.maybeToList (Subtype.creatureTypeWord subtype) <> [Text.pack "Token"])
    in creatureToken name [subtype] (Set.singleton Color.Blue)
@@ -6978,7 +6968,7 @@ printedGift something = case something of
 -- | The key a keyword's CR 601.2b payment is filed under in Object.paidCosts:
 -- the keyword with any word a CR 612 text change can swap put back as printed,
 -- so a spell whose text changed after its costs were paid still finds them.
-paymentKey :: Keyword -> Keyword
+paymentKey :: Keyword.Keyword -> Keyword.Keyword
 paymentKey keyword = case keyword of
   Keyword.Gift something -> Keyword.Gift (printedGift something)
   _ -> keyword
@@ -6998,7 +6988,7 @@ paymentKey keyword = case keyword of
 -- proves that half.
 --
 -- `ordinal` is perPayment's: the instance whose payment this one reads.
-paidTokenCopies :: Keyword -> Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card)] -> Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+paidTokenCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 paidTokenCopies keyword quantity exceptions ordinal =
   let copied =
         Effect.CreateCopy
@@ -7032,7 +7022,7 @@ paidTokenCopies keyword quantity exceptions ordinal =
 --
 -- No CR 612 text change reaches the Spirit or its colours: they are the rule's
 -- words, not the card's (CR 702.1).
-afterlife :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+afterlife :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 afterlife n =
   let spawn =
         Effect.Create
@@ -7054,7 +7044,7 @@ afterlife n =
 -- 702.135a names no name, so CR 111.4 supplies one -- "its subtype(s) plus the
 -- word 'Token'" -- which is the shape Doomed Traveler's hand-written Spirit
 -- token already takes.
-spiritToken :: Card
+spiritToken :: Card.Card
 spiritToken =
   Card.MkCard
     { Card.layout = Layout.Normal,
@@ -7147,7 +7137,7 @@ spiritToken =
 -- for a trigger's target count.
 --
 -- Draw.slot is Nothing: rule 702.156a names no later clause that reads the card.
-ravenous :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+ravenous :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ravenous =
   let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
    in Mint.triggerIf
@@ -7170,7 +7160,7 @@ ravenous =
 -- Marking the clause optional as well would ask twice and let a player decline
 -- both halves, which rule 702.123a does not allow. THE TOKEN IS MINTED HERE for
 -- afterlife's reason.
-fabricate :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+fabricate :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 fabricate n =
   let clause = Mint.mandatoryPaying gate (Seq.singleton spawn)
       gate =
@@ -7185,7 +7175,7 @@ fabricate n =
                       Cost.mana = Just (ManaCost.MkManaCost []),
                       Cost.components = [CostComponent.PutCountersOnThis (CountersOnThis.MkCountersOnThis CounterKind.PlusOnePlusOne (CostAmount.Fixed n) Nothing)]
                     }
-                    NonEmpty.:| []
+                    :| []
                 ),
             PayGate.basis = Nothing,
             PayGate.branch = PayBranch.IfNotPaid,
@@ -7237,7 +7227,7 @@ fabricate n =
 -- of the rule: what it reads off the source, when, and what it cannot reach.
 -- It carries this instance's printedAbove, the keywords rule 702.165a's
 -- "printed below this one" keeps out.
-backup :: Backup.Backup Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+backup :: Backup.Backup Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 backup (Backup.MkBackup n above) =
   let slot = TargetSlot.required Pool.Creatures Nothing
       counters =
@@ -7292,7 +7282,7 @@ backupTarget = SlotName.MkSlotName (Text.pack "backupRecipient")
 -- 702.110 is conditional on the sacrifice, which is what CR 118.12's branches
 -- exist to express. Rule 702.110b's marker is the effect's other half; see
 -- Parun.Engine.Resolve.Arms.Objects's Effect.Exploit arm for why the two are one opcode.
-exploit :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+exploit :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 exploit =
   let clause =
         Mint.youMay
@@ -7306,7 +7296,7 @@ exploit =
 -- ABSENCE of a colorIndicator (CR 105.2, CR 202.2e) rather than a colour, which
 -- is the one way this differs in shape from afterlife's Spirit; CR 111.4 supplies
 -- the name.
-servoToken :: Card
+servoToken :: Card.Card
 servoToken =
   Card.MkCard
     { Card.layout = Layout.Normal,
@@ -7403,7 +7393,7 @@ servoToken =
 -- the Equipment stay put when the token is gone or the Equipment itself has left
 -- the battlefield: Event.attach is the funnel that holds it, and the token is
 -- still created either way (CR 101.3).
-attachToOwnToken :: Card -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+attachToOwnToken :: Card.Card -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 attachToOwnToken token =
   let spawn =
         Effect.Create
@@ -7435,35 +7425,35 @@ attachedTokenSlot = SlotName.MkSlotName (Text.pack "the token")
 -- 111.4 makes the name the subtypes plus "Token". A 0/0 with nothing attached
 -- dies to CR 704.5f, which is why rule 702.92a attaches the Equipment in the
 -- same resolution.
-germToken :: Card
+germToken :: Card.Card
 germToken = creatureToken (Text.pack "Phyrexian Germ Token") [Subtype.Phyrexian, Subtype.Germ] (Set.singleton Color.Black) 0 0
 
 -- | CR 702.163a's token: 2/2 red Rebel creature.
-rebelToken :: Card
+rebelToken :: Card.Card
 rebelToken = creatureToken (Text.pack "Rebel Token") [Subtype.Rebel] (Set.singleton Color.Red) 2 2
 
 -- | CR 702.182a's token: 1/1 colorless Hero creature. Colorless is the ABSENCE
 -- of a colorIndicator (CR 105.2, CR 202.2e) rather than a colour, servoToken's
 -- note one rule over.
-heroToken :: Card
+heroToken :: Card.Card
 heroToken = creatureToken (Text.pack "Hero Token") [Subtype.Hero] Set.empty 1 1
 
 -- A vanilla creature token: CR 111.3's characteristics and nothing else, for the
 -- rules whose token has no ability of its own.
-creatureToken :: Text.Text -> [Subtype.Subtype] -> Set.Set Color.Color -> Integer -> Integer -> Card
+creatureToken :: Text.Text -> [Subtype.Subtype] -> Set.Set Color.Color -> Integer -> Integer -> Card.Card
 creatureToken name subtypes colors power toughness =
   tokenCard name (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) subtypes) colors (Just (power, toughness)) []
 
 -- | CR 111.10b's Food: a colorless Food artifact token with "{2}, {T}, Sacrifice
 -- this token: You gain 3 life."
-foodToken :: Card
+foodToken :: Card.Card
 foodToken =
   predefinedArtifactToken (Text.pack "Food Token") Subtype.Food (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) $
     Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 3))
 
 -- | CR 111.10a's Treasure: a colorless Treasure artifact token with "{T},
 -- Sacrifice this token: Add one mana of any color."
-treasureToken :: Card
+treasureToken :: Card.Card
 treasureToken =
   predefinedArtifactToken (Text.pack "Treasure Token") Subtype.Treasure (Just (ManaCost.MkManaCost [])) $
     Effect.AddMana
@@ -7482,7 +7472,7 @@ treasureToken =
 -- colorless artifact of one subtype whose one ability costs `mana`, {T} and
 -- sacrificing itself. Colorless is the absence of a colorIndicator, heroToken's
 -- note.
-predefinedArtifactToken :: Text.Text -> Subtype.Subtype -> Maybe ManaCost.ManaCost -> Effect.Effect Card (GrantedAbility.GrantedAbility Card) -> Card
+predefinedArtifactToken :: Text.Text -> Subtype.Subtype -> Maybe ManaCost.ManaCost -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Card.Card
 predefinedArtifactToken name subtype mana effect =
   tokenCard
     name
@@ -7515,8 +7505,8 @@ tokenCard ::
   TypeLine.TypeLine ->
   Set.Set Color.Color ->
   Maybe (Integer, Integer) ->
-  [ActivatedAbility Card (GrantedAbility.GrantedAbility Card)] ->
-  Card
+  [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)] ->
+  Card.Card
 tokenCard name typeLine colors stats abilities =
   Card.MkCard
     { Card.layout = Layout.Normal,
@@ -7615,7 +7605,7 @@ tokenCard name typeLine colors stats abilities =
 -- CR 702.75b's "enters tapped" is NOT minted here: the errata gives the older
 -- cards that ability as printed text of their own, which Windbrisk Heights states
 -- as an entry replacement.
-hideaway :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+hideaway :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 hideaway n =
   let plain =
         EntryRiders.defaultValue
@@ -7683,7 +7673,7 @@ hideawayExiled = SlotName.MkSlotName (Text.pack "hidden")
 -- as CR 115.2's clause (a) -- and the reason the pool carries a ZoneScope
 -- rather than a Filter is that CR 108.4 gives a card in a graveyard no controller.
 -- The move states no origin zone for that same reason.
-soulshift :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+soulshift :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 soulshift n =
   let slot =
         TargetSlot.required
@@ -7733,7 +7723,7 @@ soulshiftTarget = SlotName.MkSlotName (Text.pack "soulshifted")
 -- Filter.HasName and not a printing identity: CR 201.2a is what "a card named
 -- [name]" asks, so a differently-printed copy of the named card is found and a
 -- renamed one is not.
-partnerWith :: CardName.CardName -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+partnerWith :: CardName.CardName -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 partnerWith name =
   let slot = TargetSlot.required Pool.Players Nothing
       effect =
@@ -7784,7 +7774,7 @@ partnerWithTarget = SlotName.MkSlotName (Text.pack "partnered")
 -- Effect.ExileHaunting rather than a MoveToZone to Zone.Exile, because the move is
 -- only half of it: CR 702.55b's link from the exiled card to the object targeted
 -- is what the exile-zone half of the card reads, and only that opcode writes it.
-haunt :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+haunt :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 haunt =
   let slot = TargetSlot.required Pool.Creatures Nothing
       exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.became hauntTarget)
@@ -7805,7 +7795,7 @@ haunt =
 -- second name for one object (Parun.Engine.Event.Binding's boundSlots says so).
 -- That is the one line where this differs from `haunt`, whose CR 603.10a
 -- look-back leaves the source slot pointing at the dead permanent.
-hauntSpell :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+hauntSpell :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 hauntSpell =
   let slot = TargetSlot.required Pool.Creatures Nothing
       exile = Effect.ExileHaunting (ExileHaunting.MkExileHaunting Binding.triggerSource hauntTarget)
@@ -7831,7 +7821,7 @@ hauntTarget = SlotName.MkSlotName (Text.pack "haunted")
 -- The cost rides the OFFER (CastOffer.payingInstead) rather than the card, CR
 -- 118.9 making it an alternative cost applied "from another effect": Thunderous
 -- Wrath in a hand nobody drew this turn still costs {4}{R}{R}.
-miracle :: Cost Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+miracle :: Cost.Cost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 miracle cost =
   let offer =
         Effect.OfferCast
@@ -7858,7 +7848,7 @@ miracle cost =
 -- Asked of the card's PROJECTED keywords (Event.offerMiracleReveal): rule
 -- 702.94a's abilities function in the hand (CR 113.6b), where an effect may
 -- grant one (Molecule Man).
-miracleCosts :: Set Keyword -> [Cost Keyword]
+miracleCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 miracleCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Miracle cost -> Just cost
@@ -7868,7 +7858,7 @@ miracleCosts keywords =
 -- The keywords a reveal for the miracle ability with this cost leaves live: every
 -- other miracle ability's linked trigger refers only to its own reveal (CR
 -- 607.2h), so the mint drops them.
-revealedForMiracle :: Cost Keyword -> Set Keyword -> Set Keyword
+revealedForMiracle :: Cost.Cost Keyword.Keyword -> Set.Set Keyword.Keyword -> Set.Set Keyword.Keyword
 revealedForMiracle revealed =
   let keep keyword = case keyword of
         Keyword.Miracle cost -> cost == revealed
@@ -7884,7 +7874,7 @@ revealedForMiracle revealed =
 -- is what decides that -- Parun.Engine.Event filters this list by
 -- `functionsIn`, so a drawn Doomed Traveler's dies trigger is offered from no
 -- hand.
-handTriggeredAbilitiesOf :: Set Keyword -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+handTriggeredAbilitiesOf :: Set.Set Keyword.Keyword -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 handTriggeredAbilitiesOf = triggeredAbilitiesOf . Map.fromSet (const 1)
 
 -- CR 702.62a's SECOND and THIRD abilities, "the second and third are triggered
@@ -7907,7 +7897,7 @@ handTriggeredAbilitiesOf = triggeredAbilitiesOf . Map.fromSet (const 1)
 -- per-instance clause, so CR 113.2c's "each instance functions independently"
 -- governs, and a card holding two suspends (Durkwood Baloth copying Epochrasite
 -- as it died) gets two pairs, each last-counter trigger naming its own keyword.
-exileTriggeredAbilitiesOf :: Map Keyword Natural -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+exileTriggeredAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 exileTriggeredAbilitiesOf =
   let pairFor keyword count = case keyword of
         Keyword.Suspend _ -> concat (List.genericReplicate count [timeCounterUpkeep, suspendLastCounter keyword])
@@ -7933,7 +7923,7 @@ exileTriggeredAbilitiesOf =
 -- clause, and no card in data/cards/ prints recover twice. Rule 702.55 states none either, and CR 702.55b's link is to one
 -- creature, so a second printed haunt on one spell would be a second ability
 -- over the same card -- unreachable, no printing carrying two.
-graveyardTriggeredAbilitiesOf :: Set CardType.CardType -> Set Keyword -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+graveyardTriggeredAbilitiesOf :: Set.Set CardType.CardType -> Set.Set Keyword.Keyword -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 graveyardTriggeredAbilitiesOf types keywords =
   let costOf keyword = case keyword of
         Keyword.Recover cost -> Just cost
@@ -7944,7 +7934,7 @@ graveyardTriggeredAbilitiesOf types keywords =
 -- CR 702.55a's own division of its two sentences: the second governs an INSTANT
 -- OR SORCERY spell and the first every other object with haunt. A classification
 -- over card types, which rule 702.55a states itself.
-isSpellCard :: Set CardType.CardType -> Bool
+isSpellCard :: Set.Set CardType.CardType -> Bool
 isSpellCard types = Set.member CardType.Instant types || Set.member CardType.Sorcery types
 
 -- CR 702.59a written out: "When a creature is put into your graveyard from the
@@ -7970,13 +7960,13 @@ isSpellCard types = Set.member CardType.Instant types || Set.member CardType.Sor
 --
 -- BOTH MOVES name Zone.Graveyard as their origin, unearth's reading: that is
 -- what CR 113.6m reads, and the exile half needs it as much as the return does.
-recover :: Cost Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+recover :: Cost.Cost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 recover cost =
   let gate branch offeredAt =
         PayGate.MkPayGate
           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
             PayGate.grouping = PayerGrouping.Severally,
-            PayGate.cost = CostChoice.MkCostChoice (cost NonEmpty.:| []),
+            PayGate.cost = CostChoice.MkCostChoice (cost :| []),
             PayGate.basis = Nothing,
             PayGate.branch = branch,
             PayGate.obligation = PayObligation.Optional,
@@ -8021,14 +8011,14 @@ recover cost =
 -- and CR 702.153b's "each is paid separately and triggers based on the payments
 -- made for it"; counting adds the repeats of one payload to that, the copy
 -- triggers reading a payment through perPayment, below.
-stackTriggeredAbilitiesOf :: Map Keyword Natural -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+stackTriggeredAbilitiesOf :: Map.Map Keyword.Keyword Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 stackTriggeredAbilitiesOf counts =
   concatMap (uncurry stackAbilitiesFor) (Map.toAscList counts)
 
 -- The stack-functioning abilities one keyword, held `count` times, contributes.
 -- `abilitiesFor`'s shape one zone over, and a wildcard rather than an exhaustive
 -- case for `stackCopyTrigger`'s reason.
-stackAbilitiesFor :: Keyword -> Natural -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+stackAbilitiesFor :: Keyword.Keyword -> Natural.Type.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 stackAbilitiesFor keyword count = case keyword of
   Keyword.Cascade -> List.genericReplicate count cascade
   Keyword.Ripple n -> List.genericReplicate count (ripple n)
@@ -8047,7 +8037,7 @@ stackAbilitiesFor keyword count = case keyword of
 -- it needs is the KEYWORD, which Quantity.TimesPaid names to find the payment.
 --
 -- A wildcard rather than an exhaustive case, entwineCosts' reason.
-stackCopyTrigger :: Keyword -> Maybe (Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card))
+stackCopyTrigger :: Keyword.Keyword -> Maybe (Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 stackCopyTrigger keyword = case keyword of
   Keyword.Replicate _ -> Just (\ordinal -> paidSpellCopies keyword (Quantity.TimesPaid (KeywordDesignator.OfInstance keyword ordinal)) [] ordinal)
   Keyword.Casualty casualty -> Just (paidSpellCopies keyword (Quantity.Literal 1) (casualtyExceptions casualty))
@@ -8070,7 +8060,7 @@ stackCopyTrigger keyword = case keyword of
 -- its last known information (CR 608.2h) and through CR 113.7a's ability that
 -- exists independently of its source. Proved by Parun.KeywordTriggerSpec's "CR
 -- 608.2h a Grapeshot countered under its own storm trigger is still copied".
-copiesOf :: Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card)] -> Modal.Modal Card (GrantedAbility.GrantedAbility Card)
+copiesOf :: Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)
 copiesOf quantity exceptions =
   Mint.oneMode
     ( Seq.singleton
@@ -8101,7 +8091,7 @@ copiesOf quantity exceptions =
 -- so a spell nobody paid the cost for never puts the ability on the stack.
 --
 -- `ordinal` is perPayment's, paidTokenCopies' reading.
-paidSpellCopies :: Keyword -> Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card)] -> Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+paidSpellCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 paidSpellCopies keyword quantity exceptions ordinal =
   Mint.triggerOf
     Mint.selfCast
@@ -8111,7 +8101,7 @@ paidSpellCopies keyword quantity exceptions ordinal =
 -- CR 707.9b: the exceptions a card prints after its casualty keyword, made the
 -- copy's (Ob Nixilis, the Adversary's "The copy isn't legendary and has
 -- starting loyalty X").
-casualtyExceptions :: Casualty.Casualty -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card)]
+casualtyExceptions :: Casualty.Casualty -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)]
 casualtyExceptions casualty =
   [CopyException.RemoveSupertypes (Casualty.copyLoses casualty) | not (Set.null (Casualty.copyLoses casualty))]
     <> foldMap (pure . CopyException.SetLoyalty) (Casualty.copyLoyalty casualty)
@@ -8122,7 +8112,7 @@ casualtyExceptions casualty =
 --
 -- The instruction is `copiesOf`'s, which carries its reasons; what rule 702.40a
 -- states of its own is the count and the absence of an intervening "if".
-storm :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+storm :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 storm =
   Mint.triggerOf
     Mint.selfCast
@@ -8137,7 +8127,7 @@ storm =
 -- states differently from rule 702.40a: the count. A count of the WHOLE turn
 -- where rule 702.40a counts what came before the spell, so nothing here reads the
 -- spell's own place in the log.
-gravestorm :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+gravestorm :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 gravestorm =
   Mint.triggerOf
     Mint.selfCast
@@ -8174,7 +8164,7 @@ gravestorm =
 -- Rule 702.144a states no zone, where rules 702.40a and 702.69a state the stack
 -- themselves; CR 113.6k supplies it, a cast trigger being unable to trigger from
 -- the battlefield.
-demonstrate :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+demonstrate :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 demonstrate =
   let copyBy copier =
         Effect.CopyStackObject
@@ -8249,7 +8239,7 @@ demonstrateOpponent = SlotName.MkSlotName (Text.pack "demonstrated")
 -- half, whose mana value may exceed the card's. Flaxen Intruder // Welcome Home
 -- is the printing that shows it; Parun.KeywordTriggerSpec's "CR 702.85a cascading
 -- into an adventurer card withholds the half the bound refuses" is the proof.
-cascade :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+cascade :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 cascade =
   let plain =
         EntryRiders.defaultValue
@@ -8354,7 +8344,7 @@ cascadeExiled = SlotName.MkSlotName (Text.pack "cascaded")
 -- Written ONCE where cascade writes its filter twice, since the reveal above is a
 -- COUNT: nothing here asks the filter to end a walk, so its only job is picking
 -- the offer's cards back out of the revealed batch.
-ripple :: Natural -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+ripple :: Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ripple n =
   let plain =
         EntryRiders.defaultValue
@@ -8471,7 +8461,7 @@ suspendedNow = Condition.Compares (Compares.MkCompares (Quantity.ObjectCounters 
 -- Object.castUsing = suspend and Parun.Engine.Stack.armBecame can grant the
 -- haste to the permanent it becomes. The tag is the whole keyword, payload and
 -- all, `plainAlternativeCosts`' spelling; nothing reads the payload.
-suspendLastCounter :: Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+suspendLastCounter :: Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 suspendLastCounter keyword =
   let effect =
         Effect.OfferCast
@@ -8549,7 +8539,7 @@ stillExiled =
 -- Object.castUsing = rebound (CR 601.2b), suspendLastCounter's field. No clause
 -- of rule 702.88 reads it back; rule 702.88b routes the payment through rules
 -- 601.2b and 601.2f-h, which is what CastOffer.withoutPayingManaCost means.
-reboundUpkeep :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+reboundUpkeep :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 reboundUpkeep =
   let effect =
         Effect.OfferCast
@@ -8579,7 +8569,7 @@ reboundSlot = SlotName.MkSlotName (Text.pack "rebounded")
 -- making multiple instances redundant. Read by
 -- Parun.Engine.Resolve.finishSpell off Projection.keywordsOf, never off the
 -- printed face.
-hasRebound :: Set Keyword -> Bool
+hasRebound :: Set.Set Keyword.Keyword -> Bool
 hasRebound = Set.member Keyword.Rebound
 
 -- CR 702.50a: does this object have epic? Membership, as rule 702.88c's
@@ -8587,7 +8577,7 @@ hasRebound = Set.member Keyword.Rebound
 -- Projection.keywordsOf and never off the printed face, so a spell GRANTED epic
 -- by an ability-adding effect gets both abilities and one stripped by an
 -- ability-removing effect gets neither (CR 613.1f).
-hasEpic :: Set Keyword -> Bool
+hasEpic :: Set.Set Keyword.Keyword -> Bool
 hasEpic = Set.member Keyword.Epic
 
 -- CR 702.99a's granted trigger: "Whenever this creature deals combat damage to a
@@ -8601,7 +8591,7 @@ hasEpic = Set.member Keyword.Epic
 -- without casting is indistinguishable from declining. Prompt.OfferedCast asks.
 --
 -- "You" is the trigger's controller, which is the creature's (CR 603.3a).
-cipherTrigger :: ObjectId -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+cipherTrigger :: ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 cipherTrigger card =
   let effect =
         Effect.OfferCast
@@ -8645,7 +8635,7 @@ epicSlot = SlotName.MkSlotName (Text.pack "epic spell")
 
 -- The name rule 702.50a's delayed ability is filed under. A card may not declare
 -- one under it (Parun.AbilitySlotLintSpec).
-epicCopyName :: AbilityName
+epicCopyName :: AbilityName.AbilityName
 epicCopyName = AbilityName.MkAbilityName (Text.pack "epic")
 
 -- CR 702.50a's delayed triggered ability: "at the beginning of each of your
@@ -8662,7 +8652,7 @@ epicCopyName = AbilityName.MkAbilityName (Text.pack "epic")
 -- CopyTargets.ChosenByController is rule 702.50a's last sentence, which is CR
 -- 707.10c: the offer is raised whether or not the spell had targets, and a spell
 -- with none has nothing to re-choose.
-epicCopy :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+epicCopy :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 epicCopy =
   let effect =
         Effect.CopyStackObject
@@ -8681,7 +8671,7 @@ epicCopy =
 
 -- CR 702.192a: does this object have paradigm? hasEpic's membership, read off
 -- Projection.keywordsOf by Parun.Engine.Resolve.applyParadigm for the same reason.
-hasParadigm :: Set Keyword -> Bool
+hasParadigm :: Set.Set Keyword.Keyword -> Bool
 hasParadigm = Set.member Keyword.Paradigm
 
 -- The slot rule 702.192a's "this object" is bound into as the spell resolves,
@@ -8695,7 +8685,7 @@ paradigmSlot = SlotName.MkSlotName (Text.pack "paradigm spell")
 
 -- The name rule 702.192a's delayed ability is filed under. A card may not declare
 -- one under it (Parun.AbilitySlotLintSpec).
-paradigmCopyName :: AbilityName
+paradigmCopyName :: AbilityName.AbilityName
 paradigmCopyName = AbilityName.MkAbilityName (Text.pack "paradigm")
 
 -- CR 702.192a's delayed triggered ability: "at the beginning of each of your
@@ -8707,7 +8697,7 @@ paradigmCopyName = AbilityName.MkAbilityName (Text.pack "paradigm")
 -- 707.12's (OfferCast.copied), and ONE optional offer covers the creation and
 -- the "may", cipherTrigger's reading: a copy nobody casts ceases to exist (CR
 -- 704.5e) with nothing having seen it.
-paradigmCopy :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+paradigmCopy :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 paradigmCopy =
   let effect =
         Effect.OfferCast
@@ -8755,7 +8745,7 @@ paradigmCopy =
 -- applying, and rule 702.35a's trigger must not fire then. Parun.CastSpec's "CR
 -- 702.35a Rest in Peace's row chosen over madness's offers no cast" is what
 -- proves it.
-madnessCast :: Maybe ManaCost.ManaCost -> MadnessCost.MadnessCost Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+madnessCast :: Maybe ManaCost.ManaCost -> MadnessCost.MadnessCost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 madnessCast manaCost payload =
   let cost = madnessCostFor manaCost payload
       offer =
@@ -8810,7 +8800,7 @@ madnessCast manaCost payload =
 -- 702.62a's "the permanent it becomes", read through Filter.IsSource the way CR
 -- 611.2b's Master Thief clause is. Parun.Engine.Stack.armBecame answers the
 -- "the spell" half.
-castUsingHaste :: Maybe Keyword -> Maybe Duration.Duration
+castUsingHaste :: Maybe Keyword.Keyword -> Maybe Duration.Duration
 castUsingHaste castUsing = case castUsing of
   Just (Keyword.Suspend _) -> Just (Duration.ForAsLongAs youControlSource)
   _ -> Nothing
@@ -8834,7 +8824,7 @@ castUsingHaste castUsing = case castUsing of
 -- one reader (Parun.Engine.Resolve.Common.entryAttack), and Natural rather than
 -- Quantity because nothing here is counted: the riders reaching a funnel are
 -- already settled (see Parun.Types.EntryRiders).
-castUsingEntry :: Maybe Keyword -> Maybe (EntryRiders.EntryRiders Natural ability)
+castUsingEntry :: Maybe Keyword.Keyword -> Maybe (EntryRiders.EntryRiders Natural.Type.Natural ability)
 castUsingEntry castUsing =
   if sneakWindowed castUsing
     then
@@ -8863,7 +8853,7 @@ youControlSource =
 -- -- so vanishing's rule text spans both mints. Ordered as rule 702.63a prints
 -- them, which is also the order they fire in: the upkeep removal takes the last
 -- counter off, and the sacrifice watches that removal.
-vanishing :: [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+vanishing :: [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 vanishing = [timeCounterUpkeep, vanishingLastCounter]
 
 -- "At the beginning of your upkeep, if this permanent has a time counter on it,
@@ -8886,7 +8876,7 @@ vanishing = [timeCounterUpkeep, vanishingLastCounter]
 -- ONE counter per instance, not per counter present: both rules remove a single
 -- one, and CR 702.63c is what makes a second instance of vanishing remove a
 -- second.
-timeCounterUpkeep :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+timeCounterUpkeep :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 timeCounterUpkeep =
   let effect = Effect.RemoveCounters (RemoveCounters.MkRemoveCounters CounterKind.Time (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing)
    in Mint.triggerIf
@@ -8902,7 +8892,7 @@ timeCounterUpkeep =
 --
 -- Effect.Sacrifice, never Destroy: CR 701.21a says a sacrifice is not a
 -- destruction, so an indestructible permanent with vanishing still goes.
-vanishingLastCounter :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+vanishingLastCounter :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 vanishingLastCounter =
   let effect = Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot Binding.triggerSource, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}
    in Mint.trigger (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (WhichCounters.OfKind CounterKind.Time) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime)) (Seq.singleton effect)
@@ -8911,7 +8901,7 @@ vanishingLastCounter =
 -- permanent's impending cost was paid and it has a time counter on it, remove a
 -- time counter from it". timeCounterUpkeep's shape on the end step, with the
 -- intervening "if" (CR 603.4) widened to impendingHolds.
-impendingEndStep :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+impendingEndStep :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 impendingEndStep =
   let effect = Effect.RemoveCounters (RemoveCounters.MkRemoveCounters CounterKind.Time (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing)
    in Mint.triggerIf
@@ -8933,7 +8923,7 @@ impendingEndStep =
 -- clause standing after the removal would read a pile the removal had already
 -- emptied. Observably equivalent, since nothing runs between two clauses of one
 -- resolution (CR 117.3b, CR 704.3).
-fading :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+fading :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 fading =
   let counted = Quantity.ObjectCounters CounterKind.Fade
       sacrificeClause =
@@ -8975,7 +8965,7 @@ fading =
 --
 -- Effect.Sacrifice, never Destroy: CR 701.21a says a sacrifice is not a
 -- destruction, so an indestructible permanent still goes.
-cumulativeUpkeep :: Cost Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+cumulativeUpkeep :: Cost.Cost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 cumulativeUpkeep cost =
   let onBattlefield =
         Condition.Compares
@@ -8995,7 +8985,7 @@ cumulativeUpkeep cost =
         PayGate.MkPayGate
           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
             PayGate.grouping = PayerGrouping.Severally,
-            PayGate.cost = CostChoice.MkCostChoice (cost NonEmpty.:| []),
+            PayGate.cost = CostChoice.MkCostChoice (cost :| []),
             PayGate.basis = Nothing,
             PayGate.branch = PayBranch.IfNotPaid,
             PayGate.obligation = PayObligation.Optional,
@@ -9037,7 +9027,7 @@ cumulativeUpkeep cost =
 --
 -- PayGate.marks is what "when this creature's echo cost is paid" watches,
 -- proved by data\/scenarios\/shah-of-naar-isle-lets-each-opponent-draw-up-to-three-when-its-echo-cost-is-paid.
-echo :: Cost Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+echo :: Cost.Cost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 echo cost =
   let cameUnderYourControl =
         Condition.Compares
@@ -9050,7 +9040,7 @@ echo cost =
         PayGate.MkPayGate
           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
             PayGate.grouping = PayerGrouping.Severally,
-            PayGate.cost = CostChoice.MkCostChoice (cost NonEmpty.:| []),
+            PayGate.cost = CostChoice.MkCostChoice (cost :| []),
             PayGate.basis = Nothing,
             PayGate.branch = PayBranch.IfNotPaid,
             PayGate.obligation = PayObligation.Optional,
@@ -9082,7 +9072,7 @@ echo cost =
 --
 -- Optionality.Optional is rule 702.43a's "you may". A REAL choice: declining with
 -- a legal target on the board leaves the counters nowhere.
-modular :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+modular :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 modular =
   let slot = TargetSlot.required Pool.Creatures (Just (Filter.HasCardType CardType.Artifact))
       effect =
@@ -9109,7 +9099,7 @@ modularTarget = SlotName.MkSlotName (Text.pack "modularRecipient")
 -- "When this permanent enters, sacrifice it unless you exile another [object] you
 -- control" and "When this permanent leaves the battlefield, return the exiled card
 -- to the battlefield under its owner's control."
-champion :: Filter Keyword -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+champion :: Filter.Filter Keyword.Keyword -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 champion quality = [championEnters quality, championLeaves]
 
 -- CR 702.72a's FIRST ability, written as CR 118.12a rewrites an "unless": an
@@ -9130,7 +9120,7 @@ champion quality = [championEnters quality, championLeaves]
 -- The Filter is the printed [object]; "another" is Not IsSource and "you
 -- control" is HeldBy Controller You (CR 109.5), both the rule's rather than the
 -- card's.
-championEnters :: Filter Keyword -> TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+championEnters :: Filter.Filter Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 championEnters quality =
   let another =
         Filter.And
@@ -9169,7 +9159,7 @@ championEnters quality =
 -- CR 702.72a's SECOND ability, Wormfang Crab's sentence written once for the
 -- keyword: the return names ObjectRef.EachCardInExiledPile, which is CR
 -- 607.2k's link, and CR 702.72a's "under its owner's control" is the rider.
-championLeaves :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+championLeaves :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 championLeaves =
   let effect =
         Effect.MoveToZone

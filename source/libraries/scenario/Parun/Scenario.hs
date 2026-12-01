@@ -6,8 +6,8 @@
 -- the test suite's gameplay harness.
 module Parun.Scenario where
 
-import Control.Applicative ((<|>))
 import qualified Control.Exception as Exception
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.Except as Except
@@ -16,14 +16,16 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
+import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Check as Codec.Check
 import qualified Parun.Codec.Choices as Codec.Choices
 import qualified Parun.Codec.Daytime as Codec.Daytime
@@ -213,13 +215,13 @@ data Rehearsal = MkRehearsal
     -- again after reversing one; a run ending first had no engine acting on it.
     -- Kept per depth (When.depth), so a subgame's prompts (CR 730.1a) leave the
     -- game they interrupt waiting for its own.
-    awaiting :: Map.Map Natural (When.When, Move.Move, GameState.GameState),
+    awaiting :: Map.Map Natural.Type.Natural (When.When, Move.Move, GameState.GameState),
     -- | The state the last priority prompt was asked in, which the next one's
     -- log must account for (Parun.Engine.Ledger), per depth like `awaiting`.
-    audited :: Map.Map Natural GameState.GameState,
+    audited :: Map.Map Natural.Type.Natural GameState.GameState,
     -- | How many games enclose the one asking the current prompt (CR 730.1a),
     -- which every key the run builds carries.
-    depth :: Natural,
+    depth :: Natural.Type.Natural,
     -- | CR 108.1: the Oracle card reference, as far as the run has asked it:
     -- each name's card, and the face it answers to when chosen
     -- (Interpreter.chosenFace), a name it lacks mapped to neither; Nothing for
@@ -236,17 +238,17 @@ data Rehearsal = MkRehearsal
     ended :: Maybe GameState.GameState,
     -- | Each prompt other than priority asked so far, oldest first, by depth,
     -- turn, decider and kind: what the Asked view reads.
-    promptsAsked :: Seq.Seq (Natural, Natural, Maybe Label.Label, Text.Text),
+    promptsAsked :: Seq.Seq (Natural.Type.Natural, Natural.Type.Natural, Maybe Label.Label, Text.Text),
     -- | How many entries the run has taken.
-    entriesTaken :: Natural,
+    entriesTaken :: Natural.Type.Natural,
     -- | How many a replay takes before it stops (`replay`); Nothing to run on.
-    stopAt :: Maybe Natural,
+    stopAt :: Maybe Natural.Type.Natural,
     -- | Where the run stands if it stops before the next entry: in the
     -- question being answered.
-    stopHere :: Maybe (Natural -> Timed.Timed -> Stop.Stop),
+    stopHere :: Maybe (Natural.Type.Natural -> Timed.Timed -> Stop.Stop),
     -- | How many whole steps the run has driven (Driver.drive), and the
     -- start of each it kept for a later replay (`replay`).
-    stepsDriven :: Natural,
+    stepsDriven :: Natural.Type.Natural,
     stepsKept :: Steps
   }
 
@@ -279,7 +281,7 @@ instance Monad Progress where
   progress >>= next = case progress of
     MkDone a -> next a
     MkHalted stopped -> MkHalted stopped
-    MkPaused stop rehearsal rest -> MkPaused stop rehearsal (rest Monad.>=> next)
+    MkPaused stop rehearsal rest -> MkPaused stop rehearsal (rest >=> next)
 
 -- | Halts the run.
 halt :: Halt -> Run a
@@ -330,8 +332,8 @@ data Kept = MkKept
     keptWhole :: Maybe [Card.Card],
     keepingSteps :: Bool,
     keptSteps :: Steps,
-    keptPauses :: [(Natural, Paused)],
-    keptMarks :: Map.Map Natural Paused
+    keptPauses :: [(Natural.Type.Natural, Paused)],
+    keptMarks :: Map.Map Natural.Type.Natural Paused
   }
 
 -- | A replay paused at its stop: the stop, the run's state there, and the
@@ -346,12 +348,12 @@ pausesKept = 4
 -- | How many entries apart a replay keeps a paused run (keptMarks), so a
 -- jump within a long step replays at most this many entries from the
 -- nearest one, not the whole step from its start.
-markEvery :: Natural
+markEvery :: Natural.Type.Natural
 markEvery = 16
 
 -- | The marks with the run paused after `taken` entries, unless one is
 -- kept in its span of markEvery entries already.
-marked :: Natural -> Paused -> Map.Map Natural Paused -> Map.Map Natural Paused
+marked :: Natural.Type.Natural -> Paused -> Map.Map Natural.Type.Natural Paused -> Map.Map Natural.Type.Natural Paused
 marked taken paused marks =
   let from = taken - taken `mod` markEvery
    in case Map.lookupGE from marks of
@@ -360,7 +362,7 @@ marked taken paused marks =
 
 -- | The start of each whole step a run reached, by entries taken: the
 -- step's state and the run's.
-type Steps = Map.Map Natural (GameState.GameState, Rehearsal)
+type Steps = Map.Map Natural.Type.Natural (GameState.GameState, Rehearsal)
 
 -- | Each seat's label, in seating order.
 seatsOf :: Scenario.Scenario -> [Label.Label]
@@ -401,13 +403,13 @@ keeping = unkept {keepingSteps = True}
 -- markEvery entries it passes, which a later stop goes on from (#10657);
 -- Parun.RecordSpec's "a replay going back within a step goes on from a mark"
 -- proves it.
-replay :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
+replay :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural.Type.Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
 replay registry kept stop scenario = maybe (fresh registry kept stop scenario) pure (stop >>= goOn kept)
 
 -- | The replay to the stop `at` going on from the latest run `kept` paused
 -- there or before, unless it paused before the step start a fresh replay
 -- resumes at, or halts on the way.
-goOn :: Kept -> Natural -> Maybe (Kept, Either Failure.ScenarioFailure Stop.Stop)
+goOn :: Kept -> Natural.Type.Natural -> Maybe (Kept, Either Failure.ScenarioFailure Stop.Stop)
 goOn kept at = do
   let start = maybe 0 fst (Map.lookupLE at (keptSteps kept))
       candidates = [(from, paused) | (from, paused) <- keptPauses kept <> Maybe.maybeToList (Map.lookupLE at (keptMarks kept)), from <= at, from >= start]
@@ -429,7 +431,7 @@ goOn kept at = do
 -- | `replay` from the latest step start kept, else from the start. A kept
 -- run pauses on the way at the first multiple of markEvery entries and at
 -- each entry after, and marks them (keptMarks).
-fresh :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
+fresh :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural.Type.Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
 fresh registry kept stop scenario = do
   staging <- case Scenario.start scenario of
     Start.FromBoard board -> fmap (fmap (\placed' -> (placed', pure (Staged.state placed')))) (stage registry board)
@@ -498,7 +500,7 @@ data Branching
 -- in, a recording's at the first question past it. A name looked up is
 -- fetched and the question asked again, where `run` starts over, which takes
 -- the same answers to the same question.
-branch :: (Monad m) => Registry.Registry m -> Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
+branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
 branch registry at onward scenario = do
   staging <- case Scenario.start scenario of
     Start.FromBoard board -> fmap (fmap (\placed' -> (placed', Nothing))) (stage registry board)
@@ -546,7 +548,7 @@ answerBranch registry onward asked = do
 -- 103.1); Setup.newGame builds the libraries.
 enter :: (Monad m) => Registry.Registry m -> GameSettings.GameSettings -> NonEmpty.NonEmpty Entrant.Entrant -> Maybe Label.Label -> m (Either Failure.ScenarioFailure (Staged.Staged, NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)))
 enter registry settings entrants starter = do
-  let seated = NonEmpty.zip entrants (fmap PlayerId.MkPlayerId (0 NonEmpty.:| [1 ..]))
+  let seated = NonEmpty.zip entrants (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Entrant.name) (NonEmpty.toList seated))
   decks <- traverse (\(entrant, pid) -> fmap (either (Left . Failure.MkInvalidCorpus) (Bifunctor.bimap (Failure.MkUnreadableDeck (Entrant.name entrant) . Text.intercalate (Text.pack "; ") . fmap (DeckList.explain (const Nothing))) ((,) pid) . DeckList.sound)) (DeckList.parse registry (Text.unlines (Entrant.deck entrant)))) seated
   pure $ case List.find ((> 1) . length) (List.group (List.sort (fmap Entrant.name (NonEmpty.toList entrants)))) of
@@ -562,12 +564,12 @@ enter registry settings entrants starter = do
       pure (Staged.MkStaged ordered ids Map.empty, turnOrder)
 
 -- | How many steps a replayed game may run: a whole game's worth.
-replayBudget :: Natural
+replayBudget :: Natural.Type.Natural
 replayBudget = 100000
 
 -- | How many steps a data scenario may run: a bound, so a scenario whose moment
 -- never comes fails rather than hangs.
-stepBudget :: Natural
+stepBudget :: Natural.Type.Natural
 stepBudget = 1000
 
 -- | Whether the timeline is spent, or the game has passed the last turn it
@@ -601,7 +603,7 @@ rehearse timeline board game = do
 
 rehearsalOf :: Seq.Seq Timed.Timed -> Staged.Staged -> Rehearsal
 rehearsalOf timeline board =
-  let add queue timed = Map.insertWith (flip (Seq.><)) (Timed.when timed) (Seq.singleton timed) queue
+  let add queue timed = Map.insertWith (flip (<>)) (Timed.when timed) (Seq.singleton timed) queue
    in MkRehearsal
         { queues = Foldable.foldl' add Map.empty timeline,
           staged = board,
@@ -653,7 +655,7 @@ settle rehearsal final = case (pending rehearsal, refusing rehearsal) of
 -- every object sits in exactly the zone its Object records.
 stage :: (Monad m) => Registry.Registry m -> Board.Board -> m (Either Failure.ScenarioFailure Staged.Staged)
 stage registry board =
-  let seated = NonEmpty.zip (Board.seats board) (fmap PlayerId.MkPlayerId (0 NonEmpty.:| [1 ..]))
+  let seated = NonEmpty.zip (Board.seats board) (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Seat.name) (NonEmpty.toList seated))
       seatOf label = maybe (Left (Failure.MkUnknownMonarch label)) Right (Map.lookup label ids)
    in case (boardFailure ids board, Map.lookup (Board.active board) ids, traverse seatOf (Board.monarch board)) of
@@ -711,7 +713,7 @@ stage registry board =
 -- | CR 500.7: each seat's turns of the game on a board that starts at `turn`
 -- with `active`'s turn, as an ordinary rotation with no extra turn taken would
 -- have counted them as TurnKind.AnyTurn -- one turn per team under CR 805.4's option.
-turnsBegunBy :: GameState.GameState -> PlayerId.PlayerId -> Natural -> Map.Map PlayerId.PlayerId Natural
+turnsBegunBy :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural -> Map.Map PlayerId.PlayerId Natural.Type.Natural
 turnsBegunBy gs active turn =
   let order = GameState.seating gs
       -- One seat per turn of the rotation: the first of each sharing group.
@@ -852,7 +854,7 @@ boardFailure ids board =
   let seats = NonEmpty.toList (Board.seats board)
       placements = placementsOf board
       labels = fmap Seat.name seats <> Maybe.mapMaybe Placement.label placements
-      counts = Map.fromListWith (+) (fmap (\label -> (label, 1 :: Natural)) labels)
+      counts = Map.fromListWith (+) (fmap (\label -> (label, 1 :: Natural.Type.Natural)) labels)
       duplicate = fmap fst (List.find ((> 1) . snd) (Map.toAscList counts))
       unknownController = List.find (\label -> not (Map.member label ids)) (Maybe.mapMaybe Placement.controller placements)
       unknownProtector = List.find (\label -> not (Map.member label ids)) (Maybe.mapMaybe Placement.protector placements)
@@ -1034,7 +1036,7 @@ answerScheduled asked = do
   decider <- traverse labelOf (Driver.deciderOf prompt)
   Monad.when (recorded prompt && kind /= Text.pack "ChooseAction") $ do
     runPromptChecks gs decider prompt
-    State.modify' (\rehearsal -> rehearsal {promptsAsked = promptsAsked rehearsal Seq.|> (nesting, TurnRegisters.turnNumber (GameState.turn gs), decider, kind)})
+    State.modify' (\rehearsal -> rehearsal {promptsAsked = promptsAsked rehearsal |> (nesting, TurnRegisters.turnNumber (GameState.turn gs), decider, kind)})
   -- CR 734.1: a refused move is reversed, so the engine's next prompt is
   -- the one it answered, asked again. A prompt the move raises on its way
   -- there -- a payment's own choices, an Answer the timeline schedules,
@@ -1625,11 +1627,11 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ReferenceNames {} -> True
 
 -- Whether an index answer points into the list offered.
-indexInto :: [a] -> Natural -> Bool
+indexInto :: [a] -> Natural.Type.Natural -> Bool
 indexInto offered i = toInteger i < toInteger (length offered)
 
 -- Whether an ordering answer is a permutation of the offered list's indices.
-permutationOf :: [a] -> [Natural] -> Bool
+permutationOf :: [a] -> [Natural.Type.Natural] -> Bool
 permutationOf offered order = List.sort order == zipWith const [0 ..] offered
 
 -- | A priority prompt: first the checks at the head of this moment, in timeline
@@ -1922,7 +1924,7 @@ answerActionChoice key verb choices asked =
            in case Seq.viewl (Choices.manaYields choices) of
                 Seq.EmptyL -> unmatched
                 -- Recipient-blind: the yield is matched on its units alone.
-                wanted Seq.:< rest -> case filter ((== Mana.Type.unwrap wanted) . Mana.yieldUnits) (NonEmpty.toList candidates) of
+                wanted :< rest -> case filter ((== Mana.Type.unwrap wanted) . Mana.yieldUnits) (NonEmpty.toList candidates) of
                   [option] -> do
                     updateChoices (\current -> current {Choices.manaYields = rest})
                     pure option
@@ -1957,7 +1959,7 @@ reversed actor before after =
 answerManaSource :: GameState.GameState -> When.When -> Move.Move -> Choices.Choices -> Text.Text -> NonEmpty.NonEmpty ObjectId.ObjectId -> Run (Maybe ObjectId.ObjectId)
 answerManaSource gs key verb choices kind candidates = case Seq.viewl (Choices.manaSources choices) of
   Seq.EmptyL -> failWith (Failure.MkUnexpectedActionChoice key verb kind [])
-  wanted Seq.:< rest -> do
+  wanted :< rest -> do
     resolved <- traverse (resolveOffered gs key kind (NonEmpty.toList candidates)) wanted
     updateChoices (\current -> current {Choices.manaSources = rest})
     pure resolved
@@ -2156,7 +2158,7 @@ takeForSource gs key source = do
   qualifiers <- mapM (\(index, timed) -> fmap (\oid -> (index, timed, oid)) (traverse (\ref -> resolveObject ref gs) (Timed.source timed))) moves
   let qualified = List.find (\(_, _, oid) -> oid == Just source) qualifiers
       unqualified = List.find (\(_, _, oid) -> Maybe.isNothing oid) qualifiers
-  pure (fmap (\(index, timed, _) -> (index, timed)) (qualified <|> unqualified))
+  pure (fmap (\(index, timed, _) -> (index, timed)) (Foldable.asum [qualified, unqualified]))
 
 -- | Takes the entry at `index` of the moment's queue, pausing a replay that
 -- has taken as many as it asked for first, at each entry from there on.
@@ -2308,7 +2310,7 @@ resolveEither ref gs = do
 -- calls it: a planeswalker is offered as one, a creature as another.
 -- | The positions of the offered entries in the order named: each name takes
 -- the first entry not yet taken whose source it is, and every entry is taken.
-orderTriggers :: GameState.GameState -> When.When -> Move.Move -> [Text.Text] -> [TriggerEntry.TriggerEntry] -> [Maybe Reference.Reference] -> Run [Natural]
+orderTriggers :: GameState.GameState -> When.When -> Move.Move -> [Text.Text] -> [TriggerEntry.TriggerEntry] -> [Maybe Reference.Reference] -> Run [Natural.Type.Natural]
 orderTriggers gs key verb offers entries named = do
   wanted <- mapM (traverse (`resolveObject` gs)) named
   let sourceOf entry = case TriggerEntry.source entry of
@@ -2328,7 +2330,7 @@ describeTriggerSource gs source = case source of
 
 -- | A ChooseTargets entry's answer: every offered slot named, each with exactly
 -- the number of distinct offered recipients it takes.
-resolveSlots :: GameState.GameState -> When.When -> Move.Move -> Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
+resolveSlots :: GameState.GameState -> When.When -> Move.Move -> Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
 resolveSlots gs key verb offered chosen =
   let refused :: Run b
       refused = failWith (Failure.MkActionNotOffered key verb (fmap SlotName.unwrap (Map.keys offered)))
@@ -2352,7 +2354,7 @@ resolveSlots gs key verb offered chosen =
 -- entry names other counts than the ones announced from this one: the refusal
 -- then goes to the engine, which rejects it and asks the announcement again
 -- (CR 603.3d), so the next entry announces its own counts.
-refuseTargets :: GameState.GameState -> When.When -> Move.Move -> Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Maybe (Int, Timed.Timed)) -> Run (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
+refuseTargets :: GameState.GameState -> When.When -> Move.Move -> Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Maybe (Int, Timed.Timed)) -> Run (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
 refuseTargets gs key verb offered chosen select =
   State.StateT $ \before -> catchHalt (State.runStateT (resolveSlots gs key verb offered chosen) before) $ \stopped -> case stopped of
     Failed failure | refusedAlready failure -> State.runStateT (recounted stopped) before
@@ -2405,7 +2407,7 @@ offersAll gs offered chosen =
     ]
 
 -- | How many targets each offered slot's entry names, within CR 601.2c's range.
-announceSlots :: When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName Natural)
+announceSlots :: When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName Natural.Type.Natural)
 announceSlots key verb offered chosen
   -- A superset: a fixed-count slot beside the announced ones is named by the
   -- entry but announced by nobody (Capricious Efreet's "target ... you
@@ -2417,7 +2419,7 @@ announceSlots key verb offered chosen
 -- takes none of its candidates or all of them, and the entry names no other
 -- slot. CR 601.2c then has one answer, which the engine binds unasked, so the
 -- names must be exactly those candidates.
-forcedAnnouncement :: GameState.GameState -> When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Map.Map SlotName.SlotName Natural -> Run Bool
+forcedAnnouncement :: GameState.GameState -> When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Map.Map SlotName.SlotName Natural.Type.Natural -> Run Bool
 forcedAnnouncement gs key verb offered chosen counts =
   let refused :: Run b
       refused = failWith (Failure.MkActionNotOffered key verb (fmap SlotName.unwrap (Map.keys offered)))
@@ -2431,7 +2433,7 @@ forcedAnnouncement gs key verb offered chosen counts =
 
 -- | The counts an entry names, a slot it omits naming 0, failing unless each
 -- is within its slot's range.
-announceCounts :: When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName Natural)
+announceCounts :: When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName Natural.Type.Natural)
 announceCounts key verb offered chosen
   | countsOffered offered chosen = pure (Map.mapWithKey (\slot _ -> namedIn chosen slot) offered)
   | otherwise = failWith (Failure.MkActionNotOffered key verb (fmap SlotName.unwrap (Map.keys offered)))
@@ -2449,7 +2451,7 @@ countsOffered offered chosen =
         offered
     )
 
-namedIn :: Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> SlotName.SlotName -> Natural
+namedIn :: Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> SlotName.SlotName -> Natural.Type.Natural
 namedIn chosen slot = Natural.length (Map.findWithDefault Seq.empty slot chosen)
 
 -- | Whether a recipient is the player or object a reference resolved to.
@@ -2484,7 +2486,7 @@ resolveBlock gs key kind offered (blocker, attackers) = do
   pure (blockerId, Set.fromList attackerIds)
 
 -- | CR 510.1b-d: a recipient must be one the prompt offered a threshold for.
-resolveDamage :: GameState.GameState -> When.When -> Text.Text -> Set.Set Recipient.Recipient -> (Reference.Reference, Natural) -> Run (Recipient.Recipient, Natural)
+resolveDamage :: GameState.GameState -> When.When -> Text.Text -> Set.Set Recipient.Recipient -> (Reference.Reference, Natural.Type.Natural) -> Run (Recipient.Recipient, Natural.Type.Natural)
 resolveDamage gs key kind offered (ref, amount) = do
   offers <- describeAll gs (Maybe.mapMaybe Recipient.objectOf (Set.toList offered))
   recipient <- resolveRecipient gs ref offered (failWith (Failure.MkUnofferedObject key kind (Codec.Reference.toText ref) offers))
@@ -2763,7 +2765,7 @@ renderWhen key = renderLocation (When.depth key) (When.turn key) (When.phase key
 
 -- | A moment as a scenario names it, its depth only when it is a subgame's
 -- (CR 730.1a).
-renderLocation :: Natural -> Natural -> Phase.Phase -> Maybe Label.Label -> Text.Text
+renderLocation :: Natural.Type.Natural -> Natural.Type.Natural -> Phase.Phase -> Maybe Label.Label -> Text.Text
 renderLocation nesting turn step decider =
   Text.intercalate (Text.pack ", ") ([Text.pack ("depth " <> show nesting) | nesting > 0] <> [Text.pack ("turn " <> show turn), Text.pack (Codec.Phase.flatName step)] <> foldMap (pure . Label.unwrap) decider)
 

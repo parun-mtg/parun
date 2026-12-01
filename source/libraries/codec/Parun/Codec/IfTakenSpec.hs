@@ -1,5 +1,6 @@
 module Parun.Codec.IfTakenSpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.IfTaken as IfTaken
@@ -15,7 +16,7 @@ spec s = Spec.describe s "Parun.Codec.IfTaken" $ do
     Common.assertCodec
       s
       IfTaken.codec
-      (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 NonEmpty.:| [ClauseIndex.MkClauseIndex 1]))
+      (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| [ClauseIndex.MkClauseIndex 1]))
       " {\"type\":\"AnyTaken\",\"value\":[0,1]} "
   -- CR 608.2c / 118.12a: Development's "unless any opponent has you draw a card".
   Spec.it s "NoneTaken" $

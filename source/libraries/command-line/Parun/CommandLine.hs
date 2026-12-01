@@ -7,7 +7,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Char as Char
 import qualified Data.List as List
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
 import qualified Parun.Exceptions.MissingArgument as MissingArgument
 import qualified Parun.Exceptions.ShowHelp as ShowHelp
@@ -31,9 +31,9 @@ options descriptions arguments = do
 -- | Checks positional arguments against the names of those required, in
 -- order, and the most allowed, any number when 'Nothing': throws at the
 -- first required one missing, else at the first extra one.
-positionals :: (Catch.MonadThrow m) => [String] -> Maybe Natural -> [String] -> m ()
+positionals :: (Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [String] -> m ()
 positionals required most given = do
-  mapM_ (Catch.throwM . MissingArgument.MkMissingArgument) . take 1 $ List.genericDrop (List.genericLength given :: Natural) required
+  mapM_ (Catch.throwM . MissingArgument.MkMissingArgument) . take 1 $ List.genericDrop (List.genericLength given :: Natural.Natural) required
   mapM_ (Catch.throwM . UnexpectedArgument.MkUnexpectedArgument) . take 1 $ foldMap (`List.genericDrop` given) most
 
 -- | `--data DIR`, the directory a command reads parun's data from, the same

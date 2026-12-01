@@ -12,9 +12,15 @@ compiles under `-Weverything -Werror` (`pedantic`), less the `-Wno-*` list in
 
 ## Modules and imports
 
-- Prefer qualified imports, aliased to the last component: `import qualified
-  Data.Text as Text`. Import operators unqualified (`import Data.Aeson ((.=))`)
-  rather than writing `Aeson..=`.
+- Import qualified, aliased to the last component: `import qualified
+  Data.Text as Text`. Type names too: write `Map.Map`, not an unqualified
+  `import Data.Map (Map)`. Where the alias is taken, add `.Type` to the module
+  holding the type (`Parun.Types.Card as Card.Type`). Only operators are
+  imported unqualified (`import Data.Aeson ((.=))`), and only where no named
+  function does the job (`Foldable.asum`, not `<|>`). A constructor operator
+  comes in through its type: `import Data.List.NonEmpty (NonEmpty ((:|)))`.
+- A wrapper module re-exports qualified names: `module X (Y.z) where`, with
+  `import qualified Y`.
 - Group all imports together; no blank-line groups.
 - Avoid importing parents: `A.B.C` imports nothing from `A.B` or `A`.
 - Avoid explicit export lists.

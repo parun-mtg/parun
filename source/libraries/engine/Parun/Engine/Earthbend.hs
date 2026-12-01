@@ -28,16 +28,14 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Mint as Mint
-import Parun.Types.AbilityName (AbilityName)
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Earthbend as Earthbend
-import Parun.Types.Effect (Effect)
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -57,7 +55,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggerCondition as TriggerCondition
-import Parun.Types.TriggeredAbility (TriggeredAbility)
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.66a's first two sentences, in written order (CR 608.2c): the
@@ -81,7 +79,7 @@ import qualified Parun.Types.Zone as Zone
 -- so CR 611.2a leaves the effect running until the game ends -- which in
 -- practice means until the land leaves the battlefield and CR 400.7 makes it a
 -- new object the frozen CR 611.2c set no longer names.
-instructions :: Earthbend.Earthbend -> [Effect Card (GrantedAbility.GrantedAbility Card)]
+instructions :: Earthbend.Earthbend -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions earthbend =
   let ref = Earthbend.ref earthbend
       animate modification = Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.Indefinite modification ref Nothing)
@@ -104,7 +102,7 @@ instructions earthbend =
 -- with no stated duration -- CR 603.7a's floor and CR 603.7b's default -- because
 -- rule 701.66a gates neither end of the envelope: the ability watches from the
 -- moment it is created and fires once.
-arm :: Effect Card (GrantedAbility.GrantedAbility Card)
+arm :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 arm =
   Effect.ArmDelayedTrigger
     ArmDelayedTrigger.MkArmDelayedTrigger
@@ -119,7 +117,7 @@ arm =
 -- Parun.Engine.Keyword.mintedDelayedAbilities. A card may not declare one under
 -- this name (Parun.CardSpec), which is what makes the fallback order in
 -- Parun.Engine.Resolve.Effect immaterial.
-returnName :: AbilityName
+returnName :: AbilityName.AbilityName
 returnName = AbilityName.MkAbilityName (Text.pack "earthbend")
 
 -- | CR 701.66a: "when that land dies or is put into exile, return it to the
@@ -138,7 +136,7 @@ returnName = AbilityName.MkAbilityName (Text.pack "earthbend")
 -- EntryRiders.under is its default, the instructed player, which is CR 110.2a read literally: rule
 -- 701.66a states otherwise -- "under your control" -- and "you" is the delayed
 -- ability's controller (CR 603.7d), the player who earthbent.
-returnAbility :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+returnAbility :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 returnAbility =
   let effect =
         Effect.MoveToZone

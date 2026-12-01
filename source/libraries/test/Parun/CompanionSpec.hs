@@ -35,6 +35,7 @@
 module Parun.CompanionSpec where
 
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -118,7 +119,7 @@ setupWith settings answer aliceDeck bobDeck =
     ( Engine.runGamePure
         answer
         (Setup.gameWith settings S.bothPlayers)
-        (Setup.newGame S.performer ((S.alice, aliceDeck) NonEmpty.:| [(S.bob, bobDeck)]))
+        (Setup.newGame S.performer ((S.alice, aliceDeck) :| [(S.bob, bobDeck)]))
     )
 
 -- The two decks the condition cases compare, differing in the Doomed Traveler

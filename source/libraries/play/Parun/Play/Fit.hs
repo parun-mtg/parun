@@ -16,7 +16,7 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
 import qualified Numeric
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Weights as Weights.Codec
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Completion.Command
@@ -123,19 +123,19 @@ featuresFrom counts = case counts of
   _ -> Nothing
 
 -- | The seats a positions file has.
-seats :: [Natural]
+seats :: [Natural.Type.Natural]
 seats = [1, 2]
 
 -- | A player's seat, as Command.idOf numbers them.
-seatOf :: PlayerId.PlayerId -> Natural
+seatOf :: PlayerId.PlayerId -> Natural.Type.Natural
 seatOf pid = PlayerId.unwrap pid + 1
 
 -- | What a fit found: how many positions and games it read, the log loss of
 -- each evaluation on games held out of its fit ('crossLoss'), the ridge
 -- chosen and the weights fitted to every game.
 data Fitted = MkFitted
-  { positions :: Natural,
-    games :: Natural,
+  { positions :: Natural.Type.Natural,
+    games :: Natural.Type.Natural,
     -- | Weights.neutral's as it stands, read as 'weighted' writes weights.
     standingLoss :: Double,
     -- | Weights.neutral's, at the scale fitting the training games best.

@@ -18,19 +18,17 @@ module Parun.Engine.Assimilate where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Parun.Engine.Binding as Binding
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Duration as Duration
-import Parun.Types.Effect (Effect)
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
-import Parun.Types.Modification (Modification)
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
@@ -50,7 +48,7 @@ import qualified Parun.Types.Zone as Zone
 -- In that order, though all three sit in layer 4 under one timestamp: CR
 -- 205.3d refuses a creature type to an object that is not a creature, and CR
 -- 701.72a's permanent need not be one before the action makes it one.
-borgArtifactCreature :: [Modification ability]
+borgArtifactCreature :: [Modification.Modification ability]
 borgArtifactCreature =
   [ Modification.CardType ChangeMode.InAddition CardType.Artifact,
     Modification.CardType ChangeMode.InAddition CardType.Creature,
@@ -67,7 +65,7 @@ borgArtifactCreature =
 --
 -- The counter is put after the control change, so a counter replacement keyed
 -- to "a creature you control" reads the permanent as already theirs.
-permanentInstructions :: [Effect Card (GrantedAbility.GrantedAbility Card)]
+permanentInstructions :: [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 permanentInstructions =
   let ref = ObjectRef.InSlot Binding.assimilatedPermanents
       becomes modification = Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.Indefinite modification ref Nothing)
@@ -92,7 +90,7 @@ permanentInstructions =
 -- "under your control" is CR 109.5's "you". The move links each arrival to the
 -- source as every move onto the battlefield does, which is CR 701.72c's
 -- "assimilated with" for this half of the rule.
-cardInstruction :: Effect Card (GrantedAbility.GrantedAbility Card)
+cardInstruction :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 cardInstruction =
   Effect.MoveToZone
     MoveToZone.MkMoveToZone

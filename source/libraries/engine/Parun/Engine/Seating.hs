@@ -10,11 +10,10 @@ import qualified Parun.Engine.AlternatingTeams as AlternatingTeams
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MatchScope as MatchScope
-import Parun.Types.PlayerId (PlayerId)
-import Parun.Types.TeamId (TeamId)
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 
 -- | The first seat this game's seating places against the rules, or Nothing
@@ -22,7 +21,7 @@ import qualified Parun.Types.Teams as Teams
 -- (CR 811.3) and names its first seat. Any other has each team sitting
 -- together (CR 805.1, 808.2, 810.3) and names the seat opening a team's second
 -- run; an Emperor game is then emperorFault's too.
-misseated :: GameState -> Maybe PlayerId
+misseated :: GameState.GameState -> Maybe PlayerId.PlayerId
 misseated gs =
   let settings = MatchScope.settings (GameState.match gs)
       teams = GameSettings.teams settings
@@ -39,7 +38,7 @@ misseated gs =
 
 -- | Each seat opening a run of one team's seats round the table, the seat to
 -- its right being on another team or none, in turn order with its team.
-openings :: Teams.Teams -> [PlayerId] -> [(PlayerId, TeamId)]
+openings :: Teams.Teams -> [PlayerId.PlayerId] -> [(PlayerId.PlayerId, TeamId.TeamId)]
 openings teams seats =
   let previous = drop (length seats - 1) seats <> seats
    in [(seat, team) | (seat, prior) <- zip seats previous, Just team <- [Teams.teamOf teams seat], Teams.teamOf teams prior /= Just team]
@@ -53,7 +52,7 @@ openings teams seats =
 --
 -- An even-sized team's middle is either of its two centre seats; see "The
 -- middle seat of an even-sized Emperor team" in docs/decisions.md.
-emperorFault :: GameState -> Maybe PlayerId
+emperorFault :: GameState.GameState -> Maybe PlayerId.PlayerId
 emperorFault gs =
   let settings = MatchScope.settings (GameState.match gs)
       teams = GameSettings.teams settings

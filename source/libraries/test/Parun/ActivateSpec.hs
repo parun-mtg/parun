@@ -11,14 +11,16 @@ module Parun.ActivateSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (Seq ((:<|)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -1292,7 +1294,7 @@ hulkBoard entered hulk forest n =
         | entered =
             let (inHand, g1) = S.addHandCard hulk S.alice lands
                 (moved, g2) = S.runPureWith S.identityAnswer g1 (Event.changeZoneReturning Settle.none inHand Zone.Battlefield)
-             in (case moved of b Seq.:<| _ -> b; _ -> S.noSource, g2)
+             in (case moved of b :<| _ -> b; _ -> S.noSource, g2)
         | otherwise = S.addPermanent hulk S.alice lands
    in ( hulkId,
         placed
@@ -2003,7 +2005,7 @@ sphinxBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
-  Natural ->
+  Natural.Natural ->
   m (Printing.Printing, ObjectId.ObjectId, GameState.GameState)
 sphinxBoard s registry energy = do
   sphinx <- S.printingOf s registry "Sphinx of the Revelation"
@@ -2030,7 +2032,7 @@ sphinxHubBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
-  Natural ->
+  Natural.Natural ->
   m (Printing.Printing, ObjectId.ObjectId, GameState.GameState)
 sphinxHubBoard s registry energy = do
   sphinx <- S.printingOf s registry "Sphinx of the Revelation"
@@ -2056,13 +2058,13 @@ sphinxHubBoard s registry energy = do
 -- answerXAt, and a blue yield wherever a mana ability offers one: the
 -- Conduit's one mana has to be the second {U}, where the first yield offered is
 -- white.
-answerXMakingBlue :: Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
+answerXMakingBlue :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
 answerXMakingBlue x who p = case p of
   Prompt.ChooseManaYield _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (List.find (any ((== ManaType.Colored Color.Blue) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates))
   _ -> answerXAt x who p
 
 -- Announces X and aims every target slot at `who`.
-answerXAt :: Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
+answerXAt :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
 answerXAt x who p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   _ -> aimAt who p
@@ -2077,7 +2079,7 @@ withdrawsAtX p = case p of
 -- records that bound in the State -- the CastSpec answerer, aimed at a player.
 -- The log is how a test sees a payload nothing on the board records; answering
 -- WITH it is what proves the bound is payable rather than merely reported.
-answerAtBound :: PlayerId.PlayerId -> Prompt.Prompt r -> State.State [Natural] r
+answerAtBound :: PlayerId.PlayerId -> Prompt.Prompt r -> State.State [Natural.Natural] r
 answerAtBound who p = case p of
   Prompt.ChooseX _ _ _ _ _ bound -> do
     State.modify' (\seen -> seen <> [bound])
@@ -2096,7 +2098,7 @@ answerAboveBound who p = case p of
 -- one past it. The count is the only way a test can see a step the activation did
 -- NOT take, since an activation reversed at CR 601.2h leaves a board identical to
 -- one reversed earlier.
-answerAtBoundOffsetCounting :: Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> State.State Int r
+answerAtBoundOffsetCounting :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> State.State Int r
 answerAtBoundOffsetCounting offset who p = case p of
   Prompt.ChooseX _ _ _ _ _ bound -> pure (XDecision.Announces (bound + offset))
   Prompt.ChooseTargets {} -> do
@@ -4469,7 +4471,7 @@ graveyardNames pid gs = Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid g
 -- slot to one graveyard card by FILTERING the offered set: the pool decides which
 -- flavour of Recipient a candidate arrives as, and a hand-built one of another
 -- flavour is dropped by CR 608.2b's re-read.
-answerBlightXTargeting :: Natural -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
+answerBlightXTargeting :: Natural.Natural -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 answerBlightXTargeting x blighted wanted p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   Prompt.ChooseBlight {} -> blighted
@@ -4766,7 +4768,7 @@ silencedSentinelSpec s registry = Spec.describe s "Synthetic Silenced Sentinel (
       board =
         S.board
           ( S.battlefield S.alice [S.settled "sentinel" "Synthetic Silenced Sentinel", S.settled "mana" "Plains"]
-              NonEmpty.:| [S.playerSetup S.bob]
+              :| [S.playerSetup S.bob]
           )
           S.alice
           S.beginningOfCombat
@@ -4795,7 +4797,7 @@ mutedCaptainSpec s registry = Spec.describe s "Synthetic Muted Captain (CR 613.1
       board =
         S.board
           ( S.battlefield S.alice [S.settled "captain" "Synthetic Muted Captain", S.settled "piker" "Goblin Piker", S.settled "mana" "Plains"]
-              NonEmpty.:| [S.playerSetup S.bob]
+              :| [S.playerSetup S.bob]
           )
           S.alice
           S.beginningOfCombat
@@ -4825,7 +4827,7 @@ groundedSentrySpec s registry = Spec.describe s "Synthetic Grounded Sentry (CR 6
       board =
         S.board
           ( S.battlefield S.alice [S.settled "bears" "Grizzly Bears"]
-              NonEmpty.:| [S.battlefield S.bob [S.settled "sentry" "Synthetic Grounded Sentry", S.settled "mana" "Plains"]]
+              :| [S.battlefield S.bob [S.settled "sentry" "Synthetic Grounded Sentry", S.settled "mana" "Plains"]]
           )
           S.alice
           S.beginningOfCombat
@@ -4852,7 +4854,7 @@ hushedWardenSpec s registry = Spec.describe s "Synthetic Hushed Warden (CR 613.1
       board =
         S.board
           ( S.battlefield S.alice [S.settled "warden" "Synthetic Hushed Warden", S.settled "mana" "Plains"]
-              NonEmpty.:| [S.battlefield S.bob [S.settled "sentinel" "Synthetic Silenced Sentinel"]]
+              :| [S.battlefield S.bob [S.settled "sentinel" "Synthetic Silenced Sentinel"]]
           )
           S.bob
           S.beginningOfCombat
@@ -4882,13 +4884,13 @@ tetheringCharmSpec s registry = Spec.describe s "Synthetic Tethering Charm (CR 6
       board =
         S.board
           ( S.battlefield S.alice [S.settled "bears" "Grizzly Bears"]
-              NonEmpty.:| [ S.battlefield
-                              S.bob
-                              [ S.settled "giant" "Hill Giant",
-                                (S.settled "charm" "Synthetic Tethering Charm") {Placement.attached = Just (Label.MkLabel (Text.pack "giant"))},
-                                S.settled "mana" "Plains"
-                              ]
-                          ]
+              :| [ S.battlefield
+                     S.bob
+                     [ S.settled "giant" "Hill Giant",
+                       (S.settled "charm" "Synthetic Tethering Charm") {Placement.attached = Just (Label.MkLabel (Text.pack "giant"))},
+                       S.settled "mana" "Plains"
+                     ]
+                 ]
           )
           S.alice
           S.beginningOfCombat
@@ -5155,7 +5157,7 @@ instantSpeedEquipSpec s registry = Spec.describe s "InstantSpeedEquip" $ do
       setup active step extras =
         S.board
           ( S.battlefield S.alice ([S.settled "splitter" "Bonesplitter", S.settled "piker" "Goblin Piker", S.settled "mana" "Mountain"] <> fmap S.permanent extras)
-              NonEmpty.:| [S.playerSetup S.bob]
+              :| [S.playerSetup S.bob]
           )
           active
           step

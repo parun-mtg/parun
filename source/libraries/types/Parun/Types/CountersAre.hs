@@ -1,6 +1,6 @@
 module Parun.Types.CountersAre where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Reference as Reference
@@ -9,6 +9,6 @@ import qualified Parun.Types.Reference as Reference
 data CountersAre = MkCountersAre
   { object :: Reference.Reference,
     kind :: CounterKind.CounterKind Keyword.Keyword,
-    count :: Natural
+    count :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

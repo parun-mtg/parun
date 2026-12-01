@@ -28,7 +28,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
@@ -46,10 +46,8 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
-import Parun.Types.GameEvent (GameEvent)
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
@@ -58,10 +56,10 @@ import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.Player as Player
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.RuleFamily as RuleFamily
@@ -128,7 +126,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 --
 -- A multiset because CR 903.13e lets a Commander Draft deck designate two of
 -- one card; CR 903.13f(3)'s partner is `deckBuildingPartner`'s.
-designations :: GameSettings.GameSettings -> Deck.Deck -> Map.Map Printing.Printing Natural
+designations :: GameSettings.GameSettings -> Deck.Deck -> Map.Map Printing.Printing Natural.Type.Natural
 designations settings deck =
   let named = Deck.commander deck
    in case occurrences named of
@@ -146,7 +144,7 @@ designations settings deck =
         _ -> Map.empty
 
 -- | Each designation of a commander multiset, in printing order.
-occurrences :: Map.Map Printing.Printing Natural -> [Printing.Printing]
+occurrences :: Map.Map Printing.Printing Natural.Type.Natural -> [Printing.Printing]
 occurrences = Map.foldrWithKey (\printing n rest -> replicate (Natural.toIntSaturating n) printing <> rest) []
 
 -- | CR 702.124h's partner as deck building sees it: printed, or, CR
@@ -361,7 +359,7 @@ printedKeyword keyword printing =
 -- | CR 903.3: record that this player's deck designated this card as a
 -- commander. Called once per designation by Parun.Engine.Setup.createDeck, with
 -- the identity of the card it put into the command zone.
-designate :: PlayerId -> CardIdentity.CardIdentity -> GameState -> GameState
+designate :: PlayerId.PlayerId -> CardIdentity.CardIdentity -> GameState.GameState -> GameState.GameState
 designate pid identity gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.insert identity (Player.commander p)}) pid (GameState.players gs)}
 
@@ -369,7 +367,7 @@ designate pid identity gs =
 -- a designated commander stands in for the variant, `Parun.Engine.Setup.startingLife`'s
 -- reason. A subgame keeps the designations, so a subgame of a Commander game is
 -- one: docs/decisions.md, "Whether a subgame of a Commander game is one".
-isCommanderGame :: GameState -> Bool
+isCommanderGame :: GameState.GameState -> Bool
 isCommanderGame gs =
   GameSettings.brawl (MatchScope.settings (GameState.match gs))
     || not (all (Set.null . Player.commander) (GameState.players gs))
@@ -380,7 +378,7 @@ isCommanderGame gs =
 -- designation an attribute of the card, so a stolen commander is still one,
 -- and so is one whose owner an ante card changed (CR 108.3, 407.3). The rules
 -- that act on it name "its owner" themselves (CR 903.8, 903.9).
-isCommander :: ObjectId -> GameState -> Bool
+isCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isCommander oid gs = Maybe.isJust (commanderCardOf oid gs)
 
 -- | CR 903.3's designation, read off whichever card represents this object: the
@@ -408,7 +406,7 @@ isCommander oid gs = Maybe.isJust (commanderCardOf oid gs)
 -- commander; rule 903.8's cast permission wants only the Bool, and cannot be
 -- reached by a melded permanent at all, since none is ever in the command zone
 -- to be cast from.
-commanderCardOf :: ObjectId -> GameState -> Maybe (PrintingId.PrintingId, CardIdentity.CardIdentity)
+commanderCardOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (PrintingId.PrintingId, CardIdentity.CardIdentity)
 commanderCardOf oid gs = do
   obj <- Game.lookupObject oid gs
   let cards = case Object.source obj of
@@ -430,7 +428,7 @@ commanderCardOf oid gs = do
 -- Gated on the object HAVING components rather than on `commanderCardOf`
 -- alone: an ordinary commander card is its own designation, and rule 903.9c's
 -- split has nothing to divide there.
-commandZoneComponent :: ObjectId -> GameState -> Maybe PrintingId.PrintingId
+commandZoneComponent :: ObjectId.ObjectId -> GameState.GameState -> Maybe PrintingId.PrintingId
 commandZoneComponent oid gs = do
   obj <- Game.lookupObject oid gs
   Monad.guard (not (Seq.null (Game.componentsOf (Object.source obj))))
@@ -438,14 +436,14 @@ commandZoneComponent oid gs = do
 
 -- | CR 903.3: the printed name of the card a commander designation names, read
 -- off whichever object represents it now; Nothing when none does.
-designatedName :: CardIdentity.CardIdentity -> GameState -> Maybe CardName.CardName
+designatedName :: CardIdentity.CardIdentity -> GameState.GameState -> Maybe CardName.CardName
 designatedName identity gs =
   let named oid = commanderCardOf oid gs >>= \(printingId, card) -> if card == identity then fmap printedName (Game.printingOf printingId gs) else Nothing
    in Foldable.asum (fmap named (Map.keys (GameState.objects gs)))
 
 -- | CR 903.10a: the combat damage each commander has dealt this player, by the
 -- player whose deck designated it (CR 903.3) and its name.
-commanderDamageTo :: PlayerId -> GameState -> Map.Map PlayerId (Map.Map CardName.CardName Natural)
+commanderDamageTo :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Type.Natural)
 commanderDamageTo pid gs =
   let tally = foldMap (Map.toList . Player.commanderDamage) (Map.lookup pid (GameState.players gs))
    in Map.fromListWith (Map.unionWith (+)) [(CardIdentity.startingOwner identity, Map.singleton name amount) | (identity, amount) <- tally, Just name <- [designatedName identity gs]]
@@ -453,7 +451,7 @@ commanderDamageTo pid gs =
 -- | CR 903.3e: the objects that are this player's commanders, in every zone of
 -- the game, by `commanderCardOf`'s reading: a commander card, or the melded or
 -- merged permanent one is part of. Several for a partner pair (CR 702.124c).
-commandersOf :: PlayerId -> GameState -> [ObjectId]
+commandersOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 commandersOf pid gs =
   let mine identity = maybe False (Set.member identity . Player.commander) (Map.lookup pid (GameState.players gs))
    in [ oid
@@ -468,7 +466,7 @@ commandersOf pid gs =
 --
 -- Read off each designated card's printing, so a colour an effect gave the
 -- commander is not in it (CR 903.4a).
-commanderColorIdentity :: PlayerId -> GameState -> Maybe (Set.Set Color.Color)
+commanderColorIdentity :: PlayerId.PlayerId -> GameState.GameState -> Maybe (Set.Set Color.Color)
 commanderColorIdentity pid gs = case Maybe.mapMaybe (\oid -> commanderCardOf oid gs) (commandersOf pid gs) of
   [] -> Nothing
   cards -> Just (foldMap (maybe Set.empty colorIdentity . (`Game.printingOf` gs) . fst) cards)
@@ -499,7 +497,7 @@ definedColors chosen defined =
 -- commander card, kept as it changes zones; Nothing for an object no
 -- designated card is, so a copy of a commander and another deck's copy of its
 -- card made no choice (CR 607.5a).
-chosenColorOf :: ObjectId -> GameState -> Maybe Color.Color
+chosenColorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Color.Color
 chosenColorOf oid gs = commanderCardOf oid gs >>= (`Game.printingOf` gs) . fst >>= Printing.chosenColor
 
 -- | CR 903.10a / CR 704.6c: "a player who's been dealt 21 or more combat damage
@@ -526,7 +524,7 @@ chosenColorOf oid gs = commanderCardOf oid gs >>= (`Game.printingOf` gs) . fst >
 -- would be a different rule. The tally itself is still kept (CR 903.10a's
 -- "over the course of the game" is not what 903.12h switches off), so a card
 -- that reads it still can.
-lethalDamage :: PlayerId -> GameState -> Bool
+lethalDamage :: PlayerId.PlayerId -> GameState.GameState -> Bool
 lethalDamage pid gs
   | GameSettings.brawl (MatchScope.settings (GameState.match gs)) = False
   | otherwise = case Map.lookup pid (GameState.players gs) of
@@ -546,7 +544,7 @@ lethalDamage pid gs
 -- the mana cost, because rule 903.8 says "an additional {2}" -- an increase after
 -- the cost is determined, so a cost reduction applies to the total afterwards
 -- exactly as CR 601.2f orders them.
-tax :: PlayerId -> ObjectId -> GameState -> Natural
+tax :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 tax pid oid gs
   | not (canCastFromCommandZone pid oid gs) = 0
   -- Rule 903.8 taxes casting it FROM THE COMMAND ZONE, so the object has to be
@@ -566,14 +564,14 @@ tax pid oid gs
 -- zone? Only its OWNER may, and only if it is a commander -- rule 903.8 says "a
 -- player may cast a commander they own from the command zone", and nothing else
 -- in the pool is castable from there at all.
-canCastFromCommandZone :: PlayerId -> ObjectId -> GameState -> Bool
+canCastFromCommandZone :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canCastFromCommandZone pid oid gs =
   isCommander oid gs && fmap Object.owner (Game.lookupObject oid gs) == Just pid
 
 -- | CR 903.8's "each previous time the player casting it has cast IT from the
 -- command zone that game", asked of one designation: CR 702.124d has a partner deck's other
 -- commander ignore this one's casts.
-castCount :: PlayerId -> CardIdentity.CardIdentity -> GameState -> Natural
+castCount :: PlayerId.PlayerId -> CardIdentity.CardIdentity -> GameState.GameState -> Natural.Type.Natural
 castCount pid identity gs =
   maybe 0 (Map.findWithDefault 0 identity . Player.commanderCasts) (Map.lookup pid (GameState.players gs))
 
@@ -587,7 +585,7 @@ castCount pid identity gs =
 --
 -- A cost with no mana part (Nothing, CR 118.6a's unpayable) stays unpayable: fmap
 -- leaves it alone rather than inventing a {2} cost for it.
-taxCandidates :: PlayerId -> ObjectId -> GameState -> Cost.Cost Keyword.Keyword -> Cost.Cost Keyword.Keyword
+taxCandidates :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Keyword -> Cost.Cost Keyword.Keyword
 taxCandidates pid oid gs cost =
   let owed = tax pid oid gs
       add (ManaCost.MkManaCost symbols) = ManaCost.MkManaCost (symbols <> [ManaSymbol.Generic owed])
@@ -634,7 +632,7 @@ taxCandidates pid oid gs cost =
 -- what keeps this module free of Parun.Engine.Event: rule 903.9b's half is called
 -- FROM that module, so the dependency runs the other way now. Parun.Engine.Sba
 -- passes Event.unscannedSbaEvents, the watermark it owns anyway.
-returnable :: [GameEvent] -> GameState -> [(PlayerId, ObjectId)]
+returnable :: [GameEvent.GameEvent] -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)]
 returnable events gs =
   let arrivals = concatMap arrivalsOf events
       arrivalsOf event = case event of
@@ -677,7 +675,7 @@ returnable events gs =
 -- CR 903.9c's melded or merged commander is the ANSWER's other shape rather than
 -- a second question, and Parun.Engine.Event.offerCommandZone is where it is read.
 -- Its place in CR 616.1e's ordering is Parun.Engine.Event.offerCommandZoneFirst's.
-commandZoneOffer :: ZoneChange.ZoneChange -> GameState -> Maybe PlayerId
+commandZoneOffer :: ZoneChange.ZoneChange -> GameState.GameState -> Maybe PlayerId.PlayerId
 commandZoneOffer zc gs
   | notElem (ZoneChange.to zc) [Zone.Hand, Zone.Library] = Nothing
   | not (isCommander (ZoneChange.departed zc) gs) = Nothing
@@ -696,7 +694,7 @@ commandZoneOffer zc gs
 --
 -- Does nothing when the object is not a commander, which its one caller has
 -- already ruled out by the zone it was cast from.
-recordCast :: PlayerId -> ObjectId -> GameState -> GameState
+recordCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordCast pid oid gs = case commanderCardOf oid gs of
   Nothing -> gs
   Just (_, identity) ->

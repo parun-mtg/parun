@@ -3,7 +3,7 @@ module Parun.Codec.Reference where
 import Control.Monad ((>=>))
 import qualified Data.Char as Char
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.CardName as CardName
@@ -64,6 +64,6 @@ fromText text
         | Text.null named -> Left (Text.pack "expected a card name but got an empty string")
         | Text.null before -> Right (Reference.Printed existence (CardName.MkCardName named) 1)
         | Text.null after || not (Text.all Char.isDigit after) -> Left (Text.pack "expected a number after # but got " <> after)
-        | otherwise -> case Read.readMaybe (Text.unpack after) :: Maybe Natural of
+        | otherwise -> case Read.readMaybe (Text.unpack after) :: Maybe Natural.Natural of
             Nothing -> Left (Text.pack "expected a number after # but got " <> after)
             Just occurrence -> Right (Reference.Printed existence (CardName.MkCardName (Text.dropEnd 1 before)) occurrence)

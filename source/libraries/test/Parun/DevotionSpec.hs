@@ -39,7 +39,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Prompt as Prompt
 
 -- Resolve the stack top and run the settle boundary, so the permanent enters and
@@ -51,7 +51,7 @@ resolveAndSettle answer gs =
 -- CR 614.12a's as-enters copy choice, PINNED to one named permanent: an answerer
 -- that searched for something legal would find the other creature on the board
 -- after a mutation and keep the case green.
-copyNamed :: ObjectId -> Prompt.Prompt r -> r
+copyNamed :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 copyNamed wanted p = case p of
   Prompt.ChooseCopyTarget {} -> Just wanted
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries

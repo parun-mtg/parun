@@ -1,6 +1,6 @@
 module Parun.Types.CostKeyword where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
@@ -36,7 +36,7 @@ data CostKeyword
   | -- | CR 702.94a (Aminatou, Veil Piercer), the mana cost reduced by this amount (CR 118.7).
     Miracle ManaCost.ManaCost
   | -- | CR 702.138a (Confession Dial), the mana cost plus exiling this many other cards from your graveyard.
-    Escape Natural
+    Escape Natural.Natural
   | -- | CR 702.196a (Scotty, Miracle Worker), with Parun.Types.BeamMeUp's unreturnable.
     BeamMeUp (Maybe (Filter.Filter Keyword.Keyword))
   deriving (Eq, Ord, Show)

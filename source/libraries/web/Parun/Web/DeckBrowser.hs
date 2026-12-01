@@ -15,7 +15,7 @@ import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -73,9 +73,9 @@ data DeckBrowser = MkDeckBrowser
     -- | Why each saved deck found to break its format does, by name.
     illegal :: Map.Map Text.Text [Text.Text],
     -- | How many cards each deck's main deck holds, by name, as read so far.
-    sizes :: Map.Map Text.Text Natural,
+    sizes :: Map.Map Text.Text Natural.Natural,
     -- | Each deck's spells by mana value (curveOf), by name, as read so far.
-    curves :: Map.Map Text.Text [Natural]
+    curves :: Map.Map Text.Text [Natural.Natural]
   }
   deriving (Eq, Show)
 
@@ -360,7 +360,7 @@ formatsOf browser = Set.toList (Set.fromList (Maybe.maybeToList (formatFilter br
 
 -- | A card of a deck's list, as a deck's detail previews it.
 data Line = MkLine
-  { copies :: Natural,
+  { copies :: Natural.Natural,
     card :: CardName.CardName,
     cost :: Maybe ManaCost.ManaCost,
     -- | CR 202.3.
@@ -385,14 +385,14 @@ inDeck l = case kind l of
   _ -> True
 
 -- | A deck's spells by mana value, from zero to five, then six and up.
-curveOf :: [Line] -> [Natural]
+curveOf :: [Line] -> [Natural.Natural]
 curveOf lines' =
   let spells = [l | l <- lines', inDeck l, kind l /= MkLand]
    in [sum [copies l | l <- spells, value l == n] | n <- [0 .. 5]] <> [sum [copies l | l <- spells, value l >= 6]]
 
 -- | A curve as bars, each labelled with its mana value, an empty one drawing
 -- no bar, with these classes: "spark" draws it small, unlabelled.
-curve :: [String] -> [Natural] -> Html.Html msg
+curve :: [String] -> [Natural.Natural] -> Html.Html msg
 curve classes counts =
   let tallest = maximum (1 : counts)
       bar (mv, n) =

@@ -7,7 +7,9 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -15,7 +17,7 @@ import qualified Data.Monoid as Monoid
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
@@ -65,14 +67,12 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.Chosen as Chosen
-import Parun.Types.Claim (Claim)
 import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorSpread as ColorSpread
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
@@ -85,9 +85,8 @@ import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter.Type
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hybrid as Hybrid
@@ -96,44 +95,35 @@ import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import Parun.Types.Mana (Mana)
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaAmong as ManaAmong
-import Parun.Types.ManaCost (ManaCost)
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
-import Parun.Types.ManaOption (ManaOption)
 import qualified Parun.Types.ManaOption as ManaOption
-import Parun.Types.ManaProduction (ManaProduction)
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
-import Parun.Types.ManaSpending (ManaSpending)
 import qualified Parun.Types.ManaSpending as ManaSpending
-import Parun.Types.ManaSymbol (ManaSymbol)
 import qualified Parun.Types.ManaSymbol as ManaSymbol
-import Parun.Types.ManaType (ManaType)
 import qualified Parun.Types.ManaType as ManaType
-import Parun.Types.ManaUnit (ManaUnit)
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PendingTrigger as PendingTrigger
-import Parun.Types.PhaseSelector (PhaseSelector)
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -142,7 +132,6 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Settle as Settle
-import Parun.Types.SlotName (SlotName)
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
@@ -194,7 +183,7 @@ import qualified Parun.Types.Zone as Zone
 -- argument rather than two capacities because only Parun.Engine.Cost can tell
 -- them apart: the difference is whether the route's own mana part is asked about
 -- (`supplyCapacity`), and this module cannot reach the function that asks.
-type Capacity = Measure -> Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> Cost Keyword.Keyword -> [ActivationRestriction.ActivationRestriction] -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState -> Activations.Activations
+type Capacity = Measure -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Keyword -> [ActivationRestriction.ActivationRestriction] -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> Activations.Activations
 
 -- CR 605.3c's set: which ABILITY of which object is mid-activation, so that a
 -- payment window nested inside it cannot offer that ability again. Keyed by the
@@ -207,12 +196,12 @@ type Capacity = Measure -> Map.Map ObjectId PC.ProjectedCharacteristics -> Playe
 -- index into, and two abilities equal as values are interchangeable. Two EQUAL
 -- abilities printed on one permanent are therefore one key, which is stricter
 -- than CR 605.3c and in the safe direction; no printing has them.
-type InFlight = Set.Set (ObjectId, Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))
+type InFlight = Set.Set (ObjectId.ObjectId, Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))
 
 -- Whether CR 605.3c bars this route: the one reader both the offer
 -- (`manaSourcesGiven`) and the activation (Parun.Engine.Cost.tapForManaWith) ask
 -- through, so they cannot disagree about which routes the window has left.
-inFlightRoute :: InFlight -> ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
+inFlightRoute :: InFlight -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 inFlightRoute inFlight oid ability = Set.member (oid, ability) inFlight
 
 -- WHICH reader is asking a Capacity: CR 605.3a's windows, which offer a route
@@ -344,17 +333,17 @@ noActivations = Activations.MkActivations {Activations.times = 0, Activations.cl
 -- Elemental Resonance's "mana equal to enchanted permanent's mana cost" reads
 -- the PROJECTED cost (CR 707.2), each symbol rewritten by symbolAdds: settled
 -- where no symbol is hybrid, else CR 106.8's half asked per hybrid symbol.
-produced :: Map.Map SlotName (Set.Set Recipient.Recipient) -> Acquisition.Acquisition -> ObjectId -> GameState -> ManaProduction -> Produced
+produced :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> ManaProduction.ManaProduction -> Produced
 produced bound acquisition oid gs = producedVisiting bound Set.empty acquisition oid gs gs
 
-producedVisiting :: Map.Map SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId -> Acquisition.Acquisition -> ObjectId -> GameState -> GameState -> ManaProduction -> Produced
+producedVisiting :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId.ObjectId -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> ManaProduction.ManaProduction -> Produced
 producedVisiting bound visited acquisition oid gs poolBoard production = case production of
   ManaProduction.OfType manaType -> Settles [manaType]
   ManaProduction.OneOf amongTypes -> amongSpread (ManaAmong.spread amongTypes) (Set.toList (ManaAmong.types amongTypes))
   ManaProduction.AnyColor spread ->
     Offers
       spread
-      (fmap ManaType.Colored (Color.White NonEmpty.:| [Color.Blue, Color.Black, Color.Red, Color.Green]))
+      (fmap ManaType.Colored (Color.White :| [Color.Blue, Color.Black, Color.Red, Color.Green]))
   ManaProduction.Chosen ->
     among (fmap ManaType.Colored (Set.toList (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition oid gs))))
   ManaProduction.SnowSymbol -> Settles [ManaType.Colorless]
@@ -391,15 +380,15 @@ producedVisiting bound visited acquisition oid gs poolBoard production = case pr
   where
     among = amongSpread ColorSpread.OneColor
     amongSpread spread types = case types of
-      first : second : more -> Offers spread (first NonEmpty.:| (second : more))
+      first : second : more -> Offers spread (first :| (second : more))
       settled -> Settles settled
 
 -- CR 105.1 / 106.1b: the colours among some mana's types, colourless having none.
-colorsAmong :: [ManaType] -> Set.Set Color.Color
+colorsAmong :: [ManaType.ManaType] -> Set.Set Color.Color
 colorsAmong manaTypes = Set.fromList [color | ManaType.Colored color <- manaTypes]
 
 -- CR 106.12a: the types of mana a permanent's latest tap for mana produced.
-latestTapProduced :: ObjectId -> GameState -> Set.Set ManaType
+latestTapProduced :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ManaType.ManaType
 latestTapProduced oid = Foldable.foldl' newest Set.empty . Turn.eventsThisTurn
   where
     newest older logged = case LoggedEvent.event logged of
@@ -411,11 +400,11 @@ latestTapProduced oid = Foldable.foldl' newest Set.empty . Turn.eventsThisTurn
 -- or CR 105.4's choice among two or more types, made once for the instruction
 -- or once per unit as the spread says (`choicesOf`).
 data Produced
-  = Settles [ManaType]
-  | Offers ColorSpread.ColorSpread (NonEmpty.NonEmpty ManaType)
+  = Settles [ManaType.ManaType]
+  | Offers ColorSpread.ColorSpread (NonEmpty.NonEmpty ManaType.ManaType)
   | -- | CR 106.8: a run of symbols, each beside its halves (symbolAdds), one
     -- asked per hybrid symbol and per unit of the count.
-    PerSymbol [(ManaSymbol.ManaSymbol, NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType]))]
+    PerSymbol [(ManaSymbol.ManaSymbol, NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType]))]
   deriving (Eq, Show)
 
 -- Whether two answers ask the same choice, so their runs pair up one to one:
@@ -430,7 +419,7 @@ sameShape left right = case (left, right) of
 -- CR 106.8: every run a PerSymbol production adds `howMany` times over, a half
 -- per hybrid symbol each time; deduplicated as choicesOf is, the order a pool
 -- never keeps left out.
-symbolRuns :: Int -> [(ManaSymbol.ManaSymbol, NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType]))] -> [[ManaType]]
+symbolRuns :: Int -> [(ManaSymbol.ManaSymbol, NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType]))] -> [[ManaType.ManaType]]
 symbolRuns howMany symbols =
   ListUtils.nubOrd (fmap (List.sort . concat) (Monad.replicateM howMany (fmap concat (traverse (fmap snd . NonEmpty.toList . snd) symbols))))
 
@@ -441,7 +430,7 @@ symbolRuns howMany symbols =
 -- type per run (colorRuns), so Firemind Vessel's two are ten choices
 -- (Parun.ManaSpec's Firemind Vessel case); a shorter last run is each
 -- assignment instead, the order a pool never keeps again left out.
-choicesOf :: Int -> ColorSpread.ColorSpread -> NonEmpty.NonEmpty ManaType -> [[ManaType]]
+choicesOf :: Int -> ColorSpread.ColorSpread -> NonEmpty.NonEmpty ManaType.ManaType -> [[ManaType.ManaType]]
 choicesOf howMany spread offered = case spread of
   ColorSpread.OneColor -> [replicate howMany manaType | manaType <- NonEmpty.toList offered]
   ColorSpread.AnyCombination -> multisets howMany (NonEmpty.toList offered)
@@ -468,7 +457,7 @@ choicesOf howMany spread offered = case spread of
 -- `howMany` units into, `perColor` long but the last, which takes what is left.
 --
 -- Implementation-defined: a run length of zero reads as one.
-colorRuns :: Natural -> Int -> [Int]
+colorRuns :: Natural.Type.Natural -> Int -> [Int]
 colorRuns perColor howMany
   | howMany <= 0 = []
   | otherwise = let run = max 1 (Natural.toIntSaturating perColor) in min run howMany : colorRuns perColor (howMany - run)
@@ -552,7 +541,7 @@ colorRuns perColor howMany
 -- and no other clause of a route can stand in for -- Parun.Types.ManaOption
 -- carries it onward for the same reason. Nothing for CR 305.6's intrinsic route,
 -- which is printed on no card and whose one clause is minted here.
-manaRoutesOfGiven :: Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> [(Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
+manaRoutesOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
 manaRoutesOfGiven pcs oid gs =
   let pc
         | Set.member oid (GameState.battlefield gs) = Projection.projectGiven pcs oid gs
@@ -601,12 +590,12 @@ manaRoutesOfGiven pcs oid gs =
 -- could put in a pool is a question about mana, not about what it charges.
 -- Deliberately order-sensitive: {R} then {B} and {B} then {R} stay two options,
 -- which can only ever ASK where a set-valued dedup would not.
-manaYieldsOf :: ObjectId -> GameState -> [Mana]
+manaYieldsOf :: ObjectId.ObjectId -> GameState.GameState -> [Mana.Mana]
 manaYieldsOf = manaYieldsOfGiven Map.empty
 
 -- The same yields against a pre-projected board, which is manaRoutesOfGiven's
 -- argument and carries its reason (#200).
-manaYieldsOfGiven :: Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> [Mana]
+manaYieldsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [Mana.Mana]
 manaYieldsOfGiven pcs oid gs = ListUtils.nubOrd (fmap (Mana.MkMana . yieldUnits) (manaOptionsOfGiven pcs oid gs))
 
 -- What one activation adds to the payer's pool, as the supply model counts it:
@@ -618,15 +607,15 @@ manaYieldsOfGiven pcs oid gs = ListUtils.nubOrd (fmap (Mana.MkMana . yieldUnits)
 -- Binding.acquiredSource), which a CR 609.4b clause about lent abilities reads
 -- (payableResolutionsGiven's `activatingAt`), and Nothing for any other.
 data Yield = MkYield
-  { yieldMana :: Mana,
-    yieldDoubling :: Map.Map ManaType [ManaUnit],
-    yieldX :: Maybe Natural,
-    yieldLender :: Maybe ObjectId
+  { yieldMana :: Mana.Mana,
+    yieldDoubling :: Map.Map ManaType.ManaType [ManaUnit.ManaUnit],
+    yieldX :: Maybe Natural.Type.Natural,
+    yieldLender :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)
 
 -- A yield of this mana that doubles nothing and announces no X.
-plainYield :: Mana -> Yield
+plainYield :: Mana.Mana -> Yield
 plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX = Nothing, yieldLender = Nothing}
 
 -- The same yields narrowed to the ones this player could actually get, each with
@@ -676,7 +665,7 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- `watch` is `watchOf gs` and `rewritesOf` is Replacement.manaRewrites of it,
 -- handed in so a sweep samples the board and gathers its replacements once
 -- rather than per source.
-manaSuppliesGiven :: Natural -> Capacity -> Watch -> (ObjectId -> Natural -> [(Maybe ManaType, Maybe Natural, Natural)]) -> Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId -> GameState -> [(Activations.Activations, Yield, ManaCost, Activations.Activations)]
+manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
 manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
   let -- Applied HERE and not left to the caller: this is the one reader of a
       -- route's yield on the supply side, so wrapping it once is what makes the
@@ -729,7 +718,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                 probed = pricedOn (Mana.MkMana (fmap probeUnit (Set.toList everyManaType))) option
              in MkYield
                   { yieldMana = fixed,
-                    yieldDoubling = Map.fromListWith (flip (<>)) [(ManaUnit.manaType unit, [unit]) | unit <- unitsOf probed List.\\ unitsOf fixed],
+                    yieldDoubling = Map.fromListWith (flip (<>)) [(ManaUnit.manaType unit, [unit]) | unit <- unitsOf probed \\ unitsOf fixed],
                     yieldX = Nothing,
                     yieldLender = Nothing
                   }
@@ -909,13 +898,13 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
 -- mana ability records name no object for the scan to recover, so the sample
 -- and the standing sources are every candidate it has.
 data Watch = MkWatch
-  { watchSample :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics),
+  { watchSample :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics),
     watchStanding :: Trigger.Standing,
-    watchHolders :: Set.Set ObjectId
+    watchHolders :: Set.Set ObjectId.ObjectId
   }
 
 -- `gs`'s Watch.
-watchOf :: GameState -> Watch
+watchOf :: GameState.GameState -> Watch
 watchOf gs =
   let sample = Trigger.battlefieldCandidates gs
       standing = Trigger.standingOf gs
@@ -927,7 +916,7 @@ watchOf gs =
         }
 
 -- Every object a Watch scans for CR 605.1b's abilities, by zone.
-watchedSources :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> Trigger.Standing -> [Map.Map ObjectId (PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))])]
+watchedSources :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> Trigger.Standing -> [Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))])]
 watchedSources sample standing =
   [ Trigger.onBattlefieldOf sample,
     Trigger.standingGraveyards standing,
@@ -941,7 +930,7 @@ watchedSources sample standing =
 -- whoever holds them and whatever fires them, so it over-admits: a mill, or a
 -- draw no route of the payer's fires, answers True, and CR 734.1 reverses the
 -- payment that then falls short.
-mayDrawMidPayment :: GameState -> Bool
+mayDrawMidPayment :: GameState.GameState -> Bool
 mayDrawMidPayment gs =
   let draws ability = ManaAbility.mayBeTriggeredManaAbility ability && any ManaAbility.movesLibraryCard (Modal.allEffects (TriggeredAbility.modal ability))
    in any (any (any (draws . snd) . snd)) (watchedSources (Trigger.battlefieldCandidates gs) (Trigger.standingOf gs))
@@ -966,7 +955,7 @@ mayDrawMidPayment gs =
 -- copy differing from it only in its log. The scan offers only the watch's
 -- holders: what it leaves out triggers no mana ability. The CR 603.7 store,
 -- which no object holds, is read whole.
-triggeredYields :: Watch -> PlayerId -> Map.Map SlotName.SlotName (Set.Set PlayerId) -> ObjectId -> ManaOption -> Mana -> GameState -> [Mana]
+triggeredYields :: Watch -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId) -> ObjectId.ObjectId -> ManaOption.ManaOption -> Mana.Mana -> GameState.GameState -> [Mana.Mana]
 triggeredYields watch pid chosen oid option share gs =
   let made = yieldUnits option
       types = Set.fromList (fmap ManaUnit.manaType (made <> unitsOf share))
@@ -1001,7 +990,7 @@ triggeredYields watch pid chosen oid option share gs =
 -- choice of type: Parun.Engine.Resolve.Effect.performTriggeredManaAbility's
 -- slots and modes, and Parun.Engine.Resolve.Arms.Damage.addMana's read of each
 -- AddMana. Its other effects pay for nothing and are not run.
-triggerAdds :: PlayerId -> GameState -> PendingTrigger.PendingTrigger -> [[ManaUnit]]
+triggerAdds :: PlayerId.PlayerId -> GameState.GameState -> PendingTrigger.PendingTrigger -> [[ManaUnit.ManaUnit]]
 triggerAdds pid gs pending = case PendingTrigger.source pending of
   TriggerSource.Sourceless -> [[]]
   TriggerSource.OfObject source ->
@@ -1042,7 +1031,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
 -- (Parun.Engine.Cost.payComponent's arms), and the axis its claim spends: a
 -- removal, or Benthic Explorers' untap. manaSuppliesGiven's perCandidate prices
 -- a yield reading it when it is the cost's only such choice.
-pricedChoice :: CostComponent.CostComponent Keyword.Keyword -> Maybe (SlotName, ClaimAxis.ClaimAxis)
+pricedChoice :: CostComponent.CostComponent Keyword.Keyword -> Maybe (SlotName.SlotName, ClaimAxis.ClaimAxis)
 pricedChoice component = case component of
   CostComponent.Sacrifice sacrifice | Sacrifice.count sacrifice == ObjectCount.Exactly (CostAmount.Fixed 1) -> Just (Binding.sacrificedPermanent, ClaimAxis.Removal Zone.Battlefield)
   CostComponent.ExilePermanents exiled | ExilePermanents.count exiled == 1 -> Just (Binding.exiledPermanent, ClaimAxis.Removal Zone.Battlefield)
@@ -1053,7 +1042,7 @@ pricedChoice component = case component of
 -- supplied as manaSuppliesGiven prices it: perCandidate's one-object choice,
 -- and removable's counters where the cost fixes how many. Parun.AbilitySlotLintSpec
 -- fences every other.
-pricedCostSlots :: Cost Keyword.Keyword -> Set.Set SlotName
+pricedCostSlots :: Cost.Cost Keyword.Keyword -> Set.Set SlotName.SlotName
 pricedCostSlots cost =
   let chosen = case Maybe.mapMaybe pricedChoice (Cost.components cost) of
         [(slot, _)] -> [slot]
@@ -1091,7 +1080,7 @@ readsPool (clause, _) = any (poolProduction . ManaAddition.production) (Maybe.ma
 -- (Binding.nameAsRead), so one acquired from a lending card reads that card's
 -- declaration, proved by the scenario
 -- myr-welder-s-acquired-mana-carries-the-delayed-trigger-of-its-card.
-spendTriggerOf :: Maybe AbilityName.AbilityName -> PlayerId -> ObjectId -> GameState -> WhenSpent.WhenSpent -> Maybe SpendTrigger.SpendTrigger
+spendTriggerOf :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> WhenSpent.WhenSpent -> Maybe SpendTrigger.SpendTrigger
 spendTriggerOf reader controller source gs whenSpent = do
   ability <- Projection.declaredDelayedAbility source (Binding.nameAsRead reader (WhenSpent.ability whenSpent)) gs
   pure
@@ -1116,17 +1105,17 @@ spendTriggerOf reader controller source gs whenSpent = do
 -- is keyed to the ability, so spending one leaves the other, and a player choosing
 -- between them is choosing. What survives here is what
 -- Parun.Engine.Cost.chooseManaYield offers whole.
-manaOptionsOf :: ObjectId -> GameState -> [ManaOption]
+manaOptionsOf :: ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsOf = manaOptionsOfGiven Map.empty
 
 -- The same options against a pre-projected board (#200).
-manaOptionsOfGiven :: Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> [ManaOption]
+manaOptionsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsOfGiven pcs oid gs = manaOptionsVisiting Set.empty (Replacement.manaRewrites gs) pcs oid gs
 
 -- The same options, worked out while the sources in `visited` are being asked
 -- what they could produce (`produced`). `rewritesOf` is
 -- Replacement.manaRewrites of `gs`, which a sweep gathers once.
-manaOptionsVisiting :: Set.Set ObjectId -> (ObjectId -> Natural -> [(Maybe ManaType, Maybe Natural, Natural)]) -> Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> [ManaOption]
+manaOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
 manaOptionsVisiting visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsVisiting visited rewritesOf Map.empty gs pcs oid gs))
 
 -- CR 601.2h / 608.2h: each option as OFFERED beside the same option priced with
@@ -1142,12 +1131,12 @@ manaOptionsVisiting visited rewritesOf pcs oid gs = ListUtils.nubOrd (fmap fst (
 -- 701.10f read): the payment, not the board it began on, is what left the pool
 -- a doubling adds to, which this scenario proves:
 -- data/scenarios/doubling-cube-doubles-what-its-own-cost-leaves.json.
-manaRepricingsGiven :: Map.Map SlotName.SlotName Binding.Type.Binding -> GameState -> Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> [(ManaOption, ManaOption)]
+manaRepricingsGiven :: Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
 manaRepricingsGiven paid poolBoard pcs oid gs = ListUtils.nubOrd (pricedOptionsVisiting Set.empty (Replacement.manaRewrites gs) paid poolBoard pcs oid gs)
 
 -- Both prices off ONE traversal of the colour choices, so a pair's halves are
 -- the same choice. Unshared: manaOptionsOfGiven forces the offered half alone.
-pricedOptionsVisiting :: Set.Set ObjectId -> (ObjectId -> Natural -> [(Maybe ManaType, Maybe Natural, Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState -> Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> [(ManaOption, ManaOption)]
+pricedOptionsVisiting :: Set.Set ObjectId.ObjectId -> (ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
 pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
   let tags = productionTagsGiven pcs oid gs
       choices = sourceChoicesOf oid gs
@@ -1232,7 +1221,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
       --
       -- Each part remembers its CLAUSE's position, so the option can hand every
       -- clause its own share (ManaOption.steps) beside the whole yield.
-      pooled :: [(PlayerRef.PlayerRef, [ManaUnit])] -> Map.Map PlayerRef.PlayerRef Mana
+      pooled :: [(PlayerRef.PlayerRef, [ManaUnit.ManaUnit])] -> Map.Map PlayerRef.PlayerRef Mana.Mana
       pooled = List.foldl' (\acc (ref, units) -> Map.insertWith (\new old -> Mana.MkMana (unitsOf old <> unitsOf new)) ref (Mana.MkMana units) acc) Map.empty
       expand (cost, restrictions, ability, clauses) =
         let indexed = zip [0 :: Int ..] clauses
@@ -1317,7 +1306,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
 -- mana a permanent could produce", and whether an activation produced mana at
 -- all -- so both read this rather than the map. Whose pool it lands in is
 -- recipientsOf's question, and only the payment and the supply model ask it.
-yieldUnits :: ManaOption -> [ManaUnit]
+yieldUnits :: ManaOption.ManaOption -> [ManaUnit.ManaUnit]
 yieldUnits option = concatMap unitsOf (Map.elems (ManaOption.yield option))
 
 -- CR 106.12b's "instead of any other ... amount": the option's units, in
@@ -1326,7 +1315,7 @@ yieldUnits option = concatMap unitsOf (Map.elems (ManaOption.yield option))
 -- reading of an increase. A clause keeps a recipient whose share went, empty,
 -- and an option producing nothing stays so: the rule modifies only an event
 -- producing mana.
-resized :: Natural -> ManaOption -> ManaOption
+resized :: Natural.Type.Natural -> ManaOption.ManaOption -> ManaOption.ManaOption
 resized n option =
   let tagged = [((i, ref), unit) | (i, (_, shares)) <- zip [0 :: Int ..] (ManaOption.steps option), (ref, mana) <- Map.toList shares, unit <- unitsOf mana]
       kept = case reverse tagged of
@@ -1341,7 +1330,7 @@ resized n option =
 
 -- CR 106.12b's "twice as much of that mana": each unit of the option repeated
 -- `k` times where it stands, stamps and all (CR 106.6a).
-multiplied :: Natural -> ManaOption -> ManaOption
+multiplied :: Natural.Type.Natural -> ManaOption.ManaOption -> ManaOption.ManaOption
 multiplied k option =
   let times = Mana.MkMana . concatMap (replicate (Natural.toIntSaturating k)) . unitsOf
    in option
@@ -1389,7 +1378,7 @@ multiplied k option =
 -- would put the excluded seat's share in manaSuppliesGiven's count of the
 -- payer's supply. Parun.ManaSpec's "CR 605.3b an off-stack mana ability's
 -- EachPlayerExcept names nobody" is the proof.
-recipientsOf :: PlayerId -> Map.Map SlotName.SlotName (Set.Set PlayerId) -> GameState -> PlayerRef.PlayerRef -> [PlayerId]
+recipientsOf :: PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId) -> GameState.GameState -> PlayerRef.PlayerRef -> [PlayerId.PlayerId]
 recipientsOf controller chosen gs ref =
   Maybe.fromMaybe
     []
@@ -1409,7 +1398,7 @@ recipientsOf controller chosen gs ref =
 -- Nothing where the source chose nothing, which is almost every source, so a
 -- plain unit stays equal to every other plain unit of its type; and Own in place
 -- of the acquisition, which CR 106.6's restriction never reads, for that reason.
-sourceChoicesOf :: ObjectId -> GameState -> Maybe SourceChoices.SourceChoices
+sourceChoicesOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe SourceChoices.SourceChoices
 sourceChoicesOf oid gs = case Game.lookupObject oid gs of
   Nothing -> Nothing
   Just _ ->
@@ -1429,7 +1418,7 @@ sourceChoicesOf oid gs = case Game.lookupObject oid gs of
 -- data/scenarios/tecutlan-discovers-with-mana-it-made-while-blood-moon-had-taken-its-trigger.json
 -- and data/scenarios/thespian-s-stage-copying-tecutlan-discovers-with-mana-it-made-before.json
 -- are the proofs.
-producerOf :: Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> Maybe ObjectId
+producerOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 producerOf pcs oid gs = case Game.lookupObject oid gs of
   Just _ | readsOwnMana (Projection.projectGiven pcs oid gs) || any (readsOwnMana . (`Projection.copiableCharacteristics` gs)) (Map.keys (GameState.objects gs)) -> Just oid
   _ -> Nothing
@@ -1464,7 +1453,7 @@ triggerReadsProducer =
 -- stack before CR 601.2h pays for it, so a spend-time read would never find it in
 -- exile. Mana made while that card is already being cast (CR 601.2g) therefore
 -- names whatever was exiled before it.
-lastExiledWith :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId -> GameState -> Maybe ObjectId
+lastExiledWith :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 lastExiledWith reader acquisition oid gs = Game.lastExiled (Game.linkedPile Nothing reader acquisition ExiledPile.OwnAbilities oid gs) gs
 
 -- The production-time tags (Parun.Types.ProductionTag) every mana this object
@@ -1495,7 +1484,7 @@ lastExiledWith reader acquisition oid gs = Game.lastExiled (Game.linkedPile Noth
 -- A source gone by then is read on its last known information (CR 608.2h):
 -- the mana Radiant Lotus adds after its own cost sacrificed it is still mana
 -- from an artifact.
-productionTagsGiven :: Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> Set.Set ProductionTag.ProductionTag
+productionTagsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ProductionTag.ProductionTag
 productionTagsGiven pcs oid gs =
   let characteristics = Projection.projectWithLastKnown pcs oid gs
    in Set.unions
@@ -1528,13 +1517,13 @@ taggedCardTypes :: Set.Set CardType.CardType
 taggedCardTypes = Set.fromList [CardType.Artifact, CardType.Creature]
 
 -- The units of one yield, in printed order.
-unitsOf :: Mana -> [ManaUnit]
+unitsOf :: Mana.Mana -> [ManaUnit.ManaUnit]
 unitsOf (Mana.MkMana units) = units
 
 -- CR 116.2c: one mana Channel's special action adds. CR 106.3 makes Channel its
 -- source (ManaAdded.source); Channel is not snow and has chosen and exiled
 -- nothing, so ManaUnit's facts about a source are all empty.
-lifeForManaUnit :: ManaType -> ManaUnit
+lifeForManaUnit :: ManaType.ManaType -> ManaUnit.ManaUnit
 lifeForManaUnit manaType =
   ManaUnit.MkManaUnit
     { ManaUnit.manaType = manaType,
@@ -1549,7 +1538,7 @@ lifeForManaUnit manaType =
     }
 
 -- The types in one yield, in printed order.
-typesOf :: Mana -> [ManaType]
+typesOf :: Mana.Mana -> [ManaType.ManaType]
 typesOf = fmap ManaUnit.manaType . unitsOf
 
 -- CR 106.7's shape: every mana type this object COULD produce, flattened across
@@ -1558,18 +1547,18 @@ typesOf = fmap ManaUnit.manaType . unitsOf
 -- [{C}] here and yields {C}{C} there. Kept apart deliberately: conflating them
 -- makes Sol Ring read as a choice between two singles, which Parun.ManaSpec's
 -- solRingSpec is the standing proof against.
-manaTypesOf :: ObjectId -> GameState -> [ManaType]
+manaTypesOf :: ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
 manaTypesOf = manaTypesVisiting Set.empty
 
 -- The same question asked while the sources in `visited` are being asked it
 -- (`produced`).
-manaTypesVisiting :: Set.Set ObjectId -> ObjectId -> GameState -> [ManaType]
+manaTypesVisiting :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
 manaTypesVisiting visited oid gs = ListUtils.nubOrd (concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting visited (Replacement.manaRewrites gs) Map.empty oid gs))
 
-setPool :: PlayerId -> Mana -> GameState -> GameState
+setPool :: PlayerId.PlayerId -> Mana.Mana -> GameState.GameState -> GameState.GameState
 setPool pid pool gs = gs {GameState.manaPool = Map.insert pid pool (GameState.manaPool gs)}
 
-addMana :: PlayerId -> [ManaUnit] -> GameState -> GameState
+addMana :: PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> GameState.GameState -> GameState.GameState
 addMana pid units gs =
   let Mana.MkMana existing = Game.poolOf pid gs
    in setPool pid (Mana.MkMana (existing <> units)) gs
@@ -1601,7 +1590,7 @@ addMana pid units gs =
 --
 -- Pure; moveMana below is the road that asks CR 616.1's choices and charges for
 -- the loss.
-movedMana :: LossChoices -> [PlayerId] -> [PlayerId] -> GameState -> GameState
+movedMana :: LossChoices -> [PlayerId.PlayerId] -> [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
 movedMana answers losers gainers gs =
   let split pid = partitionLoss (replacedLoss answers pid gs) (unitsOf (Game.poolOf pid gs))
       moved = concatMap (snd . split) losers
@@ -1614,7 +1603,7 @@ movedMana answers losers gainers gs =
 -- this is emptyManaPools' charge, of what the move took, read on the state the
 -- move happens in. A self-targeted Drain Power still charges: the mana is lost
 -- before it is added back.
-moveMana :: Settle.Settle -> [PlayerId] -> [PlayerId] -> Game ()
+moveMana :: Settle.Settle -> [PlayerId.PlayerId] -> [PlayerId.PlayerId] -> Game.Type.Game ()
 moveMana settle losers gainers = do
   gs <- State.get
   answers <- chooseLossReplacements (fmap (\pid -> (pid, unitsOf (Game.poolOf pid gs))) losers)
@@ -1625,13 +1614,13 @@ moveMana settle losers gainers = do
 -- | CR 616.1: the type each open choice among loss replacements settled on,
 -- keyed by the player and the types on offer. A key absent is no choice made,
 -- read as the first type offered: right wherever one type is on offer.
-type LossChoices = Map.Map (PlayerId, NonEmpty.NonEmpty ManaType) ManaType
+type LossChoices = Map.Map (PlayerId.PlayerId, NonEmpty.NonEmpty ManaType.ManaType) ManaType.ManaType
 
 -- CR 614.1a / Ozai, the Phoenix King: the unit as it stays in this player's
 -- pool where a replacement effect applies to its loss, Nothing where the loss
 -- stands. Only the TYPE changes: the tags, the restriction and the riders stay
 -- (CR 106.6, and the card's ruling on restrictions and riders).
-replacedLoss :: LossChoices -> PlayerId -> GameState -> ManaUnit -> Maybe ManaUnit
+replacedLoss :: LossChoices -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Maybe ManaUnit.ManaUnit
 replacedLoss answers pid gs =
   let becomes = PlayerEffect.lostManaBecomes pid gs
       settled offered = Map.findWithDefault (NonEmpty.head offered) (pid, offered) answers
@@ -1639,7 +1628,7 @@ replacedLoss answers pid gs =
 
 -- The units a loss leaves in the pool, as what they became, and the units it
 -- takes.
-partitionLoss :: (ManaUnit -> Maybe ManaUnit) -> [ManaUnit] -> ([ManaUnit], [ManaUnit])
+partitionLoss :: (ManaUnit.ManaUnit -> Maybe ManaUnit.ManaUnit) -> [ManaUnit.ManaUnit] -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
 partitionLoss replaced = Either.partitionEithers . fmap (\unit -> maybe (Right unit) Left (replaced unit))
 
 -- CR 616.1: each player about to lose these units chooses which replacement
@@ -1651,7 +1640,7 @@ partitionLoss replaced = Either.partitionEithers . fmap (\unit -> maybe (Right u
 -- Prompt.ChooseManaType carries it, the type being all that tells the effects
 -- apart, with the object whose effect is offered first as its source. The
 -- APNAP order is a FENCE: no assertion tells two players' choices apart.
-chooseLossReplacements :: [(PlayerId, [ManaUnit])] -> Game LossChoices
+chooseLossReplacements :: [(PlayerId.PlayerId, [ManaUnit.ManaUnit])] -> Game.Type.Game LossChoices
 chooseLossReplacements atRisk = do
   gs <- State.get
   let order = Game.apnapOrder gs
@@ -1703,7 +1692,7 @@ chooseLossReplacements atRisk = do
 -- replacement of that loss (`replacedLoss`, Ozai, the Phoenix King) leaves it
 -- in the pool as another type. Asked only of such a unit: kept mana is not
 -- lost, so Upwelling's stays the colour it was beside an Ozai.
-emptiedManaPools :: LossChoices -> GameState -> GameState
+emptiedManaPools :: LossChoices -> GameState.GameState -> GameState.GameState
 emptiedManaPools answers gs =
   let retain pid pool = case Maybe.mapMaybe (\unit -> if keepsAtStepEnd gs pid unit then Just unit else replacedLoss answers pid gs unit) (Mana.unwrap pool) of
         [] -> Nothing
@@ -1712,7 +1701,7 @@ emptiedManaPools answers gs =
 
 -- CR 500.5: does either retention carrier keep this unit as a step or phase
 -- ends?
-keepsAtStepEnd :: GameState -> PlayerId -> ManaUnit -> Bool
+keepsAtStepEnd :: GameState.GameState -> PlayerId.PlayerId -> ManaUnit.ManaUnit -> Bool
 keepsAtStepEnd gs pid unit = PlayerEffect.keepsUnspentMana pid gs unit || ManaUnit.retention unit /= ManaRetention.Ordinary
 
 -- CR 703.4q's turn-based action whole: the sweep above, and CR 119.3's life loss
@@ -1738,7 +1727,7 @@ keepsAtStepEnd gs pid unit = PlayerEffect.keepsUnspentMana pid gs unit || ManaUn
 -- Event.resolveLifeLoss, CR 614.1's funnel, carrying CR 119.3's ByEffect: this
 -- is an effect's loss and not a payment's, so a row scoped to a payment does not
 -- reach it.
-emptyManaPools :: Settle.Settle -> Game ()
+emptyManaPools :: Settle.Settle -> Game.Type.Game ()
 emptyManaPools settle = do
   gs <- State.get
   answers <- chooseLossReplacements (Map.toList (Map.mapWithKey (\pid -> filter (not . keepsAtStepEnd gs pid) . Mana.unwrap) (GameState.manaPool gs)))
@@ -1752,7 +1741,7 @@ emptyManaPools settle = do
 -- whom `gs` (the state the loss happened in) has the static, loses that much
 -- life. `settle` is Event.drawSeries', for the draws Lich makes in place of
 -- a gain made in the loss's place.
-chargeForLostMana :: Settle.Settle -> GameState -> Map.Map PlayerId Natural -> Game ()
+chargeForLostMana :: Settle.Settle -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural -> Game.Type.Game ()
 chargeForLostMana settle gs losses =
   Event.simultaneously . Monad.forM_ (Map.toList (Map.filter (/= 0) losses)) $ \(pid, lost) ->
     Monad.when (PlayerEffect.losesLifeForUnspentMana pid gs) $ do
@@ -1785,7 +1774,7 @@ chargeForLostMana settle gs losses =
 -- (Engine.endPhase) -- a turn can end while a combat phase is still under way
 -- (CR 725.1d), and CR 500.8 lets a combat phase be added anywhere. -Werror
 -- cannot see the arm list here, the record update naming no constructor.
-endManaRetention :: GameState -> GameState
+endManaRetention :: GameState.GameState -> GameState.GameState
 endManaRetention gs =
   let ordinary unit = unit {ManaUnit.retention = ManaRetention.Ordinary}
       ended pool = Mana.MkMana (fmap ordinary (Mana.unwrap pool))
@@ -1808,7 +1797,7 @@ endManaRetention gs =
 --
 -- Only ManaRetention.UntilEndOfCombat, so a CR 514.2 retention outlives a combat
 -- phase in the same turn.
-endRetentionAtEndOf :: PhaseSelector -> GameState -> GameState
+endRetentionAtEndOf :: PhaseSelector.PhaseSelector -> GameState.GameState -> GameState.GameState
 endRetentionAtEndOf ending gs =
   let ends retention = case retention of
         ManaRetention.UntilEndOfCombat -> ending == PhaseSelector.CombatPhase
@@ -1837,7 +1826,7 @@ endRetentionAtEndOf ending gs =
 -- projection and its uses, and Parun.Engine.Cost.payMana's loop -- the one
 -- caller that DOES change the state, by tapping -- takes a fresh State.get on
 -- every pass.
-manaSources :: Capacity -> PlayerId -> GameState -> [ObjectId]
+manaSources :: Capacity -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 manaSources capacity pid gs = manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) (Projection.projectAll gs) pid gs
 
 -- `inFlight` is CR 605.3c's narrowing, applied HERE beside CR 118.3's gate
@@ -1846,7 +1835,7 @@ manaSources capacity pid gs = manaSourcesGiven Set.empty capacity (Projection.co
 -- Filtering the answer by object instead would take a permanent's OTHER mana
 -- ability off a window its first one opened -- Skyshroud Elf is the printing,
 -- and Parun.ManaSpec's Skyshroud Elf group is what proves it.
-manaSourcesGiven :: InFlight -> Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> GameState -> [ObjectId]
+manaSourcesGiven :: InFlight -> Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 manaSourcesGiven inFlight capacity grants pcs pid gs =
   let -- A route answered 0 is no route at all, so a permanent whose every
       -- route is refused is not a source -- Phyrexian Tower's "{T}, Sacrifice a
@@ -1909,7 +1898,7 @@ manaSourcesGiven inFlight capacity grants pcs pid gs =
 -- Unprinted: a choice between two grants whose restrictions differ; the first
 -- is taken. Parun.CardSpec's "CR 106.6 no card writes a tap-for-mana grant
 -- naming activations, or a second restriction" keeps it out of card data.
-routeAccess :: (Activator.Activator -> Bool) -> [Maybe ManaRestriction.ManaRestriction] -> Cost Keyword.Keyword -> Maybe (ActivatedAbility.ActivatedAbility c g) -> Maybe (Maybe ManaRestriction.ManaRestriction)
+routeAccess :: (Activator.Activator -> Bool) -> [Maybe ManaRestriction.ManaRestriction] -> Cost.Cost Keyword.Keyword -> Maybe (ActivatedAbility.ActivatedAbility c g) -> Maybe (Maybe ManaRestriction.ManaRestriction)
 routeAccess mayTake borrowed cost ability
   | mayTake (maybe (Activator.Related PlayerRelation.You) ActivatedAbility.activator ability) = Just Nothing
   | List.elem CostComponent.TapThis (Cost.components cost) = case borrowed of
@@ -1919,10 +1908,10 @@ routeAccess mayTake borrowed cost ability
   | otherwise = Nothing
 
 -- CR 106.6 / 106.6a: every unit of the yield also carries this restriction.
-restrictMana :: ManaRestriction.ManaRestriction -> Mana -> Mana
+restrictMana :: ManaRestriction.ManaRestriction -> Mana.Mana -> Mana.Mana
 restrictMana extra = Mana.MkMana . fmap (restrictUnit extra) . unitsOf
 
-restrictUnit :: ManaRestriction.ManaRestriction -> ManaUnit -> ManaUnit
+restrictUnit :: ManaRestriction.ManaRestriction -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
 restrictUnit extra unit = unit {ManaUnit.restriction = Just (meetRestriction extra (ManaUnit.restriction unit))}
 
 -- CR 106.6: the restriction admitting the payments both admit, as
@@ -2001,7 +1990,7 @@ namesAnother = maybe False ((/= Activator.Related PlayerRelation.You) . Activate
 
 -- routeAccess's `mayTake` for `pid`. `controls` is the default's answer, asked
 -- only for it, so a caller may pass it lazily.
-mayTakeRoute :: Bool -> PlayerId -> ObjectId -> GameState -> Activator.Activator -> Bool
+mayTakeRoute :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Activator.Activator -> Bool
 mayTakeRoute controls pid oid gs activator
   | activator == Activator.Related PlayerRelation.You = controls
   | otherwise = maybe False (\usual -> Players.activatorPermits (`Projection.controllerOf` gs) activator usual oid pid gs) (Projection.controllerOf oid gs)
@@ -2020,7 +2009,7 @@ mayTakeRoute controls pid oid gs activator
 -- GENERIC is a third axis, set by anyTypeDemand alone: CR 107.4b's generic mana,
 -- which mana CR 106.6 bars from it cannot serve (Jegantha, the Wellspring).
 data Demand = MkDemand
-  { demandTypes :: Set.Set ManaType,
+  { demandTypes :: Set.Set ManaType.ManaType,
     demandTags :: Set.Set ProductionTag.ProductionTag,
     demandGeneric :: Bool
   }
@@ -2043,10 +2032,10 @@ data Demand = MkDemand
 -- than re-reading a filter per demand, and `admitsUnder` stays the one reader of
 -- Parun.Types.ManaUnit.restriction.
 data Supply = MkSupply
-  { supplyTypes :: Set.Set ManaType,
+  { supplyTypes :: Set.Set ManaType.ManaType,
     -- | The types the mana is, or could be made as: `supplyTypes` before CR
     -- 609.4b rewrites it to what the mana may be spent as.
-    supplyMade :: Set.Set ManaType,
+    supplyMade :: Set.Set ManaType.ManaType,
     supplyTags :: Set.Set ProductionTag.ProductionTag,
     supplyAdmits :: Set.Set PaymentSubject.PaymentSubject,
     -- | CR 107.4b: the mana may pay generic mana (paysGeneric).
@@ -2077,7 +2066,7 @@ serves supply demand =
     && (supplyGeneric supply || not (demandGeneric demand))
 
 -- CR 106.6 / 107.4b: may this unit pay generic mana?
-paysGeneric :: ManaUnit -> Bool
+paysGeneric :: ManaUnit.ManaUnit -> Bool
 paysGeneric = maybe True ManaRestriction.paysGeneric . ManaUnit.restriction
 
 -- CR 106.6, split over one player's pool: the units this payment may draw on,
@@ -2106,14 +2095,14 @@ paysGeneric = maybe True ManaRestriction.paysGeneric . ManaUnit.restriction
 -- Pillar of Origins' "of the chosen type" is the printing that wants one, and
 -- Ice Cauldron's "the last card exiled with this artifact" the second
 -- (Parun.Types.ManaUnit.sourceLastExiled).
-spendableFor :: PaymentSubject.PaymentSubject -> PlayerId -> GameState -> ([ManaUnit], [ManaUnit])
+spendableFor :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
 spendableFor subject pid gs = spendableAmong subject pid gs (unitsOf (Game.poolOf pid gs))
 
 -- The same split asked of units that are NOT in the pool: what an untapped
 -- source's yield would be worth to this payment. CR 605.3b's mana ability adds
 -- its mana inline, restriction and all (manaOptionsOfGiven's stamp), so
 -- Parun.Engine.Cost's payment road has to ask this of a yield before spending it.
-spendableAmong :: PaymentSubject.PaymentSubject -> PlayerId -> GameState -> [ManaUnit] -> ([ManaUnit], [ManaUnit])
+spendableAmong :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> [ManaUnit.ManaUnit] -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
 spendableAmong subject pid gs = List.partition (admitsUnder subject pid gs)
 
 -- CR 106.6 asked of ONE payment: may this mana be spent on it? THE one reader of
@@ -2136,7 +2125,7 @@ spendableAmong subject pid gs = List.partition (admitsUnder subject pid gs)
 -- The SUBJECT can narrow the units too, ahead of any of that: its
 -- Parun.Types.ManaNarrowing (ActivationRestriction.SpendOnly,
 -- AlternativeCost.spendOnly), `subjectAllows` below.
-admitsUnder :: PaymentSubject.PaymentSubject -> PlayerId -> GameState -> ManaUnit -> Bool
+admitsUnder :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
 admitsUnder subject pid gs =
   let paidFor = case subject of
         PaymentSubject.ForNeither -> Nothing
@@ -2180,7 +2169,7 @@ admitsUnder subject pid gs =
 --
 -- Security Rhox's "Spend only mana produced by Treasures" is the same question
 -- asked of the unit's production tags (Parun.Types.ManaNarrowing.tags).
-subjectAllows :: PaymentSubject.PaymentSubject -> ManaUnit -> Bool
+subjectAllows :: PaymentSubject.PaymentSubject -> ManaUnit.ManaUnit -> Bool
 subjectAllows subject unit =
   let narrowing = narrowingOf subject
    in maybe True (Set.member (ManaUnit.manaType unit)) (ManaNarrowing.types narrowing)
@@ -2203,7 +2192,7 @@ narrowingOf subject = case subject of
 -- source's yield alone: manaOptionsOfGiven reads the board the gate asks about,
 -- where the card has not moved yet, while the payment it predicts reads the
 -- board after. Ice Cauldron tapped mid-cast pays for none of its card.
-producedDuring :: PaymentSubject.PaymentSubject -> ManaUnit -> ManaUnit
+producedDuring :: PaymentSubject.PaymentSubject -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
 producedDuring subject unit = case subject of
   PaymentSubject.Casting oid _ | ManaUnit.sourceLastExiled unit == Just oid -> unit {ManaUnit.sourceLastExiled = Nothing}
   _ -> unit
@@ -2212,7 +2201,7 @@ producedDuring subject unit = case subject of
 -- singleton, and its tags are the ones production stamped on it
 -- (manaOptionsOfGiven). `admitting` is CR 106.6's answer for every payment the
 -- board holds (payableResolutionsGiven builds it).
-supplyOf :: (ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ManaUnit -> Supply
+supplyOf :: (ManaUnit.ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ManaUnit.ManaUnit -> Supply
 supplyOf admitting unit =
   MkSupply
     { supplyTypes = Set.singleton (ManaUnit.manaType unit),
@@ -2256,7 +2245,7 @@ supplyOf admitting unit =
 -- docs/synthetic-readings.md, "How two only-clauses about spending one mana combine".
 -- The scenario "CR 609.4b two only-clauses about one red mana each permit their
 -- own type" proves it on Celestial Dawn and Synthetic Verdant Prism.
-spendableAs :: [SpendManaAsThough.SpendManaAsThough] -> Set.Set ProductionTag.ProductionTag -> ManaType -> Set.Set ManaType
+spendableAs :: [SpendManaAsThough.SpendManaAsThough] -> Set.Set ProductionTag.ProductionTag -> ManaType.ManaType -> Set.Set ManaType.ManaType
 spendableAs clauses tags manaType =
   case filter (\clause -> ManaFilter.matchesMade (SpendManaAsThough.which clause) tags manaType) clauses of
     [] -> Set.singleton manaType
@@ -2287,7 +2276,7 @@ rewriteSupply clauses supply = case clauses of
 -- A demand for one mana of one of these types, however it was produced -- every
 -- TYPED symbol but CR 107.4h's {S}. A symbol demanding no particular mana
 -- (Generic, and either symbol's second way) builds no demand at all.
-ofTypes :: Set.Set ManaType -> Demand
+ofTypes :: Set.Set ManaType.ManaType -> Demand
 ofTypes types = MkDemand {demandTypes = types, demandTags = Set.empty, demandGeneric = False}
 
 -- A GENERIC symbol of a SOURCE's own activation cost, said as a demand: CR
@@ -2326,7 +2315,7 @@ anyTypeDemand = (ofTypes everyManaType) {demandGeneric = True}
 -- CR 609.4b's "as though it were mana of any color" is not relaxed here: it
 -- speaks about the mana its filter names (Draugr Necromancer's "mana from snow
 -- sources"), so it is the supply side's (`withSpending`).
-relax :: ManaSpending -> Demand -> Demand
+relax :: ManaSpending.ManaSpending -> Demand -> Demand
 relax spending demand = case spending of
   ManaSpending.AsProduced -> demand
   ManaSpending.AnyType -> demand {demandTypes = everyManaType}
@@ -2338,7 +2327,7 @@ relax spending demand = case spending of
 -- colorless, so {C} keeps wanting colorless mana (Mycosynth Lattice's ruling).
 -- A clause and not a demand rewrite because the filter asks about each unit,
 -- which no demand can; `spendableAs` reads it with every other clause.
-withSpending :: ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> [SpendManaAsThough.SpendManaAsThough]
+withSpending :: ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> [SpendManaAsThough.SpendManaAsThough]
 withSpending spending clauses = case spending of
   ManaSpending.AnyColor which ->
     clauses
@@ -2355,7 +2344,7 @@ withSpending spending clauses = case spending of
 -- The clauses speaking about the cost `subject` pays (Vizier of the Menagerie's
 -- creature spells, Tome of the Infinite's own) and the cast's own rider, out of
 -- the player's `clauses`.
-costClausesFor :: ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> PlayerId -> PaymentSubject.PaymentSubject -> GameState -> [SpendManaAsThough.SpendManaAsThough]
+costClausesFor :: ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> GameState.GameState -> [SpendManaAsThough.SpendManaAsThough]
 costClausesFor spending clauses pid subject gs = withSpending spending (PlayerEffect.spendManaAsThoughForGiven clauses pid subject gs)
 
 -- CR 106.1b: the six types of mana. Written out rather than derived, for the
@@ -2363,7 +2352,7 @@ costClausesFor spending clauses pid subject gs = withSpending spending (PlayerEf
 --
 -- This is the whole type side of CR 107.4h's {S}, which narrows nothing about
 -- what the mana is and everything about where it came from.
-everyManaType :: Set.Set ManaType
+everyManaType :: Set.Set ManaType.ManaType
 everyManaType =
   Set.fromList
     ( ManaType.Colorless
@@ -2395,7 +2384,7 @@ everyManaType =
 -- colour/colour hybrid still gets a single way here rather than two, because both
 -- halves are one mana of a stated type: unannounced, they are one demand over two
 -- types, which is exactly the permission the symbol grants.
-waysOf :: ManaSymbol -> [(Maybe Demand, Natural, Natural)]
+waysOf :: ManaSymbol.ManaSymbol -> [(Maybe Demand, Natural.Type.Natural, Natural.Type.Natural)]
 waysOf symbol = case symbol of
   ManaSymbol.OfType t -> [(Just (ofTypes (Set.singleton t)), 0, 0)]
   -- CR 107.4e: a colour/colour hybrid is paid with one mana of a stated type
@@ -2474,7 +2463,7 @@ waysOf symbol = case symbol of
 --
 -- The sort is what makes rule 1 hold across symbols rather than within one: for
 -- {2/R}{G/P} the product alone would offer a 2-life way before a 0-life one.
-resolutions :: ManaSpending -> ManaCost -> [([Demand], Natural, Natural)]
+resolutions :: ManaSpending.ManaSpending -> ManaCost.ManaCost -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 resolutions spending (ManaCost.MkManaCost symbols) =
   let collect ways =
         ( fmap (relax spending) (Maybe.mapMaybe (\(demand, _, _) -> demand) ways),
@@ -2487,7 +2476,7 @@ resolutions spending (ManaCost.MkManaCost symbols) =
 -- Generic n, every other symbol unchanged, order preserved (ManaCost is a list,
 -- never fixed arity). Applied before any payment, so a Variable never reaches
 -- spend/canPay.
-substituteX :: Natural -> ManaCost -> ManaCost
+substituteX :: Natural.Type.Natural -> ManaCost.ManaCost -> ManaCost.ManaCost
 substituteX x (ManaCost.MkManaCost symbols) =
   let sub symbol = case symbol of
         ManaSymbol.Variable -> ManaSymbol.Generic x
@@ -2501,7 +2490,7 @@ substituteX x (ManaCost.MkManaCost symbols) =
 -- rather than read off a board because this helper has neither a player nor a
 -- state. Parun.Engine.Cost.payMana resolves them from the board once per pass and
 -- hands them down through `spend`; empty is the ordinary board.
-removals :: [SpendManaAsThough.SpendManaAsThough] -> Demand -> [ManaUnit] -> [[ManaUnit]]
+removals :: [SpendManaAsThough.SpendManaAsThough] -> Demand -> [ManaUnit.ManaUnit] -> [[ManaUnit.ManaUnit]]
 removals clauses wanted units =
   let without (i, u) =
         if servesUnit clauses u wanted
@@ -2513,7 +2502,7 @@ removals clauses wanted units =
 -- demand? The PAYMENT road's shape of `serves`: CR 106.6 was settled before a
 -- unit reached here (`spendableFor` withheld what this payment may not spend),
 -- so the admitting set is never asked and is left empty rather than invented.
-servesUnit :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit -> Demand -> Bool
+servesUnit :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit.ManaUnit -> Demand -> Bool
 servesUnit clauses unit = serves (rewriteSupply clauses (supplyOf (const Set.empty) unit))
 
 -- Spend one unit per demand, or Nothing if no assignment covers them all.
@@ -2529,7 +2518,7 @@ servesUnit clauses unit = serves (rewriteSupply clauses (supplyOf (const Set.emp
 --
 -- EVERY assignment, lazily, so `spend` can go on to the next where the units
 -- one leaves cannot pay the generic part (`paysGeneric`).
-spendDemands :: [SpendManaAsThough.SpendManaAsThough] -> [ManaUnit] -> [Demand] -> [[ManaUnit]]
+spendDemands :: [SpendManaAsThough.SpendManaAsThough] -> [ManaUnit.ManaUnit] -> [Demand] -> [[ManaUnit.ManaUnit]]
 spendDemands clauses units demands = case demands of
   [] -> [units]
   wanted : rest ->
@@ -2538,7 +2527,7 @@ spendDemands clauses units demands = case demands of
 -- Pay `generic` mana out of these units, leaving the rest: any unit CR 107.4b
 -- lets pay it, which is every unit but one barred from it (`paysGeneric`).
 -- Which ones go is immaterial here, since `spend` answers only whether.
-takeGeneric :: Natural -> [ManaUnit] -> Maybe [ManaUnit]
+takeGeneric :: Natural.Type.Natural -> [ManaUnit.ManaUnit] -> Maybe [ManaUnit.ManaUnit]
 takeGeneric generic units =
   let (able, barred) = List.partition paysGeneric units
       n = Natural.toIntSaturating generic
@@ -2549,12 +2538,12 @@ takeGeneric generic units =
 --
 -- Typed first for the reason `spend` gives: generic takes any unit, so paying it
 -- first could strand a demand nothing else serves.
-paymentSteps :: [Demand] -> Natural -> [Maybe Demand]
+paymentSteps :: [Demand] -> Natural.Type.Natural -> [Maybe Demand]
 paymentSteps demands generic = fmap Just demands <> replicate (Natural.toIntSaturating generic) Nothing
 
 -- Could this one unit pay that one step? A generic one, unless the unit is
 -- barred from generic mana (CR 107.4b, `paysGeneric`).
-paysStep :: [SpendManaAsThough.SpendManaAsThough] -> Maybe Demand -> ManaUnit -> Bool
+paysStep :: [SpendManaAsThough.SpendManaAsThough] -> Maybe Demand -> ManaUnit.ManaUnit -> Bool
 paysStep clauses step unit = case step of
   Nothing -> paysGeneric unit
   Just wanted -> servesUnit clauses unit wanted
@@ -2565,7 +2554,7 @@ paysStep clauses step unit = case step of
 --
 -- Set-at-a-time rather than a search per assignment, so the work is bounded by
 -- the distinct sub-pools rather than by the permutations of them; see #595.
-leftovers :: [SpendManaAsThough.SpendManaAsThough] -> [Maybe Demand] -> [ManaUnit] -> Set.Set [ManaUnit]
+leftovers :: [SpendManaAsThough.SpendManaAsThough] -> [Maybe Demand] -> [ManaUnit.ManaUnit] -> Set.Set [ManaUnit.ManaUnit]
 leftovers clauses steps units =
   let advance pools step =
         Set.fromList
@@ -2581,7 +2570,7 @@ leftovers clauses steps units =
 -- payment possible. The offer `spendChosen` asks over; a unit that pays this step
 -- and strands a later one is no option at all (CR 601.2h forbids a partial
 -- payment).
-spendable :: [SpendManaAsThough.SpendManaAsThough] -> [Maybe Demand] -> [ManaUnit] -> [ManaUnit]
+spendable :: [SpendManaAsThough.SpendManaAsThough] -> [Maybe Demand] -> [ManaUnit.ManaUnit] -> [ManaUnit.ManaUnit]
 spendable clauses steps units = case steps of
   [] -> []
   step : rest ->
@@ -2591,7 +2580,7 @@ spendable clauses steps units = case steps of
 
 -- The resolution a payment out of this pool will take -- the one `spend` settles
 -- on -- as the steps it decomposes into and the life it commits.
-plan :: [SpendManaAsThough.SpendManaAsThough] -> ManaSpending -> Natural -> ManaCost -> Mana -> Maybe ([Maybe Demand], Natural)
+plan :: [SpendManaAsThough.SpendManaAsThough] -> ManaSpending.ManaSpending -> Natural.Type.Natural -> ManaCost.ManaCost -> Mana.Mana -> Maybe ([Maybe Demand], Natural.Type.Natural)
 plan clauses spending budget cost (Mana.MkMana units) =
   Maybe.listToMaybe
     ( do
@@ -2616,7 +2605,7 @@ plan clauses spending budget cost (Mana.MkMana units) =
 -- 107.4h's third sentence asks about the second one after the fact, and the
 -- caller cannot recover it by subtraction -- two equal units are the same value,
 -- so a pool that shrank by one says nothing about which.
-spendChosen :: PlayerId -> [SpendManaAsThough.SpendManaAsThough] -> [Maybe Demand] -> Mana -> Game (Mana, Mana)
+spendChosen :: PlayerId.PlayerId -> [SpendManaAsThough.SpendManaAsThough] -> [Maybe Demand] -> Mana.Mana -> Game.Type.Game (Mana.Mana, Mana.Mana)
 spendChosen pid clauses steps0 (Mana.MkMana units0) =
   let go steps units = case steps of
         [] -> pure (units, [])
@@ -2630,7 +2619,7 @@ spendChosen pid clauses steps0 (Mana.MkMana units0) =
                 then pure first
                 else do
                   gs <- State.get
-                  answer <- Game.choose (Prompt.ChooseManaToSpend (Decide.deciderFor pid gs) pid (first NonEmpty.:| others))
+                  answer <- Game.choose (Prompt.ChooseManaToSpend (Decide.deciderFor pid gs) pid (first :| others))
                   pure (if List.elem answer (first : others) then answer else first)
             fmap (fmap (chosen :)) (go rest (List.delete chosen units))
    in fmap (Bifunctor.bimap Mana.MkMana Mana.MkMana) (go steps0 units0)
@@ -2663,7 +2652,7 @@ spendChosen pid clauses steps0 (Mana.MkMana units0) =
 -- Forest would never be tapped at all. payMana passes `lifeNeeded`, the least
 -- life any PAYABLE resolution costs, so a cost the board can pay with mana is
 -- capped at zero life and the loop is forced to tap for it.
-spend :: [SpendManaAsThough.SpendManaAsThough] -> ManaSpending -> Natural -> ManaCost -> Mana -> Maybe (Mana, Natural)
+spend :: [SpendManaAsThough.SpendManaAsThough] -> ManaSpending.ManaSpending -> Natural.Type.Natural -> ManaCost.ManaCost -> Mana.Mana -> Maybe (Mana.Mana, Natural.Type.Natural)
 spend clauses spending budget cost (Mana.MkMana units) =
   let attempt (demands, generic, life) = do
         Monad.guard (life <= budget)
@@ -2683,7 +2672,7 @@ spend clauses spending budget cost (Mana.MkMana units) =
 -- zero budget), an X is 0 (the least it could be, so any amount that pays a
 -- larger one pays this), and a card with no mana cost answers False: CR 118.6
 -- makes that cost unpayable.
-couldPayFrom :: Mana -> Maybe ManaCost -> Bool
+couldPayFrom :: Mana.Mana -> Maybe ManaCost.ManaCost -> Bool
 couldPayFrom mana cost = case cost of
   Nothing -> False
   Just printed -> Maybe.isJust (spend [] ManaSpending.AsProduced 0 (substituteX 0 printed) mana)
@@ -2698,7 +2687,7 @@ couldPayFrom mana cost = case cost of
 -- say which unit went where, as a cost increase's generic mana does not
 -- (Illusionary Mask's ruling: "you must keep track of the amount and types of
 -- mana you spent on {X}").
-xShares :: [SpendManaAsThough.SpendManaAsThough] -> ManaSpending -> ManaCost -> ManaCost -> Mana -> [Mana]
+xShares :: [SpendManaAsThough.SpendManaAsThough] -> ManaSpending.ManaSpending -> ManaCost.ManaCost -> ManaCost.ManaCost -> Mana.Mana -> [Mana.Mana]
 xShares payerClauses spending rest onX (Mana.MkMana units) =
   let clauses = withSpending spending payerClauses
       paysExactly cost pool = or $ do
@@ -2713,7 +2702,7 @@ xShares payerClauses spending rest onX (Mana.MkMana units) =
         pure (Set.filter ((== Natural.toIntSaturating size) . length) (leftovers clauses (paymentSteps demands owed) units))
 
 -- CR 107.4f's 2 life. The one place that number is written.
-phyrexianLife :: Natural
+phyrexianLife :: Natural.Type.Natural
 phyrexianLife = 2
 
 -- CR 107.4e's {2/X} half: the generic mana its OTHER way costs. The one place
@@ -2721,7 +2710,7 @@ phyrexianLife = 2
 -- Parun.Types.ManaSymbol.MonocoloredHybrid gives -- of CR 107.4's monocolored
 -- hybrid symbols that constructor says only the five {2/W}..{2/G}, and every one
 -- of those is a two.
-monocoloredHybridGeneric :: Natural
+monocoloredHybridGeneric :: Natural.Type.Natural
 monocoloredHybridGeneric = 2
 
 -- CR 118.7e's and 106.8's "one half of that symbol": a coloured or colourless
@@ -2759,10 +2748,10 @@ hybridHalvesOf symbol = case symbol of
 -- adds that much colorless (CR 106.10), a Phyrexian symbol its colour (CR
 -- 106.9), {S} colorless (CR 106.11), and {X} nothing, read off a permanent's
 -- mana cost as 0 (CR 107.3g; Elemental Resonance's ruling, 2006-05-01).
-symbolAdds :: ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType])
+symbolAdds :: ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType])
 symbolAdds symbol = case hybridHalvesOf symbol of
-  Just (first : others) -> fmap (\half -> (half, plain half)) (first NonEmpty.:| others)
-  _ -> (symbol, plain symbol) NonEmpty.:| []
+  Just (first : others) -> fmap (\half -> (half, plain half)) (first :| others)
+  _ -> (symbol, plain symbol) :| []
   where
     plain one = case one of
       ManaSymbol.Generic n -> List.genericReplicate n ManaType.Colorless
@@ -2853,7 +2842,7 @@ symbolAdds symbol = case hybridHalvesOf symbol of
 -- permission to spend mana of any type the off-colour route is a real one.
 --
 -- FILTERED, NOT TRUSTED, the chooseSource posture.
-announce :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending -> PlayerId -> ObjectId -> (ManaCost -> [ManaCost]) -> Natural -> Natural -> [Claim] -> ManaCost -> Game (ManaCost, Natural, Natural)
+announce :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, Natural.Type.Natural, Natural.Type.Natural)
 announce subject capacity spending pid oid total outside outsideEnergy claimed (ManaCost.MkManaCost symbols) =
   let -- "Payable" here means SOME completion of the remaining announcements pays
       -- it, since CR 601.2 reverses a casting at any step it cannot comply
@@ -2895,7 +2884,7 @@ announce subject capacity spending pid oid total outside outsideEnergy claimed (
       -- re-asking their own payability predicate at the announced value before
       -- calling Cost.announce at all: Cast.castSpell (#417) and
       -- Activate.activateAbility (#544).
-      choose :: (Eq a) => a -> [a] -> (Decider.Decider -> PlayerId -> NonEmpty.NonEmpty a -> Prompt.Prompt a) -> Game a
+      choose :: (Eq a) => a -> [a] -> (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty a -> Prompt.Prompt a) -> Game.Type.Game a
       choose fallback offers question = Maybe.fromMaybe fallback <$> Game.chooseAmong question pid offers
       -- `paidWithLife` counts the symbols the third accumulator's haddock
       -- describes; it moves in lockstep with `committed` and is carried separately
@@ -2987,7 +2976,7 @@ announce subject capacity spending pid oid total outside outsideEnergy claimed (
 -- every cost `announce` leaves untouched, and 2^(number of Phyrexian and hybrid
 -- symbols) otherwise. Every other symbol rides through in place, which is what
 -- keeps a completion a cost and not merely a set of choices.
-completions :: [ManaSymbol] -> [([ManaSymbol], Natural)]
+completions :: [ManaSymbol.ManaSymbol] -> [([ManaSymbol.ManaSymbol], Natural.Type.Natural)]
 completions symbols = case symbols of
   [] -> [([], 0)]
   ManaSymbol.Phyrexian color : rest ->
@@ -3036,7 +3025,7 @@ completions symbols = case symbols of
 -- illegal (Parun.Types.ManaSymbol) and means `OfType t`, so it is one way and not
 -- two -- which keeps `announce` from asking a question with one answer written
 -- twice, and keeps `completions` from returning the same cost twice.
-hybridHalves :: ManaType -> ManaType -> [ManaType]
+hybridHalves :: ManaType.ManaType -> ManaType.ManaType -> [ManaType.ManaType]
 hybridHalves a b = if a == b then [a] else [a, b]
 
 -- CR 118.3: can this MANA cost be paid at all, with nothing else claiming the
@@ -3061,7 +3050,7 @@ hybridHalves a b = if a == b then [a] else [a, b]
 -- supply for it (spendableFor). Every caller is a spec asking about a bare mana
 -- cost, and a caller with a subject wants canPayCommitting below, which is what
 -- Parun.Engine.Cost.canPay takes.
-canPay :: Capacity -> PlayerId -> ManaCost -> GameState -> Bool
+canPay :: Capacity -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
 canPay capacity pid = canPayCommitting PaymentSubject.ForNeither capacity ManaSpending.AsProduced pid 0 0 []
 
 -- The same question with the payer's CR 118.14 permission and with resources
@@ -3084,7 +3073,7 @@ canPay capacity pid = canPayCommitting PaymentSubject.ForNeither capacity ManaSp
 -- Village Rites' "sacrifice a creature" and Phyrexian Tower's are one demand on
 -- one creature under CR 118.10, exactly as two sources' are (#1134). Zero and
 -- empty everywhere else, which is what `canPay` is.
-canPayCommitting :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending -> PlayerId -> Natural -> Natural -> [Claim] -> ManaCost -> GameState -> Bool
+canPayCommitting :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
 canPayCommitting subject capacity spending pid committed committedEnergy claimed cost gs =
   let pcs = Projection.projectAll gs
    in canPayCommittingGiven subject spending (supplySourcesGiven capacity (Projection.controlGrants gs) pcs pid gs) pcs pid committed committedEnergy claimed cost gs
@@ -3110,7 +3099,7 @@ canPayCommitting subject capacity spending pid committed committedEnergy claimed
 -- subjects and their own life. data/scenarios/cant-pay-life proves it. The
 -- board is read as the cast is proposed, not after the window (docs/decisions.md,
 -- "Whether a mana ability that would remove Karn's Sylex reopens the life route").
-canPayCommittingGiven :: PaymentSubject.PaymentSubject -> ManaSpending -> Sources -> Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> Natural -> Natural -> [Claim] -> ManaCost -> GameState -> Bool
+canPayCommittingGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
 canPayCommittingGiven subject spending sources pcs pid committed committedEnergy claimed cost gs
   | committed > 0 && PlayerEffect.prohibitsPayingLife subject pid gs = False
   | any demandsNothing (resolutions spending cost) = activatingNothing pid committed committedEnergy claimed gs
@@ -3132,7 +3121,7 @@ canPayCommittingGiven subject spending sources pcs pid committed committedEnergy
 -- The supplies' admitting sets are empty: plainPayable asks admission of the
 -- cost's own payment alone, which every unrestricted unit has at an
 -- unnarrowed subject.
-plainSupplies :: [SpendManaAsThough.SpendManaAsThough] -> ObjectId -> [(Activations.Activations, Yield, ManaCost, Activations.Activations)] -> Maybe [(Supply, Natural)]
+plainSupplies :: [SpendManaAsThough.SpendManaAsThough] -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> Maybe [(Supply, Natural.Type.Natural)]
 plainSupplies clauses oid routes = case ListUtils.nubOrd [activations | (activations, _, _, _) <- routes] of
   [activations]
     | Activations.life activations == 0,
@@ -3172,7 +3161,7 @@ plainSupplies clauses oid routes = case ListUtils.nubOrd [activations | (activat
 -- alone. A subject narrowing its mana (ActivationRestriction.SpendOnly,
 -- AlternativeCost.spendOnly) is left to the walk. Parun.ManaSpec's "plain sources" group pins this to
 -- the walk's answer.
-plainPayable :: PaymentSubject.PaymentSubject -> ManaSpending -> Sources -> PlayerId -> Natural -> Natural -> [Claim] -> ManaCost -> GameState -> Bool
+plainPayable :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Sources -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
 plainPayable subject spending swept pid committed committedEnergy claimed cost gs =
   narrowingOf subject == ManaNarrowing.none
     && Claim.satisfiable claimed
@@ -3201,11 +3190,11 @@ plainPayable subject spending swept pid committed committedEnergy claimed cost g
 data Ceiling = MkCeiling
   { -- Every group's PROFILE (ceilingProfile), with the activations summed over
     -- groups sharing one.
-    ceilingGroups :: Map.Map [[Supply]] Natural,
+    ceilingGroups :: Map.Map [[Supply]] Natural.Type.Natural,
     -- What each unit of a type in the pool becomes under some group's CR
     -- 701.10f doubling, unioned over the groups that can be activated at all:
     -- as many times over as the walk likes, since its yield grows with the pool.
-    ceilingDoubling :: Map.Map ManaType [Supply],
+    ceilingDoubling :: Map.Map ManaType.ManaType [Supply],
     -- CR 116.2c's life for mana, one supply per mana it may add, each as often
     -- as the walk likes.
     ceilingLifeForMana :: [Supply],
@@ -3218,12 +3207,12 @@ data Ceiling = MkCeiling
 -- as its yields' units, each a supply admitting no payment: the PROFILE
 -- ceilingGroups sums `times` over, beside what its CR 701.10f doubling makes of
 -- each type. A group announcing an X is ceilingConverters', not this.
-ceilingProfile :: [SpendManaAsThough.SpendManaAsThough] -> (GroupKey, [([ManaUnit], Activations.Activations, Maybe Natural)]) -> ([[Supply]], Natural, Map.Map ManaType [Supply])
+ceilingProfile :: [SpendManaAsThough.SpendManaAsThough] -> (GroupKey, [([ManaUnit.ManaUnit], Activations.Activations, Maybe Natural.Type.Natural)]) -> ([[Supply]], Natural.Type.Natural, Map.Map ManaType.ManaType [Supply])
 ceilingProfile clauses ((activations, _, doubling, _, _), entries) =
   (ListUtils.nubOrd [List.sort (fmap (ceilingSupply clauses) units) | (units, _, _) <- entries, not (null units)], Activations.times activations, fmap (fmap (ceilingSupply clauses)) doubling)
 
 -- One unit as the ceiling counts it: a supply admitting no payment.
-ceilingSupply :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit -> Supply
+ceilingSupply :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit.ManaUnit -> Supply
 ceilingSupply clauses unit = rewriteSupply clauses (supplyOf (const Set.empty) unit)
 
 -- The board's Ceiling, from every group of every source and CR 116.2c's life
@@ -3231,7 +3220,7 @@ ceilingSupply clauses unit = rewriteSupply clauses (supplyOf (const Set.empty) u
 -- (manaSuppliesGiven 1). Nothing where a route there that can be activated
 -- adds more than the one mana its {X} eats, the yield of X mana ceilingAdmits
 -- assumes.
-ceilingOf :: [SpendManaAsThough.SpendManaAsThough] -> [(ObjectId, Natural, ManaType)] -> [[(Activations.Activations, Yield, ManaCost, Activations.Activations)]] -> [[(Activations.Activations, Yield, ManaCost, Activations.Activations)]] -> Maybe Ceiling
+ceilingOf :: [SpendManaAsThough.SpendManaAsThough] -> [(ObjectId.ObjectId, Natural.Type.Natural, ManaType.ManaType)] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> Maybe Ceiling
 ceilingOf clauses lifeForMana supplies atOne = do
   let announces (_, _, _, announcing, _) = announcing
       profiles = fmap (ceilingProfile clauses) (concatMap (filter (not . announces . fst) . groupsOf) supplies)
@@ -3266,7 +3255,7 @@ ceilingOf clauses lifeForMana supplies atOne = do
 -- shape, payableResolutionsGiven's `xCeiling` assumption too; ceilingOf
 -- decides nothing past it. Parun.ManaSpec's "mana ceiling" group pins this to
 -- the walk's answer.
-ceilingAdmits :: PaymentSubject.PaymentSubject -> ManaSpending -> Sources -> PlayerId -> ManaCost -> GameState -> Bool
+ceilingAdmits :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Sources -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
 ceilingAdmits subject spending swept pid cost gs = case sourceCeiling swept of
   Nothing -> True
   Just ceiling_ -> any (reachable ceiling_) (resolutions spending cost)
@@ -3307,7 +3296,7 @@ ceilingAdmits subject spending swept pid cost gs = case sourceCeiling swept of
 -- CR 118.3 asked of the board activating no mana ability: the claims, CR
 -- 107.14's energy and CR 119.4's life the rest of the cost spends, held by
 -- themselves -- payableResolutionsGiven's guards on its pool-only board.
-activatingNothing :: PlayerId -> Natural -> Natural -> [Claim] -> GameState -> Bool
+activatingNothing :: PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> GameState.GameState -> Bool
 activatingNothing pid committed committedEnergy claimed gs =
   Claim.satisfiable claimed
     && committedEnergy <= Game.energyOf pid gs
@@ -3404,12 +3393,12 @@ activatingNothing pid committed committedEnergy claimed gs =
 data SourceOption = MkSourceOption
   { optionSupplies :: [Supply],
     optionDemands :: [Demand],
-    optionClaims :: [Claim],
-    optionLife :: Natural,
-    optionEnergy :: Natural,
+    optionClaims :: [Claim.Type.Claim],
+    optionLife :: Natural.Type.Natural,
+    optionEnergy :: Natural.Type.Natural,
     -- | CR 701.10f: one entry per activation that doubles the pool, each saying
     -- what one unit of a type in the pool becomes, in activation order.
-    optionDoublings :: [Map.Map ManaType [Supply]]
+    optionDoublings :: [Map.Map ManaType.ManaType [Supply]]
   }
   deriving (Eq, Ord, Show)
 
@@ -3421,7 +3410,7 @@ data SourceOption = MkSourceOption
 -- many mana every payment on the board could ask for at most, and for each type
 -- some typed demand names, how many typed demands on the board could take it
 -- (payableResolutionsGiven's `demandBound` and `typedNeeds`).
-sourceOptions :: [SpendManaAsThough.SpendManaAsThough] -> (ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ([Claim] -> Bool) -> [(Maybe GroupShape, [Claim])] -> Natural -> Map.Map ManaType Natural -> [(Activations.Activations, Yield, ManaCost, Activations.Activations)] -> [(Maybe ObjectId, [SourceOption])]
+sourceOptions :: [SpendManaAsThough.SpendManaAsThough] -> (ManaUnit.ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ([Claim.Type.Claim] -> Bool) -> [(Maybe GroupShape, [Claim.Type.Claim])] -> Natural.Type.Natural -> Map.Map ManaType.ManaType Natural.Type.Natural -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Maybe ObjectId.ObjectId, [SourceOption])]
 sourceOptions clauses admitting contends board demanded needs supplies =
   let relevant = Map.keysSet needs
       groups = groupsOf supplies
@@ -3617,7 +3606,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                         irredundant chosen = case List.sort [amount | i <- chosen, (j, amount) <- short, j == i] of
                           [] -> True
                           smallest : _ -> sum [amount | i <- chosen, (j, amount) <- short, j == i] - smallest < need
-                     in [[i] | i <- whole] <> filter irredundant (partial short (0 :: Natural))
+                     in [[i] | i <- whole] <> filter irredundant (partial short (0 :: Natural.Type.Natural))
                   takeOut chosen available = [(amount, own, colours, n - Natural.length (filter (== i) chosen)) | (i, (amount, own, colours, n)) <- zip [0 :: Int ..] available]
                   assign pending available = case pending of
                     [] -> [[(i, Nothing) | (i, (_, _, _, n)) <- zip [0 :: Int ..] available, _ <- [1 .. n]]]
@@ -3703,7 +3692,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
 -- independently, and by what it doubles, which no alternative within a group
 -- can differ in. A route announcing an X (manaSuppliesGiven's `announcing`) is
 -- grouped apart, its printed cost charged at each alternative's own X.
-groupsOf :: [(Activations.Activations, Yield, ManaCost, Activations.Activations)] -> [(GroupKey, [([ManaUnit], Activations.Activations, Maybe Natural)])]
+groupsOf :: [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(GroupKey, [([ManaUnit.ManaUnit], Activations.Activations, Maybe Natural.Type.Natural)])]
 groupsOf supplies =
   Map.toList
     ( Map.fromListWith
@@ -3713,18 +3702,18 @@ groupsOf supplies =
 
 -- What one activation of a group costs and doubles, whether it announces an
 -- X, and the card that lent its ability (groupsOf).
-type GroupKey = (Activations.Activations, ManaCost, Map.Map ManaType [ManaUnit], Bool, Maybe ObjectId)
+type GroupKey = (Activations.Activations, ManaCost.ManaCost, Map.Map ManaType.ManaType [ManaUnit.ManaUnit], Bool, Maybe ObjectId.ObjectId)
 
 -- Everything a group offers a board, its yields sorted: two groups of one
 -- shape, two Food Chains', are TWINS, either's activations the other's.
-type GroupShape = (GroupKey, [([ManaUnit], Activations.Activations, Maybe Natural)])
+type GroupShape = (GroupKey, [([ManaUnit.ManaUnit], Activations.Activations, Maybe Natural.Type.Natural)])
 
-shapeOf :: (GroupKey, [([ManaUnit], Activations.Activations, Maybe Natural)]) -> GroupShape
+shapeOf :: (GroupKey, [([ManaUnit.ManaUnit], Activations.Activations, Maybe Natural.Type.Natural)]) -> GroupShape
 shapeOf (key, entries) = (key, List.sort entries)
 
 -- Every claim a board could make, each under the shape of the group making it,
 -- and the cost's own `claimed` under none: the route's claims and each yield's.
-boardClaims :: [Claim] -> [[(Activations.Activations, Yield, ManaCost, Activations.Activations)]] -> [(Maybe GroupShape, [Claim])]
+boardClaims :: [Claim.Type.Claim] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> [(Maybe GroupShape, [Claim.Type.Claim])]
 boardClaims claimed suppliesPer =
   (Nothing, claimed) : [(Just (shapeOf group), Activations.claims activations <> concatMap (\(_, own, _) -> Activations.claims own) entries) | supplies <- suppliesPer, group@((activations, _, _, _, _), entries) <- groupsOf supplies]
 
@@ -3737,7 +3726,7 @@ multichoose types n = product [types .. types + n - 1] `div` product [1 .. n]
 -- number of times, as a list in `xs`' order, the most of each first: C(k + m -
 -- 1, m - 1) of them for m elements no limit binds. An exclusive group's
 -- alternative can be taken only as often as its own claims allow.
-boundedMultisets :: Natural -> [(a, Natural)] -> [[a]]
+boundedMultisets :: Natural.Type.Natural -> [(a, Natural.Type.Natural)] -> [[a]]
 boundedMultisets k xs = case (k, xs) of
   (0, _) -> [[]]
   (_, []) -> []
@@ -3837,7 +3826,7 @@ distinctOrderings entries =
 -- into charging {2/B} a single mana. CR 107.4f's {G/P} rides on the same
 -- enumeration: its life way is a resolution with one fewer demand, so neither
 -- has to learn about a symbol that consumes no supply at all.
-payableResolutions :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending -> PlayerId -> Natural -> Natural -> [Claim] -> ManaCost -> GameState -> [([Demand], Natural, Natural)]
+payableResolutions :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 payableResolutions subject capacity spending pid committed committedEnergy claimed cost gs =
   let pcs = Projection.projectAll gs
    in payableResolutionsGiven subject spending (supplySourcesGiven capacity (Projection.controlGrants gs) pcs pid gs) pcs pid committed committedEnergy claimed cost gs
@@ -3850,36 +3839,36 @@ payableResolutions subject capacity spending pid committed committedEnergy claim
 -- question that never walks the sources measures none of them.
 data Sources = MkSources
   { -- manaSourcesGiven's answer under `supplyCapacity sourceCapacity`.
-    sourceIds :: [ObjectId],
+    sourceIds :: [ObjectId.ObjectId],
     -- The capacity the list was swept under, which re-measures a source at a
     -- nonzero announced X.
     sourceCapacity :: Capacity,
     -- What every supply's triggeredYields reads of the board, taken once.
     sourceWatch :: Watch,
     -- Replacement.manaRewrites of the board, its replacements gathered once.
-    sourceRewrites :: ObjectId -> Natural -> [(Maybe ManaType, Maybe Natural, Natural)],
+    sourceRewrites :: ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)],
     -- Each of `sourceIds`' supplies at X = 0, in the same order.
-    sourceSupplies :: [[(Activations.Activations, Yield, ManaCost, Activations.Activations)]],
-    sourceBorrowed :: ObjectId -> [Maybe ManaRestriction.ManaRestriction],
+    sourceSupplies :: [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]],
+    sourceBorrowed :: ObjectId.ObjectId -> [Maybe ManaRestriction.ManaRestriction],
     sourceClauses :: [SpendManaAsThough.SpendManaAsThough],
     -- PlayerEffect.spendManaAsThoughActivating of the board: the clauses about
     -- activating an ability of that source lent by that card, or by none, past
     -- `sourceClauses`.
-    sourceActivating :: ObjectId -> Maybe ObjectId -> [SpendManaAsThough.SpendManaAsThough],
-    sourceLifeForMana :: [(ObjectId, Natural, ManaType)],
-    sourceLifePayable :: Natural -> Bool,
+    sourceActivating :: ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> [SpendManaAsThough.SpendManaAsThough],
+    sourceLifeForMana :: [(ObjectId.ObjectId, Natural.Type.Natural, ManaType.ManaType)],
+    sourceLifePayable :: Natural.Type.Natural -> Bool,
     -- The PLAIN sources among `sourceIds` (plainSupplies), each with the
     -- supplies it offers, and the same supplies summed over every plain
     -- source: what plainPayable reads in place of the walk.
-    sourcePlain :: Map.Map ObjectId [(Supply, Natural)],
-    sourcePlainTotal :: Map.Map Supply Natural,
+    sourcePlain :: Map.Map ObjectId.ObjectId [(Supply, Natural.Type.Natural)],
+    sourcePlainTotal :: Map.Map Supply Natural.Type.Natural,
     -- The board's ceilingOf: what ceilingAdmits reads in place of the walk.
     sourceCeiling :: Maybe Ceiling
   }
 
 -- The supply sweep of `pid`'s board under `capacity`, and what Sources measures
 -- of it. `grants` and `pcs` MUST be `gs`'s own, as for manaSourcesGiven.
-supplySourcesGiven :: Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> GameState -> Sources
+supplySourcesGiven :: Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Sources
 supplySourcesGiven capacity grants pcs pid gs =
   let ids = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs pid gs
       borrowed = PlayerEffect.tapForManaGrants pid gs
@@ -3943,7 +3932,7 @@ supplySourcesGiven capacity grants pcs pid gs =
 -- additional cost, not both
 -- (#1134). It is the whole cost's claims and not the remainder's, which is
 -- exact: `Cost.canPay` asks this before any part of the cost is paid.
-payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending -> Sources -> Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> Natural -> Natural -> [Claim] -> ManaCost -> GameState -> [([Demand], Natural, Natural)]
+payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 payableResolutionsGiven subject spending swept pcs pid committed committedEnergy claimed cost gs =
   let sources = sourceIds swept
       capacity = sourceCapacity swept
@@ -4058,7 +4047,7 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
       -- For each type, how many typed demands could take it at most: the
       -- cost's largest count over its resolutions, and each mana-eating group's
       -- taken as often as it can be. A hybrid counts toward both its halves.
-      needsOf (demands, _, _) = Map.fromListWith (+) [(manaType, 1 :: Natural) | demand <- demands, demand /= anyTypeDemand, manaType <- Set.toList (demandTypes demand)]
+      needsOf (demands, _, _) = Map.fromListWith (+) [(manaType, 1 :: Natural.Type.Natural) | demand <- demands, demand /= anyTypeDemand, manaType <- Set.toList (demandTypes demand)]
       mostOf ways = List.foldl' (Map.unionWith max) Map.empty (fmap needsOf ways)
       typedNeeds = Map.unionsWith (+) (mostOf costResolutions : [fmap (* times) (mostOf ways) | (times, ways) <- eatingResolutions])
       -- CR 116.2c: Channel's life for mana is one more group, with no activation
@@ -4151,10 +4140,10 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
         Monad.guard (committedEnergy + sum (fmap (optionEnergy . snd) taken) <= energyHeld)
         let (eating, free) = List.partition (ordered . snd) taken
         order <- orderings eating
-        let ranked = zip [1 :: Natural ..] order
+        let ranked = zip [1 :: Natural.Type.Natural ..] order
         let costPosition = 1 + Natural.length eating
         pure
-          ( fmap ((,) (0 :: Natural)) (pooled <> concatMap (optionSupplies . snd) free)
+          ( fmap ((,) (0 :: Natural.Type.Natural)) (pooled <> concatMap (optionSupplies . snd) free)
               <> concatMap (\(k, (_, option)) -> fmap ((,) k) (optionSupplies option)) ranked,
             concatMap (\(k, (_, option)) -> fmap ((,) k) (optionDemands option)) ranked,
             costPosition,
@@ -4176,7 +4165,7 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
       -- more of them than there are, since the claims drawing on them are one
       -- subset for Claim.satisfiable's Hall condition.
       reach = Claim.contendedReach contested (claimed <> concatMap (concatMap (optionClaims . snd)) options)
-      room = Map.fromListWith (+) [(axis, 1 :: Natural) | (axis, _) <- Set.toList reach]
+      room = Map.fromListWith (+) [(axis, 1 :: Natural.Type.Natural) | (axis, _) <- Set.toList reach]
       takesOf claims = Map.fromListWith (+) [(Claim.Type.axis claim, Claim.objectsOf claim) | claim <- claims, Claim.contends reach [claim]]
       within taken = and (Map.intersectionWith (<=) taken room)
       weighed = fmap (fmap (\(_, option) -> (option, takesOf (optionClaims option)))) options
@@ -4219,7 +4208,7 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
                   -- position of their own, so asking every subset of them is
                   -- 2^n (#9226).
                   servers wanted = Set.fromList [index | (index, supply) <- zip [0 :: Int ..] supplies, admits supply wanted]
-                  hallHolds = Claim.fillable (const 1) [(servers wanted, count) | (wanted, count) <- Map.toList (Map.fromListWith (+) (fmap (\each -> (each, 1 :: Natural)) wanted_))]
+                  hallHolds = Claim.fillable (const 1) [(servers wanted, count) | (wanted, count) <- Map.toList (Map.fromListWith (+) (fmap (\each -> (each, 1 :: Natural.Type.Natural)) wanted_))]
                in affordable (committed + life + spent)
                     -- A cheap necessary condition, and nothing more: Hall's own
                     -- clause over the whole demand set implies it, since a supply
@@ -4254,7 +4243,7 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
                               affordable (committed + life + spent + optionLife option)
                             ]
                         held = takesOf claimed
-                        start :: Map.Map (Natural, Map.Map ClaimAxis.ClaimAxis Natural) Integer
+                        start :: Map.Map (Natural.Type.Natural, Map.Map ClaimAxis.ClaimAxis Natural.Type.Natural) Integer
                         start = if affordable (committed + life) && within held then Map.singleton (0, held) 0 else Map.empty
                         reached = Foldable.foldl' step start weighed
                      in if Map.null reached then Nothing else Just (maximum (Map.elems reached))
@@ -4326,7 +4315,7 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
 -- cost's claims would be partly spent ones. Refusing an unpayable cost is the
 -- gates' job (Parun.Engine.Cost.canPay); all this picks is which resolution the
 -- mana is spent under.
-lifeNeeded :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending -> PlayerId -> ManaCost -> GameState -> Maybe Natural
+lifeNeeded :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
 lifeNeeded subject capacity spending pid cost gs = case payableResolutions subject capacity spending pid 0 0 [] cost gs of
   (_, _, life) : _ -> Just life
   [] -> Nothing

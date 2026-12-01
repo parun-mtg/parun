@@ -7,13 +7,13 @@
 -- and the clock.
 module Parun.Web.Lobby where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as LazyMap
 import qualified Data.Map.Strict as Map
@@ -22,7 +22,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.AlternatingTeams as AlternatingTeams
 import qualified Parun.Engine.Card as EngineCard
@@ -118,10 +118,10 @@ data Lobby = MkLobby
     options :: Options,
     -- | The team each seat chose (CR 808.1), by its place at the table,
     -- yours first; 'defaultTeam' in a place absent ('teamAt').
-    teams :: Map.Map Int Natural,
+    teams :: Map.Map Int Natural.Type.Natural,
     -- | The place at the table each team chose for its emperor (CR 809.2),
     -- yours first, by team; 'emperorOf' where absent.
-    emperors :: Map.Map Natural Int,
+    emperors :: Map.Map Natural.Type.Natural Int,
     -- | Why Start last refused the seats' lists ('planarDealt',
     -- 'schemeDealt'), until the match-up changes.
     refusal :: Maybe Text.Text,
@@ -237,7 +237,7 @@ data Options = MkOptions
     attackOption :: AttackOption.AttackOption,
     -- | CR 806.2a: every player's range of influence in a game of three or
     -- more seats, in seats; unlimited where absent (CR 801.1).
-    rangeOfInfluence :: Maybe Natural,
+    rangeOfInfluence :: Maybe Natural.Type.Natural,
     -- | CR 804.1: whether a game between teams uses the deploy creatures
     -- option ('deployOffered').
     deployCreatures :: Bool,
@@ -246,7 +246,7 @@ data Options = MkOptions
     sharedTeamTurns :: Bool,
     -- | The minutes each seat a person plays has on its clock
     -- (Parun.Web.Clock), which no rule sets; untimed where absent.
-    clock :: Maybe Natural
+    clock :: Maybe Natural.Type.Natural
   }
   deriving (Eq, Show)
 
@@ -316,7 +316,7 @@ sharesTurns lobby = sharedTurnsOffered lobby && sharedTeamTurns (options lobby)
 
 -- | How many teams a seat may choose among: CR 810.1's two, else as many
 -- as there are seats.
-teamChoices :: Lobby -> Natural
+teamChoices :: Lobby -> Natural.Type.Natural
 teamChoices lobby = if variantOf lobby == MkTwoHeadedGiant then 2 else seatCount lobby
 
 -- | The team a seat at this place at the table is on until it chooses, of
@@ -325,30 +325,30 @@ teamChoices lobby = if variantOf lobby == MkTwoHeadedGiant then 2 else seatCount
 -- three where it seats two or more (CR 809.1); or, in Alternating Teams,
 -- the teams taking turns round the table (CR 811.3), two where the table
 -- splits evenly and one seat each otherwise.
-defaultTeam :: Variant -> Natural -> Int -> Natural
+defaultTeam :: Variant -> Natural.Type.Natural -> Int -> Natural.Type.Natural
 defaultTeam variant' count place = case variant' of
   MkAlternatingTeams -> Int.toNaturalSaturating place `mod` (if even count then 2 else count)
   MkEmperor -> Int.toNaturalSaturating place * max 2 (count `div` 3) `div` max 1 count
   _ -> Int.toNaturalSaturating place * 2 `div` max 1 count
 
 -- | The team the seat at this place at the table is on, yours first.
-teamAt :: Lobby -> Int -> Natural
+teamAt :: Lobby -> Int -> Natural.Type.Natural
 teamAt lobby place = Map.findWithDefault (defaultTeam (variantOf lobby) (seatCount lobby) place) place (teams lobby)
 
 -- | The places at the table on this team, yours first.
-membersOf :: Lobby -> Natural -> [Int]
+membersOf :: Lobby -> Natural.Type.Natural -> [Int]
 membersOf lobby team = filter ((== team) . teamAt lobby) [0 .. Natural.toIntSaturating (seatCount lobby) - 1]
 
 -- | The place at the table of this team's emperor (CR 809.2): the one it
 -- chose while that seat is still on it, else its middle seat, the later of
 -- the two for a team of even size; none for a team nobody is on.
-emperorOf :: Lobby -> Natural -> Maybe Int
+emperorOf :: Lobby -> Natural.Type.Natural -> Maybe Int
 emperorOf lobby team =
   let members = membersOf lobby team
-   in Monad.mfilter (`elem` members) (Map.lookup team (emperors lobby)) Applicative.<|> Maybe.listToMaybe (drop (length members `div` 2) members)
+   in Foldable.asum [Monad.mfilter (`elem` members) (Map.lookup team (emperors lobby)), Maybe.listToMaybe (drop (length members `div` 2) members)]
 
 -- | The teams some seat is on, in order.
-teamsSeated :: Lobby -> [Natural]
+teamsSeated :: Lobby -> [Natural.Type.Natural]
 teamsSeated lobby = ListUtils.nubOrd (List.sort (fmap (teamAt lobby) [0 .. Natural.toIntSaturating (seatCount lobby) - 1]))
 
 -- | Each team's emperor (CR 809.2), none outside the Emperor variant.
@@ -374,12 +374,12 @@ attackOptions =
 
 -- | The limited ranges of influence offered (CR 801.2a's commonest), each
 -- with its value and label, after an unlimited one.
-ranges :: [(Maybe Natural, (String, String))]
+ranges :: [(Maybe Natural.Type.Natural, (String, String))]
 ranges = (Nothing, ("unlimited", "Unlimited")) : [(Just n, (show n, show n <> (if n == 1 then " seat" else " seats"))) | n <- [1, 2]]
 
 -- | Whether a game of so many seats is multiplayer, and so chooses CR 806.2's
 -- options (CR 800.1).
-multiplayer :: Natural -> Bool
+multiplayer :: Natural.Type.Natural -> Bool
 multiplayer count = count >= 3
 
 -- | Whether the game chooses CR 806.2's attack option and range of
@@ -391,7 +391,7 @@ chosesAttacks :: Lobby -> Bool
 chosesAttacks lobby = multiplayer (seatCount lobby) && variantOf lobby `notElem` [MkTwoHeadedGiant, MkEmperor, MkGrandMelee] && not (archenemyGame lobby)
 
 -- | How many seats the game has: yours and each other.
-seatCount :: Lobby -> Natural
+seatCount :: Lobby -> Natural.Type.Natural
 seatCount lobby = 1 + Natural.length (theirs lobby)
 
 -- | The options the game is started with (CR 800.2), its format aside, which
@@ -424,7 +424,7 @@ settings lobby =
           }
       teams' = seatTeams lobby
       sizes = Map.elems (Map.fromListWith (+) [(team, 1 :: Int) | team <- Map.elems (Teams.unwrap teams')])
-      seats = Command.idOf 1 NonEmpty.:| [Command.idOf k | k <- [2 .. count]]
+      seats = Command.idOf 1 :| [Command.idOf k | k <- [2 .. count]]
       together' settings'
         | length sizes < 2 = Left "Put the seats on two teams or more."
         | Maybe.isJust (Seating.misseated (Setup.gameWith settings' seats)) = Left "Seat each team together: teammates side by side."
@@ -592,7 +592,7 @@ data Event
     MkTeam Int
   | -- | Makes the seat at the place at the table whose number is chosen,
     -- yours first, from zero, this team's emperor (CR 809.2).
-    MkEmperorSeat Natural
+    MkEmperorSeat Natural.Type.Natural
   deriving (Eq, Show)
 
 -- | A lobby whose decks are still to read, nothing chosen yet, your seat
@@ -671,7 +671,7 @@ mostOthers = 11
 -- line protocol; the search bot plays every other, at the difficulty and
 -- persona (Parun.Play.Opponent) its place in 'theirs' has in `styles`
 -- ('botAt'), the seats but the player's taking the places in seating order.
-playOptions :: Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Natural -> PlayerId.PlayerId -> Set.Set PlayerId.PlayerId -> PlayOptions.PlayOptions
+playOptions :: Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Natural.Type.Natural -> PlayerId.PlayerId -> Set.Set PlayerId.PlayerId -> PlayOptions.PlayOptions
 playOptions styles count you people =
   let seatPlay place = BotSettings.botPlay (botAt place styles)
       others = filter ((/= you) . Command.idOf) [1 .. count]
@@ -702,7 +702,7 @@ opponents lobby = maybe (decks lobby) (\one -> Seq.filter (together lobby one) (
 
 -- | The fewest cards a bot's random deck holds against your deck of this
 -- many: as many, up to Limited's minimum, so a demo deck meets only its like.
-fewestDealt :: Natural -> Natural
+fewestDealt :: Natural.Type.Natural -> Natural.Type.Natural
 fewestDealt yours = min yours (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited)
 
 -- | A bot's deck dealt at random from these, `roll` picking one: one that
@@ -819,7 +819,7 @@ schemeDealt shuffle chosen' pool seats = case archenemy chosen' of
             | i /= place || brings seat = Right seat
             | length deck < schemeDeckSize = Left short
             | otherwise = Right (withSide SideDeck.Scheme deck seat)
-      pure (traverse (uncurry deal) (NonEmpty.zip (0 NonEmpty.:| [1 ..]) seats))
+      pure (traverse (uncurry deal) (NonEmpty.zip (0 :| [1 ..]) seats))
   where
     names = ListUtils.nubOrd pool
     brings = not . null . sideNames SideDeck.Scheme . snd
@@ -853,17 +853,17 @@ deckColours colours contents = foldMap colours (Set.fromList (fmap snd (entries 
 
 -- | How many cards a deck list's main deck holds: its lines before any
 -- other section's header, and those under the main deck's.
-mainCount :: Text.Text -> Natural
+mainCount :: Text.Text -> Natural.Type.Natural
 mainCount = sum . fmap fst . mainEntries
 
 -- | A deck list's main deck ('entries'): its lines before any other
 -- section's header, and those under the main deck's.
-mainEntries :: Text.Text -> [(Natural, CardName.CardName)]
+mainEntries :: Text.Text -> [(Natural.Type.Natural, CardName.CardName)]
 mainEntries contents = [(n, card) | (DeckList.Main, n, card) <- sectioned contents]
 
 -- | A deck list's 'entries', each with the section the headers before it
 -- name: the main deck before any.
-sectioned :: Text.Text -> [(DeckList.Section, Natural, CardName.CardName)]
+sectioned :: Text.Text -> [(DeckList.Section, Natural.Type.Natural, CardName.CardName)]
 sectioned contents =
   let step (section, kept) line = case DeckList.sectionNamed (Text.strip line) of
         Just next -> (next, kept)
@@ -872,7 +872,7 @@ sectioned contents =
 
 -- | A deck list's lines that name a card ("4 Forest", "1 Shock (M19) 156"),
 -- each as its count and the card; other lines skipped.
-entries :: Text.Text -> [(Natural, CardName.CardName)]
+entries :: Text.Text -> [(Natural.Type.Natural, CardName.CardName)]
 entries contents =
   let entry line = do
         let (count, rest) = Text.span Char.isDigit (Text.strip line)
@@ -1061,7 +1061,7 @@ heard :: Int -> Link.Message -> Lobby -> Lobby
 heard i message lobby =
   let adjust f = lobby {invites = Map.adjust f i (invites lobby)}
    in settled lobby $ case message of
-        Link.MkHello name contents -> adjust (\invite -> invite {guestName = name >>= Name.listed, guestDeck = if Maybe.isNothing (playingOn lobby) then contents Applicative.<|> guestDeck invite else guestDeck invite})
+        Link.MkHello name contents -> adjust (\invite -> invite {guestName = name >>= Name.listed, guestDeck = if Maybe.isNothing (playingOn lobby) then Foldable.asum [contents, guestDeck invite] else guestDeck invite})
         Link.MkReady on -> adjust (\invite -> invite {guestReady = on})
         _ -> lobby
 
@@ -1087,7 +1087,7 @@ unready lobby = lobby {ready = False, invites = fmap (\invite -> invite {guestRe
 -- player, still connected over the link the game used (its number there),
 -- each in `here` played on this screen as it was, and nobody ready.
 rematch :: NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Map.Map Int Link.Sitting -> Lobby
-rematch (yours NonEmpty.:| rest) invited here =
+rematch (yours :| rest) invited here =
   new
     { mine = Just (fst yours),
       theirs = [if Map.member i invited then Nothing else Just name | (i, (name, _)) <- zip [0 ..] rest],
@@ -1687,7 +1687,7 @@ colourIn root byFile name = case LazyMap.lookup (Registry.cardPath root (Registr
   _ -> Set.empty
 
 -- | A card of a deck's list, as the lobby previews it.
-lineOf :: FilePath -> LazyMap.Map FilePath (Either Text.Text Card.Card) -> Natural -> CardName.CardName -> DeckBrowser.Line
+lineOf :: FilePath -> LazyMap.Map FilePath (Either Text.Text Card.Card) -> Natural.Type.Natural -> CardName.CardName -> DeckBrowser.Line
 lineOf root byFile n name = case LazyMap.lookup (Registry.cardPath root (Registry.slugFor name)) byFile of
   Just (Right c)
     | face <- NonEmpty.head (Card.faces c) ->

@@ -1,6 +1,6 @@
 module Parun.Types.Voted where
 
-import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -9,6 +9,6 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- per CR 724.4, the player controlling the voter.
 data Voted = MkVoted
   { ballot :: Ballot.Ballot,
-    audience :: Set PlayerId.PlayerId
+    audience :: Set.Set PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)

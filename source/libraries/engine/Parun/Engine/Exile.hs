@@ -23,9 +23,9 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Pile as Pile
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 406.3: may this player look at this exiled card?
 --
@@ -69,7 +69,7 @@ import Parun.Types.PlayerId (PlayerId)
 -- below turns each seat that read into an ExileLooker.ThePlayer of its own, which
 -- is CR 406.3's continuing permission rather than a second reading of rule
 -- 702.75a.
-mayLookAt :: PlayerId -> ObjectId -> GameState.GameState -> Bool
+mayLookAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayLookAt pid oid gs = Maybe.fromMaybe False $ do
   obj <- Game.lookupObject oid gs
   pure
@@ -79,7 +79,7 @@ mayLookAt pid oid gs = Maybe.fromMaybe False $ do
     )
 
 -- One grant of CR 406.3's look permission, asked about one player.
-looksAt :: PlayerId -> ObjectId -> GameState.GameState -> ExileLooker.ExileLooker -> Bool
+looksAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ExileLooker.ExileLooker -> Bool
 looksAt pid oid gs looker = case looker of
   ExileLooker.ThePlayer p -> p == pid
   ExileLooker.TheExiler -> exilerController oid gs == Just pid
@@ -92,7 +92,7 @@ looksAt pid oid gs looker = case looker of
 -- The rule names a PERMANENT (CR 110.1) and CR 108.4 gives a controller to
 -- nothing else, so it asks `exiledWith`, which answers only one on the
 -- battlefield.
-exilerController :: ObjectId -> GameState.GameState -> Maybe PlayerId
+exilerController :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 exilerController oid gs = exiledWith oid gs >>= (`View.controllerOf` gs)
 
 -- | CR 607.2a: the permanent a card is exiled with, while that permanent is
@@ -100,7 +100,7 @@ exilerController oid gs = exiledWith oid gs >>= (`View.controllerOf` gs)
 -- link and a departed source's answer Nothing. Parun.PlayerViewSpec's "CR
 -- 607.2a / 400.7 a card exiled with a permanent that has left links to
 -- nothing" proves the battlefield test.
-exiledWith :: ObjectId -> GameState.GameState -> Maybe ObjectId
+exiledWith :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 exiledWith oid gs = do
   exiler <- fmap ExileLink.source (Map.lookup oid (GameState.exiledWith gs))
   Monad.guard (Set.member exiler (GameState.battlefield gs))
@@ -159,7 +159,7 @@ accrueLookers gs =
 -- half offers the chooser the PILE it sits in instead, which
 -- Parun.Engine.Target.piledOffer substitutes and Parun.Engine.Target.drawFromPiles
 -- draws out of.
-mayChoose :: Maybe PlayerId -> ObjectId -> GameState.GameState -> Bool
+mayChoose :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayChoose perspective oid gs = case perspective of
   Just pid -> mayLookAt pid oid gs
   Nothing -> not (maybe False Object.exiledFaceDown (Game.lookupObject oid gs))
@@ -194,7 +194,7 @@ mayChoose perspective oid gs = case perspective of
 -- second reading of the rule, and it is the direction to be careful about rather
 -- than the safe one -- a pile of one is a card the chooser has effectively named
 -- -- which is why the writer's window is the thing to keep total.
-pileOf :: ObjectId -> GameState.GameState -> Maybe Pile.Pile
+pileOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Pile.Pile
 pileOf oid gs = do
   obj <- Game.lookupObject oid gs
   Monad.guard (Set.member oid (GameState.exile gs) && Object.exiledFaceDown obj)

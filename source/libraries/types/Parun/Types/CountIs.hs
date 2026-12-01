@@ -1,6 +1,6 @@
 module Parun.Types.CountIs where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Zone as Zone
@@ -11,6 +11,6 @@ data CountIs = MkCountIs
   { player :: Label.Label,
     zone :: Zone.Zone,
     card :: CardName.CardName,
-    count :: Natural
+    count :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

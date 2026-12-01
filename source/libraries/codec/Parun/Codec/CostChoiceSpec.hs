@@ -1,7 +1,7 @@
 module Parun.Codec.CostChoiceSpec where
 
 import qualified Data.Either as Either
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostChoice as CostChoice
@@ -28,7 +28,7 @@ spec s = Spec.describe s "Parun.Codec.CostChoice" $ do
       CostChoice.codec
       ( CostChoice.MkCostChoice
           ( Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.Behold (Behold.MkBehold {Behold.count = 1, Behold.whichObjects = Filter.HasCardType CardType.Creature, Behold.chosenType = Nothing, Behold.cardZone = Zone.Hand})]}
-              NonEmpty.:| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []}]
+              :| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []}]
           )
       )
       " [{\"components\":[{\"type\":\"Behold\",\"value\":{\"count\":1,\"whichObjects\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}] "

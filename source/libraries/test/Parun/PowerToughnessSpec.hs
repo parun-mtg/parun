@@ -33,7 +33,7 @@
 module Parun.PowerToughnessSpec where
 
 import qualified Data.List as List
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
@@ -1299,8 +1299,8 @@ graveyardNamed name gs =
 picksSecondCard :: Prompt.Prompt r -> r
 picksSecondCard p = case p of
   Prompt.ChooseCardInGraveyard _ _ _ offered _ -> case offered of
-    _ NonEmpty.:| (second : _) -> second
-    only NonEmpty.:| [] -> only
+    _ :| (second : _) -> second
+    only :| [] -> only
   _ -> S.identityAnswer p
 
 -- Living Lore ({3}{U} Creature -- Avatar, printed */*), text: "As this creature
@@ -1453,7 +1453,7 @@ unleashFurySpec s registry = Spec.describe s "Unleash Fury" $ do
                 )
                   { Seat.hand = Seq.singleton (S.aliased "spell" (S.cardSetup "Unleash Fury"))
                   }
-           in S.board (mine NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+           in S.board (mine :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices =
           Choices.none
             { Choices.manaSources = Seq.fromList [Just (S.aliasRef "first"), Just (S.aliasRef "second")]

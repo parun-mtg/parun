@@ -5,6 +5,7 @@
 -- the requests its seat is sent.
 module Parun.Web.Link where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -14,7 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Color as Codec.Color
 import qualified Parun.Codec.GameSettings as Codec.GameSettings
 import qualified Parun.Codec.PlayerId as Codec.PlayerId
@@ -80,7 +81,7 @@ data Message
     -- guest's, the game as the guest's seat sees it then, at this depth
     -- (Request.depth), less whose priority it is (telling), and each timed
     -- seat's time left.
-    MkDeciding PlayerId.PlayerId PlayerView.PlayerView Natural Banks
+    MkDeciding PlayerId.PlayerId PlayerView.PlayerView Natural.Type.Natural Banks
   | -- | The guest's reply to the last request.
     MkAnswer R.Reply
   | -- | The guest's seat concedes at once: ending a game of two
@@ -112,7 +113,7 @@ data Place = MkPlace
     yours :: Bool,
     -- | Its team where the game has teams (CR 808.1), from zero, and whether
     -- it is its team's emperor (CR 809.2).
-    team :: Maybe (Natural, Bool),
+    team :: Maybe (Natural.Type.Natural, Bool),
     -- | Whether its deck is chosen: never its name, which its player wrote.
     deck :: Deck,
     -- | Whether the person playing it is ready; Nothing for a bot or a
@@ -144,7 +145,7 @@ placeLabels places =
   zipWith
     onTeam
     places
-    (Name.labels [if yours p then (Text.pack "You", Nothing) else (Wording.player pid, who p >>= Name.listed) | (n, p) <- zip [0 :: Natural ..] places, let pid = PlayerId.MkPlayerId n])
+    (Name.labels [if yours p then (Text.pack "You", Nothing) else (Wording.player pid, who p >>= Name.listed) | (n, p) <- zip [0 :: Natural.Type.Natural ..] places, let pid = PlayerId.MkPlayerId n])
   where
     onTeam p label = case team p of
       Nothing -> label
@@ -285,11 +286,11 @@ seenOf value = do
         _ -> Left (Text.pack "not a seat's log")
 
 -- | How far each seat has read each game's log (Ending.marks) on the wire.
-marks :: Codec.Codec [((PlayerId.PlayerId, Natural), (Natural, Natural))]
+marks :: Codec.Codec [((PlayerId.PlayerId, Natural.Type.Natural), (Natural.Type.Natural, Natural.Type.Natural))]
 marks = Common.list (Common.tuple (Common.tuple Codec.PlayerId.codec Common.natural) (Common.tuple Common.natural Common.natural))
 
 -- | A life trail (Ending.trail) on the wire.
-trail :: Codec.Codec [(Natural, [(PlayerId.PlayerId, Integer)])]
+trail :: Codec.Codec [(Natural.Type.Natural, [(PlayerId.PlayerId, Integer)])]
 trail = Common.list (Common.tuple Common.natural (Common.list (Common.tuple Codec.PlayerId.codec Common.integer)))
 
 -- | One end of a data channel: a message out, and the next one in, Nothing
@@ -344,14 +345,14 @@ ending verdict said scenario seat shared outcome seen = Ending.endingOf verdict 
 
 -- | What a guest was last told, or shown by a request of its own: the seat
 -- deciding, and the game as the guest's seat saw it then (MkDeciding).
-type Told = (PlayerId.PlayerId, PlayerView.PlayerView, Natural)
+type Told = (PlayerId.PlayerId, PlayerView.PlayerView, Natural.Type.Natural)
 
 -- | Tells each guest, over its channel in `guests`, of the seat `seat`
 -- deciding, another's than its own, with the game `gs` at depth `depth` as
 -- its seat sees it and the time banks `clocks`, unless `told` holds that
 -- already, its clocks aside: a guest's own seat asked counts, since it is
 -- sent the request. What each was told of then.
-telling :: (Monad m) => Map.Map PlayerId.PlayerId (Channel m) -> PlayerId.PlayerId -> GameState.GameState -> Natural -> Banks -> Map.Map PlayerId.PlayerId Told -> m (Map.Map PlayerId.PlayerId Told)
+telling :: (Monad m) => Map.Map PlayerId.PlayerId (Channel m) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Banks -> Map.Map PlayerId.PlayerId Told -> m (Map.Map PlayerId.PlayerId Told)
 telling guests seat gs depth clocks told = Map.traverseWithKey tell guests
   where
     tell g channel = do
@@ -363,7 +364,7 @@ telling guests seat gs depth clocks told = Map.traverseWithKey tell guests
 -- | Each prompt's deciding seat given to `decides` before it is answered,
 -- whoever answers it, a bot included, with the game then and its depth
 -- (Protocol.depthOf).
-deciding :: (Monad m) => (PlayerId.PlayerId -> GameState.GameState -> Natural -> m ()) -> Observer.Observer (Game.Play m)
+deciding :: (Monad m) => (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> m ()) -> Observer.Observer (Game.Play m)
 deciding decides = Command.asking (\decider gs depth -> mapM_ (\seat -> Game.underneath (decides seat gs depth)) decider)
 
 -- | What the guest does with a message from the host once the game is under
@@ -373,7 +374,7 @@ deciding decides = Command.asking (\decider gs depth -> mapM_ (\seat -> Game.und
 -- anything else is ignored.
 data Heard
   = MkReply Message
-  | MkWaitingOn PlayerId.PlayerId PlayerView.PlayerView Natural Banks
+  | MkWaitingOn PlayerId.PlayerId PlayerView.PlayerView Natural.Type.Natural Banks
   | MkEnded Ending.Ending
   | MkIgnored
   deriving (Eq, Show)
@@ -419,18 +420,18 @@ data Origin
 -- (Parun.Web.Clock), if timed.
 data PlayedOn = MkPlayedOn
   { replayed :: Web.Replay.Source,
-    position :: Natural,
+    position :: Natural.Type.Natural,
     host :: PlayerId.PlayerId,
     -- | Each seat but the host's; 'defaultFilling' where absent
     -- ('fillingAt').
     fillings :: Map.Map PlayerId.PlayerId Filling,
-    minutes :: Maybe Natural
+    minutes :: Maybe Natural.Type.Natural
   }
   deriving (Eq, Show)
 
 -- | A game played on from this position of this replay, the host at this
 -- seat, every other filled by 'defaultFilling', untimed.
-playedOn :: Web.Replay.Source -> Natural -> PlayerId.PlayerId -> PlayedOn
+playedOn :: Web.Replay.Source -> Natural.Type.Natural -> PlayerId.PlayerId -> PlayedOn
 playedOn source at seat = MkPlayedOn source at seat Map.empty Nothing
 
 -- | How a seat but the host's of a game played on is filled.
@@ -489,7 +490,7 @@ data Dealt = MkDealt
     invited :: [Int],
     locals :: Map.Map Int Sitting,
     settings :: GameSettings.GameSettings,
-    clock :: Maybe Natural
+    clock :: Maybe Natural.Type.Natural
   }
   deriving (Eq, Show)
 
@@ -565,7 +566,7 @@ unsaved build kept = case Text.lines kept of
     key <- Common.field "seed" pairs >>= Common.asText >>= maybe (Left (Text.pack "not a seed")) Right . Key.fromHex
     begun <- maybe (dealt pairs) (replayedFrom pairs) (Common.optionalField "replay" pairs)
     styles <- Common.field "bots" pairs >>= Common.asArray >>= traverse styleOf
-    lines' <- traverse (Common.parse Monad.>=> Common.asObject) (filter (not . Text.null) rest)
+    lines' <- traverse (Common.parse >=> Common.asObject) (filter (not . Text.null) rest)
     let (answered, final) = case List.unsnoc lines' of
           Just (before, end) | Just ran <- Common.optionalField "running" end -> (before, Just ran)
           _ -> (lines', Nothing)
@@ -610,7 +611,7 @@ unsaved build kept = case Text.lines kept of
     dealt header = do
       listed <- Common.field "seats" header >>= Common.asArray >>= traverse seat
       decks <- maybe (Left (Text.pack "no seats")) Right (NonEmpty.nonEmpty listed)
-      let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger Monad.>=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
+      let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger >=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
       slots <- slotsAt "invited"
       handed <- slotsAt "locals"
       played <- slotsAt "yours"

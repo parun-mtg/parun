@@ -9,7 +9,7 @@
 -- of them.
 module Parun.Engine.Defender where
 
-import qualified Control.Applicative as Applicative
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Engine.Battle as Battle
@@ -19,10 +19,9 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Combat as Combat
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnRole as TurnRole
 
@@ -43,7 +42,7 @@ import qualified Parun.Types.TurnRole as TurnRole
 -- players can be folded into one: a reader wanting "a defending player" wants
 -- one specific one, resolved per attacking creature from what that creature is
 -- attacking (playerOf below), never the whole group.
-defendingPlayers :: GameState -> [PlayerId]
+defendingPlayers :: GameState.GameState -> [PlayerId.PlayerId]
 defendingPlayers = Combat.defenders . (TurnRegisters.combat . GameState.turn)
 
 -- CR 802.2: EVERY defending player, the ones CR 811.4 bars attacks on
@@ -53,7 +52,7 @@ defendingPlayers = Combat.defenders . (TurnRegisters.combat . GameState.turn)
 -- controller chooses from the whole group (Yare). Parun.Engine.Turn.roleHolders
 -- holds the definition, since Parun.Engine.Players reads it and sits below this
 -- module.
-designatedPlayers :: GameState -> [PlayerId]
+designatedPlayers :: GameState.GameState -> [PlayerId.PlayerId]
 designatedPlayers = Turn.roleHolders TurnRole.Defending
 
 -- CR 508.5 / CR 802.2a: the defending player an attacking creature's ability
@@ -92,7 +91,7 @@ designatedPlayers = Turn.roleHolders TurnRole.Defending
 --
 -- Nothing means the target names no player: no defending player at all (outside
 -- combat), or a battle mid-repair with no designation (CR 310.11).
-playerOf :: (GameState -> Count.ViewOf) -> AttackTarget.AttackTarget -> GameState -> Maybe PlayerId
+playerOf :: (GameState.GameState -> Count.ViewOf) -> AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
 playerOf viewOf target gs = case target of
   AttackTarget.OfPlayer pid -> Just pid
   AttackTarget.OfPlaneswalker pw -> Filter.controller =<< viewOf gs pw
@@ -123,7 +122,7 @@ playerOf viewOf target gs = case target of
 -- now a battle and no planeswalker is a battle being attacked, so CR 310.9d
 -- makes its protector the defending player relative to it. Proved by
 -- data/scenarios/planeswalker-combat's "only-a-battle-is-blocked-by-its-protector".
-onlyBattle :: (GameState -> Count.ViewOf) -> ObjectId -> GameState -> Bool
+onlyBattle :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Bool
 onlyBattle viewOf pw gs =
   maybe
     False
@@ -155,7 +154,7 @@ onlyBattle viewOf pw gs =
 -- playerOf's own live arms answer for an attacker with no recorded seat: a combat
 -- record built by hand rather than declared. In a running game both writers of
 -- Combat.attackers record one.
-playerOfAttacker :: (GameState -> Count.ViewOf) -> ObjectId -> GameState -> Maybe PlayerId
+playerOfAttacker :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 playerOfAttacker viewOf attacker gs =
   (\target -> defenderOfAttack viewOf attacker target gs)
     =<< Map.lookup attacker (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))
@@ -166,14 +165,16 @@ playerOfAttacker viewOf attacker gs =
 -- creature, which can outlive the attack (Sensational Spider-Man's trigger,
 -- provoke). The combat callers keep playerOfAttacker: each asks about a
 -- creature still attacking.
-defendingPlayerOf :: (GameState -> Count.ViewOf) -> ObjectId -> GameState -> Maybe PlayerId
+defendingPlayerOf :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 defendingPlayerOf viewOf attacker gs =
-  playerOfAttacker viewOf attacker gs
-    Applicative.<|> Map.lookup attacker (Combat.removedDefending (TurnRegisters.combat (GameState.turn gs)))
+  Foldable.asum
+    [ playerOfAttacker viewOf attacker gs,
+      Map.lookup attacker (Combat.removedDefending (TurnRegisters.combat (GameState.turn gs)))
+    ]
 
 -- playerOfAttacker with the target already in hand, for a caller walking
 -- Combat.attackers' own entries (Parun.Engine.Damage).
-defenderOfAttack :: (GameState -> Count.ViewOf) -> ObjectId -> AttackTarget.AttackTarget -> GameState -> Maybe PlayerId
+defenderOfAttack :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
 defenderOfAttack viewOf attacker target gs = case target of
   AttackTarget.OfPlayer {} -> playerOf viewOf target gs
   -- CR 506.4e: a battle being attacked, so its protector rather than the seat
@@ -183,8 +184,12 @@ defenderOfAttack viewOf attacker target gs = case target of
   -- fallback is a regression fence: no test makes it a battle after the attack.
   AttackTarget.OfPlaneswalker pw
     | onlyBattle viewOf pw gs ->
-        Map.lookup attacker (Combat.attackedProtectedBy (TurnRegisters.combat (GameState.turn gs)))
-          Applicative.<|> playerOf viewOf (AttackTarget.OfBattle pw) gs
+        Foldable.asum
+          [ Map.lookup attacker (Combat.attackedProtectedBy (TurnRegisters.combat (GameState.turn gs))),
+            playerOf viewOf (AttackTarget.OfBattle pw) gs
+          ]
   _ ->
-    Map.lookup attacker (Combat.attackedUnder (TurnRegisters.combat (GameState.turn gs)))
-      Applicative.<|> playerOf viewOf target gs
+    Foldable.asum
+      [ Map.lookup attacker (Combat.attackedUnder (TurnRegisters.combat (GameState.turn gs))),
+        playerOf viewOf target gs
+      ]

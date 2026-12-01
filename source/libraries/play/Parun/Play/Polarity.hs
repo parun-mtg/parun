@@ -13,7 +13,6 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.Draw as Draw
-import Parun.Types.Effect (Effect)
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.LifeLoss as LifeLoss
@@ -34,7 +33,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- | The polarity of the first of `effects` that names the slot and has one,
 -- Nothing where none does.
-slotPolarity :: (Foldable t) => SlotName.SlotName -> t (Effect card ability) -> Maybe Polarity.Polarity
+slotPolarity :: (Foldable t) => SlotName.SlotName -> t (Effect.Effect card ability) -> Maybe Polarity.Polarity
 slotPolarity slot = Maybe.listToMaybe . Maybe.mapMaybe (polarity slot) . Foldable.toList
 
 -- | Whether `effect` harms or helps what `slot` holds, Nothing where it names
@@ -43,7 +42,7 @@ slotPolarity slot = Maybe.listToMaybe . Maybe.mapMaybe (polarity slot) . Foldabl
 -- unclassified, which leaves its targets to the random pick. A move to a hand
 -- reads as a bounce: a return from a graveyard targets its caster's own cards
 -- alone (Raise Dead). Parun.SearchSpec's table names the card behind each arm.
-polarity :: SlotName.SlotName -> Effect card ability -> Maybe Polarity.Polarity
+polarity :: SlotName.SlotName -> Effect.Effect card ability -> Maybe Polarity.Polarity
 polarity slot effect = case effect of
   Effect.DealDamage d -> harms (any (names . DamagePart.ref) (DealDamage.parts d))
   Effect.Destroy d -> harms (names (Destroy.ref d))

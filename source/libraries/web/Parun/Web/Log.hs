@@ -7,9 +7,10 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewL ((:<)), ViewR ((:>)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.GameEvent as GameEvent
@@ -31,7 +32,7 @@ data Entry
   = -- | CR 103: the game began, before its first turn.
     MkPregame
   | -- | A turn began: its number, and whose it is.
-    MkTurn Natural PlayerId.PlayerId
+    MkTurn Natural.Type.Natural PlayerId.PlayerId
   | -- | Something happened; minor when the board already shows it.
     MkEvent Weight Text.Text
   | -- | CR 605.1a: a run of one player's mana abilities, by their sources' names.
@@ -48,7 +49,7 @@ data Weight
 -- entries) moved past them: the rest of last turn's, where the seat last read during it,
 -- then a heading for this turn and its entries, those the turn's log holds
 -- from before the first turn (CR 103) under a heading of their own.
-unseen :: Map.Map (PlayerId.PlayerId, Natural) (Natural, Natural) -> PlayerView.PlayerView -> (Map.Map (PlayerId.PlayerId, Natural) (Natural, Natural), [Entry])
+unseen :: Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
 unseen seen view =
   let mark = (PlayerView.viewer view, PlayerView.game view)
       turn = PlayerView.turn view
@@ -69,7 +70,7 @@ unseen seen view =
 -- | How many of the turn's entries are from before the first turn (CR 103.8,
 -- as Turn.pregame reads it): all of them until it begins, then those ahead
 -- of its first step's.
-pregame :: PlayerView.PlayerView -> Natural
+pregame :: PlayerView.PlayerView -> Natural.Type.Natural
 pregame view
   | not (PlayerView.begun view) = Natural.length (PlayerView.witnessed view)
   | otherwise = Natural.length (takeWhile (not . isStep . LoggedEvent.event) (PlayerView.witnessed view))
@@ -83,7 +84,7 @@ pregame view
 -- seat taps each land in a decision of its own, so each tap is read alone.
 appended :: Seq.Seq Entry -> [Entry] -> Seq.Seq Entry
 appended logged later = case (Seq.viewr logged, later) of
-  (earlier Seq.:> MkMana pid sources, MkMana pid' more : rest)
+  (earlier :> MkMana pid sources, MkMana pid' more : rest)
     | pid == pid' -> earlier <> Seq.fromList (MkMana pid (sources <> more) : rest)
   _ -> logged <> Seq.fromList later
 
@@ -192,9 +193,9 @@ linkable view =
 -- turn's heading above its entries and those newest first.
 newestFirst :: Seq.Seq (a, Entry) -> Seq.Seq (a, Entry)
 newestFirst entries =
-  let turns = Foldable.foldl' (\acc x -> if isTurn (snd x) then Seq.singleton x Seq.<| acc else case Seq.viewl acc of current Seq.:< rest -> (current Seq.|> x) Seq.<| rest; Seq.EmptyL -> Seq.singleton (Seq.singleton x)) Seq.empty entries
+  let turns = Foldable.foldl' (\acc x -> if isTurn (snd x) then Seq.singleton x <| acc else case Seq.viewl acc of current :< rest -> (current |> x) <| rest; Seq.EmptyL -> Seq.singleton (Seq.singleton x)) Seq.empty entries
       ordered turn = case Seq.viewl turn of
-        first Seq.:< rest | isTurn (snd first) -> first Seq.<| Seq.reverse rest
+        first :< rest | isTurn (snd first) -> first <| Seq.reverse rest
         _ -> Seq.reverse turn
    in Foldable.fold (fmap ordered turns)
 

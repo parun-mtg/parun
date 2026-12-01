@@ -12,14 +12,15 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewR ((:>)), (|>))
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
@@ -48,7 +49,7 @@ import qualified Parun.Engine.Resolve.Arms.Damage as Damage
 import qualified Parun.Engine.Resolve.Arms.Objects as Objects
 import qualified Parun.Engine.Resolve.Arms.Zones as Zones
 import qualified Parun.Engine.Resolve.Common as Common
-import Parun.Engine.Resolve.Slots (boundSlots, resolvingAbilityName, slotBindings)
+import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -83,7 +84,6 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DieResult as DieResult
-import Parun.Types.Effect (Effect)
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
@@ -93,7 +93,7 @@ import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -108,7 +108,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PayGate as PayGate
@@ -131,7 +131,7 @@ import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerControl as PlayerControl
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prevention as Prevention
@@ -139,17 +139,16 @@ import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
-import Parun.Types.Recipient (Recipient)
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.Response as Response
-import Parun.Types.Result (Result)
+import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
-import Parun.Types.SlotName (SlotName)
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -209,7 +208,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Answers the spells the offer's casts put on the stack, for CR 400.7h's
 -- OfferCast.slot.
-offerCast :: Game Result -> Filter.Context -> (Maybe (ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> [ObjectId] -> PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game [ObjectId]
+offerCast :: Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]
 offerCast runSubgame context reading named caster optionality verb retake repetition copied offer = do
   subjects <- if copied then Maybe.catMaybes <$> traverse (Common.castableCopy caster) named else pure named
   case repetition of
@@ -222,7 +221,7 @@ offerCast runSubgame context reading named caster optionality verb retake repeti
     -- TotalCap.weight's read; a negative one is unobserved, mana value having
     -- none (CR 202.3).
     weighs weight oid view = Maybe.fromMaybe 0 (reading (Just (oid, view)) weight)
-    again :: Maybe (ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId] -> Game [ObjectId]
+    again :: Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
     again _ (Just casts) _ | casts <= 0 = pure []
     again budget casts remaining = do
       let fits = maybe (\_ _ -> True) (\(weigh, room) oid view -> weigh oid view <= room) budget
@@ -245,7 +244,7 @@ offerCast runSubgame context reading named caster optionality verb retake repeti
 -- nothing able to observe it afterwards, and it bounds Object.zone's
 -- placeholder to one resolution, in which no player gets priority and no SBA is
 -- checked.
-offerOutsideCopy :: Game Result -> ObjectId -> Filter.Context -> PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game ()
+offerOutsideCopy :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()
 offerOutsideCopy runSubgame resolving context caster printingIds offer choice = do
   copyIds <- Monad.mapM (State.state . Event.mintOutside caster) printingIds
   let castAmong copies = Monad.void (offerCast runSubgame context (\_ _ -> Nothing) copies caster CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.Once False offer)
@@ -271,7 +270,7 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
 -- CR 118.12 on an instruction's own gate (Parun.Types.OfferNamedCopy's
 -- payGate), offered once the copies are made: payGatePaid's offer and payment,
 -- under PayOffer.ForCopies, and whether its branch selects anybody.
-copyGatePaid :: Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> PayGate.PayGate -> Game Bool
+copyGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> Game.Type.Game Bool
 copyGatePaid runSubgame resolving source controller legal gate = do
   asked <- payGatePaid runSubgame resolving source controller PayOffer.ForCopies legal Nothing Set.empty gate
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)))
@@ -322,7 +321,7 @@ copyGatePaid runSubgame resolving source controller legal gate = do
 -- `retake` is CR 724.2's second span: the player who controls the caster while
 -- the spell this cast makes resolves (Word of Command). Keyed to the spell's
 -- own id, which is the one object CR 608.2g puts on top of the stack.
-offerCastOnce :: Game Result -> Filter.Context -> (ObjectId -> Filter.View -> Bool) -> [ObjectId] -> PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId -> CastOffer.CastOffer -> Game (Maybe (ObjectId, Maybe ObjectId))
+offerCastOnce :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game (Maybe (ObjectId.ObjectId, Maybe ObjectId.ObjectId))
 offerCastOnce runSubgame context fits named caster optionality verb retake offer = do
   gs <- State.get
   let -- Whether this offer states CR 118.9's alternative cost, in either of the
@@ -506,7 +505,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
     [sole] -> pure (Just sole)
     first : rest -> do
       let decider = Decide.deciderFor caster gs
-      picked <- Game.choose (Prompt.ChooseOfferedCastSpell decider caster (fmap keyOf (first NonEmpty.:| rest)))
+      picked <- Game.choose (Prompt.ChooseOfferedCastSpell decider caster (fmap keyOf (first :| rest)))
       -- Reject-not-repair: a pair the offer did not include is no cast at all.
       -- The PAIR and not the name alone, for castWhileSearching's reason: one
       -- card's half must not answer another card's.
@@ -565,7 +564,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
 -- CR 609.1: `body` as the effect of the spell or ability resolving as
 -- `resolving`. The cause is read BEFORE the body runs, while the resolving
 -- ability is surely still an object to read.
-caused :: ObjectId -> ObjectId -> PlayerId -> Game a -> Game a
+caused :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game a -> Game.Type.Game a
 caused resolving source controller body = do
   cause <- State.gets (Common.causeOf resolving source controller)
   Event.causedBy (Just cause) body
@@ -577,13 +576,13 @@ caused resolving source controller body = do
 -- (Event.causedBy, Common.causeOf), the one door every instruction of a spell, an
 -- ability, a mana ability and a replacement's own effects goes through, so the
 -- moves it makes record their cause. Sacred Ground's scenarios prove it.
-applyEffectWith :: Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game ()
+applyEffectWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 applyEffectWith runSubgame resolving source controller legal chosen effect = caused resolving source controller $ do
   before <- State.gets GameState.exile
   logged <- State.gets (Seq.length . (TurnRegisters.events . GameState.turn))
   -- Read BEFORE the effect runs, while the resolving ability is surely still an
   -- object to read.
-  ability <- State.gets (resolvingAbilityName resolving)
+  ability <- State.gets (Slots.resolvingAbilityName resolving)
   acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
   applyOneEffect runSubgame resolving source controller legal chosen effect
   State.modify' (Common.recordExiledWith ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty} before)
@@ -631,7 +630,7 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
 -- `source`: for an ability the two differ (CR 113.7a), and that permanent can be
 -- gone before a later effect of the same list runs.
 -- Exhaustive, not over Parun.Engine.Children: an interpreter, every arm a call into its own Parun.Engine.Resolve.Arms function.
-applyOneEffect :: Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game ()
+applyOneEffect :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 applyOneEffect runSubgame resolving source controller legal chosen effect = case effect of
   Effect.DealDamage payload -> Damage.dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal payload
   Effect.Fight payload -> Damage.fight runPreventionRiders settleWith runSubgame resolving source controller legal payload
@@ -832,7 +831,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
 
 -- The no-subgame executor, for a test that drives one effect directly: a
 -- PlaySubgame resolves as a draw here (see noSubgame).
-applyEffect :: ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game ()
+applyEffect :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 applyEffect = applyEffectWith Common.noSubgame
 
 -- CR 615.5: run the additional effect of every prevention that has just been
@@ -843,7 +842,7 @@ applyEffect = applyEffectWith Common.noSubgame
 -- Test of Faith ends as a 4/4 rather than dying to CR 704.5g first. Emptied
 -- BEFORE the riders run, so a rider whose own damage is prevented appends to a
 -- fresh queue instead of being re-run here.
-runPreventionRiders :: Game Result -> Game ()
+runPreventionRiders :: Game.Type.Game Result.Result -> Game.Type.Game ()
 runPreventionRiders runSubgame = do
   queued <- State.gets (StoredEffects.pendingPreventionRiders . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingPreventionRiders = Seq.empty}})
@@ -867,7 +866,7 @@ runPreventionRiders runSubgame = do
 -- `resolving` and `source` are both the rider's own source (CR 113.7). Every slot
 -- the rider names is treated as a LEGAL target, CR 608.2b having been applied
 -- when the installing spell resolved. Run as runRider says.
-runPreventionRider :: Game Result -> Prevention.Prevention -> Game ()
+runPreventionRider :: Game.Type.Game Result.Result -> Prevention.Prevention -> Game.Type.Game ()
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
   Foldable.for_ (Map.toAscList (Prevention.amounts prevention)) $ \(damager, share) -> do
     was <- State.gets (Scratch.ambientAmounts . GameState.scratch)
@@ -880,7 +879,7 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
 -- the resolution baked, runPreventionRider's way: `source` is both resolving and
 -- source (CR 113.7), and every slot is treated as a legal target, CR 608.2b having
 -- been applied when the row was stored.
-runLaterPayment :: Game Result -> PreventionRider.PreventionRider -> Game ()
+runLaterPayment :: Game.Type.Game Result.Result -> PreventionRider.PreventionRider -> Game.Type.Game ()
 runLaterPayment runSubgame payoff = runRider runSubgame (PreventionRider.targets payoff) payoff
 
 -- CR 615.5 / 609.1: a rider's effects, `targets` its slots, performed as the
@@ -888,7 +887,7 @@ runLaterPayment runSubgame payoff = runRider runSubgame (PreventionRider.targets
 -- PreventionRider.kind this cause carries), though that object left the stack.
 -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
 -- replacement substitutes".
-runRider :: Game Result -> Map.Map SlotName (Set Recipient) -> PreventionRider.PreventionRider -> Game ()
+runRider :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventionRider.PreventionRider -> Game.Type.Game ()
 runRider runSubgame targets rider =
   let src = PreventionRider.source rider
       controller = PreventionRider.controller rider
@@ -898,7 +897,7 @@ runRider runSubgame targets rider =
 -- CR 307.5: run the effects of the sorcery-timed special action `source` grants
 -- (SpecialAction.PerformAsASorcery), `pid` being CR 109.5's "you", without the
 -- stack (CR 116.1). The first such grant: no printing prints two.
-runSorcerySpeedAction :: Game Result -> PlayerId -> ObjectId -> Game ()
+runSorcerySpeedAction :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 runSorcerySpeedAction runSubgame pid source = do
   gs <- State.get
   case [effects | SpecialAction.PerformAsASorcery effects <- Projection.specialActionsOf source gs] of
@@ -914,7 +913,7 @@ runSorcerySpeedAction runSubgame pid source = do
 -- copies it, and the condition is asked of the row's source then.
 -- runLaterPayment's environment: `source` is resolving and source, and the
 -- ability is the one slot. Discord, Lord of Disharmony's scenarios prove it.
-recopyAbility :: Game Result -> ActiveCopyCast.ActiveCopyCast -> Game ()
+recopyAbility :: Game.Type.Game Result.Result -> ActiveCopyCast.ActiveCopyCast -> Game.Type.Game ()
 recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condition -> do
   gs <- State.get
   let permission = ActiveCopyCast.permission row
@@ -946,7 +945,7 @@ recopyAbility runSubgame row = Monad.forM_ (ActiveCopyCast.recopy row) $ \condit
 -- Parun.Engine.Engine.performSettle runs it for every other road onto the
 -- battlefield (a permanent spell, a land play), before the SBA pass and the
 -- trigger scan.
-runEntryEffects :: Game Result -> Game ()
+runEntryEffects :: Game.Type.Game Result.Result -> Game.Type.Game ()
 runEntryEffects runSubgame = do
   queued <- State.gets (StoredEffects.pendingEntryEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingEntryEffects = Seq.empty}})
@@ -968,7 +967,7 @@ runEntryEffects runSubgame = do
 -- CR 107.3m: an X these effects read is the one announced for the spell that
 -- became the permanent (Neverwinter Hydra's "roll X d6"), bound on the permanent
 -- only while they run, since that clause makes the permanent's own X 0.
-runEntryEffect :: Game Result -> PendingEntryEffect.PendingEntryEffect -> Game ()
+runEntryEffect :: Game.Type.Game Result.Result -> PendingEntryEffect.PendingEntryEffect -> Game.Type.Game ()
 runEntryEffect runSubgame pending = do
   let oid = PendingEntryEffect.object pending
       setX value gs = gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.alter (const value) Binding.variableX (Object.bindings o)}) oid (GameState.objects gs)}
@@ -1015,7 +1014,7 @@ runEntryEffect runSubgame pending = do
 -- state-based action check meets runs inside that check instead (Sba.performStateBasedActions' `instead`, runDamageRewriteEffect).
 -- The callers StoredEffects.pendingReplacementEffects lists keep it empty at every
 -- priority window.
-runReplacementEffects :: Game Result -> Game ()
+runReplacementEffects :: Game.Type.Game Result.Result -> Game.Type.Game ()
 runReplacementEffects runSubgame = do
   queued <- State.gets (StoredEffects.pendingReplacementEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = Seq.empty}})
@@ -1024,7 +1023,7 @@ runReplacementEffects runSubgame = do
 -- The Parun.Types.Settle every road below Resolve takes from a resolution:
 -- runReplacementEffects, runEntryEffects, throwRecorded and reflipWindow around
 -- CR 730.1a's subgame runner.
-settleWith :: Game Result -> Settle.Settle
+settleWith :: Game.Type.Game Result.Result -> Settle.Settle
 settleWith runSubgame =
   Settle.MkSettle
     { Settle.queued = runReplacementEffects runSubgame,
@@ -1060,7 +1059,7 @@ settleWith runSubgame =
 -- The row's amount (PendingReplacementEffect.amount) is published as
 -- Binding.eventAmount through Scratch.ambientAmounts, runPreventionRider's
 -- channel, and restored after.
-runDamageRewriteEffect :: Game Result -> PendingReplacementEffect.PendingReplacementEffect -> Game ()
+runDamageRewriteEffect :: Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()
 runDamageRewriteEffect runSubgame pending = do
   gs <- State.get
   let carried = PendingReplacementEffect.targets pending
@@ -1097,7 +1096,7 @@ runDamageRewriteEffect runSubgame pending = do
 --
 -- The action does not use the stack, so there is nothing to put on it and no
 -- modes to bind.
-performHandAction :: Game Result -> HandActionPerformer.HandActionPerformer
+performHandAction :: Game.Type.Game Result.Result -> HandActionPerformer.HandActionPerformer
 performHandAction runSubgame source player =
   Monad.mapM_
     ( applyEffectWith
@@ -1115,7 +1114,7 @@ performHandAction runSubgame source player =
 
 -- | CR 701.52a: roll a six-sided die to visit this player's Attractions. A die
 -- roll like any other (CR 706), then the result the Visit triggers read.
-rollToVisit :: Game Result -> PlayerId -> Game ()
+rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
   (results, throwers, rolled) <- throwDice runSubgame pid 6 1 0 (pure 0)
   Monad.unless (null rolled) (Common.recordRoll pid throwers rolled)
@@ -1140,7 +1139,7 @@ rollToVisit runSubgame pid = do
 -- rolls nothing, and a roll standing for that flip (Pokey's other half, applied
 -- in the same loop) is recorded as rolled and read back through the face it is
 -- -- nothing where it was neither.
-throwDice :: Game Result -> PlayerId -> Natural -> Natural -> Natural -> Game Integer -> Game ([Natural], [(PlayerId, [(PlayerId, Natural)])], [Natural])
+throwDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])
 throwDice runSubgame controller sides named ignore perDie = do
   settled <- Event.proposeDiceRoll (reflipWindow runSubgame) controller sides named ignore
   case settled of
@@ -1160,7 +1159,7 @@ throwDice runSubgame controller sides named ignore perDie = do
 -- Parun.Engine.Planechase.roll cannot reach. Pokey, the Scallywagg's roll
 -- instead of a coin flip, and the planar die (CR 901.9). No modifier of the
 -- instruction's own: neither names one.
-throwRecorded :: Game Result -> Throw.Throw -> Game [Natural]
+throwRecorded :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game [Natural.Type.Natural]
 throwRecorded runSubgame roll = do
   (results, throwers) <- throwSettled runSubgame roll (pure 0)
   Monad.unless (null results) $ case Throw.kind roll of
@@ -1178,11 +1177,11 @@ data RollSlot open done
   | -- | A die done with them.
     DoneDie done
   | -- | A reroll's dice, open beside the roll's others, kept from once no offer is left (CR 706.6).
-    RerolledDice [RollSlot open done] ([done] -> Game [done])
+    RerolledDice [RollSlot open done] ([done] -> Game.Type.Game [done])
   | -- | The first place a reroll of several of the roll's dice took, answering it the first of what that reroll keeps.
-    SharedDice Natural (RollSlot open done)
+    SharedDice Natural.Type.Natural (RollSlot open done)
   | -- | Another place that reroll took: it holds no die and answers the next of what the reroll keeps.
-    TakenDie Natural
+    TakenDie Natural.Type.Natural
 
 -- | The dice a roll's places hold, in roll order: Right where still open.
 slotDice :: RollSlot open done -> [Either done open]
@@ -1202,7 +1201,7 @@ ownDice = concatMap (\slot -> case slot of OpenDie _ -> own slot; DoneDie _ -> o
 
 -- | The roll's places with the `index`th of their dice (`slotDice`'s order)
 -- replaced by `new`.
-replacingDie :: Natural -> RollSlot open done -> [RollSlot open done] -> [RollSlot open done]
+replacingDie :: Natural.Type.Natural -> RollSlot open done -> [RollSlot open done] -> [RollSlot open done]
 replacingDie index new = snd . places (toInteger index)
   where
     places at held = case held of
@@ -1230,7 +1229,7 @@ finishingSlot finish slot = case slot of
 -- dice are settled into what it keeps only then, inner rerolls first, and
 -- what a reroll of several places keeps is handed out over those places in
 -- order, `held` carrying what is still owed to a later one.
-settledSlots :: (open -> done) -> Map.Map Natural [done] -> [RollSlot open done] -> Game (Map.Map Natural [done], [done])
+settledSlots :: (open -> done) -> Map.Map Natural.Type.Natural [done] -> [RollSlot open done] -> Game.Type.Game (Map.Map Natural.Type.Natural [done], [done])
 settledSlots closed held slots = case slots of
   [] -> pure (held, [])
   slot : rest -> do
@@ -1253,7 +1252,7 @@ settledSlots closed held slots = case slots of
 -- | `throwDice` once CR 614.1a's loop has settled the roll: how many dice to
 -- throw, which to keep, and how many of the lowest CR 706.6 then ignores
 -- (Parun.Types.Throw).
-throwSettled :: Game Result -> Throw.Throw -> Game Integer -> Game ([Natural], [(PlayerId, [(PlayerId, Natural)])])
+throwSettled :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])])
 throwSettled runSubgame roll perDie = do
   let controller = Throw.thrower roll
       -- Unreachable for coins: both funnels settle a flip themselves
@@ -1380,7 +1379,7 @@ throwSettled runSubgame roll perDie = do
       offeringAll next slots = do
         let dice = concatMap slotDice slots
             settle = fmap snd (settledSlots closed Map.empty slots)
-        candidates <- fmap (unrepeated (ownDice slots) . concat) (traverse candidatesOver (zip [0 :: Natural ..] dice))
+        candidates <- fmap (unrepeated (ownDice slots) . concat) (traverse candidatesOver (zip [0 :: Natural.Type.Natural ..] dice))
         several <- severalOver dice
         let dieOf = either (const Nothing) (\reached -> case reached of [(index, natural, _)] -> Just (index, natural); _ -> Nothing)
         effect <- Dice.pickModifier controller dieOf (fmap (\(payer, stated, reached) -> (payer, stated, Right reached)) (effectsOf candidates) <> several)
@@ -1428,7 +1427,7 @@ throwSettled runSubgame roll perDie = do
       -- What every die of the roll shows now, in roll order, for the seat
       -- deciding on one of them (Night Shift of the Living Dead's ruling).
       -- Defensive: no slot at all shows the die the offer reaches.
-      shownDice natural slots = Maybe.fromMaybe (ThrowResult.DieCameUp natural NonEmpty.:| []) (NonEmpty.nonEmpty (fmap (ThrowResult.DieCameUp . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
+      shownDice natural slots = Maybe.fromMaybe (ThrowResult.DieCameUp natural :| []) (NonEmpty.nonEmpty (fmap (ThrowResult.DieCameUp . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
       -- One offer put to its payer over one die, the `index`th of `dice`:
       -- Nothing where it is declined, or the die the reroll threw.
       takeOffer dice index thrower natural payer stated kind = do
@@ -1597,7 +1596,7 @@ throwSettled runSubgame roll perDie = do
             (_, Just key, Right (by, face), landed) : rest
               | Set.member key seen -> settled by face landed <> groups seen rest
               | otherwise -> over landed (rolled by (Foldable.foldl' max face [other | (_, Just k, Right (_, other), _) <- rest, k == key])) <> settled by face landed <> groups (Set.insert key seen) rest
-      rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, 1, [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural))
+      rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, 1, [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural.Type.Natural))
       readBack again natural = if Throw.instead again then maybe natural Event.resultOfFace (Event.faceOfResult natural) else natural
       -- Whether an offer can still go through: a static offer's budget admits
       -- it and its cost is payable, an activation passes the gate a priority
@@ -1657,7 +1656,7 @@ throwSettled runSubgame roll perDie = do
                         | otherwise = case direction of
                             RollAdjustment.Increase -> n + toInteger amount
                             RollAdjustment.Decrease -> n - toInteger amount
-                  adjustingThrough (rest <> idle <> waiting) [] (zipWith (\i n -> if i == at then shift n else n) [0 :: Natural ..] results)
+                  adjustingThrough (rest <> idle <> waiting) [] (zipWith (\i n -> if i == at then shift n else n) [0 :: Natural.Type.Natural ..] results)
       -- CR 706.2a's cost, charged between the offer and the modifier's
       -- application: a declined payment leaves the number standing. `ask`
       -- puts the offer, Nothing declining it, and the answer taken is paid
@@ -1714,7 +1713,7 @@ throwSettled runSubgame roll perDie = do
       severalOver dice = do
         modifiers <- Dice.modifiersFor controller
         gs <- State.get
-        let reachable (payer, stated, offer) = [(index, natural) | (index, Right (_, thrower, natural, declined, _)) <- zip [0 :: Natural ..] dice, thrower == payer, notElem (payer, stated, Left offer) declined]
+        let reachable (payer, stated, offer) = [(index, natural) | (index, Right (_, thrower, natural, declined, _)) <- zip [0 :: Natural.Type.Natural ..] dice, thrower == payer, notElem (payer, stated, Left offer) declined]
             standing candidate@(payer, stated, offer) = not (null (reachable candidate)) && Dice.withinLimit gs payer stated offer && payable gs payer stated (ModifiedRoll.cost offer)
         pure [(payer, stated, Left (offer, reachable candidate)) | candidate@(payer, stated, offer) <- fmap (offerOf gs) (Dice.rerollOffers RerollReach.AnyOfTheDice sides Nothing modifiers), standing candidate]
       -- Its payer picks the dice (Prompt.RerollDice), and the picked dice are
@@ -1847,7 +1846,7 @@ throwSettled runSubgame roll perDie = do
           [place | (place, stamp) <- zip [1 ..] made, any (\(carried, _, _, _) -> carried == stamp) pending]
         )
   (thrownFaces, landed, dice) <- throwing roll
-  kept <- offeringAll (0 :: Natural) dice >>= settling True roll perDie thrownFaces landed
+  kept <- offeringAll (0 :: Natural.Type.Natural) dice >>= settling True roll perDie thrownFaces landed
   recordRerolls (foldMap (\((_, _, _, pending), _) -> pending) kept)
   -- CR 706.6 before the second step: an ignored roll is one "no effects apply
   -- to", so it is not offered for an adjustment.
@@ -1870,7 +1869,7 @@ throwSettled runSubgame roll perDie = do
 -- keeps an activated ability that plays one off the mana-ability road, and CR
 -- 605.1b has no such clause. Parun.GameSpec's "CR 605.4a / 730.1b gameplay: a
 -- triggered mana ability's subgame winner draws a card" proves the triggered road.
-performManaAbility :: Game Result -> ManaAbilityPerformer.ManaAbilityPerformer
+performManaAbility :: Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer
 performManaAbility runSubgame =
   ManaAbilityPerformer.MkManaAbilityPerformer
     { ManaAbilityPerformer.effects = performManaAbilityEffects runSubgame,
@@ -1887,7 +1886,7 @@ performManaAbility runSubgame =
 -- Binding.gatePlayers: there is no ability object to bind them on, and no mana
 -- ability prints a "they" (MTGJSON's dump of 2026-08-23: Rhystic Cave is the one
 -- mana ability with a resolution cost).
-performManaPayGate :: Game Result -> ObjectId -> PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId Bool) -> Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId Bool))
+performManaPayGate :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId Bool) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId Bool))
 performManaPayGate runSubgame source controller cIdx gate answers = do
   let offerAt = Maybe.fromMaybe cIdx (PayGate.offeredAt gate)
   asked <- maybe (payGatePaid runSubgame source source controller (PayOffer.AtClause (ModeIndex.MkModeIndex 0) cIdx) Map.empty Nothing Set.empty gate) pure (Map.lookup offerAt answers)
@@ -1917,7 +1916,7 @@ performManaPayGate runSubgame source controller cIdx gate answers = do
 -- a FORCED selection is applied. Parun.CardSpec's "CR 605.1b no card writes a
 -- trigger limit or a mode choice on a triggered mana ability" keeps it out of
 -- card data.
-performTriggeredManaAbility :: Game Result -> PendingTrigger.PendingTrigger -> Game ()
+performTriggeredManaAbility :: Game.Type.Game Result.Result -> PendingTrigger.PendingTrigger -> Game.Type.Game ()
 performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pending of
   TriggerSource.Sourceless -> pure ()
   TriggerSource.OfObject source -> do
@@ -1976,7 +1975,7 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
 -- named `reader` (Projection.carryingDelayed). The scenario
 -- myr-welder-s-acquired-mana-ability-arms-the-delayed-trigger-of-its-card
 -- proves it.
-performManaAbilityEffects :: Game Result -> ObjectId -> Maybe AbilityName.AbilityName -> PlayerId -> Map.Map SlotName (Set Recipient) -> [Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Game (Map.Map SlotName (Set Recipient))
+performManaAbilityEffects :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
 performManaAbilityEffects runSubgame source reader controller bound effects = do
   gs <- State.get
   -- CR 109.5's "you" is the player who activated the ability, and the reserved
@@ -2008,13 +2007,13 @@ performManaAbilityEffects runSubgame source reader controller bound effects = do
 -- following Draw reads (Synthetic Threshold of Legends). `fixed` is unioned in
 -- under every instruction; the slots an instruction defines are cleared off
 -- `holder` first, so a stale value cannot stand in for one it never bound.
-runCarrying :: (Foldable t) => Game Result -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> t (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game (Map.Map SlotName (Set Recipient))
+runCarrying :: (Foldable t) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> t (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
 runCarrying runSubgame holder controller fixed =
   let holderBindings gs = case Game.lookupObject holder gs of
         Just obj -> Object.bindings obj
         Nothing -> Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)
       run bound effect = do
-        let defined = boundSlots effect
+        let defined = Slots.boundSlots effect
             env = Map.union bound fixed
         State.modify' $ \gs ->
           (Common.overHolderBindings holder (`Map.withoutKeys` defined) gs)
@@ -2038,7 +2037,7 @@ runCarrying runSubgame holder controller fixed =
 --
 -- In APNAP order, and within a player in object order, behind the static
 -- offers: the order the roller's pick starts from.
-windowAbilities :: GameState.GameState -> [(PlayerId, ObjectId, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+windowAbilities :: GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 windowAbilities opened =
   [ (pid, oid, ability)
   | pid <- Game.apnapOrder opened,
@@ -2058,7 +2057,7 @@ windowAbilities opened =
 -- first). The scenario
 -- coin/cr-705-1-goblin-bookie-reflips-one-of-krark-s-thumb-s-coins-before-the-flipper-keeps-one
 -- proves it.
-reflipWindow :: Game Result -> PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural] -> Game (Maybe Natural)
+reflipWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)
 reflipWindow runSubgame flipper faces places = do
   let shown = fmap ThrowResult.CoinCameUp faces
       offering offers = do
@@ -2090,7 +2089,7 @@ reflipWindow runSubgame flipper faces places = do
 -- states on the die permanent `die` (Dice.shownDieRerolls), paying CR 706.2a's
 -- cost through payGateCost, and the die's roller rerolls it
 -- (Damage.rerollShownDie). A payment that fails leaves the die as it was.
-rerollShownDieWith :: Game Result -> PlayerId -> ObjectId -> ObjectId -> Game ()
+rerollShownDieWith :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
 rerollShownDieWith runSubgame payer stated die = do
   gs <- State.get
   Foldable.for_ (List.find (\(s, _, d, _) -> s == stated && d == die) (Dice.shownDieRerolls gs)) $ \(_, offer, _, roller) -> do
@@ -2109,7 +2108,7 @@ rerollShownDieWith runSubgame payer stated die = do
 -- chance to activate and nothing to pay. None where the roller is the payer,
 -- whose payment opens their CR 605.3a window anyway, nor where the cost needs no
 -- mana (Wall of Fortune's).
-rollerWindow :: Game Result -> PlayerId -> PlayerId -> Cost.Type.Cost Keyword.Type.Keyword -> Game ()
+rollerWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> PlayerId.PlayerId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ()
 rollerWindow runSubgame roller payer cost =
   Monad.when (roller /= payer && maybe False (not . Cost.requiresNoMana) (Cost.Type.mana cost)) $
     Monad.void (Cost.payManaWindow (performManaAbility runSubgame) Set.empty Nothing PaymentSubject.ForNeither ManaSpending.AsProduced roller (\mc -> pure (mc, [])) (ManaCost.MkManaCost []))
@@ -2127,7 +2126,7 @@ rollerWindow runSubgame roller payer cost =
 -- A window opened by an entry's flip (Molten Sentry) falls inside runEntry's
 -- loop, so the whole activation runs with the entering permanents held off the
 -- battlefield (Common.withEnteringHeldOff, CR 614.12a).
-activateWhileRolling :: Game Result -> PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game Bool
+activateWhileRolling :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game Bool
 activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . Event.activating $ do
   before <- State.get
   -- CR 602.2b: recorded with no stack object to name, and under way as such.
@@ -2170,10 +2169,10 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
 -- down win, being CR 608.2b's re-validated targets. Parun.ZoneChangeSpec's Ad
 -- Nauseam group proves it: the loss reads the card the body's own move put into
 -- the hand.
-applyLoopBody :: Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> Set SlotName -> Seq.Seq (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()
+applyLoopBody :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 applyLoopBody runSubgame resolving source controller legal chosen bodyDefined body =
   let applyOne effect = do
-        defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (slotBindings resolving gs)) bodyDefined)
+        defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (Slots.slotBindings resolving gs)) bodyDefined)
         applyEffectWith runSubgame resolving source controller (Map.union legal defined) (Map.union chosen defined) effect
    in Common.applyClauseEffects resolving source applyOne (Foldable.toList body)
 
@@ -2224,7 +2223,7 @@ applyLoopBody runSubgame resolving source controller legal chosen bodyDefined bo
 -- as a team: jointOffer settles it into each sharer's own mandatory share, and
 -- those shares are paid as above. Every player named still playing answers
 -- the team's answer.
-payGatePaid :: Game Result -> ObjectId -> ObjectId -> PlayerId -> PayOffer.PayOffer -> Map.Map SlotName (Set Recipient) -> Maybe (Set PlayerId) -> Set PlayerId -> PayGate.PayGate -> Game (Map.Map PlayerId Bool)
+payGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> PayGate.PayGate -> Game.Type.Game (Map.Map PlayerId.PlayerId Bool)
 payGatePaid runSubgame resolving source controller offer legal announced committed gate = caused resolving source controller $ do
   gs <- State.get
   let named = Common.announcedOnly announced (Common.apnapDecidersOf (PayGate.payer gate) legal resolving source controller gs)
@@ -2246,7 +2245,7 @@ payGatePaid runSubgame resolving source controller offer legal announced committ
 -- payGatePaid's offers made, each payer with the gate offered to them, in the
 -- order given (CR 101.4's APNAP order); `gate` is the offer as printed, whose
 -- PayGate.marks the source performs once anybody pays.
-payOffers :: Game Result -> ObjectId -> ObjectId -> PlayerId -> PayOffer.PayOffer -> Map.Map SlotName (Set Recipient) -> PayGate.PayGate -> [(PlayerId, PayGate.PayGate)] -> Game (Map.Map PlayerId Bool)
+payOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId Bool)
 payOffers runSubgame resolving source controller offer legal gate offers = do
   gs <- State.get
   let offerTo payer = Maybe.fromMaybe gate (List.lookup payer offers)
@@ -2256,7 +2255,7 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
       ( \earlier payer -> do
           plan <- rehearse earlier payer
           State.put gs
-          pure (earlier Seq.|> (payer, plan))
+          pure (earlier |> (payer, plan))
       )
       Seq.empty
       (fmap fst offers)
@@ -2266,7 +2265,7 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
   settles <-
     Monad.forM rehearsed $ \(payer, (attempts, paid)) -> case Seq.viewr attempts of
       Seq.EmptyR -> pure (payer, paid, pure Nothing)
-      failed Seq.:> (slots, cost, answers) -> do
+      failed :> (slots, cost, answers) -> do
         let taken = Common.takenBy (fmap (fmap (Common.payerAnswerOf gs)) (Seq.takeWhileL ((/= payer) . fst) rehearsed))
         Foldable.for_ failed (\(slots', cost', answers') -> Replay.replaying answers' (payGateCost runSubgame taken slots' payer source cost'))
         (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame taken slots payer source cost)
@@ -2312,12 +2311,12 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
 -- A cost Common.jointComponent refuses, or a choice of costs, is offered to
 -- nobody; Parun.CardSpec's "no card writes a joint offer the team cannot
 -- split" keeps both out of card data.
-jointOffer :: ObjectId -> ObjectId -> PlayerId -> PayOffer.PayOffer -> Map.Map SlotName (Set Recipient) -> Set PlayerId -> PayGate.PayGate -> [PlayerId] -> Game (Maybe [(PlayerId, PayGate.PayGate)])
+jointOffer :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set PlayerId.PlayerId -> PayGate.PayGate -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe [(PlayerId.PlayerId, PayGate.PayGate)])
 jointOffer resolving source controller offer legal committed gate team = do
   gs <- State.get
   let (slots, options) = Common.gateCostOf resolving source controller legal gate gs
   case (team, options) of
-    (first : _, option NonEmpty.:| [])
+    (first : _, option :| [])
       | Just component <- Common.jointComponent option -> do
           let asker = Maybe.fromMaybe first (List.find (== Game.primaryOf gs first) team)
               decider = Decide.deciderFor asker gs
@@ -2391,7 +2390,7 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- is made, and what the payments bound is folded on first (foldPaid). Proved
 -- by Parun.ResolveSpec's "an offer per member" group, whose Exquisite Blood case
 -- counts the life-loss events.
-loopOffers :: Game Result -> ObjectId -> ObjectId -> PlayerId -> SlotName -> Map.Map SlotName (Set Recipient) -> [Recipient] -> PayGate.PayGate -> Game [Recipient]
+loopOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [Recipient.Recipient]
 loopOffers runSubgame resolving source controller slot legal members gate = do
   gs <- State.get
   let legalFor member = Map.insert slot (Set.singleton member) legal
@@ -2428,7 +2427,7 @@ loopOffers runSubgame resolving source controller slot legal members gate = do
                 (bound, answered) <- payGateCost runSubgame earlier (fst (NonEmpty.head taken)) payer source (Cost.together (fmap snd taken))
                 Common.payAgain failed (fst (NonEmpty.head taken), NonEmpty.toList (fmap snd taken), answered) (fmap (\b -> (Map.insert payer b done, current)) bound) id (\failed' -> reagree payer current >>= attempt failed')
          in fmap (Maybe.fromMaybe (done, answers)) (attempt Set.empty answers)
-  asked <- Monad.foldM (\acc (payer, member) -> fmap (acc Seq.|>) (agreeOne acc payer member)) Seq.empty offers
+  asked <- Monad.foldM (\acc (payer, member) -> fmap (acc |>) (agreeOne acc payer member)) Seq.empty offers
   (paid, answered) <- Monad.foldM payFor (Map.empty, asked) order
   State.modify' (Common.foldPaid resolving (foldr Binding.mergePaid Map.empty paid))
   let askedAbout member = Map.fromList [(p, Maybe.isJust taken && Map.member p paid) | (p, m, taken) <- Foldable.toList answered, m == member]
@@ -2480,7 +2479,7 @@ loopOffers runSubgame resolving source controller slot legal members gate = do
 -- against and how it was answered (payGateCost's record), for payGatePaid to make
 -- again, and what the last one bound, if it was paid. A failed attempt counts: a
 -- mana ability the payer kept stands (CR 734.1).
-payGatePaidBy :: Game Result -> ObjectId -> ObjectId -> PlayerId -> PayOffer.PayOffer -> Seq.Seq (PlayerId, PayerAnswer.PayerAnswer) -> Map.Map SlotName (Set Recipient) -> PlayerId -> PayGate.PayGate -> Game (Seq.Seq (Map.Map SlotName (Set Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName Binding.Type.Binding))
+payGatePaidBy :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PayGate.PayGate -> Game.Type.Game (Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding))
 payGatePaidBy runSubgame resolving source controller offer earlier legal payer gate = attempt Seq.empty Set.empty
   where
     -- CR 734.1 / 118.12a: a payment that fails is reversed, which returns the
@@ -2492,19 +2491,19 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
         Nothing -> pure (tried, Nothing)
         Just cost -> do
           (paid, answered) <- payGateCost runSubgame (Common.takenBy earlier) slots payer source cost
-          let attempts = tried Seq.|> (slots, cost, answered)
+          let attempts = tried |> (slots, cost, answered)
           Common.payAgain failed (cost, answered) paid ((,) attempts) (attempt attempts)
 
 -- The payment of a cost the payer agreed to, against `source` (CR 113.7a): the
 -- slots it bound when it was paid (foldPaid), Nothing when it was not, and the
 -- answers the payment was given (payAgain). Its prompts tell the payer what the
 -- earlier payers of the offer took (PaymentMoment.DuringResolution).
-payGateCost :: Game Result -> Seq.Seq (PlayerId, Set ObjectId) -> Map.Map SlotName (Set Recipient) -> PlayerId -> ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game (Maybe (Map.Map SlotName Binding.Type.Binding), [Response.Response])
+payGateCost :: Game.Type.Game Result.Result -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding), [Response.Response])
 payGateCost runSubgame earlier slots payer source cost = Replay.recording (Monad.join (payGateCostThen runSubgame earlier slots payer source cost))
 
 -- `payGateCost` unrecorded and split at its mana window (Cost.payReadingThen),
 -- payGatePaid's two halves.
-payGateCostThen :: Game Result -> Seq.Seq (PlayerId, Set ObjectId) -> Map.Map SlotName (Set Recipient) -> PlayerId -> ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game (Game (Maybe (Map.Map SlotName Binding.Type.Binding)))
+payGateCostThen :: Game.Type.Game Result.Result -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)))
 payGateCostThen runSubgame earlier slots payer source cost = do
   gs <- State.get
   -- CR 118.13b: a symbol payable in multiple ways is announced by the

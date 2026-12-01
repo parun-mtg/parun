@@ -3,7 +3,7 @@ module Parun.Codec.SkipWindow where
 import qualified Parun.Codec.PhaseSelector as PhaseSelector.Codec
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
-import Parun.Types.PhaseSelector (PhaseSelector)
+import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.TurnKind as TurnKind
 
@@ -19,7 +19,7 @@ codec =
            ]
     )
 
-partOfTurn :: SkipWindow.SkipWindow -> Maybe PhaseSelector
+partOfTurn :: SkipWindow.SkipWindow -> Maybe PhaseSelector.PhaseSelector
 partOfTurn x = case x of
   SkipWindow.PartOfTurn y -> Just y
   SkipWindow.WholeTurn _ -> Nothing

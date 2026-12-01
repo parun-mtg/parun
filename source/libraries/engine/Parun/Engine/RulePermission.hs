@@ -10,9 +10,7 @@
 -- learn which card produced one.
 module Parun.Engine.RulePermission where
 
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
@@ -22,13 +20,12 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
-import Parun.Types.RuleWaiver (RuleWaiver)
+import qualified Parun.Types.RuleWaiver as RuleWaiver
 
 -- CR 702.3b / 302.6: which of `candidates` an effect in force right now lifts
 -- which rule for, and at which CR 508.1b announcements: Nothing is every one,
@@ -38,7 +35,7 @@ import Parun.Types.RuleWaiver (RuleWaiver)
 -- gate for gate: the same CR 305.7 and CR 613.1f ability losses asked of the
 -- source, the same CR 612.1 word swap over its affected set, read against the
 -- FULL projection (CR 613.11).
-waivers :: [ObjectId] -> GameState -> Map (ObjectId, RuleWaiver) (Maybe (Set (PlayerId, AttackTargetKind.AttackTargetKind)))
+waivers :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)))
 waivers candidates gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs

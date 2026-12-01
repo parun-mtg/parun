@@ -9,13 +9,14 @@ import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Benchmark.Config as Config
 import qualified Parun.Benchmark.Harness as Harness
 import qualified Parun.DeckList as DeckList
@@ -40,26 +41,23 @@ import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Limits as Limits
-import Parun.Types.ManaCost (ManaCost)
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.Phase as Phase
-import Parun.Types.PlayerId (PlayerId)
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Playout as Playout
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import Parun.Types.Result (Result)
+import qualified Parun.Types.Result as Result
 import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SearchMethod as SearchMethod
 import qualified Parun.Types.Sickness as Sickness
@@ -68,26 +66,26 @@ import qualified Parun.Types.Weights as Weights
 import qualified Parun.Types.Zone as Zone
 
 -- Two players, seeded from the benchmark's argument.
-playersFrom :: Natural -> NonEmpty.NonEmpty PlayerId
-playersFrom n = PlayerId.MkPlayerId n NonEmpty.:| [PlayerId.MkPlayerId (n + 1)]
+playersFrom :: Natural.Type.Natural -> NonEmpty.NonEmpty PlayerId.PlayerId
+playersFrom n = PlayerId.MkPlayerId n :| [PlayerId.MkPlayerId (n + 1)]
 
 -- Takes the first player's id so the whole game genuinely depends on the
 -- benchmark's argument; otherwise GHC floats the result out and times a cached
 -- value rather than the game. NOINLINE keeps it from being folded back in.
-goldfish :: Deck.Deck -> Natural -> Result
+goldfish :: Deck.Deck -> Natural.Type.Natural -> Result.Result
 goldfish deck n =
   let players = playersFrom n
    in fst (Engine.runMatchPure Script.passing GameSettings.plain (Setup.mirror deck players))
 {-# NOINLINE goldfish #-}
 
 -- Parameterized for the same reason as 'goldfish'.
-casting :: Deck.Deck -> Natural -> Result
+casting :: Deck.Deck -> Natural.Type.Natural -> Result.Result
 casting deck n =
   let players = playersFrom n
    in fst (Engine.runMatchPure Script.casting GameSettings.plain (Setup.mirror deck players))
 {-# NOINLINE casting #-}
 
-fighting :: Deck.Deck -> Natural -> Result
+fighting :: Deck.Deck -> Natural.Type.Natural -> Result.Result
 fighting deck n =
   let players = playersFrom n
    in fst (Engine.runMatchPure Script.fighting GameSettings.plain (Setup.mirror deck players))
@@ -98,7 +96,7 @@ fighting deck n =
 -- anthems make every projection gather something, which is what an enumeration
 -- building one per card in hand pays for. Both zones are filled by the
 -- hand-written move Parun.Engine.Setup.createInCommandZone makes.
-anthemBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural -> GameState.GameState
+anthemBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Type.Natural -> GameState.GameState
 anthemBoard land anthem spell n =
   let players = playersFrom 0
       alice = NonEmpty.head players
@@ -107,7 +105,7 @@ anthemBoard land anthem spell n =
             (oid, gs2) = Engine.runGamePure Script.declining gs1 (Setup.createCard alice printingId)
             moved = Game.insertIntoZone zone LibraryPosition.defaultValue alice oid (Game.removeFromZones oid gs2)
          in moved {GameState.objects = Map.adjust (\o -> o {Object.zone = zone}) oid (GameState.objects moved)}
-      times :: Natural -> (GameState.GameState -> GameState.GameState) -> GameState.GameState -> GameState.GameState
+      times :: Natural.Type.Natural -> (GameState.GameState -> GameState.GameState) -> GameState.GameState -> GameState.GameState
       times k f = foldr (.) id (List.genericReplicate k f)
       built = times n (place Zone.Hand spell) (times n (place Zone.Battlefield spell) (times 3 (place Zone.Battlefield anthem) (times 5 (place Zone.Battlefield land) (Setup.emptyGame players))))
    in built
@@ -122,7 +120,7 @@ anthemBoard land anthem spell n =
 -- Cast.castableSpells when `shared`, and otherwise card by card through the
 -- plain Cast.castable, which builds its own board per question -- the paired
 -- control.
-castableCount :: Bool -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural -> Int
+castableCount :: Bool -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Type.Natural -> Int
 castableCount shared land anthem spell n =
   let gs = anthemBoard land anthem spell n
       pid = TurnRegisters.activePlayer (GameState.turn gs)
@@ -303,12 +301,12 @@ loadIndependentDeck registry = do
 -- settled (CR 302.6), in their precombat main phase with nothing else going on:
 -- the board a mana-payability question is asked about, with no game played to
 -- reach it.
-onBattlefield :: NonEmpty.NonEmpty PlayerId -> [Printing.Printing] -> GameState
+onBattlefield :: NonEmpty.NonEmpty PlayerId.PlayerId -> [Printing.Printing] -> GameState.GameState
 onBattlefield players printings = inZones players [] printings []
 
 -- onBattlefield, plus `held` in the first player's hand and `buried` in their
 -- graveyard.
-inZones :: NonEmpty.NonEmpty PlayerId -> [Printing.Printing] -> [Printing.Printing] -> [Printing.Printing] -> GameState
+inZones :: NonEmpty.NonEmpty PlayerId.PlayerId -> [Printing.Printing] -> [Printing.Printing] -> [Printing.Printing] -> GameState.GameState
 inZones players held printings buried =
   let pid = NonEmpty.head players
       place zone gs printing =
@@ -332,7 +330,7 @@ inZones players held printings buried =
 -- #9339: Intruder Alarm and Presence of Gond on Grizzly Bears, the first
 -- player activating the granted ability until the battlefield holds `n`
 -- permanents, then passing: every loop's cost grows with the board it built.
-intruderLoop :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural -> Int
+intruderLoop :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Type.Natural -> Int
 intruderLoop alarm gond bears n =
   let players = playersFrom 0
       alice = NonEmpty.head players
@@ -342,7 +340,7 @@ intruderLoop alarm gond bears n =
         [_, bearsId, gondId] -> board {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Just (Recipient.ToCreature bearsId)}) gondId (GameState.objects board)}
         _ -> board
       ready = attached {GameState.turn = (GameState.turn attached) {TurnRegisters.priority = Just alice}}
-      answer :: Asked.Asked GameState r -> r
+      answer :: Asked.Asked GameState.GameState r -> r
       answer asked = case Asked.prompt asked of
         Prompt.ChooseAction _ _ actions
           | Natural.length (GameState.battlefield (Asked.game asked)) < n,
@@ -355,14 +353,14 @@ intruderLoop alarm gond bears n =
 
 -- Mana.canPay's answer for one cost on one board. Parameterized for the reason
 -- 'goldfish' gives: the board depends on the argument, so nothing floats out.
-payable :: [Printing.Printing] -> ManaCost -> Natural -> Bool
+payable :: [Printing.Printing] -> ManaCost.ManaCost -> Natural.Type.Natural -> Bool
 payable printings cost n = Mana.canPay Cost.manaActivations (PlayerId.MkPlayerId n) cost (onBattlefield (playersFrom n) printings)
 {-# NOINLINE payable #-}
 
 -- How many actions the first player may take over `n` copies of a creature
 -- with a tap ability: with Apprentice Sorcerer's "any target", every ability's
 -- slot is asked of the same pool of `n` creatures and two players (#1448).
-legalActionCount :: Printing.Printing -> Natural -> Int
+legalActionCount :: Printing.Printing -> Natural.Type.Natural -> Int
 legalActionCount tapper n =
   let players = playersFrom 0
       gs = onBattlefield players (List.genericReplicate n tapper)
@@ -381,7 +379,7 @@ legalActionCount tapper n =
 -- legalActionCount over `n` of each of `printings` on the battlefield and `n` of
 -- each of `buried` in the first player's graveyard: one board per shape #6432
 -- names.
-legalActionCountOf :: [Printing.Printing] -> [Printing.Printing] -> Natural -> Int
+legalActionCountOf :: [Printing.Printing] -> [Printing.Printing] -> Natural.Type.Natural -> Int
 legalActionCountOf printings buried n =
   let times :: [Printing.Printing] -> [Printing.Printing]
       times = concatMap (List.genericReplicate n)
@@ -408,7 +406,7 @@ legalActionsIn held printings buried =
 -- #8644: Behold the Sinister Six! in hand under the first player's own Hinata,
 -- Dawn-Crowned, which reads its targets, over the first `n` of `named`, no
 -- two sharing a name, in their graveyard and no land, so no aiming pays.
-differentNamesCount :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Natural -> Int
+differentNamesCount :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Natural.Type.Natural -> Int
 differentNamesCount behold hinata named n = legalActionsIn [behold] [hinata] (List.genericTake n named)
 {-# NOINLINE differentNamesCount #-}
 
@@ -485,10 +483,10 @@ loadDrumBoard registry = do
   elves <- fetchOrThrow registry "Llanowar Elves"
   pure (drum : replicate 8 elves)
 
-generic :: Natural -> ManaCost
+generic :: Natural.Type.Natural -> ManaCost.ManaCost
 generic n = ManaCost.MkManaCost [ManaSymbol.Generic n]
 
-colored :: Color.Color -> Int -> ManaCost
+colored :: Color.Color -> Int -> ManaCost.ManaCost
 colored color n = ManaCost.MkManaCost (replicate n (ManaSymbol.OfType (ManaType.Colored color)))
 
 -- #9341: playouts of the search bot's (Search.rollout) under each policy,
@@ -496,12 +494,12 @@ colored color n = ManaCost.MkManaCost (replicate n (ManaSymbol.OfType (ManaType.
 -- Kamahl's Temper mirror the random bot plays, at parun match's default budget;
 -- the argument the playouts' count, each seeded by its index. Its time over
 -- the count is the inverse of rollouts per second.
-playouts :: Registry.Registry Identity.Identity -> GameState -> Playout.Playout -> Word.Word32 -> Integer
+playouts :: Registry.Registry Identity.Identity -> GameState.GameState -> Playout.Playout -> Word.Word32 -> Integer
 playouts registry gs policy count = sum (fmap (playout registry gs policy) (takeWhile (<= count) [1 ..]))
 {-# NOINLINE playouts #-}
 
 -- One of 'playouts', seeded by `seed`.
-playout :: Registry.Registry Identity.Identity -> GameState -> Playout.Playout -> Word.Word32 -> Integer
+playout :: Registry.Registry Identity.Identity -> GameState.GameState -> Playout.Playout -> Word.Word32 -> Integer
 playout registry gs policy seed =
   let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 300, SearchBudget.candidates = 0, SearchBudget.playout = policy, SearchBudget.mistakes = 0, SearchBudget.method = SearchMethod.Flat}
    in Either.fromRight 0 (Identity.runIdentity (Play.Game.playing (seeded seed) (Search.rollout registry budget Weights.neutral (pure ()) Engine.resumePriority (PlayerId.MkPlayerId 0) [] gs)))
@@ -511,7 +509,7 @@ seeded :: Word.Word32 -> Generator.Generator
 seeded n = Play.Generator.fromKey (Key.UnsafeKey (Seq.fromList (n : replicate 7 0)))
 
 -- The game at that decision.
-decisionIn :: Registry.Registry Identity.Identity -> Deck.Deck -> IO GameState
+decisionIn :: Registry.Registry Identity.Identity -> Deck.Deck -> IO GameState.GameState
 decisionIn registry deck =
   let lifted = Registry.hoist Trans.lift registry
       capture = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
@@ -520,7 +518,7 @@ decisionIn registry deck =
               Play.Game.underneath (State.put (Just (Asked.game asked)))
               Play.Game.stop (Text.pack "found")
         _ -> Answerer.unwrap (Play.Game.bot lifted) asked
-      taken = snd (Identity.runIdentity (State.runStateT (Play.Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (seeded 3) Map.empty (Command.seated 1 (deck NonEmpty.:| [deck]))) Nothing))
+      taken = snd (Identity.runIdentity (State.runStateT (Play.Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (seeded 3) Map.empty (Command.seated 1 (deck :| [deck]))) Nothing))
    in maybe (Exception.throwIO (userError "no decision from turn 3 on")) pure taken
 
 main :: IO ()

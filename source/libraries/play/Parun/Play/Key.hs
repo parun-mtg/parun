@@ -6,6 +6,7 @@ import qualified Control.Exception as Exception
 import Data.Bits ((.&.), (.|.))
 import qualified Data.Bits as Bits
 import qualified Data.ByteString as ByteString
+import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Data.Word as Word
@@ -31,7 +32,7 @@ fromBytes bytes =
       word = foldr (\b w -> Bits.shiftL w 8 .|. Word8.toWord32 b) 0
       chunked xs = case splitAt 4 xs of
         ([], _) -> Seq.empty
-        (chunk, rest) -> word chunk Seq.<| chunked rest
+        (chunk, rest) -> word chunk <| chunked rest
    in if ByteString.length bytes == 32
         then Just (Key.UnsafeKey (chunked (ByteString.unpack bytes)))
         else Nothing

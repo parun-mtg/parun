@@ -1,7 +1,7 @@
 module Parun.Types.Claim where
 
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Selection as Selection
@@ -26,7 +26,7 @@ data Claim = MkClaim
     pool :: Set.Set ObjectId.ObjectId,
     -- | How many objects the claim takes, or with a selection how many disjoint
     -- selections of them.
-    count :: Natural,
+    count :: Natural.Natural,
     -- | What each selection's objects must be together, where not every group
     -- of them serves the claim.
     selection :: Maybe Selection.Selection

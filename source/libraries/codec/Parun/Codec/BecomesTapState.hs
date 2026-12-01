@@ -2,7 +2,7 @@
 
 module Parun.Codec.BecomesTapState where
 
-import qualified Control.Monad as Monad
+import Control.Monad ((>=>))
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.ActingPermanent as ActingPermanent
@@ -29,7 +29,7 @@ import qualified Parun.Types.TapState as TapState.Type
 -- declaration itself. Each is refused, and Parun.Codec.BecomesTapStateSpec's
 -- "rejects" cases prove the refusals.
 codec :: Codec.Codec BecomesTapState.BecomesTapState
-codec = Fields.objectWith (tapperOnPlainTap Monad.>=> causeOnPlainTap) $ do
+codec = Fields.objectWith (tapperOnPlainTap >=> causeOnPlainTap) $ do
   status <- Fields.required "status" TapState.codec BecomesTapState.status
   actor <- Fields.required "actor" ActingPermanent.codec BecomesTapState.actor
   batching <- Fields.defaulted "batching" Batching.Type.EachOccurrence Batching.codec BecomesTapState.batching

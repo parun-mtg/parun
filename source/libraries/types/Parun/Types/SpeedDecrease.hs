@@ -1,6 +1,6 @@
 module Parun.Types.SpeedDecrease where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 
@@ -33,6 +33,6 @@ data SpeedDecrease = MkSpeedDecrease
     -- Shadows the Prelude's `floor`, deliberately and for the reason
     -- Parun.Types.Count's `filter` does: the wire format's key is the field name,
     -- and the printed word is the right one.
-    floor :: Natural
+    floor :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

@@ -3,6 +3,7 @@ module Parun.Oracle.Keyword where
 
 import qualified Data.Char as Char
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -123,7 +124,7 @@ printed self keyword = case keyword of
   Keyword.TrampleOverPlaneswalkers -> [Text.pack "Trample over planeswalkers"]
   Keyword.Vigilance -> [Text.pack "Vigilance"]
   Keyword.Ward w -> case (Ward.perEach w, Ward.cost w) of
-    (Nothing, only NonEmpty.:| []) -> Cost.keyworded self (keywordWord self) (Text.pack "Ward") only
+    (Nothing, only :| []) -> Cost.keyworded self (keywordWord self) (Text.pack "Ward") only
     -- "Ward--Discard a card or pay {2}." (Titania, Rugged Rumbler).
     (Nothing, options) -> fmap (\(second, _) -> Text.pack "Ward\8212" <> Prose.sentence second) (Cost.paymentChoice self (keywordWord self) options)
     (Just _, _) -> []

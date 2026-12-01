@@ -7,11 +7,10 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Types.AbilityKind as AbilityKind
-import Parun.Types.ActivatedAbility (ActivatedAbility)
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
@@ -47,7 +46,7 @@ grants optionOn pc =
 
 -- | CR 804.2: "{T}: Target teammate gains control of this creature. Activate
 -- only as a sorcery."
-ability :: ActivatedAbility Card (GrantedAbility.GrantedAbility Card)
+ability :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ability =
   let slot = TargetSlot.required Pool.Players (Just (Filter.IsPlayer PlayerRelation.Teammate))
       effect = Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (ObjectRef.EachMatching Filter.IsSource) Nothing (PlayerRef.InSlot teammate))

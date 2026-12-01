@@ -1,7 +1,7 @@
 module Parun.Types.Activations where
 
-import Numeric.Natural (Natural)
-import Parun.Types.Claim (Claim)
+import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Claim as Claim
 
 -- | What a payment could get out of ONE mana ability: how many times over it
 -- could activate it right now, and what each of those activations spends.
@@ -19,14 +19,14 @@ import Parun.Types.Claim (Claim)
 -- the reader multiplies by however many it takes.
 data Activations = MkActivations
   { -- | CR 118.3: how many times in a row this player could pay the cost.
-    times :: Natural,
+    times :: Natural.Natural,
     -- | What one activation spends out of a pool of objects, on whichever axis it
     -- spends it (Parun.Types.ClaimAxis): CR 701.21a's sacrifice, a discard, an
     -- exile from a graveyard, or the untapped-ness a tapping cost takes.
-    claims :: [Claim],
+    claims :: [Claim.Claim],
     -- | CR 119.4: the life one activation pays.
-    life :: Natural,
+    life :: Natural.Natural,
     -- | CR 107.14: the energy one activation pays.
-    energy :: Natural
+    energy :: Natural.Natural
   }
   deriving (Eq, Ord, Show)
