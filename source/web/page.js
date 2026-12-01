@@ -16,6 +16,9 @@ if (offered) engineUrl.searchParams.set("offer", offered);
 // The auto-pass level last chosen (Parun.Web.Question.Level) starts the game.
 const level = localStorage.getItem("parun-level");
 if (level !== null) engineUrl.searchParams.set("level", level);
+// Your name last chosen (Parun.Browser.keepName) names your seat.
+const named = localStorage.getItem("parun-name");
+if (named) engineUrl.searchParams.set("name", named);
 const engine = new Worker(engineUrl, { type: "module" });
 // The decks saved in this browser go to the engine first (engine.js), each
 // kept as parun-deck:<slug>, with the game in progress kept as parun-game
@@ -836,6 +839,10 @@ engine.onmessage = ({ data }) => {
   else if ("cardChunks" in data) cardChunks = data.cardChunks;
   else if ("save" in data) localStorage.setItem(deckKey + data.save.slug, data.save.text);
   else if ("forget" in data) localStorage.removeItem(deckKey + data.forget);
+  else if ("name" in data) {
+    if (data.name) localStorage.setItem("parun-name", data.name);
+    else localStorage.removeItem("parun-name");
+  }
   else if ("link" in data) linkStep(data.link);
   else if ("game" in data) keepGame(data.game);
   else if ("locate" in data) locate(data.locate);

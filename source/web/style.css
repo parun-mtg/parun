@@ -1433,6 +1433,24 @@ main.lobby.new-game.play-on {
   width: 100%;
 }
 
+/* A seat's name, picked from the list or typed (Parun.Web.Lobby.seatNameField):
+   its box under its label, on its seat's card or atop the join screen. */
+.seat-name-field {
+  margin: -6px 16px 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.join-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  margin-bottom: 1em;
+  .seat-name-field {
+    margin: 0;
+  }
+}
+
 /* An invited player's seat: the link to send, the box their code goes in. */
 .lobby-seat.invite {
   border-style: dashed;

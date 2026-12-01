@@ -1212,6 +1212,7 @@ import qualified Parun.Web.LinkSpec
 import qualified Parun.Web.LoadingSpec
 import qualified Parun.Web.LobbySpec
 import qualified Parun.Web.ManaSpec
+import qualified Parun.Web.NameSpec
 import qualified Parun.Web.NavigateSpec
 import qualified Parun.Web.RejoinSpec
 import qualified Parun.Web.ReplaySpec
@@ -2466,6 +2467,7 @@ spec s dataRoot reference corpus = do
   Parun.Web.LinkSpec.spec s
   Parun.Web.IconSpec.spec s
   Parun.Web.ManaSpec.spec s
+  Parun.Web.NameSpec.spec s
   Parun.Web.RejoinSpec.spec s
   Parun.Web.ReplaySpec.spec s
   Parun.Web.RouteSpec.spec s

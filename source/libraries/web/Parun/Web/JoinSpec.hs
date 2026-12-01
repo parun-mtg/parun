@@ -9,6 +9,7 @@ import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Join as Join
 import qualified Parun.Web.Link as Link
+import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Route as Route
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -25,7 +26,7 @@ spec s = Spec.describe s "Parun.Web.Join" $ do
   Spec.describe s "yourDeck" $ do
     Spec.it s "is the deck chosen, else one the host says you have chosen, unnamed" $ do
       let held = (Join.new Route.MkGathering) {Join.places = [place "Player 1" (Just False) False, place "You" (Just False) False]}
-          unchosen = (Join.new Route.MkGathering) {Join.places = [Link.MkPlace (Text.pack "You") Link.MkChoosing (Just False) False Set.empty]}
+          unchosen = (Join.new Route.MkGathering) {Join.places = [Link.MkPlace Nothing True Nothing Link.MkChoosing (Just False) False Set.empty]}
       Spec.assertEqWith s "the host's" (Join.yourDeck held) (Just (Text.pack "The deck you played"))
       Spec.assertEqWith s "none chosen anywhere" (Join.yourDeck unchosen) Nothing
       Spec.assertEqWith s "chosen here" (Join.yourDeck (Join.update (Join.MkPick mine) Text.empty decked)) (Just (Text.pack "Mine"))
@@ -34,6 +35,22 @@ spec s = Spec.describe s "Parun.Web.Join" $ do
       let screen = (Join.update (Join.MkPick mine) Text.empty decked) {Join.places = [place "Player 1" (Just False) False, place "You" (Just False) False, (place "Player 3" Nothing True) {Link.deck = Link.MkRandom}, (place "Player 4" (Just False) False) {Link.deck = Link.MkChoosing}]}
       Spec.assertEq s (Join.labels screen) (fmap Text.pack ["Player 1's deck", "Mine", "Random deck", "Choosing a deck"])
       Spec.assertBool s (Text.isInfixOf (Text.pack "Player 1's deck") (Html.toText (Join.view screen {Join.connected = True}))) "shown"
+  Spec.describe s "names" $ do
+    Spec.it s "names you as picked or typed, and calls your seat You whatever it is sent" $ do
+      let named = Join.update Join.MkName (Text.pack "Maya") (Join.new Route.MkGathering)
+          seats = [(place "Player 1" (Just True) False) {Link.who = Just (Text.pack "Zoe")}, (place "You" (Just False) False) {Link.who = Just (Text.pack "Maya")}, place "Player 3" Nothing True]
+          shown = Html.toText (Join.view named {Join.connected = True, Join.places = seats})
+      Spec.assertEqWith s "listed" (Join.yourName named) (Just (Name.MkListed (Text.pack "Maya")))
+      Spec.assertEqWith s "typed" (Join.yourName (Join.update Join.MkName (Text.pack "Jo") named)) (Just (Name.MkTyped (Text.pack "Jo")))
+      Spec.assertEqWith s "labelled" (Link.placeLabels seats) (fmap Text.pack ["Zoe", "You", "Player 3"])
+      Spec.assertBool s (all ((`Text.isInfixOf` shown) . Text.pack) ["<span class=\"slot-title\">Zoe</span>", "<span class=\"slot-title\">You</span>", "id=\"join-name\"", "<datalist id=\"seat-names\">"]) "shown"
+    Spec.it s "tells the host your name again only where a lobby gathering shows your seat with another" $ do
+      let seated who = [place "Player 1" (Just True) False, (place "You" (Just False) False) {Link.who = who}]
+          screen named stage' who = (Join.new stage') {Join.yourName = Name.chosen (Text.pack named), Join.places = seated who}
+      Spec.assertBool s (Join.retell (screen "Maya" Route.MkGathering Nothing)) "lost after a Rematch"
+      Spec.assertBool s (not (Join.retell (screen "Maya" Route.MkGathering (Just (Text.pack "Maya"))))) "told"
+      Spec.assertBool s (not (Join.retell (screen "Jo" Route.MkGathering Nothing))) "typed, so never told"
+      Spec.assertBool s (not (Join.retell (screen "Maya" Route.MkSeated Nothing))) "a game played on"
   Spec.describe s "view" $ do
     Spec.it s "shows the decks as the lobby does: shelves, filters, tiles with their colours" $ do
       let shown = Html.toText (Join.view decked {Join.browser = (Join.browser decked) {DeckBrowser.shelf = DeckBrowser.MkSaved}})
@@ -78,4 +95,5 @@ spec s = Spec.describe s "Parun.Web.Join" $ do
   where
     mine = Text.pack "saved/mine"
     decked = (Join.new Route.MkGathering) {Join.browser = DeckBrowser.withDecks (Seq.fromList [mine, Text.pack "sets/fdc/calling-all-angels"]) Map.empty Map.empty DeckBrowser.new}
-    place who ready bot = Link.MkPlace (Text.pack who) Link.MkChosen ready bot Set.empty
+    place :: String -> Maybe Bool -> Bool -> Link.Place
+    place who ready bot = Link.MkPlace Nothing (who == "You") Nothing Link.MkChosen ready bot Set.empty

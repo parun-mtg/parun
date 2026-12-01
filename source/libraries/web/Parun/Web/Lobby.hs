@@ -71,6 +71,7 @@ import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Icon as Icon
 import qualified Parun.Web.Link as Link
+import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Route as Route
 import qualified Text.Read as Read
 
@@ -103,6 +104,10 @@ data Lobby = MkLobby
     -- (Parun.Play.Opponent), by its place in 'theirs'; 'BotSettings.defaultBot' in a
     -- place absent ('botAt').
     bots :: Map.Map Int (Difficulty.Difficulty, Persona.Persona),
+    -- | Each seat's name (Parun.Web.Name) by its place at the table, yours
+    -- first: yours, each played on this screen, and each bot's, drawn
+    -- ('botsNamed'); an invited player's is its invite's ('guestName').
+    naming :: Map.Map Int Name.Name,
     -- | Whether a game is in progress, set aside for this lobby, which
     -- starting another abandons.
     paused :: Bool,
@@ -456,6 +461,8 @@ data Invite = MkInvite
     -- | Their deck's list, once they chose one, its name not sent
     -- (Link.MkHello).
     guestDeck :: Maybe Text.Text,
+    -- | Their name, if it is on the list (Link.MkHello).
+    guestName :: Maybe Name.Name,
     -- | Whether they are ready to start.
     guestReady :: Bool,
     -- | Why the connection failed or ended.
@@ -470,7 +477,7 @@ inviteStage lobby = if Maybe.isJust (playingOn lobby) then Route.MkSeated else R
 
 -- | An invite just made over link number `n`: no link yet, nothing typed.
 newInvite :: Int -> Invite
-newInvite n = MkInvite n Nothing Text.empty False Nothing False Nothing
+newInvite n = MkInvite n Nothing Text.empty False Nothing Nothing False Nothing
 
 -- | The seat whose invite has link number `n`.
 seatOfLink :: Int -> Lobby -> Maybe Int
@@ -533,6 +540,10 @@ data Event
     -- played on at this place at the table, to the one whose name is
     -- chosen.
     MkPersona Int
+  | -- | Names the seat at this place at the table, yours first, as the value
+    -- typed or picked gives it (Parun.Web.Name.chosen), or unnames it: yours,
+    -- or one played on this screen ('nameable').
+    MkName Int
   | -- | In a game played on, fills the seat at this place at the table as
     -- the value chosen names ('fillingChoices').
     MkFill Int
@@ -599,6 +610,7 @@ new =
       locals = Map.empty,
       ready = False,
       bots = Map.empty,
+      naming = Map.empty,
       paused = False,
       abandoning = Nothing,
       options = noOptions,
@@ -949,6 +961,7 @@ newGameUpdated event typed lobby = case event of
                 invites = Map.mapKeys moved (Map.delete i (invites lobby)),
                 locals = Map.mapKeys moved (Map.delete i (locals lobby)),
                 bots = Map.mapKeys moved (Map.delete i (bots lobby)),
+                naming = Map.mapKeys placed (Map.delete (i + 1) (naming lobby)),
                 -- Yours is the table's first place, before each in 'theirs'.
                 teams = Map.mapKeys placed (Map.delete (i + 1) (teams lobby)),
                 emperors = placed <$> Map.filter (/= i + 1) (emperors lobby),
@@ -962,6 +975,9 @@ newGameUpdated event typed lobby = case event of
   MkReplyCode i -> lobby {invites = Map.adjust (\invite -> invite {replyCode = typed}) i (invites lobby)}
   MkConnect _ -> lobby
   MkReady -> lobby {ready = not (ready lobby)}
+  MkName place
+    | nameable lobby place -> lobby {naming = Map.alter (const (Name.chosen typed)) place (naming lobby)}
+    | otherwise -> lobby
   MkFill _ -> lobby
   MkTakeSeat _ -> lobby
   MkDifficulty i -> maybe lobby (\d -> styled i (\(_, p) -> (d, p))) (Opponent.named Opponent.difficultyName (Text.unpack typed))
@@ -996,20 +1012,56 @@ newGameUpdated event typed lobby = case event of
       | removable lobby i = lobby {bots = Map.insert i (f (botAt i (bots lobby))) (bots lobby)}
       | otherwise = lobby
 
+-- | Whether the seat at this place at the table, yours first, is named
+-- here: yours, or one played on this screen.
+nameable :: Lobby -> Int -> Bool
+nameable lobby place = place == 0 || Map.member (place - 1) (locals lobby)
+
+-- | Each bot's seat named, of a new game, that has no name, each drawn by
+-- `draw`, given how many there are to draw from, of the listed names no
+-- other seat holds (Parun.Web.Name.drawn).
+botsNamed :: (Monad m) => (Int -> m Int) -> Lobby -> m Lobby
+botsNamed draw lobby
+  | Maybe.isJust (playingOn lobby) = pure lobby
+  | otherwise = Monad.foldM name lobby [i + 1 | i <- [0 .. length (theirs lobby) - 1], Map.notMember i (invites lobby), Map.notMember i (locals lobby), Map.notMember (i + 1) (naming lobby)]
+  where
+    name current place = do
+      let held = seatNames current
+      r <- draw (length (Name.free held))
+      pure (maybe current (\named -> current {naming = Map.insert place named (naming current)}) (Name.drawn r held))
+
+-- | Each seat's name, by its place at the table, yours first, of a new
+-- game: an invited player's their invite's, every other's 'naming'.
+seatNames :: Lobby -> [Maybe Name.Name]
+seatNames lobby = Map.lookup 0 (naming lobby) : [maybe (Map.lookup (i + 1) (naming lobby)) guestName (Map.lookup i (invites lobby)) | i <- [0 .. length (theirs lobby) - 1]]
+
+-- | Each seat's label as the lobby shows it, of a new game, by its place at
+-- the table, yours first: its name (Parun.Web.Name.labels), else its
+-- 'seatName'.
+seatLabels :: Lobby -> [Text.Text]
+seatLabels lobby = Name.labels (zip (fmap (Text.pack . seatName) (MkMine : fmap MkTheirs [0 .. length (theirs lobby) - 1])) (seatNames lobby))
+
+-- | A seat's label as the lobby shows it ('seatLabels').
+slotLabel :: Lobby -> Slot -> String
+slotLabel lobby slot =
+  let place = case slot of
+        MkMine -> 0
+        MkTheirs i -> i + 1
+   in maybe (seatName slot) Text.unpack (Maybe.listToMaybe (drop place (seatLabels lobby)))
+
 -- | Whether the seat at this place in 'theirs' may be unseated: it is
 -- seated.
 removable :: Lobby -> Int -> Bool
 removable lobby i = i >= 0 && i < length (theirs lobby)
 
 -- | The lobby once the page of the player invited to this slot said this
--- (Parun.Web.Link): their deck, but in a game played on, whose decks are
--- fixed, and whether they are ready.
+-- (Parun.Web.Link): their name, their deck, but in a game played on, whose
+-- decks are fixed, and whether they are ready.
 heard :: Int -> Link.Message -> Lobby -> Lobby
 heard i message lobby =
   let adjust f = lobby {invites = Map.adjust f i (invites lobby)}
    in settled lobby $ case message of
-        Link.MkHello contents
-          | Maybe.isNothing (playingOn lobby) -> adjust (\invite -> invite {guestDeck = Just contents})
+        Link.MkHello name contents -> adjust (\invite -> invite {guestName = name >>= Name.listed, guestDeck = if Maybe.isNothing (playingOn lobby) then contents Applicative.<|> guestDeck invite else guestDeck invite})
         Link.MkReady on -> adjust (\invite -> invite {guestReady = on})
         _ -> lobby
 
@@ -1070,21 +1122,25 @@ guestDecked :: Lobby -> Invite -> Bool
 guestDecked lobby invite = Maybe.isJust (playingOn lobby) || Maybe.isJust (guestDeck invite)
 
 -- | The match-up as the player invited to this slot is shown it, each seat
--- with its team where the game has teams (CR 808.1), each deck coloured by
--- its name (`named`) or, a guest's, by its list (`listed`); in a game
--- played on, 'playOnPlaces'.
+-- with its name where it is on the list, theirs marked, and its team where
+-- the game has teams (CR 808.1), each deck coloured by its name (`named`)
+-- or, a guest's, by its list (`listed`); in a game played on,
+-- 'playOnPlaces'.
 placesFor :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Int -> Lobby -> [Link.Place]
 placesFor named listed i lobby
   | Just table <- playingOn lobby = playOnPlaces i lobby table
   | otherwise = newGamePlaces named listed i lobby
 
 -- | A game played on as the player invited to the seat at place `i` at the
--- table is shown it: each seat by its name, its deck chosen, uncoloured;
+-- table is shown it: each seat by its number, its deck chosen, uncoloured;
 -- whether the host and each player invited is ready; and each seat a bot or
 -- the goldfish plays marked a bot's.
+--
+-- Seat names (Parun.Web.Name) are not implemented in a game played on
+-- (#10729).
 playOnPlaces :: Int -> Lobby -> PlayOn -> [Link.Place]
 playOnPlaces i lobby table =
-  [ Link.MkPlace (if place == i then Text.pack "You" else Wording.player pid) Link.MkChosen readiness botted Set.empty
+  [ Link.MkPlace Nothing (place == i) Nothing Link.MkChosen readiness botted Set.empty
   | place <- [0 .. length (places table) - 1],
     let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
         hosting = pid == Link.host (begun table)
@@ -1100,16 +1156,18 @@ playOnPlaces i lobby table =
 -- | 'placesFor' a new game.
 newGamePlaces :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Int -> Lobby -> [Link.Place]
 newGamePlaces named listed i lobby =
-  Link.MkPlace (onTeam 0 (Text.pack "Player 1")) (maybe Link.MkChoosing (const Link.MkChosen) (mine lobby)) (Just (ready lobby)) False (foldMap named (mine lobby))
+  Link.MkPlace (wire 0) False (onTeam 0) (maybe Link.MkChoosing (const Link.MkChosen) (mine lobby)) (Just (ready lobby)) False (foldMap named (mine lobby))
     : [ case Map.lookup j (invites lobby) of
-          Just invite -> Link.MkPlace (onTeam (j + 1) (if j == i then Text.pack "You" else Text.pack (seatName (MkTheirs j)))) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
-          Nothing -> Link.MkPlace (onTeam (j + 1) (Text.pack (seatName (MkTheirs j)))) (maybe Link.MkRandom (const Link.MkChosen) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
+          Just invite -> Link.MkPlace (wire (j + 1)) (j == i) (onTeam (j + 1)) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
+          Nothing -> Link.MkPlace (wire (j + 1)) False (onTeam (j + 1)) (maybe Link.MkRandom (const Link.MkChosen) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
       | (j, held) <- zip [0 ..] (theirs lobby)
       ]
   where
-    onTeam place name
-      | teamed lobby = name <> Text.pack ", " <> Wording.team (TeamId.MkTeamId (teamAt lobby place)) <> Text.pack (if crowned place then ", emperor" else "")
-      | otherwise = name
+    -- A seat's name only where it is on the list: a typed one stays here.
+    wire place = Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))) >>= Name.onWire
+    onTeam place
+      | teamed lobby = Just (teamAt lobby place, crowned place)
+      | otherwise = Nothing
     crowned place = Emperors.isEmperor (seatEmperors lobby) (Command.idOf (Int.toNaturalSaturating place + 1))
 
 -- | The game's options as an invited player is told them, each a label and
@@ -1189,12 +1247,13 @@ waiting lobby = case blocking lobby of
       | otherwise -> Just (invitedName lobby i <> " is not ready yet.")
     [] -> Nothing
 
--- | The name of the seat invite `i` takes: by its place in 'theirs', or in a
--- game played on by its place at the table (Parun.Play.Wording.player).
+-- | The name of the seat invite `i` takes: by its place in 'theirs'
+-- ('slotLabel'), or in a game played on by its place at the table
+-- (Parun.Play.Wording.player).
 invitedName :: Lobby -> Int -> String
 invitedName lobby i
   | Maybe.isJust (playingOn lobby) = Text.unpack (Wording.player (PlayerId.MkPlayerId (Int.toNaturalSaturating i)))
-  | otherwise = seatName (MkTheirs i)
+  | otherwise = slotLabel lobby (MkTheirs i)
 
 -- | Whether Start, or Ready with players invited, may be pressed.
 pressable :: Lobby -> Bool
@@ -1245,9 +1304,9 @@ playOnView lobby table =
             | otherwise = case filling of
                 Link.MkFilledByBot {} -> Icon.icon [] Icon.MkBot
                 Link.MkFilledHere Link.MkYours -> Element.string "Y"
-                Link.MkFilledHere Link.MkHandedOver -> Element.string "P"
+                Link.MkFilledHere Link.MkHandedOver -> Element.string (show (place + 1))
                 Link.MkFilledByGoldfish -> Element.string "G"
-                Link.MkFilledByInvite -> Element.string "P"
+                Link.MkFilledByInvite -> Element.string (show (place + 1))
           invited = Map.lookup place (invites lobby)
        in Element.el "div" (["lobby-seat", "play-on-seat"] <> ["on" | yours]) [] $
             Element.el
@@ -1313,15 +1372,16 @@ seatsView lobby =
   Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
     [ Element.el "h1" [] [] [Element.string "New game"],
       Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
-      seat MkMine (Element.string "Y") (mine lobby) (teamMenu 0) []
+      nameList,
+      seat MkMine (avatarOf 0 (Element.string "Y")) (mine lobby) (nameField 0 : teamMenu 0) []
     ]
       <> concat
         [ Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]
             : case Map.lookup i (invites lobby) of
-              Just invite -> [inviteView i invite (teamMenu (i + 1) <> remove i)]
+              Just invite -> [inviteView i (Text.pack (slotLabel lobby (MkTheirs i))) (avatarOf (i + 1) (Element.string (show (i + 2)))) invite (teamMenu (i + 1) <> remove i)]
               Nothing -> case Map.lookup i (locals lobby) of
-                Just sitting -> [seat (MkTheirs i) (Element.string (if sitting == Link.MkYours then "Y" else "P")) held (teamMenu (i + 1)) (remove i)]
-                Nothing -> [seat (MkTheirs i) (Icon.icon [] Icon.MkBot) held (BotSettings.botView (show i) (MkDifficulty i) (MkPersona i) (botAt i (bots lobby)) : teamMenu (i + 1)) (remove i)]
+                Just sitting -> [seat (MkTheirs i) (avatarOf (i + 1) (Element.string (if sitting == Link.MkYours then "Y" else show (i + 2)))) held (nameField (i + 1) : teamMenu (i + 1)) (remove i)]
+                Nothing -> [seat (MkTheirs i) (avatarOf (i + 1) (Icon.icon [] Icon.MkBot)) held (BotSettings.botView (show i) (MkDifficulty i) (MkPersona i) (botAt i (bots lobby)) : teamMenu (i + 1)) (remove i)]
         | (i, held) <- zip [0 ..] others
         ]
       <> [ Element.el
@@ -1344,6 +1404,9 @@ seatsView lobby =
       <> [optionsView lobby, startView lobby]
   where
     others = theirs lobby
+    -- A named seat's initial, else `unnamed`, by its place at the table.
+    avatarOf place unnamed = maybe unnamed (Element.text . Name.initial) (Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))))
+    nameField place = seatNameField ("seat-name-" <> show place) (MkName place) (Map.lookup place (naming lobby))
     -- The seat's team where the game has teams, by its place at the table.
     teamMenu place =
       [ Element.el
@@ -1359,7 +1422,7 @@ seatsView lobby =
           ]
       | teamed lobby
       ]
-    remove i = [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDrop i), Element.attr "aria-label" (Text.pack ("Remove " <> seatName (MkTheirs i)))] [Element.string "Remove"] | removable lobby i]
+    remove i = [Element.el "button" ["quiet", "drop-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkDrop i), Element.attr "aria-label" (Text.pack ("Remove " <> slotLabel lobby (MkTheirs i)))] [Element.string "Remove"] | removable lobby i]
     seat which avatar held below extra =
       let on = choosing lobby == which
        in Element.el
@@ -1374,7 +1437,7 @@ seatsView lobby =
                   "span"
                   ["seat-head"]
                   []
-                  ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.string (seatName which)]]
+                  ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.string (slotLabel lobby which)]]
                       <> [Element.el "span" ["chip", "bot"] [] [Element.string "Bot"] | MkTheirs i <- [which], Map.notMember i (locals lobby)]
                       <> [Element.el "span" ["chip", "choosing"] [] [Element.string "Choosing a deck"] | on, Maybe.isNothing held]
                   ),
@@ -1399,7 +1462,7 @@ optionsView lobby =
   Element.el "fieldset" ["game-options"] [] $
     [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"]]
       <> [optionMenu "option-variant" MkVariant "Variant" [(value, label, option == variant chosen') | (option, (value, label)) <- variants] | multiplayer (seatCount lobby), not (archenemyGame lobby)]
-      <> [ optionMenu ("emperor-" <> show team) (MkEmperorSeat team) (Text.unpack (Wording.team (TeamId.MkTeamId team)) <> "'s emperor") [(show place, seatName (if place == 0 then MkMine else MkTheirs (place - 1)), Just place == emperorOf lobby team) | place <- membersOf lobby team]
+      <> [ optionMenu ("emperor-" <> show team) (MkEmperorSeat team) (Text.unpack (Wording.team (TeamId.MkTeamId team)) <> "'s emperor") [(show place, slotLabel lobby (if place == 0 then MkMine else MkTheirs (place - 1)), Just place == emperorOf lobby team) | place <- membersOf lobby team]
          | variantOf lobby == MkEmperor,
            team <- teamsSeated lobby
          ]
@@ -1408,7 +1471,7 @@ optionsView lobby =
          ]
       <> [toggle "option-single-planar-deck" MkSinglePlanarDeck (singlePlanarDeck chosen') "Single planar deck" "Every seat's planar deck is shuffled into one." | planechase chosen']
       <> [toggle "option-archenemy" MkArchenemy (archenemyGame lobby) "Archenemy" "One seat, the archenemy, plays its list's scheme deck, or one dealt from the schemes, against every other."]
-      <> [ optionMenu "option-archenemy-seat" MkArchenemySeat "The archenemy" [(show place, seatName (if place == 0 then MkMine else MkTheirs (place - 1)), Just place == archenemy chosen') | place <- [0 .. Natural.toIntSaturating (seatCount lobby) - 1]]
+      <> [ optionMenu "option-archenemy-seat" MkArchenemySeat "The archenemy" [(show place, slotLabel lobby (if place == 0 then MkMine else MkTheirs (place - 1)), Just place == archenemy chosen') | place <- [0 .. Natural.toIntSaturating (seatCount lobby) - 1]]
          | archenemyGame lobby
          ]
       <> [clockMenu lobby]
@@ -1487,7 +1550,7 @@ browserView lobby =
           "div"
           ["browser-head"]
           []
-          [ Element.el "h2" [] [] [Element.string ("Deck for " <> seatName (choosing lobby))],
+          [ Element.el "h2" [] [] [Element.string ("Deck for " <> slotLabel lobby (choosing lobby))],
             Element.button ["open-import"] (MkBrowse DeckBrowser.MkOpenImport) [Element.string "Import a deck"],
             Element.button ["open-builder"] MkOpenBuilder [Element.string "Build a deck"]
           ]
@@ -1507,7 +1570,7 @@ browserView lobby =
 detailView :: Lobby -> Html.Html Event
 detailView lobby =
   Element.el "aside" ["detail"] [Element.attr "aria-label" (Text.pack "Deck chosen")] $
-    Element.el "span" ["eyebrow"] [] [Element.string (if choosing lobby == MkMine then "Your deck" else seatName (choosing lobby) <> "'s deck")]
+    Element.el "span" ["eyebrow"] [] [Element.string (if choosing lobby == MkMine then "Your deck" else slotLabel lobby (choosing lobby) <> "'s deck")]
       : case chosen lobby (choosing lobby) of
         Nothing ->
           [ Element.el "h2" [] [] [Element.string (if choosing lobby == MkMine then "No deck yet" else "Random deck")],
@@ -1522,12 +1585,13 @@ detailView lobby =
                ]
             <> fmap (fmap MkBrowse) (DeckBrowser.exportedView (browser lobby) name)
 
--- | A slot a player from another browser takes: the link to send them, the
--- box their reply code goes in, and once connected their deck and whether
--- they are ready; the warning that the host sees every card; and `extra`,
--- the way to unseat it where there is one.
-inviteView :: Int -> Invite -> [Html.Html Event] -> Html.Html Event
-inviteView i invite extra =
+-- | A slot a player from another browser takes, under this label and
+-- avatar: the link to send them, the box their reply code goes in, and once
+-- connected their deck and whether they are ready; the warning that the
+-- host sees every card; and `extra`, the way to unseat it where there is
+-- one.
+inviteView :: Int -> Text.Text -> Html.Html Event -> Invite -> [Html.Html Event] -> Html.Html Event
+inviteView i label avatar invite extra =
   Element.el
     "div"
     ["lobby-seat", "invite"]
@@ -1540,7 +1604,7 @@ inviteView i invite extra =
               "span"
               ["seat-head"]
               []
-              ( [Element.el "span" ["avatar"] [] [Element.string "P"], Element.el "strong" ["seat-name"] [] [Element.string (seatName (MkTheirs i))]]
+              ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text label]]
                   <> [Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")] | connected invite]
               ),
             Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text (maybe (Text.pack (if connected invite then "Choosing a deck\x2026" else "Not connected")) (const (Link.seatDeck (seatOf i))) (guestDeck invite))]],
@@ -1549,6 +1613,36 @@ inviteView i invite extra =
       ]
       <> inviteSteps i invite
       <> [Element.el "div" ["seat-actions"] [] extra | not (null extra)]
+
+-- | The names a seat may pick (Parun.Web.Name.roster), which each
+-- 'seatNameField' offers.
+nameList :: Html.Html msg
+nameList = Element.el "datalist" [] [Element.attr "id" (Text.pack "seat-names")] [Element.el "option" [] [Element.attr "value" name] [] | name <- Name.roster]
+
+-- | The box a seat's name is picked from 'nameList' or typed in, its field's
+-- id, the event its change sends and the name it holds.
+seatNameField :: String -> msg -> Maybe Name.Name -> Html.Html msg
+seatNameField field event current =
+  Element.el
+    "div"
+    ["seat-name-field"]
+    []
+    [ Element.el "label" [] [Element.attr "for" (Text.pack field)] [Element.string "Name"],
+      Element.el
+        "input"
+        ["seat-name-input"]
+        [ Element.attr "id" (Text.pack field),
+          Element.attr "type" (Text.pack "text"),
+          Element.attr "list" (Text.pack "seat-names"),
+          Element.attr "autocomplete" (Text.pack "off"),
+          Element.attr "spellcheck" (Text.pack "false"),
+          Element.attr "maxlength" (Text.pack (show Name.longest)),
+          Element.attr "placeholder" (Text.pack "Pick or type a name"),
+          Element.attr "value" (maybe Text.empty Name.text current),
+          Element.on "change" event
+        ]
+        []
+    ]
 
 -- | How invite `i` connects, until it does: the link to send, the box the
 -- reply code goes in, and Connect; why the connection failed or ended; and

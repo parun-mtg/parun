@@ -66,6 +66,7 @@ import qualified Parun.Web.Join as Join
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Loading as Loading
 import qualified Parun.Web.Lobby as Lobby
+import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Navigate as Navigate
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Rejoin as Rejoin
@@ -93,7 +94,10 @@ data Shell = MkShell
     -- holds.
     yourDeck :: IORef.IORef (Maybe Text.Text),
     -- | The game's options as the lobby last left them (Lobby.Options).
-    gameOptions :: IORef.IORef Lobby.Options
+    gameOptions :: IORef.IORef Lobby.Options,
+    -- | Your name as the lobby or the join screen last left it, which the
+    -- page keeps for later visits (Browser.keepName).
+    yourName :: IORef.IORef (Maybe Name.Name)
   }
 
 -- | The data so far: which chunks arrived, and what has been built from
@@ -154,10 +158,11 @@ start :: IO ()
 start = do
   chosen <- maybe Web.Question.MkStandard (Maybe.fromMaybe Web.Question.MkStandard . Web.Question.levelNamed) <$> Environment.lookupEnv "parun_level"
   built <- maybe (Text.pack "unknown") Text.pack <$> Environment.lookupEnv "parun_build"
+  named <- (>>= Name.chosen . Text.pack) <$> Environment.lookupEnv "parun_name"
   -- A summary that does not read, or a game past the cap, is forgotten.
   (games, gone) <- History.loaded <$> Browser.playedGames
   mapM_ Browser.forgetPlayed gone
-  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing Map.empty [] Nothing Nothing Nothing False Nothing Map.empty [] Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new)
+  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing Map.empty [] Nothing Nothing Nothing False Nothing Map.empty [] Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
   Exception.catch (opening built >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -260,14 +265,16 @@ lobby shell initial said pending = do
   need shell Loading.MkCards
   styles <- IORef.readIORef (opponent shell)
   chosenOptions <- IORef.readIORef (gameOptions shell)
-  heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions} said
+  saved <- IORef.readIORef (yourName shell)
+  heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions, Lobby.naming = Map.alter (<|> saved) 0 (Lobby.naming initial)} said
   go'' heard' Map.empty pending
   where
     -- A game played on is reached from the replays.
     section = if Maybe.isJust (Lobby.playingOn initial) then Bar.MkReplays else Bar.MkPlay
     go' shown told = go'' shown told Nothing
     go'' shown told first = do
-      current <- refreshed shell shown
+      current <- refreshed shell shown >>= Lobby.botsNamed randomBelow
+      keepName shell (Map.lookup 0 (Lobby.naming current))
       IORef.writeIORef (opponent shell) (Lobby.bots current)
       IORef.writeIORef (gameOptions shell) (Lobby.options current)
       -- A game played on holds no deck of yours.
@@ -702,6 +709,14 @@ tableOf shell = do
       IORef.modifyIORef' (loaded shell) $ \l -> l {legalityTable = Just t}
       pure t
 
+-- | Your name kept, and the page told it for later visits where it changed.
+keepName :: Shell -> Maybe Name.Name -> IO ()
+keepName shell name = do
+  kept <- IORef.readIORef (yourName shell)
+  Monad.unless (kept == name) $ do
+    IORef.writeIORef (yourName shell) name
+    Browser.keepName (maybe Text.empty Name.text name)
+
 -- | One of these decks at random.
 randomOf :: Seq.Seq Text.Text -> IO (Maybe Text.Text)
 randomOf among = (`Seq.lookup` among) <$> randomBelow (Seq.length among)
@@ -993,7 +1008,8 @@ joinGame shell stage offer = do
   need shell Loading.MkDecks
   need shell Loading.MkCards
   need shell Loading.MkRules
-  go (Join.new stage)
+  saved <- IORef.readIORef (yourName shell)
+  go (Join.new stage) {Join.yourName = saved}
   where
     n :: Int
     n = 0
@@ -1015,7 +1031,7 @@ joinGame shell stage offer = do
           "open" -> hello current >> go current {Join.connected = True, Join.problem = Nothing}
           "message" -> case Link.decode (build shell) (Browser.said heard') of
             Left problem -> Browser.linkClose n >> go (lost (Lobby.capitalised problem <> Text.pack ".") current)
-            Right (Link.MkMatchup places options) -> go current {Join.places = places, Join.options = options}
+            Right (Link.MkMatchup places options) -> matched current {Join.places = places, Join.options = options}
             Right (Link.MkStart seat seen) -> guestGame current seat seen
             Right _ -> go current
           "closed" -> go (lost hostClosed current)
@@ -1025,17 +1041,21 @@ joinGame shell stage offer = do
           Join.MkReady | Join.connected current -> Link.send hostChannel (Link.MkReady (not (Join.isReady current))) >> go current
           _ -> do
             let next = Join.update event value current
-            Monad.when (Join.connected next && Join.picked next /= Join.picked current) (hello next)
+            keepName shell (Join.yourName next)
+            Monad.when (Join.connected next && (Join.picked next, Join.yourName next) /= (Join.picked current, Join.yourName current)) (hello next)
             go next
         _ -> go current
     hostClosed = Text.pack "The connection to the host closed: ask them for a new link."
     lost problem current = current {Join.connected = False, Join.reply = Nothing, Join.places = [], Join.options = [], Join.problem = Just problem}
-    -- The deck chosen, sent to the host.
+    -- The match-up the host told, your name told it again where its lobby
+    -- lost it (Join.retell).
+    matched current = Monad.when (Join.retell current) (hello current) >> go current
+    -- Your name, where it is on the list, and the deck chosen, sent to the
+    -- host.
     hello current = do
       files <- Maybe.fromMaybe Map.empty . deckFiles <$> IORef.readIORef (loaded shell)
-      Monad.forM_ (Join.picked current >>= flip Map.lookup files) $ \path -> do
-        contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-        Link.send hostChannel (Link.MkHello contents)
+      contents <- traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Join.picked current >>= flip Map.lookup files)
+      Link.send hostChannel (Link.MkHello (Join.yourName current >>= Name.onWire) contents)
     -- The game as this seat, its log starting from what the host says it
     -- has seen, once the registry is built for the cards' text; then its
     -- ending, the channel kept open, until the host's
@@ -1056,7 +1076,7 @@ joinGame shell stage offer = do
             Ending.MkFinished ending -> do
               palette' <- palette <$> IORef.readIORef (loaded shell)
               let placed (place, deck)
-                    | Link.who place == Text.pack "You" = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current))
+                    | Link.yours place = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current))
                     | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place)
                     | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place)
               kept <- remember shell (fmap placed (zip (Join.places current) (Join.labels current))) played
@@ -1067,7 +1087,7 @@ joinGame shell stage offer = do
                     case woke of
                       MkTapped (Screen.MkNav section) _ -> Browser.linkClose n >> pure (Navigate.sectionNext section)
                       MkHeard heard' | Browser.link heard' == n -> case Text.unpack (Browser.kind heard') of
-                        "message" | Right (Link.MkMatchup places options) <- Link.decode (build shell) (Browser.said heard') -> go back {Join.places = places, Join.options = options}
+                        "message" | Right (Link.MkMatchup places options) <- Link.decode (build shell) (Browser.said heard') -> matched back {Join.places = places, Join.options = options}
                         "closed" -> ended True
                         _ -> ended closed
                       MkTapped (Screen.MkEnding Ending.MkRematch) _

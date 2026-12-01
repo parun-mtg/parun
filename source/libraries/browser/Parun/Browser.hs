@@ -130,6 +130,11 @@ want = wantChunk . Prim.toJSString . Text.unpack
 saveDeck :: Text.Text -> Text.Text -> IO ()
 saveDeck slug contents = saveJs (Prim.toJSString (Text.unpack slug)) (Prim.toJSString (Text.unpack contents))
 
+-- | Keeps your name (Parun.Web.Name) for later visits, none for empty:
+-- the page keeps it (page.js), and passes it on as parun_name (engine.js).
+keepName :: Text.Text -> IO ()
+keepName = keepNameJs . Prim.toJSString . Text.unpack
+
 -- | Writes a line to the browser's console.
 logLine :: Text.Text -> IO ()
 logLine = logJs . Prim.toJSString . Text.unpack
@@ -472,6 +477,9 @@ foreign import javascript unsafe "globalThis.parunWant($1)"
 
 foreign import javascript unsafe "globalThis.parunSave($1, $2)"
   saveJs :: Prim.JSString -> Prim.JSString -> IO ()
+
+foreign import javascript unsafe "globalThis.parunKeepName($1)"
+  keepNameJs :: Prim.JSString -> IO ()
 
 foreign import javascript unsafe "console.log($1)"
   logJs :: Prim.JSString -> IO ()
