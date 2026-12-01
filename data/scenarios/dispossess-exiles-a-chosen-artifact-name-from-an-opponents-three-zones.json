@@ -1,0 +1,144 @@
+{
+  "description": "Dispossess names an artifact card and exiles every card with that name from the target opponent's graveyard, hand and library, but names only artifact cards",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Dispossess",
+            "label": "dp"
+          }
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "manaPool": "BBB",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Sol Ring",
+            "label": "lib-ring"
+          },
+          {
+            "card": "Island",
+            "label": "lib-island"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Sol Ring",
+            "label": "yard-ring"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Sol Ring",
+            "label": "hand-ring"
+          },
+          {
+            "card": "Ornithopter"
+          }
+        ],
+        "name": "bob"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$dp"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Grizzly Bears"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Sol Ring"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$lib-ring",
+            "$hand-ring",
+            "$yard-ring"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$lib-island"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "card": "Sol Ring",
+        "count": 3,
+        "player": "bob",
+        "zone": "Exile"
+      }
+    },
+    {
+      "Count": {
+        "card": "Ornithopter",
+        "count": 1,
+        "player": "bob",
+        "zone": "Hand"
+      }
+    }
+  ]
+}

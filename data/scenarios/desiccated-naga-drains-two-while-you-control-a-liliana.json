@@ -48,8 +48,6 @@
         "name": "alice"
       },
       {
-        "battlefield": [],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -69,7 +67,9 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "battlefield": [],
+        "name": "bob"
       }
     ]
   },

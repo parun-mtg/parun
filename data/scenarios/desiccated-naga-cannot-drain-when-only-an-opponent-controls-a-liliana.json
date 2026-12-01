@@ -36,21 +36,6 @@
         "name": "alice"
       },
       {
-        "battlefield": [
-          {
-            "card": "Liliana, Death Mage",
-            "label": "theirs",
-            "counters": [
-              {
-                "key": {
-                  "type": "Loyalty"
-                },
-                "value": 4
-              }
-            ]
-          }
-        ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -70,7 +55,22 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "battlefield": [
+          {
+            "card": "Liliana, Death Mage",
+            "label": "theirs",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 4
+              }
+            ]
+          }
+        ],
+        "name": "bob"
       }
     ]
   },

@@ -104,9 +104,8 @@
       "step": "PrecombatMain",
       "player": "alice",
       "do": {
-        "Activate": {
-          "ability": 0,
-          "object": "$init",
+        "Take": {
+          "action": "ActivateManaAbility $init",
           "costOrder": [
             0,
             1
@@ -137,18 +136,6 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
-      "check": {
-        "View": {
-          "of": "ManaPool",
-          "player": "alice",
-          "is": []
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$shock",
@@ -157,12 +144,6 @@
           ]
         }
       }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": "Pass"
     },
     {
       "turn": 1,

@@ -50,21 +50,6 @@
         "name": "alice"
       },
       {
-        "battlefield": [
-          {
-            "card": "Hill Giant",
-            "label": "giant",
-            "counters": [
-              {
-                "key": {
-                  "type": "MinusOneMinusOne"
-                },
-                "value": 1
-              }
-            ]
-          }
-        ],
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -84,7 +69,22 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "counters": [
+              {
+                "key": {
+                  "type": "MinusOneMinusOne"
+                },
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "name": "bob"
       }
     ]
   },
