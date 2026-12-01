@@ -1,0 +1,80 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Vile Manifestation",
+            "label": "vm"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Without Weakness"
+          },
+          {
+            "card": "Without Weakness"
+          },
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "graveyard": [
+          {
+            "card": "Without Weakness"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Vile Manifestation gets +1/+0 for each card with cycling in its controller's graveyard",
+  "note": "Two cycling cards and a Bears in alice's graveyard: only the cycling cards count, and bob's graveyard cycling card does not.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$vm",
+          "power": 2,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
