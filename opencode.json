@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "amazon-bedrock": {
+      "models": {
+        "ergo": {
+          "id": "us.amazon.ergo-1.0",
+          "name": "Amazon Ergo",
+          "reasoning": true,
+          "tool_call": true
+        }
+      }
+    }
+  }
+}
