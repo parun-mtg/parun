@@ -184,9 +184,10 @@ objects pcs gs a b =
       -- or the finished turns' (CR 608.2i), Game.damageBeforeThisTurn (CR 120.1) or
       -- TurnRegisters.couldAttackThisTurn (CR 508.1).
       -- Hand-kept: a new look-back field owes a line here.
-      lookBack view =
-        ( -- Paired, and each block by its partner's id.
-          (Filter.Engine.declaredThisTurn view, fmap (fmap Filter.Engine.identity) (Filter.Engine.blocksThisTurn view)),
+      lookBack oid view =
+        ( -- Paired, and each block by its partner's snapshot (CR 608.2i): the
+          -- live view laid over it differs only by what the id tells apart.
+          (Filter.Engine.declaredThisTurn view, Count.blockPartnersThisTurn oid gs),
           Filter.Engine.couldAttackThisTurn view,
           Filter.Engine.leftLibraryThisTurn view,
           -- Less each event's recipient, which is the viewed object itself.
@@ -214,7 +215,7 @@ objects pcs gs a b =
       beforeRecord oid = before oid >>= \gone -> Map.lookup gone (Snapshots.lastKnown (GameState.snapshots gs))
       beforeNamed oid = maybe False (\gone -> namedByAnother gone gs) (before oid)
       sameBefore = beforeRecord a == beforeRecord b && not (beforeNamed a) && not (beforeNamed b)
-      sameView = lookBack (viewOf a) == lookBack (viewOf b) && dealtAmounts a == dealtAmounts b && actedOnBy a gs == actedOnBy b gs && sameBefore
+      sameView = lookBack a (viewOf a) == lookBack b (viewOf b) && dealtAmounts a == dealtAmounts b && actedOnBy a gs == actedOnBy b gs && sameBefore
       -- Keyed by every permanent alike, so compared rather than searched. A
       -- CR 603.10 sample's attachers (BattlefieldCandidate.attached) are
       -- searched: a host's entry may name one of the two and not the other.

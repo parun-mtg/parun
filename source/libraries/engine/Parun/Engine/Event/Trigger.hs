@@ -4259,10 +4259,10 @@ resnapshot gs without event =
         GameEvent.AttackerDeclared d -> fmap (\resampled -> GameEvent.AttackerDeclared d {AttackerDeclared.snapshot = resampled}) (resampleObject (AttackerDeclared.snapshot d))
         GameEvent.BecameAttacked {} -> Just event
         GameEvent.AttackersDeclared {} -> Just event
-        GameEvent.BecameBlocking b -> do
-          blocker <- resampleObject (BecameBlocking.blockerSnapshot b)
-          attacker <- resampleObject (BecameBlocking.attackerSnapshot b)
-          Just (GameEvent.BecameBlocking b {BecameBlocking.blockerSnapshot = blocker, BecameBlocking.attackerSnapshot = attacker})
+        -- Kept, snapshots and all, as CountersPut is: no trigger's match reads
+        -- them, only Count.blockPartnersThisTurn's look-back, so a partner
+        -- changed since the block gives no reason to give up.
+        GameEvent.BecameBlocking {} -> Just event
         GameEvent.AttackerBlocked {} -> Just event
         GameEvent.AttackerUnblocked {} -> Just event
         GameEvent.BlocksDeclared {} -> Just event
