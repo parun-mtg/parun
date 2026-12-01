@@ -1,10 +1,8 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Walking Corpse",
@@ -84,11 +82,10 @@
           {
             "card": "Swamp"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 19,
         "battlefield": [
           {
             "card": "Walking Corpse",
@@ -114,11 +111,11 @@
           {
             "card": "Swamp"
           }
-        ]
+        ],
+        "life": 19,
+        "name": "bob"
       },
       {
-        "name": "carol",
-        "life": 17,
         "library": [
           {
             "card": "Swamp"
@@ -138,9 +135,12 @@
           {
             "card": "Swamp"
           }
-        ]
+        ],
+        "life": 17,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "CR 603.6a / 603.6c / 603.10a / 122.1a / 119.3 Plague Belcher puts two -1/-1 counters on target creature its controller controls as it enters, and whenever another Zombie its controller controls dies, each opponent loses 1 life",
   "note": "Bob's Walking Corpse is refused for the enters trigger, which alice aims at the Belcher itself (5/4 to 3/2). Shocking alice's Walking Corpse drains bob 19 to 18 and carol 17 to 16, alice staying at 20. Shocking alice's Grizzly Bears (not a Zombie), bob's Walking Corpse (not hers) and finally the Belcher (not another) drains nobody: the end-step totals are unchanged.",
@@ -148,13 +148,13 @@
     {
       "do": {
         "Cast": {
-          "object": "$belcher",
           "mana": [
             "$w1",
             "$w2",
             "$w3",
             null
-          ]
+          ],
+          "object": "$belcher"
         }
       },
       "player": "alice",
@@ -168,6 +168,7 @@
       "turn": 1
     },
     {
+      "player": "alice",
       "refuse": {
         "ChooseTargets": {
           "target": [
@@ -175,7 +176,6 @@
           ]
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -226,13 +226,13 @@
     {
       "do": {
         "Cast": {
-          "object": "$s1",
-          "targets": [
-            "$mine"
-          ],
           "mana": [
             "$r1",
             null
+          ],
+          "object": "$s1",
+          "targets": [
+            "$mine"
           ]
         }
       },
@@ -301,13 +301,13 @@
     {
       "do": {
         "Cast": {
-          "object": "$s2",
-          "targets": [
-            "$bears"
-          ],
           "mana": [
             "$r2",
             null
+          ],
+          "object": "$s2",
+          "targets": [
+            "$bears"
           ]
         }
       },
@@ -324,13 +324,13 @@
     {
       "do": {
         "Cast": {
-          "object": "$s3",
-          "targets": [
-            "$theirs"
-          ],
           "mana": [
             "$r3",
             null
+          ],
+          "object": "$s3",
+          "targets": [
+            "$theirs"
           ]
         }
       },
@@ -347,12 +347,12 @@
     {
       "do": {
         "Cast": {
+          "mana": [
+            "$r4"
+          ],
           "object": "$s4",
           "targets": [
             "Plague Belcher"
-          ],
-          "mana": [
-            "$r4"
           ]
         }
       },

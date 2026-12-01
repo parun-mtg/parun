@@ -1,22 +1,235 @@
-{"board":{"active":"alice","seats":[
- {"name":"alice","manaPool":"BC","hand":[{"card":"Miasmic Mummy","label":"mummy"},{"card":"Lightning Bolt","label":"bolt"},{"card":"Island","label":"island"}]},
- {"name":"bob","hand":[{"card":"Shock","label":"shock"},{"card":"Plains","label":"plains"},{"card":"Swamp","label":"swamp"}]},
- {"name":"carol","hand":[{"card":"Forest","label":"forest"},{"card":"Divination","label":"divination"},{"card":"Mountain","label":"mountain"},{"card":"Grizzly Bears","label":"bears"}]}],
- "step":"PrecombatMain"},
-"description":"CR 603.6a / 701.9a / 701.9b: when Miasmic Mummy enters, each player, its controller included, discards one card of their own choice",
-"note":"Three seats holding two, three and four cards after the cast, so every discard is a choice and each player picks their own card; each keeps one card fewer (one, two and three), ruling out a discard by opponents only, by the controller only, or of more than one card each.",
-"timeline":[
- {"turn":1,"step":"PrecombatMain","player":"alice","do":{"Cast":{"object":"$mummy"}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","do":"Pass"},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Stack","is":["trigger of Miasmic Mummy"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","do":"Pass"},
- {"turn":1,"step":"PrecombatMain","player":"alice","do":{"Answer":{"prompt":"ChooseDiscard","with":["$bolt"]}}},
- {"turn":1,"step":"PrecombatMain","player":"bob","do":{"Answer":{"prompt":"ChooseDiscard","with":["$plains"]}}},
- {"turn":1,"step":"PrecombatMain","player":"carol","do":{"Answer":{"prompt":"ChooseDiscard","with":["$divination"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"alice","zone":"Graveyard","is":["Lightning Bolt"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"bob","zone":"Graveyard","is":["Plains"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"carol","zone":"Graveyard","is":["Divination"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"alice","zone":"Hand","is":["$island"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"bob","zone":"Hand","is":["$shock","$swamp"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"carol","zone":"Hand","is":["$forest","$mountain","$bears"]}}}
-]}
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Miasmic Mummy",
+            "label": "mummy"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          },
+          {
+            "card": "Island",
+            "label": "island"
+          }
+        ],
+        "manaPool": "BC",
+        "name": "alice"
+      },
+      {
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "shock"
+          },
+          {
+            "card": "Plains",
+            "label": "plains"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "hand": [
+          {
+            "card": "Forest",
+            "label": "forest"
+          },
+          {
+            "card": "Divination",
+            "label": "divination"
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.6a / 701.9a / 701.9b: when Miasmic Mummy enters, each player, its controller included, discards one card of their own choice",
+  "note": "Three seats holding two, three and four cards after the cast, so every discard is a choice and each player picks their own card; each keeps one card fewer (one, two and three), ruling out a discard by opponents only, by the controller only, or of more than one card each.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$mummy"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of Miasmic Mummy"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "$bolt"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "$plains"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "$divination"
+          ]
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Lightning Bolt"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Plains"
+          ],
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Divination"
+          ],
+          "of": "Zone",
+          "player": "carol",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$island"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$shock",
+            "$swamp"
+          ],
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$forest",
+            "$mountain",
+            "$bears"
+          ],
+          "of": "Zone",
+          "player": "carol",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

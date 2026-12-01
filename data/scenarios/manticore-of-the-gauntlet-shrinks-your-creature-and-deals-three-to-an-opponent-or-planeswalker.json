@@ -1,11 +1,8 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "life": 17,
         "battlefield": [
           {
             "card": "Centaur Courser",
@@ -42,11 +39,11 @@
             "card": "Swamp"
           }
         ],
-        "manaPool": "RRRRRRRRRR"
+        "life": 17,
+        "manaPool": "RRRRRRRRRR",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "life": 19,
         "battlefield": [
           {
             "card": "Craw Wurm",
@@ -72,15 +69,14 @@
           {
             "card": "Swamp"
           }
-        ]
+        ],
+        "life": 19,
+        "name": "bob"
       },
       {
-        "name": "carol",
-        "life": 18,
         "battlefield": [
           {
             "card": "Gideon Jura",
-            "label": "gideon",
             "counters": [
               {
                 "key": {
@@ -88,7 +84,8 @@
                 },
                 "value": 7
               }
-            ]
+            ],
+            "label": "gideon"
           }
         ],
         "library": [
@@ -110,11 +107,14 @@
           {
             "card": "Swamp"
           }
-        ]
+        ],
+        "life": 18,
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
-  "description": "CR 603.6a / 603.3d / 115.1 / 122.1a / 120.3a When Manticore of the Gauntlet enters, it puts a -1/-1 counter on target creature its controller controls and deals 3 damage to target opponent or planeswalker",
+  "description": "CR 603.6a / 603.3d / 115.1 / 122.1a / 120.3a / 120.3c When Manticore of the Gauntlet enters, it puts a -1/-1 counter on target creature its controller controls and deals 3 damage to target opponent or planeswalker",
   "note": "Three seats so 'opponent' is a choice. Refused: bob's Craw Wurm for the counter (not alice's), alice herself for the damage (not an opponent), and the Wurm for the damage (a creature, not a planeswalker). The first Manticore shrinks the Courser to 2/2 and takes bob from 19 to 16; the second shrinks it to 1/1 and takes carol's Gideon Jura from 7 loyalty to 4. Alice stays at 17 and carol at 18.",
   "timeline": [
     {
@@ -134,6 +134,7 @@
       "turn": 1
     },
     {
+      "player": "alice",
       "refuse": {
         "ChooseTargets": {
           "target1": [
@@ -144,11 +145,11 @@
           ]
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
+      "player": "alice",
       "refuse": {
         "ChooseTargets": {
           "target1": [
@@ -159,11 +160,11 @@
           ]
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
     {
+      "player": "alice",
       "refuse": {
         "ChooseTargets": {
           "target1": [
@@ -174,7 +175,6 @@
           ]
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },

@@ -1,19 +1,201 @@
-{"board":{"active":"alice","seats":[
- {"name":"alice","life":13,"battlefield":[{"card":"Throne of the God-Pharaoh","label":"throne"},{"card":"Grizzly Bears","label":"bears","tapped":true},{"card":"Hill Giant","label":"giant","tapped":true},{"card":"Savannah Lions","label":"lions"},{"card":"Plains","label":"plains","tapped":true}],"library":[{"card":"Island"},{"card":"Island"},{"card":"Island"},{"card":"Island"}]},
- {"name":"bob","battlefield":[{"card":"Craw Wurm","label":"wurm","tapped":true}],"library":[{"card":"Island"},{"card":"Island"},{"card":"Island"},{"card":"Island"}]},
- {"name":"carol","life":17,"library":[{"card":"Island"},{"card":"Island"},{"card":"Island"},{"card":"Island"}]}],
- "step":"PrecombatMain"},
-"description":"CR 603.2b / 513.1 / 119.3: at the beginning of its controller's end step, Throne of the God-Pharaoh makes each opponent lose life equal to the number of tapped creatures that player controls",
-"note":"Alice controls two tapped creatures, an untapped creature, and a tapped land, and bob a tapped creature: the count is 2, so bob goes from 20 to 18 and carol from 17 to 15, while alice keeps 13. Counting the untapped Lions, the tapped Plains or bob's tapped Wurm would make it 3. Bob's own end step on turn 2 triggers nothing: both totals stand at alice's next upkeep.",
-"timeline":[
- {"turn":1,"step":"EndStep","player":"alice","check":{"View":{"of":"Stack","is":["trigger of $throne"]}}},
- {"turn":1,"step":"EndStep","player":"alice","do":"Pass"},
- {"turn":1,"step":"EndStep","player":"alice","check":{"Life":{"player":"bob","life":18}}},
- {"turn":1,"step":"EndStep","player":"alice","check":{"Life":{"player":"carol","life":15}}},
- {"turn":1,"step":"EndStep","player":"alice","check":{"Life":{"player":"alice","life":13}}},
- {"turn":2,"step":"DeclareAttackers","player":"bob","do":{"Attack":[]}},
- {"turn":2,"step":"EndStep","player":"bob","check":{"View":{"of":"Stack","is":[]}}},
- {"turn":3,"step":"Upkeep","player":"alice","check":{"Life":{"player":"bob","life":18}}},
- {"turn":3,"step":"Upkeep","player":"alice","check":{"Life":{"player":"carol","life":15}}},
- {"turn":3,"step":"Upkeep","player":"alice","check":{"Life":{"player":"alice","life":13}}}
-]}
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Throne of the God-Pharaoh",
+            "label": "throne"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "tapped": true
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "tapped": true
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lions"
+          },
+          {
+            "card": "Plains",
+            "label": "plains",
+            "tapped": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 13,
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Craw Wurm",
+            "label": "wurm",
+            "tapped": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 17,
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.2b / 513.1 / 119.3: at the beginning of its controller's end step, Throne of the God-Pharaoh makes each opponent lose life equal to the number of tapped creatures that player controls",
+  "note": "Alice controls two tapped creatures, an untapped creature, and a tapped land, and bob a tapped creature: the count is 2, so bob goes from 20 to 18 and carol from 17 to 15, while alice keeps 13. Counting the untapped Lions, the tapped Plains or bob's tapped Wurm would make it 3. Bob's own end step on turn 2 triggers nothing: both totals stand at alice's next upkeep.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $throne"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 15,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 13,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "bob",
+      "step": "EndStep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 15,
+          "player": "carol"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 13,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
+    }
+  ]
+}

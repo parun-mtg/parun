@@ -1,10 +1,8 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Centaur Courser",
@@ -37,10 +35,10 @@
             "card": "Swamp"
           }
         ],
-        "manaPool": "GGG"
+        "manaPool": "GGG",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Craw Wurm",
@@ -66,9 +64,11 @@
           {
             "card": "Swamp"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "CR 603.6a / 603.3d / 115.1 / 122.1a When Ornery Kudu enters, it puts a -1/-1 counter on target creature its controller controls; an opponent's creature is refused",
   "note": "The Kudu itself and Centaur Courser are both legal, so the target is a real choice; bob's Craw Wurm is refused. The Courser alone becomes 2/2 with one counter; the Kudu stays 3/4 and the Wurm 6/4, both counterless.",
@@ -90,6 +90,7 @@
       "turn": 1
     },
     {
+      "player": "alice",
       "refuse": {
         "ChooseTargets": {
           "target": [
@@ -97,7 +98,6 @@
           ]
         }
       },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },

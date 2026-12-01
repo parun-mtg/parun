@@ -1,17 +1,155 @@
-{"board":{"active":"alice","seats":[
- {"name":"alice","manaPool":"RC","hand":[{"card":"Bloodrage Brawler","label":"brawler"},{"card":"Lightning Bolt","label":"bolt"},{"card":"Island","label":"island"}]},
- {"name":"bob","hand":[{"card":"Shock","label":"shock"},{"card":"Plains","label":"plains"},{"card":"Swamp","label":"swamp"}]}],
- "step":"PrecombatMain"},
-"description":"CR 603.6a / 701.9a / 701.9b: when Bloodrage Brawler enters, its controller discards one card of their choice",
-"note":"Alice holds two other cards so the discard is a real choice: she discards Lightning Bolt and keeps the Island. Bob holds three cards and keeps all three, ruling out a discard by an opponent or by every player; one card in the graveyard rules out discarding more.",
-"timeline":[
- {"turn":1,"step":"PrecombatMain","player":"alice","do":{"Cast":{"object":"$brawler"}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","do":"Pass"},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Stack","is":["trigger of Bloodrage Brawler"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","do":"Pass"},
- {"turn":1,"step":"PrecombatMain","player":"alice","do":{"Answer":{"prompt":"ChooseDiscard","with":["$bolt"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"alice","zone":"Graveyard","is":["Lightning Bolt"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"alice","zone":"Hand","is":["$island"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"bob","zone":"Hand","is":["$shock","$plains","$swamp"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"Count":{"card":"Bloodrage Brawler","count":1,"player":"alice","zone":"Battlefield"}}}
-]}
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Bloodrage Brawler",
+            "label": "brawler"
+          },
+          {
+            "card": "Lightning Bolt",
+            "label": "bolt"
+          },
+          {
+            "card": "Island",
+            "label": "island"
+          }
+        ],
+        "manaPool": "RC",
+        "name": "alice"
+      },
+      {
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "shock"
+          },
+          {
+            "card": "Plains",
+            "label": "plains"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.6a / 701.9a / 701.9b: when Bloodrage Brawler enters, its controller discards one card of their choice",
+  "note": "Alice holds two other cards so the discard is a real choice: she discards Lightning Bolt and keeps the Island. Bob holds three cards and keeps all three, ruling out a discard by an opponent or by every player; one card in the graveyard rules out discarding more.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$brawler"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of Bloodrage Brawler"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDiscard",
+          "with": [
+            "$bolt"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Lightning Bolt"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$island"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$shock",
+            "$plains",
+            "$swamp"
+          ],
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Bloodrage Brawler",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

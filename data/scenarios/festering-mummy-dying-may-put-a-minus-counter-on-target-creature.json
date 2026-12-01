@@ -1,10 +1,8 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Festering Mummy",
@@ -49,10 +47,10 @@
             "card": "Swamp"
           }
         ],
-        "manaPool": "RR"
+        "manaPool": "RR",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Craw Wurm",
@@ -78,9 +76,11 @@
           {
             "card": "Swamp"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
   "description": "CR 603.6c / 603.10a / 603.5 / 122.1a When Festering Mummy dies, its controller may put a -1/-1 counter on target creature; declining puts none",
   "note": "The first Mummy's trigger targets bob's Craw Wurm and is exercised: the Wurm becomes 5/3 with one counter. The second targets alice's own Centaur Courser and is declined: the Courser stays 3/3 and counterless, and the Wurm keeps exactly one.",

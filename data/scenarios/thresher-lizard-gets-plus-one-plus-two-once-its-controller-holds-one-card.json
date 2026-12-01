@@ -1,12 +1,81 @@
-{"board":{"active":"alice","seats":[
- {"name":"alice","battlefield":[{"card":"Thresher Lizard","label":"lizard"}],"hand":[{"card":"Island","label":"island"},{"card":"Plains","label":"plains"}]},
- {"name":"bob"}],
- "step":"PrecombatMain"},
-"description":"CR 604.2 / 611.3a / 613.4c: Thresher Lizard gets +1/+2 exactly while its controller has one or fewer cards in hand",
-"note":"With two cards in alice's hand the Lizard is its printed 3/2, though bob's hand is empty: the count is its controller's hand, and two is not 'one or fewer'. Playing the Island leaves one card, and the Lizard becomes 4/4 at once, the static ability not locked in.",
-"timeline":[
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"PowerToughness":{"object":"$lizard","power":3,"toughness":2}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","do":{"PlayLand":"$island"}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"View":{"of":"Zone","player":"alice","zone":"Hand","is":["$plains"]}}},
- {"turn":1,"step":"PrecombatMain","player":"alice","check":{"PowerToughness":{"object":"$lizard","power":4,"toughness":4}}}
-]}
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Thresher Lizard",
+            "label": "lizard"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Island",
+            "label": "island"
+          },
+          {
+            "card": "Plains",
+            "label": "plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2 / 611.3a / 613.4c: Thresher Lizard gets +1/+2 exactly while its controller has one or fewer cards in hand",
+  "note": "With two cards in alice's hand the Lizard is its printed 3/2, though bob's hand is empty: the count is its controller's hand, and two is not 'one or fewer'. Playing the Island leaves one card, and the Lizard becomes 4/4 at once, the static ability not locked in.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$lizard",
+          "power": 3,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "$island"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$plains"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$lizard",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
