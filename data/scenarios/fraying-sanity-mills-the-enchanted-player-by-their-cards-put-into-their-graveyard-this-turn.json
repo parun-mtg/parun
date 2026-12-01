@@ -1,0 +1,50 @@
+{
+  "description": "CR 303.4b / 701.17a Fraying Sanity: at each end step, the enchanted player mills one card per card put into their graveyard from anywhere this turn",
+  "note": "On alice's turn, Fraying Sanity enchants bob. alice Shocks bob's Grizzly Bears (one card) and his Bears token (no card), Mind Rots him (two cards) and Tome Scours him (five cards): eight. Her four spells land in her own graveyard and do not count. At her end step bob mills eight: counting the token too would be nine, counting every player's arrivals thirteen, and a count blind to the enchanted player zero.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [{ "card": "Fraying Sanity", "label": "sanity", "attached": "bob" }],
+        "hand": [
+          { "card": "Shock", "label": "shock1" },
+          { "card": "Shock", "label": "shock2" },
+          { "card": "Mind Rot", "label": "rot" },
+          { "card": "Tome Scour", "label": "scour" }
+        ],
+        "manaPool": "RRBBBU"
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "bears" },
+          { "card": "Grizzly Bears", "label": "tok", "token": true }
+        ],
+        "hand": [{ "card": "Swamp" }, { "card": "Swamp" }],
+        "library": [
+          { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" },
+          { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" },
+          { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" },
+          { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" },
+          { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shock1", "targets": ["$bears"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shock2", "targets": ["$tok"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$rot", "targets": ["$bob"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$scour", "targets": ["$bob"] } } },
+    { "turn": 1, "step": "BeginCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "BeginCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Swamp", "count": 2 } } },
+    { "turn": 1, "step": "BeginCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Island", "count": 5 } } },
+    { "turn": 1, "step": "BeginCombat", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Shock", "count": 2 } } },
+    { "turn": 1, "step": "BeginCombat", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Mind Rot", "count": 1 } } },
+    { "turn": 1, "step": "BeginCombat", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Tome Scour", "count": 1 } } },
+    { "turn": 1, "step": "Cleanup", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Island", "count": 13 } } },
+    { "turn": 1, "step": "Cleanup", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Library", "card": "Island", "count": 7 } } }
+  ]
+}
