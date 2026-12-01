@@ -73,8 +73,9 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
   # Linux links fully statically, against musl in an Alpine GHC image: glibc
   # does not link statically, and ghcup's GHC loads libgmp dynamically. The
-  # empty cabal config names no package repository, which every dependency
-  # shipping with GHC allows.
+  # image's GHC uses the native big-integer backend, so the binary carries no
+  # GMP (LGPL). The empty cabal config names no package repository, which
+  # every dependency shipping with GHC allows.
   static:
     name: Build ubuntu-latest
     runs-on: ubuntu-latest
@@ -85,13 +86,13 @@ jobs:
       - run: >-
           echo "MUSL=docker run --rm --env CABAL_CONFIG=/dev/null
           --volume $PWD:$PWD --workdir $PWD
-          quay.io/benz0li/ghc-musl:$GHC" >> "$GITHUB_ENV"
+          quay.io/benz0li/ghc-musl:$GHC-int-native" >> "$GITHUB_ENV"
       - id: cache
         uses: actions/cache/restore@v6
         with:
           path: dist-newstyle
-          key: ${{ runner.os }}-${{ runner.arch }}-musl-${{ env.GHC }}-${{ inputs.ref }}
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-musl-${{ env.GHC }}-
+          key: ${{ runner.os }}-${{ runner.arch }}-musl-int-native-${{ env.GHC }}-${{ inputs.ref }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-musl-int-native-${{ env.GHC }}-
       - run: $MUSL cabal configure --enable-executable-static --enable-optimization --flags=pedantic --jobs --semaphore
       - run: $MUSL cabal build all
       - if: inputs.test
@@ -100,6 +101,7 @@ jobs:
       - run: cp "$($MUSL cabal list-bin -v0 parun)" artifact
       # ldd exits nonzero on a binary that loads no shared library.
       - run: "! ldd artifact/parun"
+      - run: "! grep --quiet __gmp artifact/parun"
       # Platform-independent, so built once. A downloaded binary finds the data
       # through the parun_datadir variable, the sdist's data directory.
       - run: |
