@@ -1,0 +1,22 @@
+{
+  "description": "CR 508.1m / 122.1a: whenever Decimator Beetle attacks, it removes a -1/-1 counter from target creature you control and puts one on up to one target creature defending player controls",
+  "note": "Alice's Courser carries a -1/-1 counter (2/2) and bob owns a Hill Giant; the first slot refuses bob's Giant. The counter moves: Courser is 3/3 and the Giant 2/2.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Decimator Beetle", "label": "beetle", "ready": true}, {"card": "Centaur Courser", "label": "courser", "counters": [{"key": {"type": "MinusOneMinusOne"}, "value": 1}]}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$beetle"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "refuse": {"ChooseTargets": {"mine": ["$giant"], "theirs": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"ChooseTargets": {"mine": ["$courser"], "theirs": ["$giant"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Counters": {"object": "$courser", "kind": {"type": "MinusOneMinusOne"}, "count": 0}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"PowerToughness": {"object": "$courser", "power": 3, "toughness": 3}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Counters": {"object": "$giant", "kind": {"type": "MinusOneMinusOne"}, "count": 1}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"PowerToughness": {"object": "$giant", "power": 2, "toughness": 2}}}
+  ]
+}
