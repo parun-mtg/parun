@@ -8,9 +8,11 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
@@ -1290,9 +1292,9 @@ chosenBranch resolving source controller idx cIdx legal eligible limbOf picked c
                               _ -> fallback opts
                         announcedHere <- case NonEmpty.nonEmpty mine of
                           Nothing -> pure Nothing
-                          Just (only NonEmpty.:| []) | not neither -> pure (Just only)
+                          Just (only :| []) | not neither -> pure (Just only)
                           Just opts -> fmap (filtered opts) (Game.choose (Prompt.ChooseClause (Decide.deciderFor chooser gs1) chooser resolving idx opts neither made))
-                        pure (made Seq.|> (chooser, announcedHere))
+                        pure (made |> (chooser, announcedHere))
                     )
                     Seq.empty
                     (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs)
@@ -1326,7 +1328,7 @@ gatesOnPayment chooser gate =
 -- keeps the corpus from writing it -- and the head is the ordinal the group's
 -- answer is filed under, which every limb computes alike.
 orElseLimbs :: ClauseIndex.ClauseIndex -> OrElse.OrElse -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex
-orElseLimbs cIdx orElse = NonEmpty.sort (cIdx NonEmpty.:| Set.toList (Set.delete cIdx (OrElse.siblings orElse)))
+orElseLimbs cIdx orElse = NonEmpty.sort (cIdx :| Set.toList (Set.delete cIdx (OrElse.siblings orElse)))
 
 -- CR 608.2e: fold a mode's clauses in printed order (CR 608.2c), running each
 -- ACTION as one event. A clause is its own action, except a CR 608.2d group
@@ -1453,7 +1455,7 @@ villainousPass resolving source controller idx legal orElse limbs performLimb ac
             _ -> NonEmpty.head limbs
       State.modify' (bindPlayersSlot resolving Binding.facingPlayers (Set.singleton chooser))
       performed <- performLimb chosen (Set.singleton chooser) acc
-      pure (performed, made Seq.|> (chooser, Just chosen))
+      pure (performed, made |> (chooser, Just chosen))
 
 -- CR 603.5 / 608.2d: does this clause's instruction list happen at all? A
 -- mandatory clause always does; an optional one is its controller's call, made
@@ -1540,7 +1542,7 @@ exercises couldnt resolving source controller idx cIdx bound legal announced com
                     if Set.member pid committed
                       then pure OptionalDecision.Exercises
                       else Game.choose (Prompt.ChooseOptional (Decide.deciderFor pid gs1) pid resolving idx cIdx made)
-                  pure (made Seq.|> (pid, decision))
+                  pure (made |> (pid, decision))
               )
               prior
               (filter able (Common.announcedOnly announced (Common.apnapDecidersOf asker legal resolving source controller gs)))

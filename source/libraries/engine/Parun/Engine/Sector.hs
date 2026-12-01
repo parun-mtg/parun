@@ -3,13 +3,14 @@
 -- Parun.Engine.Filter can read it without importing the projection.
 module Parun.Engine.Sector where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Parun.Types.Designation as Designation
 
 -- | CR 702.158b: the three sector designations, in the order the rule names them.
 sectors :: NonEmpty.NonEmpty Designation.Designation
-sectors = Designation.AlphaSector NonEmpty.:| [Designation.BetaSector, Designation.GammaSector]
+sectors = Designation.AlphaSector :| [Designation.BetaSector, Designation.GammaSector]
 
 -- | CR 702.158b: is this designation a sector?
 isSector :: Designation.Designation -> Bool
@@ -18,7 +19,7 @@ isSector designation = designation `elem` sectors
 -- | The Unstable FAQ's three sprockets, in order: the CRANK! counter moves from
 -- each to the next, and from the third back to the first.
 sprockets :: NonEmpty.NonEmpty Designation.Designation
-sprockets = Designation.Sprocket1 NonEmpty.:| [Designation.Sprocket2, Designation.Sprocket3]
+sprockets = Designation.Sprocket1 :| [Designation.Sprocket2, Designation.Sprocket3]
 
 -- | Is this designation one of the sprockets?
 isSprocket :: Designation.Designation -> Bool

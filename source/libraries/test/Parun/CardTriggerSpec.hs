@@ -11,6 +11,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -957,14 +958,14 @@ archnemesisSpec s registry =
       yours =
         S.board
           ( stocked (S.battlefield S.alice [piker "first", piker "second", S.aliased "archnemesis" (onto S.bob (S.permanent "Archnemesis"))])
-              NonEmpty.:| [S.playerSetup S.bob, S.playerSetup S.carol]
+              :| [S.playerSetup S.bob, S.playerSetup S.carol]
           )
           S.alice
           S.beginningOfCombat
       theirs =
         S.board
           ( S.battlefield S.alice [piker "first", piker "second"]
-              NonEmpty.:| [stocked (S.battlefield S.bob [S.aliased "archnemesis" (onto S.carol (S.permanent "Archnemesis"))]), S.playerSetup S.carol]
+              :| [stocked (S.battlefield S.bob [S.aliased "archnemesis" (onto S.carol (S.permanent "Archnemesis"))]), S.playerSetup S.carol]
           )
           S.alice
           S.beginningOfCombat
@@ -2845,7 +2846,7 @@ nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
                   { Seat.hand = Seq.fromList (if castIt then [zombify, summoner] else [zombify]),
                     Seat.graveyard = Seq.fromList [summoner | not castIt]
                   }
-                  NonEmpty.:| [S.hand S.bob [S.cardSetup "Hill Giant"], S.hand S.carol [S.cardSetup "Grizzly Bears"]]
+                  :| [S.hand S.bob [S.cardSetup "Hill Giant"], S.hand S.carol [S.cardSetup "Grizzly Bears"]]
               )
               S.alice
               S.precombatMain
@@ -2883,7 +2884,7 @@ massacreGirlSpec s registry = Spec.describe s "Massacre Girl, Most Wanted" $ do
             bears = S.aliased "bears" (S.cardSetup "Grizzly Bears")
          in S.board
               ( S.battlefield S.alice (if girlDies then [lethal 4 girl, bears] else [girl, lethal 2 bears])
-                  NonEmpty.:| [S.playerSetup S.bob, S.playerSetup S.carol]
+                  :| [S.playerSetup S.bob, S.playerSetup S.carol]
               )
               S.alice
               S.precombatMain
@@ -2918,7 +2919,7 @@ vraskaSpec s registry = Spec.describe s "Vraska, the Cutting Glare" $ do
               ( (S.battlefield S.alice (fmap S.permanent (["Swamp", "Swamp", "Forest"] <> replicate islands "Island")))
                   { Seat.hand = Seq.fromList [vraska]
                   }
-                  NonEmpty.:| [S.battlefield S.bob [S.permanent "Hill Giant"], S.battlefield S.carol [S.permanent "Grizzly Bears"]]
+                  :| [S.battlefield S.bob [S.permanent "Hill Giant"], S.battlefield S.carol [S.permanent "Grizzly Bears"]]
               )
               S.alice
               S.precombatMain
@@ -2966,7 +2967,7 @@ uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
                   { Seat.hand = Seq.fromList (if castIt then [zombify, uldaros] else [zombify]),
                     Seat.graveyard = Seq.fromList (S.cardSetup "Shock" : [uldaros | not castIt])
                   }
-                  NonEmpty.:| [S.playerSetup S.bob, S.playerSetup S.carol]
+                  :| [S.playerSetup S.bob, S.playerSetup S.carol]
               )
               S.alice
               S.precombatMain
@@ -3006,9 +3007,9 @@ roilingCanopySpec s registry = Spec.describe s "Roiling Canopy" $ do
               ( (S.battlefield S.alice ([S.permanent "Roiling Canopy", bears] <> replicate forests (S.permanent "Forest")))
                   { Seat.hand = Seq.fromList (fmap S.cardSetup landInHand)
                   }
-                  NonEmpty.:| [ (S.battlefield S.bob (replicate 2 (S.permanent "Forest"))) {Seat.hand = Seq.fromList (fmap S.cardSetup bobsHand)},
-                                S.playerSetup S.carol
-                              ]
+                  :| [ (S.battlefield S.bob (replicate 2 (S.permanent "Forest"))) {Seat.hand = Seq.fromList (fmap S.cardSetup bobsHand)},
+                       S.playerSetup S.carol
+                     ]
               )
               active
               S.precombatMain
@@ -3044,7 +3045,7 @@ tetherTechnicianSpec s registry = Spec.describe s "Tether Technician" $ do
               ( (S.battlefield S.alice (fmap S.permanent (replicate 5 "Mountain")))
                   { Seat.hand = Seq.fromList [technician, S.cardSetup "Plains"]
                   }
-                  NonEmpty.:| [S.playerSetup S.bob, S.playerSetup S.carol]
+                  :| [S.playerSetup S.bob, S.playerSetup S.carol]
               )
               S.alice
               S.precombatMain

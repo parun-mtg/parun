@@ -5,6 +5,7 @@
 -- the requests its seat is sent.
 module Parun.Web.Link where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -508,7 +509,7 @@ unsaved build kept = case Text.lines kept of
     key <- Common.field "seed" pairs >>= Common.asText >>= maybe (Left (Text.pack "not a seed")) Right . Key.fromHex
     begun <- maybe (dealt pairs) (replayedFrom pairs) (Common.optionalField "replay" pairs)
     styles <- Common.field "bots" pairs >>= Common.asArray >>= traverse styleOf
-    lines' <- traverse (Common.parse Monad.>=> Common.asObject) (filter (not . Text.null) rest)
+    lines' <- traverse (Common.parse >=> Common.asObject) (filter (not . Text.null) rest)
     let (answered, final) = case List.unsnoc lines' of
           Just (before, end) | Just ran <- Common.optionalField "running" end -> (before, Just ran)
           _ -> (lines', Nothing)
@@ -553,7 +554,7 @@ unsaved build kept = case Text.lines kept of
     dealt header = do
       listed <- Common.field "seats" header >>= Common.asArray >>= traverse seat
       decks <- maybe (Left (Text.pack "no seats")) Right (NonEmpty.nonEmpty listed)
-      let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger Monad.>=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
+      let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger >=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
       slots <- slotsAt "invited"
       handed <- slotsAt "locals"
       yours <- slotsAt "yours"

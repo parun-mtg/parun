@@ -8,6 +8,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -135,7 +136,7 @@ data Ending = MkEnding
 -- turn changed since the last sample, so the trail ends on the turn last
 -- seen though no life changed in it.
 sampled :: Natural.Natural -> [(PlayerId.PlayerId, Integer)] -> Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)]) -> Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])
-sampled turn now trail' = if Seq.lookup (Seq.length trail' - 1) trail' == Just (turn, now) then trail' else trail' Seq.|> (turn, now)
+sampled turn now trail' = if Seq.lookup (Seq.length trail' - 1) trail' == Just (turn, now) then trail' else trail' |> (turn, now)
 
 -- | What a page has seen of a game, from the views its seats were shown.
 data Seen = MkSeen

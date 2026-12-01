@@ -1,6 +1,6 @@
 module Parun.Codec.ConjureSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Parun.Codec.Conjure as Conjure
 import qualified Parun.JsonCodec.Codec as Codec
@@ -37,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       codec
       ( Conjure.MkConjure
           { Conjure.quantity = Conjure.defaultQuantity,
-            Conjure.cards = ConjureCards.Written (Text.pack "Ornithopter" NonEmpty.:| []),
+            Conjure.cards = ConjureCards.Written (Text.pack "Ornithopter" :| []),
             Conjure.selection = Conjure.defaultSelection,
             Conjure.drafted = False,
             Conjure.destination = ConjureDestination.Hand,
@@ -54,7 +54,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       codec
       ( Conjure.MkConjure
           { Conjure.quantity = Quantity.Literal 4,
-            Conjure.cards = ConjureCards.Written (Text.pack "Lightning Bolt" NonEmpty.:| []),
+            Conjure.cards = ConjureCards.Written (Text.pack "Lightning Bolt" :| []),
             Conjure.selection = Conjure.defaultSelection,
             Conjure.drafted = False,
             Conjure.destination = ConjureDestination.Library Nothing,
@@ -71,7 +71,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       codec
       ( Conjure.MkConjure
           { Conjure.quantity = Conjure.defaultQuantity,
-            Conjure.cards = ConjureCards.Written (Text.pack "Ponder" NonEmpty.:| [Text.pack "Dark Ritual"]),
+            Conjure.cards = ConjureCards.Written (Text.pack "Ponder" :| [Text.pack "Dark Ritual"]),
             Conjure.selection = Conjure.defaultSelection,
             Conjure.drafted = False,
             Conjure.destination = ConjureDestination.Hand,
@@ -88,7 +88,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       codec
       ( Conjure.MkConjure
           { Conjure.quantity = Conjure.defaultQuantity,
-            Conjure.cards = ConjureCards.Written (Text.pack "Ponder" NonEmpty.:| [Text.pack "Dark Ritual"]),
+            Conjure.cards = ConjureCards.Written (Text.pack "Ponder" :| [Text.pack "Dark Ritual"]),
             Conjure.selection = CardSelection.ByChoice,
             Conjure.drafted = False,
             Conjure.destination = ConjureDestination.Hand,
@@ -104,7 +104,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       codec
       ( Conjure.MkConjure
           { Conjure.quantity = Conjure.defaultQuantity,
-            Conjure.cards = ConjureCards.Written (Text.pack "Ponder" NonEmpty.:| [Text.pack "Dark Ritual"]),
+            Conjure.cards = ConjureCards.Written (Text.pack "Ponder" :| [Text.pack "Dark Ritual"]),
             Conjure.selection = CardSelection.ByChoice,
             Conjure.drafted = True,
             Conjure.destination = ConjureDestination.Hand,
@@ -137,7 +137,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       codec
       ( Conjure.MkConjure
           { Conjure.quantity = Conjure.defaultQuantity,
-            Conjure.cards = ConjureCards.Written (Text.pack "Ragavan" NonEmpty.:| []),
+            Conjure.cards = ConjureCards.Written (Text.pack "Ragavan" :| []),
             Conjure.selection = Conjure.defaultSelection,
             Conjure.drafted = False,
             Conjure.destination = ConjureDestination.Hand,
@@ -154,7 +154,7 @@ spec s = Spec.describe s "Parun.Codec.Conjure" $ do
       codec
       ( Conjure.MkConjure
           { Conjure.quantity = Conjure.defaultQuantity,
-            Conjure.cards = ConjureCards.Written (Text.pack "Wastes" NonEmpty.:| []),
+            Conjure.cards = ConjureCards.Written (Text.pack "Wastes" :| []),
             Conjure.selection = Conjure.defaultSelection,
             Conjure.drafted = False,
             Conjure.destination = ConjureDestination.Hand,

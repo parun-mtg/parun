@@ -1,6 +1,6 @@
 module Parun.Codec.MergeComponentSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Parun.Codec.MergeComponent as MergeComponent
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -43,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.MergeComponent" $ do
     Common.assertCodec
       s
       MergeComponent.codec
-      (MergeComponent.OfMeld MeldSource.MkMeldSource {MeldSource.result = PrintingId.MkPrintingId 13, MeldSource.components = ComponentCard.MkComponentCard (PrintingId.MkPrintingId 14) Nothing Nothing NonEmpty.:| [ComponentCard.MkComponentCard (PrintingId.MkPrintingId 15) Nothing Nothing]})
+      (MergeComponent.OfMeld MeldSource.MkMeldSource {MeldSource.result = PrintingId.MkPrintingId 13, MeldSource.components = ComponentCard.MkComponentCard (PrintingId.MkPrintingId 14) Nothing Nothing :| [ComponentCard.MkComponentCard (PrintingId.MkPrintingId 15) Nothing Nothing]})
       " {\"type\":\"OfMeld\",\"value\":{\"components\":[{\"printing\":14},{\"printing\":15}],\"result\":13}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s MergeComponent.codec

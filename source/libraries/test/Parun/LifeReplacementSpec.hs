@@ -7,7 +7,6 @@
 -- machinery.
 module Parun.LifeReplacementSpec where
 
-import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -192,7 +191,7 @@ bloodletterSpec s registry = Spec.describe s "Bloodletter of Aclazotz (CR 119.4 
            in (mirrorId, upkeep)
         exchange aliceLife bobLife =
           let (mirrorId, gs) = board aliceLife bobLife
-           in S.runPure exchangingWithBob gs (Activate.activateAbility S.alice mirrorId (PreventionSpec.theAbility mirror) Monad.>> Stack.resolveTop)
+           in S.runPure exchangingWithBob gs (Activate.activateAbility S.alice mirrorId (PreventionSpec.theAbility mirror) >> Stack.resolveTop)
         bobLower = exchange 5 22
         aliceLower = exchange 22 5
     Spec.assertEqWith s "CR 701.12c bob's loss of 17 is doubled to 34: 22 - 34 = -12, not alice's 5" (S.lifeOf S.bob bobLower) (Just (-12))
@@ -348,8 +347,8 @@ almsCollectorSpec s registry = Spec.describe s "Alms Collector (CR 121.2a)" $ do
     wordsOfWorship <- S.printingOf s registry "Words of Worship"
     let (gs, held) = collectorBoard island piker collector recall True
         (enchantment, g1) = S.addPermanent wordsOfWorship S.alice gs
-        armed = S.runPure S.identityAnswer (S.landsFor plains S.alice 1 g1) (Activate.activateAbility S.alice enchantment (PreventionSpec.theAbility wordsOfWorship) Monad.>> Stack.resolveTop)
-        after = S.runPure (atPlayerAnswer S.bob) armed (S.cast S.carol held Monad.>> Stack.resolveTop)
+        armed = S.runPure S.identityAnswer (S.landsFor plains S.alice 1 g1) (Activate.activateAbility S.alice enchantment (PreventionSpec.theAbility wordsOfWorship) >> Stack.resolveTop)
+        after = S.runPure (atPlayerAnswer S.bob) armed (S.cast S.carol held >> Stack.resolveTop)
     Spec.assertEqWith s "CR 614.6 alice's half of the rewrite was itself replaced, so she gained 5" (S.lifeOf S.alice after) (Just 25)
     Spec.assertEqWith s "and drew nothing" (S.handSize S.alice after) 0
     Spec.assertEqWith s "CR 121.2a bob still drew the one card the replacement left him" (S.handSize S.bob after) 1

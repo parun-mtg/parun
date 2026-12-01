@@ -21,6 +21,7 @@ module Parun.CardSpec where
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -704,7 +705,7 @@ splitCard =
   Card.Type.MkCard
     { Card.Type.layout = Layout.Split,
       Card.Type.synthetic = False,
-      Card.Type.faces = waxFace NonEmpty.:| [waneFace]
+      Card.Type.faces = waxFace :| [waneFace]
     }
 
 -- splitCard's left half, and the one CastSpec casts: {G} buys it with a single
@@ -758,7 +759,7 @@ cardSpec s = Spec.describe s "Card" $ do
           Card.Type.MkCard
             { Card.Type.layout = Layout.Normal,
               Card.Type.synthetic = False,
-              Card.Type.faces = wax NonEmpty.:| [wane]
+              Card.Type.faces = wax :| [wane]
             }
         named = CardName.MkCardName . Text.pack
      in do
@@ -848,7 +849,7 @@ objectRefPositions =
    in [ ("deal-damage", Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList [DamagePart.MkDamagePart (plantedRef "dd1") (Quantity.Type.Literal 1), DamagePart.MkDamagePart (plantedRef "dd2") (Quantity.Type.Literal 1)]) (Just (SlotName.MkSlotName (Text.pack "dd"))) (Just (plantedRef "dd3")) Nothing Nothing Nothing Nothing), [plantedRef "dd1", plantedRef "dd2", plantedRef "dd3"]),
         ("modify-target", Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainKeyword Keyword.Flying) (plantedRef "mt") Nothing), [plantedRef "mt"]),
         ("restart-game", Effect.RestartGame (Just (plantedRef "rg")), [plantedRef "rg"]),
-        ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup (Grouping.Piles (SlotName.MkSlotName (Text.pack "cg1") NonEmpty.:| [SlotName.MkSlotName (Text.pack "cg2")])) (SlotName.MkSlotName (Text.pack "cg")) (Just (plantedRef "cg-about")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cg1", plantedRef "cg2", plantedRef "cg-about"]),
+        ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup (Grouping.Piles (SlotName.MkSlotName (Text.pack "cg1") :| [SlotName.MkSlotName (Text.pack "cg2")])) (SlotName.MkSlotName (Text.pack "cg")) (Just (plantedRef "cg-about")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cg1", plantedRef "cg2", plantedRef "cg-about"]),
         ("destroy", Effect.Destroy (Destroy.MkDestroy (plantedRef "de") Regenerability.Regenerable Nothing Nothing Nothing), [plantedRef "de"]),
         ("flip-coin-each", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fce"), FlipCoin.misses = Nothing, FlipCoin.flipper = PlayerRef.Relative PlayerRelation.You, FlipCoin.each = Just (plantedRef "fce")}, [plantedRef "fce"]),
         ("attach-all", Effect.AttachAll (AttachAll.MkAttachAll (plantedRef "aa") Filter.Type.IsSource), [plantedRef "aa"]),
@@ -2314,7 +2315,7 @@ cardJointUnsplittable = any (\modal -> any unsplittable (clauseGates modal) || a
     loopGates modal = filter (`notElem` clauseGates modal) (payGatesOf modal)
     joint gate = PayGate.grouping gate == PayerGrouping.Jointly
     refused gate = case CostChoice.unwrap (PayGate.cost gate) of
-      option NonEmpty.:| [] -> Maybe.isNothing (Resolve.Common.jointComponent option)
+      option :| [] -> Maybe.isNothing (Resolve.Common.jointComponent option)
       _ -> True
     unsplittable gate =
       joint gate
@@ -6799,7 +6800,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
     let choicesOf = concatMap Face.additionalCostChoices . Card.Type.faces . Printing.card
         paysMana cost = not (null (foldMap ManaCost.unwrap (Cost.Type.mana cost)))
         misfiled choice = case CostChoice.unwrap choice of
-          only NonEmpty.:| [] -> not (paysMana only)
+          only :| [] -> not (paysMana only)
           _ -> False
         offenders = filter (any misfiled . choicesOf) ps
     -- Guards, since a pool printing neither shape would pass saying nothing
@@ -8596,7 +8597,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
         armBackFace effect = case effect of
           Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _) ->
             let front = NonEmpty.head (Card.Type.faces token)
-             in Effect.Create (Create.MkCreate quantity (token {Card.Type.faces = front NonEmpty.:| [arm front]}) riders slot creator False Nothing Nothing)
+             in Effect.Create (Create.MkCreate quantity (token {Card.Type.faces = front :| [arm front]}) riders slot creator False Nothing Nothing)
           other -> other
         -- The same, on a minted EMBLEM in place of the token.
         armEmblem effect = case effect of

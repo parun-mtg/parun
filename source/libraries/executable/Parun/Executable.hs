@@ -1,6 +1,7 @@
 module Parun.Executable where
 
 import qualified Control.Exception as Exception
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Builder as Builder
@@ -352,7 +353,7 @@ translate mtgishPath candidatesPath out set requested = do
     inSet code value = do
       fields <- Common.asObject value
       name <- Common.field "name" fields >>= Common.asText
-      sets <- maybe (Right []) (Common.asArray Monad.>=> traverse Common.asText) (Common.optionalField "printings" fields)
+      sets <- maybe (Right []) (Common.asArray >=> traverse Common.asText) (Common.optionalField "printings" fields)
       pure [name | elem code sets]
 
 -- A file's text, or an exit naming it when it is not UTF-8.

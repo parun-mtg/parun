@@ -1,6 +1,6 @@
 module Parun.Codec.VoteSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Parun.Codec.Vote as Vote
 import qualified Parun.JsonCodec.Common as Common
@@ -84,7 +84,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
             Vote.choices =
               VoteChoices.Words
                 ( SlotName.MkSlotName (Text.pack "time")
-                    NonEmpty.:| [SlotName.MkSlotName (Text.pack "knowledge")]
+                    :| [SlotName.MkSlotName (Text.pack "knowledge")]
                 ),
             Vote.secret = False,
             Vote.upToOne = False
@@ -101,7 +101,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
             Vote.choices =
               VoteChoices.Words
                 ( SlotName.MkSlotName (Text.pack "truth")
-                    NonEmpty.:| [SlotName.MkSlotName (Text.pack "consequences")]
+                    :| [SlotName.MkSlotName (Text.pack "consequences")]
                 ),
             Vote.secret = True,
             Vote.upToOne = False

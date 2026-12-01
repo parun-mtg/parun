@@ -1,5 +1,6 @@
 module Parun.Types.Moved where
 
+import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Cause as Cause
@@ -95,10 +96,10 @@ moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.em
 -- every incarnation this move minted, first arrival first. A singleton for every
 -- move but a melded permanent's departure.
 arrivals :: Moved -> Seq.Seq ObjectId.ObjectId
-arrivals m = ZoneChange.object (change m) Seq.<| otherArrivals m
+arrivals m = ZoneChange.object (change m) <| otherArrivals m
 
 -- | CR 400.7's departed incarnations in the plural a meld asks for (CR 701.42a):
 -- every id that left its zone in this move, first departure first. A singleton
 -- for every move but a meld's entry.
 departures :: Moved -> Seq.Seq ObjectId.ObjectId
-departures m = ZoneChange.departed (change m) Seq.<| otherDepartures m
+departures m = ZoneChange.departed (change m) <| otherDepartures m

@@ -62,6 +62,7 @@ module Parun.PlaneswalkerSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -749,7 +750,7 @@ wanderingEmperorSpec s registry = Spec.describe s "WanderingEmperor" $ do
       setup battlefield hand =
         S.board
           ( (S.battlefield S.alice (plains <> battlefield)) {Seat.hand = Seq.fromList hand}
-              NonEmpty.:| [S.battlefield S.bob [S.settled "giant" "Hill Giant"]]
+              :| [S.battlefield S.bob [S.settled "giant" "Hill Giant"]]
           )
           S.bob
           S.beginningOfCombat

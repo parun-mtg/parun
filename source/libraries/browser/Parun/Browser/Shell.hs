@@ -12,6 +12,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as LazyMap
 import qualified Data.Map.Strict as Map
@@ -308,7 +309,7 @@ lobby shell initial said pending = do
                     others <- dealtFor shell current
                     files <- Maybe.fromMaybe Map.empty <$> decksRead shell
                     -- A bot with no deck to play keeps the lobby up.
-                    case sequence others >>= traverse (\name -> (,) name <$> Map.lookup name files) . (mine NonEmpty.:|) of
+                    case sequence others >>= traverse (\name -> (,) name <$> Map.lookup name files) . (mine :|) of
                       Just seats -> do
                         dealt <- listsOf seats >>= sideDealtFor shell current
                         case dealt of
@@ -369,7 +370,7 @@ lobby shell initial said pending = do
                 Nothing -> traverse (\(held, path) -> (,) held . Encoding.decodeUtf8Lenient <$> ByteString.readFile path) (name >>= \held -> (,) held <$> Map.lookup held files)
           mineFile <- traverse (\name -> traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)) (Lobby.mine current)
           seated <- traverse slot (zip [0 ..] others)
-          dealt <- traverse (sideDealtFor shell current) ((NonEmpty.:|) <$> ((,) <$> Lobby.mine current <*> Monad.join mineFile) <*> sequence seated)
+          dealt <- traverse (sideDealtFor shell current) ((:|) <$> ((,) <$> Lobby.mine current <*> Monad.join mineFile) <*> sequence seated)
           case dealt of
             Just (Left why) -> go' current {Lobby.ready = False, Lobby.refusal = Just why} told
             Just (Right seats) | Right chosen <- Lobby.settings current -> do

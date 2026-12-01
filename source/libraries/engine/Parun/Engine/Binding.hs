@@ -1,5 +1,6 @@
 module Parun.Engine.Binding where
 
+import Control.Monad ((<=<))
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
@@ -2161,7 +2162,7 @@ setDivisions divisions bindings = Map.foldrWithKey (\slot division -> Map.insert
 -- referent so a recipient retagged on its way to the effect still finds its
 -- part. A slot that gave it nothing has no key.
 sharesOf :: Recipient.Recipient -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Natural.Natural
-sharesOf recipient = Map.mapMaybe (fmap snd . List.find (Recipient.sameReferent recipient . fst) . Map.toList Monad.<=< Binding.division)
+sharesOf recipient = Map.mapMaybe (fmap snd . List.find (Recipient.sameReferent recipient . fst) . Map.toList <=< Binding.division)
 
 -- CR 601.2b: the counts announced beside X (Parun.Engine.Cost.announcedCounts),
 -- each bound as an amount under its own slot, as `fromChoices` binds X.

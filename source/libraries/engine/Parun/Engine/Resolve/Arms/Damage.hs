@@ -11,9 +11,11 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -679,7 +681,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
       let named = Slots.playerRefPlayers legal resolving source controller gs0 ref
           ordered = filter (\pid -> List.elem pid named) (Game.apnapOrder gs0)
           recipients = ordered <> filter (\pid -> List.notElem pid ordered) named
-          added pid (symbol, halves@(first NonEmpty.:| others)) = case others of
+          added pid (symbol, halves@(first :| others)) = case others of
             [] -> pure (snd first)
             _ -> do
               half <- Maybe.fromMaybe (fst first) <$> Game.chooseAmong (\decider who -> Prompt.ChooseHybridHalf decider who resolving symbol) pid (fmap fst (NonEmpty.toList halves))
@@ -1515,7 +1517,7 @@ choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePer
       let named = case Common.decidersOf legal resolving source controller gs (ChosenPermanents.chooser choice) of
             [seat] -> Just seat
             _ -> Nothing
-          record seat loop = loop Seq.|> (seat, Set.fromList picked)
+          record seat loop = loop |> (seat, Set.fromList picked)
       Monad.forM_ (Foldable.asum [asked, named]) $ \seat ->
         Monad.unless (null picked) (State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.loopPicks = fmap (record seat) (Scratch.loopPicks (GameState.scratch g))}}))
       pure picked
@@ -1751,7 +1753,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
   let fileTotals rolling = Foldable.for_ rolled $ \(roller, _, results) ->
         Monad.unless (null results) . State.modify' $ \g ->
           let past = PastRoll.MkPastRoll {PastRoll.ability = rolling, PastRoll.resolution = resolving, PastRoll.roller = roller, PastRoll.total = toInteger (sum results)}
-           in g {GameState.turn = (GameState.turn g) {TurnRegisters.rollsThisTurn = TurnRegisters.rollsThisTurn (GameState.turn g) Seq.|> past}}
+           in g {GameState.turn = (GameState.turn g) {TurnRegisters.rollsThisTurn = TurnRegisters.rollsThisTurn (GameState.turn g) |> past}}
   Foldable.for_ ability $ \rolling -> case rolling of
     Source.OfAbility _ -> fileTotals rolling
     Source.OfTrigger _ -> fileTotals rolling

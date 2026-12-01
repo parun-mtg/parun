@@ -15,6 +15,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -454,7 +455,7 @@ spec s registry = Spec.describe s "GrandMelee" $ do
     seat = PlayerId.MkPlayerId
     seats :: [Natural.Natural] -> [PlayerId.PlayerId]
     seats = fmap seat
-    seated n = Setup.emptyGame (seat 0 NonEmpty.:| fmap seat [1 .. n - 1])
+    seated n = Setup.emptyGame (seat 0 :| fmap seat [1 .. n - 1])
     holders gs = fmap (PlayerId.unwrap . TurnMarker.holder) (GameState.turnMarkers gs)
     onMain gs =
       gs
@@ -481,7 +482,7 @@ captureAndMeditate forest island capture meditate n turns =
 melee :: Printing.Printing -> Natural.Natural -> GameState.GameState
 melee forest n =
   let pids = fmap PlayerId.MkPlayerId [0 .. n - 1]
-      start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 NonEmpty.:| drop 1 pids))
+      start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
       stock gs pid = iterate (snd . S.addLibraryCard forest pid) gs !! 10
    in Foldable.foldl' stock start pids
 

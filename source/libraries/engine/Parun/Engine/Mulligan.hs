@@ -4,6 +4,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -136,7 +137,7 @@ additionalHands owners = do
     first <- State.gets (Game.zoneMembers Zone.Hand pid)
     sizes <- State.gets (additionalHandSizes pid)
     extras <- Monad.forM sizes (drawHand pid)
-    pure (pid, first NonEmpty.:| extras)
+    pure (pid, first :| extras)
   Monad.forM_ drawn $ \(pid, hands) ->
     Monad.unless (null (NonEmpty.tail hands)) $ do
       decider <- State.gets (Decide.deciderFor pid)

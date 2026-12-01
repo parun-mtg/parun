@@ -2,7 +2,7 @@
 
 module Parun.Codec.EnteredZone where
 
-import qualified Control.Monad as Monad
+import Control.Monad ((<=<))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.EntryWindow as EntryWindow
@@ -25,7 +25,7 @@ import qualified Parun.Types.Zone as Zone.Type
 -- graveyard or a window other than this turn. Both are refused, and
 -- Parun.Codec.EnteredZoneSpec's "rejects" cases prove the refusals.
 codec :: Codec.Codec EnteredZone.EnteredZone
-codec = Fields.objectWith (discardIsPrinted Monad.<=< underIsPrinted) $ do
+codec = Fields.objectWith (discardIsPrinted <=< underIsPrinted) $ do
   to <- Fields.required "to" Zone.codec EnteredZone.to
   from <- Fields.defaulted "from" Set.empty (Common.set Zone.codec) EnteredZone.from
   window <- Fields.defaulted "window" EntryWindow.Type.ThisTurn EntryWindow.codec EnteredZone.window

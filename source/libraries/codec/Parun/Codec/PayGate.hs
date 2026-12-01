@@ -2,6 +2,7 @@
 
 module Parun.Codec.PayGate where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Codec.ClauseIndex as ClauseIndex
 import qualified Parun.Codec.Cost as Cost
@@ -59,7 +60,7 @@ codec = Fields.object $ do
     PayGate.MkPayGate
       { PayGate.payer = payer,
         PayGate.grouping = grouping,
-        PayGate.cost = CostChoice.MkCostChoice (cost NonEmpty.:| orCosts),
+        PayGate.cost = CostChoice.MkCostChoice (cost :| orCosts),
         PayGate.basis = basis,
         PayGate.branch = branch,
         PayGate.obligation = obligation,

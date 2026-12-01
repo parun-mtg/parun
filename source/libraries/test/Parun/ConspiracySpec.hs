@@ -45,6 +45,7 @@ module Parun.ConspiracySpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -265,7 +266,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.it s "CR 103.1c Power Play makes its controller the starting player" $ do
       caverns <- S.printingOf s registry "Gemstone Caverns"
       powerPlay <- S.printingOf s registry "Power Play"
-      let leg conspiracies = started 0 ((S.alice, deckOf caverns []) NonEmpty.:| [(S.bob, deckOf caverns conspiracies)])
+      let leg conspiracies = started 0 ((S.alice, deckOf caverns []) :| [(S.bob, deckOf caverns conspiracies)])
           (with, asked) = leg [powerPlay]
           (control, controlAsked) = leg []
           begunWith pid gs = not (null (Game.zoneMembers Zone.Battlefield pid gs))
@@ -290,7 +291,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.it s "CR 103.1c two Power Plays: one claimant is drawn at random" $ do
       mountain <- S.printingOf s registry "Mountain"
       powerPlay <- S.printingOf s registry "Power Play"
-      let matchup = (S.alice, deckOf mountain []) NonEmpty.:| [(S.bob, deckOf mountain [powerPlay]), (S.carol, deckOf mountain [powerPlay])]
+      let matchup = (S.alice, deckOf mountain []) :| [(S.bob, deckOf mountain [powerPlay]), (S.carol, deckOf mountain [powerPlay])]
           (toCarol, carolAsked) = started 1 matchup
           (toBob, bobAsked) = started 0 matchup
       Spec.assertEqWith s "landing on carol, she starts and bob goes last" (GameState.seating toCarol) [S.carol, S.alice, S.bob]
@@ -315,7 +316,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.it s "CR 315.5a Backup Plan draws a second hand of seven and keeps the one chosen" $ do
       mountain <- S.printingOf s registry "Mountain"
       plan <- S.printingOf s registry "Backup Plan"
-      let leg keep = startedKeeping keep ((S.alice, deckOf mountain [plan]) NonEmpty.:| [(S.bob, deckOf mountain [])])
+      let leg keep = startedKeeping keep ((S.alice, deckOf mountain [plan]) :| [(S.bob, deckOf mountain [])])
           (second, asked) = leg 1
           (first, _) = leg 0
       case asked of
@@ -335,7 +336,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.it s "CR 315.5a two Backup Plans draw three hands and keep one" $ do
       mountain <- S.printingOf s registry "Mountain"
       plan <- S.printingOf s registry "Backup Plan"
-      let (gs, asked) = startedKeeping 2 ((S.alice, deckOf mountain [plan, plan]) NonEmpty.:| [(S.bob, deckOf mountain [])])
+      let (gs, asked) = startedKeeping 2 ((S.alice, deckOf mountain [plan, plan]) :| [(S.bob, deckOf mountain [])])
       case asked of
         KeptAmong _ hands@[_, _, third] : Shuffled shuffled : _ -> do
           Spec.assertEqWith s "three hands of seven" (fmap length hands) [7, 7, 7]
@@ -349,7 +350,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       mountain <- S.printingOf s registry "Mountain"
       plan <- S.printingOf s registry "Backup Plan"
       gerrard <- S.printingOf s registry "Gerrard"
-      let (_, asked) = startedKeeping 0 ((S.alice, (deckOf mountain [plan]) {Deck.vanguard = Just gerrard}) NonEmpty.:| [(S.bob, deckOf mountain [])])
+      let (_, asked) = startedKeeping 0 ((S.alice, (deckOf mountain [plan]) {Deck.vanguard = Just gerrard}) :| [(S.bob, deckOf mountain [])])
       Spec.assertEqWith s "a hand of three and a hand of seven" [fmap length hands | KeptAmong _ hands <- asked] [[3, 7]]
 
     -- CR 704.5b, and Backup Plan's 2014-05-29 ruling: ten cards cannot fill two
@@ -358,7 +359,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       mountain <- S.printingOf s registry "Mountain"
       plan <- S.printingOf s registry "Backup Plan"
       let short = (Deck.fromCards (Map.singleton mountain 10)) {Deck.conspiracies = Map.singleton plan 1}
-          (gs, asked) = startedKeeping 0 ((S.alice, short) NonEmpty.:| [(S.bob, deckOf mountain [])])
+          (gs, asked) = startedKeeping 0 ((S.alice, short) :| [(S.bob, deckOf mountain [])])
       Spec.assertEqWith s "the second hand is the three cards left" [fmap length hands | KeptAmong _ hands <- asked] [[7, 3]]
       Spec.assertEqWith s "alice drew from an empty library" (GameState.drewFromEmpty gs) (Set.singleton S.alice)
       Spec.assertEqWith s "and loses when state-based actions are checked" (fmap Player.status (Map.lookup S.alice (GameState.players (S.settleSba gs)))) (Just (Status.Departed Departure.Type.Lost))
@@ -369,7 +370,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.it s "CR 315.2 / 702.106a hidden agenda puts it face down and asks its name before any mulligan" $ do
       mountain <- S.printingOf s registry "Mountain"
       action <- S.printingOf s registry "Immediate Action"
-      let (gs, asked) = started 0 ((S.alice, deckOf mountain [action]) NonEmpty.:| [(S.bob, deckOf mountain [])])
+      let (gs, asked) = started 0 ((S.alice, deckOf mountain [action]) :| [(S.bob, deckOf mountain [])])
       case commandCard S.alice gs of
         Nothing -> Spec.assertFailure s "setup: Immediate Action is not alone in alice's command zone"
         Just agenda -> do
@@ -393,7 +394,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       action <- S.printingOf s registry "Immediate Action"
       grizzly <- S.printingOf s registry "Grizzly Bears"
       runeclaw <- S.printingOf s registry "Runeclaw Bear"
-      let (setUp, _) = started 0 ((S.alice, deckOf mountain [action]) NonEmpty.:| [(S.bob, deckOf mountain [])])
+      let (setUp, _) = started 0 ((S.alice, deckOf mountain [action]) :| [(S.bob, deckOf mountain [])])
           board = arriving runeclaw S.alice (arriving grizzly S.alice setUp)
           main =
             board
@@ -421,7 +422,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.it s "CR 702.106e a face-down conspiracy is revealed when its owner leaves the game" $ do
       mountain <- S.printingOf s registry "Mountain"
       action <- S.printingOf s registry "Immediate Action"
-      let (gs, _) = started 0 ((S.alice, deckOf mountain []) NonEmpty.:| [(S.bob, deckOf mountain []), (S.carol, deckOf mountain [action])])
+      let (gs, _) = started 0 ((S.alice, deckOf mountain []) :| [(S.bob, deckOf mountain []), (S.carol, deckOf mountain [action])])
           concede board = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.carol)
           revealsIn board = [(Revealed.player r, Revealed.card r) | GameEvent.Revealed r <- S.eventsOf board]
       case commandCard S.carol gs of
@@ -436,7 +437,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.it s "CR 702.106e a face-down conspiracy is revealed at the end of the game" $ do
       mountain <- S.printingOf s registry "Mountain"
       action <- S.printingOf s registry "Immediate Action"
-      let (gs, _) = started 0 ((S.alice, deckOf mountain [action]) NonEmpty.:| [(S.bob, deckOf mountain [])])
+      let (gs, _) = started 0 ((S.alice, deckOf mountain [action]) :| [(S.bob, deckOf mountain [])])
           ended board = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.bob)
           revealsIn board = [(Revealed.player r, Revealed.card r) | GameEvent.Revealed r <- S.eventsOf board]
       case commandCard S.alice gs of
@@ -454,7 +455,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
     Spec.it s "CR 728.1 / 702.106a a restarted game puts a hidden agenda face down again and asks a fresh name" $ do
       mountain <- S.printingOf s registry "Mountain"
       action <- S.printingOf s registry "Immediate Action"
-      let (gs, _) = started 0 ((S.alice, deckOf mountain [action]) NonEmpty.:| [(S.bob, deckOf mountain [])])
+      let (gs, _) = started 0 ((S.alice, deckOf mountain [action]) :| [(S.bob, deckOf mountain [])])
       case commandCard S.alice gs of
         Nothing -> Spec.assertFailure s "setup: Immediate Action is not alone in alice's command zone"
         Just agenda -> do
@@ -472,7 +473,7 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       action <- S.printingOf s registry "Immediate Action"
       grizzly <- S.printingOf s registry "Grizzly Bears"
       humility <- S.printingOf s registry "Humility"
-      let (setUp, _) = started 0 ((S.alice, deckOf mountain [action]) NonEmpty.:| [(S.bob, deckOf mountain [])])
+      let (setUp, _) = started 0 ((S.alice, deckOf mountain [action]) :| [(S.bob, deckOf mountain [])])
           board = arriving grizzly S.alice (snd (S.addPermanent humility S.bob setUp))
           main =
             board
@@ -562,7 +563,7 @@ bonded land bond =
           State.put (asked <> [restriction])
           pure (if null asked then bears else runeclawName)
         _ -> pure (keepAnswer p)
-      matchup = (S.alice, deckOf land [bond]) NonEmpty.:| [(S.bob, deckOf land [])]
+      matchup = (S.alice, deckOf land [bond]) :| [(S.bob, deckOf land [])]
       ((_, gs), restrictions) = State.runState (Engine.runGame naming (Setup.emptyGame (fmap fst matchup)) (Setup.newGame S.performer matchup)) []
    in (gs, restrictions)
 

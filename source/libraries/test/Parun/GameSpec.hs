@@ -8,6 +8,7 @@ module Parun.GameSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -558,7 +559,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     -- library is empty, so her opening draw decks her (CR 704.5b) and the
     -- subgame ends during setup -- long enough to record an ask if one were
     -- made, which is what the transcript is inspected for.
-    let g0 = Setup.emptyGame (S.alice NonEmpty.:| [])
+    let g0 = Setup.emptyGame (S.alice :| [])
         (_, log_) = Replay.record S.identityAnswer g0 Engine.playSubgame
         isRoll r = case r of
           Response.DeterminedFirstPlayer _ -> True

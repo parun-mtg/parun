@@ -8,6 +8,7 @@ module Parun.Engine.Dice where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -129,7 +130,7 @@ pickModifier roller dieOf candidates = case candidates of
     | null rest -> pure (Just (first, rest))
     | otherwise -> do
         gs <- State.get
-        index <- Game.choose (Prompt.ChooseRollModifier (Decide.deciderFor roller gs) roller (fmap (\(_, stated, reached) -> (stated, dieOf reached)) (first NonEmpty.:| rest)))
+        index <- Game.choose (Prompt.ChooseRollModifier (Decide.deciderFor roller gs) roller (fmap (\(_, stated, reached) -> (stated, dieOf reached)) (first :| rest)))
         pure $ case List.genericSplitAt index candidates of
           (before, chosen : after) -> Just (chosen, before <> after)
           _ -> Just (first, rest)
@@ -258,7 +259,7 @@ ignoreLowest roller valueOf keyOf shownOf n rolls = case NonEmpty.nonEmpty rolls
     dropped <- case firstOfEach Set.empty tied of
       first : rest@(_ : _) -> do
         gs <- State.get
-        answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor roller gs) roller Nothing (fmap (\i -> maybe (Integer.toNaturalSaturating low, roller, [], []) shownOf (Maybe.listToMaybe (drop i rolls))) (first NonEmpty.:| rest)))
+        answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor roller gs) roller Nothing (fmap (\i -> maybe (Integer.toNaturalSaturating low, roller, [], []) shownOf (Maybe.listToMaybe (drop i rolls))) (first :| rest)))
         pure (Maybe.fromMaybe first (Maybe.listToMaybe (List.genericDrop answer (first : rest))))
       first : _ -> pure first
       -- Unreachable: the minimum of a non-empty list is one of its members.

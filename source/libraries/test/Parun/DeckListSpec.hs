@@ -4,7 +4,7 @@
 -- these cases need.
 module Parun.DeckListSpec where
 
-import qualified Control.Monad as Monad
+import Control.Monad ((>=>))
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -51,7 +51,7 @@ withPool label action = do
   piper <- S.committedJson "the-prismatic-piper.json"
   spdr <- S.committedJson "sp-dr-piloted-by-peni.json"
   noted <- traverse (\file -> fmap ((,) file) (S.committedJson file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json"]
-  S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry Monad.>=> action . withData bySlug)
+  S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry >=> action . withData bySlug)
   where
     angelFile = "blossom-blessed-angel-seed-suture.json"
     withData bySlug registry = registry {Registry.printings = printings, Registry.stickerSheets = bySlug}

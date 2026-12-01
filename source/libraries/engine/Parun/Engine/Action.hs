@@ -3,6 +3,7 @@ module Parun.Engine.Action where
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewL ((:<)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Activatable as Activatable
@@ -467,7 +468,7 @@ lapsing pid gs offered =
   let registers = GameState.turn gs
       later = Seq.dropWhileL (not . Turn.grantsPriority) (TurnRegisters.remaining registers)
    in case Seq.viewl later of
-        next Seq.:< rest
+        next :< rest
           | Turn.grantsPriority (TurnRegisters.phase registers),
             null (TurnRegisters.stack registers) ->
               let there = Set.fromList (legalActions pid gs {GameState.turn = registers {TurnRegisters.phase = next, TurnRegisters.remaining = rest}})

@@ -12,6 +12,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -464,7 +465,7 @@ merge2 l r =
           -- (line 5764). What the object has for rules purposes is
           -- combinedNames above, which every name question goes through
           -- (Parun.Engine.Projection.hasName).
-          Face.name = CardName.join (Face.name l NonEmpty.:| [Face.name r]),
+          Face.name = CardName.join (Face.name l :| [Face.name r]),
           -- CR 709.4b: "the combined mana costs of its two halves", from which
           -- colours and mana value fall out with no further arm.
           Face.manaCost = concatCosts (Face.manaCost l) (Face.manaCost r),
@@ -1617,7 +1618,7 @@ roomFace unlocked card =
    in folded
         { Face.name = case unlockedFaces unlocked card of
             [] -> CardName.MkCardName Text.empty
-            face : faces -> CardName.join (Face.name face NonEmpty.:| fmap Face.name faces)
+            face : faces -> CardName.join (Face.name face :| fmap Face.name faces)
         }
 
 -- CR 709.5c: the halves of this Room permanent that ARE unlocked -- the halves

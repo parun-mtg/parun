@@ -8,9 +8,11 @@ module Parun.VisibilitySpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewR ((:>)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -71,7 +73,7 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
   -- A card CR 121.8 keeps face down in hand exists only mid-cast, which no
   -- scenario check reaches, so the mark is written onto the state directly.
   Spec.it s "CR 121.8 / 708.5 a card kept face down in hand is hidden from its owner" $ do
-    built <- S.buildBoardOrFail s registry (S.board (S.hand S.alice [S.aliased "wrath" (S.cardSetup "Thunderous Wrath")] NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain)
+    built <- S.buildBoardOrFail s registry (S.board (S.hand S.alice [S.aliased "wrath" (S.cardSetup "Thunderous Wrath")] :| [S.playerSetup S.bob]) S.alice S.precombatMain)
     wrath <- maybe (Spec.assertFailure s "no wrath") pure (Map.lookup (Label.MkLabel (Text.pack "wrath")) (Staged.objects built))
     let gs = Staged.state built
         kept = gs {GameState.scratch = (GameState.scratch gs) {Scratch.keptFaceDown = Just (Map.singleton wrath 0)}}
@@ -113,12 +115,12 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
   -- pins the look's audience alone.
   Spec.it s "a look while controlled is witnessed by the controller too" $ do
     let bob = (S.playerSetup S.bob) {Seat.library = Seq.fromList [S.aliased "top" (S.cardSetup "Grizzly Bears")]}
-    built <- S.buildBoardOrFail s registry (S.board (S.playerSetup S.alice NonEmpty.:| [bob, S.playerSetup S.carol]) S.alice S.precombatMain)
+    built <- S.buildBoardOrFail s registry (S.board (S.playerSetup S.alice :| [bob, S.playerSetup S.carol]) S.alice S.precombatMain)
     top <- maybe (Spec.assertFailure s "no top") pure (Map.lookup (Label.MkLabel (Text.pack "top")) (Staged.objects built))
     let plain = Staged.state built
         controlled = plain {GameState.control = S.turnControl S.alice S.bob}
         lastLogged gs = case Seq.viewr (TurnRegisters.events (GameState.turn (S.runPure S.identityAnswer gs (Event.look S.bob top)))) of
-          _ Seq.:> logged -> pure logged
+          _ :> logged -> pure logged
           Seq.EmptyR -> Spec.assertFailure s "no event logged"
     uncontrolledLook <- lastLogged plain
     controlledLook <- lastLogged controlled
@@ -129,12 +131,12 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
   -- CR 701.38a / 724.4: the control row is written onto the state directly, as
   -- above, and the ballot logged through the Vote arm's own logger.
   Spec.it s "a secret ballot is witnessed by its voter and the voter's controller" $ do
-    built <- S.buildBoardOrFail s registry (S.board (S.playerSetup S.alice NonEmpty.:| [S.playerSetup S.bob, S.playerSetup S.carol]) S.alice S.precombatMain)
+    built <- S.buildBoardOrFail s registry (S.board (S.playerSetup S.alice :| [S.playerSetup S.bob, S.playerSetup S.carol]) S.alice S.precombatMain)
     let plain = Staged.state built
         controlled = plain {GameState.control = S.turnControl S.alice S.bob}
         ballot = Ballot.MkBallot S.bob (BallotChoice.ForWord (SlotName.MkSlotName (Text.pack "truth")))
         lastLogged gs = case Seq.viewr (TurnRegisters.events (GameState.turn (S.runPure S.identityAnswer gs (Resolve.logBallot True ballot)))) of
-          _ Seq.:> logged -> pure logged
+          _ :> logged -> pure logged
           Seq.EmptyR -> Spec.assertFailure s "no event logged"
     uncontrolledVote <- lastLogged plain
     controlledVote <- lastLogged controlled
@@ -150,10 +152,10 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
   -- what a spell reads, not what a player sees, so carol, two seats away at
   -- range 1, still sees alice's open ballot.
   Spec.it s "an open ballot is witnessed by every player, in range or not" $ do
-    built <- S.buildBoardOrFail s registry (S.board (S.playerSetup S.alice NonEmpty.:| [S.playerSetup S.bob, S.playerSetup S.carol, S.playerSetup S.dave]) S.alice S.precombatMain)
+    built <- S.buildBoardOrFail s registry (S.board (S.playerSetup S.alice :| [S.playerSetup S.bob, S.playerSetup S.carol, S.playerSetup S.dave]) S.alice S.precombatMain)
     let ballot = Ballot.MkBallot S.alice (BallotChoice.ForWord (SlotName.MkSlotName (Text.pack "truth")))
     logged <- case Seq.viewr (TurnRegisters.events (GameState.turn (S.runPure S.identityAnswer (S.withRange 1 (Staged.state built)) (Resolve.logBallot False ballot)))) of
-      _ Seq.:> entry -> pure entry
+      _ :> entry -> pure entry
       Seq.EmptyR -> Spec.assertFailure s "no event logged"
     Spec.assertEqWith s "carol, out of alice's range, witnesses her open ballot" (Visibility.witnessed S.carol logged) Visibility.Type.Visible
 
@@ -336,7 +338,7 @@ specialActionTopSpec s registry =
           (S.battlefield S.alice ([S.permanent "Future Sight", S.aliased "altar" (S.permanent "Ashnod's Altar"), S.aliased "colossus" (S.permanent "Darksteel Colossus"), S.aliased "walker" (faceDown (S.permanent "Pine Walker"))] <> replicate 3 (S.permanent "Forest")))
             { Seat.library = Seq.fromList (S.aliased "top" (S.cardSetup "Island") : replicate 3 (S.cardSetup "Plains"))
             }
-    built <- S.buildBoardOrFail s registry (S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain)
+    built <- S.buildBoardOrFail s registry (S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain)
     let labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
     altar <- labelled "altar"
     colossus <- labelled "colossus"
@@ -378,7 +380,7 @@ specialActionTopSpec s registry =
 shownBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 shownBoard s registry = do
   let alice = (S.playerSetup S.alice) {Seat.hand = Seq.fromList [S.aliased "held" (S.cardSetup "Thunderous Wrath")], Seat.library = Seq.fromList [S.aliased "top" (S.cardSetup "Grizzly Bears"), S.aliased "second" (S.cardSetup "Grizzly Bears")]}
-  built <- S.buildBoardOrFail s registry (S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain)
+  built <- S.buildBoardOrFail s registry (S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain)
   let labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
   held <- labelled "held"
   top <- labelled "top"

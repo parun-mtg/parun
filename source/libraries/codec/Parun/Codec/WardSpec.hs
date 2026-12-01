@@ -1,5 +1,6 @@
 module Parun.Codec.WardSpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Ward as Ward
@@ -46,7 +47,7 @@ spec s = Spec.describe s "Parun.Codec.Ward" $ do
       ( Ward.MkWard
           { Ward.cost =
               Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.PayLife (CostAmount.Fixed 2)]}
-                NonEmpty.:| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2]), Cost.components = []}],
+                :| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2]), Cost.components = []}],
             Ward.perEach = Nothing
           }
       )

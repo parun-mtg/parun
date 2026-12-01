@@ -6,6 +6,7 @@ module Parun.MtgishSpec where
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor as Functor
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -216,7 +217,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
         Spec.assertEq s Layout.Normal (Card.layout card)
         Spec.assertEq s (Set.singleton CardType.Vanguard) (TypeLine.types (Face.typeLine face))
         Spec.assertEq s Nothing (Face.vanguard face)
-        Spec.assertEq s (Right ()) (Functor.void (Mtgish.accepted card {Card.faces = face {Face.vanguard = Just (Vanguard.MkVanguard (-1) 4)} NonEmpty.:| []}))
+        Spec.assertEq s (Right ()) (Functor.void (Mtgish.accepted card {Card.faces = face {Face.vanguard = Just (Vanguard.MkVanguard (-1) 4)} :| []}))
 
   -- CR 314, CR 904.9: a scheme card is read as one face, its "When you set
   -- this scheme in motion" the trigger on its own turning up.
@@ -382,7 +383,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- a creature is whichever of the two the event that fired bound.
   Spec.it s "reads a name two events bind differently as both slots" $ do
     Spec.assertEq s (Right ()) (accepts orneryGoblin)
-    let both = ObjectRef.AllOf (ObjectRef.InSlot Oracle.Trigger.thatAttacker NonEmpty.:| [ObjectRef.InSlot Oracle.Trigger.thatBlocker])
+    let both = ObjectRef.AllOf (ObjectRef.InSlot Oracle.Trigger.thatAttacker :| [ObjectRef.InSlot Oracle.Trigger.thatBlocker])
     Spec.assertEq s [[both]] [fmap DamagePart.ref (Foldable.toList (DealDamage.parts d)) | t <- Face.triggeredAbilities (translated orneryGoblin), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)), c <- Foldable.toList (Mode.clauses m), Effect.DealDamage d <- Foldable.toList (Clause.effects c)]
 
   -- No card prints it: an event naming the source and one naming another

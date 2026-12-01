@@ -16,6 +16,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewR ((:>)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -2311,7 +2312,7 @@ wormsSpec s registry =
                 else
                   if player == S.bob
                     then case Seq.viewr earlier of
-                      _ Seq.:> (_, previous) -> previous
+                      _ :> (_, previous) -> previous
                       Seq.EmptyR -> Nothing
                     else Nothing
         _ -> backingOut p

@@ -12,9 +12,11 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewR ((:>)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -503,7 +505,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
     [sole] -> pure (Just sole)
     first : rest -> do
       let decider = Decide.deciderFor caster gs
-      picked <- Game.choose (Prompt.ChooseOfferedCastSpell decider caster (fmap keyOf (first NonEmpty.:| rest)))
+      picked <- Game.choose (Prompt.ChooseOfferedCastSpell decider caster (fmap keyOf (first :| rest)))
       -- Reject-not-repair: a pair the offer did not include is no cast at all.
       -- The PAIR and not the name alone, for castWhileSearching's reason: one
       -- card's half must not answer another card's.
@@ -1425,7 +1427,7 @@ throwSettled runSubgame roll perDie = do
       -- What every die of the roll shows now, in roll order, for the seat
       -- deciding on one of them (Night Shift of the Living Dead's ruling).
       -- Defensive: no slot at all shows the die the offer reaches.
-      shownDice natural slots = Maybe.fromMaybe (ThrowResult.DieCameUp natural NonEmpty.:| []) (NonEmpty.nonEmpty (fmap (ThrowResult.DieCameUp . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
+      shownDice natural slots = Maybe.fromMaybe (ThrowResult.DieCameUp natural :| []) (NonEmpty.nonEmpty (fmap (ThrowResult.DieCameUp . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
       -- One offer put to its payer over one die, the `index`th of `dice`:
       -- Nothing where it is declined, or the die the reroll threw.
       takeOffer dice index thrower natural payer stated kind = do
@@ -2253,7 +2255,7 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
       ( \earlier payer -> do
           plan <- rehearse earlier payer
           State.put gs
-          pure (earlier Seq.|> (payer, plan))
+          pure (earlier |> (payer, plan))
       )
       Seq.empty
       (fmap fst offers)
@@ -2263,7 +2265,7 @@ payOffers runSubgame resolving source controller offer legal gate offers = do
   settles <-
     Monad.forM rehearsed $ \(payer, (attempts, paid)) -> case Seq.viewr attempts of
       Seq.EmptyR -> pure (payer, paid, pure Nothing)
-      failed Seq.:> (slots, cost, answers) -> do
+      failed :> (slots, cost, answers) -> do
         let taken = Common.takenBy (fmap (fmap (Common.payerAnswerOf gs)) (Seq.takeWhileL ((/= payer) . fst) rehearsed))
         Foldable.for_ failed (\(slots', cost', answers') -> Replay.replaying answers' (payGateCost runSubgame taken slots' payer source cost'))
         (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame taken slots payer source cost)
@@ -2314,7 +2316,7 @@ jointOffer resolving source controller offer legal committed gate team = do
   gs <- State.get
   let (slots, options) = Common.gateCostOf resolving source controller legal gate gs
   case (team, options) of
-    (first : _, option NonEmpty.:| [])
+    (first : _, option :| [])
       | Just component <- Common.jointComponent option -> do
           let asker = Maybe.fromMaybe first (List.find (== Game.primaryOf gs first) team)
               decider = Decide.deciderFor asker gs
@@ -2425,7 +2427,7 @@ loopOffers runSubgame resolving source controller slot legal members gate = do
                 (bound, answered) <- payGateCost runSubgame earlier (fst (NonEmpty.head taken)) payer source (Cost.together (fmap snd taken))
                 Common.payAgain failed (fst (NonEmpty.head taken), NonEmpty.toList (fmap snd taken), answered) (fmap (\b -> (Map.insert payer b done, current)) bound) id (\failed' -> reagree payer current >>= attempt failed')
          in fmap (Maybe.fromMaybe (done, answers)) (attempt Set.empty answers)
-  asked <- Monad.foldM (\acc (payer, member) -> fmap (acc Seq.|>) (agreeOne acc payer member)) Seq.empty offers
+  asked <- Monad.foldM (\acc (payer, member) -> fmap (acc |>) (agreeOne acc payer member)) Seq.empty offers
   (paid, answered) <- Monad.foldM payFor (Map.empty, asked) order
   State.modify' (Common.foldPaid resolving (foldr Binding.mergePaid Map.empty paid))
   let askedAbout member = Map.fromList [(p, Maybe.isJust taken && Map.member p paid) | (p, m, taken) <- Foldable.toList answered, m == member]
@@ -2489,7 +2491,7 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
         Nothing -> pure (tried, Nothing)
         Just cost -> do
           (paid, answered) <- payGateCost runSubgame (Common.takenBy earlier) slots payer source cost
-          let attempts = tried Seq.|> (slots, cost, answered)
+          let attempts = tried |> (slots, cost, answered)
           Common.payAgain failed (cost, answered) paid ((,) attempts) (attempt attempts)
 
 -- The payment of a cost the payer agreed to, against `source` (CR 113.7a): the

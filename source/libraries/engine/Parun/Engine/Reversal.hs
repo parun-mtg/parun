@@ -17,9 +17,10 @@ module Parun.Engine.Reversal where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
+import Data.List ((\\))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -478,7 +479,7 @@ withoutAnnouncement before entry between closed = do
       let (earlier, kept) = Seq.splitAt (Seq.length (TurnRegisters.events (GameState.turn before))) whole
           step (held, out) logged =
             let (next, idle) = Ledger.tapStep held (LoggedEvent.event logged)
-             in (next, if idle then out else out Seq.|> logged)
+             in (next, if idle then out else out |> logged)
        in earlier <> snd (Foldable.foldl' step (Ledger.statuses before, Seq.empty) kept)
     -- CR 734.1: "no abilities trigger and no effects apply as a result of an
     -- undone action", so the announcement's own segment of the log goes and the
@@ -844,7 +845,7 @@ pooled before entry closed =
   let without xs y = case break (== y) xs of
         (above, _ : below) -> Just (above <> below)
         (_, []) -> Nothing
-   in fmap (<> (before List.\\ entry)) (Monad.foldM without closed (entry List.\\ before))
+   in fmap (<> (before \\ entry)) (Monad.foldM without closed (entry \\ before))
 
 -- The rule every leaf takes. `before` is where the action began, `entry` where
 -- the mana window opened, `closed` where it shut.

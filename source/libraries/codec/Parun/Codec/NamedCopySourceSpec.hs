@@ -1,6 +1,6 @@
 module Parun.Codec.NamedCopySourceSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Parun.Codec.NamedCopySource as NamedCopySource
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +19,7 @@ spec s = Spec.describe s "Parun.Codec.NamedCopySource" $ do
     Common.assertCodec
       s
       NamedCopySource.codec
-      (NamedCopySource.Unchosen (CardName.MkCardName (Text.pack "Disenchant") NonEmpty.:| [CardName.MkCardName (Text.pack "Terror")]))
+      (NamedCopySource.Unchosen (CardName.MkCardName (Text.pack "Disenchant") :| [CardName.MkCardName (Text.pack "Terror")]))
       " {\"type\":\"Unchosen\",\"value\":[\"Disenchant\",\"Terror\"]} "
   Spec.it s "AtRandom" $
     Common.assertCodec

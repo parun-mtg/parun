@@ -1,7 +1,7 @@
 module Parun.Codec.ScenarioSpec where
 
 import qualified Data.Either as Either
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
           Scenario.Type.start =
             Start.Type.FromBoard
               Board.Type.MkBoard
-                { Board.Type.seats = Seat.Type.MkSeat (Label.Type.MkLabel (Text.pack "alice")) 20 Map.empty Nothing Nothing False Nothing Nothing GraveyardOrder.Type.Indifferent [] Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Map.empty Map.empty Map.empty Set.empty Map.empty NonEmpty.:| [],
+                { Board.Type.seats = Seat.Type.MkSeat (Label.Type.MkLabel (Text.pack "alice")) 20 Map.empty Nothing Nothing False Nothing Nothing GraveyardOrder.Type.Indifferent [] Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Seq.empty Map.empty Map.empty Map.empty Set.empty Map.empty :| [],
                   Board.Type.active = Label.Type.MkLabel (Text.pack "alice"),
                   Board.Type.stack = Seq.empty,
                   Board.Type.turn = 1,
@@ -59,7 +59,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
       Scenario.codec
       Scenario.Type.MkScenario
         { Scenario.Type.description = Text.pack "a game",
-          Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "20 Forest"] GraveyardOrder.Type.Indifferent NonEmpty.:| []) Nothing,
+          Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "20 Forest"] GraveyardOrder.Type.Indifferent :| []) Nothing,
           Scenario.Type.timeline = Seq.empty,
           Scenario.Type.final = Seq.empty
         }
@@ -70,7 +70,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
       Scenario.codec
       Scenario.Type.MkScenario
         { Scenario.Type.description = Text.pack "a game",
-          Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain {GameSettings.Type.format = Just (Format.Type.MkFormat RuleFamily.Type.Constructed Nothing Set.empty)} (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "60 Forest"] GraveyardOrder.Type.Indifferent NonEmpty.:| []) Nothing,
+          Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain {GameSettings.Type.format = Just (Format.Type.MkFormat RuleFamily.Type.Constructed Nothing Set.empty)} (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "60 Forest"] GraveyardOrder.Type.Indifferent :| []) Nothing,
           Scenario.Type.timeline = Seq.empty,
           Scenario.Type.final = Seq.empty
         }
@@ -81,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
       Scenario.codec
       Scenario.Type.MkScenario
         { Scenario.Type.description = Text.pack "a game",
-          Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain {GameSettings.Type.ante = True, GameSettings.Type.format = Just (Format.Type.MkFormat RuleFamily.Type.Constructed Nothing Set.empty)} (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "60 Forest"] GraveyardOrder.Type.Indifferent NonEmpty.:| []) Nothing,
+          Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain {GameSettings.Type.ante = True, GameSettings.Type.format = Just (Format.Type.MkFormat RuleFamily.Type.Constructed Nothing Set.empty)} (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "60 Forest"] GraveyardOrder.Type.Indifferent :| []) Nothing,
           Scenario.Type.timeline = Seq.empty,
           Scenario.Type.final = Seq.empty
         }
@@ -94,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.Scenario" $ do
       Scenario.codec
       Scenario.Type.MkScenario
         { Scenario.Type.description = Text.pack "a game",
-          Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "20 Forest"] GraveyardOrder.Type.Indifferent NonEmpty.:| [Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "bob")) [Text.pack "20 Forest"] GraveyardOrder.Type.Indifferent]) (Just (Label.Type.MkLabel (Text.pack "bob"))),
+          Scenario.Type.start = Start.Type.FromDecks GameSettings.Type.plain (Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "alice")) [Text.pack "20 Forest"] GraveyardOrder.Type.Indifferent :| [Entrant.Type.MkEntrant (Label.Type.MkLabel (Text.pack "bob")) [Text.pack "20 Forest"] GraveyardOrder.Type.Indifferent]) (Just (Label.Type.MkLabel (Text.pack "bob"))),
           Scenario.Type.timeline = Seq.empty,
           Scenario.Type.final = Seq.empty
         }

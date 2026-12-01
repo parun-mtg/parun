@@ -21,15 +21,18 @@
 -- an import cycle.
 module Parun.Engine.Event where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewL ((:<)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -552,7 +555,7 @@ recordEventOver sample event gs =
    in ( Game.overTurn
           ( \registers ->
               registers
-                { TurnRegisters.events = TurnRegisters.events (GameState.turn gs) Seq.|> LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}
+                { TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}
                 }
           )
           (involveActedOn event (exposeShown event gs))
@@ -712,7 +715,7 @@ arrangeArrivals = do
 -- alone, and one move is one order.
 noteArrival :: PlayerId.PlayerId -> ArrivalEnd.ArrivalEnd -> Seq.Seq ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 noteArrival owner end cards gs =
-  gs {GameState.scratch = (GameState.scratch gs) {Scratch.arrivals = fmap (Seq.|> Arrival.MkArrival owner end cards) (Scratch.arrivals (GameState.scratch gs))}}
+  gs {GameState.scratch = (GameState.scratch gs) {Scratch.arrivals = fmap (|> Arrival.MkArrival owner end cards) (Scratch.arrivals (GameState.scratch gs))}}
 
 -- CR 404.3: drop the graveyard arrivals of `cards` from the open scope, for a
 -- move whose instruction already had the owner order them (a surveil's
@@ -2427,7 +2430,7 @@ offerOwned pid gs0 =
       standing card = case card of
         OutsideCard.InPool printingId -> Just (printingId, Nothing)
         OutsideCard.InAnotherGame outerId -> case OutsideObject.cards <$> Map.lookup outerId (GameState.outsideObjects gs) of
-          Just (one NonEmpty.:| []) -> Just (ComponentCard.printing one, Just one)
+          Just (one :| []) -> Just (ComponentCard.printing one, Just one)
           _ -> Nothing
       offer g card = case standing card of
         Nothing -> g
@@ -2572,7 +2575,7 @@ spendOutside owner card gs = case card of
     | Map.member outerId (GameState.outsideObjects gs) ->
         gs
           { GameState.outsideObjects = Map.delete outerId (GameState.outsideObjects gs),
-            GameState.broughtIn = GameState.broughtIn gs Seq.|> outerId
+            GameState.broughtIn = GameState.broughtIn gs |> outerId
           }
     | otherwise -> gs
 
@@ -3117,7 +3120,7 @@ noteCreationOrder :: ProposedEvent.ProposedEvent -> ReplacementCandidate.Replace
 noteCreationOrder event candidate = case event of
   ProposedEvent.WouldCreateTokens pid _ ->
     let row = ReplacementCandidate.identity candidate
-        after ordered = if Foldable.elem row ordered then ordered else ordered Seq.|> row
+        after ordered = if Foldable.elem row ordered then ordered else ordered |> row
         note open = open {EnteringTogether.creationOrder = Map.alter (Just . after . Maybe.fromMaybe Seq.empty) pid (EnteringTogether.creationOrder open)}
      in State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = fmap note (Scratch.enteringTogether (GameState.scratch g))}})
   _ -> pure ()
@@ -3599,7 +3602,7 @@ apply settle batch applied batchPrevented candidate event =
                     (GameState.stored g)
                       { StoredEffects.pendingReplacementEffects =
                           StoredEffects.pendingReplacementEffects (GameState.stored g)
-                            Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
+                            |> PendingReplacementEffect.MkPendingReplacementEffect
                               { PendingReplacementEffect.effects = riders,
                                 PendingReplacementEffect.targets =
                                   Map.insert Binding.departedPermanent (Set.singleton (Recipient.ToObject (ZoneChange.departed zc))) (ReplacementCandidate.slots candidate),
@@ -3811,7 +3814,7 @@ apply settle batch applied batchPrevented candidate event =
             let choosers = filter (\pid -> pid == controller || Just pid == opponent) (Game.apnapOrder gs)
                 ask made pid = do
                   name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor pid gs) pid oid restriction made) >>= Game.lookUpChosenName
-                  pure (made Seq.|> (pid, name))
+                  pure (made |> (pid, name))
             fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Monad.foldM ask Seq.empty choosers)
         Replacement.consume (ReplacementCandidate.identity candidate)
         State.modify' $ \g -> Game.recordChoice Chosen.Names (Game.acquisitionOf oid g) (const (Just picked)) oid g
@@ -5224,7 +5227,7 @@ apply settle batch applied batchPrevented candidate event =
                     (GameState.stored g)
                       { StoredEffects.pendingReplacementEffects =
                           StoredEffects.pendingReplacementEffects (GameState.stored g)
-                            Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
+                            |> PendingReplacementEffect.MkPendingReplacementEffect
                               { PendingReplacementEffect.effects = effects,
                                 PendingReplacementEffect.targets =
                                   maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de)) (ReplacementCandidate.slots candidate),
@@ -5520,7 +5523,7 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.replaced = replacedLoss,
                   PendingReplacementEffect.amount = Nothing
                 }
-        State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) Seq.|> queued}})
+        State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> queued}})
         pure Nothing
     -- Unreachable: `applies` admits LifeLossR only against WouldLoseLife.
     (ReplacementEffect.LifeLossR {}, _) -> pure (Just event)
@@ -5700,7 +5703,7 @@ apply settle batch applied batchPrevented candidate event =
                 if canPayLife payer n now
                   then Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer now) payer source PayOffer.InsteadOfDraw cost earlier)
                   else pure PaymentDecision.Declines
-              pure (earlier Seq.|> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined))
+              pure (earlier |> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined))
         Monad.mapM_ (reveal RevealCause.Ordinary pid) revealed
         answers <- Monad.foldM ask Seq.empty (filter (/= pid) (Game.apnapOrder gs))
         let payers = [payer | (payer, PayerAnswer.Paid {}) <- Foldable.toList answers]
@@ -5746,7 +5749,7 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.replaced = replaced,
                   PendingReplacementEffect.amount = Nothing
                 }
-            queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) Seq.|> loss}}
+            queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> loss}}
         Monad.unless (any (`elem` Game.zoneMembers Zone.Hand pid after) arrived) (State.modify' queue)
         pure Nothing
       -- CR 614.1a / 701.20a: Abundance's "you may instead choose land or
@@ -5892,7 +5895,7 @@ apply settle batch applied batchPrevented candidate event =
                       (GameState.stored g)
                         { StoredEffects.pendingReplacementEffects =
                             StoredEffects.pendingReplacementEffects (GameState.stored g)
-                              Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
+                              |> PendingReplacementEffect.MkPendingReplacementEffect
                                 { PendingReplacementEffect.effects = effects,
                                   PendingReplacementEffect.targets = causedFrom (ReplacementCandidate.slots candidate),
                                   PendingReplacementEffect.controller = controller,
@@ -6015,7 +6018,7 @@ apply settle batch applied batchPrevented candidate event =
           ( Just
               ( ProposedEvent.WouldThrow
                   throw
-                    { Throw.units = Throw.units throw Seq.|> 1,
+                    { Throw.units = Throw.units throw |> 1,
                       Throw.ignored = Throw.ignored throw + 1
                     }
               )
@@ -6057,7 +6060,7 @@ apply settle batch applied batchPrevented candidate event =
                 (GameState.stored g)
                   { StoredEffects.pendingReplacementEffects =
                       StoredEffects.pendingReplacementEffects (GameState.stored g)
-                        Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
+                        |> PendingReplacementEffect.MkPendingReplacementEffect
                           { PendingReplacementEffect.effects = effects,
                             PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                             PendingReplacementEffect.controller = controller,
@@ -6091,7 +6094,7 @@ apply settle batch applied batchPrevented candidate event =
                     (GameState.stored g)
                       { StoredEffects.pendingReplacementEffects =
                           StoredEffects.pendingReplacementEffects (GameState.stored g)
-                            Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
+                            |> PendingReplacementEffect.MkPendingReplacementEffect
                               { PendingReplacementEffect.effects = effects,
                                 PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
                                 PendingReplacementEffect.controller = controller,
@@ -6262,10 +6265,10 @@ apply settle batch applied batchPrevented candidate event =
                 | otherwise = lot
               appended = case plus of
                 Nothing -> scaled
-                Just (TokenPlus.One card) -> scaled Seq.|> lotOf card 1
+                Just (TokenPlus.One card) -> scaled |> lotOf card 1
                 -- Chatterfang's "that many": every token the event would create as
                 -- this row applies, its own scaling included.
-                Just (TokenPlus.ThatMany card) -> scaled Seq.|> lotOf card (sum (fmap TokenLot.count scaled))
+                Just (TokenPlus.ThatMany card) -> scaled |> lotOf card (sum (fmap TokenLot.count scaled))
                 -- An index past the end reads as the first, the prompt's own
                 -- reading.
                 Just (TokenPlus.Instead kinds) -> fmap (swapFor (Maybe.fromMaybe (NonEmpty.head kinds) (Maybe.listToMaybe (List.genericDrop kind (NonEmpty.toList kinds)))) Nothing) scaled
@@ -6343,7 +6346,7 @@ apply settle batch applied batchPrevented candidate event =
                   (GameState.stored g)
                     { StoredEffects.pendingSkipEffects =
                         StoredEffects.pendingSkipEffects (GameState.stored g)
-                          Seq.|> PendingSkipEffect.MkPendingSkipEffect
+                          |> PendingSkipEffect.MkPendingSkipEffect
                             { PendingSkipEffect.pending =
                                 PendingReplacementEffect.MkPendingReplacementEffect
                                   { PendingReplacementEffect.effects = effects,
@@ -6494,7 +6497,7 @@ apply settle batch applied batchPrevented candidate event =
                 (GameState.stored g)
                   { StoredEffects.pendingReplacementEffects =
                       StoredEffects.pendingReplacementEffects (GameState.stored g)
-                        Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
+                        |> PendingReplacementEffect.MkPendingReplacementEffect
                           { PendingReplacementEffect.effects = effects,
                             PendingReplacementEffect.targets = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid)),
                             PendingReplacementEffect.controller = controller,
@@ -7089,7 +7092,7 @@ liveCopiedToken oid gs =
 -- proves it.
 copiedTokenCard :: ObjectId.ObjectId -> GameState.GameState -> Maybe Card.Type.Card
 copiedTokenCard oid gs = case Game.sourceOfWithLastKnown oid gs of
-  Just (Source.OfMerge (top NonEmpty.:| _)) -> Card.singleFacedAt (ShownComponent.face top) <$> Game.cardOfWithLastKnown oid gs
+  Just (Source.OfMerge (top :| _)) -> Card.singleFacedAt (ShownComponent.face top) <$> Game.cardOfWithLastKnown oid gs
   _ -> Game.cardOfWithLastKnown oid gs
 
 -- CR 614.1c / 614.12: run the entry loop for an object that has just been
@@ -7670,7 +7673,7 @@ queueInstead candidate oid effects =
             (GameState.stored g)
               { StoredEffects.pendingReplacementEffects =
                   StoredEffects.pendingReplacementEffects (GameState.stored g)
-                    Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
+                    |> PendingReplacementEffect.MkPendingReplacementEffect
                       { PendingReplacementEffect.effects = effects,
                         PendingReplacementEffect.targets =
                           Map.insert Binding.sparedPermanent (Set.singleton (Recipient.ToObject oid))
@@ -8515,7 +8518,7 @@ settleCoins reflip flipper settled called stated = do
           Nothing -> pure (NonEmpty.toList faces)
           Just place -> do
             face <- Game.ask Prompt.FlipCoin
-            reflipping (NonEmpty.zipWith (\at old -> if at == place then face else old) (0 NonEmpty.:| [1 ..]) faces)
+            reflipping (NonEmpty.zipWith (\at old -> if at == place then face else old) (0 :| [1 ..]) faces)
   settledFaces <- maybe (pure []) reflipping (NonEmpty.nonEmpty (concatMap snd landed))
   -- Each unit takes back its own coins, in order.
   let regroup faces units = case units of
@@ -8554,7 +8557,7 @@ keepCoin flipper faces =
     [face] -> pure face
     first : rest -> do
       gs <- State.get
-      Game.choose (Prompt.ChooseCoinResult (Decide.deciderFor flipper gs) flipper (first NonEmpty.:| rest))
+      Game.choose (Prompt.ChooseCoinResult (Decide.deciderFor flipper gs) flipper (first :| rest))
 
 -- CR 706.1's instruction to roll dice, as a replaceable event. The ONE road every
 -- roll in the engine takes: Parun.Engine.Resolve.Effect.throwDice calls it once per
@@ -10208,7 +10211,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
                   fmap (fmap (\component -> (zone, at, component)) . Foldable.toList) (arrangeComponents pid zone group)
               let (leading, trailing) = case Seq.viewl arranged of
                     Seq.EmptyL -> (Nothing, Seq.empty)
-                    c Seq.:< cs -> (Just c, cs)
+                    c :< cs -> (Just c, cs)
               -- CR 123.5c: the owner chooses, among the components reaching a
               -- public zone, the one that keeps the stickers; asked before
               -- placement so CR 613.7k's restamp follows that object's own
@@ -10286,7 +10289,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- `newId` heads the answer, so a caller that can only act on one
               -- object acts on the first card the arrangement named -- the first
               -- the meld recorded, where nobody was asked for one.
-              let arrivals = newId Seq.<| trailingIds
+              let arrivals = newId <| trailingIds
               -- CR 400.7a, and BEFORE the entry loop below rather than after this
               -- funnel returns: CR 614.12 decides an entry row against "continuous
               -- effects that already exist and would apply to the permanent", so a
@@ -10322,7 +10325,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- the object they go on, and before the Moved event, so nothing
               -- sees the card there without them.
               Monad.forM_ arrivingWith $ \(cause, kind, n) ->
-                Monad.forM_ (newId Seq.<| trailingIds0) $ \arrival ->
+                Monad.forM_ (newId <| trailingIds0) $ \arrival ->
                   putCounters cause arrival kind n
               -- CR 701.24a: the redirect said to shuffle the card into a library,
               -- and it is in one now -- the earliest point at which "shuffle it
@@ -10349,9 +10352,9 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- leaves no position to arrange. CR 404.3: every move into a
               -- graveyard, whatever sent it there.
               Monad.when (dest == Zone.Library && requestedDest /= Zone.Library && not shuffling) $
-                State.modify' (noteArrival pid (ArrivalEnd.IntoLibrary position) (newId Seq.<| trailingIds0))
+                State.modify' (noteArrival pid (ArrivalEnd.IntoLibrary position) (newId <| trailingIds0))
               Monad.when (dest == Zone.Graveyard) $
-                State.modify' (noteArrival pid ArrivalEnd.OntoGraveyard (newId Seq.<| trailingIds0))
+                State.modify' (noteArrival pid ArrivalEnd.OntoGraveyard (newId <| trailingIds0))
               -- CR 614.1c-d: entry replacements apply to BATTLEFIELD entries and
               -- nowhere else. CR 616.1g's nesting of one event inside another is
               -- expressed as call nesting rather than a field. `batch` is the
@@ -11534,7 +11537,7 @@ attachVia legality subject destination = do
 -- the arrival's Moved event, so the choice is made as it enters.
 arrivedAttached :: ObjectId.ObjectId -> Game.Type.Game ()
 arrivedAttached oid = do
-  settled <- State.gets (Game.lookupObject oid Monad.>=> Object.attachedTo)
+  settled <- State.gets (Game.lookupObject oid >=> Object.attachedTo)
   Monad.forM_ settled (becameAttached oid)
 
 -- The tail both roads share. CR 607.2d: an "as this becomes attached" choice
@@ -12425,7 +12428,7 @@ meldable victims gs = do
               Layout.Meld counterpart -> Just ((oid, pid), (Face.name (NonEmpty.head (Card.Type.faces card)), counterpart))
               _ -> Nothing
           _ -> Nothing
-  cards <- traverse printingOf (first NonEmpty.:| rest)
+  cards <- traverse printingOf (first :| rest)
   let names = fmap (fst . snd) cards
   Monad.guard (all ((`elem` names) . snd . snd) cards)
   Just (owner, origin, fmap fst cards)
@@ -12530,10 +12533,10 @@ merge sid target side = do
         let -- CR 712.10's face, the one the spell would have entered showing.
             component = ShownComponent.MkShownComponent merging (Game.cardOf sid gs >>= \card -> Card.enteringFace card (Object.face spell)) (Object.facing spell)
             merged = case side of
-              MutateSide.Over -> component NonEmpty.:| existing
+              MutateSide.Over -> component :| existing
               MutateSide.Under -> case existing of
-                first : rest -> first NonEmpty.:| (rest <> [component])
-                [] -> component NonEmpty.:| []
+                first : rest -> first :| (rest <> [component])
+                [] -> component :| []
             -- CR 731.2e: the topmost component's status becomes the
             -- permanent's, so Over takes the spell's facing and Under leaves the
             -- permanent showing whichever way it already was.
@@ -13210,7 +13213,7 @@ performDraw settle pid = do
       -- drawn on its own.
       case Seq.viewl moved of
         Seq.EmptyL -> pure Nothing
-        drawn Seq.:< _ -> do
+        drawn :< _ -> do
           nth <- State.state $ \g ->
             let tally = Map.insertWith (flip (<>)) pid (Seq.singleton drawn) (TurnRegisters.drawsThisTurn (GameState.turn g))
                 tallied = g {GameState.turn = (GameState.turn g) {TurnRegisters.drawsThisTurn = tally}}
@@ -14097,7 +14100,7 @@ armDelayed kind ability declared source acquisition resolution controller captur
               DelayedTrigger.armedIn = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
               DelayedTrigger.kind = kind
             }
-     in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.delayedTriggers = StoredEffects.delayedTriggers (GameState.stored gs1) Seq.|> entry}}
+     in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.delayedTriggers = StoredEffects.delayedTriggers (GameState.stored gs1) |> entry}}
 
 -- CR 603.7a: the printed Onset as the game first stores it. The delayed-trigger
 -- twin of Expiry.arm. "Your next turn" is a boundary that has not happened yet,
@@ -14400,7 +14403,7 @@ instructionTaken record gs =
   gs
     { GameState.turn =
         (GameState.turn gs)
-          { TurnRegisters.instructionsTakenThisTurn = TurnRegisters.instructionsTakenThisTurn (GameState.turn gs) Seq.|> record
+          { TurnRegisters.instructionsTakenThisTurn = TurnRegisters.instructionsTakenThisTurn (GameState.turn gs) |> record
           }
     }
 
@@ -14499,4 +14502,4 @@ abilityTriggeredOf event = case event of
 -- cannot (StoredEffects.pendingEntryEffects).
 queueEntryEffect :: PendingEntryEffect.PendingEntryEffect -> GameState.GameState -> GameState.GameState
 queueEntryEffect pending g =
-  g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = StoredEffects.pendingEntryEffects (GameState.stored g) Seq.|> pending}}
+  g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = StoredEffects.pendingEntryEffects (GameState.stored g) |> pending}}

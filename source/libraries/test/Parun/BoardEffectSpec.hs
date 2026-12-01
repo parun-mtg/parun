@@ -10,6 +10,7 @@ module Parun.BoardEffectSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -172,8 +173,8 @@ exhumeSpec s registry =
       -- The prompt's candidates in the order it offers them, which is the order
       -- Resolve.graveyardCardsOf sorts each graveyard into.
       secondOf offered = case offered of
-        _ NonEmpty.:| (second : _) -> second
-        only NonEmpty.:| [] -> only
+        _ :| (second : _) -> second
+        only :| [] -> only
    in Spec.describe s "Exhume" $ do
         -- The headline: three players, three separate choices, three creatures
         -- back under three different controllers.

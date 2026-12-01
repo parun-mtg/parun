@@ -7,6 +7,7 @@
 module Parun.Scenario where
 
 import qualified Control.Exception as Exception
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.Except as Except
@@ -15,10 +16,12 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
+import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -278,7 +281,7 @@ instance Monad Progress where
   progress >>= next = case progress of
     MkDone a -> next a
     MkHalted stopped -> MkHalted stopped
-    MkPaused stop rehearsal rest -> MkPaused stop rehearsal (rest Monad.>=> next)
+    MkPaused stop rehearsal rest -> MkPaused stop rehearsal (rest >=> next)
 
 -- | Halts the run.
 halt :: Halt -> Run a
@@ -545,7 +548,7 @@ answerBranch registry onward asked = do
 -- 103.1); Setup.newGame builds the libraries.
 enter :: (Monad m) => Registry.Registry m -> GameSettings.GameSettings -> NonEmpty.NonEmpty Entrant.Entrant -> Maybe Label.Label -> m (Either Failure.ScenarioFailure (Staged.Staged, NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)))
 enter registry settings entrants starter = do
-  let seated = NonEmpty.zip entrants (fmap PlayerId.MkPlayerId (0 NonEmpty.:| [1 ..]))
+  let seated = NonEmpty.zip entrants (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Entrant.name) (NonEmpty.toList seated))
   decks <- traverse (\(entrant, pid) -> fmap (either (Left . Failure.MkInvalidCorpus) (Bifunctor.bimap (Failure.MkUnreadableDeck (Entrant.name entrant) . Text.intercalate (Text.pack "; ") . fmap (DeckList.explain (const Nothing))) ((,) pid) . DeckList.sound)) (DeckList.parse registry (Text.unlines (Entrant.deck entrant)))) seated
   pure $ case List.find ((> 1) . length) (List.group (List.sort (fmap Entrant.name (NonEmpty.toList entrants)))) of
@@ -652,7 +655,7 @@ settle rehearsal final = case (pending rehearsal, refusing rehearsal) of
 -- every object sits in exactly the zone its Object records.
 stage :: (Monad m) => Registry.Registry m -> Board.Board -> m (Either Failure.ScenarioFailure Staged.Staged)
 stage registry board =
-  let seated = NonEmpty.zip (Board.seats board) (fmap PlayerId.MkPlayerId (0 NonEmpty.:| [1 ..]))
+  let seated = NonEmpty.zip (Board.seats board) (fmap PlayerId.MkPlayerId (0 :| [1 ..]))
       ids = Map.fromList (fmap (Bifunctor.first Seat.name) (NonEmpty.toList seated))
       seatOf label = maybe (Left (Failure.MkUnknownMonarch label)) Right (Map.lookup label ids)
    in case (boardFailure ids board, Map.lookup (Board.active board) ids, traverse seatOf (Board.monarch board)) of
@@ -1033,7 +1036,7 @@ answerScheduled asked = do
   decider <- traverse labelOf (Driver.deciderOf prompt)
   Monad.when (recorded prompt && kind /= Text.pack "ChooseAction") $ do
     runPromptChecks gs decider prompt
-    State.modify' (\rehearsal -> rehearsal {promptsAsked = promptsAsked rehearsal Seq.|> (nesting, TurnRegisters.turnNumber (GameState.turn gs), decider, kind)})
+    State.modify' (\rehearsal -> rehearsal {promptsAsked = promptsAsked rehearsal |> (nesting, TurnRegisters.turnNumber (GameState.turn gs), decider, kind)})
   -- CR 734.1: a refused move is reversed, so the engine's next prompt is
   -- the one it answered, asked again. A prompt the move raises on its way
   -- there -- a payment's own choices, an Answer the timeline schedules,
@@ -1921,7 +1924,7 @@ answerActionChoice key verb choices asked =
            in case Seq.viewl (Choices.manaYields choices) of
                 Seq.EmptyL -> unmatched
                 -- Recipient-blind: the yield is matched on its units alone.
-                wanted Seq.:< rest -> case filter ((== Mana.Type.unwrap wanted) . Mana.yieldUnits) (NonEmpty.toList candidates) of
+                wanted :< rest -> case filter ((== Mana.Type.unwrap wanted) . Mana.yieldUnits) (NonEmpty.toList candidates) of
                   [option] -> do
                     updateChoices (\current -> current {Choices.manaYields = rest})
                     pure option
@@ -1956,7 +1959,7 @@ reversed actor before after =
 answerManaSource :: GameState.GameState -> When.When -> Move.Move -> Choices.Choices -> Text.Text -> NonEmpty.NonEmpty ObjectId.ObjectId -> Run (Maybe ObjectId.ObjectId)
 answerManaSource gs key verb choices kind candidates = case Seq.viewl (Choices.manaSources choices) of
   Seq.EmptyL -> failWith (Failure.MkUnexpectedActionChoice key verb kind [])
-  wanted Seq.:< rest -> do
+  wanted :< rest -> do
     resolved <- traverse (resolveOffered gs key kind (NonEmpty.toList candidates)) wanted
     updateChoices (\current -> current {Choices.manaSources = rest})
     pure resolved

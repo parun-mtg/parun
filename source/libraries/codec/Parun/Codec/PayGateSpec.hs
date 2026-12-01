@@ -1,7 +1,7 @@
 module Parun.Codec.PayGateSpec where
 
 import qualified Data.Either as Either
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Parun.Codec.PayGate as PayGate
 import qualified Parun.Json.Value as Value
@@ -33,7 +33,7 @@ manaLeak =
   PayGate.MkPayGate
     { PayGate.payer = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "spell")),
       PayGate.grouping = PayerGrouping.Severally,
-      PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} NonEmpty.:| []),
+      PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} :| []),
       PayGate.basis = Nothing,
       PayGate.branch = PayBranch.IfNotPaid,
       PayGate.obligation = PayObligation.Optional,
@@ -94,7 +94,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
       PayGate.codec
       manaLeak
         { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
-          PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Nothing, Cost.components = []} NonEmpty.:| []),
+          PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Nothing, Cost.components = []} :| []),
           PayGate.basis =
             Just
               CostBasis.MkCostBasis
@@ -109,7 +109,7 @@ spec s = Spec.describe s "Parun.Codec.PayGate" $ do
     Common.assertCodec
       s
       PayGate.codec
-      manaLeak {PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} NonEmpty.:| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.PayLife (CostAmount.Fixed 3)]}])}
+      manaLeak {PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} :| [Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = [CostComponent.PayLife (CostAmount.Fixed 3)]}])}
       " {\"payer\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"spell\"}},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"orCosts\":[{\"mana\":[],\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":3}}]}],\"branch\":\"IfNotPaid\"} "
   Spec.it s "MkPayGate, a clause hanging off an earlier clause's offer" $
     Common.assertCodec

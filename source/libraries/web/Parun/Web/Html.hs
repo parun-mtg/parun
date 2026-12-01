@@ -5,6 +5,7 @@ module Parun.Web.Html where
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
+import Data.Sequence (ViewL ((:<)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
@@ -83,13 +84,13 @@ inert html = case html of
         kids = case children node of
           MkUnkeyed items -> MkUnkeyed (fmap inert items)
           MkKeyed items -> MkKeyed (fmap (Bifunctor.second inert) items)
-     in MkElement (MkNode (tag node) (if control && not already then kept Seq.|> Attribute.MkProperty disabled Text.empty else kept) kids)
+     in MkElement (MkNode (tag node) (if control && not already then kept |> Attribute.MkProperty disabled Text.empty else kept) kids)
 
 -- | The node a path of child indices leads to from the root, if any.
 at :: Seq.Seq Natural.Type.Natural -> Html msg -> Maybe (Html msg)
 at path html = case Seq.viewl path of
   Seq.EmptyL -> Just html
-  i Seq.:< rest -> case html of
+  i :< rest -> case html of
     MkText _ -> Nothing
     MkElement node -> do
       n <- Natural.toInt i
@@ -110,7 +111,7 @@ along event path html = case html of
     let own = Foldable.foldl' (\found attribute -> case attribute of Attribute.MkOn name msg | name == event -> Just msg; _ -> found) Nothing $ attributes node
      in case Seq.viewl path of
           Seq.EmptyL -> Just own
-          i Seq.:< rest -> do
+          i :< rest -> do
             n <- Natural.toInt i
             child <- Seq.lookup n . childList $ children node
             below <- along event rest child
@@ -149,7 +150,7 @@ search wanted html
   | wanted html = Just Seq.empty
   | otherwise = case html of
       MkText _ -> Nothing
-      MkElement node -> Foldable.asum (Seq.mapWithIndex (\i child -> fmap (Int.toNaturalSaturating i Seq.<|) (search wanted child)) (childList (children node)))
+      MkElement node -> Foldable.asum (Seq.mapWithIndex (\i child -> fmap (Int.toNaturalSaturating i <|) (search wanted child)) (childList (children node)))
 
 -- | The path to the first element with this tag whose text is this.
 labelled :: Text.Text -> Text.Text -> Html msg -> Maybe (Seq.Seq Natural.Type.Natural)

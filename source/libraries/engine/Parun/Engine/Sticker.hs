@@ -9,7 +9,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
+import Data.Sequence ((|>))
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event as Event
@@ -99,7 +99,7 @@ put :: PlayerId.PlayerId -> ObjectId.ObjectId -> StickerRef.StickerRef -> Maybe 
 put placer oid ref position gs =
   let (ts, stamped) = Game.freshTimestamp gs
       placement = StickerPlacement.MkStickerPlacement {StickerPlacement.sticker = ref, StickerPlacement.timestamp = ts, StickerPlacement.position = position}
-      placed = stamped {GameState.objects = Map.adjust (\o -> o {Object.stickers = Object.stickers o Seq.|> placement}) oid (GameState.objects stamped)}
+      placed = stamped {GameState.objects = Map.adjust (\o -> o {Object.stickers = Object.stickers o |> placement}) oid (GameState.objects stamped)}
    in Event.recordEvent (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = placer, StickerPut.object = oid, StickerPut.kind = StickerRef.kind ref}) placed
 
 -- | CR 123.3: the placer puts one sticker of these kinds on the object, asked

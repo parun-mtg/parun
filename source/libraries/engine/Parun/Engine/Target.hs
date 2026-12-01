@@ -1,5 +1,6 @@
 module Parun.Engine.Target where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
@@ -1195,7 +1196,7 @@ zoneScopePlayers reach perspective bindings scope gs =
         ZoneScope.ControllerOfBound slot ->
           filter (`elem` reached) $
             Maybe.mapMaybe
-              (Recipient.objectOf Monad.>=> \oid -> Projection.controllerWithLastKnown oid gs)
+              (Recipient.objectOf >=> \oid -> Projection.controllerWithLastKnown oid gs)
               (Set.toList (Map.findWithDefault Set.empty slot bindings))
         ZoneScope.BoundPlayer pid -> filter (`elem` reached) [pid]
    in filter (`elem` named) (Game.apnapOrder gs)

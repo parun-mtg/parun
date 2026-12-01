@@ -1,6 +1,6 @@
 module Parun.Codec.SourceChoicesSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -40,7 +40,7 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
       SourceChoices.MkSourceChoices
         { SourceChoices.names = Map.singleton (PlayerId.MkPlayerId 4) (Set.fromList [CardName.MkCardName (Text.pack "Shock"), CardName.MkCardName (Text.pack "Lightning Bolt")]),
           SourceChoices.colors = Set.singleton Color.Red,
-          SourceChoices.subtype = Just (Subtype.Goblin NonEmpty.:| [Subtype.Elf]),
+          SourceChoices.subtype = Just (Subtype.Goblin :| [Subtype.Elf]),
           SourceChoices.cardType = Just CardType.Creature,
           SourceChoices.number = Just 5,
           SourceChoices.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),

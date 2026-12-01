@@ -5,6 +5,7 @@ module Parun.Web.Diff where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
@@ -49,7 +50,7 @@ children path old new = case (old, new) of
 unkeyed :: Seq.Seq Natural.Type.Natural -> Seq.Seq (Html.Html msg) -> Seq.Seq (Html.Html msg) -> Seq.Seq (Patch.Patch msg)
 unkeyed path old new =
   let common = Seq.zip old new
-      changed = Foldable.fold $ Seq.mapWithIndex (\i (o, n) -> diffAt (path Seq.|> Int.toNaturalSaturating i) o n) common
+      changed = Foldable.fold $ Seq.mapWithIndex (\i (o, n) -> diffAt (path |> Int.toNaturalSaturating i) o n) common
       tidy
         | Seq.length new > Seq.length old = Seq.singleton . Patch.MkAppend path $ Seq.drop (Seq.length old) new
         | Seq.length new < Seq.length old = Seq.singleton . Patch.MkTruncate path $ Natural.length new
@@ -63,13 +64,13 @@ keyed :: Seq.Seq Natural.Type.Natural -> Seq.Seq (Text.Text, Html.Html msg) -> S
 keyed path old new =
   let unclaimed = Map.fromListWith (flip (<>)) . Foldable.toList $ Seq.mapWithIndex (\i (key, html) -> (key, [(Int.toNaturalSaturating i, html)])) old
       claim (pool, sources) (key, html) = case Map.lookup key pool of
-        Just ((i, before) : rest) -> (Map.insert key rest pool, sources Seq.|> Left (i, before, html))
-        _ -> (pool, sources Seq.|> Right html)
+        Just ((i, before) : rest) -> (Map.insert key rest pool, sources |> Left (i, before, html))
+        _ -> (pool, sources |> Right html)
       placed = snd $ Foldable.foldl' claim (unclaimed, Seq.empty) new
       arrangement = fmap (either (\(i, _, _) -> Patch.MkKept i) Patch.MkCreated) placed
       untouched = Seq.length old == Seq.length new && and (Seq.mapWithIndex (\j source -> case source of Patch.MkKept i -> Natural.toInt i == Just j; Patch.MkCreated _ -> False) arrangement)
       arrange = if untouched then Seq.empty else Seq.singleton $ Patch.MkArrange path arrangement
-      kept = Foldable.fold $ Seq.mapWithIndex (\j source -> either (\(_, before, after) -> diffAt (path Seq.|> Int.toNaturalSaturating j) before after) (const Seq.empty) source) placed
+      kept = Foldable.fold $ Seq.mapWithIndex (\j source -> either (\(_, before, after) -> diffAt (path |> Int.toNaturalSaturating j) before after) (const Seq.empty) source) placed
    in arrange <> kept
 
 -- | The patches applied to a view's tree as the page applies them to the DOM,
@@ -81,7 +82,7 @@ apply patches html = Foldable.foldlM (flip applyOne) html patches
 applyOne :: Patch.Patch msg -> Html.Html msg -> Maybe (Html.Html msg)
 applyOne patch = case patch of
   Patch.MkReplace path new -> modifyAt path (const $ Just new)
-  Patch.MkSetProperty path name value -> modifyAt path . onNode $ \node -> Just node {Html.attributes = Seq.filter (not . isProperty name) (Html.attributes node) Seq.|> Attribute.MkProperty name value}
+  Patch.MkSetProperty path name value -> modifyAt path . onNode $ \node -> Just node {Html.attributes = Seq.filter (not . isProperty name) (Html.attributes node) |> Attribute.MkProperty name value}
   Patch.MkRemoveProperty path name -> modifyAt path . onNode $ \node -> Just node {Html.attributes = Seq.filter (not . isProperty name) (Html.attributes node)}
   Patch.MkAppend path new -> modifyAt path . onNode $ \node -> case Html.children node of
     Html.MkUnkeyed items -> Just node {Html.children = Html.MkUnkeyed (items <> new)}
@@ -105,7 +106,7 @@ applyOne patch = case patch of
 modifyAt :: Seq.Seq Natural.Type.Natural -> (Html.Html msg -> Maybe (Html.Html msg)) -> Html.Html msg -> Maybe (Html.Html msg)
 modifyAt path f html = case Seq.viewl path of
   Seq.EmptyL -> f html
-  i Seq.:< rest -> case html of
+  i :< rest -> case html of
     Html.MkText _ -> Nothing
     Html.MkElement node -> do
       n <- Natural.toInt i

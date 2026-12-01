@@ -7,6 +7,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewL ((:<)), ViewR ((:>)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
@@ -83,7 +84,7 @@ pregame view
 -- seat taps each land in a decision of its own, so each tap is read alone.
 appended :: Seq.Seq Entry -> [Entry] -> Seq.Seq Entry
 appended logged later = case (Seq.viewr logged, later) of
-  (earlier Seq.:> MkMana pid sources, MkMana pid' more : rest)
+  (earlier :> MkMana pid sources, MkMana pid' more : rest)
     | pid == pid' -> earlier <> Seq.fromList (MkMana pid (sources <> more) : rest)
   _ -> logged <> Seq.fromList later
 
@@ -192,9 +193,9 @@ linkable view =
 -- turn's heading above its entries and those newest first.
 newestFirst :: Seq.Seq (a, Entry) -> Seq.Seq (a, Entry)
 newestFirst entries =
-  let turns = Foldable.foldl' (\acc x -> if isTurn (snd x) then Seq.singleton x Seq.<| acc else case Seq.viewl acc of current Seq.:< rest -> (current Seq.|> x) Seq.<| rest; Seq.EmptyL -> Seq.singleton (Seq.singleton x)) Seq.empty entries
+  let turns = Foldable.foldl' (\acc x -> if isTurn (snd x) then Seq.singleton x <| acc else case Seq.viewl acc of current :< rest -> (current |> x) <| rest; Seq.EmptyL -> Seq.singleton (Seq.singleton x)) Seq.empty entries
       ordered turn = case Seq.viewl turn of
-        first Seq.:< rest | isTurn (snd first) -> first Seq.<| Seq.reverse rest
+        first :< rest | isTurn (snd first) -> first <| Seq.reverse rest
         _ -> Seq.reverse turn
    in Foldable.fold (fmap ordered turns)
 

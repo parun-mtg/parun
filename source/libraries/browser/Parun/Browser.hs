@@ -5,11 +5,13 @@
 module Parun.Browser where
 
 import qualified Control.Exception as Exception
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.IORef as IORef
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
@@ -87,7 +89,7 @@ display page html = do
 next :: Page msg -> IO (msg, Text.Text)
 next page = do
   queued <- IORef.atomicModifyIORef' (taken page) $ \events -> case Seq.viewl events of
-    event Seq.:< rest -> (rest, Just event)
+    event :< rest -> (rest, Just event)
     Seq.EmptyL -> (events, Nothing)
   maybe (waitOn page >> next page) pure queued
 
@@ -97,7 +99,7 @@ nextInput :: Page msg -> IO (Input msg)
 nextInput page = do
   collect page
   chunk <- IORef.atomicModifyIORef' (arrived page) $ \chunks -> case Seq.viewl chunks of
-    c Seq.:< rest -> (rest, Just c)
+    c :< rest -> (rest, Just c)
     Seq.EmptyL -> (chunks, Nothing)
   case chunk of
     Just c -> pure (MkArrival c)
@@ -262,7 +264,7 @@ takeLinkedWith page wanted = do
 gather :: Page msg -> IO ()
 gather page = do
   received <- fmap (Text.lines . Text.pack . Prim.fromJSString) takeLinks
-  let parsed = foldMap (either (const []) pure . (Common.parse Monad.>=> linkedOf)) received
+  let parsed = foldMap (either (const []) pure . (Common.parse >=> linkedOf)) received
   Monad.unless (null parsed) . IORef.atomicModifyIORef' (heard page) $ \ls -> (ls <> Seq.fromList parsed, ())
   where
     linkedOf value = do
@@ -342,7 +344,7 @@ dispatch page event path value = do
   html <- IORef.readIORef $ shown page
   case (html, Wire.eventPath . Text.pack $ Prim.fromJSString path) of
     (Just view, Just at) | Just msg <- Html.handler (Text.pack $ Prim.fromJSString event) at view -> do
-      IORef.atomicModifyIORef' (taken page) $ \events -> (events Seq.|> (msg, Text.pack $ Prim.fromJSString value), ())
+      IORef.atomicModifyIORef' (taken page) $ \events -> (events |> (msg, Text.pack $ Prim.fromJSString value), ())
       wake
     _ -> pure ()
 

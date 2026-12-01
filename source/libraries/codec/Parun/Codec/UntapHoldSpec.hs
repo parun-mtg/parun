@@ -1,6 +1,6 @@
 module Parun.Codec.UntapHoldSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Parun.Codec.UntapHold as UntapHold
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.UntapHold" $ do
     Common.assertCodec
       s
       UntapHold.codec
-      (UntapHold.OfChosenType (CardType.Artifact NonEmpty.:| [CardType.Land]))
+      (UntapHold.OfChosenType (CardType.Artifact :| [CardType.Land]))
       " {\"type\":\"OfChosenType\",\"value\":[\"Artifact\",\"Land\"]} "
   Spec.it s "Never" $
     Common.assertCodec

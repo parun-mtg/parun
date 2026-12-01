@@ -4,6 +4,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -451,7 +452,7 @@ lastStepOf phase = case phase of
 -- after this phase" (CR 500.8) is the head.
 thisPhase :: Phase.Phase -> Seq.Seq Phase.Phase -> (Seq.Seq Phase.Phase, Seq.Seq Phase.Phase)
 thisPhase phase remaining = case lastStepOf phase >>= \step -> Seq.elemIndexL step remaining of
-  Just i | not (or (Seq.zipWith (\before -> Maybe.isJust . phaseBeginningAt (Just before)) (phase Seq.<| remaining) (Seq.take i remaining))) -> Seq.splitAt (i + 1) remaining
+  Just i | not (or (Seq.zipWith (\before -> Maybe.isJust . phaseBeginningAt (Just before)) (phase <| remaining) (Seq.take i remaining))) -> Seq.splitAt (i + 1) remaining
   _ -> (Seq.empty, remaining)
 
 -- CR 500.11 / CR 725.2d: everything left of the turn AFTER this phase. The other
@@ -574,7 +575,7 @@ dropSkippedCombatSteps phase remaining =
 -- than assumed -- CR 500.8 lets an effect add a phase after this one, and the
 -- added step belongs to this phase, so it goes in front of that phase's steps.
 spliceStep :: Phase.Phase -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
-spliceStep = (Seq.<|)
+spliceStep = (<|)
 
 -- CR 725.1d: what is left of the turn once an effect ends it -- the cleanup step
 -- and everything scheduled after it, with every phase and step between here and

@@ -19,6 +19,7 @@ module Parun.MeldSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
@@ -185,7 +186,7 @@ spec s registry = Spec.describe s "Meld" $ do
           Source.OfMeld
             MeldSource.MkMeldSource
               { MeldSource.result = PrintingId.MkPrintingId 8,
-                MeldSource.components = ComponentCard.MkComponentCard garrison Nothing Nothing NonEmpty.:| [ComponentCard.MkComponentCard battlements Nothing Nothing]
+                MeldSource.components = ComponentCard.MkComponentCard garrison Nothing Nothing :| [ComponentCard.MkComponentCard battlements Nothing Nothing]
               }
     Spec.assertEqWith s "the two cards, in order" (Game.componentsOf township) (Seq.fromList [MergeComponent.OfCard (ComponentCard.MkComponentCard garrison Nothing Nothing), MergeComponent.OfCard (ComponentCard.MkComponentCard battlements Nothing Nothing)])
     -- CR 713.5c: the combined back face is NOT one of them, so a reader summing

@@ -35,6 +35,7 @@ module Parun.TeamSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -210,7 +211,7 @@ spec s registry = Spec.describe s "Teams" $ do
     forest <- S.printingOf s registry "Forest"
     let erin = PlayerId.MkPlayerId 4
         frank = PlayerId.MkPlayerId 5
-        seats = S.alice NonEmpty.:| [S.bob, S.carol, S.dave, erin, frank]
+        seats = S.alice :| [S.bob, S.carol, S.dave, erin, frank]
         board = S.inTeams [[S.alice, S.bob, S.carol], [S.dave, erin, frank]] (Setup.emptyGame seats)
         (started, drawnFrom) = startWith forest board
     Spec.assertEqWith s "CR 808.4 erin goes first, turn order to her left" (TurnRegisters.activePlayer (GameState.turn started), GameState.seating started) (erin, [erin, frank, S.alice, S.bob, S.carol, S.dave])
@@ -484,7 +485,7 @@ atCombat gs =
 startWith :: Printing.Printing -> GameState.GameState -> (GameState.GameState, [[PlayerId.PlayerId]])
 startWith forest board =
   let deck = Deck.fromCards (Map.singleton forest 20)
-      matchup = fmap (\pid -> (pid, deck)) (Maybe.fromMaybe (S.alice NonEmpty.:| []) (NonEmpty.nonEmpty (GameState.seating board)))
+      matchup = fmap (\pid -> (pid, deck)) (Maybe.fromMaybe (S.alice :| []) (NonEmpty.nonEmpty (GameState.seating board)))
       secondDrawn :: Prompt.Prompt r -> State.State [[PlayerId.PlayerId]] r
       secondDrawn p = case p of
         Prompt.RandomFirstPlayer candidates -> do

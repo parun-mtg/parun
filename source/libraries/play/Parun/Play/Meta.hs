@@ -7,6 +7,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Functor.Identity as Identity
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
@@ -61,7 +62,7 @@ fromArguments arguments = do
 -- | The meta file and the decks a command line's positional arguments name.
 metaAndDecks :: [FilePath] -> Maybe (FilePath, NonEmpty.NonEmpty FilePath)
 metaAndDecks files = case files of
-  metaPath : one : rest -> Just (metaPath, one NonEmpty.:| rest)
+  metaPath : one : rest -> Just (metaPath, one :| rest)
   _ -> Nothing
 
 -- | `parun match`'s flags but `--save` and `--positions`, seat 1 being the
@@ -85,7 +86,7 @@ run options searchers prior registry format versions meta = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)
   played <-
-    Monad.forM (NonEmpty.zip (0 NonEmpty.:| [1 ..]) meta) $ \(index, (share, (name, opponent))) -> do
+    Monad.forM (NonEmpty.zip (0 :| [1 ..]) meta) $ \(index, (share, (name, opponent))) -> do
       wins <-
         Monad.forM versions $ \(version, deck) -> do
           let outcomes = Identity.runIdentity (matchup registry format searchers prior seed (MatchOptions.games options) index deck opponent)
@@ -127,7 +128,7 @@ report versions played =
       against (share, name, wins) =
         (Text.pack "Against " <> name <> Text.pack (" (share " <> show share <> " of " <> show total <> "):"))
           : NonEmpty.toList (NonEmpty.zipWith (\version w -> line version (single w)) versions wins)
-            <> foldMap (\prefix -> [prefix <> points (weighted (-1, 1) ((1, difference (pairs wins)) NonEmpty.:| []))]) lead
+            <> foldMap (\prefix -> [prefix <> points (weighted (-1, 1) ((1, difference (pairs wins)) :| []))]) lead
       columns = NonEmpty.transpose (fmap (\(share, _, wins) -> fmap ((,) (weight share)) wins) played)
       overall =
         Text.pack "Overall, weighted by share:"

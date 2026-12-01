@@ -25,7 +25,7 @@ import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
+import Data.Sequence ((|>))
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Condition as Condition
@@ -387,7 +387,7 @@ logActivation asOf pid srcId ability kind targets gs =
           gs
             { GameState.turn =
                 (GameState.turn gs)
-                  { TurnRegisters.activationsThisTurn = TurnRegisters.activationsThisTurn (GameState.turn gs) Seq.|> logged source
+                  { TurnRegisters.activationsThisTurn = TurnRegisters.activationsThisTurn (GameState.turn gs) |> logged source
                   }
             }
 

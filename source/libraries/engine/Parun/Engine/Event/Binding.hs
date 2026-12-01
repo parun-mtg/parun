@@ -6,9 +6,11 @@ module Parun.Engine.Event.Binding where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (Seq ((:<|)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural
@@ -441,7 +443,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
   -- both looked-at cards) as a group, and none binding nothing.
   (TriggerCondition.PlayerManifestsDread _, GameEvent.ManifestedDread ev) -> case ManifestedDread.cards ev of
     Seq.Empty -> Map.empty
-    only Seq.:<| Seq.Empty -> Binding.setBecame only Map.empty
+    only :<| Seq.Empty -> Binding.setBecame only Map.empty
     every -> Binding.setBecameGroup every Map.empty
   -- CR 508.3: attackSlots' slots, off the event each arity matches.
   (TriggerCondition.Attacks t, _) -> attackBindings board gs bearer you t event
@@ -1056,7 +1058,7 @@ batchPartition cond bindings = case cond of
 -- Parun.LeavesTriggerSpec's Rakshasa Vizier group proves the sum: two cards
 -- exiled from one graveyard in one group are two Moved events.
 batchBindings :: NonEmpty.NonEmpty (Map.Map SlotName.SlotName Binding.Type.Binding) -> Map.Map SlotName.SlotName Binding.Type.Binding
-batchBindings (first NonEmpty.:| rest) = List.foldl' (Map.unionWith join) first rest
+batchBindings (first :| rest) = List.foldl' (Map.unionWith join) first rest
   where
     join a b =
       (Binding.mergeBinding a b)
@@ -1622,7 +1624,7 @@ attackCausers board gs bearer you condition event = case condition of
 -- the row sent them: CR 731.3c's effect finds all of the new objects.
 setArrivals :: SlotName.SlotName -> Moved.Moved -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
 setArrivals slot m = Map.insert slot $ case Moved.arrivals m of
-  only Seq.:<| Seq.Empty -> Binding.toObject only
+  only :<| Seq.Empty -> Binding.toObject only
   every -> Binding.toObjects every
 
 -- An AbilityWatch watcher's bindings off either event's record: the watched

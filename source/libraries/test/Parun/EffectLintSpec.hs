@@ -23,10 +23,13 @@ module Parun.EffectLintSpec where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewR ((:>)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -2480,7 +2483,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- survives the token reading the same one.
         readSinglyInFilters effects =
           concatMap CardSpec.framedSlotsReadSingly (concatMap CardSpec.effectFilters effects)
-            List.\\ concatMap CardSpec.framedSlotsReadSingly (concatMap (CardSpec.cardFilters . snd) (concatMap CardSpec.effectMintedFaces effects))
+            \\ concatMap CardSpec.framedSlotsReadSingly (concatMap (CardSpec.cardFilters . snd) (concatMap CardSpec.effectMintedFaces effects))
         -- The reading side's fourth carrier: a PlayerRef, whose slot reads are
         -- Resolve.playerRefSlots' own classification rather than a second one
         -- kept here -- SlotArity.One is exactly the arm that hands its slot to
@@ -2613,7 +2616,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate Seq.empty])
             }
-        payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] NonEmpty.:| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing Nothing)) Optionality.Mandatory
+        payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] :| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing Nothing)) Optionality.Mandatory
         askerFace ref = clauseFace Nothing (Optionality.Optional ref MayPass.AllSeatsFirst)
         -- CR 111.1's token, whose OWN printed text carries that same predicate:
         -- Face.enchant is a Filter position cardFilters walks, so effectFilters
@@ -2940,7 +2943,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         sought = ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) anyCard (Quantity.Type.Literal 1))
         anyNumber = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         onePermanent = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-        sourceAndOne = ObjectRef.AllOf (onePermanent NonEmpty.:| [ObjectRef.EachMatching Filter.Type.IsSource])
+        sourceAndOne = ObjectRef.AllOf (onePermanent :| [ObjectRef.EachMatching Filter.Type.IsSource])
         moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing)
         reveals ref = Effect.Reveal (Reveal.MkReveal ref Nothing Nothing)
         inert :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [Bool]
@@ -3016,11 +3019,11 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "AllOf is refused outside a move, a play grant, a loop, a shuffle-in, a tap or an untap"
-      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard NonEmpty.:| []))), Effect.Untap sourceAndOne, Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard NonEmpty.:| []))])
+      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap sourceAndOne, Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
       [False, False, False, False, True, True]
     -- A copy's per-candidate ref may be an AllOf (Radiate); its own ref and a
     -- stated target may not.
-    let both = ObjectRef.AllOf (ObjectRef.EachMatching anyCard NonEmpty.:| [ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)])
+    let both = ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)])
         copies ref targets = Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing)
         spell = ObjectRef.EachMatching anyCard
     Spec.assertEqWith
@@ -3388,7 +3391,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- enters as, not the creature face whose trigger moves it.
     strangler <- Printing.card <$> S.printingOf s registry "Vengeful Strangler"
     let withBackSubtypes subtypes = case Card.Type.faces strangler of
-          front NonEmpty.:| back : rest -> strangler {Card.Type.faces = front NonEmpty.:| (back {Face.typeLine = (Face.typeLine back) {TypeLine.subtypes = subtypes}} : rest)}
+          front :| back : rest -> strangler {Card.Type.faces = front :| (back {Face.typeLine = (Face.typeLine back) {TypeLine.subtypes = subtypes}} : rest)}
           _ -> strangler
         frontOffends card = offendsOn card (NonEmpty.head (Card.Type.faces card))
     Spec.assertEqWith
@@ -4257,7 +4260,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let offends c = case Seq.viewr (Face.rooms c) of
           Seq.EmptyR -> False
-          earlier Seq.:> lastRoom ->
+          earlier :> lastRoom ->
             not (Set.null (DungeonRoom.exits lastRoom))
               || any (Set.null . DungeonRoom.exits) earlier
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
@@ -4360,7 +4363,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- card file: a card that repeats a face name must not be loadable.
   Spec.it s "the lint itself catches a card that repeats a face name" $ do
     let wax = CardSpec.vanillaFace "Wax" CardSpec.instantLine
-        offender = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Split, Card.Type.faces = wax NonEmpty.:| [wax]}
+        offender = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Split, Card.Type.faces = wax :| [wax]}
     Spec.assertBool s (distinctFaceNamesOffends offender) "two faces sharing one name are rejected"
   -- CR 709.5h names "a PARTICULAR half", and CR 709.5j says which halves there
   -- are: "Some cards refer to a 'door' of a Room permanent. A door is a half of
@@ -4419,7 +4422,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- Every half but the left one restated, so each mutation below is a
         -- disagreement rather than a card-wide edit the lint would accept.
         retype f = case Card.Type.faces card of
-          x NonEmpty.:| xs -> card {Card.Type.faces = x NonEmpty.:| fmap f xs}
+          x :| xs -> card {Card.Type.faces = x :| fmap f xs}
         addType face =
           face
             { Face.typeLine =
@@ -4477,7 +4480,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     garrison <- S.printingOf s registry "Hanweir Garrison"
     ranger <- S.printingOf s registry "Daybreak Ranger"
     let card = Printing.card battlements
-        stitched = card {Card.Type.faces = NonEmpty.head (Card.Type.faces card) NonEmpty.:| [NonEmpty.head (Card.Type.faces (Printing.card garrison))]}
+        stitched = card {Card.Type.faces = NonEmpty.head (Card.Type.faces card) :| [NonEmpty.head (Card.Type.faces (Printing.card garrison))]}
     Spec.assertBool s (not (meldFaceCountOffends card)) "the real Hanweir Battlements is accepted"
     Spec.assertBool s (meldFaceCountOffends stitched) "a meld card carrying a second face is rejected"
     -- NOT an offence on the double-faced layouts CR 712.1 lists: a

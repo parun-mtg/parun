@@ -13,9 +13,11 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -301,7 +303,7 @@ board seats active step =
 -- The shape nearly every combat script wants, written in one line.
 duel :: Phase.Phase -> [Placement.Placement] -> [Placement.Placement] -> Board.Board
 duel step mine theirs =
-  board (battlefield alice mine NonEmpty.:| [battlefield bob theirs]) alice step
+  board (battlefield alice mine :| [battlefield bob theirs]) alice step
 
 -- The phases and steps a script names, so a test writes `S.declareAttackers`
 -- rather than spelling out Phase.Combat CombatStep.DeclareAttackers.
@@ -377,14 +379,14 @@ turn :: Natural.Type.Natural -> [Untimed] -> Seq.Seq Timed.Timed
 turn number entries = Seq.fromList (fmap (\(MkUntimed f) -> f number) entries)
 
 bothPlayers :: NonEmpty.NonEmpty PlayerId.PlayerId
-bothPlayers = alice NonEmpty.:| [bob]
+bothPlayers = alice :| [bob]
 
 -- CR 800.1: a multiplayer game is one that BEGINS with more than two players.
 -- The two-player suite is not generalized -- two-player Magic is a supported,
 -- correct configuration with its own rules (CR 102.2, CR 103.8a) and the
 -- assertions describing it are accurate. A third seat is added alongside.
 threePlayers :: NonEmpty.NonEmpty PlayerId.PlayerId
-threePlayers = alice NonEmpty.:| [bob, carol]
+threePlayers = alice :| [bob, carol]
 
 -- The deckless three-seat board: turn order [alice, bob, carol], alice active,
 -- all three still playing. The base for unit-level departure, turn-order and
@@ -469,7 +471,7 @@ withRange range gs =
 -- distinguish two candidate answers (a departure walk with only one
 -- still-playing seat left has nowhere else to land, whoever it's anchored on).
 fourPlayers :: NonEmpty.NonEmpty PlayerId.PlayerId
-fourPlayers = alice NonEmpty.:| [bob, carol, dave]
+fourPlayers = alice :| [bob, carol, dave]
 
 -- The deckless four-seat board: turn order [alice, bob, carol, dave], alice
 -- active, all four still playing. Mirrors threePlayerGame for a fourth seat.
@@ -591,7 +593,7 @@ greenBlack :: (Monad m) => Cards.Fetch m -> m (NonEmpty.NonEmpty (PlayerId.Playe
 greenBlack fetch = do
   green <- Cards.greenDeck fetch
   black <- Cards.blackDeck fetch
-  pure ((alice, green) NonEmpty.:| [(bob, black)])
+  pure ((alice, green) :| [(bob, black)])
 
 -- The same card mix as greenBlack at half the counts. EngineSpec needs the
 -- cast-and-combat interaction, not a tournament-length deck-out.
@@ -600,7 +602,7 @@ shortGreenBlack fetch = do
   green <- Cards.greenDeck fetch
   black <- Cards.blackDeck fetch
   let halve deck = deck {Deck.cards = fmap (`div` 2) (Deck.cards deck)}
-  pure ((alice, halve green) NonEmpty.:| [(bob, halve black)])
+  pure ((alice, halve green) :| [(bob, halve black)])
 
 -- An eight-basic-land mirror: no spell can be cast and no creature can attack, so
 -- the only loss condition reachable is CR 704.5b deck-out. EngineSpec plays it out.
@@ -961,7 +963,7 @@ performer = Resolve.performHandAction Engine.playSubgame
 newGameDrawingLast :: Printing.Printing -> GameState.GameState -> (GameState.GameState, [[PlayerId.PlayerId]])
 newGameDrawingLast card seated =
   let deck = Deck.fromCards (Map.singleton card 20)
-      matchup = fmap (\pid -> (pid, deck)) (Maybe.fromMaybe (alice NonEmpty.:| []) (NonEmpty.nonEmpty (GameState.seating seated)))
+      matchup = fmap (\pid -> (pid, deck)) (Maybe.fromMaybe (alice :| []) (NonEmpty.nonEmpty (GameState.seating seated)))
       lastDrawn :: Prompt.Prompt r -> State.State [[PlayerId.PlayerId]] r
       lastDrawn p = case p of
         Prompt.RandomPlayer candidates -> NonEmpty.last candidates <$ State.modify' (<> [NonEmpty.toList candidates])
@@ -1551,7 +1553,7 @@ withLastTurn events gs =
         (GameState.history gs)
           { History.pastTurns =
               History.pastTurns (GameState.history gs)
-                Seq.|> PastTurn.MkPastTurn
+                |> PastTurn.MkPastTurn
                   { PastTurn.activePlayers = [TurnRegisters.activePlayer (GameState.turn gs)],
                     PastTurn.events = events,
                     PastTurn.draws = Map.empty

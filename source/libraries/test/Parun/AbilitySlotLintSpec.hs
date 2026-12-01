@@ -26,9 +26,11 @@ module Parun.AbilitySlotLintSpec where
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -1475,7 +1477,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
         doctored f ability =
           let modal = TriggeredAbility.modal ability
            in ability {TriggeredAbility.modal = modal {Modal.modes = Seq.adjust' f 1 (Modal.modes modal)}}
-        creatorDraws mode = mode {Mode.clauses = Mode.clauses mode Seq.|> Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot creator) (Quantity.Type.Literal 1) Nothing Nothing)))}
+        creatorDraws mode = mode {Mode.clauses = Mode.clauses mode |> Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot creator) (Quantity.Type.Literal 1) Nothing Nothing)))}
         sameAsCreator mode = mode {Mode.targetSlots = Map.adjust (\slot -> slot {TargetSlot.filter = Just (Filter.Type.IsBound creator)}) drawer (Mode.targetSlots mode)}
         triggers = Face.triggeredAbilities (S.combinedFace shadrix)
     Spec.assertBool s (not (any triggeredAbilityOffends triggers)) "the real card's exclusions are accepted"
@@ -1797,7 +1799,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
                         PayGate.MkPayGate
                           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
                             PayGate.grouping = PayerGrouping.Severally,
-                            PayGate.cost = CostChoice.MkCostChoice (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [] NonEmpty.:| []),
+                            PayGate.cost = CostChoice.MkCostChoice (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [] :| []),
                             PayGate.basis = Nothing,
                             PayGate.branch = PayBranch.IfNotPaid,
                             PayGate.obligation = PayObligation.Optional,

@@ -7,6 +7,7 @@ module Parun.ProtocolSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -174,7 +175,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertBool s (survives (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.bob [(o9, [o7])] [o7]) (Map.singleton o9 (Set.singleton o7))) "blockers"
     Spec.assertBool s (survives (Prompt.ChooseTargets (Decider.MkDecider S.alice) S.alice o7 (Map.singleton slot (1, Set.fromList [Recipient.ToPlayer S.bob, Recipient.ToCreature o9]))) (Map.singleton slot (Set.singleton (Recipient.ToPlayer S.bob)))) "targets"
   Spec.it s "CR 103.1 a seat on the line is asked to play first or draw before the game, with no view" $ do
-    let asking replies = State.runState (Protocol.playOrDraw (Protocol.overLines (\line -> State.state (\(out, rest) -> (Maybe.listToMaybe rest, (out <> [line], drop 1 rest))))) S.bob (S.alice NonEmpty.:| [S.bob])) ([], fmap Text.pack replies)
+    let asking replies = State.runState (Protocol.playOrDraw (Protocol.overLines (\line -> State.state (\(out, rest) -> (Maybe.listToMaybe rest, (out <> [line], drop 1 rest))))) S.bob (S.alice :| [S.bob])) ([], fmap Text.pack replies)
         (drew, (sent, _)) = asking ["\"Maybe\"", "\"Draw\""]
         requests = fmap (requestOf . Text.unpack) sent
     Spec.assertEqWith s "draws" drew (Just S.alice)
@@ -184,7 +185,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "questions" (fmap (fmap Request.question) requests) (replicate 2 (Just (Question.MkQuestion S.bob (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]) Nothing Nothing)))
     Spec.assertEqWith s "problems" (fmap (fmap Request.problem) requests) [Just Nothing, Just (Just (Text.pack "expected Play or Draw"))]
   Spec.it s "CR 103.1 among three seats, a seat on the line chooses the seat that takes the first turn" $ do
-    let asking replies = State.runState (Protocol.playOrDraw (Protocol.overLines (\line -> State.state (\(out, rest) -> (Maybe.listToMaybe rest, (out <> [line], drop 1 rest))))) S.bob (S.alice NonEmpty.:| [S.bob, S.carol])) ([], fmap Text.pack replies)
+    let asking replies = State.runState (Protocol.playOrDraw (Protocol.overLines (\line -> State.state (\(out, rest) -> (Maybe.listToMaybe rest, (out <> [line], drop 1 rest))))) S.bob (S.alice :| [S.bob, S.carol])) ([], fmap Text.pack replies)
         (chose, (sent, _)) = asking ["\"Play\"", "\"2\""]
         requests = fmap (requestOf . Text.unpack) sent
     Spec.assertEqWith s "chooses" chose (Just S.carol)
@@ -316,7 +317,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         basic = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.BasicLandType Nothing
         creature = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.CreatureType Nothing
         walker = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.PlaneswalkerType Nothing
-        listed = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.CreatureType (Just (Subtype.Treefolk NonEmpty.:| [Subtype.Kithkin]))
+        listed = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.CreatureType (Just (Subtype.Treefolk :| [Subtype.Kithkin]))
         families = Set.fromList [WordFamily.BasicLandType, WordFamily.Color]
         forbidden = Set.singleton (TextWord.ColorWord Color.Black)
         swap = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) families forbidden)
@@ -338,7 +339,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         (held, g3) = S.addHandCard piker S.bob g2
         gs = Event.forgetObject (S.runPure S.identityAnswer g3 (Event.destroy Settle.none Regenerability.Regenerable [dead])) held
         offer among = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCardFromAmong (Decider.MkDecider S.alice) S.alice live among)
-        gone = offer (live NonEmpty.:| [dead, held])
+        gone = offer (live :| [dead, held])
     Spec.assertEqWith s "the Piker and the hand card have left the game" (fmap (`Map.member` GameState.objects gs) [live, dead, held]) [True, False, False]
     Spec.assertEqWith s "every candidate is an option" (field "options" gone) (Just (R.Array (fmap (PromptOffer.object Protocol.namer) [live, dead, held])))
     Spec.assertEqWith s "CR 400.2 the permanent's name, and not the hidden hand card's" (field "departed" gone) (Just (R.Object [(Text.pack ("$" <> show (ObjectId.unwrap dead)), R.Text (Text.pack "Goblin Piker"))]))
@@ -363,17 +364,17 @@ spec s registry = Spec.describe s "Protocol" $ do
           options <- maybe (Left (Text.pack ("no " <> key))) Right (field key offer >>= arrayOf)
           answers <- traverse (Protocol.decodeAnswer prompt) options
           pure (field "source" offer, answers)
-        hand = Prompt.ChooseCardInHand alice S.alice o7 (o9 NonEmpty.:| [o11])
+        hand = Prompt.ChooseCardInHand alice S.alice o7 (o9 :| [o11])
     Spec.assertEqWith s "cards" (listed "options" hand) (Right (Just (PromptOffer.object Protocol.namer o7), [o9, o11]))
-    Spec.assertEqWith s "players" (listed "players" (Prompt.ChoosePlayer alice S.alice o7 (S.alice NonEmpty.:| [S.bob]))) (Right (Just (PromptOffer.object Protocol.namer o7), [S.alice, S.bob]))
-    Spec.assertEqWith s "a may declines last" (listed "players" (Prompt.ChooseAssistant alice S.alice o7 (S.bob NonEmpty.:| []))) (Right (Just (PromptOffer.object Protocol.namer o7), [Just S.bob, Nothing]))
-    Spec.assertEqWith s "words" (listed "options" (Prompt.ChooseColor alice S.alice o7 (Color.Red NonEmpty.:| [Color.Green]))) (Right (Just (PromptOffer.object Protocol.namer o7), [Color.Red, Color.Green]))
-    Spec.assertEqWith s "attack targets" (listed "options" (Prompt.ChooseAttackTarget alice S.alice o7 (AttackTarget.OfPlayer S.bob NonEmpty.:| [AttackTarget.OfPlaneswalker o9]))) (Right (Just (PromptOffer.object Protocol.namer o7), [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlaneswalker o9]))
-    Spec.assertEqWith s "no source" (listed "players" (Prompt.ChooseActivePlayer alice S.alice (S.bob NonEmpty.:| [S.alice]))) (Right (Nothing, [S.bob, S.alice]))
-    Spec.assertEqWith s "turn markers" (listed "options" (Prompt.ChooseTurnMarker alice S.alice (2 NonEmpty.:| [1]))) (Right (Nothing, [2, 1]))
+    Spec.assertEqWith s "players" (listed "players" (Prompt.ChoosePlayer alice S.alice o7 (S.alice :| [S.bob]))) (Right (Just (PromptOffer.object Protocol.namer o7), [S.alice, S.bob]))
+    Spec.assertEqWith s "a may declines last" (listed "players" (Prompt.ChooseAssistant alice S.alice o7 (S.bob :| []))) (Right (Just (PromptOffer.object Protocol.namer o7), [Just S.bob, Nothing]))
+    Spec.assertEqWith s "words" (listed "options" (Prompt.ChooseColor alice S.alice o7 (Color.Red :| [Color.Green]))) (Right (Just (PromptOffer.object Protocol.namer o7), [Color.Red, Color.Green]))
+    Spec.assertEqWith s "attack targets" (listed "options" (Prompt.ChooseAttackTarget alice S.alice o7 (AttackTarget.OfPlayer S.bob :| [AttackTarget.OfPlaneswalker o9]))) (Right (Just (PromptOffer.object Protocol.namer o7), [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlaneswalker o9]))
+    Spec.assertEqWith s "no source" (listed "players" (Prompt.ChooseActivePlayer alice S.alice (S.bob :| [S.alice]))) (Right (Nothing, [S.bob, S.alice]))
+    Spec.assertEqWith s "turn markers" (listed "options" (Prompt.ChooseTurnMarker alice S.alice (2 :| [1]))) (Right (Nothing, [2, 1]))
     Spec.assertBool s (all (Scenario.withinOffer hand) [o9, o11]) "every option within the offer"
     -- CR 101.4b: what earlier choosers took.
-    let graveyard = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCardInGraveyard alice S.alice o7 (o9 NonEmpty.:| []) (Seq.singleton (S.bob, o11)))
+    let graveyard = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseCardInGraveyard alice S.alice o7 (o9 :| []) (Seq.singleton (S.bob, o11)))
     Spec.assertEqWith s "earlier" (field "earlier" graveyard) (Just (R.Array [R.Array [R.Text (Text.pack "1"), PromptOffer.object Protocol.namer o11]]))
 
   Spec.it s "CR 401.4 a prompt answered by a permutation offers each item it orders, and every permutation is within the offer" $ do
@@ -416,7 +417,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "a land, a nonland, or neither" (options (Prompt.ChooseLandOrNonland alice S.alice o7)) (Right [Just LandOrNonland.Land, Just LandOrNonland.Nonland, Nothing])
     Spec.assertEqWith s "a mutate's sides" (options (Prompt.ChooseMutateSide alice S.alice o7 o9)) (Right [MutateSide.Over, MutateSide.Under])
     Spec.assertEqWith s "a library's ends" (options (Prompt.ChooseLibraryEnd alice S.alice o7 0)) (Right [LibraryPosition.Top, LibraryPosition.Bottom])
-    Spec.assertEqWith s "a die reroll, with no source, beside every die of the roll" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 4 NonEmpty.:| [ThrowResult.DieCameUp 2]) 1 Nothing))) ["source", "result", "results", "place", "cost"]) [Nothing, Just (R.Number 2), Just (R.Array [R.Number 4, R.Number 2]), Just (R.Number 1), Nothing]
+    Spec.assertEqWith s "a die reroll, with no source, beside every die of the roll" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs (Prompt.Rethrow alice S.alice (ThrowResult.DieCameUp 4 :| [ThrowResult.DieCameUp 2]) 1 Nothing))) ["source", "result", "results", "place", "cost"]) [Nothing, Just (R.Number 2), Just (R.Array [R.Number 4, R.Number 2]), Just (R.Number 1), Nothing]
     Spec.assertBool s (all (Scenario.withinOffer dredge) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
 
   Spec.it s "a prompt answered by a set offers each candidate as an element of the answer, within its bounds" $ do
@@ -468,22 +469,22 @@ spec s registry = Spec.describe s "Protocol" $ do
         shape = EntryOption.MkEntryOption 1 6 Set.empty Set.empty
     Spec.assertEqWith s "CR 616.1 a replacement by its source and Oracle text" (offered (Prompt.ChooseReplacement alice S.alice [tapped, tapped])) (Right ([0, 1], entries (replicate 2 (R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack "Hill Giant enters tapped."))]))))
     Spec.assertEqWith s "CR 614.1c an entry option as its shape" (fmap (fmap (fmap (fmap (Codec.decode Codec.EntryOption.codec . Codec.Reply.toValue)) . (>>= arrayOf))) (offered (Prompt.ChooseEntryOption alice S.alice o7 [shape]))) (Right ([0], Just [Right shape]))
-    Spec.assertEqWith s "CR 603.7b an event the seat saw, and null for one it did not" (offered (Prompt.ChooseDelayedTriggerEvent alice S.alice o7 (GameEvent.DamageDealt hit NonEmpty.:| [hidden]))) (Right ([0, 1], entries [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (GameEvent.DamageDealt hit), R.Null]))
-    Spec.assertEqWith s "CR 706.2b a modifier by its object and its die's result and place, null for none" (offered (Prompt.ChooseRollModifier alice S.alice ((Just o7, Just (1, 3)) NonEmpty.:| [(Nothing, Nothing)]))) (Right ([0, 1], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "result", R.Number 3), (Text.pack "place", R.Number 1)], R.Object [(Text.pack "source", R.Null), (Text.pack "result", R.Null), (Text.pack "place", R.Null)]]))
-    Spec.assertEqWith s "CR 123.5c a keeper by its card's name" (offered (Prompt.ChooseStickerKeeper alice S.alice (printing NonEmpty.:| [printing]))) (Right ([0, 1], entries (replicate 2 (R.Text (Text.pack "Hill Giant")))))
-    Spec.assertEqWith s "CR 315.5a a hand as its cards" (offered (Prompt.KeepHand alice S.alice ([o7] NonEmpty.:| [[]]))) (Right ([0, 1], entries [R.Array [PromptOffer.object Protocol.namer o7], R.Array []]))
-    Spec.assertEqWith s "CR 706.4 a result as its number" (offered (Prompt.ChooseDieResult alice S.alice (Just o7) ((4, S.alice, [], []) NonEmpty.:| [(4, S.alice, [], [])]))) (Right ([0, 1], entries [R.Number 4, R.Number 4]))
-    Spec.assertEqWith s "CR 706.4 nothing else told where every result is the roller's and carries nothing" (field "carries" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseDieResult alice S.alice (Just o7) ((4, S.alice, [], []) NonEmpty.:| [(4, S.alice, [], [])])))) Nothing
-    Spec.assertEqWith s "CR 706.6 results reading the same number told apart by their throwers and events" (field "carries" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.alice, [came S.alice 12], []) NonEmpty.:| [(5, S.bob, [came S.bob 7], [])])))) (Just (R.Array [carried S.alice 12, carried S.bob 7]))
-    Spec.assertEqWith s "CR 701.48a a branch, then neither" (offered (Prompt.ChooseLearn alice S.alice o7 (LearnMode.TakeLesson NonEmpty.:| []))) (Right ([Just LearnMode.TakeLesson, Nothing], entries [R.Text (Text.pack "TakeLesson")]))
-    Spec.assertEqWith s "CR 701.38a a vote's choices, then no ballot where it is offered" (fmap (fmap fst . offered . Prompt.ChooseVote alice S.alice o7 (ballot "time" NonEmpty.:| [ballot "knowledge"])) [True, False]) [Right [Just (ballot "time"), Just (ballot "knowledge"), Nothing], Right [Just (ballot "time"), Just (ballot "knowledge")]]
-    Spec.assertEqWith s "CR 608.2d a clause, as its index where no object resolves, then neither where it is offered" (offered (Prompt.ChooseClause alice S.alice o7 (ModeIndex.MkModeIndex 0) (clause 1 NonEmpty.:| [clause 2]) True Seq.empty)) (Right ([Just (clause 1), Just (clause 2), Nothing], entries [R.Number 1, R.Number 2]))
-    Spec.assertEqWith s "CR 701.55a a branch of a villainous choice as its Oracle text, and as its index where its clause does not render" (offered (Prompt.ChooseClause bobDecides S.bob plan (ModeIndex.MkModeIndex 0) (clause 1 NonEmpty.:| [clause 2]) False Seq.empty)) (Right ([Just (clause 1), Just (clause 2)], entries [R.Text (Text.pack "Target opponent discards three cards."), R.Number 2]))
-    Spec.assertEqWith s "CR 101.4b and the branch an earlier chooser announced likewise" (field "earlier" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseClause bobDecides S.bob plan (ModeIndex.MkModeIndex 0) (clause 1 NonEmpty.:| [clause 2]) False (Seq.singleton (S.alice, Just (clause 1)))))) (Just (R.Array [R.Array [R.Text (Text.pack "0"), R.Text (Text.pack "Target opponent discards three cards.")]]))
-    Spec.assertEqWith s "CR 701.55a and not where it is not" (fmap fst (offered (Prompt.ChooseClause alice S.alice o7 (ModeIndex.MkModeIndex 0) (clause 1 NonEmpty.:| [clause 2]) False Seq.empty))) (Right [Just (clause 1), Just (clause 2)])
-    Spec.assertEqWith s "CR 101.4b the clauses earlier choosers announced" (field "earlier" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseClause alice S.alice o7 (ModeIndex.MkModeIndex 0) (clause 1 NonEmpty.:| [clause 2]) False (Seq.fromList [(S.bob, Just (clause 2)), (S.bob, Nothing)])))) (Just (R.Array [R.Array [R.Text (Text.pack "1"), R.Number 2], R.Array [R.Text (Text.pack "1"), R.Null]]))
-    Spec.assertEqWith s "CR 700.3d a pile, an empty one included" (offered (Prompt.ChoosePile alice S.alice o7 (Set.singleton o9 NonEmpty.:| [Set.empty]) Seq.empty)) (Right ([Set.singleton o9, Set.empty], Nothing))
-    Spec.assertEqWith s "CR 101.4b the piles earlier choosers took" (field "earlier" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChoosePile alice S.alice o7 (Set.singleton o9 NonEmpty.:| [Set.empty]) (Seq.singleton (S.bob, Set.singleton o9))))) (Just (R.Array [R.Array [R.Text (Text.pack "1"), R.Array [PromptOffer.object Protocol.namer o9]]]))
+    Spec.assertEqWith s "CR 603.7b an event the seat saw, and null for one it did not" (offered (Prompt.ChooseDelayedTriggerEvent alice S.alice o7 (GameEvent.DamageDealt hit :| [hidden]))) (Right ([0, 1], entries [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (GameEvent.DamageDealt hit), R.Null]))
+    Spec.assertEqWith s "CR 706.2b a modifier by its object and its die's result and place, null for none" (offered (Prompt.ChooseRollModifier alice S.alice ((Just o7, Just (1, 3)) :| [(Nothing, Nothing)]))) (Right ([0, 1], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "result", R.Number 3), (Text.pack "place", R.Number 1)], R.Object [(Text.pack "source", R.Null), (Text.pack "result", R.Null), (Text.pack "place", R.Null)]]))
+    Spec.assertEqWith s "CR 123.5c a keeper by its card's name" (offered (Prompt.ChooseStickerKeeper alice S.alice (printing :| [printing]))) (Right ([0, 1], entries (replicate 2 (R.Text (Text.pack "Hill Giant")))))
+    Spec.assertEqWith s "CR 315.5a a hand as its cards" (offered (Prompt.KeepHand alice S.alice ([o7] :| [[]]))) (Right ([0, 1], entries [R.Array [PromptOffer.object Protocol.namer o7], R.Array []]))
+    Spec.assertEqWith s "CR 706.4 a result as its number" (offered (Prompt.ChooseDieResult alice S.alice (Just o7) ((4, S.alice, [], []) :| [(4, S.alice, [], [])]))) (Right ([0, 1], entries [R.Number 4, R.Number 4]))
+    Spec.assertEqWith s "CR 706.4 nothing else told where every result is the roller's and carries nothing" (field "carries" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseDieResult alice S.alice (Just o7) ((4, S.alice, [], []) :| [(4, S.alice, [], [])])))) Nothing
+    Spec.assertEqWith s "CR 706.6 results reading the same number told apart by their throwers and events" (field "carries" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.alice, [came S.alice 12], []) :| [(5, S.bob, [came S.bob 7], [])])))) (Just (R.Array [carried S.alice 12, carried S.bob 7]))
+    Spec.assertEqWith s "CR 701.48a a branch, then neither" (offered (Prompt.ChooseLearn alice S.alice o7 (LearnMode.TakeLesson :| []))) (Right ([Just LearnMode.TakeLesson, Nothing], entries [R.Text (Text.pack "TakeLesson")]))
+    Spec.assertEqWith s "CR 701.38a a vote's choices, then no ballot where it is offered" (fmap (fmap fst . offered . Prompt.ChooseVote alice S.alice o7 (ballot "time" :| [ballot "knowledge"])) [True, False]) [Right [Just (ballot "time"), Just (ballot "knowledge"), Nothing], Right [Just (ballot "time"), Just (ballot "knowledge")]]
+    Spec.assertEqWith s "CR 608.2d a clause, as its index where no object resolves, then neither where it is offered" (offered (Prompt.ChooseClause alice S.alice o7 (ModeIndex.MkModeIndex 0) (clause 1 :| [clause 2]) True Seq.empty)) (Right ([Just (clause 1), Just (clause 2), Nothing], entries [R.Number 1, R.Number 2]))
+    Spec.assertEqWith s "CR 701.55a a branch of a villainous choice as its Oracle text, and as its index where its clause does not render" (offered (Prompt.ChooseClause bobDecides S.bob plan (ModeIndex.MkModeIndex 0) (clause 1 :| [clause 2]) False Seq.empty)) (Right ([Just (clause 1), Just (clause 2)], entries [R.Text (Text.pack "Target opponent discards three cards."), R.Number 2]))
+    Spec.assertEqWith s "CR 101.4b and the branch an earlier chooser announced likewise" (field "earlier" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseClause bobDecides S.bob plan (ModeIndex.MkModeIndex 0) (clause 1 :| [clause 2]) False (Seq.singleton (S.alice, Just (clause 1)))))) (Just (R.Array [R.Array [R.Text (Text.pack "0"), R.Text (Text.pack "Target opponent discards three cards.")]]))
+    Spec.assertEqWith s "CR 701.55a and not where it is not" (fmap fst (offered (Prompt.ChooseClause alice S.alice o7 (ModeIndex.MkModeIndex 0) (clause 1 :| [clause 2]) False Seq.empty))) (Right [Just (clause 1), Just (clause 2)])
+    Spec.assertEqWith s "CR 101.4b the clauses earlier choosers announced" (field "earlier" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseClause alice S.alice o7 (ModeIndex.MkModeIndex 0) (clause 1 :| [clause 2]) False (Seq.fromList [(S.bob, Just (clause 2)), (S.bob, Nothing)])))) (Just (R.Array [R.Array [R.Text (Text.pack "1"), R.Number 2], R.Array [R.Text (Text.pack "1"), R.Null]]))
+    Spec.assertEqWith s "CR 700.3d a pile, an empty one included" (offered (Prompt.ChoosePile alice S.alice o7 (Set.singleton o9 :| [Set.empty]) Seq.empty)) (Right ([Set.singleton o9, Set.empty], Nothing))
+    Spec.assertEqWith s "CR 101.4b the piles earlier choosers took" (field "earlier" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChoosePile alice S.alice o7 (Set.singleton o9 :| [Set.empty]) (Seq.singleton (S.bob, Set.singleton o9))))) (Just (R.Array [R.Array [R.Text (Text.pack "1"), R.Array [PromptOffer.object Protocol.namer o9]]]))
     Spec.assertEqWith s "CR 103.5b a card's action, by its place where it has two, then none" (offered (Prompt.MulliganAction alice S.alice [(o7, hand 0), (o7, hand 1), (o9, hand 0)])) (Right ([Just (o7, hand 0), Just (o7, hand 1), Just (o9, hand 0), Nothing], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "ability", R.Number 0)], R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "ability", R.Number 1)], R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o9)]]))
     Spec.assertEqWith s "CR 103.6 an opening-hand action, then none" (fmap fst (offered (Prompt.OpeningHandAction alice S.alice [(o9, hand 0)]))) (Right [Just (o9, hand 0), Nothing])
     Spec.assertEqWith s "CR 608.2g a cast as its action, then none" (offered (Prompt.CastWhileSearching alice S.alice [(o9, hillGiant, Facing.FaceUp)])) (Right ([Just (o9, hillGiant, Facing.FaceUp), Nothing], entries [Offer.offer Protocol.namer gs (Action.Cast o9 hillGiant Facing.FaceUp)]))
@@ -495,7 +496,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         bounds :: Prompt.Prompt r -> [Maybe R.Reply]
         bounds prompt = fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs prompt)) ["source", "least", "greatest"]
         kicker = Keyword.Kicker (Cost.Type.MkCost Nothing [])
-        adjust = Prompt.AdjustDieRoll alice S.alice (4 NonEmpty.:| [-1]) 2 Nothing
+        adjust = Prompt.AdjustDieRoll alice S.alice (4 :| [-1]) 2 Nothing
         options = maybe (Left (Text.pack "no options")) Right (field "options" (PromptOffer.offerOf Protocol.namer gs adjust) >>= arrayOf) >>= traverse (Protocol.decodeAnswer adjust)
     Spec.assertEqWith s "CR 601.2b a kicker from none to its limit" (bounds (Prompt.ChooseKicker alice S.alice o7 kicker Nothing (Just 1))) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 1)]
     Spec.assertEqWith s "CR 702.33c and with no greatest for any number of times" (bounds (Prompt.ChooseKicker alice S.alice o7 kicker Nothing Nothing)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Nothing]
@@ -533,7 +534,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         splice = Prompt.ChooseSplice alice S.alice o7 [(o9, free), (card, spliceCost)]
         zones = Prompt.ChooseSearchZones alice S.alice (Set.fromList [SearchPlace.InZone Zone.Graveyard, SearchPlace.OutsideTheGame])
         pool = OutsideCard.InPool printing
-        outside = Prompt.ChooseFromOutsideTheGame alice S.alice ((pool, 2) NonEmpty.:| []) 1 2
+        outside = Prompt.ChooseFromOutsideTheGame alice S.alice ((pool, 2) :| []) 1 2
         bands = Prompt.DeclareBands alice S.alice [o9, card]
         scry = Prompt.ChooseScry alice S.alice [card, other]
     Spec.assertEqWith s "CR 700.2a the legal modes by index" (among modes) [R.Number 0, R.Number 2]
@@ -575,8 +576,8 @@ spec s registry = Spec.describe s "Protocol" $ do
         announce = Prompt.AnnounceTargets alice S.alice o7 (Map.singleton slot (TargetCount.MkTargetCount 1 Nothing, recipients))
         mixed spread = Prompt.ChooseMixedCounterRemoval alice S.alice o7 spread 2 (Map.singleton o9 kinds)
         moved = Prompt.ChooseMovedCounters alice S.alice o7 o9 kinds
-        distributed spread = Prompt.ChooseDistributedMovedCounters alice S.alice o7 spread kinds (o9 NonEmpty.:| [o11])
-        distribution = Prompt.ChooseDistribution alice S.alice o7 3 (o9 NonEmpty.:| [o11])
+        distributed spread = Prompt.ChooseDistributedMovedCounters alice S.alice o7 spread kinds (o9 :| [o11])
+        distribution = Prompt.ChooseDistribution alice S.alice o7 3 (o9 :| [o11])
         stored = Map.singleton (StoredResult.MkStoredResult 20 7) (2 :: Natural.Natural)
         redistribution = Prompt.ChooseRedistribution alice S.alice [(S.alice, 20), (S.bob, -3)]
         player = Reply.encode Reply.player Protocol.namer
@@ -790,7 +791,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     wurm <- S.printingOf s registry "Siege Wurm"
     let (card, g1) = S.addHandCard wurm S.alice gs
         announcing = g1 {GameState.scratch = (GameState.scratch g1) {Scratch.keptFaceDown = Just Map.empty}}
-        asked withdrawn = fmap Question.withdraw (Protocol.questionOf announcing (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 7]) (card NonEmpty.:| []) withdrawn))
+        asked withdrawn = fmap Question.withdraw (Protocol.questionOf announcing (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 7]) (card :| []) withdrawn))
     Spec.assertEqWith s "a convoke's or a nested payment's" (asked Nothing) (Just Nothing)
     Spec.assertEqWith s "where the cast's own is offered one" (asked (Just card)) (Just (Just R.Null))
   Spec.it s "CR 734.1 no withdrawal is offered outside an announcement" $ do
@@ -863,7 +864,7 @@ spec s registry = Spec.describe s "Protocol" $ do
       (gs, [construct, bear], [jaceId]) -> do
         let board = S.addCounter CounterKind.Loyalty 3 jaceId gs
             attacks = Protocol.encodeAnswer (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [construct, bear])
-            at oid = Protocol.encodeAnswer (Prompt.ChooseAttackTarget (Decider.MkDecider S.alice) S.alice oid (AttackTarget.OfPlayer S.bob NonEmpty.:| [AttackTarget.OfPlaneswalker jaceId]))
+            at oid = Protocol.encodeAnswer (Prompt.ChooseAttackTarget (Decider.MkDecider S.alice) S.alice oid (AttackTarget.OfPlayer S.bob :| [AttackTarget.OfPlaneswalker jaceId]))
             -- Answered by kind, so a line that wrongly lets the lone Construct
             -- through still ends in a declaration rather than out of replies.
             (sent, after) =
@@ -890,7 +891,7 @@ spec s registry = Spec.describe s "Protocol" $ do
             -- Alluring Siren's "attacks you this turn if able" on the Piker.
             activated = snd (Engine.runGamePure (aimingAt lured) (snd (Engine.runGamePure (aimingAt lured) ready (Activate.activateAbility S.bob sirenId ability))) Stack.resolveTop)
             attacks = Protocol.encodeAnswer (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [lured, free])
-            atJace = Protocol.encodeAnswer (Prompt.ChooseAttackTarget (Decider.MkDecider S.alice) S.alice free (AttackTarget.OfPlayer S.bob NonEmpty.:| [AttackTarget.OfPlaneswalker jaceId])) (AttackTarget.OfPlaneswalker jaceId)
+            atJace = Protocol.encodeAnswer (Prompt.ChooseAttackTarget (Decider.MkDecider S.alice) S.alice free (AttackTarget.OfPlayer S.bob :| [AttackTarget.OfPlaneswalker jaceId])) (AttackTarget.OfPlaneswalker jaceId)
             noBlocks = Protocol.encodeAnswer (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.bob [] []) Map.empty
             -- Every announcement asked is answered Jace, so a lured creature
             -- offered Jace takes it and the declaration is rewound.
@@ -1121,7 +1122,7 @@ redGreen :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.Non
 redGreen s registry = do
   red <- Cards.redDeck (S.printingOf s registry)
   green <- Cards.greenDeck (S.printingOf s registry)
-  pure ((S.alice, red) NonEmpty.:| [(S.bob, green)])
+  pure ((S.alice, red) :| [(S.bob, green)])
 
 -- A game after setup: alice red, bob green, hands drawn.
 started :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState

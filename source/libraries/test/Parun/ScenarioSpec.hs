@@ -11,9 +11,11 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -103,7 +105,7 @@ spec s registry = Spec.describe s "Scenario" $ do
           (S.playerSetup S.alice)
             { Seat.battlefield = Seq.singleton attacker
             }
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.beginningOfCombat
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.beginningOfCombat
     result <- Scenario.stage registry setup
     case result of
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
@@ -117,13 +119,13 @@ spec s registry = Spec.describe s "Scenario" $ do
   Spec.it s "duplicate aliases are rejected" $ do
     let same = S.aliased "same" (S.permanent "Goblin Piker")
         alice = (S.playerSetup S.alice) {Seat.battlefield = Seq.fromList [same, same]}
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "duplicate alias" result (Left (ScenarioFailure.MkDuplicateLabel (Label.MkLabel (Text.pack "same"))))
 
   Spec.it s "CR 809.2 an emperor seat on no team is rejected" $ do
     let alice = (S.playerSetup S.alice) {Seat.emperor = True}
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "teamless emperor" result (Left (ScenarioFailure.MkIllegalEmperor (Label.MkLabel (Text.pack "alice"))))
 
@@ -131,42 +133,42 @@ spec s registry = Spec.describe s "Scenario" $ do
   -- run.
   Spec.it s "CR 808.2 a board splitting a team is rejected" $ do
     let onTeam n pid = (S.playerSetup pid) {Seat.team = Just (TeamId.MkTeamId n)}
-        setup = S.board (onTeam 1 S.alice NonEmpty.:| [onTeam 2 S.bob, onTeam 1 S.carol, onTeam 2 S.dave]) S.alice S.precombatMain
+        setup = S.board (onTeam 1 S.alice :| [onTeam 2 S.bob, onTeam 1 S.carol, onTeam 2 S.dave]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "split team" result (Left (ScenarioFailure.MkMisseated (Label.MkLabel (Text.pack "carol"))))
 
   Spec.it s "CR 810.4 teammates showing different life totals on a shared-life board are rejected" $ do
     let alice = (S.playerSetup S.alice) {Seat.team = Just (TeamId.MkTeamId 1), Seat.life = 7}
         bob = (S.playerSetup S.bob) {Seat.team = Just (TeamId.MkTeamId 1)}
-        setup = (S.board (alice NonEmpty.:| [bob]) S.alice S.precombatMain) {Board.sharedTeamLife = True}
+        setup = (S.board (alice :| [bob]) S.alice S.precombatMain) {Board.sharedTeamLife = True}
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "unshared life" result (Left (ScenarioFailure.MkUnsharedLife (Label.MkLabel (Text.pack "alice"))))
 
   Spec.it s "CR 111.7 a token placed off the battlefield is rejected" $ do
     let token = (S.permanent "Goblin Piker") {Placement.token = True}
         alice = (S.playerSetup S.alice) {Seat.hand = Seq.singleton token}
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "token in hand" result (Left (ScenarioFailure.MkTokenOffBattlefield (CardName.MkCardName (Text.pack "Goblin Piker"))))
 
   Spec.it s "CR 607.2n a placement exiled with cards of a name outside exile is rejected" $ do
     let exiled = (S.permanent "Goblin Piker") {Placement.exiledWith = Just (CardName.MkCardName (Text.pack "Arcane Savant"))}
         alice = (S.playerSetup S.alice) {Seat.hand = Seq.singleton exiled}
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "exiled with, in hand" result (Left (ScenarioFailure.MkExiledWithOutsideExile (CardName.MkCardName (Text.pack "Goblin Piker"))))
 
   Spec.it s "CR 712.6 a placement showing a face its card lacks is rejected" $ do
     let shown = (S.permanent "Goblin Piker") {Placement.face = Just (CardName.MkCardName (Text.pack "Nightfall Predator"))}
         alice = (S.playerSetup S.alice) {Seat.battlefield = Seq.singleton shown}
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "unknown face" result (Left (ScenarioFailure.MkUnknownFace (CardName.MkCardName (Text.pack "Goblin Piker")) (CardName.MkCardName (Text.pack "Nightfall Predator"))))
 
   Spec.it s "CR 310.9 a protector naming no seat is rejected" $ do
     let battle = (S.permanent "Invasion of Dominaria") {Placement.protector = Just (Label.MkLabel (Text.pack "carol"))}
         alice = (S.playerSetup S.alice) {Seat.battlefield = Seq.singleton battle}
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "unknown protector" result (Left (ScenarioFailure.MkUnknownProtector (Label.MkLabel (Text.pack "carol"))))
 
@@ -265,7 +267,7 @@ spec s registry = Spec.describe s "Scenario" $ do
   Spec.it s "a scheduled cast is selected from the offered actions" $ do
     let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
         alice = S.hand S.alice [spell]
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
         verb = S.castAction (S.aliasRef "spell") Choices.none
         script = S.turn 1 [S.on S.precombatMain S.alice verb]
     built <- S.buildBoardOrFail s registry setup
@@ -282,7 +284,7 @@ spec s registry = Spec.describe s "Scenario" $ do
 
   Spec.it s "a scheduled action that was not offered fails" $ do
     let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
-        setup = S.board (S.hand S.alice [spell] NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (S.hand S.alice [spell] :| [S.playerSetup S.bob]) S.alice S.precombatMain
         verb = S.castAction (S.aliasRef "spell") Choices.none
         script = S.turn 1 [S.on S.precombatMain S.alice verb]
         prompt = Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [A.Pass]
@@ -295,7 +297,7 @@ spec s registry = Spec.describe s "Scenario" $ do
 
   Spec.it s "an underspecified action that matches two offers fails" $ do
     let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
-        setup = S.board (S.hand S.alice [spell] NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (S.hand S.alice [spell] :| [S.playerSetup S.bob]) S.alice S.precombatMain
         verb = S.castAction (S.aliasRef "spell") Choices.none
         script = S.turn 1 [S.on S.precombatMain S.alice verb]
     built <- S.buildBoardOrFail s registry setup
@@ -315,7 +317,7 @@ spec s registry = Spec.describe s "Scenario" $ do
     let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
         target = S.aliased "target" (S.permanent "Goblin Piker")
         alice = (S.hand S.alice [spell]) {Seat.battlefield = Seq.singleton target}
-        setup = S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices =
           Choices.none
             { Choices.targets = Just [S.aliasRef "target"],
@@ -355,7 +357,7 @@ spec s registry = Spec.describe s "Scenario" $ do
 
   Spec.it s "an unused attached choice fails" $ do
     let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
-        setup = S.board (S.hand S.alice [spell] NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (S.hand S.alice [spell] :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices = Choices.none {Choices.x = Just 3}
         verb = S.castAction (S.aliasRef "spell") choices
         script = S.turn 1 [S.on S.precombatMain S.alice verb]
@@ -373,7 +375,7 @@ spec s registry = Spec.describe s "Scenario" $ do
 
   Spec.it s "a leftover choice fails at the next prompt rather than answering it" $ do
     let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
-        setup = S.board (S.hand S.alice [spell] NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (S.hand S.alice [spell] :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices = Choices.none {Choices.manaSources = Seq.singleton Nothing}
         verb = S.castAction (S.aliasRef "spell") choices
         script = S.turn 1 [S.on S.precombatMain S.alice verb]
@@ -391,7 +393,7 @@ spec s registry = Spec.describe s "Scenario" $ do
 
   Spec.it s "another decider's sub-choice is not answered from the pending action" $ do
     let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
-        setup = S.board (S.hand S.alice [spell] NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (S.hand S.alice [spell] :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices = Choices.none {Choices.x = Just 3}
         verb = S.castAction (S.aliasRef "spell") choices
         script = S.turn 1 [S.on S.precombatMain S.alice verb]
@@ -410,7 +412,7 @@ spec s registry = Spec.describe s "Scenario" $ do
 
   Spec.it s "an action queued behind an unreached entry is still taken" $ do
     let land = S.aliased "land" (S.cardSetup "Mountain")
-        setup = S.board (S.hand S.alice [land] NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (S.hand S.alice [land] :| [S.playerSetup S.bob]) S.alice S.precombatMain
         stranded = S.on S.precombatMain S.alice (S.attack [])
         script = S.turn 1 [stranded, S.on S.precombatMain S.alice (S.playLand (S.aliasRef "land"))]
     built <- S.buildBoardOrFail s registry setup
@@ -426,10 +428,10 @@ spec s registry = Spec.describe s "Scenario" $ do
           Right _ -> Spec.assertFailure s "the stranded entry was consumed"
 
   Spec.it s "a scheduled defender must be offered" $ do
-    let setup = S.board (S.playerSetup S.alice NonEmpty.:| [S.playerSetup S.bob, S.playerSetup S.carol]) S.alice S.beginningOfCombat
+    let setup = S.board (S.playerSetup S.alice :| [S.playerSetup S.bob, S.playerSetup S.carol]) S.alice S.beginningOfCombat
         verb = S.chooseDefender S.carol
         script = S.turn 1 [S.on S.beginningOfCombat S.alice verb]
-        prompt = Prompt.ChooseDefender (Decider.MkDecider S.alice) S.alice (S.bob NonEmpty.:| [S.carol])
+        prompt = Prompt.ChooseDefender (Decider.MkDecider S.alice) S.alice (S.bob :| [S.carol])
     built <- S.buildBoardOrFail s registry setup
     case Scenario.rehearse script built (Game.ask prompt) of
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
@@ -871,7 +873,7 @@ spec s registry = Spec.describe s "Scenario" $ do
         -- The hand passes and declines, noting each question's state.
         played at =
           State.runStateT
-            (Scenario.branch (Registry.hoist Trans.lift registry) at (Answerer.MkAnswerer (\asked -> Scenario.quietAnswer (Asked.prompt asked) <$ State.modify' (Seq.|> Asked.game asked))) scenario)
+            (Scenario.branch (Registry.hoist Trans.lift registry) at (Answerer.MkAnswerer (\asked -> Scenario.quietAnswer (Asked.prompt asked) <$ State.modify' (|> Asked.game asked))) scenario)
             Seq.empty
         handed (outcome, asked) = (fmap GameState.result outcome, Seq.lookup 0 asked)
         described gs = (TurnRegisters.phase (GameState.turn gs), S.countOnBattlefieldByName piker S.alice gs)
@@ -1243,6 +1245,6 @@ manaSourceAnswer s registry named flagged = do
   built <- S.buildBoardOrFail s registry setup
   case (Map.lookup (Label.MkLabel (Text.pack "f1")) (Staged.objects built), Map.lookup (Label.MkLabel (Text.pack "f2")) (Staged.objects built)) of
     (Just first, Just second) -> do
-      let prompt = Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost []) (first NonEmpty.:| []) Nothing
+      let prompt = Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost []) (first :| []) Nothing
       pure (fmap (\(chosen, _) -> (chosen, second)) (Scenario.rehearse script built (Game.ask prompt)))
     _ -> Spec.assertFailure s "the board omitted an alias"

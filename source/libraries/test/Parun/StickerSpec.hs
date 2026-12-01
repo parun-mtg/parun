@@ -13,6 +13,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -559,7 +560,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     sheets <- committedSheets
     mountain <- S.printingOf s registry "Mountain"
     let plain = Deck.fromCards (Map.singleton mountain 10)
-        (gs, asked) = startedWith ((S.alice, withSheetsDeck sheets plain) NonEmpty.:| [(S.bob, plain)])
+        (gs, asked) = startedWith ((S.alice, withSheetsDeck sheets plain) :| [(S.bob, plain)])
     Spec.assertEqWith s "the four committed sheets load" (length sheets) 4
     Spec.assertEqWith s "CR 103.2d three of the four sheets are chosen" (chosenOf S.alice gs) (Set.fromList [1, 2, 3])
     Spec.assertEqWith s "each drawn from those not yet drawn" asked [[0, 1, 2, 3], [0, 1, 2], [0, 1]]
@@ -568,7 +569,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     sheets <- committedSheets
     mountain <- S.printingOf s registry "Mountain"
     let plain = Deck.fromCards (Map.singleton mountain 10)
-        (gs, asked) = startedWith ((S.alice, withSheetsDeck (take 3 sheets) plain) NonEmpty.:| [(S.bob, plain)])
+        (gs, asked) = startedWith ((S.alice, withSheetsDeck (take 3 sheets) plain) :| [(S.bob, plain)])
     Spec.assertEqWith s "CR 123.2b all three are chosen" (chosenOf S.alice gs) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "and nothing was drawn at random" asked []
   -- A text deck brings its sheets in its Stickers section (#6667), in the order
@@ -579,7 +580,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     listed <- DeckList.parse registry (Text.pack text) >>= either (S.brokenCorpus s) pure
     deck <- either (Spec.assertFailure s . show . fmap (DeckList.explain (const Nothing))) pure (DeckList.sound listed)
     mountain <- S.printingOf s registry "Mountain"
-    let (gs, asked) = startedWith ((S.alice, deck) NonEmpty.:| [(S.bob, Deck.fromCards (Map.singleton mountain 10))])
+    let (gs, asked) = startedWith ((S.alice, deck) :| [(S.bob, Deck.fromCards (Map.singleton mountain 10))])
         brought = foldMap (fmap StickerSheet.name . Foldable.toList . Player.stickerSheets) (Map.lookup S.alice (GameState.players gs))
     Spec.assertEqWith s "alice brings the four sheets, in the order written" brought (fmap Text.pack names)
     Spec.assertEqWith s "CR 103.2d three of the four are chosen" (chosenOf S.alice gs) (Set.fromList [1, 2, 3])
@@ -620,7 +621,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
     let plain = Deck.fromCards (Map.singleton mountain 20)
-        (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) NonEmpty.:| [(S.bob, plain)])
+        (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) :| [(S.bob, plain)])
         (pikerId, withPiker) = S.addPermanent piker S.alice started
         stickered = stickerOn pikerId withPiker
         ((_, restarted), asked) = State.runState (Engine.runGame sheetDraws stickered (Setup.restartGame S.performer Set.empty S.alice)) []
@@ -632,7 +633,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     sheets <- committedSheets
     mountain <- S.printingOf s registry "Mountain"
     let plain = Deck.fromCards (Map.singleton mountain 20)
-        (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) NonEmpty.:| [(S.bob, plain)])
+        (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) :| [(S.bob, plain)])
         (_, asked) = State.runState (Engine.runGame sheetDraws (Setup.subgameStateFrom S.alice started) (Setup.startGameFromCards S.performer Set.empty)) []
     Spec.assertEqWith s "CR 103.2d the subgame drew three sheets" (reverse asked) [[0, 1, 2, 3], [0, 1, 2], [0, 1]]
   Spec.it s "CR 730.4 a sticker on a main-game object is free in the subgame" $ do
@@ -728,7 +729,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
     let plain = Deck.fromCards (Map.singleton mountain 20)
-        (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) NonEmpty.:| [(S.bob, plain)])
+        (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) :| [(S.bob, plain)])
         (pikerId, board) = S.addExiledCard piker S.alice started
         stickered = Sticker.put S.alice pikerId otter (Just 0) (Sticker.put S.alice pikerId night (Just 0) (board {GameState.players = Map.adjust (\p -> p {Player.chosenStickerSheets = Set.fromList [0, 2]}) S.alice (GameState.players board)}))
         ((_, restarted), _) = State.runState (Engine.runGame sheetDraws stickered (Setup.restartGame S.performer (Set.singleton pikerId) S.alice)) []

@@ -9,6 +9,7 @@ import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -168,7 +169,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertBool s (any attacked answers) "attacked"
 
   Spec.it s "picks among every mana a source's ability can produce" $ do
-    let options = ReplaySpec.oneMana Color.Red NonEmpty.:| [ReplaySpec.oneMana Color.Green, ReplaySpec.oneMana Color.Blue]
+    let options = ReplaySpec.oneMana Color.Red :| [ReplaySpec.oneMana Color.Green, ReplaySpec.oneMana Color.Blue]
     Spec.assertEqWith s "yields" (drawn (Prompt.ChooseManaYield decider S.alice oid options)) (Set.fromList (NonEmpty.toList options))
 
   -- CR 201.4: any name it is handed; Parun.Interpreter.policingCardNames
@@ -248,8 +249,8 @@ spec s registry = Spec.describe s "Bot" $ do
         player = Recipient.ToPlayer S.bob
         ways :: [[Natural.Natural]] -> [Recipient.Recipient] -> Set.Set (Map.Map Recipient.Recipient Natural.Natural)
         ways parts targets = Set.fromList (fmap (Map.fromList . zip targets) parts)
-    Spec.assertEqWith s "totals" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.Total 4) (first NonEmpty.:| [second, player]))) (ways [[2, 1, 1], [1, 2, 1], [1, 1, 2]] [first, second, player])
-    Spec.assertEqWith s "parts" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.Parts (1 NonEmpty.:| [3])) (first NonEmpty.:| [second]))) (ways [[1, 3], [3, 1]] [first, second])
+    Spec.assertEqWith s "totals" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.Total 4) (first :| [second, player]))) (ways [[2, 1, 1], [1, 2, 1], [1, 1, 2]] [first, second, player])
+    Spec.assertEqWith s "parts" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.Parts (1 :| [3])) (first :| [second]))) (ways [[1, 3], [3, 1]] [first, second])
 
   Spec.it s "pays or declines what a resolving spell offers" $ do
     let offer = PayOffer.AtClause (ModeIndex.MkModeIndex 0) (ClauseIndex.MkClauseIndex 0)
@@ -257,11 +258,11 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "decisions" (drawn (Prompt.ChooseToPay decider S.alice oid offer cost Seq.empty)) (Set.fromList [PaymentDecision.Declines, PaymentDecision.Pays])
 
   Spec.it s "taps another source or pays now once the cost is covered" $ do
-    let sources = ObjectId.MkObjectId 8 NonEmpty.:| [ObjectId.MkObjectId 9]
+    let sources = ObjectId.MkObjectId 8 :| [ObjectId.MkObjectId 9]
     Spec.assertEqWith s "sources" (drawn (Prompt.ChooseExtraManaSource decider S.alice sources)) (Set.fromList (Nothing : fmap Just (NonEmpty.toList sources)))
 
   Spec.it s "spends any unit the pool offers" $ do
-    let units = ManaSourceSpec.plainColor Color.Red NonEmpty.:| [ManaSourceSpec.plainColor Color.Green]
+    let units = ManaSourceSpec.plainColor Color.Red :| [ManaSourceSpec.plainColor Color.Green]
     Spec.assertEqWith s "units" (drawn (Prompt.ChooseManaToSpend decider S.alice units)) (Set.fromList (NonEmpty.toList units))
 
   -- CR 701.23b: a search for cards of a stated quality may find fewer, so
@@ -272,12 +273,12 @@ spec s registry = Spec.describe s "Bot" $ do
 
   -- CR 608.2d: Imperial Edict's "a creature they control" is any of them.
   Spec.it s "chooses any matching permanent" $ do
-    let candidates = ObjectId.MkObjectId 8 NonEmpty.:| [ObjectId.MkObjectId 9, ObjectId.MkObjectId 10]
+    let candidates = ObjectId.MkObjectId 8 :| [ObjectId.MkObjectId 9, ObjectId.MkObjectId 10]
     Spec.assertEqWith s "permanents" (drawn (Prompt.ChoosePermanent decider S.alice oid candidates Seq.empty Nothing)) (Set.fromList (NonEmpty.toList candidates))
 
   -- CR 608.2d: Coercion's "choose a card from it" is any of them.
   Spec.it s "chooses any card from among the group" $ do
-    let candidates = ObjectId.MkObjectId 8 NonEmpty.:| [ObjectId.MkObjectId 9, ObjectId.MkObjectId 10]
+    let candidates = ObjectId.MkObjectId 8 :| [ObjectId.MkObjectId 9, ObjectId.MkObjectId 10]
     Spec.assertEqWith s "cards" (drawn (Prompt.ChooseCardFromAmong decider S.alice oid candidates)) (Set.fromList (NonEmpty.toList candidates))
 
   -- CR 701.21a: Wildfire's "sacrifices four lands" from five is any four.
@@ -302,7 +303,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- CR 105.4 / 106.3: Traitorous Greed's "two mana of any one color" is any
   -- of them.
   Spec.it s "adds any mana type offered" $ do
-    let types = ManaType.Colored Color.White NonEmpty.:| fmap ManaType.Colored [Color.Blue, Color.Black, Color.Red, Color.Green]
+    let types = ManaType.Colored Color.White :| fmap ManaType.Colored [Color.Blue, Color.Black, Color.Red, Color.Green]
     Spec.assertEqWith s "types" (drawn (Prompt.ChooseManaType decider S.alice oid types)) (Set.fromList (NonEmpty.toList types))
 
   -- CR 205.3m / 305.6: Adaptive Automaton names any creature type, of more
@@ -318,7 +319,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertBool s (all (\t -> Engine.Subtype.isLandType t && not (Engine.Subtype.isBasicLandType t)) nonbasicLandTypes) "every nonbasic land type drawn is one"
     Spec.assertGtWith s "nonbasic land types" (Set.size nonbasicLandTypes) 1
     -- CR 614.12a: Eclipsed Realms lists its types, and only those are drawn.
-    Spec.assertEqWith s "listed creature types" (drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType (Just (Subtype.Kithkin NonEmpty.:| [Subtype.Treefolk])))) (Set.fromList [Subtype.Kithkin, Subtype.Treefolk])
+    Spec.assertEqWith s "listed creature types" (drawn (Prompt.ChooseSubtype decider S.alice oid SubtypeFamily.CreatureType (Just (Subtype.Kithkin :| [Subtype.Treefolk])))) (Set.fromList [Subtype.Kithkin, Subtype.Treefolk])
 
   -- CR 118.1 / 601.2h / 608.2d: Zameck Guildmage's counter from any bearer;
   -- Novijen Sages' two from among bearers of 2 and 1, any way that adds up;
@@ -330,7 +331,7 @@ spec s registry = Spec.describe s "Bot" $ do
         bearers = Map.fromList [(one, 2), (two, 1)] :: Map.Map ObjectId.ObjectId Natural.Natural
         every = [Map.filter (> 0) (Map.fromList [(one, a), (two, b)]) | a <- [0 .. 2], b <- [0 .. 1 :: Natural.Natural]]
         totalling p = Set.fromList (filter (p . sum) every)
-    Spec.assertEqWith s "bearer" (drawn (Prompt.ChooseCounterRemoval decider S.alice oid (one NonEmpty.:| [two]))) (Set.fromList [one, two])
+    Spec.assertEqWith s "bearer" (drawn (Prompt.ChooseCounterRemoval decider S.alice oid (one :| [two]))) (Set.fromList [one, two])
     Spec.assertEqWith s "among" (drawn (Prompt.ChooseCounterRemovalAmong decider S.alice oid 2 bearers)) (totalling (== 2))
     Spec.assertEqWith s "at least" (drawn (Prompt.ChooseCounterRemovalAtLeast decider S.alice oid 1 bearers)) (totalling (>= 1))
     Spec.assertEqWith s "up to" (drawn (Prompt.ChooseCounterRemovalUpTo decider S.alice oid 2 bearers)) (totalling (<= 2))
@@ -354,7 +355,7 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "distributes an amount every way that names each candidate at least once" $ do
     let one = ObjectId.MkObjectId 8
         two = ObjectId.MkObjectId 9
-    Spec.assertEqWith s "distributions" (drawn (Prompt.ChooseDistribution decider S.alice oid 3 (one NonEmpty.:| [two]))) (Set.fromList [Map.singleton one 3, Map.singleton two 3, Map.fromList [(one, 1), (two, 2)], Map.fromList [(one, 2), (two, 1)]])
+    Spec.assertEqWith s "distributions" (drawn (Prompt.ChooseDistribution decider S.alice oid 3 (one :| [two]))) (Set.fromList [Map.singleton one 3, Map.singleton two 3, Map.fromList [(one, 1), (two, 2)], Map.fromList [(one, 2), (two, 1)]])
 
   -- CR 122.5 / 706.8b: two +1/+1 counters and a shield counter, moved any
   -- number or one or more; two stored results, rerolled any number.
@@ -380,7 +381,7 @@ spec s registry = Spec.describe s "Bot" $ do
         every :: [((Natural.Natural, Natural.Natural), Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))]
         every = [((pa + pb, sa + sb), Map.filter (not . Map.null) (Map.fromList [onto one pa sa, onto two pb sb])) | pa <- [0 .. 2], pb <- [0 .. 2 - pa], sa <- [0, 1], sb <- [0 .. 1 - sa :: Natural.Natural]]
         moving p = Set.fromList [answer | (totals, answer) <- every, p totals]
-        spread kind = drawn (Prompt.ChooseDistributedMovedCounters decider S.alice oid kind offered (one NonEmpty.:| [two]))
+        spread kind = drawn (Prompt.ChooseDistributedMovedCounters decider S.alice oid kind offered (one :| [two]))
     Spec.assertEqWith s "any number" (spread MoveSpread.AnyNumber) (moving (const True))
     Spec.assertEqWith s "one or more" (spread MoveSpread.AtLeastOne) (moving (/= (0, 0)))
     Spec.assertEqWith s "exactly" (spread MoveSpread.Exactly) (moving (== (2, 1)))
@@ -429,14 +430,14 @@ spec s registry = Spec.describe s "Bot" $ do
 
   Spec.it s "takes or declines each offer" $ do
     let decisions = Set.fromList [OptionalDecision.Exercises, OptionalDecision.Declines]
-    Spec.assertEqWith s "reversals" (drawn (Prompt.ReverseManaAbilities decider S.alice (oid NonEmpty.:| []))) decisions
+    Spec.assertEqWith s "reversals" (drawn (Prompt.ReverseManaAbilities decider S.alice (oid :| []))) decisions
     Spec.assertEqWith s "casts" (drawn (Prompt.OfferedCast decider S.alice oid (CardName.MkCardName (Text.pack "Grizzly Bears")))) decisions
     Spec.assertEqWith s "calls" (drawn (Prompt.CallCoin decider S.alice)) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
 
   -- CR 608.2d: Alchemist's Gift's "deathtouch or lifelink" is either; Tolarian
   -- Kraken's "you may tap or untap" also neither.
   Spec.it s "chooses any branch of an or, or neither where offered" $ do
-    let branches = fmap ClauseIndex.MkClauseIndex (0 NonEmpty.:| [1])
+    let branches = fmap ClauseIndex.MkClauseIndex (0 :| [1])
         clause neither = drawn (Prompt.ChooseClause decider S.alice oid (ModeIndex.MkModeIndex 0) branches neither Seq.empty)
         chosen = fmap Just (NonEmpty.toList branches)
     Spec.assertEqWith s "either" (clause False) (Set.fromList chosen)
@@ -462,23 +463,23 @@ spec s registry = Spec.describe s "Bot" $ do
             ("unleashes", Prompt.ChooseUnleash decider S.alice oid),
             ("extras", Prompt.OfferedExtra decider S.alice oid PlayerEffect.CantCastSpells),
             ("miracles", Prompt.OfferedMiracleReveal decider S.alice oid (CardName.MkCardName (Text.pack "Temporal Mastery")) free),
-            ("rerolls", Prompt.Rethrow decider S.alice (ThrowResult.DieCameUp 3 NonEmpty.:| []) 0 Nothing)
+            ("rerolls", Prompt.Rethrow decider S.alice (ThrowResult.DieCameUp 3 :| []) 0 Nothing)
           ]
         both = Set.fromList [OptionalDecision.Exercises, OptionalDecision.Declines]
     Spec.assertEqWith s "mays" (fmap (fmap drawn) prompts) (fmap (fmap (const both)) prompts)
 
   Spec.it s "chooses any one of what is offered" $ do
-    let candidates = ObjectId.MkObjectId 8 NonEmpty.:| [ObjectId.MkObjectId 9]
+    let candidates = ObjectId.MkObjectId 8 :| [ObjectId.MkObjectId 9]
         cheaper = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2]), Cost.components = []}
         dearer = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []}
         costs = [CandidateCost.plain Nothing cheaper, CandidateCost.plain Nothing dearer]
-        casts = (ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Fire")) NonEmpty.:| [(ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Ice"))]
+        casts = (ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Fire")) :| [(ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Ice"))]
     Spec.assertEqWith s "sources" (drawn (Prompt.ChooseDamageSource decider S.alice oid candidates)) (Set.fromList (NonEmpty.toList candidates))
     Spec.assertEqWith s "hand" (drawn (Prompt.ChooseCardInHand decider S.alice oid candidates)) (Set.fromList (NonEmpty.toList candidates))
-    Spec.assertEqWith s "colors" (drawn (Prompt.ChooseColor decider S.alice oid (Color.Red NonEmpty.:| [Color.Green]))) (Set.fromList [Color.Red, Color.Green])
+    Spec.assertEqWith s "colors" (drawn (Prompt.ChooseColor decider S.alice oid (Color.Red :| [Color.Green]))) (Set.fromList [Color.Red, Color.Green])
     Spec.assertEqWith s "costs" (drawn (Prompt.ChooseCost decider S.alice oid costs Seq.empty CostStep.Announcement)) (Set.fromList costs)
     Spec.assertEqWith s "spells" (drawn (Prompt.ChooseOfferedCastSpell decider S.alice casts)) (Set.fromList (NonEmpty.toList casts))
-    Spec.assertEqWith s "attacks" (drawn (Prompt.ChooseAttackTarget decider S.alice oid (AttackTarget.OfPlayer S.bob NonEmpty.:| [AttackTarget.OfPlaneswalker (ObjectId.MkObjectId 8)]))) (Set.fromList [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlaneswalker (ObjectId.MkObjectId 8)])
+    Spec.assertEqWith s "attacks" (drawn (Prompt.ChooseAttackTarget decider S.alice oid (AttackTarget.OfPlayer S.bob :| [AttackTarget.OfPlaneswalker (ObjectId.MkObjectId 8)]))) (Set.fromList [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlaneswalker (ObjectId.MkObjectId 8)])
 
   -- CR 707.5: Clone may copy any candidate or nothing.
   Spec.it s "copies any candidate or declines" $ do
@@ -520,24 +521,24 @@ spec s registry = Spec.describe s "Bot" $ do
 
   -- Each candidate the caller found legal, CR 118.13's payable routes included.
   Spec.it s "picks any one of the offer" $ do
-    let objects = ObjectId.MkObjectId 8 NonEmpty.:| [ObjectId.MkObjectId 9]
-        players = S.alice NonEmpty.:| [S.bob]
-        printings = PrintingId.MkPrintingId 3 NonEmpty.:| [PrintingId.MkPrintingId 4]
-        names = fmap (CardName.MkCardName . Text.pack) ("Fire" NonEmpty.:| ["Ice"])
-        kinds = CounterKind.PlusOnePlusOne NonEmpty.:| [CounterKind.Shield]
-        stickers = StickerRef.MkStickerRef S.alice 0 StickerKind.Art 0 NonEmpty.:| [StickerRef.MkStickerRef S.alice 1 StickerKind.Art 2]
+    let objects = ObjectId.MkObjectId 8 :| [ObjectId.MkObjectId 9]
+        players = S.alice :| [S.bob]
+        printings = PrintingId.MkPrintingId 3 :| [PrintingId.MkPrintingId 4]
+        names = fmap (CardName.MkCardName . Text.pack) ("Fire" :| ["Ice"])
+        kinds = CounterKind.PlusOnePlusOne :| [CounterKind.Shield]
+        stickers = StickerRef.MkStickerRef S.alice 0 StickerKind.Art 0 :| [StickerRef.MkStickerRef S.alice 1 StickerKind.Art 2]
         grant = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.HasCardType CardType.Creature) PermissionLimit.Unlimited PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing False Nothing Set.empty False
-        permissions = Just (ObjectId.MkObjectId 8, grant) NonEmpty.:| [Nothing]
+        permissions = Just (ObjectId.MkObjectId 8, grant) :| [Nothing]
         every :: (Ord r) => NonEmpty.NonEmpty r -> Set.Set r
         every = Set.fromList . NonEmpty.toList
         green = ManaType.Colored Color.Green
         blue = ManaType.Colored Color.Blue
-        halves = ManaSymbol.OfType (ManaType.Colored Color.Black) NonEmpty.:| [ManaSymbol.Generic 2]
-        totals = fmap (ManaCost.MkManaCost . pure . ManaSymbol.Generic) (1 NonEmpty.:| [2])
-        votes = BallotChoice.ForObject (ObjectId.MkObjectId 8) NonEmpty.:| [BallotChoice.ForPlayer S.bob]
-    Spec.assertEqWith s "hybrid halves" (drawn (Prompt.AnnounceHybridHalf decider S.alice oid (ManaSymbol.Generic 1) (green NonEmpty.:| [blue]))) (Set.fromList [green, blue])
-    Spec.assertEqWith s "hybrid payments" (drawn (Prompt.AnnounceHybridPayment decider S.alice oid green (HybridPayment.PaysTyped NonEmpty.:| [HybridPayment.PaysGeneric]))) (Set.fromList [HybridPayment.PaysTyped, HybridPayment.PaysGeneric])
-    Spec.assertEqWith s "phyrexian payments" (drawn (Prompt.AnnouncePhyrexianPayment decider S.alice oid (ManaSymbol.Phyrexian Color.Green) (PhyrexianPayment.PaysMana NonEmpty.:| [PhyrexianPayment.PaysLife]))) (Set.fromList [PhyrexianPayment.PaysMana, PhyrexianPayment.PaysLife])
+        halves = ManaSymbol.OfType (ManaType.Colored Color.Black) :| [ManaSymbol.Generic 2]
+        totals = fmap (ManaCost.MkManaCost . pure . ManaSymbol.Generic) (1 :| [2])
+        votes = BallotChoice.ForObject (ObjectId.MkObjectId 8) :| [BallotChoice.ForPlayer S.bob]
+    Spec.assertEqWith s "hybrid halves" (drawn (Prompt.AnnounceHybridHalf decider S.alice oid (ManaSymbol.Generic 1) (green :| [blue]))) (Set.fromList [green, blue])
+    Spec.assertEqWith s "hybrid payments" (drawn (Prompt.AnnounceHybridPayment decider S.alice oid green (HybridPayment.PaysTyped :| [HybridPayment.PaysGeneric]))) (Set.fromList [HybridPayment.PaysTyped, HybridPayment.PaysGeneric])
+    Spec.assertEqWith s "phyrexian payments" (drawn (Prompt.AnnouncePhyrexianPayment decider S.alice oid (ManaSymbol.Phyrexian Color.Green) (PhyrexianPayment.PaysMana :| [PhyrexianPayment.PaysLife]))) (Set.fromList [PhyrexianPayment.PaysMana, PhyrexianPayment.PaysLife])
     Spec.assertEqWith s "active players" (drawn (Prompt.ChooseActivePlayer decider S.alice players)) (every players)
     Spec.assertEqWith s "amass" (drawn (Prompt.ChooseAmass decider S.alice oid objects)) (every objects)
     Spec.assertEqWith s "attachments" (drawn (Prompt.ChooseAttachment decider S.alice oid objects)) (every objects)
@@ -545,18 +546,18 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "blights" (drawn (Prompt.ChooseBlight decider S.alice oid objects)) (every objects)
     Spec.assertEqWith s "bolsters" (drawn (Prompt.ChooseBolster decider S.alice oid objects)) (every objects)
     Spec.assertEqWith s "graveyard cards" (drawn (Prompt.ChooseCardInGraveyard decider S.alice oid objects Seq.empty)) (every objects)
-    Spec.assertEqWith s "card types" (drawn (Prompt.ChooseCardType decider S.alice oid (CardType.Artifact NonEmpty.:| [CardType.Land]))) (Set.fromList [CardType.Artifact, CardType.Land])
-    Spec.assertEqWith s "coin results" (drawn (Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads NonEmpty.:| [CoinFace.Tails]))) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
+    Spec.assertEqWith s "card types" (drawn (Prompt.ChooseCardType decider S.alice oid (CardType.Artifact :| [CardType.Land]))) (Set.fromList [CardType.Artifact, CardType.Land])
+    Spec.assertEqWith s "coin results" (drawn (Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]))) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
     Spec.assertEqWith s "conjured cards" (drawn (Prompt.ChooseConjuredCard decider S.alice names)) (every names)
     Spec.assertEqWith s "counter kinds" (drawn (Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)) kinds)) (every kinds)
     Spec.assertEqWith s "defenders" (drawn (Prompt.ChooseDefender decider S.alice players)) (every players)
-    Spec.assertEqWith s "designations" (drawn (Prompt.ChooseDesignation decider S.alice oid (Designation.AlphaSector NonEmpty.:| [Designation.BetaSector, Designation.GammaSector]))) (Set.fromList [Designation.AlphaSector, Designation.BetaSector, Designation.GammaSector])
+    Spec.assertEqWith s "designations" (drawn (Prompt.ChooseDesignation decider S.alice oid (Designation.AlphaSector :| [Designation.BetaSector, Designation.GammaSector]))) (Set.fromList [Designation.AlphaSector, Designation.BetaSector, Designation.GammaSector])
     Spec.assertEqWith s "dungeons" (drawn (Prompt.ChooseDungeon decider S.alice printings)) (every printings)
     Spec.assertEqWith s "halves" (drawn (Prompt.ChooseHalf decider S.alice oid names)) (every names)
-    let anchors = fmap Text.pack ("Khans" NonEmpty.:| ["Dragons"])
+    let anchors = fmap Text.pack ("Khans" :| ["Dragons"])
     Spec.assertEqWith s "words" (drawn (Prompt.ChooseWord decider S.alice oid anchors)) (every anchors)
     Spec.assertEqWith s "legends" (drawn (Prompt.ChooseLegend decider S.alice objects)) (every objects)
-    Spec.assertEqWith s "name positions" (drawn (Prompt.ChooseNamePosition decider S.alice oid (0 NonEmpty.:| [1, 2]))) (Set.fromList [0, 1, 2])
+    Spec.assertEqWith s "name positions" (drawn (Prompt.ChooseNamePosition decider S.alice oid (0 :| [1, 2]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "opponents" (drawn (Prompt.ChooseOpponent decider S.alice oid Nothing players)) (every players)
     Spec.assertEqWith s "permissions" (drawn (Prompt.ChoosePlayPermission decider S.alice oid permissions)) (every permissions)
     Spec.assertEqWith s "players" (drawn (Prompt.ChoosePlayer decider S.alice oid players)) (every players)
@@ -564,7 +565,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "reduced costs" (drawn (Prompt.ChooseReducedCost decider S.alice oid totals)) (every totals)
     Spec.assertEqWith s "hybrid halves" (drawn (Prompt.ChooseHybridHalf decider S.alice oid (ManaSymbol.MonocoloredHybrid (ManaType.Colored Color.Black)) halves)) (every halves)
     Spec.assertEqWith s "ring-bearers" (drawn (Prompt.ChooseRingBearer decider S.alice objects)) (every objects)
-    Spec.assertEqWith s "rooms" (drawn (Prompt.ChooseRoom decider S.alice oid (RoomIndex.MkRoomIndex 1 NonEmpty.:| [RoomIndex.MkRoomIndex 2]))) (Set.fromList [RoomIndex.MkRoomIndex 1, RoomIndex.MkRoomIndex 2])
+    Spec.assertEqWith s "rooms" (drawn (Prompt.ChooseRoom decider S.alice oid (RoomIndex.MkRoomIndex 1 :| [RoomIndex.MkRoomIndex 2]))) (Set.fromList [RoomIndex.MkRoomIndex 1, RoomIndex.MkRoomIndex 2])
     Spec.assertEqWith s "stickers" (drawn (Prompt.ChooseSticker decider S.alice oid stickers)) (every stickers)
     Spec.assertEqWith s "votes" (drawn (Prompt.ChooseVote decider S.alice oid votes False)) (every (fmap Just votes))
     Spec.assertEqWith s "votes or none where offered" (drawn (Prompt.ChooseVote decider S.alice oid votes True)) (Set.insert Nothing (every (fmap Just votes)))
@@ -575,14 +576,14 @@ spec s registry = Spec.describe s "Bot" $ do
     let gained who = GameEvent.LifeGained (LifeChange.MkLifeChange who 4 True Nothing Nothing)
         shape power = EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty}
         entry source = ReplacementEntry.MkReplacementEntry (ObjectId.MkObjectId source) (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Assemble (Filter.And []) (InstructionRewrite.Scaled (Scaling.Multiply 2))))
-    Spec.assertEqWith s "occurrences" (drawn (Prompt.ChooseDelayedTriggerEvent decider S.alice oid (gained S.alice NonEmpty.:| [gained S.bob]))) (Set.fromList [0, 1])
-    Spec.assertEqWith s "die results" (drawn (Prompt.ChooseDieResult decider S.alice Nothing ((3, S.alice, [], []) NonEmpty.:| [(5, S.alice, [], []), (5, S.alice, [], [])]))) (Set.fromList [0, 1, 2])
+    Spec.assertEqWith s "occurrences" (drawn (Prompt.ChooseDelayedTriggerEvent decider S.alice oid (gained S.alice :| [gained S.bob]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "die results" (drawn (Prompt.ChooseDieResult decider S.alice Nothing ((3, S.alice, [], []) :| [(5, S.alice, [], []), (5, S.alice, [], [])]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "entry options" (drawn (Prompt.ChooseEntryOption decider S.alice oid [shape 3, shape 2])) (Set.fromList [0, 1])
     Spec.assertEqWith s "replacements" (drawn (Prompt.ChooseReplacement decider S.alice [entry 8, entry 9, entry 10])) (Set.fromList [0, 1, 2])
-    Spec.assertEqWith s "roll modifiers" (drawn (Prompt.ChooseRollModifier decider S.alice ((Just oid, Nothing) NonEmpty.:| [(Nothing, Nothing)]))) (Set.fromList [0, 1])
-    Spec.assertEqWith s "opening hands" (drawn (Prompt.KeepHand decider S.alice ([oid] NonEmpty.:| [[], [oid]]))) (Set.fromList [0, 1, 2])
-    Spec.assertEqWith s "sticker keepers" (drawn (Prompt.ChooseStickerKeeper decider S.alice (PrintingId.MkPrintingId 3 NonEmpty.:| [PrintingId.MkPrintingId 4]))) (Set.fromList [0, 1])
-    Spec.assertEqWith s "token kinds" (drawn (Prompt.ChooseTokenKind decider S.alice oid (CardName.MkCardName (Text.pack "Cat Token") NonEmpty.:| [CardName.MkCardName (Text.pack "Dog Token")]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "roll modifiers" (drawn (Prompt.ChooseRollModifier decider S.alice ((Just oid, Nothing) :| [(Nothing, Nothing)]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "opening hands" (drawn (Prompt.KeepHand decider S.alice ([oid] :| [[], [oid]]))) (Set.fromList [0, 1, 2])
+    Spec.assertEqWith s "sticker keepers" (drawn (Prompt.ChooseStickerKeeper decider S.alice (PrintingId.MkPrintingId 3 :| [PrintingId.MkPrintingId 4]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "token kinds" (drawn (Prompt.ChooseTokenKind decider S.alice oid (CardName.MkCardName (Text.pack "Cat Token") :| [CardName.MkCardName (Text.pack "Dog Token")]))) (Set.fromList [0, 1])
 
   -- Each is a "may", an "up to one" or a "wish to", so declining is an
   -- answer beside every candidate.
@@ -606,7 +607,7 @@ spec s registry = Spec.describe s "Bot" $ do
     let one = ObjectId.MkObjectId 8
         two = ObjectId.MkObjectId 9
         ways = [Nothing, Just TimeTravelChoice.Add, Just TimeTravelChoice.Remove]
-        outside = (OutsideCard.InPool (PrintingId.MkPrintingId 7), 1 :: Natural.Natural) NonEmpty.:| [(OutsideCard.InPool (PrintingId.MkPrintingId 8), 1)]
+        outside = (OutsideCard.InPool (PrintingId.MkPrintingId 7), 1 :: Natural.Natural) :| [(OutsideCard.InPool (PrintingId.MkPrintingId 8), 1)]
         offers = fmap fst (NonEmpty.toList outside)
     Spec.assertEqWith s "time travels" (drawn (Prompt.ChooseTimeTravel decider S.alice oid [one, two])) (Set.fromList [Map.fromList (Maybe.catMaybes [fmap ((,) one) a, fmap ((,) two) b]) | a <- ways, b <- ways])
     Spec.assertEqWith s "outside" (drawn (Prompt.ChooseFromOutsideTheGame decider S.alice outside 1 2)) (Set.fromList (fmap pure offers <> [[a, b] | a <- offers, b <- offers]))
@@ -618,7 +619,7 @@ spec s registry = Spec.describe s "Bot" $ do
         second = Set.singleton (ObjectId.MkObjectId 10)
         creatures = fmap ObjectId.MkObjectId [8, 9, 10]
         divided = [[Set.fromList [c | (c, at) <- zip creatures ats, at == pile] | pile <- [0, 1 :: Int]] | ats <- Monad.replicateM 3 [0, 1]]
-    Spec.assertEqWith s "piles" (drawn (Prompt.ChoosePile decider S.alice oid (first NonEmpty.:| [second]) Seq.empty)) (Set.fromList [first, second])
+    Spec.assertEqWith s "piles" (drawn (Prompt.ChoosePile decider S.alice oid (first :| [second]) Seq.empty)) (Set.fromList [first, second])
     Spec.assertEqWith s "divisions" (drawn (Prompt.DividePiles decider S.alice creatures 2)) (Set.fromList divided)
 
   -- CR 404.3: three cards in any order; CR 702.47a/b: any of two splice
@@ -634,20 +635,20 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "redistributions" (drawn (Prompt.ChooseRedistribution decider S.alice [(S.alice, 20), (S.bob, 10)])) (Set.fromList swaps)
 
   Spec.it s "picks any one of the offer or none" $ do
-    let objects = ObjectId.MkObjectId 8 NonEmpty.:| [ObjectId.MkObjectId 9]
+    let objects = ObjectId.MkObjectId 8 :| [ObjectId.MkObjectId 9]
         orNone :: (Foldable t, Ord a) => t a -> Set.Set (Maybe a)
         orNone items = Set.fromList (Nothing : fmap Just (Foldable.toList items))
         casts = [(ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Panglacial Wurm"), Facing.FaceUp)]
-        companions = OutsideCard.InPool (PrintingId.MkPrintingId 7) NonEmpty.:| [OutsideCard.InAnotherGame (ObjectId.MkObjectId 9)]
-        kinds = CounterKind.PlusOnePlusOne NonEmpty.:| [CounterKind.Shield]
-        stickers = StickerRef.MkStickerRef S.alice 0 StickerKind.Art 0 NonEmpty.:| []
+        companions = OutsideCard.InPool (PrintingId.MkPrintingId 7) :| [OutsideCard.InAnotherGame (ObjectId.MkObjectId 9)]
+        kinds = CounterKind.PlusOnePlusOne :| [CounterKind.Shield]
+        stickers = StickerRef.MkStickerRef S.alice 0 StickerKind.Art 0 :| []
         actions = [(ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 0), (ObjectId.MkObjectId 7, HandActionIndex.MkHandActionIndex 1)]
     Spec.assertEqWith s "casts" (drawn (Prompt.CastWhileSearching decider S.alice casts)) (orNone casts)
-    Spec.assertEqWith s "assistants" (drawn (Prompt.ChooseAssistant decider S.alice oid (S.bob NonEmpty.:| []))) (orNone [S.bob])
+    Spec.assertEqWith s "assistants" (drawn (Prompt.ChooseAssistant decider S.alice oid (S.bob :| []))) (orNone [S.bob])
     Spec.assertEqWith s "companions" (drawn (Prompt.ChooseCompanion decider S.alice companions)) (orNone companions)
     Spec.assertEqWith s "encodes" (drawn (Prompt.ChooseEncode decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "enlists" (drawn (Prompt.ChooseEnlist decider S.alice oid objects)) (orNone objects)
-    Spec.assertEqWith s "learns" (drawn (Prompt.ChooseLearn decider S.alice oid (LearnMode.TakeLesson NonEmpty.:| [LearnMode.DiscardAndDraw]))) (orNone [LearnMode.TakeLesson, LearnMode.DiscardAndDraw])
+    Spec.assertEqWith s "learns" (drawn (Prompt.ChooseLearn decider S.alice oid (LearnMode.TakeLesson :| [LearnMode.DiscardAndDraw]))) (orNone [LearnMode.TakeLesson, LearnMode.DiscardAndDraw])
     Spec.assertEqWith s "moved counters" (drawn (Prompt.ChooseMovedCounterOrNone decider S.alice oid (ObjectId.MkObjectId 9) kinds)) (orNone kinds)
     Spec.assertEqWith s "reveals" (drawn (Prompt.ChooseRevealOnEntry decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "stickers" (drawn (Prompt.ChooseStickerOrNone decider S.alice oid stickers)) (orNone stickers)
@@ -664,7 +665,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "parities" (drawn (Prompt.ChooseParity decider S.alice oid)) (Set.fromList [Parity.Even, Parity.Odd])
     Spec.assertEqWith s "mutate sides" (drawn (Prompt.ChooseMutateSide decider S.alice oid (ObjectId.MkObjectId 8))) (Set.fromList [MutateSide.Over, MutateSide.Under])
     Spec.assertEqWith s "library ends" (drawn (Prompt.ChooseLibraryEnd decider S.alice oid 0)) ends
-    Spec.assertEqWith s "clashes" (drawn (Prompt.ChooseClash decider S.alice oid (ObjectId.MkObjectId 8) ((S.alice, ObjectId.MkObjectId 8) NonEmpty.:| []) Seq.empty)) ends
+    Spec.assertEqWith s "clashes" (drawn (Prompt.ChooseClash decider S.alice oid (ObjectId.MkObjectId 8) ((S.alice, ObjectId.MkObjectId 8) :| []) Seq.empty)) ends
     Spec.assertEqWith s "commanders" (drawn (Prompt.ReturnCommander decider S.alice oid)) (Set.fromList [CommandZoneDecision.Leaves, CommandZoneDecision.Returns])
     Spec.assertEqWith s "land or nonland" (drawn (Prompt.ChooseLandOrNonland decider S.alice oid)) (Set.fromList [Nothing, Just LandOrNonland.Land, Just LandOrNonland.Nonland])
     Spec.assertEqWith s "limited kicks" (kicks (Just 3)) (Set.fromList (fmap KickerDecision.Pays [0 .. 3]))
@@ -672,8 +673,8 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "assist amounts" (drawn (Prompt.ChooseAssistAmount decider S.alice oid 3)) (Set.fromList [0 .. 3])
     Spec.assertEqWith s "paid energy" (drawn (Prompt.ChoosePaidEnergy decider S.alice oid 3)) (Set.fromList [0 .. 3])
     Spec.assertEqWith s "chapters" (drawn (Prompt.ChooseReadAheadChapter decider S.alice oid 3)) (Set.fromList [1 .. 3])
-    Spec.assertEqWith s "dice rerolled" (drawn (Prompt.RerollDice decider S.alice (3 NonEmpty.:| [2]) Nothing)) (Set.fromList (fmap Set.fromList [[], [0], [1], [0, 1]]))
-    Spec.assertEqWith s "die adjustments" (drawn (Prompt.AdjustDieRoll decider S.alice (4 NonEmpty.:| [-1]) 1 Nothing)) (Set.fromList (Nothing : [Just (index, adjustment) | index <- [0, 1], adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]]))
+    Spec.assertEqWith s "dice rerolled" (drawn (Prompt.RerollDice decider S.alice (3 :| [2]) Nothing)) (Set.fromList (fmap Set.fromList [[], [0], [1], [0, 1]]))
+    Spec.assertEqWith s "die adjustments" (drawn (Prompt.AdjustDieRoll decider S.alice (4 :| [-1]) 1 Nothing)) (Set.fromList (Nothing : [Just (index, adjustment) | index <- [0, 1], adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]]))
 
 -- Every answer the bot gives the prompt over many seeds.
 drawn :: (Ord r) => Prompt.Prompt r -> Set.Set r
@@ -743,7 +744,7 @@ sevens s registry = do
   bear <- S.printingOf s registry "Grizzly Bears"
   forest <- S.printingOf s registry "Forest"
   let deck = Deck.fromCards (Map.fromList [(bear, 4), (forest, 3)])
-  pure ((S.alice, deck) NonEmpty.:| [(S.bob, deck)])
+  pure ((S.alice, deck) :| [(S.bob, deck)])
 
 -- Twelve Grizzly Bears and eight Forests apiece: short enough to deck out.
 bears :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
@@ -751,4 +752,4 @@ bears s registry = do
   bear <- S.printingOf s registry "Grizzly Bears"
   forest <- S.printingOf s registry "Forest"
   let deck = Deck.fromCards (Map.fromList [(bear, 12), (forest, 8)])
-  pure ((S.alice, deck) NonEmpty.:| [(S.bob, deck)])
+  pure ((S.alice, deck) :| [(S.bob, deck)])

@@ -9,6 +9,7 @@
 -- lets a count read the projection without the module cycle or the recursion.
 module Parun.Engine.Count where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -738,8 +739,8 @@ playersFor viewOf context gs =
         Players.slotPlayers = slotPlayers context gs,
         Players.slotObject = (`Filter.slotOneObject` context),
         Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
-        Players.controllerOf = viewOf Monad.>=> Filter.controller,
-        Players.ownerOf = viewOf Monad.>=> Filter.owner,
+        Players.controllerOf = viewOf >=> Filter.controller,
+        Players.ownerOf = viewOf >=> Filter.owner,
         Players.acquisitionOf = (`Game.acquisitionOf` gs),
         Players.roster = Players.table (Filter.perspective context) gs,
         Players.reaches = const True
@@ -774,8 +775,8 @@ historyPlayersFor viewOf context gs =
             Players.slotPlayers = slotPlayers context gs,
             Players.slotObject = (`Filter.slotOneObject` context),
             Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot (Filter.slotObjects context)),
-            Players.controllerOf = viewOf Monad.>=> Filter.controller,
-            Players.ownerOf = viewOf Monad.>=> Filter.owner,
+            Players.controllerOf = viewOf >=> Filter.controller,
+            Players.ownerOf = viewOf >=> Filter.owner,
             Players.acquisitionOf = (`Game.acquisitionOf` gs),
             Players.roster = filter (\pid -> all (\you -> Game.wasInRangeOf you pid gs) reach) (GameState.seating gs),
             Players.reaches = const True

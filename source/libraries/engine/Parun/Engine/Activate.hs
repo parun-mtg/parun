@@ -1,8 +1,9 @@
 module Parun.Engine.Activate where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -319,7 +320,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- proves the timing.
       let definingCandidates = Cost.definingCandidates pid srcId ability gs
       mDefining <- case definingCandidates of
-        Just (first : rest@(_ : _)) -> Just <$> Game.choose (Prompt.ChoosePermanent decider pid srcId (first NonEmpty.:| rest) Seq.empty Nothing)
+        Just (first : rest@(_ : _)) -> Just <$> Game.choose (Prompt.ChoosePermanent decider pid srcId (first :| rest) Seq.empty Nothing)
         Just [only] -> pure (Just only)
         _ -> pure Nothing
       let -- CR 107.3c: the X the ability's own text defines, which its activator
@@ -576,7 +577,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       -- CR 602.2b: which of the spent mana paid the ability's {X}
                       -- (Object.manaSpentOnX), split off CR 601.2f's total the mana
                       -- was spent against, an increase's included.
-                      xNow <- State.gets (Game.lookupObject abilId Monad.>=> (Binding.amountOf Binding.variableX . Object.bindings))
+                      xNow <- State.gets (Game.lookupObject abilId >=> (Binding.amountOf Binding.variableX . Object.bindings))
                       Cost.recordXShares (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid abilId (Slots.hasRead StaticRead.ReadsManaSpentOnX (Modal.allEffects (ActivatedAbility.modal ability))) ((\x paid -> Cost.splitX Nothing x CostAdjustments.Engine.noAdjustments paid paid) <$> xNow <*> Cost.Type.mana paidCost)
                       -- CR 602.5b: record that THIS ability of this permanent has now
                       -- been activated, which is the whole of both counted riders'

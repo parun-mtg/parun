@@ -5,6 +5,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -589,7 +590,7 @@ legendGroups pcs gs =
       -- candidate list is sorted so the prompt's order is stable rather than an
       -- accident of how Map.fromListWith accumulated it.
       toGroup ((controller, _), oids) = case List.sort oids of
-        first : rest@(_ : _) -> Just (controller, first NonEmpty.:| rest)
+        first : rest@(_ : _) -> Just (controller, first :| rest)
         _ -> Nothing
    in -- Sorted above, so two keys over the same permanents produce EQUAL pairs
       -- and nubOrd collapses them. A member has one controller, so equal member

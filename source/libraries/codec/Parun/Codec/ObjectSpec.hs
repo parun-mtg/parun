@@ -1,6 +1,6 @@
 module Parun.Codec.ObjectSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -145,7 +145,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.attachedTo = Just (Recipient.ToCreature (ObjectId.MkObjectId 8)),
           Object.chosenColors = Map.singleton Acquisition.Own (Set.singleton Color.Red),
           Object.chosenColorless = Map.empty,
-          Object.chosenSubtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 43)) (Subtype.Goblin NonEmpty.:| [Subtype.Elf]),
+          Object.chosenSubtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 43)) (Subtype.Goblin :| [Subtype.Elf]),
           Object.chosenCardType = Map.singleton Acquisition.Own CardType.Creature,
           Object.chosenNumber = Map.singleton Acquisition.Own 5,
           Object.chosenNumberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),

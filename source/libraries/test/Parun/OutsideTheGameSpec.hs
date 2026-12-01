@@ -41,7 +41,9 @@ module Parun.OutsideTheGameSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
+import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -344,7 +346,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 400.11b: cast, its trigger put the card she owns outside the game into her hand" (printingsIn Zone.Hand S.alice afterCast) [signInBlood]
     Spec.assertEqWith s "CR 603.4: put onto the battlefield uncast, it wished for nothing" (printingsIn Zone.Hand S.alice afterPut) []
     Spec.assertEqWith s "and the pool is spent only the first way" (Map.size (poolOf S.alice afterCast), Map.size (poolOf S.alice afterPut)) (0, 1)
-    Spec.assertEqWith s "setup: the Avatar is on the battlefield both ways" (printingsIn Zone.Battlefield S.alice afterCast List.\\ [island, island, island, island, mountain], printingsIn Zone.Battlefield S.alice afterPut List.\\ [island, island, island, island, mountain]) ([avatar], [avatar])
+    Spec.assertEqWith s "setup: the Avatar is on the battlefield both ways" (printingsIn Zone.Battlefield S.alice afterCast \\ [island, island, island, island, mountain], printingsIn Zone.Battlefield S.alice afterPut \\ [island, island, island, island, mountain]) ([avatar], [avatar])
   -- CR 103.2a: the sideboard is set aside before the game, which is the one path
   -- every case above skips by writing Player.outsideTheGame directly.
   Spec.it s "CR 103.2a a deck's sideboard is recorded on its player and minted into no zone" $ do
@@ -627,9 +629,9 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         withSource source gs = gs {GameState.objects = Map.adjust (\o -> o {Object.source = source}) mergedId (GameState.objects gs)}
         cubwardenIdentity = Game.lookupObject mergedId g2 >>= Object.identity
         pikerIdentity = Just (CardIdentity.MkCardIdentity 99 S.bob)
-        merged = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting cubwardenIdentity Nothing) NonEmpty.:| [MergeComponent.OfCard (ComponentCard.MkComponentCard pikerPrinting pikerIdentity Nothing)]))) g2
-        tokenTopped = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfToken pikerPrinting NonEmpty.:| [MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing)]))) g2
-        overToken = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing) NonEmpty.:| [MergeComponent.OfToken pikerPrinting]))) g2
+        merged = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting cubwardenIdentity Nothing) :| [MergeComponent.OfCard (ComponentCard.MkComponentCard pikerPrinting pikerIdentity Nothing)]))) g2
+        tokenTopped = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfToken pikerPrinting :| [MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing)]))) g2
+        overToken = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing) :| [MergeComponent.OfToken pikerPrinting]))) g2
         creature = Filter.HasCardType CardType.Creature
         wishing parent = snd (Engine.runGamePure exercising (Setup.subgameStateFrom S.alice parent) (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand creature True Set.empty Nothing) mergedId S.alice))
     let reported = [(fmap (S.nameOf . Printing.card) (Game.printingOfObject oid (wishing merged)), change) | c <- Foldable.toList (Ante.ownershipChanges (wishing merged)), let oid = OwnershipChange.object c; change = (OwnershipChange.startingOwner c, OwnershipChange.owner c)]

@@ -10,9 +10,11 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewR ((:>)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -1154,8 +1156,8 @@ byChooser :: Seq.Seq (PlayerId.PlayerId, ObjectId.ObjectId) -> Seq.Seq (PlayerId
 byChooser = Foldable.foldl' join Seq.empty
   where
     join runs (who, oid) = case Seq.viewr runs of
-      rest Seq.:> (last_, taken) | last_ == who -> rest Seq.|> (who, Set.insert oid taken)
-      _ -> runs Seq.|> (who, Set.singleton oid)
+      rest :> (last_, taken) | last_ == who -> rest |> (who, Set.insert oid taken)
+      _ -> runs |> (who, Set.singleton oid)
 
 -- askingObjects' ChosenCardInGraveyard arm.
 chosenCardsInGraveyard :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenCardInGraveyard.ChosenCardInGraveyard -> Game.Type.Game [ObjectId.ObjectId]
@@ -1181,7 +1183,7 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
             picked <- Game.chooseAmong (\decider who pool -> Prompt.ChooseCardInGraveyard decider who source pool made) asked candidates
             case picked of
               Nothing -> pure made
-              Just taken -> pickExactly (made Seq.|> (asked, taken)) asked (n - 1) (List.delete taken candidates)
+              Just taken -> pickExactly (made |> (asked, taken)) asked (n - 1) (List.delete taken candidates)
       -- "Up to" is one ask over every candidate, through Game.pickCounted,
       -- naming the earlier picks grouped by chooser (CR 101.4b).
       pick made asked candidates = case count of
@@ -2536,7 +2538,7 @@ takePile resolving source controller legal pileRef matching split = do
   taken <- case seat of
     Nothing -> pure Nothing
     Just who -> Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked source offered earlier) who piles
-  let record who pile g = g {GameState.scratch = (GameState.scratch g) {Scratch.loopPicks = fmap (Seq.|> (who, pile)) (Scratch.loopPicks (GameState.scratch g))}}
+  let record who pile g = g {GameState.scratch = (GameState.scratch g) {Scratch.loopPicks = fmap (|> (who, pile)) (Scratch.loopPicks (GameState.scratch g))}}
   Monad.forM_ ((,) <$> seat <*> taken) $ \(who, pile) ->
     Monad.unless (Set.null pile) (State.modify' (record who pile))
   pure (foldMap Set.toList taken)
@@ -5120,7 +5122,7 @@ clash resolving source controller = do
       decisions <- case revealed of
         [] -> pure Seq.empty
         first : rest -> do
-          let public = first NonEmpty.:| rest
+          let public = first :| rest
           -- CR 101.4b: each decider is shown the decisions made before theirs.
           let decide made (pid, top) = do
                 asked <- State.get
@@ -5133,7 +5135,7 @@ clash resolving source controller = do
                   if alone
                     then pure LibraryPosition.Top
                     else Game.choose (Prompt.ChooseClash (Decide.deciderFor pid asked) pid source top public earlier)
-                pure (made Seq.|> (pid, top, position))
+                pure (made |> (pid, top, position))
           Monad.foldM decide Seq.empty revealed
       -- Only a card put on the bottom is reordered: CR 701.30a's player "may
       -- then put that card on the bottom", and keeping it on top puts nothing.
@@ -5361,7 +5363,7 @@ branchSelects branch asked = case branch of
 -- payment put into a graveyard (CR 400.7), absent from `gs`.
 payerAnswerOf :: GameState.GameState -> (Seq.Seq (a, Cost.Type.Cost Keyword.Type.Keyword, b), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)) -> PayerAnswer.PayerAnswer
 payerAnswerOf gs (attempts, paid) = case (Seq.viewr attempts, paid) of
-  (_ Seq.:> (_, cost, _), Just bound) -> PayerAnswer.Paid cost (publicObjectsOf gs bound)
+  (_ :> (_, cost, _), Just bound) -> PayerAnswer.Paid cost (publicObjectsOf gs bound)
   _ -> PayerAnswer.Declined
 
 -- The objects a payment bound (foldPaid's slots) that are in a public zone of

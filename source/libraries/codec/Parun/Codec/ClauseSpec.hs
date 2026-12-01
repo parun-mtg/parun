@@ -1,6 +1,6 @@
 module Parun.Codec.ClauseSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -98,7 +98,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
       s
       toJson
       fromJson
-      (Clause.MkClause (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 NonEmpty.:| [ClauseIndex.MkClauseIndex 1]))) Nothing Nothing Optionality.Mandatory Nothing Seq.empty)
+      (Clause.MkClause (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex 0 :| [ClauseIndex.MkClauseIndex 1]))) Nothing Nothing Optionality.Mandatory Nothing Seq.empty)
       " {\"ifTaken\":{\"type\":\"AnyTaken\",\"value\":[0,1]}} "
   -- CR 608.2d: Twiddle's tap names the untap it is exclusive with, and the key is
   -- emitted only when there is one. A DIFFERENT key from ifTaken, though both
@@ -128,7 +128,7 @@ spec s = Spec.describe s "Parun.Codec.Clause" $ do
               PayGate.MkPayGate
                 { PayGate.payer = PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "spell")),
                   PayGate.grouping = PayerGrouping.Severally,
-                  PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} NonEmpty.:| []),
+                  PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} :| []),
                   PayGate.basis = Nothing,
                   PayGate.branch = PayBranch.IfNotPaid,
                   PayGate.obligation = PayObligation.Optional,

@@ -8,6 +8,7 @@ module Parun.CastSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -4519,7 +4520,7 @@ announcedTopSpec s registry = Spec.describe s "CR 401.5" $ do
                 { Seat.hand = Seq.fromList [S.aliased alias (S.cardSetup name) | (alias, name) <- held],
                   Seat.library = Seq.fromList ([S.aliased alias (S.cardSetup name) | (alias, name) <- library] <> replicate 3 (S.cardSetup "Island"))
                 }
-         in S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+         in S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
       idOf alias built = maybe (Spec.assertFailure s ("no " <> alias)) pure (Map.lookup (Label.MkLabel (Text.pack alias)) (Staged.objects built))
       answerer :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       answerer snoop other p = case p of
@@ -4551,7 +4552,7 @@ announcedTopSpec s registry = Spec.describe s "CR 401.5" $ do
                 { Seat.hand = Seq.fromList [S.aliased alias (S.cardSetup name) | (alias, name) <- held],
                   Seat.library = Seq.fromList ([S.aliased alias (S.cardSetup name) | (alias, name) <- library] <> replicate 3 (S.cardSetup "Island"))
                 }
-         in S.board (alice NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+         in S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
       leafkinFirst :: ObjectId.ObjectId -> Prompt.Prompt r -> r
       leafkinFirst leafkin p = case p of
         Prompt.ChooseManaSource _ _ _ sources _ -> Just (if leafkin `elem` sources then leafkin else NonEmpty.head sources)
@@ -4587,7 +4588,7 @@ keptFaceDownSpec s registry = Spec.describe s "KeptFaceDown" $ do
                 { Seat.hand = Seq.fromList (fmap (\(alias, name) -> S.aliased alias (S.cardSetup name)) held),
                   Seat.library = Seq.fromList (S.cardSetup top : replicate 3 (S.cardSetup "Goblin Piker"))
                 }
-         in S.board (alice NonEmpty.:| [S.battlefield S.bob [S.aliased "victim" (S.permanent "Goblin Piker")]]) S.alice S.precombatMain
+         in S.board (alice :| [S.battlefield S.bob [S.aliased "victim" (S.permanent "Goblin Piker")]]) S.alice S.precombatMain
       -- Pays with `source` alone, discards a card `pick` names if one is offered,
       -- aims at the first legal recipient, takes every reveal, and reverses the
       -- mana abilities of a reversed cast whenever it is asked.

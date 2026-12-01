@@ -17,6 +17,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -729,7 +730,7 @@ settle here loopTrail = case LoopTrail.pending loopTrail of
     | otherwise ->
         let at = Seq.length (LoopTrail.choices loopTrail)
          in loopTrail
-              { LoopTrail.choices = LoopTrail.choices loopTrail Seq.|> (there, pid, action, completed),
+              { LoopTrail.choices = LoopTrail.choices loopTrail |> (there, pid, action, completed),
                 LoopTrail.seen = Map.insertWith (<>) there [at] (LoopTrail.seen loopTrail),
                 LoopTrail.pending = Nothing
               }

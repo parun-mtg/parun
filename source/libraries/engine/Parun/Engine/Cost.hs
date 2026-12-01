@@ -24,11 +24,13 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
 import qualified Data.Semigroup as Semigroup
+import Data.Sequence (ViewL ((:<)), (<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -1736,11 +1738,11 @@ reductionOrders adjustments manaCost =
       manaValue (_, ManaCost.MkManaCost symbols) = sum (fmap Quantity.symbolValue symbols)
       candidates = List.sortOn manaValue (fmap withTotal (orders (CostAdjustments.reductions adjustments)))
    in case ListUtils.nubOrdOn snd candidates of
-        entry : rest -> entry NonEmpty.:| rest
+        entry : rest -> entry :| rest
         -- Unreachable: `orders` answers at least one order for every list, the
         -- empty one included, so the deduplication has something to keep. Left
         -- rather than made partial, and the answer is the unreordered fold.
-        [] -> (adjustments, CostAdjustments.Engine.applyAdjustments adjustments manaCost) NonEmpty.:| []
+        [] -> (adjustments, CostAdjustments.Engine.applyAdjustments adjustments manaCost) :| []
 
 -- The same totalling over adjustments the CALLER already has, which is what CR
 -- 118.7e's prompt needs: `announceReductions`' answers have to reach
@@ -2528,11 +2530,11 @@ announceReductions pid oid gs cost adjustments =
             -- One total, so every order CR 601.2f allows pays the same mana and
             -- the prompt would have one outcome. Elided, and the reductions keep
             -- the order they were gathered in.
-            only NonEmpty.:| [] -> pure (fst only)
-            first NonEmpty.:| others -> do
+            only :| [] -> pure (fst only)
+            first :| others -> do
               answer <-
                 Game.choose
-                  (Prompt.ChooseReducedCost (Decide.deciderFor pid gs) pid oid (fmap snd (first NonEmpty.:| others)))
+                  (Prompt.ChooseReducedCost (Decide.deciderFor pid gs) pid oid (fmap snd (first :| others)))
               -- FILTERED, NOT TRUSTED, `chooseOne`'s posture again: an answer that
               -- is not one of the offered totals falls back to the cheapest.
               pure (maybe (fst first) fst (List.find ((==) answer . snd) (first : others)))
@@ -4507,7 +4509,7 @@ payLifeForMana perform pid life manaType = do
       State.modify' (Event.recordEvent (GameEvent.ManaAdded added) . Mana.addMana pid [unit])
       end <- State.get
       pure
-        ( [ManaActivation.MkManaActivation {ManaActivation.sources = source NonEmpty.:| [], ManaActivation.spent = [], ManaActivation.added = [unit], ManaActivation.reversible = False}],
+        ( [ManaActivation.MkManaActivation {ManaActivation.sources = source :| [], ManaActivation.spent = [], ManaActivation.added = [unit], ManaActivation.reversible = False}],
           [ManaSegment.MkManaSegment {ManaSegment.activation = 0, ManaSegment.opened = start, ManaSegment.closed = end}]
         )
 
@@ -5925,7 +5927,7 @@ withParent pid oid start end (children, childSegments) spentUnits =
       pooled gs = counted (Mana.Type.unwrap (Game.poolOf pid gs))
       change segment = Map.unionWith (+) (pooled (ManaSegment.closed segment)) (fmap negate (pooled (ManaSegment.opened segment)))
       added = concat [replicate n unit | (unit, n) <- Map.toList (Map.unionsWith (+) (counted spentUnits : fmap change own)), n > 0]
-      activation = ManaActivation.MkManaActivation {ManaActivation.sources = oid NonEmpty.:| [], ManaActivation.spent = spentUnits, ManaActivation.added = added, ManaActivation.reversible = True}
+      activation = ManaActivation.MkManaActivation {ManaActivation.sources = oid :| [], ManaActivation.spent = spentUnits, ManaActivation.added = added, ManaActivation.reversible = True}
    in (children <> [activation], concat (zipWith (\mine theirs -> [mine, theirs]) own childSegments) <> drop (length childSegments) own)
 
 -- One set of CR 734.1's answers composed into the state it leaves: `windows`
@@ -6665,7 +6667,7 @@ unreversibleStretch :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameS
 unreversibleStretch pid oid opened closed =
   ManaWindow.MkManaWindow
     { ManaWindow.payer = pid,
-      ManaWindow.activated = [ManaActivation.MkManaActivation {ManaActivation.sources = oid NonEmpty.:| [], ManaActivation.spent = [], ManaActivation.added = [], ManaActivation.reversible = True}],
+      ManaWindow.activated = [ManaActivation.MkManaActivation {ManaActivation.sources = oid :| [], ManaActivation.spent = [], ManaActivation.added = [], ManaActivation.reversible = True}],
       ManaWindow.segments = [ManaSegment.MkManaSegment {ManaSegment.activation = 0, ManaSegment.opened = opened, ManaSegment.closed = closed}],
       ManaWindow.spent = [],
       ManaWindow.opened = opened,
@@ -7238,7 +7240,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
         case offered of
           [] -> shut activated
           candidate : rest -> do
-            answer <- chooseSource covered cost pid (Interchangeable.representatives pcs gs (candidate NonEmpty.:| rest)) (withdrawn gs) gs
+            answer <- chooseSource covered cost pid (Interchangeable.representatives pcs gs (candidate :| rest)) (withdrawn gs) gs
             case answer of
               Nothing -> shut activated
               Just oid -> do
@@ -7629,7 +7631,7 @@ tapForManaWith perform window inFlight refused activator oid = do
           let ownPart option = option {ManaOption.yield = Map.filterWithKey (\ref _ -> ref == you) (ManaOption.yield option), ManaOption.steps = fmap (fmap (Map.filterWithKey (\ref _ -> ref == you))) (ManaOption.steps option)}
               you = PlayerRef.Relative PlayerRelation.You
           chosen <- case ListUtils.nubOrdOn ownPart (first : rest) of
-            route : routes -> chooseManaYield controller oid (route NonEmpty.:| routes) gs
+            route : routes -> chooseManaYield controller oid (route :| routes) gs
             [] -> pure first
           let alike = filter (\option -> ownPart option == ownPart chosen) (first : rest)
           -- CR 601.2f, reached by CR 602.2b: what is paid is the TOTAL, and the
@@ -7696,7 +7698,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                   let paid = if printedX then Map.insert Binding.variableX (Binding.toAmount x) paidSlots else paidSlots
                       pricedAlike = [priced | (offered, priced) <- Mana.manaRepricingsGiven paid gsPaid Map.empty oid gs, List.elem offered alike]
                   pricedChosen <- case ListUtils.nubOrdOn ownPart pricedAlike of
-                    route : routes -> chooseManaYield controller oid (route NonEmpty.:| routes) gsPaid
+                    route : routes -> chooseManaYield controller oid (route :| routes) gsPaid
                     [] -> pure chosen
                   let pricedShares = filter (\option -> ownPart option == ownPart pricedChosen) pricedAlike
                   -- CR 608.2c: the clauses in printed order, each decided as it is
@@ -7751,7 +7753,7 @@ tapForManaWith perform window inFlight refused activator oid = do
                       pickShare i ref recipient mana = case ListUtils.nubOrdOn (shareAt i ref) pricedShares of
                         representative : more@(_ : _) | ref /= you -> do
                           gsNow <- State.get
-                          picked <- chooseManaYield recipient oid (representative NonEmpty.:| more) gsNow
+                          picked <- chooseManaYield recipient oid (representative :| more) gsNow
                           pure (maybe (Mana.unitsOf mana) Mana.unitsOf (shareAt i ref picked))
                         _ -> pure (Mana.unitsOf mana)
                       happens clause = do
@@ -7946,10 +7948,10 @@ applyManaTriggers perform events = do
 keepSurvivors :: (DelayedTrigger.DelayedTrigger -> Bool) -> Seq.Seq DelayedTrigger.DelayedTrigger -> Seq.Seq DelayedTrigger.DelayedTrigger -> Seq.Seq DelayedTrigger.DelayedTrigger
 keepSurvivors watched kept store = case Seq.viewl store of
   Seq.EmptyL -> Seq.empty
-  entry Seq.:< rest
-    | not (watched entry) -> entry Seq.<| keepSurvivors watched kept rest
+  entry :< rest
+    | not (watched entry) -> entry <| keepSurvivors watched kept rest
     | otherwise -> case Seq.viewl kept of
-        survivor Seq.:< later | survivor == entry -> entry Seq.<| keepSurvivors watched later rest
+        survivor :< later | survivor == entry -> entry <| keepSurvivors watched later rest
         _ -> keepSurvivors watched kept rest
 
 -- CR 602.2b sends an activation cost through CR 601.2b-i, so a mana ability pays
@@ -8036,7 +8038,7 @@ payActivation perform inFlight pid oid named cost = do
 -- `pickShare`).
 chooseManaYield :: PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaOption.ManaOption -> GameState.GameState -> Game.Type.Game ManaOption.ManaOption
 chooseManaYield pid oid candidates gs = case candidates of
-  only NonEmpty.:| [] -> pure only
+  only :| [] -> pure only
   _ -> do
     answer <- Game.choose (Prompt.ChooseManaYield (Decide.deciderFor pid gs) pid oid candidates)
     pure $
@@ -8711,7 +8713,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
             candidates@(first : rest) -> do
               chosen <- case rest of
                 [] -> pure first
-                second : more -> Game.choose (Prompt.ChooseCounterRemoval decider pid oid (first NonEmpty.:| (second : more)))
+                second : more -> Game.choose (Prompt.ChooseCounterRemoval decider pid oid (first :| (second : more)))
               if List.elem chosen candidates
                 then do
                   Event.removeCounters chosen kind n

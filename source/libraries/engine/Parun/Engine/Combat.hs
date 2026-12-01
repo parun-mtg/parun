@@ -6,6 +6,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -294,7 +295,7 @@ withinControllerReach oid gs target = all (\controller -> withinReach controller
 attackTargets :: PlayerId.PlayerId -> GameState.GameState -> NonEmpty.NonEmpty AttackTarget.AttackTarget
 attackTargets defender gs =
   AttackTarget.OfPlayer defender
-    NonEmpty.:| fmap AttackTarget.OfPlaneswalker (attackablePlaneswalkers defender gs)
+    :| fmap AttackTarget.OfPlaneswalker (attackablePlaneswalkers defender gs)
       <> fmap AttackTarget.OfBattle (attackableBattles defender gs)
 
 -- CR 508.1c through CR 802.3a: may this creature be announced as attacking this
@@ -3470,7 +3471,7 @@ reselectAttack kinds chooser oid = do
   -- creature's own controller's reach.
   let allowed target = Set.member (Game.attackTargetKind target) kinds && withinControllerReach oid gs target
   Monad.forM_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current -> do
-    target <- announceAttackTarget chooser oid (current NonEmpty.:| List.delete current (filter allowed (declarableTargets gs)))
+    target <- announceAttackTarget chooser oid (current :| List.delete current (filter allowed (declarableTargets gs)))
     Monad.when (target /= current) . State.modify' $ \g ->
       let c = TurnRegisters.combat (GameState.turn g)
           moved = Set.insert oid (bandmatesOf oid c)

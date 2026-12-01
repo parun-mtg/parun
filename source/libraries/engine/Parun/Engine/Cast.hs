@@ -5,10 +5,12 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import Data.List ((\\))
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
+import Data.Sequence (ViewL ((:<)), (<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -3167,7 +3169,7 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
       -- of one from a zone that holds no permanent.
       case Seq.viewl moved of
         Seq.EmptyL -> State.put before
-        sid Seq.:< _ -> do
+        sid :< _ -> do
           -- CR 400.7h, run BEFORE the announcement so every step below reads one
           -- board: the rest of the effect that allowed this cast now names the
           -- spell rather than the card. CR 601.2e's rejection puts `before` back,
@@ -3402,7 +3404,7 @@ playLandAs settle offered asCopy pid oid mName = do
     State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.continuousEffects = concatMap riders (filter (`Set.member` GameState.battlefield g) (Foldable.toList moved)) <> StoredEffects.continuousEffects (GameState.stored g)}})
     -- CR 305.1 / 400.7i: the card was played, under its pre-move id and the
     -- permanent's.
-    State.modify' (\g -> g {GameState.cardsPlayed = foldr (`Map.insert` pid) (GameState.cardsPlayed g) (oid Seq.<| moved)})
+    State.modify' (\g -> g {GameState.cardsPlayed = foldr (`Map.insert` pid) (GameState.cardsPlayed g) (oid <| moved)})
     -- CR 400.7i, followIntoSpell's land half: the rest of the effect that
     -- allowed this play names the permanent rather than the card, so Fires of
     -- Mount Doom's "when you play a card this way" finds it.
@@ -5001,7 +5003,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
                           -- is `announcedCost`'s throughout: CR 118.13a made those
                           -- choices at 601.2b and nothing here reopens them.
                           let lateCost = Cost.plusComponents adjustments announcedAtX
-                              announcedSuffix = Cost.Type.components announcedCost List.\\ Cost.Type.components (Cost.plusComponents gathered announcedAtX)
+                              announcedSuffix = Cost.Type.components announcedCost \\ Cost.Type.components (Cost.plusComponents gathered announcedAtX)
                               -- CR 601.2f: a computed amount (Urgent Necropsy's
                               -- evidence) is read off the targets just chosen and
                               -- locked in here, before any of it is paid, per its

@@ -10,9 +10,11 @@ module Parun.ActivateSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (Seq ((:<|)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -1287,7 +1289,7 @@ hulkBoard entered hulk forest n =
         | entered =
             let (inHand, g1) = S.addHandCard hulk S.alice lands
                 (moved, g2) = S.runPureWith S.identityAnswer g1 (Event.changeZoneReturning Settle.none inHand Zone.Battlefield)
-             in (case moved of b Seq.:<| _ -> b; _ -> S.noSource, g2)
+             in (case moved of b :<| _ -> b; _ -> S.noSource, g2)
         | otherwise = S.addPermanent hulk S.alice lands
    in ( hulkId,
         placed
@@ -4759,7 +4761,7 @@ silencedSentinelSpec s registry = Spec.describe s "Synthetic Silenced Sentinel (
       board =
         S.board
           ( S.battlefield S.alice [S.settled "sentinel" "Synthetic Silenced Sentinel", S.settled "mana" "Plains"]
-              NonEmpty.:| [S.playerSetup S.bob]
+              :| [S.playerSetup S.bob]
           )
           S.alice
           S.beginningOfCombat
@@ -4788,7 +4790,7 @@ mutedCaptainSpec s registry = Spec.describe s "Synthetic Muted Captain (CR 613.1
       board =
         S.board
           ( S.battlefield S.alice [S.settled "captain" "Synthetic Muted Captain", S.settled "piker" "Goblin Piker", S.settled "mana" "Plains"]
-              NonEmpty.:| [S.playerSetup S.bob]
+              :| [S.playerSetup S.bob]
           )
           S.alice
           S.beginningOfCombat
@@ -4818,7 +4820,7 @@ groundedSentrySpec s registry = Spec.describe s "Synthetic Grounded Sentry (CR 6
       board =
         S.board
           ( S.battlefield S.alice [S.settled "bears" "Grizzly Bears"]
-              NonEmpty.:| [S.battlefield S.bob [S.settled "sentry" "Synthetic Grounded Sentry", S.settled "mana" "Plains"]]
+              :| [S.battlefield S.bob [S.settled "sentry" "Synthetic Grounded Sentry", S.settled "mana" "Plains"]]
           )
           S.alice
           S.beginningOfCombat
@@ -4845,7 +4847,7 @@ hushedWardenSpec s registry = Spec.describe s "Synthetic Hushed Warden (CR 613.1
       board =
         S.board
           ( S.battlefield S.alice [S.settled "warden" "Synthetic Hushed Warden", S.settled "mana" "Plains"]
-              NonEmpty.:| [S.battlefield S.bob [S.settled "sentinel" "Synthetic Silenced Sentinel"]]
+              :| [S.battlefield S.bob [S.settled "sentinel" "Synthetic Silenced Sentinel"]]
           )
           S.bob
           S.beginningOfCombat
@@ -4875,13 +4877,13 @@ tetheringCharmSpec s registry = Spec.describe s "Synthetic Tethering Charm (CR 6
       board =
         S.board
           ( S.battlefield S.alice [S.settled "bears" "Grizzly Bears"]
-              NonEmpty.:| [ S.battlefield
-                              S.bob
-                              [ S.settled "giant" "Hill Giant",
-                                (S.settled "charm" "Synthetic Tethering Charm") {Placement.attached = Just (Label.MkLabel (Text.pack "giant"))},
-                                S.settled "mana" "Plains"
-                              ]
-                          ]
+              :| [ S.battlefield
+                     S.bob
+                     [ S.settled "giant" "Hill Giant",
+                       (S.settled "charm" "Synthetic Tethering Charm") {Placement.attached = Just (Label.MkLabel (Text.pack "giant"))},
+                       S.settled "mana" "Plains"
+                     ]
+                 ]
           )
           S.alice
           S.beginningOfCombat
@@ -5147,7 +5149,7 @@ instantSpeedEquipSpec s registry = Spec.describe s "InstantSpeedEquip" $ do
       setup active step extras =
         S.board
           ( S.battlefield S.alice ([S.settled "splitter" "Bonesplitter", S.settled "piker" "Goblin Piker", S.settled "mana" "Mountain"] <> fmap S.permanent extras)
-              NonEmpty.:| [S.playerSetup S.bob]
+              :| [S.playerSetup S.bob]
           )
           active
           step

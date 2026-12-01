@@ -12,6 +12,7 @@ module Parun.Engine.Interchangeable where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -276,7 +277,7 @@ representatives pcs gs candidates =
    in case List.foldl' keep [] (NonEmpty.toList candidates) of
         -- Unreachable: keep drops nothing it has not already got a class for.
         [] -> candidates
-        first : rest -> first NonEmpty.:| rest
+        first : rest -> first :| rest
 
 -- Whether the board stores no entry bookkeeping, the one thing this module
 -- does not search.

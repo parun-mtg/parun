@@ -1,5 +1,6 @@
 module Parun.Engine.Players where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -262,7 +263,7 @@ namedUncut given gs ref =
         -- an unbound slot.
         PlayerRef.HoldersOfBound holder hop slots -> case Maybe.mapMaybe (slotObjects given) (NonEmpty.toList slots) of
           [] -> Nothing
-          found -> Just (Set.toList (Set.fromList (concatMap (Maybe.mapMaybe (hopped hop Monad.>=> holderOf holder)) found)))
+          found -> Just (Set.toList (Set.fromList (concatMap (Maybe.mapMaybe (hopped hop >=> holderOf holder)) found)))
         -- CR 607.2a / 108.3: the owners of the cards in exile linked to the
         -- object a slot names, through Game.linkedPile, the one sweep every
         -- "exiled with" reader shares. The reader is named as printed (Nothing):

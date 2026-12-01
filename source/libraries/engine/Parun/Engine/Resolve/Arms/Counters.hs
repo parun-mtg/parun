@@ -10,9 +10,11 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -356,7 +358,7 @@ divide resolving source controller legal (Divide.MkDivide quantity among chooser
         let total = Integer.toNaturalSaturating n
             fallback = Map.singleton (NonEmpty.head offered) total
         division <- case offered of
-          _ NonEmpty.:| [] -> pure fallback
+          _ :| [] -> pure fallback
           _ -> do
             now <- State.get
             answer <- Game.choose (Prompt.ChooseDistribution (Decide.deciderFor pid now) pid source total offered)
@@ -511,7 +513,7 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
             names <- maybe (Game.ask (Prompt.ReferenceNames NameReading.Choosable restriction)) pure confined
             drawn <- Game.drawAmong Prompt.RandomCard (ListUtils.nubOrd names)
             Monad.mapM Game.lookUpChosenName drawn
-        pure (maybe made (\name -> made Seq.|> (chooser, name)) picked)
+        pure (maybe made (\name -> made |> (chooser, name)) picked)
   picked <- fmap (Map.fromList . fmap (fmap Set.singleton) . Foldable.toList) (Monad.foldM ask Seq.empty (Common.apnapDecidersOf ref legal resolving source controller gs))
   -- CR 101.3: a reference naming NOBODY leaves nothing to do, so the write is
   -- skipped rather than assigning the empty set -- which would clear a name an
@@ -1152,7 +1154,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                                 if spread == MoveSpread.Exactly && forced offered
                                   then pure (topUp offered Map.empty)
                                   else do
-                                    answer <- Game.choose (Prompt.ChooseDistributedMovedCounters (Decide.deciderFor controller gs) controller fromOne spread offered (firstTo NonEmpty.:| moreTo))
+                                    answer <- Game.choose (Prompt.ChooseDistributedMovedCounters (Decide.deciderFor controller gs) controller fromOne spread offered (firstTo :| moreTo))
                                     -- FILTERED, NOT TRUSTED: an object that was
                                     -- not offered is dropped (the fold is over
                                     -- `others`), a kind that was not offered is
@@ -1270,7 +1272,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
       taken <- fmap (Map.unionsWith (+)) (mapM (movePair to) froms)
       fmap sum (mapM (place to) (Map.toList taken))
     firstTo : secondTo : moreTo -> do
-      allocated <- fmap (Map.unionsWith (Map.unionWith (+))) (mapM (distributePair (firstTo NonEmpty.:| (secondTo : moreTo))) froms)
+      allocated <- fmap (Map.unionsWith (Map.unionWith (+))) (mapM (distributePair (firstTo :| (secondTo : moreTo))) froms)
       fmap sum (mapM (\(to, batch) -> fmap sum (mapM (place to) (Map.toList batch))) (Map.toList allocated))
     -- A destination naming no object at all: an illegal slot at resolution (CR
     -- 608.2b), a player recipient, or a filter nothing on the battlefield

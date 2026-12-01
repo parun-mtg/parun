@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import Data.List ((\\))
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -355,7 +356,7 @@ oneTap shown offer sources = case (sources, Offer.owing shown offer) of
   ([(_, yields)], Just (colored, generic)) -> all (pays colored generic) yields
   _ -> False
   where
-    pays colored generic yield = null (colored List.\\ yield) && Natural.length yield >= Natural.length colored + generic
+    pays colored generic yield = null (colored \\ yield) && Natural.length yield >= Natural.length colored + generic
 
 -- | What the question screen shows besides the request: the options picked
 -- so far, the card the seat is reading, and the game log.

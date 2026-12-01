@@ -21,6 +21,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Activate as Activate
@@ -80,7 +81,7 @@ turnSpec s = Spec.describe s "Turn" $ do
     Spec.assertEqWith
       s
       "reversed"
-      (Turn.firstPhase True Seq.<| Turn.laterPhases True)
+      (Turn.firstPhase True <| Turn.laterPhases True)
       ( Seq.fromList
           [ Phase.Ending EndingStep.EndStep,
             Phase.Ending EndingStep.Cleanup,
@@ -118,7 +119,7 @@ turnSpec s = Spec.describe s "Turn" $ do
       s
       "and it goes IN FRONT of a CR 500.8 phase added after the ending phase"
       (Turn.spliceStep (Phase.Ending EndingStep.Cleanup) Turn.combatAndMainPhase)
-      (Phase.Ending EndingStep.Cleanup Seq.<| Turn.combatAndMainPhase)
+      (Phase.Ending EndingStep.Cleanup <| Turn.combatAndMainPhase)
   Spec.it s "a turn never revisits a phase" $
     Spec.assertEqWith s "no repeats" (ListUtils.nubOrd Turn.allPhases) Turn.allPhases
 

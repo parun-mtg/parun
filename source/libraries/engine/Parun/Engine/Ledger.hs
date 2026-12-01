@@ -13,6 +13,7 @@ module Parun.Engine.Ledger where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -75,7 +76,7 @@ tapping before after logged =
   let turn (held, idle) entry =
         let event = LoggedEvent.event entry
             (next, idling) = tapStep held event
-         in (next, if idling then idle Seq.|> Discrepancy.MkIdleEvent event else idle)
+         in (next, if idling then idle |> Discrepancy.MkIdleEvent event else idle)
       (replayed, idles) = Foldable.foldl' turn (statuses before, Seq.empty) logged
       differing = Map.intersectionWith (,) replayed (statuses after)
    in Foldable.toList idles <> [Discrepancy.MkTapState oid expected actual | (oid, (expected, actual)) <- Map.toList differing, expected /= actual]
@@ -105,7 +106,7 @@ life before after logged =
   let change (totals, idle) entry =
         let event = LoggedEvent.event entry
             by sign moved
-              | LifeChange.amount moved == 0 = (totals, idle Seq.|> Discrepancy.MkIdleEvent event)
+              | LifeChange.amount moved == 0 = (totals, idle |> Discrepancy.MkIdleEvent event)
               | otherwise =
                   let delta = sign (toInteger (LifeChange.amount moved))
                    in (Foldable.foldl' (flip (Map.adjust (+ delta))) totals (Game.lifeSharers (LifeChange.player moved) after), idle)
@@ -162,7 +163,7 @@ attaching before after logged =
   let move (held, idle) entry =
         let event = LoggedEvent.event entry
             to oid onto idling = case Map.lookup oid held of
-              Just from -> (Map.insert oid onto held, if idling from then idle Seq.|> Discrepancy.MkIdleEvent event else idle)
+              Just from -> (Map.insert oid onto held, if idling from then idle |> Discrepancy.MkIdleEvent event else idle)
               Nothing -> (held, idle)
          in case event of
               GameEvent.BecameAttached a -> to (BecameAttached.attachment a) (Just (BecameAttached.host a)) (== Just (BecameAttached.host a))

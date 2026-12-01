@@ -3,6 +3,7 @@
 -- protocol; how a client asks and reads an answer is its own.
 module Parun.Play.Offer where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
@@ -295,7 +296,7 @@ manaSource reply = do
 -- mana ability (CR 605.3a), which a client need not ask about.
 onlyPass :: R.Reply -> Maybe Integer
 onlyPass offer = do
-  kinds <- Protocol.arrayOf offer >>= mapM (Protocol.field "action" Monad.>=> textOf)
+  kinds <- Protocol.arrayOf offer >>= mapM (Protocol.field "action" >=> textOf)
   Monad.guard (all (`elem` [Text.pack "Pass", Text.pack "ActivateManaAbility"]) kinds)
   fmap toInteger (List.elemIndex (Text.pack "Pass") kinds)
 

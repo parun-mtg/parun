@@ -11,7 +11,7 @@
 -- anywhere under @Parun.Codec@ is open-half machinery, not the rules core.
 module Parun.Codec.Face where
 
-import qualified Control.Monad as Monad
+import Control.Monad ((>=>))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -110,7 +110,7 @@ chooserHasModes f =
 -- The wire format is unchanged by the conversion to a bundle; what it adds is
 -- the schema.
 codec :: (Typeable.Typeable card, Eq card) => Codec.Codec card -> Codec.Codec (Face.Face card)
-codec cardCodec = Fields.objectWith (modeCostsInRange Monad.>=> chooserHasModes) $ do
+codec cardCodec = Fields.objectWith (modeCostsInRange >=> chooserHasModes) $ do
   name <- Fields.required "name" CardName.codec Face.name
   oracleText <- Fields.defaulted "oracleText" Nothing (Common.maybe Common.text) Face.oracleText
   -- CR 205.1 puts a type line on every card and CR 114.3 gives an emblem no

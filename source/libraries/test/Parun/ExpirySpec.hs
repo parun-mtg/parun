@@ -22,6 +22,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewL ((:<)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
@@ -1823,7 +1824,7 @@ bounce oid gs =
   let move from dest g = case S.runPureWith S.identityAnswer g (Event.changeZoneReturning Settle.none from dest) of
         (ids, g1) -> case Seq.viewl ids of
           Seq.EmptyL -> (from, g1)
-          arrived Seq.:< _ -> (arrived, g1)
+          arrived :< _ -> (arrived, g1)
       (inGraveyard, buried) = move oid Zone.Graveyard gs
    in move inGraveyard Zone.Battlefield buried
 

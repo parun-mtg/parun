@@ -1,6 +1,6 @@
 module Parun.Codec.SourceSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Parun.Codec.ActivatedAbilitySourceSpec as ActivatedAbilitySourceSpec
 import qualified Parun.Codec.Source as Source
@@ -50,7 +50,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
       ( Source.OfMeld
           MeldSource.MkMeldSource
             { MeldSource.result = PrintingId.MkPrintingId 8,
-              MeldSource.components = ComponentCard.MkComponentCard (PrintingId.MkPrintingId 9) Nothing Nothing NonEmpty.:| [ComponentCard.MkComponentCard (PrintingId.MkPrintingId 10) Nothing Nothing]
+              MeldSource.components = ComponentCard.MkComponentCard (PrintingId.MkPrintingId 9) Nothing Nothing :| [ComponentCard.MkComponentCard (PrintingId.MkPrintingId 10) Nothing Nothing]
             }
       )
       " {\"type\":\"OfMeld\",\"value\":{\"result\":8,\"components\":[{\"printing\":9},{\"printing\":10}]}} "
@@ -62,7 +62,7 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
     Common.assertCodec
       s
       Source.codec
-      (Source.OfMerge (ShownComponent.MkShownComponent (MergeComponent.OfCard (ComponentCard.MkComponentCard (PrintingId.MkPrintingId 11) Nothing Nothing)) Nothing Facing.FaceUp NonEmpty.:| [ShownComponent.MkShownComponent (MergeComponent.OfToken (PrintingId.MkPrintingId 12)) Nothing Facing.FaceUp]))
+      (Source.OfMerge (ShownComponent.MkShownComponent (MergeComponent.OfCard (ComponentCard.MkComponentCard (PrintingId.MkPrintingId 11) Nothing Nothing)) Nothing Facing.FaceUp :| [ShownComponent.MkShownComponent (MergeComponent.OfToken (PrintingId.MkPrintingId 12)) Nothing Facing.FaceUp]))
       " {\"type\":\"OfMerge\",\"value\":[{\"component\":{\"type\":\"OfCard\",\"value\":{\"printing\":11}}},{\"component\":{\"type\":\"OfToken\",\"value\":12}}]} "
   -- CR 602.
   Spec.it s "OfAbility" $

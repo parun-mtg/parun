@@ -1,7 +1,7 @@
 module Parun.Codec.PlayerRefSpec where
 
 import qualified Data.Either as Either
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.JsonCodec.Codec as Codec
@@ -87,7 +87,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
     Common.assertCodec
       s
       PlayerRef.codec
-      (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "destroyed") NonEmpty.:| [SlotName.MkSlotName (Text.pack "exiled")]))
+      (PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "destroyed") :| [SlotName.MkSlotName (Text.pack "exiled")]))
       " {\"type\":\"HoldersOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slots\":[\"destroyed\",\"exiled\"]}} "
   Spec.it s "HolderOfObject controller" $
     Common.assertCodec
@@ -135,7 +135,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
     Common.assertCodec
       s
       PlayerRef.codec
-      (PlayerRef.Together (PlayerRef.Relative PlayerRelation.You NonEmpty.:| [PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))]))
+      (PlayerRef.Together (PlayerRef.Relative PlayerRelation.You :| [PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))]))
       " {\"type\":\"Together\",\"value\":[{\"type\":\"Relative\",\"value\":\"You\"},{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}]} "
   -- CR 614.1c / CR 702.174b: HolderOfBound's shape one record over.
   Spec.it s "ChosenPlayerOfBound" $

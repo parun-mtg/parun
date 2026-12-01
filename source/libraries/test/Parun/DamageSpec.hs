@@ -592,7 +592,7 @@ lifelinkSpec s registry =
                     { TurnRegisters.priority = Just S.alice
                     }
               }
-          ping board ability = S.runPure pingsBob board (Activate.activateAbility S.alice srcId ability Monad.>> Stack.resolveTop)
+          ping board ability = S.runPure pingsBob board (Activate.activateAbility S.alice srcId ability >> Stack.resolveTop)
       case Face.activatedAbilities (S.combinedFace prodigalSorcerer) of
         [] -> Spec.assertFailure s "Prodigal Sorcerer should declare one activated ability"
         ability : _ -> do
@@ -623,7 +623,7 @@ lifelinkSpec s registry =
                     { TurnRegisters.priority = Just S.alice
                     }
               }
-          stolen = S.runPure S.identityAnswer ready (S.cast S.alice rayId Monad.>> Stack.resolveTop)
+          stolen = S.runPure S.identityAnswer ready (S.cast S.alice rayId >> Stack.resolveTop)
           after = S.fightWith S.aggressiveAnswer stolen
       case theirs of
         [] -> Spec.assertFailure s "fixture should have given bob a Child of Night"
@@ -732,7 +732,7 @@ lastKnownRiderSpec s registry =
                         { TurnRegisters.priority = Just S.alice
                         }
                   }
-              fire board = S.runPure pingsBob board (Activate.activateAbility S.alice srcId ability Monad.>> Stack.resolveTop)
+              fire board = S.runPure pingsBob board (Activate.activateAbility S.alice srcId ability >> Stack.resolveTop)
               withCollar = fire equipped
               without = fire bare
               eventOf board = List.find (\ev -> DamageEvent.source ev == srcId) (S.damageEventsOf board)
@@ -861,7 +861,7 @@ lastKnownRiderSpec s registry =
                         { TurnRegisters.priority = Just S.alice
                         }
                   }
-              after = S.runPure pingsBob planted (Activate.activateAbility S.alice srcId ability Monad.>> Stack.resolveTop)
+              after = S.runPure pingsBob planted (Activate.activateAbility S.alice srcId ability >> Stack.resolveTop)
           Spec.assertBool s (Map.member Keyword.Lifelink (PC.keywords (LastKnown.characteristics snapshot))) "the planted snapshot really says lifelink"
           Spec.assertBool s (not (Projection.hasKeyword Keyword.Lifelink srcId planted)) "while Humility has stripped it live"
           Spec.assertBool s (Maybe.isJust (Game.lookupObject srcId after)) "and the Sorcerer is still there to be read live"

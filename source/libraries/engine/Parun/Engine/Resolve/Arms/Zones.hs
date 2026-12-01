@@ -5,15 +5,18 @@
 -- constructor's fields.
 module Parun.Engine.Resolve.Arms.Zones where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -855,7 +858,7 @@ offerNamedCopy offerOutsideCopy gatePaid resolving source controller legal (Offe
     NamedCopySource.AtRandom from -> Common.drawReferenceCards resolving source controller legal count from
     NamedCopySource.SameManaCostAs ref from -> do
       gs <- State.get
-      let costs = Maybe.mapMaybe (Projection.viewWithLastKnownAnywhere gs Monad.>=> Filter.manaCost) (Slots.objectRefObjects legal resolving controller source gs ref)
+      let costs = Maybe.mapMaybe (Projection.viewWithLastKnownAnywhere gs >=> Filter.manaCost) (Slots.objectRefObjects legal resolving controller source gs ref)
           narrowed cost = from {FromReference.filter = Filter.Type.And [FromReference.filter from, Filter.Type.HasManaCost cost]}
       concat <$> Monad.mapM (Common.drawReferenceCards resolving source controller legal count . narrowed) costs
   paid <- maybe (pure True) gatePaid payGate
@@ -2456,7 +2459,7 @@ playerSacrifices settle resolving source controller legal (PlayerSacrifices.MkPl
       victims = filter (\pid -> List.elem pid named) (Game.apnapOrder gs)
       -- `made` is every earlier victim's pick, which CR 101.4b lets a later
       -- victim know.
-      pickFor made victim = fmap (made Seq.|>) $
+      pickFor made victim = fmap (made |>) $
         -- Read against the VICTIM: "half the permanents they control" is a
         -- number of the sacrificing player's own.
         case Common.evaluateForRecipient viewOf context gs resolving source victim quantity of
@@ -2571,7 +2574,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       -- outside the offer casts none, Game.mayChooseAmong's posture.
       ballotAmong voter offered = case NonEmpty.nonEmpty offered of
         Nothing -> pure Nothing
-        Just (sole NonEmpty.:| []) | not upToOne -> pure (Just sole)
+        Just (sole :| []) | not upToOne -> pure (Just sole)
         Just listed -> do
           answer <- Game.choose (Prompt.ChooseVote (Decide.deciderFor voter gs) voter resolving listed upToOne)
           pure $ case answer of

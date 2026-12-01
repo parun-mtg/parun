@@ -14,6 +14,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -411,13 +412,13 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
             Nothing -> do
               deal <- dealing pid (decisionGame at)
               probe <- deal
-              let onwards = [(step, answer, line) | line@(step NonEmpty.:| _) <- onward pid at probe, Just answer <- [fits step]]
+              let onwards = [(step, answer, line) | line@(step :| _) <- onward pid at probe, Just answer <- [fits step]]
                   taking (step, answer, line) = answer <$ hold aim (Just at {stepsAnswered = stepsAnswered at <> [step], stepsAhead = NonEmpty.tail line})
               case onwards of
                 [only] -> taking only
                 first : second : rest
                   | restartable asked decider pid -> do
-                      chosen <- best Engine.resumePriority pid (decisionGame at) deal (first NonEmpty.:| second : rest) (\(_, _, line) -> Aimed (decisionAction at) (NonEmpty.prependList (stepsAnswered at) line))
+                      chosen <- best Engine.resumePriority pid (decisionGame at) deal (first :| second : rest) (\(_, _, line) -> Aimed (decisionAction at) (NonEmpty.prependList (stepsAnswered at) line))
                       taking chosen
                 _ -> unaimed
    in case Asked.prompt asked of
@@ -523,7 +524,7 @@ keptBy kept keep pid = MkAim {held = Game.underneath (fmap (Map.lookup pid) kept
 -- `world` ('deepest'), where there are two or more, else alone.
 aimed :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> NonEmpty.NonEmpty (Action.Action, Maybe Line)
 aimed pid world action = case deepest False (\through -> linesAfter through [] pid action world) of
-  first : second : rest -> fmap ((,) action . Just) (first NonEmpty.:| second : rest)
+  first : second : rest -> fmap ((,) action . Just) (first :| second : rest)
   _ -> pure (action, Nothing)
 
 -- | The lines `pid` searches past the steps an aiming answered, from a world
@@ -1415,7 +1416,7 @@ greedyAction gs menu =
    in case (NonEmpty.nonEmpty plays, NonEmpty.nonEmpty casts) of
         (Just some, _) -> Generator.pick some
         (_, Just some) -> Generator.pick some
-        _ -> Generator.pick (Action.Pass NonEmpty.:| rest)
+        _ -> Generator.pick (Action.Pass :| rest)
 
 -- | CR 601.2c's targets for `chooser`, each slot's drawn first from the
 -- recipients on the side its polarity favours (Polarity.slotPolarity over

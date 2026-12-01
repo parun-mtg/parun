@@ -8,8 +8,10 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -305,7 +307,7 @@ stifles s registry = do
   island <- S.printingOf s registry "Island"
   plains <- S.printingOf s registry "Plains"
   let deck = Deck.fromCards (Map.fromList [(council, 8), (stifle, 8), (warden, 4), (island, 8), (plains, 4)])
-  pure ((S.alice, deck) NonEmpty.:| [(S.bob, deck)])
+  pure ((S.alice, deck) :| [(S.bob, deck)])
 
 -- Twelve Tome Scours and eight Islands apiece: a Scour mills five cards at
 -- once, a batch its owner arranges (CR 404.3), from the first turn.
@@ -314,7 +316,7 @@ scours s registry = do
   scour <- S.printingOf s registry "Tome Scour"
   island <- S.printingOf s registry "Island"
   let deck = Deck.fromCards (Map.fromList [(scour, 12), (island, 8)])
-  pure ((S.alice, deck) NonEmpty.:| [(S.bob, deck)])
+  pure ((S.alice, deck) :| [(S.bob, deck)])
 
 -- Two seats of Grizzly Bears and Forests, sixty cards with Yorion, Sky Nomad
 -- in the sideboard.
@@ -324,7 +326,7 @@ yorions s registry = do
   bear <- S.printingOf s registry "Grizzly Bears"
   forest <- S.printingOf s registry "Forest"
   let deck = CompanionSpec.deckOf yorion [(bear, 36), (forest, 24)]
-  pure ((S.alice, deck) NonEmpty.:| [(S.bob, deck)])
+  pure ((S.alice, deck) :| [(S.bob, deck)])
 
 -- The prompt an entry answers, if it answers one.
 answered :: Timed.Timed -> Maybe Text.Text
@@ -366,7 +368,7 @@ lastAsked :: Observer.Observer (Game.Play Base)
 lastAsked = Observer.MkObserver {Observer.before = Game.underneath . State.modify' . fmap . const . Just . Asked.game, Observer.after = \_ _ -> pure ()}
 
 sink :: Timed.Timed -> Game.Play Base ()
-sink entry = Game.underneath (State.modify' (Bifunctor.first (Seq.|> entry)))
+sink entry = Game.underneath (State.modify' (Bifunctor.first (|> entry)))
 
 bots :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Base))
 bots = Map.fromList [(S.alice, Game.bot (S.fixtureRegistry [])), (S.bob, Game.bot (S.fixtureRegistry []))]

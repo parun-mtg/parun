@@ -9,6 +9,7 @@ import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
@@ -65,7 +66,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- Two players, seeded from the benchmark's argument.
 playersFrom :: Natural.Type.Natural -> NonEmpty.NonEmpty PlayerId.PlayerId
-playersFrom n = PlayerId.MkPlayerId n NonEmpty.:| [PlayerId.MkPlayerId (n + 1)]
+playersFrom n = PlayerId.MkPlayerId n :| [PlayerId.MkPlayerId (n + 1)]
 
 -- Takes the first player's id so the whole game genuinely depends on the
 -- benchmark's argument; otherwise GHC floats the result out and times a cached
@@ -516,7 +517,7 @@ decisionIn registry deck =
               Play.Game.underneath (State.put (Just (Asked.game asked)))
               Play.Game.stop (Text.pack "found")
         _ -> Answerer.unwrap (Play.Game.bot lifted) asked
-      taken = snd (Identity.runIdentity (State.runStateT (Play.Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (seeded 3) Map.empty (Command.seated 1 (deck NonEmpty.:| [deck]))) Nothing))
+      taken = snd (Identity.runIdentity (State.runStateT (Play.Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (seeded 3) Map.empty (Command.seated 1 (deck :| [deck]))) Nothing))
    in maybe (Exception.throwIO (userError "no decision from turn 3 on")) pure taken
 
 main :: IO ()

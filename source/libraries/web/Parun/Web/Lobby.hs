@@ -13,6 +13,7 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as LazyMap
 import qualified Data.Map.Strict as Map
@@ -418,7 +419,7 @@ settings lobby =
           }
       teams' = seatTeams lobby
       sizes = Map.elems (Map.fromListWith (+) [(team, 1 :: Int) | team <- Map.elems (Teams.unwrap teams')])
-      seats = Command.idOf 1 NonEmpty.:| [Command.idOf k | k <- [2 .. count]]
+      seats = Command.idOf 1 :| [Command.idOf k | k <- [2 .. count]]
       together' settings'
         | length sizes < 2 = Left "Put the seats on two teams or more."
         | Maybe.isJust (Seating.misseated (Setup.gameWith settings' seats)) = Left "Seat each team together: teammates side by side."
@@ -805,7 +806,7 @@ schemeDealt shuffle chosen' pool seats = case archenemy chosen' of
             | i /= place || brings seat = Right seat
             | length deck < schemeDeckSize = Left short
             | otherwise = Right (withSide SideDeck.Scheme deck seat)
-      pure (traverse (uncurry deal) (NonEmpty.zip (0 NonEmpty.:| [1 ..]) seats))
+      pure (traverse (uncurry deal) (NonEmpty.zip (0 :| [1 ..]) seats))
   where
     names = ListUtils.nubOrd pool
     brings = not . null . sideNames SideDeck.Scheme . snd
@@ -1033,7 +1034,7 @@ unready lobby = lobby {ready = False, invites = fmap (\invite -> invite {guestRe
 -- player, still connected over the link the game used (its number there),
 -- each in `here` played on this screen as it was, and nobody ready.
 rematch :: NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Map.Map Int Link.Sitting -> Lobby
-rematch (yours NonEmpty.:| rest) invited here =
+rematch (yours :| rest) invited here =
   new
     { mine = Just (fst yours),
       theirs = [if Map.member i invited then Nothing else Just name | (i, (name, _)) <- zip [0 ..] rest],

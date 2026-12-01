@@ -35,6 +35,7 @@ module Parun.RangeOfInfluenceSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -711,7 +712,7 @@ spec s registry = Spec.describe s "Range of influence" $ do
     forest <- S.printingOf s registry "Forest"
     plains <- S.printingOf s registry "Plains"
     binox <- S.printingOf s registry "Charging Binox"
-    let seated = Setup.emptyGame (S.alice NonEmpty.:| [S.carol, S.bob, S.dave])
+    let seated = Setup.emptyGame (S.alice :| [S.carol, S.bob, S.dave])
         (forestId, g0) = S.addPermanent forest S.alice seated
         (plainsIds, g1) = List.foldl' (\(ids, gs) _ -> let (oid, next) = S.addPermanent plains S.bob gs in (ids <> [oid], next)) ([], g0) [1 .. 7 :: Int]
         (spell, board) = S.addHandCard binox S.alice g1
@@ -776,7 +777,7 @@ spec s registry = Spec.describe s "Range of influence" $ do
   -- itself, and its trigger -- bob's -- would deal 1 to erin, two seats from bob.
   Spec.it s "CR 801.10 a chosen player outside the controller's range is dealt no damage" $ do
     doll <- S.printingOf s registry "Stuffy Doll"
-    let (dollId, g0) = S.addPermanent doll S.alice (Setup.emptyGame (S.alice NonEmpty.:| [S.bob, S.carol, S.dave, erin]))
+    let (dollId, g0) = S.addPermanent doll S.alice (Setup.emptyGame (S.alice :| [S.bob, S.carol, S.dave, erin]))
         chosen = g0 {GameState.objects = Map.adjust (\o -> o {Object.chosenPlayers = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.ChosenPlayer erin)}) dollId (GameState.objects g0)}
         stolen = S.giveControl dollId S.bob chosen
         tapped gs =
@@ -924,7 +925,7 @@ spec s registry = Spec.describe s "Range of influence" $ do
     -- Life and Limb, `flashOwner`'s Aether Flash, and whatever `extra` adds
     -- given Sporemound's id. Seeded ten events short of the limit.
     loopBoard flash limb sporemound forest extra limbOwner flashOwner =
-      let base = Setup.emptyGame (S.alice NonEmpty.:| [S.bob, S.carol, S.dave, erin, frank])
+      let base = Setup.emptyGame (S.alice :| [S.bob, S.carol, S.dave, erin, frank])
           (_, gs1) = S.addPermanent flash flashOwner base
           (_, gs2) = S.addPermanent limb limbOwner gs1
           (sporemoundId, gs3) = S.addPermanent sporemound S.alice gs2

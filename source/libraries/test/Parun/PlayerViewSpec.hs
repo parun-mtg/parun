@@ -11,9 +11,11 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -548,7 +550,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
               PlayerControl.manaFromLandsOnly = False,
               PlayerControl.timestamp = Timestamp.MkTimestamp 0
             }
-        gs = started0 {GameState.control = Map.singleton S.bob (row NonEmpty.:| [])}
+        gs = started0 {GameState.control = Map.singleton S.bob (row :| [])}
     Spec.assertEqWith s "alice sees bob's hand" (fmap (length . SeatView.hand) (seatOf S.bob (PlayerView.viewFor S.alice gs))) (Just 7)
     Spec.assertEqWith s "without control she does not" (fmap (length . SeatView.hand) (seatOf S.bob (PlayerView.viewFor S.alice started0))) (Just 0)
   -- A Killer Among Us's ruling: alice's secret creature type is on her view of
@@ -569,7 +571,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
               PlayerControl.manaFromLandsOnly = False,
               PlayerControl.timestamp = Timestamp.MkTimestamp 0
             }
-        controlled = gs {GameState.control = Map.singleton S.alice (row NonEmpty.:| [])}
+        controlled = gs {GameState.control = Map.singleton S.alice (row :| [])}
     Spec.assertBool s (length chosen == 1 && not (any Map.null chosen)) ("alice secretly chose one type: " <> show chosen)
     Spec.assertEqWith s "bob's log does not announce it" (filter (Text.isInfixOf (Text.pack "chooses")) (loggedFor S.bob resolved)) []
     Spec.assertEqWith s "no log entry is left to tell it" (PlayerView.Type.witnessed (PlayerView.viewFor S.alice gs)) []
@@ -636,7 +638,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           placed
             { GameState.turn =
                 (GameState.turn placed)
-                  { TurnRegisters.events = TurnRegisters.events (GameState.turn placed) Seq.|> look
+                  { TurnRegisters.events = TurnRegisters.events (GameState.turn placed) |> look
                   }
             }
     Spec.assertEqWith s "alice witnessed it" (length (PlayerView.Type.witnessed (PlayerView.viewFor S.alice gs))) 1
@@ -651,7 +653,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           (S.battlefield S.alice (fmap (uncurry S.settled) lands))
             { Seat.hand = Seq.fromList [S.aliased "forest" (S.cardSetup "Forest"), S.aliased "rot" (S.cardSetup "Mind Rot"), S.aliased "hammer" (S.cardSetup "Volcanic Hammer"), S.aliased "nectar" (S.cardSetup "Sacred Nectar")]
             }
-        setup = S.board (mine NonEmpty.:| [S.hand S.bob [S.cardSetup "Hill Giant", S.cardSetup "Grizzly Bears"]]) S.alice S.precombatMain
+        setup = S.board (mine :| [S.hand S.bob [S.cardSetup "Hill Giant", S.cardSetup "Grizzly Bears"]]) S.alice S.precombatMain
         paying refs = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) refs)}
         -- CR 605.3a: a payment with sources left over ends by declining one.
         atBob refs = (paying refs) {Choices.targets = Just [S.seatRef S.bob], Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) refs <> [Nothing])}
@@ -727,7 +729,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           (S.battlefield S.alice (fmap (uncurry S.settled) [("i1", "Island"), ("i2", "Island"), ("i3", "Island")]))
             { Seat.hand = Seq.singleton (S.aliased "ebb" (S.cardSetup "Time Ebb"))
             }
-        setup = S.board (mine NonEmpty.:| [S.battlefield S.bob [S.settled "giant" "Hill Giant"]]) S.alice S.precombatMain
+        setup = S.board (mine :| [S.battlefield S.bob [S.settled "giant" "Hill Giant"]]) S.alice S.precombatMain
         choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) ["i1", "i2", "i3"])}
         script = S.turn 1 [S.on S.precombatMain S.alice (S.castAction (S.aliasRef "ebb") choices)]
     gs <- S.play s registry setup script S.priorityGame
@@ -741,7 +743,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             { Seat.hand = Seq.singleton (S.aliased "wayfinder" (S.cardSetup "Civic Wayfinder")),
               Seat.library = Seq.fromList (S.aliased "found" (S.cardSetup "Forest") : fmap (\n -> S.aliased ("bears" <> show n) (S.cardSetup "Grizzly Bears")) [1 :: Int .. 29])
             }
-        setup = S.board (mine NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (mine :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) ["f1", "f2", "f3"])}
         answering prompt labels = Move.Answer (Answer.MkAnswer (Text.pack prompt) (Reply.Array (fmap (Reply.Text . Text.pack) labels)) False)
         script =
@@ -762,7 +764,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             { Seat.hand = Seq.singleton (S.aliased "wilds" (S.cardSetup "Untamed Wilds")),
               Seat.library = Seq.fromList [S.aliased "hill" (S.cardSetup "Hill Giant"), S.aliased "found" (S.cardSetup "Plains")]
             }
-        setup = S.board (mine NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (mine :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) ["f1", "f2", "f3"])}
         answering prompt label = Move.Answer (Answer.MkAnswer (Text.pack prompt) (Reply.Array [Reply.Text (Text.pack label)]) False)
         script =
@@ -789,7 +791,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             { Seat.hand = Seq.singleton (S.aliased "beacon" (S.cardSetup "Beacon of Destruction")),
               Seat.library = Seq.fromList [S.aliased "giant" (S.cardSetup "Hill Giant"), S.aliased "bears" (S.cardSetup "Grizzly Bears")]
             }
-        setup = S.board (mine NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (mine :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices = Choices.none {Choices.targets = Just [S.seatRef S.bob], Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) mountains)}
         answering prompt labels = Move.Answer (Answer.MkAnswer (Text.pack prompt) (Reply.Array (fmap (Reply.Text . Text.pack) labels)) False)
         script =
@@ -830,7 +832,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             { Seat.hand = Seq.singleton (S.aliased "curator" (S.cardSetup "Curator of Destinies")),
               Seat.library = Seq.fromList [S.aliased "piker" (S.cardSetup "Goblin Piker"), S.aliased "giant" (S.cardSetup "Hill Giant")]
             }
-        setup = S.board (mine NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (mine :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) islands)}
         answering prompt label = Move.Answer (Answer.MkAnswer (Text.pack prompt) (Reply.Array [Reply.Text (Text.pack label)]) False)
         taking label =
@@ -857,7 +859,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           (S.battlefield S.alice (fmap (uncurry S.settled) lands))
             { Seat.hand = Seq.fromList [S.aliased "played" (S.cardSetup "Plains"), S.aliased "geddon" (S.cardSetup "Armageddon")]
             }
-        setup = S.board (mine NonEmpty.:| [S.battlefield S.bob [S.settled "theirs" "Forest"]]) S.alice S.precombatMain
+        setup = S.board (mine :| [S.battlefield S.bob [S.settled "theirs" "Forest"]]) S.alice S.precombatMain
         -- CR 605.3a: the played Plains is left over, so the payment declines it.
         choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef . fst) lands <> [Nothing])}
         script =
@@ -880,7 +882,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     let mine = (S.playerSetup S.alice) {Seat.library = Seq.fromList [S.cardSetup "Lava Axe", S.cardSetup "Forest"]}
         theirs = (S.playerSetup S.bob) {Seat.library = Seq.fromList [S.cardSetup "Forest"]}
         -- CR 103.8a: turn 2, since the first turn's draw is skipped.
-        setup = (S.board (mine NonEmpty.:| [theirs]) S.alice (Phase.Beginning BeginningStep.DrawStep)) {Board.turn = 2}
+        setup = (S.board (mine :| [theirs]) S.alice (Phase.Beginning BeginningStep.DrawStep)) {Board.turn = 2}
     gs <- S.play s registry setup Seq.empty S.drawStep
     Spec.assertBool s (not ("Lava Axe" `List.isInfixOf` encodedFor S.bob gs)) "CR 401.2 bob's view names no card alice drew"
     Spec.assertBool s ("Lava Axe" `List.isInfixOf` encodedFor S.alice gs) "the control: alice's own view names it, in her hand"
@@ -895,7 +897,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           (S.battlefield S.alice (fmap (uncurry S.settled) [("m1", "Mountain"), ("m2", "Mountain"), ("m3", "Mountain")]))
             { Seat.hand = Seq.singleton (S.aliased "tracker" (S.cardSetup "Ainok Tracker"))
             }
-        setup = S.board (mine NonEmpty.:| [S.playerSetup S.bob]) S.alice S.precombatMain
+        setup = S.board (mine :| [S.playerSetup S.bob]) S.alice S.precombatMain
         choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) ["m1", "m2", "m3"])}
         script = S.turn 1 [S.on S.precombatMain S.alice (Move.Cast (Casting.MkCasting (S.aliasRef "tracker") choices (Just True) Nothing))]
     gs <- S.play s registry setup script S.priorityGame
@@ -959,7 +961,7 @@ started :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.Game
 started s registry = do
   red <- Cards.redDeck (S.printingOf s registry)
   green <- Cards.greenDeck (S.printingOf s registry)
-  let matchup = (S.alice, red) NonEmpty.:| [(S.bob, green)]
+  let matchup = (S.alice, red) :| [(S.bob, green)]
   pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
 
 -- A player's hand and library.

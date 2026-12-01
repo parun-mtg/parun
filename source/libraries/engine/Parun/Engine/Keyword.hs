@@ -1,6 +1,7 @@
 module Parun.Engine.Keyword where
 
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -4570,7 +4571,7 @@ mintedStaticAbilitiesOf =
   let staticsOf keyword = case keyword of
         Keyword.LivingMetal -> [livingMetal]
         Keyword.Dash _ -> [whilePaid (KeywordDesignator.OfFamily KeywordFamily.Dash) (NonEmpty.singleton (Modification.GainKeyword Keyword.Haste))]
-        Keyword.Blitz _ -> [whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste NonEmpty.:| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)])]
+        Keyword.Blitz _ -> [whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste :| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)])]
         Keyword.Reconfigure _ -> [reconfigured]
         Keyword.Impending _ -> [impendingNotCreature]
         _ -> []
@@ -4644,7 +4645,7 @@ livingMetal =
       StaticAbility.characteristicDefining = False,
       StaticAbility.modifications =
         Modification.CardType ChangeMode.InAddition CardType.Artifact
-          NonEmpty.:| [Modification.CardType ChangeMode.InAddition CardType.Creature]
+          :| [Modification.CardType ChangeMode.InAddition CardType.Creature]
     }
 
 -- CR 702.151b: "attaching an Equipment with reconfigure to another creature
@@ -6183,7 +6184,7 @@ extort =
         PayGate.MkPayGate
           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
             PayGate.grouping = PayerGrouping.Severally,
-            PayGate.cost = CostChoice.MkCostChoice (extortCost NonEmpty.:| []),
+            PayGate.cost = CostChoice.MkCostChoice (extortCost :| []),
             PayGate.basis = Nothing,
             PayGate.branch = PayBranch.IfPaid,
             PayGate.obligation = PayObligation.Optional,
@@ -7174,7 +7175,7 @@ fabricate n =
                       Cost.mana = Just (ManaCost.MkManaCost []),
                       Cost.components = [CostComponent.PutCountersOnThis (CountersOnThis.MkCountersOnThis CounterKind.PlusOnePlusOne (CostAmount.Fixed n) Nothing)]
                     }
-                    NonEmpty.:| []
+                    :| []
                 ),
             PayGate.basis = Nothing,
             PayGate.branch = PayBranch.IfNotPaid,
@@ -7965,7 +7966,7 @@ recover cost =
         PayGate.MkPayGate
           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
             PayGate.grouping = PayerGrouping.Severally,
-            PayGate.cost = CostChoice.MkCostChoice (cost NonEmpty.:| []),
+            PayGate.cost = CostChoice.MkCostChoice (cost :| []),
             PayGate.basis = Nothing,
             PayGate.branch = branch,
             PayGate.obligation = PayObligation.Optional,
@@ -8984,7 +8985,7 @@ cumulativeUpkeep cost =
         PayGate.MkPayGate
           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
             PayGate.grouping = PayerGrouping.Severally,
-            PayGate.cost = CostChoice.MkCostChoice (cost NonEmpty.:| []),
+            PayGate.cost = CostChoice.MkCostChoice (cost :| []),
             PayGate.basis = Nothing,
             PayGate.branch = PayBranch.IfNotPaid,
             PayGate.obligation = PayObligation.Optional,
@@ -9039,7 +9040,7 @@ echo cost =
         PayGate.MkPayGate
           { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
             PayGate.grouping = PayerGrouping.Severally,
-            PayGate.cost = CostChoice.MkCostChoice (cost NonEmpty.:| []),
+            PayGate.cost = CostChoice.MkCostChoice (cost :| []),
             PayGate.basis = Nothing,
             PayGate.branch = PayBranch.IfNotPaid,
             PayGate.obligation = PayObligation.Optional,

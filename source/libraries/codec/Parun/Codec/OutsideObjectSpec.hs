@@ -1,6 +1,6 @@
 module Parun.Codec.OutsideObjectSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Parun.Codec.OutsideObject as OutsideObject
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -31,7 +31,7 @@ spec s = Spec.describe s "Parun.Codec.OutsideObject" $ do
           { OutsideObject.owner = PlayerId.MkPlayerId 0,
             OutsideObject.printing = PrintingId.MkPrintingId 1,
             OutsideObject.facing = Facing.FaceUp,
-            OutsideObject.cards = card (PrintingId.MkPrintingId 1) Nothing NonEmpty.:| []
+            OutsideObject.cards = card (PrintingId.MkPrintingId 1) Nothing :| []
           }
       )
       " {\"owner\":0,\"printing\":1,\"cards\":[{\"printing\":1}]} "
@@ -44,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.OutsideObject" $ do
           { OutsideObject.owner = PlayerId.MkPlayerId 0,
             OutsideObject.printing = PrintingId.MkPrintingId 1,
             OutsideObject.facing = Facing.faceDown FaceDownReason.Manifested,
-            OutsideObject.cards = card (PrintingId.MkPrintingId 1) Nothing NonEmpty.:| []
+            OutsideObject.cards = card (PrintingId.MkPrintingId 1) Nothing :| []
           }
       )
       " {\"owner\":0,\"printing\":1,\"facing\":{\"type\":\"FaceDown\",\"value\":{\"reason\":\"Manifested\",\"listed\":{}}},\"cards\":[{\"printing\":1}]} "
@@ -58,7 +58,7 @@ spec s = Spec.describe s "Parun.Codec.OutsideObject" $ do
           { OutsideObject.owner = PlayerId.MkPlayerId 0,
             OutsideObject.printing = PrintingId.MkPrintingId 3,
             OutsideObject.facing = Facing.FaceUp,
-            OutsideObject.cards = card (PrintingId.MkPrintingId 1) (Just (CardIdentity.MkCardIdentity 5 (PlayerId.MkPlayerId 4))) NonEmpty.:| [card (PrintingId.MkPrintingId 2) (Just (CardIdentity.MkCardIdentity 6 (PlayerId.MkPlayerId 7)))]
+            OutsideObject.cards = card (PrintingId.MkPrintingId 1) (Just (CardIdentity.MkCardIdentity 5 (PlayerId.MkPlayerId 4))) :| [card (PrintingId.MkPrintingId 2) (Just (CardIdentity.MkCardIdentity 6 (PlayerId.MkPlayerId 7)))]
           }
       )
       " {\"owner\":0,\"printing\":3,\"cards\":[{\"printing\":1,\"identity\":{\"serial\":5,\"startingOwner\":4}},{\"printing\":2,\"identity\":{\"serial\":6,\"startingOwner\":7}}]} "

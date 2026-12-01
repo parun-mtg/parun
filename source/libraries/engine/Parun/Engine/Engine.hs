@@ -2,15 +2,18 @@
 
 module Parun.Engine.Engine where
 
+import Control.Monad ((<=<))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -388,7 +391,7 @@ determineUntap pid = do
         let reached = filter (\oid -> tapped oid && Set.member oid governed) kept
             untappedBy t = filter (hasType t) reached
         chosen <- case (reached, NonEmpty.nonEmpty (ListUtils.nubOrd (fmap untappedBy (NonEmpty.toList types)))) of
-          (first : _, Just (_ NonEmpty.:| _ : _)) -> do
+          (first : _, Just (_ :| _ : _)) -> do
             answer <- Game.choose (Prompt.ChooseCardType (Decide.deciderFor pid gs) pid first types)
             pure (if elem answer types then answer else NonEmpty.head types)
           _ -> pure (NonEmpty.head types)
@@ -822,7 +825,7 @@ placePendingTriggers boards = do
 -- trigger with no event (a state trigger, a reflexive one, a batch-wide
 -- inherent gather) fired off no ability triggering, so belongs to the first pass.
 reacts :: PendingTrigger.PendingTrigger -> Bool
-reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event Monad.<=< PendingTrigger.firedBy)
+reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event <=< PendingTrigger.firedBy)
 
 -- CR 603.3b: "if MULTIPLE ABILITIES HAVE TRIGGERED since the last time a player
 -- received priority" -- so an ability that triggers off another ability
@@ -974,7 +977,7 @@ placeChosen pending = do
   case Turn.workedMarker gs of
     Just n
       | not (null held) && not caused && List.elem controller (Game.stillPlaying gs) -> do
-          let offered = n NonEmpty.:| (filter (> n) held <> filter (< n) held)
+          let offered = n :| (filter (> n) held <> filter (< n) held)
           answered <- Game.choose (Prompt.ChooseTurnMarker (Decide.deciderFor controller gs) controller offered)
           if answered /= n && List.elem answered held
             then do
@@ -2353,9 +2356,9 @@ chooseStack n order = do
       let holding m = case Map.lookup m (GameState.parkedTurns gs) of
             Just r -> TurnRegisters.turnResume r == TurnResume.InWindow && TurnRegisters.priority r == Just p
             Nothing -> False
-          offered = n NonEmpty.:| filter (\m -> m /= n && holding m) order
+          offered = n :| filter (\m -> m /= n && holding m) order
       case offered of
-        _ NonEmpty.:| [] -> pure n
+        _ :| [] -> pure n
         _ -> do
           answered <- Game.choose (Prompt.ChooseTurnMarker (Decide.deciderFor p gs) p offered)
           pure (if List.elem answered offered then answered else n)
@@ -2597,7 +2600,7 @@ closeTurn gs =
                 -- (Game.ownLastTurn, CR 805.4). Forced here, so
                 -- no record holds the state it was read from.
                 History.pastTurns =
-                  seq (length outgoing) . (History.pastTurns (GameState.history gs) Seq.|>) $!
+                  seq (length outgoing) . (History.pastTurns (GameState.history gs) |>) $!
                     PastTurn.MkPastTurn
                       { PastTurn.activePlayers = outgoing,
                         PastTurn.events = TurnRegisters.events (GameState.turn gs),
@@ -2686,7 +2689,7 @@ advance :: Game.Type.Game ()
 advance = do
   gs <- State.get
   case Seq.viewl (TurnRegisters.remaining (GameState.turn gs)) of
-    p Seq.:< rest ->
+    p :< rest ->
       State.put
         gs
           { GameState.turn =

@@ -7,11 +7,13 @@
 -- card says.
 module Parun.Mtgish where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -243,18 +245,18 @@ card value = do
     -- card (CR 311, CR 312), which mtgish calls planar.
     kind | kind `elem` ["Card", "Scheme", "Planar"] -> do
       f <- readFace [] pairs
-      pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = f NonEmpty.:| []}
+      pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = f :| []}
     -- Its modifiers are CANDIDATES' ('Ingest.reprint'), as its type line is.
     "Vanguard" -> do
       f <- readFace ["HandModifier", "LifeModifier"] pairs
-      pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = f NonEmpty.:| []}
+      pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = f :| []}
     "Preparer" -> do
       f <- readFace ["Prepared"] pairs
       prepared <- Common.field "Prepared" pairs >>= Common.asObject
       kind <- Common.field "_OracleCard" prepared >>= Common.asText
       Monad.unless (kind == Text.pack "Card") (Left (Text.pack "_OracleCard:" <> kind))
       spell <- readFace [] prepared
-      pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Preparation, Card.faces = f NonEmpty.:| [spell]}
+      pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Preparation, Card.faces = f :| [spell]}
     _ -> Left (Text.pack "_OracleCard:" <> oracleCard)
 
 -- | One face of a card's AST, the extra keys named the card's own rather
@@ -306,7 +308,7 @@ typeLineOf value = do
 -- symbols, as Parun.Ingest does.
 manaCost :: Value.Value -> Translated ManaCost.ManaCost
 manaCost value = do
-  spelled <- Common.asArray value >>= traverse (Node.node Monad.>=> spelling)
+  spelled <- Common.asArray value >>= traverse (Node.node >=> spelling)
   Ingest.manaCost (Text.pack (concat spelled))
 
 -- | A mana symbol as MTGJSON spells it, which Parun.Ingest reads: "{2}",
@@ -370,12 +372,12 @@ rule face n = case Node.tag n of
   "PermanentLayerEffect" -> do
     (who, changes) <- pair n
     affected <- Node.node who >>= affectedOf face
-    modifications <- Common.asArray changes >>= traverse (Node.node Monad.>=> staticModification)
+    modifications <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
     static face affected (concat modifications)
   "EachPermanentLayerEffect" -> do
     (who, changes) <- pair n
     f <- permanents outermost who
-    modifications <- Common.asArray changes >>= traverse (Node.node Monad.>=> staticModification)
+    modifications <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
     static face (Affected.Matching f) (concat modifications)
   "PermanentRuleEffect" -> do
     (who, rules) <- pair n
@@ -388,7 +390,7 @@ rule face n = case Node.tag n of
   "EachPlayerEffect" -> do
     (who, effects') <- pair n
     relation <- players who
-    rows <- Common.asArray effects' >>= traverse (Node.node Monad.>=> playerRule)
+    rows <- Common.asArray effects' >>= traverse (Node.node >=> playerRule)
     pure face {Face.playerAbilities = Face.playerAbilities face <> [PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing Set.empty Nothing e | e <- rows]}
   -- "This land enters tapped" (CR 614.1d), or "... unless [condition]",
   -- which applies while the condition fails ('Oracle.Trigger.unless'); "This
@@ -432,13 +434,13 @@ rule face n = case Node.tag n of
     options <- costOptions price
     -- CR 602.2b: an "or" is a choice inside the cost (Bloodthorn Flail).
     let (c, choices) = case options of
-          only NonEmpty.:| [] -> (only, [])
+          only :| [] -> (only, [])
           _ -> (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, [options])
     keyword (Keyword.Equip Equip.MkEquip {Equip.cost = c, Equip.costChoices = choices, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
   _ -> keywordRule n >>= keyword
   where
     static f affected modifications = case modifications of
-      m : ms -> pure f {Face.staticAbilities = Face.staticAbilities f <> [staticAbility affected (m NonEmpty.:| ms)]}
+      m : ms -> pure f {Face.staticAbilities = Face.staticAbilities f <> [staticAbility affected (m :| ms)]}
       [] -> Node.untranslated n
     -- One ability defining one box is written into both, as
     -- Parun.Codec.Face writes it; the printed number in the other box wins
@@ -502,7 +504,7 @@ triggeredAbility condition m =
 -- 506.8a).
 activationRestrictions :: Node.Node -> Translated [ActivationRestriction.ActivationRestriction]
 activationRestrictions n = case Node.tag n of
-  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node Monad.>=> activationRestrictions))
+  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node >=> activationRestrictions))
   "ActivateOnlyAsASorcery" -> Right [ActivationRestriction.SorcerySpeed]
   "ActivateOnlyAsAnInstant" -> Right [ActivationRestriction.InstantSpeed]
   "ActivateOnlyOnceEachTurn" -> Right [ActivationRestriction.TimesEachTurn 1]
@@ -514,7 +516,7 @@ activationRestrictions n = case Node.tag n of
   _ -> Node.untranslated n
   where
     onlyIf c = case Node.tag c of
-      "And" -> fmap concat (Node.arguments c >>= traverse (Node.node Monad.>=> onlyIf))
+      "And" -> fmap concat (Node.arguments c >>= traverse (Node.node >=> onlyIf))
       -- CR 506.8a.
       "IsBeforeAttackersDeclared" | Maybe.isNothing (Node.args c) -> Right [ActivationRestriction.BeforeStep (Phase.Combat CombatStep.DeclareAttackers)]
       "PlayerPassesFilter" -> do
@@ -663,7 +665,7 @@ keywordRule n = case Node.tag n of
         colours <- Node.child from
         case Node.tag colours of
           "Colors" -> do
-            cs <- Node.arguments colours >>= traverse (Node.node Monad.>=> colour)
+            cs <- Node.arguments colours >>= traverse (Node.node >=> colour)
             case cs of
               [c] -> Right (Keyword.Protection (Protection.MkProtection (Filter.HasColor c) Nothing))
               _ -> Node.untranslated colours
@@ -729,7 +731,7 @@ costOf :: Value.Value -> Translated (Cost.Cost Keyword.Keyword)
 costOf value = do
   n <- Node.node value
   parts <- case Node.tag n of
-    "And" -> Node.arguments n >>= traverse (Node.node Monad.>=> costPart)
+    "And" -> Node.arguments n >>= traverse (Node.node >=> costPart)
     _ -> fmap pure (costPart n)
   let manas = Either.lefts parts
       components = Either.rights parts
@@ -878,7 +880,7 @@ trigger n = case Node.tag n of
   -- every one of them names: whichever slot the event that fired bound
   -- (Ornery Goblin's "that creature", the attacker or the blocker).
   "Or" -> do
-    events <- Node.argument n >>= Common.asArray >>= traverse (Node.node Monad.>=> trigger)
+    events <- Node.argument n >>= Common.asArray >>= traverse (Node.node >=> trigger)
     case fmap (bindings . snd) events of
       first : rest -> Right (TriggerCondition.AnyOf (fmap fst events), outermost {bindings = List.foldl' (\a b -> Map.mapMaybe id (Map.intersectionWith either' a b)) first rest})
       [] -> Node.untranslated n
@@ -1070,7 +1072,7 @@ data Context = MkContext
 -- | The one slot a binding names, if it names one.
 onlySlot :: NonEmpty.NonEmpty SlotName.SlotName -> Maybe SlotName.SlotName
 onlySlot slots = case slots of
-  s NonEmpty.:| [] -> Just s
+  s :| [] -> Just s
   _ -> Nothing
 
 -- | An ability's context before its trigger event or targets name anything.
@@ -1211,7 +1213,7 @@ clauses context actions = do
             (condition', body) <- pair gate
             done <- Node.node condition'
             Monad.unless (Node.tag done == "CostWasPaid") (Node.untranslated done)
-            es <- Common.asArray body >>= traverse (Node.node Monad.>=> effects context)
+            es <- Common.asArray body >>= traverse (Node.node >=> effects context)
             let asked = (clause (Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst) abandon, False)
             fmap ([asked, (clause Optionality.Mandatory (concat es), True)] <>) (steps rest)
       -- "You may pay [cost]. If you do, [instructions]" (CR 118.12), and
@@ -1229,7 +1231,7 @@ clauses context actions = do
             (condition', body) <- pair gate
             paid <- Node.node condition'
             Monad.unless (Node.tag paid == "CostWasPaid") (Node.untranslated paid)
-            es <- Common.asArray body >>= traverse (Node.node Monad.>=> effects context)
+            es <- Common.asArray body >>= traverse (Node.node >=> effects context)
             let gated = (clause Optionality.Mandatory (concat es)) {Clause.payGate = Just (payGate payer branch options)}
             fmap ((gated, False) :) (steps rest)
       n : rest -> do
@@ -1406,7 +1408,7 @@ effects context n = case Node.tag n of
       bound <- case ref of
         ObjectRef.InSlot name -> pure name
         _ -> Node.untranslated n
-      rs <- Common.asArray rules >>= traverse (Node.node Monad.>=> combatRestriction (Affected.Matching Filter.IsSource))
+      rs <- Common.asArray rules >>= traverse (Node.node >=> combatRestriction (Affected.Matching Filter.IsSource))
       barred <- traverse (maybe (Node.untranslated n) pure . unblockable) rs
       pure [Effect.ForbidBeingBlocked ForbidBeingBlocked.MkForbidBeingBlocked {ForbidBeingBlocked.duration = duration, ForbidBeingBlocked.affected = Filter.IsBound bound, ForbidBeingBlocked.blockers = blockers} | blockers <- barred]
     unblockable r = case r of
@@ -1414,7 +1416,7 @@ effects context n = case Node.tag n of
       _ -> Nothing
     modify ref changes until' = do
       duration <- Node.node until' >>= expiration
-      ms <- Common.asArray changes >>= traverse (Node.node Monad.>=> staticModification)
+      ms <- Common.asArray changes >>= traverse (Node.node >=> staticModification)
       pure [Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = duration, ModifyTarget.modification = m, ModifyTarget.ref = ref, ModifyTarget.each = Nothing} | m <- concat ms]
 
 -- | An instruction a player follows: "you", or the player named.
@@ -1453,7 +1455,7 @@ playerEffects context who n = case Node.tag n of
   "CreateTokens" -> do
     (tokensValue, riders) <- pair n
     Common.asArray riders >>= \rs -> Monad.unless (null rs) (Node.untranslated n)
-    tokens <- Common.asArray tokensValue >>= traverse (Node.node Monad.>=> creatable context)
+    tokens <- Common.asArray tokensValue >>= traverse (Node.node >=> creatable context)
     pure [Effect.Create Create.MkCreate {Create.quantity = q, Create.card = c, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing} | (q, c) <- tokens]
   _ -> Node.untranslated n
   where
@@ -1547,7 +1549,7 @@ addition p =
 -- of an "or" the kind the mode chooses.
 productions :: Context -> Node.Node -> Translated [ManaProduction.ManaProduction]
 productions context n = case Node.tag n of
-  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node Monad.>=> productions context))
+  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node >=> productions context))
   "Or" -> do
     options <- Node.arguments n
     case manaChoice context of
@@ -1619,11 +1621,11 @@ creatable context n = case Node.tag n of
           "SubtypesList" -> Node.arguments subtypesNode >>= traverse Common.asText
           _ -> Node.untranslated subtypesNode
         subtypes <- traverse (Ingest.enumWord "subtype") subtypeNames
-        keywords <- Common.asArray rulesValue >>= traverse (Node.node Monad.>=> keywordRule)
+        keywords <- Common.asArray rulesValue >>= traverse (Node.node >=> keywordRule)
         let line = TypeLine.MkTypeLine Set.empty (Set.fromList types) (ListUtils.nubOrd (subtypes :: [Subtype.Subtype]))
             name = CardName.MkCardName (Text.unwords (subtypeNames <> [Text.pack "Token"]))
             face = Oracle.Face.bare name Nothing Nothing (Set.fromList colours) line (Just (Power.MkPower (Quantity.Literal power))) (Just (Toughness.MkToughness (Quantity.Literal toughness))) (Map.fromListWith (+) (fmap (\k -> (k, 1)) keywords))
-        Right (Quantity.Literal 1, Card.MkCard Layout.Normal (face NonEmpty.:| []) False)
+        Right (Quantity.Literal 1, Card.MkCard Layout.Normal (face :| []) False)
       _ -> Node.untranslated n
   _ -> Node.untranslated n
 
@@ -1775,7 +1777,7 @@ permanents context value = do
 
 conjunction :: Context -> Node.Node -> Translated [Filter]
 conjunction context n = case Node.tag n of
-  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node Monad.>=> conjunction context))
+  "And" -> fmap concat (Node.arguments n >>= traverse (Node.node >=> conjunction context))
   "AnyPermanent" -> Right []
   _ -> fmap pure (atom context n)
 
@@ -1942,8 +1944,8 @@ spellFilter n = case Node.tag n of
   "IsLandType" -> subtype
   "IsArtifactType" -> subtype
   "IsEnchantmentType" -> subtype
-  "And" -> fmap Filter.And (Node.arguments n >>= traverse (Node.node Monad.>=> spellFilter))
-  "Or" -> fmap Filter.Or (Node.arguments n >>= traverse (Node.node Monad.>=> spellFilter))
+  "And" -> fmap Filter.And (Node.arguments n >>= traverse (Node.node >=> spellFilter))
+  "Or" -> fmap Filter.Or (Node.arguments n >>= traverse (Node.node >=> spellFilter))
   _ -> Node.untranslated n
   where
     subtype = fmap Filter.HasSubtype (Node.argument n >>= Common.asText >>= Ingest.enumWord "subtype")

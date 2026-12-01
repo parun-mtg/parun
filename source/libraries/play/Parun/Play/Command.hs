@@ -18,6 +18,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -252,13 +253,13 @@ game client send stored kept watchers breathe options prior registry settings de
       entries <- IORef.newIORef Seq.empty
       -- The game and depth the pending prompt was asked at.
       pending <- IORef.newIORef Nothing
-      let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (Seq.|>)), Search.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
+      let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Search.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
           interrupted e = case e of
             Exception.UserInterrupt -> pure (Left (Text.pack "interrupted"))
             _ -> Exception.throwIO e
           conceded (MkConceded pid) = do
             asked <- IORef.readIORef pending
-            Monad.forM_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (Seq.|> Record.conceding (labels count) gs depth pid)
+            Monad.forM_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)
             pure (Left (Text.pack "conceded"))
       outcome <- Game.run (rewinding leavingIO) reference settings (PlayOptions.limits options) observers seats generator orders matchup `Exception.catches` [Exception.Handler interrupted, Exception.Handler conceded]
       timeline <- IORef.readIORef entries

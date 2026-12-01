@@ -1,6 +1,6 @@
 module Parun.Codec.OfferNamedCopySpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.OfferNamedCopy as OfferNamedCopy
@@ -31,7 +31,7 @@ payThree =
   PayGate.MkPayGate
     { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
       PayGate.grouping = PayerGrouping.Severally,
-      PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} NonEmpty.:| []),
+      PayGate.cost = CostChoice.MkCostChoice (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []} :| []),
       PayGate.basis = Nothing,
       PayGate.branch = PayBranch.IfPaid,
       PayGate.obligation = PayObligation.Optional,

@@ -10,6 +10,7 @@ module Parun.ZoneTriggerSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -1692,10 +1693,10 @@ representativeEvents cond =
           (DamageEvent.MkDamageEvent departed (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat)
       -- A row whose arm reads no arrival table, which is every arm but one.
       noTable e = (Map.empty, e)
-      one e = noTable e NonEmpty.:| []
+      one e = noTable e :| []
       becameTargetEvents c =
         let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c)))
-         in targeting (Recipient.ToObject departed) NonEmpty.:| [targeting (Recipient.ToPlayer S.alice) | Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c))]
+         in targeting (Recipient.ToObject departed) :| [targeting (Recipient.ToPlayer S.alice) | Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c))]
       -- The batch's CR 400.7e table, with the sacrificed permanent's graveyard
       -- arrival in it -- Event.Trigger.eventTriggersGiven's `becameInGraveyard` for a sacrifice
       -- that reached a graveyard.
@@ -1711,7 +1712,7 @@ representativeEvents cond =
         TriggerCondition.Enters t -> case EntersTrigger.permanent t of
           ActingPermanent.Self ->
             noTable (moved Zone.Stack Zone.Battlefield)
-              NonEmpty.:| [noTable (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))]
+              :| [noTable (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))]
           ActingPermanent.Matching _ -> one (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))
         TriggerCondition.StepBegins (StepBegins.MkStepBegins phase _ _) -> one (GameEvent.StepBegan (StepBegan.MkStepBegan phase S.alice))
         -- CR 603.8: a state trigger matches a game STATE, so no log entry fires
@@ -1733,7 +1734,7 @@ representativeEvents cond =
                 DamageRecipient.Permanent {} -> Recipient.ToCreature arrived
               events = [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed recipient 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing kind)) | kind <- kinds, recipient <- recipients]
            in case events of
-                event : rest -> event NonEmpty.:| rest
+                event : rest -> event :| rest
                 [] -> one combatDamage
         -- CR 120.3's event pointed the other way, at the BEARER -- so the pair
         -- really matches. TWO of them, combat and noncombat, because this
@@ -1741,17 +1742,17 @@ representativeEvents cond =
         -- kind and not the other would come apart here.
         TriggerCondition.IsDealtDamage _ ->
           noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToCreature departed) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat))
-            NonEmpty.:| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToCreature departed) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))]
+            :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToCreature departed) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))]
         -- CR 120.3's event pointed at a player, alice being the "you", in both
         -- kinds for the arm above's reason. A reading that admits the player's
         -- planeswalkers admits damage to one too, so its second event names one.
         TriggerCondition.PlayerIsDealtDamage watched
           | PlayerIsDealtDamage.orTheirPlaneswalkers watched ->
               noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))
-                NonEmpty.:| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlaneswalker departed) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))]
+                :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlaneswalker departed) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))]
         TriggerCondition.PlayerIsDealtDamage _ ->
           noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat))
-            NonEmpty.:| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))]
+            :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))]
         -- The same one event, and NOT because the batch reading matches nothing:
         -- Event.matchesTrigger answers alike for both (its batch arm delegates to
         -- DealsDamage's), CR 603.2c's once-per-step scoping living in
@@ -1760,7 +1761,7 @@ representativeEvents cond =
         TriggerCondition.PermanentsDealDamageToPlayer p
           | PermanentsDealDamageToPlayer.orBattle p ->
               noTable combatDamage
-                NonEmpty.:| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed (Recipient.ToBattle arrived) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))]
+                :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed (Recipient.ToBattle arrived) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Combat))]
         TriggerCondition.PermanentsDealDamageToPlayer _ -> one combatDamage
         -- CR 726.2's and CR 727.2's damage, dealt to alice: the inherent
         -- abilities' "you" is the monarch or the holder, the player hit.
@@ -1784,13 +1785,13 @@ representativeEvents cond =
         TriggerCondition.Discards discardTrigger -> case DiscardTrigger.way discardTrigger of
           DiscardWay.AnyDiscard ->
             noTable (discarded DiscardCause.Ordinary Nothing Nothing)
-              NonEmpty.:| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing Nothing), noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
+              :| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing Nothing), noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
           DiscardWay.Cycled ->
             noTable (discarded DiscardCause.ToPayCyclingCost Nothing Nothing)
-              NonEmpty.:| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
+              :| [noTable (discarded DiscardCause.ToPayCyclingCost Nothing (Just 2))]
           DiscardWay.ExiledForMadness ->
             noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) Nothing)
-              NonEmpty.:| [noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) (Just 2))]
+              :| [noTable (discarded DiscardCause.Ordinary (Just MadnessCost.OwnManaCost) (Just 2))]
           where
             discarded cause madness announcedX = GameEvent.Discarded (Discarded.MkDiscarded S.alice departed cause madness Nothing announcedX)
         -- The ordinal matches the condition's own, so the event is one this
@@ -1815,7 +1816,7 @@ representativeEvents cond =
             AttackedSubject.Related _ kinds
               | Set.member AttackTargetKind.OfPlaneswalker kinds ->
                   noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlayer S.bob)))
-                    NonEmpty.:| [noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlaneswalker departed)))]
+                    :| [noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlaneswalker departed)))]
             _ -> one (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlayer S.bob)))
           -- CR 508.3d's once-per-DECLARATION event, naming the player who
           -- declared, which is the ONLY thing it carries.
@@ -1849,7 +1850,7 @@ representativeEvents cond =
           -- intersection is the fence for exactly that.
           (BlockRole.Attacker, BlockCount.AtLeast {}) ->
             noTable (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked departed S.carol (Set.singleton (ObjectId.MkObjectId 41))))
-              NonEmpty.:| [noTable (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = ObjectId.MkObjectId 42, BecameBlocking.attacker = departed, BecameBlocking.producer = BlockProducer.PutOntoBattlefield, BecameBlocking.attackerWasBlocked = True, BecameBlocking.blockersBefore = Set.singleton (ObjectId.MkObjectId 43), BecameBlocking.blockerSnapshot = S.permanentSnapshot (ObjectId.MkObjectId 42) S.alice 0, BecameBlocking.attackerSnapshot = S.permanentSnapshot departed S.alice 0}))]
+              :| [noTable (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = ObjectId.MkObjectId 42, BecameBlocking.attacker = departed, BecameBlocking.producer = BlockProducer.PutOntoBattlefield, BecameBlocking.attackerWasBlocked = True, BecameBlocking.blockersBefore = Set.singleton (ObjectId.MkObjectId 43), BecameBlocking.blockerSnapshot = S.permanentSnapshot (ObjectId.MkObjectId 42) S.alice 0, BecameBlocking.attackerSnapshot = S.permanentSnapshot departed S.alice 0}))]
         -- CR 603.6: one move into the zone the trigger names, from the first
         -- origin it admits, and CR 713.8's second card, which a CardArrived
         -- event announces rather than a Moved one: the floor has to hold for
@@ -1861,7 +1862,7 @@ representativeEvents cond =
           | otherwise ->
               let origin = maybe Zone.Hand fst (Set.minView (PutIntoZoneTrigger.from t))
                   to = PutIntoZoneTrigger.to t
-               in noTable (moved origin to) NonEmpty.:| [noTable (GameEvent.CardArrived (ZoneChange.MkZoneChange departed arrived Zone.Battlefield to))]
+               in noTable (moved origin to) :| [noTable (GameEvent.CardArrived (ZoneChange.MkZoneChange departed arrived Zone.Battlefield to))]
         -- CR 603.6c: one departure for each destination the trigger names, the
         -- floor having to hold for every one. With none named, two public and a
         -- hidden destination and CR 800.4a's departure from the game, the roads
@@ -1874,7 +1875,7 @@ representativeEvents cond =
         -- second public destination stands in for a refused graveyard.
         TriggerCondition.Leaves t -> case NonEmpty.nonEmpty [noTable (moved Zone.Battlefield (OwnedZone.zone z)) | z <- Set.toList (LeavesTrigger.destinations t)] of
           Just events -> events
-          Nothing -> noTable (leftTheGameFrom Zone.Battlefield) NonEmpty.:| [noTable (moved Zone.Battlefield zone) | zone <- [Zone.Graveyard, Zone.Exile, Zone.Hand], zone `notElem` Set.map OwnedZone.zone (LeavesTrigger.excluded t)]
+          Nothing -> noTable (leftTheGameFrom Zone.Battlefield) :| [noTable (moved Zone.Battlefield zone) | zone <- [Zone.Graveyard, Zone.Exile, Zone.Hand], zone `notElem` Set.map OwnedZone.zone (LeavesTrigger.excluded t)]
         -- The zone read on the DEPARTURE side instead: every destination the
         -- trigger admits has the same floor, so one event out of the zone it
         -- names says as much as a list would. With none named, a move reaching
@@ -1885,7 +1886,7 @@ representativeEvents cond =
           let from = LeavesZoneTrigger.from t
            in case LeavesZoneTrigger.to t of
                 Just to -> one (moved from to)
-                Nothing -> noTable (moved from Zone.Battlefield) NonEmpty.:| [noTable (moved from Zone.Hand), noTable (leftTheGameFrom from)]
+                Nothing -> noTable (moved from Zone.Battlefield) :| [noTable (moved from Zone.Hand), noTable (leftTheGameFrom from)]
         -- CR 701.6a's event for the kind: both arms carry the same record, so
         -- the floor is the same for each -- empty, the condition binding nothing.
         TriggerCondition.Countered t ->
@@ -1929,7 +1930,7 @@ representativeEvents cond =
                 (CounterMotion.Removed, Nothing) -> GameEvent.CountersRemoved (CounterChange.MkCounterChange departed kind 3 1 (S.permanentSnapshot departed S.alice 0))
               onPlayer = GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced S.alice S.bob PlayerCounterKind.Poison 0 (Maybe.fromMaybe 1 threshold))
            in case (holder, motion, which) of
-                (CounterHolder.Permanent _ (Just _), CounterMotion.Put _, WhichCounters.OfAnyKind) -> noTable onPermanent NonEmpty.:| [noTable onPlayer]
+                (CounterHolder.Permanent _ (Just _), CounterMotion.Put _, WhichCounters.OfAnyKind) -> noTable onPermanent :| [noTable onPlayer]
                 _ -> one onPermanent
         -- CR 717.2a's own event, on `departed` and not the bearer, the arm above's
         -- shape: the pair does not match, which is what pins the floor.
@@ -1943,9 +1944,9 @@ representativeEvents cond =
           let cast = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics (Just Zone.Hand) Nothing Map.empty Set.empty Nothing))
               copied = noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived))
            in case copies of
-                Copies.NoCopies -> cast NonEmpty.:| []
-                Copies.AlsoCopies -> cast NonEmpty.:| [copied]
-                Copies.OnlyCopies -> copied NonEmpty.:| []
+                Copies.NoCopies -> cast :| []
+                Copies.AlsoCopies -> cast :| [copied]
+                Copies.OnlyCopies -> copied :| []
         -- CR 602.2b's activation, binding the ability and its activator.
         TriggerCondition.AbilityActivated _ -> one (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility) Nothing))
         -- CR 601.2c's event. Under a Self subject, the bearer is the targeted
@@ -1986,7 +1987,7 @@ representativeEvents cond =
         -- binds and another does not must not be claimed.
         TriggerCondition.AnyOf conditions -> case conditions of
           [] -> one (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice))
-          c : cs -> Foldable.foldr1 (<>) (fmap representativeEvents (c NonEmpty.:| cs))
+          c : cs -> Foldable.foldr1 (<>) (fmap representativeEvents (c :| cs))
         -- The narrowed condition's own events: the cause narrows which of them
         -- match, never what a matched one binds.
         TriggerCondition.CausedBy narrowed -> representativeEvents (CausedBy.condition narrowed)
@@ -1999,7 +2000,7 @@ representativeEvents cond =
         TriggerCondition.TurnedFaceUp trigger -> case TurnedFaceUpTrigger.permanent trigger of
           ActingPermanent.Self ->
             noTable (GameEvent.TurnedFaceUp TurnedFaceUp.MkTurnedFaceUp {TurnedFaceUp.object = departed, TurnedFaceUp.player = S.alice, TurnedFaceUp.announcedX = Just 3})
-              NonEmpty.:| [noTable (GameEvent.TurnedFaceUp TurnedFaceUp.MkTurnedFaceUp {TurnedFaceUp.object = departed, TurnedFaceUp.player = S.alice, TurnedFaceUp.announcedX = Nothing})]
+              :| [noTable (GameEvent.TurnedFaceUp TurnedFaceUp.MkTurnedFaceUp {TurnedFaceUp.object = departed, TurnedFaceUp.player = S.alice, TurnedFaceUp.announcedX = Nothing})]
           ActingPermanent.Matching _ -> one (GameEvent.TurnedFaceUp TurnedFaceUp.MkTurnedFaceUp {TurnedFaceUp.object = departed, TurnedFaceUp.player = S.alice, TurnedFaceUp.announcedX = Just 3})
         -- CR 701.27a's own event, and the only one this condition admits, on
         -- `departed`, the BEARER, naming under intoItself the Goblin Piker the
@@ -2073,7 +2074,7 @@ representativeEvents cond =
         -- (Kresh the Bloodbraided Avatar) is offered a sacrifice it admits.
         TriggerCondition.PermanentSacrificed t ->
           let sacrificed = GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed S.alice departed (Maybe.fromMaybe SacrificeCause.Ordinary (SacrificeTrigger.cause t)))
-           in (buried, sacrificed) NonEmpty.:| [noTable sacrificed]
+           in (buried, sacrificed) :| [noTable sacrificed]
         -- CR 603.3b's own event, and the only one this condition admits. The
         -- pair does NOT actually match here -- `departed` projects as no Saga on
         -- the empty board Event.matchesTrigger is asked about -- which is fine
@@ -2133,7 +2134,7 @@ representativeEvents cond =
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _)
           | PlayerActed.action watched == PlayerAction.RollDice ->
               noTable (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.bob))
-                NonEmpty.:| [noTable (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13))]
+                :| [noTable (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13))]
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob))
         -- CR 603.9's own event, the PlayerActs arm's shape and reasoning.
         TriggerCondition.PlayerLosesGame _ -> one (GameEvent.LostTheGame S.bob)
@@ -2144,7 +2145,7 @@ representativeEvents cond =
         -- binned a card, which is what parts the floor from the ceiling.
         TriggerCondition.PlayerManifestsDread _ ->
           noTable (GameEvent.ManifestedDread (ManifestedDread.MkManifestedDread S.bob Seq.empty))
-            NonEmpty.:| [noTable (GameEvent.ManifestedDread (ManifestedDread.MkManifestedDread S.bob (Seq.singleton arrived)))]
+            :| [noTable (GameEvent.ManifestedDread (ManifestedDread.MkManifestedDread S.bob (Seq.singleton arrived)))]
         -- CR 700.17's own event: facing a dilemma binds nothing.
         TriggerCondition.PlayerFacesDilemma _ -> one (GameEvent.FacedDilemma (FacedDilemma.MkFacedDilemma S.bob departed))
         -- CR 700.13's own event: committing a crime binds nothing.

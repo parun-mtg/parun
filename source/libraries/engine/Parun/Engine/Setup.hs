@@ -1,5 +1,6 @@
 module Parun.Engine.Setup where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
@@ -498,7 +499,7 @@ createDeck pid deck = do
   -- another copy of the printing in the library is no commander.
   Monad.forM_ designatedIds $ \printingId -> do
     oid <- createInCommandZone pid printingId
-    identity <- State.gets (Game.lookupObject oid Monad.>=> Object.identity)
+    identity <- State.gets (Game.lookupObject oid >=> Object.identity)
     Monad.forM_ identity (State.modify' . Commander.designate pid)
   -- CR 103.2a / CR 702.139b: the starting deck, recorded once for this game --
   -- rule 103.2a names a moment before the game begins, and by the time a

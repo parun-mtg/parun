@@ -11,6 +11,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -2179,7 +2180,7 @@ elfBoard printing n =
           (\(oids, gs) _ -> let (oid, next) = S.addPermanent printing S.alice gs in (oids <> [oid], next))
           ([], placed)
           (replicate (n - 1) ())
-   in (first NonEmpty.:| rest, final)
+   in (first :| rest, final)
 
 -- Alice paying {G} out of CR 601.2g's window: what it offered, whether the cost
 -- was paid, and the board it left.

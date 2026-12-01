@@ -10,6 +10,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -1180,7 +1181,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         outerId = ObjectId.MkObjectId 9001
         parent =
           g2
-            { GameState.outsideObjects = Map.singleton outerId (OutsideObject.MkOutsideObject S.alice printingId Facing.FaceUp (ComponentCard.MkComponentCard printingId Nothing Nothing NonEmpty.:| []))
+            { GameState.outsideObjects = Map.singleton outerId (OutsideObject.MkOutsideObject S.alice printingId Facing.FaceUp (ComponentCard.MkComponentCard printingId Nothing Nothing :| []))
             }
         sub0 = Setup.subgameStateFrom S.alice parent
         (_, crossedSub) = Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice outerId sub0
@@ -1283,7 +1284,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     academy <- S.printingOf s registry "Academy at Tolaria West"
     tazeem <- S.printingOf s registry "Tazeem"
     let planes p = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.singleton p 1)}
-        game = Setup.newGame S.performer ((S.alice, planes academy) NonEmpty.:| [(S.bob, planes tazeem)])
+        game = Setup.newGame S.performer ((S.alice, planes academy) :| [(S.bob, planes tazeem)])
         ((_, started), shuffles) = State.runState (Engine.runGame (recordShuffles S.identityAnswer) (Setup.gameWith communalPlanes S.bothPlayers) game) []
         planar = Set.fromList (Planechase.faceUp started <> Planechase.deckOf S.bob started)
     Spec.assertEqWith s "one plane is face up and the other in the communal deck" (length (Planechase.faceUp started), length (Planechase.deckOf S.bob started)) (1, 1)

@@ -8,10 +8,12 @@ module Parun.FilterPositionLintSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
+import Data.Sequence (ViewL ((:<)), (<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -1195,10 +1197,10 @@ afterChoice answers modal =
       rest mode = case Seq.breakl (any chosen . Clause.effects) (Mode.clauses mode) of
         (_, after) -> case Seq.viewl after of
           Seq.EmptyL -> Nothing
-          chooser Seq.:< later ->
+          chooser :< later ->
             Just
               ( Mode.MkMode
-                  (chooser {Clause.condition = Nothing, Clause.payGate = Nothing, Clause.effects = Seq.drop 1 (Seq.dropWhileL (not . chosen) (Clause.effects chooser))} Seq.<| later)
+                  (chooser {Clause.condition = Nothing, Clause.payGate = Nothing, Clause.effects = Seq.drop 1 (Seq.dropWhileL (not . chosen) (Clause.effects chooser))} <| later)
                   Map.empty
               )
    in CardSpec.modalFilters modal {Modal.modes = Seq.fromList (Maybe.mapMaybe rest (Foldable.toList (Modal.modes modal)))}
@@ -3462,7 +3464,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                               PayGate.MkPayGate
                                 { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
                                   PayGate.grouping = PayerGrouping.Severally,
-                                  PayGate.cost = CostChoice.MkCostChoice (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) buried Set.empty)] NonEmpty.:| []),
+                                  PayGate.cost = CostChoice.MkCostChoice (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) buried Set.empty)] :| []),
                                   PayGate.basis = Nothing,
                                   PayGate.branch = PayBranch.IfNotPaid,
                                   PayGate.obligation = PayObligation.Optional,
@@ -3670,7 +3672,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
           PayGate.MkPayGate
             { PayGate.payer = PlayerRef.Relative PlayerRelation.You,
               PayGate.grouping = PayerGrouping.Severally,
-              PayGate.cost = CostChoice.MkCostChoice (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [] NonEmpty.:| []),
+              PayGate.cost = CostChoice.MkCostChoice (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [] :| []),
               PayGate.basis = Nothing,
               PayGate.branch = PayBranch.IfNotPaid,
               PayGate.obligation = PayObligation.Optional,
@@ -4452,7 +4454,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- draw and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
-    let together = PlayerRef.Together (PlayerRef.Relative PlayerRelation.You NonEmpty.:| [PlayerRef.Relative PlayerRelation.Opponent])
+    let together = PlayerRef.Together (PlayerRef.Relative PlayerRelation.You :| [PlayerRef.Relative PlayerRelation.Opponent])
         planted effect = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.HasCardType CardType.Creature))) effect]}
     Spec.assertEqWith s "a planted draw is seen" (strayTogethers (planted (Effect.Draw (Draw.MkDraw together (Quantity.Type.Literal 1) Nothing Nothing)))) 1
     Spec.assertEqWith s "a planted gain is not" (strayTogethers (planted (Effect.GainLife (PlayerQuantity.MkPlayerQuantity together (Quantity.Type.Literal 1))))) 0

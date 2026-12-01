@@ -10,6 +10,7 @@ module Parun.PlanechaseSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -109,7 +110,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     tazeem <- S.printingOf s registry "Tazeem"
     let alices = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList [academy, tazeem]))}
         bobs = Deck.fromCards (Map.singleton forest 20)
-        started = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) NonEmpty.:| [(S.bob, bobs)]))
+        started = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) ((S.alice, alices) :| [(S.bob, bobs)]))
     Spec.assertEqWith s "one plane is face up" (length (Planechase.faceUp started)) 1
     Spec.assertEqWith s "and the other is still alice's planar deck" (length (Planechase.deckOf S.alice started)) 1
     Spec.assertEqWith s "and neither is in her library" (length (Game.zoneMembers Zone.Library S.alice started)) 13
@@ -790,8 +791,8 @@ grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
     planes <- traverse (S.printingOf s registry) ["Tazeem", "Academy at Tolaria West", "Naya"]
     let deck = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))}
         pids = fmap PlayerId.MkPlayerId [0 .. 7]
-        start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 NonEmpty.:| drop 1 pids))
-        started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 NonEmpty.:| drop 1 pids)))
+        start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
+        started = S.runPure S.identityAnswer start (Setup.newGame (Resolve.performHandAction Resolve.noSubgame) (fmap (\pid -> (pid, deck)) (PlayerId.MkPlayerId 0 :| drop 1 pids)))
         faceUps = List.sort [(Projection.controllerOf oid started, fmap Object.owner (Game.lookupObject oid started)) | oid <- Planechase.faceUp started]
         holders = List.sort [(Just pid, Just pid) | pid <- fmap TurnMarker.holder (GameState.turnMarkers started)]
     Spec.assertEqWith s "the premise: two markers" (length (GameState.turnMarkers started)) 2
@@ -973,7 +974,7 @@ meleePlanarBoard s registry n seats = do
   planar <- traverse (\(pid, order) -> (\planes -> (pid, Map.fromSet (const 1) (Set.fromList planes))) <$> traverse (S.printingOf s registry) order) seats
   let pids = fmap PlayerId.MkPlayerId [0 .. n - 1]
       deck pid = (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = maybe Map.empty (Map.singleton SideDeck.Planar) (List.lookup pid planar)}
-      start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 NonEmpty.:| drop 1 pids))
+      start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
       built = S.runPure S.identityAnswer start (mapM_ (\pid -> Setup.createDeck pid (deck pid)) pids)
       rank order oid = maybe (length order) (\face -> Maybe.fromMaybe (length order) (List.elemIndex (Face.name face) (fmap (CardName.MkCardName . Text.pack) order))) (Game.faceOf oid built)
       stacked = Game.overSideDecks SideDeck.Planar (Map.mapWithKey (\pid d -> maybe d (\order -> Seq.sortOn (rank order) d) (List.lookup pid seats))) built

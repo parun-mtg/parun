@@ -12,6 +12,7 @@ import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
 import qualified Data.Graph as Graph
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
@@ -3975,9 +3976,9 @@ withColors mode new old = case mode of
 -- type line and enchant.
 grantedDefiningParts :: Rewrite.Modification -> NonEmpty.NonEmpty Rewrite.Modification
 grantedDefiningParts m = case m of
-  Modification.GainKeyword Keyword.Type.Devoid -> m NonEmpty.:| [Modification.Colors ChangeMode.Replace Set.empty]
-  Modification.GainKeyword Keyword.Type.Changeling -> m NonEmpty.:| [Modification.AddEveryCreatureSubtype]
-  _ -> m NonEmpty.:| []
+  Modification.GainKeyword Keyword.Type.Devoid -> m :| [Modification.Colors ChangeMode.Replace Set.empty]
+  Modification.GainKeyword Keyword.Type.Changeling -> m :| [Modification.AddEveryCreatureSubtype]
+  _ -> m :| []
 
 -- Can a layer-6 removal cost this ability its effect, `lowest` being CR 613.6's
 -- decision layer? An ability with a part below layer 6 has started to apply, so

@@ -1,7 +1,7 @@
 module Parun.Codec.ChosenQualitySpec where
 
 import qualified Data.Either as Either
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
 import qualified Parun.Codec.ChosenQuality as ChosenQuality
 import qualified Parun.JsonCodec.Codec as Codec
@@ -72,7 +72,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType (Just (Subtype.Elf NonEmpty.:| [Subtype.Goblin])))
+      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType (Just (Subtype.Elf :| [Subtype.Goblin])))
       " {\"type\":\"Subtype\",\"value\":{\"among\":[\"Elf\",\"Goblin\"],\"family\":\"CreatureType\"}} "
   Spec.it s "Subtype second and distinct (Illusionary Terrain)" $
     Common.assertCodec
@@ -96,7 +96,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.CardType [] (Just (CardType.Artifact NonEmpty.:| [CardType.Enchantment])))
+      (ChosenQuality.CardType [] (Just (CardType.Artifact :| [CardType.Enchantment])))
       " {\"type\":\"CardType\",\"value\":{\"among\":[\"Artifact\",\"Enchantment\"]}} "
   Spec.it s "Parity (Gollum, Riddle Master)" $
     Common.assertCodec
@@ -108,7 +108,7 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     Common.assertCodec
       s
       ChosenQuality.codec
-      (ChosenQuality.Word (Text.pack "Khans" NonEmpty.:| [Text.pack "Dragons"]))
+      (ChosenQuality.Word (Text.pack "Khans" :| [Text.pack "Dragons"]))
       " {\"type\":\"Word\",\"value\":[\"Khans\",\"Dragons\"]} "
   Spec.it s "Letter (_____ _____ Rocketship)" $
     Common.assertCodec

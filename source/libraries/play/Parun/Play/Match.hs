@@ -10,9 +10,11 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
@@ -145,7 +147,7 @@ rows key outcome kept = case outcome of
 
 -- | A pair of decks, seat 1's first.
 both :: (Deck.Deck, Deck.Deck) -> NonEmpty.NonEmpty Deck.Deck
-both (one, two) = one NonEmpty.:| [two]
+both (one, two) = one :| [two]
 
 -- | The registry, beneath what a game keeps ('Played').
 lifted :: (Monad m) => Registry.Registry m -> Registry.Registry (State.StateT Played m)
@@ -153,7 +155,7 @@ lifted = Registry.hoist Trans.lift
 
 -- | Keeps an answer's entry, after those before it.
 sink :: (Monad m) => Timed.Timed -> Game.Play (State.StateT Played m) ()
-sink entry = Game.underneath (State.modify' (\played -> played {timeline = timeline played Seq.|> entry}))
+sink entry = Game.underneath (State.modify' (\played -> played {timeline = timeline played |> entry}))
 
 -- | Keeps the position of each decision at priority in the main game
 -- (Search.featuresOfAll), after those before it.
@@ -165,7 +167,7 @@ positioning =
           | null (Asked.enclosing asked) ->
               let gs = Asked.game asked
                   position = Position.MkPosition {Position.turn = TurnRegisters.turnNumber (GameState.turn gs), Position.features = Search.featuresOfAll gs}
-               in position `seq` Game.underneath (State.modify' (\played -> played {positions = positions played Seq.|> position}))
+               in position `seq` Game.underneath (State.modify' (\played -> played {positions = positions played |> position}))
         _ -> pure (),
       Observer.after = \_ _ -> pure ()
     }

@@ -2,15 +2,18 @@
 
 module Parun.Engine.Game where
 
+import Control.Monad ((<=<))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
+import Data.Sequence (ViewR ((:>)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
@@ -374,7 +377,7 @@ restampPlacements :: Seq.Seq StickerPlacement.StickerPlacement -> GameState.Game
 restampPlacements placements gs =
   let step (acc, g) placement =
         let (ts, g') = freshTimestamp g
-         in (acc Seq.|> placement {StickerPlacement.timestamp = ts}, g')
+         in (acc |> placement {StickerPlacement.timestamp = ts}, g')
    in Foldable.foldl' step (Seq.empty, gs) placements
 
 -- | CR 123.2: the sheet a sticker is printed on, among its owner's brought
@@ -800,7 +803,7 @@ among put question candidates = case candidates of
   [] -> pure Nothing
   [sole] -> pure (Just sole)
   first : second : rest -> do
-    let offered = first NonEmpty.:| (second : rest)
+    let offered = first :| (second : rest)
     answer <- put (question offered)
     pure (Just (if elem answer offered then answer else first))
 
@@ -1264,13 +1267,13 @@ lastChoseWord n = foldMap (Map.keysSet . Map.filter (== n))
 -- hostOf through CR 608.2h: for an object that has left, what it was attached
 -- to as it left (Parun.Types.LastKnown.host).
 hostWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
-hostWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (hostOf oid gs)) (Recipient.objectOf Monad.<=< LastKnown.host) oid gs)
+hostWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (hostOf oid gs)) (Recipient.objectOf <=< LastKnown.host) oid gs)
 
 -- enchantedPlayerOf through CR 608.2h: for an Aura that has left, the player it
 -- enchanted as it left (Parun.Types.LastKnown.host), which CR 603.10a's
 -- look-back asks of a curse that died beside the creature.
 enchantedPlayerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
-enchantedPlayerWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (enchantedPlayerOf oid gs)) (Recipient.playerOf Monad.<=< LastKnown.host) oid gs)
+enchantedPlayerWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (enchantedPlayerOf oid gs)) (Recipient.playerOf <=< LastKnown.host) oid gs)
 
 -- CR 303.4b / 301.5a with the arrow turned round: the permanents attached to
 -- this one. parun keeps the link on the ATTACHED permanent, so there is nothing
@@ -2196,7 +2199,7 @@ referenceFaces :: GameState.GameState -> Map.Map CardName.CardName (Face.Face Ca
 referenceFaces gs =
   let ofSource source = case source of
         Source.OfCard pid -> Seq.singleton pid
-        Source.OfMeld meld -> MeldSource.result meld Seq.<| cardPrintings source
+        Source.OfMeld meld -> MeldSource.result meld <| cardPrintings source
         Source.OfMerge _ -> cardPrintings source
         Source.OfToken _ -> Seq.empty
         Source.OfAbility _ -> Seq.empty
@@ -3787,7 +3790,7 @@ turnLog :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> GameState.GameState
 turnLog which perspective gs = case which of
   WhichTurn.ThisTurn -> live
   WhichTurn.LastTurn -> case Seq.viewr past of
-    _ Seq.:> newest -> PastTurn.events newest
+    _ :> newest -> PastTurn.events newest
     Seq.EmptyR -> Seq.empty
   WhichTurn.SinceOwnLastTurn -> case perspective of
     Just you -> foldMap PastTurn.events (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past) <> live
@@ -3809,7 +3812,7 @@ drawsDuring :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> PlayerId.Player
 drawsDuring which perspective pid gs = case which of
   WhichTurn.ThisTurn -> live
   WhichTurn.LastTurn -> case Seq.viewr past of
-    _ Seq.:> newest -> drawn newest
+    _ :> newest -> drawn newest
     Seq.EmptyR -> 0
   WhichTurn.SinceOwnLastTurn -> case perspective of
     Just you -> sum (fmap drawn (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past)) + live
@@ -3833,7 +3836,7 @@ ownLastTurn pid gs = Seq.findIndexR (elem pid . PastTurn.activePlayers) (History
 -- or more, and the most any one of them cast answers both.
 spellsCastLastTurn :: GameState.GameState -> Natural.Type.Natural
 spellsCastLastTurn gs = case Seq.viewr (History.pastTurns (GameState.history gs)) of
-  _ Seq.:> newest ->
+  _ :> newest ->
     let casts = castsPerPlayer (PastTurn.events newest)
      in List.foldl' max 0 (fmap (\p -> Map.findWithDefault 0 p casts) (PastTurn.activePlayers newest))
   Seq.EmptyR -> 0

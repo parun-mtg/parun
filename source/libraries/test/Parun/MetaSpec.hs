@@ -5,6 +5,7 @@ module Parun.MetaSpec where
 
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
@@ -25,7 +26,7 @@ import qualified Parun.Types.MatchOptions as MatchOptions
 spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Meta" $ do
   Spec.it s "a meta file names each deck with its share, 1 when unsaid" $ do
-    Spec.assertEqWith s "meta" (Command.parseMeta (Text.pack "# a meta\n3 decks/red.txt\n\nblue deck.txt\n")) (Right ((3, Text.pack "decks/red.txt") NonEmpty.:| [(1, Text.pack "blue deck.txt")]))
+    Spec.assertEqWith s "meta" (Command.parseMeta (Text.pack "# a meta\n3 decks/red.txt\n\nblue deck.txt\n")) (Right ((3, Text.pack "decks/red.txt") :| [(1, Text.pack "blue deck.txt")]))
     Spec.assertEqWith s "a share of 0" (Command.parseMeta (Text.pack "red.txt\n0 blue.txt\n")) (Left [Text.pack "line 2: a share of 0"])
     Spec.assertEqWith s "no deck" (Command.parseMeta (Text.pack "# nothing\n")) (Left [Text.pack "no deck"])
     Spec.assertEqWith s "beside the meta" (fmap (Command.relativeTo "metas/standard.txt") ["red.txt", "/decks/blue.txt"]) ["metas/red.txt", "/decks/blue.txt"]
@@ -49,12 +50,12 @@ spec s registry = Spec.describe s "Meta" $ do
         wins = fmap (fmap (== 'w'))
         played :: NonEmpty.NonEmpty (Natural.Natural, Text.Text, NonEmpty.NonEmpty [Bool])
         played =
-          (3, Text.pack "red.txt", wins ("wwll" NonEmpty.:| ["wlll"]))
-            NonEmpty.:| [(1, Text.pack "blue.txt", wins ("wwww" NonEmpty.:| ["wwwl"]))]
+          (3, Text.pack "red.txt", wins ("wwll" :| ["wlll"]))
+            :| [(1, Text.pack "blue.txt", wins ("wwww" :| ["wwwl"]))]
     Spec.assertEqWith
       s
       "report"
-      (Meta.report (Text.pack "a.txt" NonEmpty.:| [Text.pack "b.txt"]) played)
+      (Meta.report (Text.pack "a.txt" :| [Text.pack "b.txt"]) played)
       ( fmap
           Text.pack
           [ "Win rates with 95% confidence intervals.",
@@ -81,7 +82,7 @@ spec s registry = Spec.describe s "Meta" $ do
     other <- Meta.matchup (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 4 1 bears sevens
     Spec.assertEqWith s "games played" (length first) 4
     Spec.assertEqWith s "the same games again" (fmap Meta.won first) (fmap Meta.won again)
-    Spec.assertEqWith s "no lead over itself" (Meta.report (Text.pack "a" NonEmpty.:| [Text.pack "b"]) ((1, Text.pack "x", fmap Meta.won first NonEmpty.:| [fmap Meta.won again]) NonEmpty.:| []) !! 4) (Text.pack "  a minus b, over the same seeds: +0.0 points (-50.6 to +50.6).")
+    Spec.assertEqWith s "no lead over itself" (Meta.report (Text.pack "a" :| [Text.pack "b"]) ((1, Text.pack "x", fmap Meta.won first :| [fmap Meta.won again]) :| []) !! 4) (Text.pack "  a minus b, over the same seeds: +0.0 points (-50.6 to +50.6).")
     Spec.assertBool s (first /= other) "another meta deck, other games"
 
 -- The key 'S.seeded' starts from.

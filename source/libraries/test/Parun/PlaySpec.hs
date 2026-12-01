@@ -14,6 +14,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
 import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -152,7 +153,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "CR 103.5 a goldfish game's opening hand is told as one draw before the first turn" $ do
     matchup <- BotSpec.bears s registry
-    let alone = NonEmpty.head matchup NonEmpty.:| []
+    let alone = NonEmpty.head matchup :| []
         gs = snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst alone)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) alone))
     Spec.assertEqWith
       s
@@ -417,7 +418,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "CR 103.1 among three seats, the seat picked chooses which seat takes the first turn" $ do
     let seeds = [0 .. 15 :: Word.Word32]
-        three = 1 NonEmpty.:| [2, 3 :: Natural.Natural]
+        three = 1 :| [2, 3 :: Natural.Natural]
         run = startingAmong three PlayOptions.none
         third _ _ = Just 3
         chooserOf seed = Maybe.listToMaybe (pickedIn (snd (run [third] seed)))
@@ -481,7 +482,7 @@ data Heard = MkHeard {said :: [Text.Text], asks :: [Natural.Natural], answers ::
 -- each of these in turn and nothing after: the seat that plays first and the
 -- generator after, and what was heard.
 starting :: PlayOptions.PlayOptions -> [Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> Maybe Natural.Natural] -> Word.Word32 -> ((Maybe Natural.Natural, Generator.Generator), Heard)
-starting = startingAmong (1 NonEmpty.:| [2])
+starting = startingAmong (1 :| [2])
 
 -- 'starting' among these seats.
 startingAmong :: NonEmpty.NonEmpty Natural.Natural -> PlayOptions.PlayOptions -> [Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> Maybe Natural.Natural] -> Word.Word32 -> ((Maybe Natural.Natural, Generator.Generator), Heard)
@@ -505,7 +506,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
   Spec.it s "a game's saved scenario names what it was played with" $ do
     let seed = Generator.key (S.seeded 7)
         deck = Deck.fromCards Map.empty
-    (_, recorded) <- Command.game (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (deck NonEmpty.:| [deck]) seed
+    (_, recorded) <- Command.game (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none Search.known (S.fixtureRegistry []) GameSettings.plain (deck :| [deck]) seed
     Spec.assertEqWith s "description" (Scenario.description recorded) (Text.pack "Played with the web client, seed " <> Key.toHex seed <> Text.pack ".")
 
   Spec.it s "CR 104.3a / 104.2a a concession while the other seat decides ends a game of two there, its recording replaying to it" $ do

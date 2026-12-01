@@ -1,6 +1,6 @@
 module Parun.Codec.BoardSpec where
 
-import qualified Data.List.NonEmpty as NonEmpty
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -25,7 +25,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
       s
       Board.codec
       Board.Type.MkBoard
-        { Board.Type.seats = seat "alice" NonEmpty.:| [seat "bob"],
+        { Board.Type.seats = seat "alice" :| [seat "bob"],
           Board.Type.active = Label.Type.MkLabel (Text.pack "alice"),
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
@@ -46,7 +46,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
       s
       Board.codec
       Board.Type.MkBoard
-        { Board.Type.seats = seat "alice" NonEmpty.:| [seat "bob"],
+        { Board.Type.seats = seat "alice" :| [seat "bob"],
           Board.Type.active = Label.Type.MkLabel (Text.pack "alice"),
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
@@ -67,7 +67,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
       s
       Board.codec
       Board.Type.MkBoard
-        { Board.Type.seats = seat "alice" NonEmpty.:| [seat "bob"],
+        { Board.Type.seats = seat "alice" :| [seat "bob"],
           Board.Type.active = Label.Type.MkLabel (Text.pack "alice"),
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
@@ -87,7 +87,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
       s
       Board.codec
       Board.Type.MkBoard
-        { Board.Type.seats = seat "alice" NonEmpty.:| [seat "bob"],
+        { Board.Type.seats = seat "alice" :| [seat "bob"],
           Board.Type.active = Label.Type.MkLabel (Text.pack "alice"),
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
@@ -108,7 +108,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
       s
       Board.codec
       Board.Type.MkBoard
-        { Board.Type.seats = seat "alice" NonEmpty.:| [seat "bob"],
+        { Board.Type.seats = seat "alice" :| [seat "bob"],
           Board.Type.active = Label.Type.MkLabel (Text.pack "alice"),
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 1,
@@ -129,7 +129,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
       s
       Board.codec
       Board.Type.MkBoard
-        { Board.Type.seats = seat "alice" NonEmpty.:| [seat "bob"],
+        { Board.Type.seats = seat "alice" :| [seat "bob"],
           Board.Type.active = Label.Type.MkLabel (Text.pack "bob"),
           Board.Type.stack = Seq.empty,
           Board.Type.turn = 2,
@@ -150,7 +150,7 @@ spec s = Spec.describe s "Parun.Codec.Board" $ do
       s
       Board.codec
       Board.Type.MkBoard
-        { Board.Type.seats = seat "alice" NonEmpty.:| [seat "bob"],
+        { Board.Type.seats = seat "alice" :| [seat "bob"],
           Board.Type.active = Label.Type.MkLabel (Text.pack "alice"),
           Board.Type.stack = Seq.fromList [onStack "bob" "Goblin Piker", onStack "alice" "Divination"],
           Board.Type.turn = 1,

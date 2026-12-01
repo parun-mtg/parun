@@ -8,7 +8,6 @@
 -- Parun.ReplacementSpec, which keeps the machinery.
 module Parun.DamageReplacementSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -185,7 +184,7 @@ braceForImpactSpec s registry = Spec.describe s "Brace for Impact (CR 615.5)" $ 
         (pinger, g2) = S.addPermanent sorcerer S.alice g1
         (g3, spellId) = S.handOne brace g2
         shielded = PreventionSpec.castAndResolve (PreventionSpec.aimCreature victim) g3 spellId
-        ping g = S.runPure (PreventionSpec.aimCreature victim) g (Activate.activateAbility S.alice pinger (PreventionSpec.theAbility sorcerer) Monad.>> Stack.resolveTop)
+        ping g = S.runPure (PreventionSpec.aimCreature victim) g (Activate.activateAbility S.alice pinger (PreventionSpec.theAbility sorcerer) >> Stack.resolveTop)
         after = ping shielded
         control = ping g3
     Spec.assertEqWith s "setup: the unbounded shield is a floating replacement" (PreventionSpec.preventAllRows shielded) 1
@@ -208,7 +207,7 @@ braceForImpactSpec s registry = Spec.describe s "Brace for Impact (CR 615.5)" $ 
         (second, g3) = S.addPermanent sorcerer S.alice g2
         (g4, spellId) = S.handOne brace g3
         shielded = PreventionSpec.castAndResolve (PreventionSpec.aimCreature victim) g4 spellId
-        ping oid g = S.runPure (PreventionSpec.aimCreature victim) g (Activate.activateAbility S.alice oid (PreventionSpec.theAbility sorcerer) Monad.>> Stack.resolveTop)
+        ping oid g = S.runPure (PreventionSpec.aimCreature victim) g (Activate.activateAbility S.alice oid (PreventionSpec.theAbility sorcerer) >> Stack.resolveTop)
         after = ping second (ping first shielded)
     Spec.assertEqWith s "setup: the unbounded shield is a floating replacement" (PreventionSpec.preventAllRows shielded) 1
     -- A running-total reading would put 1 on and then 2 on, for 3.
@@ -1367,7 +1366,7 @@ luminesceSpec s registry = Spec.describe s "Luminesce (CR 615.1, CR 609.7b)" $ d
             (fireEater, g1) = S.addPermanent ghitu S.alice base
             (g2, spellId) = S.handOne luminesce g1
             shielded = tint fireEater (PreventionSpec.castAndResolve S.identityAnswer g2 spellId)
-        act fireEater shielded (S.runPure (PreventionSpec.aimPlayer S.bob) shielded (Activate.activateAbility S.alice fireEater (PreventionSpec.theAbility ghitu) Monad.>> Stack.resolveTop))
+        act fireEater shielded (S.runPure (PreventionSpec.aimPlayer S.bob) shielded (Activate.activateAbility S.alice fireEater (PreventionSpec.theAbility ghitu) >> Stack.resolveTop))
   Spec.it s "CR 608.2h a sacrificed red source's damage is still prevented: the shield reads last known information"
     . ghituBoard (\_ gs -> gs)
     $ \fireEater shielded after -> do
@@ -2074,7 +2073,7 @@ caromSpec s registry = Spec.describe s "Carom (CR 614.9, CR 615.7)" $ do
                         TurnRegisters.priority = Just S.alice
                       }
                 }
-            redirected = S.runPure (aimFromTo victim haven) ready (S.cast S.alice caromId Monad.>> Stack.resolveTop)
+            redirected = S.runPure (aimFromTo victim haven) ready (S.cast S.alice caromId >> Stack.resolveTop)
         pure (victim, haven, attacker, ready, redirected)
   -- The BASELINE that makes the Carom scenarios in data/scenarios/damage-replacement
   -- discriminate: the same board, the spell never cast.
@@ -2115,7 +2114,7 @@ captainsManeuverSpec s registry = Spec.describe s "Captain's Maneuver (CR 614.9,
                         TurnRegisters.priority = Just S.alice
                       }
                 }
-            redirected = S.runPure aimAliceToBobAtTwo ready (S.cast S.alice maneuverId Monad.>> Stack.resolveTop)
+            redirected = S.runPure aimAliceToBobAtTwo ready (S.cast S.alice maneuverId >> Stack.resolveTop)
         pure (attacker, redirected)
   Spec.it s "CR 614.9 the next 2 of carol's 5 to alice is dealt to bob instead" $ do
     (attacker, redirected) <- board
@@ -2179,7 +2178,7 @@ harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 60
                         TurnRegisters.priority = Just S.alice
                       }
                 }
-            redirected = S.runPure (aimAtBobChoosing omega) ready (S.cast S.alice harmsWayId Monad.>> Stack.resolveTop)
+            redirected = S.runPure (aimAtBobChoosing omega) ready (S.cast S.alice harmsWayId >> Stack.resolveTop)
         pure (mine, alpha, omega, ready, redirected)
   Spec.it s "CR 615.7 the chosen source's 5 to alice: 2 is dealt to bob and 3 to alice" $ do
     (_, _, omega, _, redirected) <- board
@@ -2238,8 +2237,8 @@ harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 60
                     TurnRegisters.priority = Just S.alice
                   }
             }
-        redirected = S.runPure (PreventionSpec.aimAndChoose raptorId omega) ready (S.cast S.alice harmsWayId Monad.>> Stack.resolveTop)
-        struck = S.runPure S.identityAnswer redirected (Damage.applyDamage Settle.none [hit omega (Recipient.ToCreature raptorId) 3] Monad.>> Engine.settleForPriority)
+        redirected = S.runPure (PreventionSpec.aimAndChoose raptorId omega) ready (S.cast S.alice harmsWayId >> Stack.resolveTop)
+        struck = S.runPure S.identityAnswer redirected (Damage.applyDamage Settle.none [hit omega (Recipient.ToCreature raptorId) 3] >> Engine.settleForPriority)
         after = snd (Engine.runGamePure S.identityAnswer struck Engine.priorityLoop)
     -- THE gameplay assertion: enrage fired ONCE, so alice drew one card.
     Spec.assertEqWith s "alice drew exactly one card" (S.handSize S.alice after) 1
@@ -2450,7 +2449,7 @@ lavaBurstSpec s registry = Spec.describe s "Lava Burst (CR 615.12, CR 614.9)" $ 
           S.runPure
             (PreventionSpec.aimAndChoose victim src)
             gs
-            (Activate.activateAbility S.alice oid (PreventionSpec.theAbility attendants) Monad.>> Stack.resolveTop)
+            (Activate.activateAbility S.alice oid (PreventionSpec.theAbility attendants) >> Stack.resolveTop)
         armed = arm watchingPiker decoy (arm watchingBurst spellId cast_)
         resolved = S.runPure S.identityAnswer armed Stack.resolveTop
     -- THE gameplay assertion, and the one #1681 existed for: the redirection is

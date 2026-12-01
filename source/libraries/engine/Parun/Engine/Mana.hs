@@ -7,7 +7,9 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import Data.List ((\\))
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -341,7 +343,7 @@ producedVisiting bound visited acquisition oid gs poolBoard production = case pr
   ManaProduction.AnyColor spread ->
     Offers
       spread
-      (fmap ManaType.Colored (Color.White NonEmpty.:| [Color.Blue, Color.Black, Color.Red, Color.Green]))
+      (fmap ManaType.Colored (Color.White :| [Color.Blue, Color.Black, Color.Red, Color.Green]))
   ManaProduction.Chosen ->
     among (fmap ManaType.Colored (Set.toList (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition oid gs))))
   ManaProduction.SnowSymbol -> Settles [ManaType.Colorless]
@@ -378,7 +380,7 @@ producedVisiting bound visited acquisition oid gs poolBoard production = case pr
   where
     among = amongSpread ColorSpread.OneColor
     amongSpread spread types = case types of
-      first : second : more -> Offers spread (first NonEmpty.:| (second : more))
+      first : second : more -> Offers spread (first :| (second : more))
       settled -> Settles settled
 
 -- CR 105.1 / 106.1b: the colours among some mana's types, colourless having none.
@@ -716,7 +718,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                 probed = pricedOn (Mana.MkMana (fmap probeUnit (Set.toList everyManaType))) option
              in MkYield
                   { yieldMana = fixed,
-                    yieldDoubling = Map.fromListWith (flip (<>)) [(ManaUnit.manaType unit, [unit]) | unit <- unitsOf probed List.\\ unitsOf fixed],
+                    yieldDoubling = Map.fromListWith (flip (<>)) [(ManaUnit.manaType unit, [unit]) | unit <- unitsOf probed \\ unitsOf fixed],
                     yieldX = Nothing,
                     yieldLender = Nothing
                   }
@@ -2617,7 +2619,7 @@ spendChosen pid clauses steps0 (Mana.MkMana units0) =
                 then pure first
                 else do
                   gs <- State.get
-                  answer <- Game.choose (Prompt.ChooseManaToSpend (Decide.deciderFor pid gs) pid (first NonEmpty.:| others))
+                  answer <- Game.choose (Prompt.ChooseManaToSpend (Decide.deciderFor pid gs) pid (first :| others))
                   pure (if List.elem answer (first : others) then answer else first)
             fmap (fmap (chosen :)) (go rest (List.delete chosen units))
    in fmap (Bifunctor.bimap Mana.MkMana Mana.MkMana) (go steps0 units0)
@@ -2748,8 +2750,8 @@ hybridHalvesOf symbol = case symbol of
 -- mana cost as 0 (CR 107.3g; Elemental Resonance's ruling, 2006-05-01).
 symbolAdds :: ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty (ManaSymbol.ManaSymbol, [ManaType.ManaType])
 symbolAdds symbol = case hybridHalvesOf symbol of
-  Just (first : others) -> fmap (\half -> (half, plain half)) (first NonEmpty.:| others)
-  _ -> (symbol, plain symbol) NonEmpty.:| []
+  Just (first : others) -> fmap (\half -> (half, plain half)) (first :| others)
+  _ -> (symbol, plain symbol) :| []
   where
     plain one = case one of
       ManaSymbol.Generic n -> List.genericReplicate n ManaType.Colorless

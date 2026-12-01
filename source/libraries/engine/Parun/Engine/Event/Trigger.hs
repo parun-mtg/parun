@@ -6,10 +6,12 @@
 -- event, so it sits beside the loop rather than above it.
 module Parun.Engine.Event.Trigger where
 
+import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -2627,7 +2629,7 @@ oncePerBatch joinOn entries =
   let canonical = Map.fromListWith min [(joinOn batch, batch) | (Just batch, _) <- entries]
       joined = Map.fromListWith (flip (<>)) [(joinOn batch, [PendingTrigger.bindings trigger]) | (Just batch, trigger) <- entries, Map.lookup (joinOn batch) canonical == Just batch]
       joinedFor batch trigger = case Map.lookup (joinOn batch) joined of
-        Just (first : rest) -> trigger {PendingTrigger.bindings = Event.Binding.batchBindings (first NonEmpty.:| rest)}
+        Just (first : rest) -> trigger {PendingTrigger.bindings = Event.Binding.batchBindings (first :| rest)}
         _ -> trigger
       go seen remaining = case remaining of
         [] -> []
@@ -3739,7 +3741,7 @@ delayedMatches grouped gs =
             one = memberSlots entry
             sameOccurrence other = LoggedEvent.group other == LoggedEvent.group logged && partitionOf entry other == partitionOf entry logged
          in case filter sameOccurrence (matching entry) of
-              first : rest | batchScoped cond -> Event.Binding.batchBindings (fmap one (first NonEmpty.:| rest))
+              first : rest | batchScoped cond -> Event.Binding.batchBindings (fmap one (first :| rest))
               _ -> one logged
       pend entry logged =
         PendingTrigger.MkPendingTrigger
@@ -3943,7 +3945,7 @@ delayedPending grouped gs =
                       answer <- Game.choose (Prompt.OrderTriggers (Decide.deciderFor pid gs) pid (fmap (entryOf . snd) asking))
                       pure (Game.permute asking answer <> filter (not . asks . snd) mine)
             asked (index, entry) = fmap (\fired -> (index, (entry, fired))) (triggered entry)
-        answered <- fmap concat (traverse (ordering Monad.>=> traverse asked) controllers)
+        answered <- fmap concat (traverse (ordering >=> traverse asked) controllers)
         let outcomes = Seq.fromList (fmap snd (List.sortOn fst answered))
         pure (concatMap snd outcomes, fmap fst (Seq.filter (\outcome -> not (spent outcome || hasLapsed (fst outcome))) outcomes))
 
