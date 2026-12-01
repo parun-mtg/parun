@@ -1,8 +1,8 @@
 module Parun.Types.AppliedReduction where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ManaCost as ManaCost
-import Parun.Types.ManaFilter (ManaFilter)
+import qualified Parun.Types.ManaFilter as ManaFilter
 
 -- | CR 601.2f: ONE cost reduction as it applies to one cost -- the amount of
 -- mana it takes off, plus the restrictions its own effect states.
@@ -35,7 +35,7 @@ data AppliedReduction = MkAppliedReduction
     -- Heartstone's own ruling ("It will not add a {1} to abilities with no
     -- generic mana in their activation cost"): the clamp is on what that
     -- reduction took, not on the cost.
-    atLeast :: Natural,
+    atLeast :: Natural.Natural,
     -- | The mana this effect confines itself to -- Edgewalker's "This effect
     -- reduces only the amount of colored mana you pay", Defiler of Dreams'
     -- "blue mana", card text CR 101.1 lets override the rules. A colour word
@@ -45,6 +45,6 @@ data AppliedReduction = MkAppliedReduction
     -- or colourless reduction the cost cannot use onto the cost's generic
     -- component, and a confinement stops that spill and drops a typed reducing
     -- symbol it does not admit, leaving either to do nothing at all.
-    reducesOnly :: Maybe ManaFilter
+    reducesOnly :: Maybe ManaFilter.ManaFilter
   }
   deriving (Eq, Ord, Show)

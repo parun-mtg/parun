@@ -28,11 +28,11 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.CoinFlipped as CoinFlipped
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StatedFlip as StatedFlip
 
 -- | The CR 705.3 statements in force for one INSTRUCTION's worth of flips, read
@@ -50,7 +50,7 @@ import qualified Parun.Types.StatedFlip as StatedFlip
 -- Takes a Maybe seat because the entry road's flipper comes from
 -- Projection.controllerOf, which is a Maybe. No seat means no statement can
 -- apply -- rule 705.3's statements are all about a particular player.
-statementsFor :: Maybe PlayerId -> Game [StatedFlip.StatedFlip]
+statementsFor :: Maybe PlayerId.PlayerId -> Game.Game [StatedFlip.StatedFlip]
 statementsFor mFlipper = do
   gs <- State.get
   pure (foldMap (\pid -> statedFor pid gs) mFlipper)
@@ -62,7 +62,7 @@ statementsFor mFlipper = do
 -- Read BEFORE any of the instruction's flips is recorded, which is what makes
 -- the count below the flips that came earlier in the turn rather than the ones
 -- this instruction is about to make.
-statedFor :: PlayerId -> GameState -> [StatedFlip.StatedFlip]
+statedFor :: PlayerId.PlayerId -> GameState.GameState -> [StatedFlip.StatedFlip]
 statedFor pid gs =
   let spent = flipsThisTurn pid gs > 0
    in filter (\statement -> not (spent && StatedFlip.firstEachTurn statement)) (PlayerEffect.statedFlips pid gs)
@@ -87,7 +87,7 @@ statedFace = Maybe.listToMaybe . reverse . Maybe.mapMaybe StatedFlip.face
 -- Counts BOTH roads, because both record a CR 705.1 flip: a Molten Sentry that
 -- entered earlier in the turn is a coin this player flipped, and spends Edgar's
 -- one statement just as Winter Sky's would.
-flipsThisTurn :: PlayerId -> GameState -> Int
+flipsThisTurn :: PlayerId.PlayerId -> GameState.GameState -> Int
 flipsThisTurn pid gs =
   let flipped logged = case LoggedEvent.event logged of
         GameEvent.CoinFlipped flipped_ -> CoinFlipped.flipper flipped_ == pid

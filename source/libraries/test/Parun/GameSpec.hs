@@ -14,7 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Binding as Binding
@@ -1655,7 +1655,7 @@ mandatoryLoopSpec s = Spec.describe s "the mandatory-loop guard (CR 104.4b)" $ d
 
 -- An otherwise-idle two-player game in which `n` events have happened since any
 -- player was last offered a choice.
-atGap :: Natural -> GameState.GameState
+atGap :: Natural.Type.Natural -> GameState.GameState
 atGap n =
   (Setup.emptyGame S.bothPlayers)
     { GameState.bookkeeping = (GameState.bookkeeping (Setup.emptyGame S.bothPlayers)) {Bookkeeping.nextTimestamp = Timestamp.MkTimestamp n, Bookkeeping.lastChoice = Timestamp.MkTimestamp 0}
@@ -1801,7 +1801,7 @@ sindbadAnswer p = case p of
 -- match's CR 100.6a subgame tally as the one dial between them. Returns the
 -- board, the state the trigger was placed from (what Replay.record re-runs) and
 -- the state the priority loop leaves.
-sindbadCombat :: Printing.Printing -> Printing.Printing -> Natural -> (GameState.GameState, GameState.GameState, GameState.GameState)
+sindbadCombat :: Printing.Printing -> Printing.Printing -> Natural.Type.Natural -> (GameState.GameState, GameState.GameState, GameState.GameState)
 sindbadCombat mountain sindbad subgamesSoFar =
   let (gs0, _, _, _) = S.threePlayerCombat [sindbad] [] []
       -- Straight onto each library, never through poolToLibraryG: that sweeps

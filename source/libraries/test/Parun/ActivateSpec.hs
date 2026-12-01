@@ -16,7 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -1998,7 +1998,7 @@ sphinxBoard ::
   (Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
-  Natural ->
+  Natural.Natural ->
   m (Printing.Printing, ObjectId.ObjectId, GameState.GameState)
 sphinxBoard s registry energy = do
   sphinx <- S.printingOf s registry "Sphinx of the Revelation"
@@ -2025,7 +2025,7 @@ sphinxHubBoard ::
   (Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
-  Natural ->
+  Natural.Natural ->
   m (Printing.Printing, ObjectId.ObjectId, GameState.GameState)
 sphinxHubBoard s registry energy = do
   sphinx <- S.printingOf s registry "Sphinx of the Revelation"
@@ -2051,13 +2051,13 @@ sphinxHubBoard s registry energy = do
 -- answerXAt, and a blue yield wherever a mana ability offers one: the
 -- Conduit's one mana has to be the second {U}, where the first yield offered is
 -- white.
-answerXMakingBlue :: Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
+answerXMakingBlue :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
 answerXMakingBlue x who p = case p of
   Prompt.ChooseManaYield _ _ _ candidates -> Maybe.fromMaybe (NonEmpty.head candidates) (List.find (any ((== ManaType.Colored Color.Blue) . ManaUnit.manaType) . Mana.yieldUnits) (NonEmpty.toList candidates))
   _ -> answerXAt x who p
 
 -- Announces X and aims every target slot at `who`.
-answerXAt :: Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
+answerXAt :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> r
 answerXAt x who p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   _ -> aimAt who p
@@ -2072,7 +2072,7 @@ withdrawsAtX p = case p of
 -- records that bound in the State -- the CastSpec answerer, aimed at a player.
 -- The log is how a test sees a payload nothing on the board records; answering
 -- WITH it is what proves the bound is payable rather than merely reported.
-answerAtBound :: PlayerId.PlayerId -> Prompt.Prompt r -> State.State [Natural] r
+answerAtBound :: PlayerId.PlayerId -> Prompt.Prompt r -> State.State [Natural.Natural] r
 answerAtBound who p = case p of
   Prompt.ChooseX _ _ _ _ _ bound -> do
     State.modify' (\seen -> seen <> [bound])
@@ -2091,7 +2091,7 @@ answerAboveBound who p = case p of
 -- one past it. The count is the only way a test can see a step the activation did
 -- NOT take, since an activation reversed at CR 601.2h leaves a board identical to
 -- one reversed earlier.
-answerAtBoundOffsetCounting :: Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> State.State Int r
+answerAtBoundOffsetCounting :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> State.State Int r
 answerAtBoundOffsetCounting offset who p = case p of
   Prompt.ChooseX _ _ _ _ _ bound -> pure (XDecision.Announces (bound + offset))
   Prompt.ChooseTargets {} -> do
@@ -4463,7 +4463,7 @@ graveyardNames pid gs = Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid g
 -- slot to one graveyard card by FILTERING the offered set: the pool decides which
 -- flavour of Recipient a candidate arrives as, and a hand-built one of another
 -- flavour is dropped by CR 608.2b's re-read.
-answerBlightXTargeting :: Natural -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
+answerBlightXTargeting :: Natural.Natural -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 answerBlightXTargeting x blighted wanted p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   Prompt.ChooseBlight {} -> blighted

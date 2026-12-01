@@ -46,7 +46,6 @@ import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
-import Parun.Types.Binding (Binding)
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
@@ -78,9 +77,8 @@ import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Filter as Filter.Type
-import Parun.Types.GameEvent (GameEvent)
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -96,7 +94,7 @@ import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
@@ -107,7 +105,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -130,7 +128,6 @@ import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.Transformed as Transformed
-import Parun.Types.TriggerCondition (TriggerCondition)
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
@@ -179,19 +176,19 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- below reads "you", to re-ask the condition's relation of a record a wider
 -- shield stamped for more than one player (#3079), and a batch LeavesZone reads
 -- both, to re-ask its subject of each card that left.
-eventBindings :: GameState -> Maybe ObjectId -> Map.Map ObjectId ObjectId -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> Map.Map SlotName.SlotName Binding
+eventBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 eventBindings = eventBindingsOver Map.empty
 
 -- CR 107.3e / 601.2b: the X a spell on the stack was cast with, off its own
 -- bindings while it is still there; 0 where it announced none.
-castX :: GameState -> ObjectId -> Numeric.Natural.Natural
+castX :: GameState.GameState -> ObjectId.ObjectId -> Numeric.Natural.Natural
 castX gs spell = Maybe.fromMaybe 0 (Game.lookupObject spell gs >>= Binding.amountOf Binding.variableX . Object.bindings)
 
 -- CR 122: the object or player a counter event names and how many counters
 -- moved, on or off. Each record exists only where its count changed
 -- (GameEvent.CountersPut, GameEvent.PlayerCountersPut,
 -- GameEvent.CountersRemoved), so the saturating difference is never 0.
-countersMovedOn :: GameEvent -> Maybe (Either PlayerId ObjectId, Numeric.Natural.Natural)
+countersMovedOn :: GameEvent.GameEvent -> Maybe (Either PlayerId.PlayerId ObjectId.ObjectId, Numeric.Natural.Natural)
 countersMovedOn event = case event of
   GameEvent.CountersPut placed -> Just (Right (CountersPlaced.object placed), Natural.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))
   GameEvent.PlayerCountersPut placed -> Just (Left (PlayerCountersPlaced.player placed), Natural.minusSaturating (PlayerCountersPlaced.after placed) (PlayerCountersPlaced.before placed))
@@ -209,7 +206,7 @@ watchesPlayers counterTrigger = case (CounterTrigger.holder counterTrigger, Coun
 -- `eventBindings` given the event's CR 603.10 sample (Event.Trigger.battlefieldAt),
 -- the board matchesTriggerGiven read the same event against; empty answers
 -- every id off the live board (`postEventView`).
-eventBindingsOver :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> Maybe ObjectId -> Map.Map ObjectId ObjectId -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> Map.Map SlotName.SlotName Binding
+eventBindingsOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event = case (cond, event) of
   -- CR 603.2b's "that player": the active player, on whose turn the step began.
   -- Shizuko, Caller of Autumn's "at the beginning of each player's upkeep, THAT
@@ -989,7 +986,7 @@ eventBindingsOver board gs bearerBecame becameInGraveyard bearer you cond event 
 -- proves the split, and
 -- data/scenarios/card-trigger/cr-603-2c-witch-king-triggers-once-whoever-controls-the-damagers.json
 -- the whole.
-batchPartition :: TriggerCondition -> Map.Map SlotName.SlotName Binding -> Seq.Seq (Either PlayerId ObjectId)
+batchPartition :: TriggerCondition.TriggerCondition -> Map.Map SlotName.SlotName Binding.Type.Binding -> Seq.Seq (Either PlayerId.PlayerId ObjectId.ObjectId)
 batchPartition cond bindings = case cond of
   -- One occurrence per damager: Noble Purpose's "a creature you control deals
   -- combat damage" fires for each creature that connected in the CR 510.2 step,
@@ -1059,7 +1056,7 @@ batchPartition cond bindings = case cond of
 --
 -- Parun.LeavesTriggerSpec's Rakshasa Vizier group proves the sum: two cards
 -- exiled from one graveyard in one group are two Moved events.
-batchBindings :: NonEmpty.NonEmpty (Map.Map SlotName.SlotName Binding) -> Map.Map SlotName.SlotName Binding
+batchBindings :: NonEmpty.NonEmpty (Map.Map SlotName.SlotName Binding.Type.Binding) -> Map.Map SlotName.SlotName Binding.Type.Binding
 batchBindings (first NonEmpty.:| rest) = List.foldl' (Map.unionWith join) first rest
   where
     join a b =
@@ -1071,7 +1068,7 @@ batchBindings (first NonEmpty.:| rest) = List.foldl' (Map.unionWith join) first 
 -- CR 509.3b / 509.3d: whether one end of a block is what the pair's Filter
 -- watches, as the event's own board sample shows it (`postEventView`, CR
 -- 603.10), so Venom's host is still enchanted after CR 704.5m buried Venom.
-admittedAt :: Filter.Context -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
+admittedAt :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
 admittedAt context board gs oid f = maybe False (\view -> Filter.matches context view f) (postEventView board gs oid)
 
 -- CR 509.3: the slots eventBindings stamps for a block trigger. The blocker for
@@ -1093,7 +1090,7 @@ blockSlots role count = case (role, count) of
 -- (Projection.sampledView), and CR 608.2h's last known information for an id
 -- the sample does not hold -- one gone before the sample was taken, or any id
 -- when the caller has no sample (an empty board).
-postEventView :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> Maybe Filter.View
+postEventView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View
 postEventView board gs oid = case Map.lookup oid board of
   Just candidate -> Just (Projection.sampledView board oid candidate gs)
   Nothing -> Projection.viewWithLastKnown oid gs oid
@@ -1111,7 +1108,7 @@ postEventView board gs oid = case Map.lookup oid board of
 --
 -- Both halves come from the ONE sample, so "was it a creature?" and "whose was
 -- it?" cannot be answered about two different boards.
-combatDamagerOn :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> PlayerId -> GameEvent -> Maybe (ObjectId, PlayerId)
+combatDamagerOn :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> GameEvent.GameEvent -> Maybe (ObjectId.ObjectId, PlayerId.PlayerId)
 combatDamagerOn board victim event = case event of
   GameEvent.DamageDealt ev
     | DamageEvent.kind ev == DamageKind.Combat && DamageEvent.target ev == Recipient.ToPlayer victim ->
@@ -1128,13 +1125,13 @@ combatDamagerOn board victim event = case event of
 -- only ZoneChange.departed, since a meld's entry is one event for several cards
 -- (CR 701.42a). The zones and the turn are Match.leavesZone's questions, not
 -- this one's.
-admittedDepartures :: GameState -> ObjectId -> PlayerId -> LeavesZoneTrigger.LeavesZoneTrigger -> Moved.Moved -> Seq.Seq ObjectId
+admittedDepartures :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> LeavesZoneTrigger.LeavesZoneTrigger -> Moved.Moved -> Seq.Seq ObjectId.ObjectId
 admittedDepartures gs bearer you t = Seq.filter (admitsDeparture gs bearer you t) . Moved.departures
 
 -- Whether the trigger's subject is one departed card, from the pile it names:
 -- the bearer by id, or a card its Filter admits off CR 608.2h's last known
 -- information.
-admitsDeparture :: GameState -> ObjectId -> PlayerId -> LeavesZoneTrigger.LeavesZoneTrigger -> ObjectId -> Bool
+admitsDeparture :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> LeavesZoneTrigger.LeavesZoneTrigger -> ObjectId.ObjectId -> Bool
 admitsDeparture gs bearer you t departed =
   -- CR 400.1: "your graveyard" is the pile the card LEFT, off CR 608.2h's
   -- record -- its owner's except between an ownership change and the move that
@@ -1158,7 +1155,7 @@ admitsDeparture gs bearer you t departed =
 -- "is prevented", and CR 615.12's inert application prevented none of that
 -- source's. `context` is the caller's, so the match arm can pass the delayed
 -- ability's slot objects (CR 603.7c).
-admittedPreventedSources :: Filter.Context -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> DamagePrevented.DamagePrevented -> Map.Map ObjectId (Map.Map Recipient.Recipient Numeric.Natural.Natural)
+admittedPreventedSources :: Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> DamagePrevented.DamagePrevented -> Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Numeric.Natural.Natural)
 admittedPreventedSources context gs f = Map.filterWithKey admits . DamagePrevented.amounts
   where
     admits damager share =
@@ -1169,7 +1166,7 @@ admittedPreventedSources context gs f = Map.filterWithKey admits . DamagePrevent
 -- attacking players (`declaringPlayers`) and each viewed as admitsAttacker
 -- views it, framed by the bearer: each of Count.declaredThisCombat, so one that
 -- left after the attack is counted.
-admittedAttackers :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> (PlayerId -> Bool) -> Seq.Seq ObjectId
+admittedAttackers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> (PlayerId.PlayerId -> Bool) -> Seq.Seq ObjectId.ObjectId
 admittedAttackers board gs bearer you f declaring = Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
   where
     admits oid d = declaring (AttackerDeclared.attackingPlayer d) && admitsAttacker board gs bearer you f oid
@@ -1178,7 +1175,7 @@ admittedAttackers board gs bearer you f declaring = Seq.fromList (Map.keys (Map.
 -- `attacker`'s GameEvent.AttackersDeclared: that player's, or, where the
 -- trigger's player reads as a team ('teamDeclaration'), every member's, the
 -- team's one combined attack.
-declaringPlayers :: Filter.Context -> PlayerRelation.PlayerRelation -> PlayerId -> PlayerId -> PlayerId -> Bool
+declaringPlayers :: Filter.Context -> PlayerRelation.PlayerRelation -> PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 declaringPlayers context relation you attacker
   | teamDeclaration context relation = Filter.relationHolds context relation you
   | otherwise = (== attacker)
@@ -1191,7 +1188,7 @@ teamDeclaration :: Filter.Context -> PlayerRelation.PlayerRelation -> Bool
 teamDeclaration context relation = Filter.readRelation context relation == PlayerRelation.YourTeam
 
 -- declaringPlayers framed by the bearer, admitsAttacker's context.
-declaringFor :: GameState -> ObjectId -> PlayerId -> PlayerRelation.PlayerRelation -> PlayerId -> PlayerId -> Bool
+declaringFor :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerRelation.PlayerRelation -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 declaringFor gs bearer you relation = declaringPlayers (Projection.sourceContext gs (Just you) bearer) relation you
 
 -- Whether the Filter admits this declared attacker, viewed off `board`, the
@@ -1200,7 +1197,7 @@ declaringFor gs bearer you relation = declaringPlayers (Projection.sourceContext
 -- 704.5m burying an Aura) changes nothing it admits: data/scenarios's
 -- rigo-streetwise-mentor-draws-nothing-when-the-small-attacker-shrinks-only-after-the-attack
 -- proves it; Count.declaredThisCombat keeps one that leaves.
-admitsAttacker :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId -> Bool
+admitsAttacker :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 admitsAttacker board gs bearer you f oid = maybe False (\view -> Filter.matches (Projection.sourceContext gs (Just you) bearer) view f) (postEventView board gs oid)
 
 -- CR 508.3: the slots eventBindings stamps for an attack trigger, each off the
@@ -1275,7 +1272,7 @@ bindsArrival t = case PutIntoZoneTrigger.card t of
 -- a OneOrMore batch stamps it as a one-member GROUP, which batchBindings joins
 -- across the batch (CR 603.2c), entersBindings' reason: Hedge Shredder's "put
 -- them onto the battlefield tapped" names every land card milled at once.
-arrivalBindings :: PutIntoZoneTrigger.PutIntoZoneTrigger -> ObjectId -> Map.Map SlotName.SlotName Binding
+arrivalBindings :: PutIntoZoneTrigger.PutIntoZoneTrigger -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding
 arrivalBindings t arrival = case PutIntoZoneTrigger.batching t of
   Batching.EachOccurrence -> Binding.setBecame arrival Map.empty
   Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton arrival) Map.empty
@@ -1345,7 +1342,7 @@ entersAttacking t f = EntersTrigger.batching t == Batching.EachOccurrence && req
       _ -> False
 
 -- CR 603.6a: entersSlots, stamped off the entry eventBindings was reached past.
-entersBindings :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> EntersTrigger.EntersTrigger -> ZoneChange.ZoneChange -> Map.Map SlotName.SlotName Binding
+entersBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> EntersTrigger.EntersTrigger -> ZoneChange.ZoneChange -> Map.Map SlotName.SlotName Binding.Type.Binding
 entersBindings board gs t zc = case EntersTrigger.permanent t of
   ActingPermanent.Self -> maybe Map.empty (`Binding.setAttachedHost` Map.empty) (Game.hostWithLastKnown entrant gs)
   ActingPermanent.Matching f -> case EntersTrigger.batching t of
@@ -1403,7 +1400,7 @@ becomesTargetedSlots c = case (BecomesTargetedTrigger.batching c, TargetedSubjec
 
 -- CR 601.2c / 603.2c: becomesTargetedSlots, stamped off the announcement
 -- eventBindings was reached past.
-becomesTargetedBindings :: BecomesTargetedTrigger.BecomesTargetedTrigger -> BecameTarget.BecameTarget -> Map.Map SlotName.SlotName Binding
+becomesTargetedBindings :: BecomesTargetedTrigger.BecomesTargetedTrigger -> BecameTarget.BecameTarget -> Map.Map SlotName.SlotName Binding.Type.Binding
 becomesTargetedBindings c t = Binding.setTargetingObject (BecameTarget.source t) $ case (BecomesTargetedTrigger.batching c, TargetedSubject.permanentOf (BecomesTargetedTrigger.subject c)) of
   (Batching.OneOrMore, _) -> Binding.setTriggerPlayer (BecameTarget.controller t) Map.empty
   (Batching.EachOccurrence, Nothing) -> Map.empty
@@ -1512,7 +1509,7 @@ leavesSlots t
 -- arrival, which an Attached subject binds as `became` in place of the event's
 -- arrivals. eventBindings is reached only past a match, so the event is one
 -- the trigger admitted.
-leavesBindings :: GameState -> Maybe ObjectId -> LeavesTrigger.LeavesTrigger -> GameEvent -> Map.Map SlotName.SlotName Binding
+leavesBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> LeavesTrigger.LeavesTrigger -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 leavesBindings gs bearerBecame t event
   | LeavesTrigger.batching t == Batching.OneOrMore = case (LeavesTrigger.permanent t, event) of
       (LeavingPermanent.Self, _) -> Map.empty
@@ -1543,7 +1540,7 @@ leavesBindings gs bearerBecame t event
 -- creatures"), and only those the trigger's count admits (Attuma, Atlantean
 -- Warlord's "Merfolk you control"), each off Count.declaredThisCombat as
 -- admittedAttackers reads them.
-attackedBy :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> PlayerId -> AttackedTrigger.AttackedTrigger -> BecameAttacked.BecameAttacked -> Seq.Seq ObjectId
+attackedBy :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackedTrigger.AttackedTrigger -> BecameAttacked.BecameAttacked -> Seq.Seq ObjectId.ObjectId
 attackedBy board gs bearer you t (BecameAttacked.MkBecameAttacked attacker target) = Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
   where
     admits oid d =
@@ -1552,12 +1549,12 @@ attackedBy board gs bearer you t (BecameAttacked.MkBecameAttacked attacker targe
         && maybe True (\count -> admitsAttacker board gs bearer you (AttackCount.filter count) oid) (AttackedTrigger.attackers t)
 
 -- Count.declaredThisCombat, keyed by the creature.
-declarations :: GameState -> Map.Map ObjectId AttackerDeclared.AttackerDeclared
+declarations :: GameState.GameState -> Map.Map ObjectId.ObjectId AttackerDeclared.AttackerDeclared
 declarations gs = Map.fromList [(AttackerDeclared.attacker d, d) | d <- Count.declaredThisCombat gs]
 
 -- CR 508.3: attackSlots, stamped. A Source subject binds no "that player":
 -- the match has already pinned the attacked to the bearer.
-attackBindings :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> PlayerId -> AttackTrigger.AttackTrigger -> GameEvent -> Map.Map SlotName.SlotName Binding
+attackBindings :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackTrigger.AttackTrigger -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 attackBindings board gs bearer you trigger event = case (trigger, event) of
   (AttackTrigger.Attacker _, GameEvent.AttackerDeclared d) ->
     Binding.setTriggerPlayer (AttackerDeclared.defender d) (Binding.setAttackingCreature (AttackerDeclared.attacker d) Map.empty)
@@ -1582,7 +1579,7 @@ attackBindings board gs bearer you trigger event = case (trigger, event) of
 -- "attacks and isn't blocked", whose event is the declaration of blockers
 -- (docs/decisions.md, "Which abilities a creature attacking causes to
 -- trigger").
-attackCausers :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> ObjectId -> PlayerId -> TriggerCondition.TriggerCondition -> GameEvent -> Set.Set ObjectId
+attackCausers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Set.Set ObjectId.ObjectId
 attackCausers board gs bearer you condition event = case condition of
   TriggerCondition.AnyOf conditions -> foldMap (\each -> attackCausers board gs bearer you each event) conditions
   TriggerCondition.Attacks trigger -> case (trigger, event) of
@@ -1624,7 +1621,7 @@ attackCausers board gs bearer you condition event = case condition of
 -- every arm above that can see such a move binds nothing for a hidden
 -- destination (CR 400.7e). A CR 731.3e split's cards ARE here, in whatever zone
 -- the row sent them: CR 731.3c's effect finds all of the new objects.
-setArrivals :: SlotName.SlotName -> Moved.Moved -> Map.Map SlotName.SlotName Binding -> Map.Map SlotName.SlotName Binding
+setArrivals :: SlotName.SlotName -> Moved.Moved -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
 setArrivals slot m = Map.insert slot $ case Moved.arrivals m of
   only Seq.:<| Seq.Empty -> Binding.toObject only
   every -> Binding.toObjects every
@@ -1632,7 +1629,7 @@ setArrivals slot m = Map.insert slot $ case Moved.arrivals m of
 -- An AbilityWatch watcher's bindings off either event's record: the watched
 -- ability's source under CR 400.7e's slot, its controller (CR 603.3a), and
 -- the ability itself where the record names its stack object.
-watchedAbilityBindings :: AbilityTriggered.AbilityTriggered -> Map.Map SlotName.SlotName Binding
+watchedAbilityBindings :: AbilityTriggered.AbilityTriggered -> Map.Map SlotName.SlotName Binding.Type.Binding
 watchedAbilityBindings record = case AbilityTriggered.source record of
   TriggerSource.Sourceless -> Map.empty
   TriggerSource.OfObject source -> maybe id Binding.setThatAbility (AbilityTriggered.stackObject record) (Binding.setBecame source (Binding.setTriggerPlayer (AbilityTriggered.controller record) Map.empty))
@@ -1674,7 +1671,7 @@ watchedAbilityBindings record = case AbilityTriggered.source record of
 --
 -- Exhaustive, not over Parun.Engine.Children: a classification of the slots an
 -- event binds, not a walk of the slots a condition reads.
-eventBindingSlots :: TriggerCondition -> Set.Set SlotName.SlotName
+eventBindingSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 eventBindingSlots cond = case cond of
   -- CR 309.4c names nothing but the room, and the room is in the condition rather
   -- than in the event's bindings. The dungeon card itself arrives under CR 113.7a's
@@ -2082,7 +2079,7 @@ eventBindingSlots cond = case cond of
 -- loudly. Pinned even so, by Parun.LeavesTriggerSpec's "CR 603.2 eventBindingSlots
 -- and eventBindingSlotsSometimes together name every key eventBindings stamps",
 -- which unions where the floor's pin intersects.
-eventBindingSlotsSometimes :: TriggerCondition -> Set.Set SlotName.SlotName
+eventBindingSlotsSometimes :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 eventBindingSlotsSometimes cond = case cond of
   -- The host a Self entrant entered attached to: entersSlots has it.
   TriggerCondition.Enters t -> snd (entersSlots t)

@@ -23,30 +23,28 @@
 -- Parun.Engine.Quantity's Speed arm.
 module Parun.Engine.Speed where
 
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.Batching as Batching
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.Effect as Effect
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -56,7 +54,6 @@ import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerLimit as TriggerLimit
-import Parun.Types.TriggeredAbility (TriggeredAbility)
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 
@@ -71,7 +68,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 -- Gomif lets CR 702.179d's own trigger pass 4. docs/decisions.md, "Whether
 -- speed can pass 4". belowMaxSpeed below is CR 702.179d's own "less than 4",
 -- the climb's only limit.
-maxSpeed :: Natural
+maxSpeed :: Natural.Natural
 maxSpeed = 4
 
 -- | CR 702.179f: a player's speed as an EFFECT sees it -- 0 for a player who has
@@ -80,7 +77,7 @@ maxSpeed = 4
 --
 -- Nothing only for a player the game does not hold, which is "which player?"
 -- unanswered rather than a player with no speed.
-speedOf :: PlayerId -> GameState -> Maybe Natural
+speedOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Natural
 speedOf pid gs = fmap (Maybe.fromMaybe 0 . Player.speed) (Map.lookup pid (GameState.players gs))
 
 -- | CR 704.5aa: the players who control a permanent with start your engines! and
@@ -97,7 +94,7 @@ speedOf pid gs = fmap (Maybe.fromMaybe 0 . Player.speed) (Map.lookup pid (GameSt
 -- an effect that GRANTED the keyword would be found here.
 --
 -- Ascending, so the pass's writes and any transcript are deterministic.
-startingEngines :: Map ObjectId PC.ProjectedCharacteristics -> GameState -> [PlayerId]
+startingEngines :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [PlayerId.PlayerId]
 startingEngines pcs gs =
   let revs oid = case Map.lookup oid pcs of
         Nothing -> Nothing
@@ -114,7 +111,7 @@ startingEngines pcs gs =
 -- A set and not an increase, so it cannot stack with CR 702.179d's rise -- and
 -- startingEngines above has already established the player had none, which is
 -- what makes the two agree.
-startEngines :: PlayerId -> GameState -> GameState
+startEngines :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 startEngines pid gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.speed = Just 1}) pid (GameState.players gs)}
 
@@ -135,7 +132,7 @@ startEngines pid gs =
 -- Single mode, no targets, forced (CR 109.5's "you" is the ability's controller
 -- and nothing is chosen), which is what lets Engine.placeSourceless put it on the
 -- stack unprompted.
-increaseAbility :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+increaseAbility :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 increaseAbility =
   (Mint.triggerIf opponentsLoseLifeDuringYourTurn belowMaxSpeed (Seq.singleton (Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1)))))
     { -- CR 702.179d's own "this ability triggers only once each turn", stated in
@@ -197,5 +194,5 @@ belowMaxSpeed =
 -- (Event.interveningHolds), and "only once each turn" is the rider
 -- Event.withinTriggerLimit spends -- each read where a printed ability's would
 -- be.
-abilities :: GameState -> [(PlayerId, TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]
+abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs = [(pid, increaseAbility) | (pid, player) <- Map.toList (GameState.players gs), Maybe.maybe False (>= 1) (Player.speed player)]

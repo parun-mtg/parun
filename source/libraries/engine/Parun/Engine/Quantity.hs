@@ -9,10 +9,9 @@ import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Commander as Commander
@@ -70,7 +69,6 @@ import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.Hop as Hop
@@ -94,7 +92,7 @@ import qualified Parun.Types.NoteFold as NoteFold
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectDamage as ObjectDamage
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PastRoll as PastRoll
@@ -106,7 +104,6 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.PowerToughnessSticker as PowerToughnessSticker
-import Parun.Types.Quantity (Quantity)
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Recipient as Recipient
@@ -115,7 +112,7 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotArity as SlotArity
-import Parun.Types.SlotName (SlotName)
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellTally as SpellTally
@@ -152,7 +149,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- The ONE-OBJECT case, where CR 601.2b's announced X was stamped on the very
 -- object every other arm reads -- true of a spell and of every caller outside a
 -- resolution. evaluateFor below is where the two objects part company.
-evaluate :: Count.ViewOf -> Filter.Context -> GameState -> ObjectId -> Quantity -> Maybe Integer
+evaluate :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Quantity.Quantity -> Maybe Integer
 evaluate viewOf context gs oid = evaluateFor viewOf context gs oid oid
 
 -- The same fold with CR 601.2b's X taken from `announcedOn` instead of from
@@ -176,7 +173,7 @@ evaluate viewOf context gs oid = evaluateFor viewOf context gs oid oid
 -- gathered, and Resolve.runPreventionRider, Resolve.runDamageRewriteEffect and
 -- Cost.tapForManaWith write the ambient channel, which belongs to no object at
 -- all. See the arm itself.
-evaluateFor :: Count.ViewOf -> Filter.Context -> GameState -> ObjectId -> ObjectId -> Quantity -> Maybe Integer
+evaluateFor :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Quantity.Quantity -> Maybe Integer
 evaluateFor viewOf context gs announcedOn oid = evaluateAgainst viewOf context gs announcedOn (Just oid) (viewOf oid)
 
 -- The same fold aimed at a candidate that MAY NOT BE AN OBJECT. `mOid` is the
@@ -192,7 +189,7 @@ evaluateFor viewOf context gs announcedOn oid = evaluateAgainst viewOf context g
 -- the object the fold's own resolution owns.
 --
 -- Exhaustive, not over Parun.Engine.Children: an interpreter, every arm a reading of its own.
-evaluateAgainst :: Count.ViewOf -> Filter.Context -> GameState -> ObjectId -> Maybe ObjectId -> Maybe Filter.View -> Quantity -> Maybe Integer
+evaluateAgainst :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> Maybe Filter.View -> Quantity.Quantity -> Maybe Integer
 evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
   let recur = evaluateAgainst viewOf context gs announcedOn mOid mView
       -- Was this player dealt damage during that turn? Game.damagedPlayer is
@@ -1499,7 +1496,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
 -- for a caller whose `viewOf` cannot see the battlefield (a snapshot's own
 -- rebuild): both rules ask about a LIVE grant, and that caller has no live
 -- board to walk.
-grantedToController :: Count.ViewOf -> GameState -> ControllerGrant.ControllerGrant -> PlayerId.PlayerId -> Bool
+grantedToController :: Count.ViewOf -> GameState.GameState -> ControllerGrant.ControllerGrant -> PlayerId.PlayerId -> Bool
 grantedToController viewOf gs grant you =
   any
     (maybe False (\v -> Filter.controller v == Just you && Set.member grant (Filter.controllerGrants v)) . viewOf)
@@ -1575,7 +1572,7 @@ calculate arithmetic = case arithmetic of
 -- count IS the number CR 208.2a is talking about, so the 0 goes in whole here.
 -- A Greatest or Total over an empty or undeterminable set is already 0 there
 -- (CR 107.2, Parun.Engine.Count.aggregate).
-determine :: Count.ViewOf -> Filter.Context -> GameState -> ObjectId -> Quantity -> Integer
+determine :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Quantity.Quantity -> Integer
 determine viewOf context gs oid = determineWith (evaluate viewOf context gs oid)
 
 -- determine with the evaluator INJECTED, which is the whole of what determine
@@ -1583,7 +1580,7 @@ determine viewOf context gs oid = determineWith (evaluate viewOf context gs oid)
 -- Parun.Engine.Resolve.Common.bakeTokenCharacteristics, which has to evaluate a created
 -- token's box against the CREATING object (Quantity.evaluateFor's two ids) and so
 -- cannot reach the one-id evaluate above.
-determineWith :: (Quantity -> Maybe Integer) -> Quantity -> Integer
+determineWith :: (Quantity.Quantity -> Maybe Integer) -> Quantity.Quantity -> Integer
 determineWith eval quantity = case quantity of
   Quantity.Arithmetic arithmetic -> calculate (fmap (determineWith eval) arithmetic)
   _ -> Maybe.fromMaybe 0 (eval quantity)
@@ -1608,7 +1605,7 @@ determineWith eval quantity = case quantity of
 -- descent into Count -- its per-member quantity is read against ANOTHER object,
 -- so an X inside it would be that object's and not this entry's -- nor into
 -- AgainstSlot or AgainstExiledPile, which re-aim the fold the same way.
-substituteAnnouncedX :: Natural -> Quantity -> Quantity
+substituteAnnouncedX :: Natural.Type.Natural -> Quantity.Quantity -> Quantity.Quantity
 substituteAnnouncedX n quantity = case quantity of
   Quantity.InSlot slot | slot == Binding.variableX -> Quantity.Literal (toInteger n)
   Quantity.Arithmetic arithmetic -> Quantity.Arithmetic (fmap (substituteAnnouncedX n) arithmetic)
@@ -1634,7 +1631,7 @@ substituteAnnouncedX n quantity = case quantity of
 -- reports AgainstSlot's slot at and no other slot's: WasBound names an object
 -- slot too, but asks only whether it is bound and reaches slotOneObject on no
 -- road, so a plural slot does not damage it.
-objectSlots :: Quantity -> Set SlotName
+objectSlots :: Quantity.Quantity -> Set.Set SlotName.SlotName
 objectSlots =
   Const.getConst
     . Children.quantityChildren
@@ -1647,7 +1644,7 @@ objectSlots =
 -- QuantitySlot.nestedRefs finds a read that names a slot -- a nested PlayerRef that reads one, or a scope that
 -- names one outright. Resolve.slotsAreExhaustive is the sole caller and carries
 -- the whole account.
-slotsAreExhaustive :: Quantity -> Bool
+slotsAreExhaustive :: Quantity.Quantity -> Bool
 slotsAreExhaustive = all (either playerRefIsSlotless (const False)) . QuantitySlot.nestedRefs
 
 -- Only InSlot names a slot; the other three are answered from the evaluation
@@ -1714,7 +1711,7 @@ playerRefIsSlotless ref = case ref of
 -- carrying either is baked without an arm here. Every Filter the quantity
 -- nests too: a Count's (Rootwater Matriarch's "that creature is enchanted"),
 -- an activation tally's and a linked card's criterion (Filter.bakeBound).
-bakeBound :: Map.Map SlotName PlayerId.PlayerId -> Map.Map SlotName ObjectId -> Quantity -> Quantity
+bakeBound :: Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName ObjectId.ObjectId -> Quantity.Quantity -> Quantity.Quantity
 bakeBound players objects =
   let go =
         Identity.runIdentity
@@ -1751,7 +1748,7 @@ bakeBound players objects =
 -- (CR 400.1) and Game.zoneMembers slices it by OWNER (see #161), so "each creature
 -- THEY CONTROL" is Filter.HeldByRecipient off Filter.Context's recipient
 -- instead. Parun.Engine.Resolve.Common.evaluateForRecipient supplies both.
-forCandidate :: PlayerId.PlayerId -> Quantity -> Quantity
+forCandidate :: PlayerId.PlayerId -> Quantity.Quantity -> Quantity.Quantity
 forCandidate pid =
   let substitute ref = case ref of
         PlayerRef.Candidate -> PlayerRef.Specific pid
@@ -1786,7 +1783,7 @@ forCandidate pid =
 
 -- One reference, baked. The whole of the substitution: every arm above funnels
 -- through this, so what a slot means is stated once.
-bakePlayerRef :: Map.Map SlotName PlayerId.PlayerId -> Map.Map SlotName ObjectId -> PlayerRef.PlayerRef -> PlayerRef.PlayerRef
+bakePlayerRef :: Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName ObjectId.ObjectId -> PlayerRef.PlayerRef -> PlayerRef.PlayerRef
 bakePlayerRef players objects ref = case ref of
   PlayerRef.InSlot slot -> maybe ref PlayerRef.Specific (Map.lookup slot players)
   -- LEFT STANDING, EachPlayerExcept's posture below and for its reason: this
@@ -1865,7 +1862,7 @@ bakePlayerRef players objects ref = case ref of
 -- Every nested quantity is asked through Parun.Engine.Children: an operand,
 -- a Greatest's per-member number, a payload aimed at another object. Only
 -- InSlot's slot is an amount X can be; the other slots are never X.
-hasRead :: StaticRead.StaticRead -> Quantity -> Bool
+hasRead :: StaticRead.StaticRead -> Quantity.Quantity -> Bool
 hasRead wanted quantity = case quantity of
   Quantity.InSlot slot -> wanted == StaticRead.ReadsX && slot == Binding.variableX
   Quantity.ManaSpent part -> case part of
@@ -1885,7 +1882,7 @@ hasRead wanted quantity = case quantity of
 -- is all it is, so that an X it defines is undefined while that pile holds no
 -- card (Parun.Engine.Cost.undefinedX). A compound answers Nothing, a
 -- REGRESSION FENCE: no defined X reads a pile beneath anything.
-aimedPile :: Quantity -> Maybe ExiledPile.ExiledPile
+aimedPile :: Quantity.Quantity -> Maybe ExiledPile.ExiledPile
 aimedPile quantity = case quantity of
   Quantity.AgainstExiledPile against -> Just (AgainstExiledPile.pile against)
   _ -> Nothing
@@ -1898,7 +1895,7 @@ aimedPile quantity = case quantity of
 --
 -- A compound answers Nothing, a REGRESSION FENCE: no card sums one over
 -- players.
-candidateCounters :: Quantity -> Maybe PlayerCounterKind.PlayerCounterKind
+candidateCounters :: Quantity.Quantity -> Maybe PlayerCounterKind.PlayerCounterKind
 candidateCounters quantity = case quantity of
   Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate kind) -> Just kind
   _ -> Nothing
@@ -1913,7 +1910,7 @@ candidateCounters quantity = case quantity of
 -- A compound answers False, a REGRESSION FENCE: no card folds one over players'
 -- history, and whether a departed player answers its other parts is per part.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
-talliesWhatHappened :: Quantity -> Bool
+talliesWhatHappened :: Quantity.Quantity -> Bool
 talliesWhatHappened quantity = case quantity of
   Quantity.InSlot _ -> False
   Quantity.Share _ -> False
@@ -2069,7 +2066,7 @@ variablesOf = toInteger . length . filter (== ManaSymbol.Variable) . ManaCost.un
 --
 -- CR 700.5a's "effects that modify devotion" are added ONCE per question,
 -- however many colours it names: Altar of the Pantheon's ruling 2020-01-24.
-devotionOf :: Count.ViewOf -> Set Color.Color -> PlayerId.PlayerId -> GameState -> Integer
+devotionOf :: Count.ViewOf -> Set.Set Color.Color -> PlayerId.PlayerId -> GameState.GameState -> Integer
 devotionOf viewOf colors pid gs =
   let controlled = filter (\view -> Filter.controller view == Just pid) (Maybe.mapMaybe viewOf (Set.toList (GameState.battlefield gs)))
       counts symbol = any (`Set.member` colors) (ManaSymbolText.symbolColors symbol)
@@ -2085,7 +2082,7 @@ devotionOf viewOf colors pid gs =
 --
 -- data/scenarios/cost/cr-700-8b-a-changeling-fills-one-party-slot-so-tazri-takes-3-off.json
 -- is what proves the matching.
-partySizeOf :: Count.ViewOf -> PlayerId.PlayerId -> GameState -> Integer
+partySizeOf :: Count.ViewOf -> PlayerId.PlayerId -> GameState.GameState -> Integer
 partySizeOf viewOf pid gs =
   let partyTypes = Set.fromList [Subtype.Cleric, Subtype.Rogue, Subtype.Warrior, Subtype.Wizard]
       slotsOf oid = case viewOf oid of
@@ -2116,7 +2113,7 @@ partySizeOf viewOf pid gs =
 -- ruling's other way to come under control. An entrant's first controller is
 -- the `before` of its first change (the entry mints none, Event.sampleControl),
 -- else `current`, the controller it has or last had.
-controlGainedThisTurn :: GameState -> PlayerId.PlayerId -> ObjectId -> Maybe PlayerId.PlayerId -> Bool
+controlGainedThisTurn :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Bool
 controlGainedThisTurn gs pid oid current =
   any ((== pid) . ControlChanged.after) (Game.controlChangesThisTurn oid gs) || Game.enteredUnderThisTurn oid current gs == Just pid
 
@@ -2137,7 +2134,7 @@ controlGainedThisTurn gs pid oid current =
 -- controller's, on their turn), so dropping the gate leaves the suite green.
 -- Excluding an origin, they fold the log's GameEvent.LandPlayed instead, which
 -- names the zone (CR 305.1).
-tallied :: Count.ViewOf -> Filter.Context -> TurnTally.TurnTally -> PlayerId.PlayerId -> GameState -> Integer
+tallied :: Count.ViewOf -> Filter.Context -> TurnTally.TurnTally -> PlayerId.PlayerId -> GameState.GameState -> Integer
 tallied viewOf context tally pid gs = case tally of
   TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) ->
     let events = fmap LoggedEvent.event (Foldable.toList (Game.turnLog which perspective gs))
@@ -2161,7 +2158,7 @@ tallied viewOf context tally pid gs = case tally of
 -- CR 305.1 / 400.3: was this play `pid`'s, from none of `excluding` as `pid`'s
 -- own zone? A per-player zone is its card's owner's, so a land played from
 -- another player's hand (Sen Triplets) was not played from "your hand".
-playedNotFrom :: Set.Set Zone.Zone -> PlayerId.PlayerId -> GameState -> LandPlayed.LandPlayed -> Bool
+playedNotFrom :: Set.Set Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> LandPlayed.LandPlayed -> Bool
 playedNotFrom excluding pid gs played =
   let excluded = case LandPlayed.from played of
         CastOrigin.FromZone from -> Set.member from excluding && (Zone.shared from || Game.ownerWithLastKnown (LandPlayed.land played) gs == Just pid)
@@ -2174,13 +2171,13 @@ landPlayedOf event = case event of
   GameEvent.LandPlayed played -> Just played
   _ -> Nothing
 
-controlClockOf :: GameState -> ObjectId -> Map.Map PlayerId.PlayerId ControlClock.ControlClock
+controlClockOf :: GameState.GameState -> ObjectId.ObjectId -> Map.Map PlayerId.PlayerId ControlClock.ControlClock
 controlClockOf gs oid = Maybe.fromMaybe Map.empty (Game.liveOrLastKnown Object.controlClock LastKnown.controlClock oid gs)
 
 -- | CR 706.8a: the greatest number of these stored results sharing one value.
 -- Grouped by VALUE alone, since Centaur of Attention's "of the same value" asks
 -- nothing of the kind of die; no stored result is 0.
-greatestOfOneValue :: Map.Map StoredResult.StoredResult Natural -> Natural
+greatestOfOneValue :: Map.Map StoredResult.StoredResult Natural.Type.Natural -> Natural.Type.Natural
 greatestOfOneValue stored =
   Foldable.foldl' max 0 (Map.fromListWith (+) [(StoredResult.value result, n) | (result, n) <- Map.toList stored])
 
@@ -2194,7 +2191,7 @@ greatestOfOneValue stored =
 -- reader (Filter.reader), a REGRESSION FENCE: no ability in data/cards/ an
 -- object can acquire reads "the last card exiled with it". Nothing when the
 -- context names no source or nothing matches.
-lastCardExiledWith :: Count.ViewOf -> Filter.Context -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe ObjectId
+lastCardExiledWith :: Count.ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe ObjectId.ObjectId
 lastCardExiledWith viewOf context gs criterion = do
   src <- Filter.source context
   let matching o = maybe False (\view -> Filter.matches context view criterion) (viewOf o)
@@ -2202,11 +2199,11 @@ lastCardExiledWith viewOf context gs criterion = do
 
 -- CR 607.5: the acquisition the context's reader came with
 -- (Filter.sourceAcquisition), else the one its source `src` has now.
-readerAcquisition :: Filter.Context -> ObjectId -> GameState -> Acquisition.Acquisition
+readerAcquisition :: Filter.Context -> ObjectId.ObjectId -> GameState.GameState -> Acquisition.Acquisition
 readerAcquisition context src gs = Maybe.fromMaybe (Game.acquisitionOf src gs) (Filter.sourceAcquisition context)
 
 -- CR 901.11b: is this event one of these players planeswalking to this card?
-walkedTo :: [PlayerId.PlayerId] -> ObjectId -> GameEvent.GameEvent -> Bool
+walkedTo :: [PlayerId.PlayerId] -> ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
 walkedTo pids oid event = case event of
   GameEvent.TurnedUpOffDeck turned ->
     TurnedUpOffDeck.deck turned == SideDeck.Planar
@@ -2216,7 +2213,7 @@ walkedTo pids oid event = case event of
 
 -- | CR 123.6 / 123.6d: does the word on a name sticker pass the test, given
 -- the source's chosen number?
-passesNameStickerTest :: Maybe Natural -> NameStickerTest.NameStickerTest -> Text.Text -> Bool
+passesNameStickerTest :: Maybe Natural.Type.Natural -> NameStickerTest.NameStickerTest -> Text.Text -> Bool
 passesNameStickerTest chosen test word = case test of
   NameStickerTest.AnyNameSticker -> True
   NameStickerTest.WithLetterCount (LetterCount.MkLetterCount comparison n) ->

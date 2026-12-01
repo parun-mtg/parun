@@ -22,7 +22,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Engine as Engine
@@ -280,7 +280,7 @@ spec s registry = Spec.describe s "Search" $ do
   Spec.it s "the search bot waits on its breathe at the prompts its playouts answer, flat or by an information-set tree" $ do
     (_, asked) <- openAttack s registry
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
-        breaths method = State.execStateT (Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (Registry.hoist Trans.lift (S.fixtureRegistry [])) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (Game.underneath (State.modify' (+ 1))) Search.unhurried) asked) (S.seeded 1))) (0 :: Natural)
+        breaths method = State.execStateT (Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (Registry.hoist Trans.lift (S.fixtureRegistry [])) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (Game.underneath (State.modify' (+ 1))) Search.unhurried) asked) (S.seeded 1))) (0 :: Natural.Type.Natural)
     flatly <- breaths SearchMethod.Flat
     treed <- breaths SearchMethod.InformationSet
     -- Two samples of at least two choices: more breaths than playouts.
@@ -291,7 +291,7 @@ spec s registry = Spec.describe s "Search" $ do
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         -- A clock counting the times it is asked, out from the `after`th.
         counting after = pure (Game.underneath (State.state (\asks -> (asks >= after, asks + 1))))
-        timed method after seed = State.runStateT (Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (Registry.hoist Trans.lift (S.fixtureRegistry [])) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) (counting after)) asked) (S.seeded seed))) (0 :: Natural)
+        timed method after seed = State.runStateT (Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (Registry.hoist Trans.lift (S.fixtureRegistry [])) (budget method) Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) (counting after)) asked) (S.seeded seed))) (0 :: Natural.Type.Natural)
     Monad.forM_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
       unlimited <- timed method 1000 1
       Spec.assertBool s (snd unlimited > 4) ("asked before each playout but the first, unlimited: " <> show (snd unlimited))
@@ -339,7 +339,7 @@ spec s registry = Spec.describe s "Search" $ do
   Spec.it s "CR 601.2b the search bot casting Abrade chooses its damage mode and aims it at the Grizzly Bears rather than destroy the Ornithopter, flat or by an information-set tree" $ do
     (gs, bears) <- abradeAtBears s registry
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 4, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
-        expected = Just ([Seq.singleton (ModeIndex.MkModeIndex 0)], [] :: [Natural], Set.singleton (Recipient.ToCreature bears))
+        expected = Just ([Seq.singleton (ModeIndex.MkModeIndex 0)], [] :: [Natural.Type.Natural], Set.singleton (Recipient.ToCreature bears))
     flatly <- traverse (fmap (fmap answersOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
     Spec.assertEqWith s "Abrade's damage at the Bears in every seed, flat" flatly (expected <$ flatly)
     treed <- traverse (fmap (fmap answersOf) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
@@ -348,7 +348,7 @@ spec s registry = Spec.describe s "Search" $ do
   Spec.it s "CR 601.2c the search bot casting Forked Bolt with an opponent at 2 life announces one target and aims it at them, flat or by an information-set tree" $ do
     gs <- forkedBoltAtTwo s registry
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
-        expected = Just ([], [1 :: Natural], Set.singleton (Recipient.ToPlayer S.bob))
+        expected = Just ([], [1 :: Natural.Type.Natural], Set.singleton (Recipient.ToPlayer S.bob))
     flatly <- traverse (fmap (fmap answersOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
     Spec.assertEqWith s "one target, Bob, in every seed, flat" flatly (expected <$ flatly)
     treed <- traverse (fmap (fmap answersOf) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
@@ -367,7 +367,7 @@ spec s registry = Spec.describe s "Search" $ do
   Spec.it s "CR 601.2b the search bot casting Burst Lightning with five Mountains and an opponent at 4 life kicks it and aims it at them, flat or by an information-set tree" $ do
     gs <- castingAtLife s registry ["Burst Lightning"] (replicate 5 "Mountain") 4
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
-        expected = Just ([1 :: Natural], Set.singleton (Recipient.ToPlayer S.bob))
+        expected = Just ([1 :: Natural.Type.Natural], Set.singleton (Recipient.ToPlayer S.bob))
         kicked line = ([times | Search.Kicked _ _ (KickerDecision.Pays times) <- line], recipientsOf line)
     flatly <- traverse (fmap (fmap kicked) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
     Spec.assertEqWith s "kicked once, at Bob, in every seed, flat" flatly (expected <$ flatly)
@@ -399,7 +399,7 @@ spec s registry = Spec.describe s "Search" $ do
   Spec.it s "CR 107.3a the search bot casting Blaze with four Mountains and an opponent at 3 life announces X = 3 and aims it at them, flat or by an information-set tree" $ do
     gs <- castingAtLife s registry ["Blaze"] (replicate 4 "Mountain") 3
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
-        expected = Just ([3 :: Natural], Set.singleton (Recipient.ToPlayer S.bob))
+        expected = Just ([3 :: Natural.Type.Natural], Set.singleton (Recipient.ToPlayer S.bob))
         valued line = ([value | Search.Valued _ value <- line], recipientsOf line)
     flatly <- traverse (fmap (fmap valued) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
     Spec.assertEqWith s "X = 3, at Bob, in every seed, flat" flatly (expected <$ flatly)
@@ -949,7 +949,7 @@ recipientsOf :: [Search.Step] -> Set.Set Recipient.Recipient
 recipientsOf = foldMap (\step -> case step of Search.Targeted targets -> Set.unions (Map.elems targets); _ -> Set.empty)
 
 -- A line's modes chosen, numbers of targets announced, and recipients.
-answersOf :: [Search.Step] -> ([Seq.Seq ModeIndex.ModeIndex], [Natural], Set.Set Recipient.Recipient)
+answersOf :: [Search.Step] -> ([Seq.Seq ModeIndex.ModeIndex], [Natural.Type.Natural], Set.Set Recipient.Recipient)
 answersOf line = ([modes | Search.Moded modes <- line], [n | Search.Announced counts <- line, n <- Map.elems counts], recipientsOf line)
 
 -- Alice's answers to her modes, costs, optional additional costs, splices,
@@ -958,14 +958,14 @@ answersOf line = ([modes | Search.Moded modes <- line], [n | Search.Announced co
 -- through the last of those, Alice the search bot at `budget` keeping the line
 -- it chose, Bob the random bot, from `seed`; Nothing if that many choices of
 -- targets of hers are not asked within 200 prompts.
-linedIn :: forall m n. (Monad m) => Spec.Spec m n -> Natural -> SearchBudget.SearchBudget -> GameState.GameState -> Word.Word32 -> m (Maybe [Search.Step])
+linedIn :: forall m n. (Monad m) => Spec.Spec m n -> Natural.Type.Natural -> SearchBudget.SearchBudget -> GameState.GameState -> Word.Word32 -> m (Maybe [Search.Step])
 linedIn s aims budget gs seed = either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go (200 :: Int) aims [] (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Nothing
   where
     lifted :: Registry.Registry (State.StateT (Maybe Search.Aiming) m)
     lifted = Registry.hoist Trans.lift (S.fixtureRegistry [])
     searcher = Search.search lifted budget Weights.neutral Search.known (pure []) (pure Search.blank) (Search.MkAim (Game.underneath State.get) (Game.underneath . State.put)) (pure ()) Search.unhurried
     seats = Game.consulting lifted (Map.fromList [(S.alice, searcher), (S.bob, Game.bot lifted)])
-    go :: Int -> Natural -> [Search.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT (Maybe Search.Aiming) m) (Maybe [Search.Step])
+    go :: Int -> Natural.Type.Natural -> [Search.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT (Maybe Search.Aiming) m) (Maybe [Search.Step])
     go left more taken program = case program of
       Program.Then asked k
         | left > 0 -> case Asked.prompt asked of
@@ -992,7 +992,7 @@ searched :: (Monad m) => Spec.Spec m n -> Asked.Asked GameState.GameState r -> W
 searched s = searchedMaking s 0
 
 -- 'searched', making a mistake at this percent of its decisions.
-searchedMaking :: (Monad m) => Spec.Spec m n -> Natural -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
+searchedMaking :: (Monad m) => Spec.Spec m n -> Natural.Type.Natural -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
 searchedMaking s mistakes asked seed =
   let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = mistakes, SearchBudget.method = SearchMethod.Flat}
    in either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (S.fixtureRegistry []) budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried) asked) (S.seeded seed))
@@ -1050,7 +1050,7 @@ asksAgain program = case program of
 -- A meta of two decks with even shares, 12 Centaur Courser and 12 Grizzly
 -- Bears each beside 8 Forest, the bears deck the opponent's in 'capturing';
 -- and the Grizzly Bears.
-bearsOrCoursers :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Printing.Printing, NonEmpty.NonEmpty (Natural, Deck.Deck))
+bearsOrCoursers :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Printing.Printing, NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck))
 bearsOrCoursers s registry = do
   bear <- S.printingOf s registry "Grizzly Bears"
   courser <- S.printingOf s registry "Centaur Courser"
@@ -1091,7 +1091,7 @@ poolSpec s registry = Spec.describe s "Search pool" $ do
 
 -- Seat 1's first priority decision with a choice from turn 3 on, in
 -- 'capturing''s game, at which seat 2 shows cards `shown` takes.
-showing :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> (Map.Map Printing.Printing Natural -> Bool) -> m GameState.GameState
+showing :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> (Map.Map Printing.Printing Natural.Type.Natural -> Bool) -> m GameState.GameState
 showing s registry shown = fmap fst (capturing s registry 5 "a decision" found)
   where
     found :: Asked.Asked GameState.GameState r -> Maybe (GameState.GameState, ())

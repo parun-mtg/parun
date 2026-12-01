@@ -31,7 +31,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Object as Object
@@ -164,7 +164,7 @@ sectoring picks p = case p of
     pure (Maybe.fromMaybe (NonEmpty.head offered) (Map.lookup oid picks))
   _ -> pure (S.identityAnswer p)
 
-run :: Map.Map ObjectId.ObjectId Designation.Designation -> GameState.GameState -> Game a -> ([(PlayerId.PlayerId, ObjectId.ObjectId)], GameState.GameState)
+run :: Map.Map ObjectId.ObjectId Designation.Designation -> GameState.GameState -> Game.Type.Game a -> ([(PlayerId.PlayerId, ObjectId.ObjectId)], GameState.GameState)
 run picks gs game =
   let ((_, after), asked) = State.runState (Engine.runGame (sectoring picks) gs game) []
    in (asked, after)

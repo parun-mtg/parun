@@ -11,9 +11,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
-import Parun.Types.StoredEffects (StoredEffects)
 import qualified Parun.Types.StoredEffects as StoredEffects
-import Parun.Types.StoredKind (StoredKind)
 import qualified Parun.Types.StoredKind as StoredKind
 
 -- | Every row, kind by kind, each kind's survivors kept in its own order:
@@ -23,7 +21,7 @@ import qualified Parun.Types.StoredKind as StoredKind
 --
 -- Matched POSITIONALLY, so a field added to StoredEffects is an arity error
 -- here.
-traverseRows :: (Applicative f) => (forall r. StoredKind r -> r -> f (Maybe r)) -> StoredEffects -> f StoredEffects
+traverseRows :: (Applicative f) => (forall r. StoredKind.StoredKind r -> r -> f (Maybe r)) -> StoredEffects.StoredEffects -> f StoredEffects.StoredEffects
 traverseRows edit stored = case stored of
   StoredEffects.MkStoredEffects continuous copy replacement player block attack objectProhibition attackProhibition evasion ignored later copyCast delayed prevention replacing skip entry ->
     StoredEffects.MkStoredEffects
@@ -49,7 +47,7 @@ traverseRows edit stored = case stored of
 -- Parun.Engine.Expiry.sweepConditional hands a CR 611.2b row back to the board.
 --
 -- Matched POSITIONALLY, traverseRows' reason.
-append :: StoredEffects -> StoredEffects -> StoredEffects
+append :: StoredEffects.StoredEffects -> StoredEffects.StoredEffects -> StoredEffects.StoredEffects
 append first second = case (first, second) of
   ( StoredEffects.MkStoredEffects continuous copy replacement player block attack objectProhibition attackProhibition evasion ignored later copyCast delayed prevention replacing skip entry,
     StoredEffects.MkStoredEffects continuous' copy' replacement' player' block' attack' objectProhibition' attackProhibition' evasion' ignored' later' copyCast' delayed' prevention' replacing' skip' entry'
@@ -74,7 +72,7 @@ append first second = case (first, second) of
         (entry <> entry')
 
 -- | traverseRows read rather than rebuilt: every row's answer, in that order.
-foldRows :: (Monoid m) => (forall r. StoredKind r -> r -> m) -> StoredEffects -> m
+foldRows :: (Monoid m) => (forall r. StoredKind.StoredKind r -> r -> m) -> StoredEffects.StoredEffects -> m
 foldRows answer = Const.getConst . traverseRows (\kind -> Const.Const . answer kind)
 
 -- One kind's list under traverseRows' edit, survivors in order.

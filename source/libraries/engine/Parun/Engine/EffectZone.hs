@@ -28,7 +28,6 @@ import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designate as Designate
-import Parun.Types.Effect (Effect)
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
@@ -42,14 +41,14 @@ import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import Parun.Types.Zone (Zone)
+import qualified Parun.Types.Zone as Zone
 
 -- CR 113.6m's clauses taken together, over every zone an ability's cost or
 -- effect moves its object out of: each one says the ability "functions only in
 -- that zone", and every one applies. Nothing when no zone is named, leaving the
 -- caller's default; that zone when all name the same one; the empty set,
 -- functioning nowhere, when two name different zones.
-conjoin :: Set.Set Zone -> Maybe (Set.Set Zone)
+conjoin :: Set.Set Zone.Zone -> Maybe (Set.Set Zone.Zone)
 conjoin named
   | Set.null named = Nothing
   | Set.size named == 1 = Just named
@@ -98,13 +97,13 @@ conjoin named
 -- A SET, every zone the effect names: a compound effect's body, or a delayed
 -- ability's effects, may name more than one, and CR 113.6m's "functions only in
 -- that zone" holds for each, so the callers conjoin all of them.
-zonesFunctionedFrom :: Set.Set SlotName.SlotName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Zone
+zonesFunctionedFrom :: Set.Set SlotName.SlotName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Zone.Zone
 zonesFunctionedFrom itself delayed = zonesFunctionedAgainst itself (Just (Map.union delayed Keyword.mintedDelayedAbilities))
 
 -- zonesFunctionedFrom's walk, against exactly the map it is given -- and with no map
 -- inside a delayed ability's own effects, where no arm is read at all.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
-zonesFunctionedAgainst :: Set.Set SlotName.SlotName -> Maybe (Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))) -> Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Zone
+zonesFunctionedAgainst :: Set.Set SlotName.SlotName -> Maybe (Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Zone.Zone
 zonesFunctionedAgainst itself delayed effect = case effect of
   -- Only an InSlot naming one of the `itself` slots can be "the object it's on".
   -- A swept set is never one object, so no sweeping arm can be; a library's

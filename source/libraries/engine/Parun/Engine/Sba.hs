@@ -10,7 +10,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.AttachRestriction as AttachRestriction
 import qualified Parun.Engine.Battle as Battle
@@ -45,23 +45,21 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.DestructionCause as DestructionCause
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
-import Parun.Types.LossCause (LossCause)
 import qualified Parun.Types.LossCause as LossCause
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -102,7 +100,7 @@ import qualified Parun.Types.Zone as Zone
 -- CR 704.5a's disjunct alone is waived for a player an effect says doesn't lose
 -- for having 0 or less life (Lich); CR 810.8a's example asks it of the team,
 -- which PlayerEffect.precludes does.
-lossCauses :: GameState -> PlayerId -> [LossCause]
+lossCauses :: GameState.GameState -> PlayerId.PlayerId -> [LossCause.LossCause]
 lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
   Nothing -> []
   Just player ->
@@ -114,7 +112,7 @@ lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
 -- A player still in the game who meets any of lossCauses' state-based actions.
 -- A departed player keeps the state they left with, drewFromEmpty included
 -- (checkOnce), so lossCauses also says why a player who lost left.
-losesNow :: GameState -> PlayerId -> Bool
+losesNow :: GameState.GameState -> PlayerId.PlayerId -> Bool
 losesNow gs pid =
   maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))
     && not (null (lossCauses gs pid))
@@ -122,7 +120,7 @@ losesNow gs pid =
 -- CR 704.5c: ten poison counters; CR 704.6b / 810.8d in Two-Headed Giant, where
 -- CR 704.5c is ignored, a team's fifteen, and CR 810.11 five more for each
 -- member beyond the second.
-poisonThreshold :: GameState -> PlayerId -> Natural
+poisonThreshold :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
 poisonThreshold gs pid =
   let teams = Teams.unwrap (Game.teams gs)
    in case Map.lookup pid teams of
@@ -137,7 +135,7 @@ poisonThreshold gs pid =
 -- event's deal-time bit (CR 702.2e last-known information), NOT re-derived now --
 -- so a source that lost deathtouch (Humility) or left after dealing damage is
 -- still judged by what it was.
-woundedByDeathtouch :: GameState -> ObjectId -> Bool
+woundedByDeathtouch :: GameState.GameState -> ObjectId.ObjectId -> Bool
 woundedByDeathtouch gs oid =
   let hits ev =
         DamageEvent.target ev == Recipient.ToCreature oid
@@ -193,7 +191,7 @@ zeroToughness pc =
 --
 -- A planeswalker its controller's Parun.Types.PlayerEffect.StateBasedActionDoesntApply
 -- ZeroLoyalty matches is kept (Sanctum Lurker).
-zeroLoyalty :: GameState -> PC.ProjectedCharacteristics -> ObjectId -> Bool
+zeroLoyalty :: GameState.GameState -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
 zeroLoyalty gs pc oid =
   Set.member CardType.Planeswalker (PC.cardTypes pc)
     && case Game.lookupObject oid gs of
@@ -211,7 +209,7 @@ zeroLoyalty gs pc oid =
 -- The marked damage is measured by Projection.lethalDamageMeasure, so under
 -- Zilortha, Strength Incarnate a creature of power 0 or less dies once any
 -- damage is marked on it, and not before (its rulings).
-destroyedBySba :: GameState -> PC.ProjectedCharacteristics -> ObjectId -> Bool
+destroyedBySba :: GameState.GameState -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
 destroyedBySba gs pc oid =
   let isCreature = Set.member CardType.Creature (PC.cardTypes pc)
       indestructible = Map.member Keyword.Indestructible (PC.keywords pc)
@@ -271,7 +269,7 @@ destroyedBySba gs pc oid =
 --
 -- CR 801.9 is the third: a host outside the attached permanent's controller's
 -- range of influence (outOfReach below).
-becomesUnattached :: Map.Map ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState -> ObjectId -> Bool
+becomesUnattached :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> ObjectId.ObjectId -> Bool
 becomesUnattached pcs grants gs oid = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj -> case Object.attachedTo obj of
@@ -294,7 +292,7 @@ becomesUnattached pcs grants gs oid = case Game.lookupObject oid gs of
 -- CR 801.8 / CR 801.9: is this attachment's host outside its controller's range
 -- of influence? Always False in a game without CR 801's option, which is
 -- answered before the control walk, so such a game never forces `grants`.
-outOfReach :: [Projection.ControlGrant] -> GameState -> ObjectId -> Recipient.Recipient -> Bool
+outOfReach :: [Projection.ControlGrant] -> GameState.GameState -> ObjectId.ObjectId -> Recipient.Recipient -> Bool
 outOfReach grants gs oid host
   | Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)))) = False
   | otherwise = case Projection.controllerOfGiven grants oid gs of
@@ -336,7 +334,7 @@ outOfReach grants gs oid host
 -- fallsOff buries it on the next pass. The rule's "then" IS that pass boundary.
 -- Only the state-based half lives here; the RESTRICTION half ("can't enchant
 -- anything") is Parun.Engine.Attach.attachmentFor's first Aura conjunct.
-cannotBeAttached :: Map.Map ObjectId PC.ProjectedCharacteristics -> GameState -> ObjectId -> Bool
+cannotBeAttached :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> Bool
 cannotBeAttached pcs gs oid = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj -> case Object.attachedTo obj of
@@ -363,7 +361,7 @@ cannotBeAttached pcs gs oid = case Game.lookupObject oid gs of
 -- and Parun.Engine.Projection.bestowGathered mints from, read off the object
 -- rather than off `pcs`, because it is a record of a choice made while casting
 -- and no CR 613 layer computes it.
-isBestowed :: GameState -> ObjectId -> Bool
+isBestowed :: GameState.GameState -> ObjectId.ObjectId -> Bool
 isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 
 -- CR 704.5m: an Aura attached to an illegal object or player, or attached to
@@ -422,7 +420,7 @@ isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 -- performStateBasedActions subtracts it rather than this predicate: a bestowed
 -- Aura matching here becomes unattached and ceases to be bestowed instead of
 -- being buried.
-fallsOff :: Target.Pools -> GameState -> ObjectId -> Bool
+fallsOff :: Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> Bool
 fallsOff pools gs oid = case Map.lookup oid pcs of
   Nothing -> False
   Just pc | Set.notMember Subtype.Aura (PC.subtypes pc) -> False
@@ -529,7 +527,7 @@ fallsOff pools gs oid = case Map.lookup oid pcs of
 -- naming CR 202.3's computed bound is one whose Filter reads it, and this arm is
 -- the no-Filter shape. Nothing prints such an enchant ability, so the arm is
 -- matched rather than widened.
-stillLegalEnchant :: Target.Pools -> GameState -> ObjectId -> TargetSlot.TargetSlot -> Recipient.Recipient -> Bool
+stillLegalEnchant :: Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Recipient.Recipient -> Bool
 stillLegalEnchant pools gs source slot recipient = case (slot, recipient) of
   (TargetSlot.MkTargetSlot Pool.Creatures Nothing count Nothing Nothing Nothing _ _ _ _ _, Recipient.ToCreature target) | count == SlotCount.Printed TargetCount.one ->
     case Map.lookup target (Snapshot.projected (Target.board pools)) of
@@ -573,7 +571,7 @@ stillLegalEnchant pools gs source slot recipient = case (slot, recipient) of
 -- A permanent its controller's Parun.Types.PlayerEffect.StateBasedActionDoesntApply
 -- LegendRule matches keys nothing: Spider-Verse's rulings (2025-09-19) keep a
 -- Spider out of its name's group, neither counted nor offered.
-legendGroups :: Map.Map ObjectId PC.ProjectedCharacteristics -> GameState -> [(PlayerId, NonEmpty.NonEmpty ObjectId)]
+legendGroups :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [(PlayerId.PlayerId, NonEmpty.NonEmpty ObjectId.ObjectId)]
 legendGroups pcs gs =
   let legendary oid = case Map.lookup oid pcs of
         Nothing -> []
@@ -614,7 +612,7 @@ legendGroups pcs gs =
 -- Asked through Game.chooseAmong, FILTERED, NOT TRUSTED: an answer naming a
 -- permanent outside the group would otherwise bury the whole group. A group
 -- always holds two or more (legendGroups), so one is always kept.
-chooseLegendVictims :: (PlayerId, NonEmpty.NonEmpty ObjectId) -> Game [ObjectId]
+chooseLegendVictims :: (PlayerId.PlayerId, NonEmpty.NonEmpty ObjectId.ObjectId) -> Game.Type.Game [ObjectId.ObjectId]
 chooseLegendVictims (controller, candidates) = do
   kept <- Game.chooseAmong Prompt.ChooseLegend controller (NonEmpty.toList candidates)
   pure (filter ((/= kept) . Just) (NonEmpty.toList candidates))
@@ -668,7 +666,7 @@ chooseLegendVictims (controller, candidates) = do
 --
 -- A put-into-graveyard, NOT a destruction, so the caller consults neither
 -- indestructible (CR 702.12b) nor a regeneration shield.
-worldVictims :: Map.Map ObjectId PC.ProjectedCharacteristics -> GameState -> [ObjectId]
+worldVictims :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 worldVictims pcs gs =
   let stamped oid = case Map.lookup oid pcs of
         Nothing -> Nothing
@@ -699,7 +697,7 @@ worldVictims pcs gs =
 --
 -- Read off the projection, so the Role subtype and the controller are the
 -- current ones. A put-into-graveyard, not a destruction.
-roleVictims :: Map.Map ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState -> [ObjectId]
+roleVictims :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> [ObjectId.ObjectId]
 roleVictims pcs grants gs =
   let keyed oid = do
         pc <- Map.lookup oid pcs
@@ -718,7 +716,7 @@ roleVictims pcs grants gs =
 -- 704.5n's Equipment detaches, only on the pass AFTER the creature dies -- so
 -- settleForPriority is the entry point a caller wanting a settled board should
 -- use.
-checkStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game ()) -> Game ()
+checkStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game ()
 checkStateBasedActions instead = Monad.void (performStateBasedActions instead [])
 
 -- One SBA pass, also reporting whether any state-based action was PERFORMED (a
@@ -749,7 +747,7 @@ checkStateBasedActions instead = Monad.void (performStateBasedActions instead []
 -- "instead", before the pass moves anything (checkOnce says why). `boards` are
 -- Engine.settlePasses', for CR 704.5v's triggered-but-not-placed abilities
 -- (Event.triggeredSources).
-performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game ()) -> [GameState] -> Game Bool
+performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> [GameState.GameState] -> Game.Type.Game Bool
 performStateBasedActions instead boards = Event.causedBy Nothing $ do
   -- CR 704.1 / 704.2: a state-based action is a game rule's, never the effect
   -- (CR 609.1) of a spell resolving around a mid-resolution check (CR 725.1c),
@@ -778,14 +776,14 @@ performStateBasedActions instead boards = Event.causedBy Nothing $ do
 -- move (a "may"), where the answer decides what moves;
 -- Parun.EffectLintSpec's "CR 614.1a no destruction replacement asks before it
 -- moves" keeps it out of card data.
-wouldMove :: Game () -> GameState -> Set.Set ObjectId
+wouldMove :: Game.Type.Game () -> GameState.GameState -> Set.Set ObjectId.ObjectId
 wouldMove act gs =
   let after = Program.foldProgram (Replay.defaultAnswer . Asked.prompt) (State.execStateT act gs)
    in Set.fromList [oid | oid <- Map.keys (GameState.objects gs), Game.zoneOf oid after /= Game.zoneOf oid gs]
 
 -- The pass itself, which is one event; `performStateBasedActions` above says why
 -- CR 800.4a's fourth clause is handed back rather than run here.
-checkOnce :: (PendingReplacementEffect.PendingReplacementEffect -> Game ()) -> [GameState] -> Game (Bool, Game ())
+checkOnce :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> [GameState.GameState] -> Game.Type.Game (Bool, Game.Type.Game ())
 checkOnce instead boards = do
   gs <- State.get
   let -- CR 704.5f/g are checked against the state BEFORE any of them apply: SBAs
@@ -853,7 +851,7 @@ checkOnce instead boards = do
       -- log length AS THIS PASS BEGAN: every 704.5h victim was computed from that
       -- same pre-pass state, and the Moved events this pass itself appends carry
       -- no damage. The record is never removed.
-      watermark :: Natural
+      watermark :: Natural.Type.Natural
       watermark = Natural.length (TurnRegisters.events (GameState.turn gs))
       -- CR 704.5j, from the SAME pre-pass state as every classification above.
       -- Deliberately NOT filtered against the buries below: see

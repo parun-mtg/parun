@@ -6,7 +6,7 @@ import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 
@@ -20,15 +20,15 @@ wordsOf :: CardName.CardName -> [Text.Text]
 wordsOf = filter (not . isBlank) . Text.words . CardName.unwrap
 
 -- | CR 123.6a: how many words the name has.
-wordCount :: CardName.CardName -> Natural
+wordCount :: CardName.CardName -> Natural.Type.Natural
 wordCount = Natural.length . wordsOf
 
 -- | CR 123.6b-c: @word@ after the first @k@ words, or at the end of a name
 -- with fewer. A blank is no word and stays (CR 123.6a); which side of it the
 -- word lands on changes no word's position and nothing reads it.
-insertAfter :: Natural -> Text.Text -> CardName.CardName -> CardName.CardName
+insertAfter :: Natural.Type.Natural -> Text.Text -> CardName.CardName -> CardName.CardName
 insertAfter k word name =
-  let go :: Natural -> [Text.Text] -> [Text.Text]
+  let go :: Natural.Type.Natural -> [Text.Text] -> [Text.Text]
       go n tokens = case (n, tokens) of
         (0, _) -> word : tokens
         (_, []) -> [word]
@@ -37,7 +37,7 @@ insertAfter k word name =
 
 -- | CR 123.6d: how many of the text's characters are one of these letters,
 -- either case.
-letterCount :: Text.Text -> Text.Text -> Natural
+letterCount :: Text.Text -> Text.Text -> Natural.Type.Natural
 letterCount letters text =
   let wanted = Set.fromList (Text.unpack (Text.toLower letters))
    in Natural.length (filter (\c -> Set.member c wanted) (Text.unpack (Text.toLower text)))
@@ -47,26 +47,26 @@ alphabet :: [Char]
 alphabet = ['A' .. 'Z']
 
 -- | CR 123.6d: a letter's 1-based position in the alphabet, either case.
-letterPosition :: Char -> Maybe Natural
+letterPosition :: Char -> Maybe Natural.Type.Natural
 letterPosition c = fmap fst (List.find ((== Char.toUpper c) . snd) (zip [1 ..] alphabet))
 
 -- | CR 123.6d: whether the text's first letter, spaces and punctuation
 -- ignored (_____ _____ Rocketship's ruling), is the one at this position.
-beginsWithLetterAt :: Natural -> Text.Text -> Bool
+beginsWithLetterAt :: Natural.Type.Natural -> Text.Text -> Bool
 beginsWithLetterAt n text = initialLetter text == Just n
 
 -- | CR 123.6d: the position of the letter the text starts with, spaces and
 -- punctuation, a blank's underscores among them, ignored (Knight in _____
 -- Armor's ruling); Nothing where it starts with no letter, a digit or a
 -- symbol, or holds nothing else.
-initialLetter :: Text.Text -> Maybe Natural
+initialLetter :: Text.Text -> Maybe Natural.Type.Natural
 initialLetter text = Text.find (\c -> not (Char.isSpace c || Char.isPunctuation c)) text >>= letterPosition
 
 -- | CR 123.6d: how many letters the text holds, either case; a space,
 -- hyphen or apostrophe is none.
-letterTotal :: Text.Text -> Natural
+letterTotal :: Text.Text -> Natural.Type.Natural
 letterTotal = Natural.length . filter Char.isLetter . Text.unpack
 
 -- | CR 123.6e: how many different vowels, A, E, I, O, U and Y, either case.
-uniqueVowels :: Text.Text -> Natural
+uniqueVowels :: Text.Text -> Natural.Type.Natural
 uniqueVowels text = Natural.length (Set.filter (\c -> elem c "aeiouy") (Set.fromList (Text.unpack (Text.toLower text))))

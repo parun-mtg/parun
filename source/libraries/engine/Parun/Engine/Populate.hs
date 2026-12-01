@@ -26,10 +26,10 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.TapState as TapState
@@ -43,7 +43,7 @@ import qualified Parun.Types.TapState as TapState
 --
 -- ASCENDING, so the single-candidate shortcut below and a transcript are
 -- deterministic -- Parun.Engine.Forage.foodCandidates' posture.
-candidates :: PlayerId -> GameState.GameState -> [ObjectId]
+candidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 candidates pid gs =
   List.sort (filter (\oid -> Game.isToken oid gs && Projection.isCreatureOf oid gs) (Projection.controls pid gs))
 
@@ -67,7 +67,7 @@ candidates pid gs =
 -- entry loop and CR 111.5's rollback point are the ones every token gets. CR
 -- 707.2 copies no counters and rule 701.36a states no riders, so the copy enters
 -- untapped and bare.
-populate :: Settle.Settle -> PlayerId -> ObjectId -> Game ()
+populate :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 populate settle pid resolving = do
   gs <- State.get
   chosen <- Game.chooseAmong (\decider asked pool -> Prompt.ChoosePermanent decider asked resolving pool Seq.empty Nothing) pid (candidates pid gs)

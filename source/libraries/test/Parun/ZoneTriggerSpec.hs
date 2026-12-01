@@ -16,7 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
@@ -1242,7 +1242,7 @@ permanentsDieSpec s registry =
           then gs
           else resolveWholeStack (S.runPure S.identityAnswer gs Stack.resolveTop)
       -- A Goblin Piker is a 2/1, so one marked damage is CR 704.5g lethal.
-      lethal = 1 :: Natural
+      lethal = 1 :: Natural.Natural
    in Spec.describe s "PermanentsDie" $ do
         -- The proving case. Three creatures die in one CR 704.3 pass, two of them
         -- alice's, and her Townsfolk grows by exactly one.
@@ -1462,7 +1462,7 @@ merenEndStepSpec s registry =
           piker <- S.printingOf s registry "Goblin Piker"
           let (_, withBolt) = S.addGraveyardCard bolt S.alice base
               (theirs, gs) = S.addGraveyardCard piker S.bob withBolt
-              recordTargets :: Prompt.Prompt r -> State.State [Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient)] r
+              recordTargets :: Prompt.Prompt r -> State.State [Map.Map SlotName.SlotName (Natural.Natural, Set.Set Recipient.Recipient)] r
               recordTargets p = case p of
                 Prompt.ChooseTargets _ _ _ sets -> do
                   State.modify' (<> [sets])

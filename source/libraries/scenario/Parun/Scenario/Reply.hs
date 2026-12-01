@@ -15,7 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.CardName as Codec.CardName
 import qualified Parun.Codec.CardType as Codec.CardType
 import qualified Parun.Codec.CastFromZone as Codec.CastFromZone
@@ -142,7 +142,7 @@ player =
     (decode text Monad.>=> (\t -> NeedPlayer (Label.MkLabel t) Done))
     (\namer -> encode text namer . Label.unwrap . namePlayer namer)
 
-natural :: Shape Natural
+natural :: Shape Natural.Type.Natural
 natural = viaCodec Common.natural
 
 text :: Shape Text.Text
@@ -151,7 +151,7 @@ text = viaCodec Common.text
 reference :: Shape Reference.Reference
 reference = viaCodec Codec.Reference.codec
 
-wrapped :: (Natural -> a) -> (a -> Natural) -> Shape a
+wrapped :: (Natural.Type.Natural -> a) -> (a -> Natural.Type.Natural) -> Shape a
 wrapped into outOf = MkShape (fmap into . decode natural) (\n -> encode natural n . outOf)
 
 -- | A nullary enum spelled by its constructor's name.
@@ -169,7 +169,7 @@ named options =
 -- | A count, or the one nullary answer `other` spelled by its constructor's
 -- name: a variable's announcement or a kicker count beside its withdrawal (CR
 -- 734.1).
-countOr :: (Show a) => (Natural -> a) -> (a -> Maybe Natural) -> a -> Shape a
+countOr :: (Show a) => (Natural.Type.Natural -> a) -> (a -> Maybe Natural.Type.Natural) -> a -> Shape a
 countOr into outOf other =
   MkShape
     (\v -> case v of R.Text _ -> decode (named [other]) v; _ -> fmap into (decode natural v))
@@ -186,7 +186,7 @@ indexed options =
           x : _ -> Done x
           [] -> Failed (Text.pack ("expected an index below " <> show (Natural.length options)))
     )
-    (\namer x -> maybe R.Null (encode natural namer . fst) (List.find ((== x) . snd) (zip [0 :: Natural ..] options)))
+    (\namer x -> maybe R.Null (encode natural namer . fst) (List.find ((== x) . snd) (zip [0 :: Natural.Type.Natural ..] options)))
 
 unsupported :: Text.Text -> Shape a
 unsupported what = MkShape (const (Failed (Text.pack "no Answer for " <> what))) (\_ _ -> R.Null)

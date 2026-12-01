@@ -21,7 +21,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Clock as Clock
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.Browser.Guest as Guest
 import qualified Parun.Browser.Hotseat as Hotseat
@@ -132,10 +132,10 @@ data Loaded = MkLoaded
     -- | Each set's whole card list, by the set's code, once the decks are read.
     setLists :: Map.Map Text.Text FilePath,
     -- | How many cards each deck's main deck holds, by name, as read so far.
-    deckSizes :: Map.Map Text.Text Natural,
+    deckSizes :: Map.Map Text.Text Natural.Type.Natural,
     -- | Each deck's spells by mana value (DeckBrowser.curveOf), by name, as read
     -- so far.
-    deckCurves :: Map.Map Text.Text [Natural],
+    deckCurves :: Map.Map Text.Text [Natural.Type.Natural],
     -- | Each set's name and release, by its code, once the decks are read.
     releases :: Map.Map Text.Text DeckBrowser.Release
   }
@@ -733,7 +733,7 @@ dealtFor shell current = do
 
 -- | How many cards a deck's main deck holds: as read so far, else read now;
 -- none for a deck with no file.
-deckSize :: Shell -> Text.Text -> IO Natural
+deckSize :: Shell -> Text.Text -> IO Natural.Type.Natural
 deckSize shell name = do
   known <- Map.lookup name . deckSizes <$> IORef.readIORef (loaded shell)
   case known of
@@ -790,7 +790,7 @@ loadingScreen shell = Browser.display (page shell) . Loading.view
 -- with them goes back to the lobby on the match-up played (Lobby.rematch),
 -- their channels kept open and what they said meanwhile heard there, and a
 -- new game closes them.
-play :: Shell -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> GameSettings.GameSettings -> Maybe Natural -> Map.Map Int Int -> Map.Map Int Link.Sitting -> Maybe Link.Saved -> IO Navigate.Next
+play :: Shell -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> GameSettings.GameSettings -> Maybe Natural.Type.Natural -> Map.Map Int Int -> Map.Map Int Link.Sitting -> Maybe Link.Saved -> IO Navigate.Next
 play shell seats settings clock invited here resuming = do
   let starting = Browser.display (page shell) (if Maybe.isJust resuming then message ["Picking the game up where it stopped\x2026"] else Hotseat.starting seats)
   starting
@@ -886,7 +886,7 @@ importFile shell file = case History.scenarioOf file of
 data Guests = MkGuests
   { remotes :: Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> Protocol.Exchange IO),
     heeds :: Map.Map PlayerId.PlayerId (Int, IO Bool),
-    decides :: PlayerId.PlayerId -> GameState.GameState -> Natural -> Link.Banks -> IO (),
+    decides :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO (),
     tellAll :: (PlayerId.PlayerId -> Ending.Ending) -> IO (),
     closeAll :: IO (),
     downSeats :: IO (Set.Set PlayerId.PlayerId)
@@ -1163,7 +1163,7 @@ replays shell = do
 
 -- | The replay, once it and the cards have loaded, from this position until
 -- the page leaves it.
-replay :: Shell -> Web.Replay.Source -> Natural -> IO Navigate.Next
+replay :: Shell -> Web.Replay.Source -> Natural.Type.Natural -> IO Navigate.Next
 replay shell source at = opened shell source $ \reg title seen scenario -> do
   let moved = Browser.locate Browser.MkReplace . Route.render . Navigate.routeOf . Navigate.MkToReplay source
   exit <- Replay.viewer (page shell) moved reg title seen scenario at

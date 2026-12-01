@@ -2,7 +2,7 @@ module Parun.Types.Placement where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CounterKind as CounterKind
@@ -19,8 +19,8 @@ data Placement = MkPlacement
     label :: Maybe Label.Label,
     tapped :: TapState.TapState,
     readiness :: Readiness.Readiness,
-    damage :: Natural,
-    counters :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural,
+    damage :: Natural.Natural,
+    counters :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural,
     -- | CR 111.1: a token rather than a card, so on the battlefield only (CR 111.7).
     token :: Bool,
     -- | The seat controlling it, when not its owner.
@@ -36,7 +36,7 @@ data Placement = MkPlacement
     -- | CR 310.9: the seat protecting it, a battle.
     protector :: Maybe Label.Label,
     -- | CR 718.1: the numbers lit up on its printing, an Attraction's.
-    lights :: Set.Set Natural,
+    lights :: Set.Set Natural.Natural,
     -- | CR 207.5: the colours circled on its printing, a Cryptic Spires'.
     circled :: Set.Set Color.Color,
     -- | CR 607.2n: the name of the cards its owner exiled it with before the

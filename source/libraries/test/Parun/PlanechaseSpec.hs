@@ -16,7 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Combat as Combat
@@ -320,7 +320,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
         (second, withSecond) = S.addPermanent piker S.carol withFirst
         (bobs, withBobs) = S.addPermanent piker S.bob withSecond
         ranged = S.withRange 1 (inMain S.alice (S.markDamage dying 3 withBobs))
-        share :: PlayerId.PlayerId -> Recipient.Recipient -> Natural
+        share :: PlayerId.PlayerId -> Recipient.Recipient -> Natural.Natural
         share pid r = if (pid == S.carol) == (Recipient.objectOf r == Just first) then 2 else 1
         answer :: Prompt.Prompt r -> r
         answer p = case p of
@@ -942,7 +942,7 @@ grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
 -- Run marker `n`'s Grand Melee units alone, each answered by `answer`, until
 -- `phase` is the one its turn runs next; each target menu offered meanwhile,
 -- by slot, appended to the list. Bounded at 400 units.
-unitsOf :: (forall r. Prompt.Prompt r -> r) -> Natural -> Phase.Phase -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]) -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)])
+unitsOf :: (forall r. Prompt.Prompt r -> r) -> Natural.Natural -> Phase.Phase -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)]) -> (GameState.GameState, [Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)])
 unitsOf answer n phase = go (400 :: Int)
   where
     go budget (gs, offers)
@@ -958,7 +958,7 @@ unitsOf answer n phase = go (400 :: Int)
       _ -> pure (answer p)
 
 -- Marker `n`'s turn's registers, worked or parked.
-registersOf :: Natural -> GameState.GameState -> Maybe TurnRegisters.TurnRegisters
+registersOf :: Natural.Natural -> GameState.GameState -> Maybe TurnRegisters.TurnRegisters
 registersOf n gs
   | Turn.workedMarker gs == Just n = Just (GameState.turn gs)
   | otherwise = Map.lookup n (GameState.parkedTurns gs)
@@ -967,7 +967,7 @@ registersOf n gs
 -- seat named bringing a planar deck stacked in the order named, top first,
 -- twenty Forests in every library, and each marker holder's starting plane face
 -- up under their marker (CR 901.14a). No opening hands.
-meleePlanarBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
+meleePlanarBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
 meleePlanarBoard s registry n seats = do
   forest <- S.printingOf s registry "Forest"
   planar <- traverse (\(pid, order) -> (\planes -> (pid, Map.fromSet (const 1) (Set.fromList planes))) <$> traverse (S.printingOf s registry) order) seats
@@ -1123,7 +1123,7 @@ enigmaAnswer alices bobs p = case p of
 
 -- The planar die shows `n`, and a choice among cards takes the last one
 -- offered, which is not the default.
-rollingKeepingLast :: Natural -> Prompt.Prompt r -> r
+rollingKeepingLast :: Natural.Natural -> Prompt.Prompt r -> r
 rollingKeepingLast n p = case p of
   Prompt.ChooseCardFromAmong _ _ _ candidates -> NonEmpty.last candidates
   _ -> rolling n p
@@ -1225,7 +1225,7 @@ endStep pid gs =
    in S.runPure S.identityAnswer begun Engine.priorityLoop
 
 -- Answer the planar die with this number and everything else by identity.
-rolling :: Natural -> Prompt.Prompt r -> r
+rolling :: Natural.Natural -> Prompt.Prompt r -> r
 rolling n p = case p of
   Prompt.RollDie _ -> n
   _ -> S.identityAnswer p
@@ -1267,7 +1267,7 @@ bottomFirst gs bottommost p = case p of
   _ -> S.identityAnswer p
 
 -- alice rolls the planar die showing `n`, and whatever it triggers resolves.
-rollAndResolve :: Natural -> GameState.GameState -> GameState.GameState
+rollAndResolve :: Natural.Natural -> GameState.GameState -> GameState.GameState
 rollAndResolve n gs = S.runPure (rolling n) gs (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
 
 -- Raiders' Allegiance, Plane -- Ixalan (un-set, Oracle text checked on

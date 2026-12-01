@@ -146,7 +146,7 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MovedKinds as MovedKinds
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.Onset as Onset
@@ -202,7 +202,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- over Data.Monoid.Any), or which history it reads (Parun.Engine.Fragmented).
 data Asking r = MkAsking
   { -- | An ObjectId the tree holds, by the test it passes.
-    names :: (ObjectId -> Bool) -> r,
+    names :: (ObjectId.ObjectId -> Bool) -> r,
     -- | A slot read, or an atom reading the resolution context.
     context :: r,
     -- | A Filter atom reading a record kept per object id, which whole-object

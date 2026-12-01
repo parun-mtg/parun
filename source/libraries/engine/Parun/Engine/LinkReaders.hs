@@ -9,11 +9,10 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.EntryLink as EntryLink
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -29,7 +28,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 -- direction.
 -- data/scenarios/tetravus-copied-by-a-clone-turned-into-a-frog-in-response-still-exiles-the-tokens-it-made.json
 -- proves the stack clause.
-readsOwnLinks :: GameState -> ObjectId -> Bool
+readsOwnLinks :: GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwnLinks gs source =
   let projected = Monoid.getAny . Mentions.projectedCharacteristicsNames Mentions.readsSourceLinks
    in any (Monoid.getAny . Mentions.cardNames Mentions.readsSourceLinks) (Game.cardsOfWithLastKnown source gs)
@@ -39,7 +38,7 @@ readsOwnLinks gs source =
 
 -- | What `oid`, if an ability on the stack whose source is `source`, reads of
 -- its source's links: its own text and the delayed abilities it declared.
-stackedReads :: ObjectId -> GameState -> ObjectId -> Monoid.Any
+stackedReads :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Monoid.Any
 stackedReads source gs oid = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfAbility a) | ActivatedAbilitySource.source a == source -> Mentions.activatedAbilityNames asking (const mempty) granted (ActivatedAbilitySource.ability a) <> foldMap triggered (ActivatedAbilitySource.delayed a)
   Just (Source.OfTrigger t) | TriggeredAbilitySource.source t == source -> triggered (TriggeredAbilitySource.ability t) <> foldMap triggered (TriggeredAbilitySource.delayed t)
@@ -56,7 +55,7 @@ stackedReads source gs oid = case fmap Object.source (Game.lookupObject oid gs) 
 -- (Parun.Engine.Interchangeable.namedByRelation). Parun.ManaSourceSpec's
 -- "CR 610.3 an Elf Banisher Priest returned is no candidate of its own"
 -- proves it.
-recordEntry :: EntryLink.EntryLink -> ObjectId -> GameState -> GameState
+recordEntry :: EntryLink.EntryLink -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordEntry link entrant gs
   | readsOwnLinks gs (EntryLink.source link) = gs {GameState.enteredWith = Map.insertWith Set.union entrant (Set.singleton link) (GameState.enteredWith gs)}
   | otherwise = gs

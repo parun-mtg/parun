@@ -14,7 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Departure as Departure
@@ -84,7 +84,7 @@ lengAnswer decision p = case p of
 -- CR 401.4's owner, answering Prompt.ArrangeLibraryArrivals: bob reverses the
 -- order he is offered when `reversing`, and keeps it otherwise; any other seat
 -- asked keeps it, so asking the wrong player leaves the move order.
-arrangedBy :: Bool -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> [Natural]
+arrangedBy :: Bool -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> [Natural.Natural]
 arrangedBy reversing pid oids
   | reversing && pid == S.bob = reverse (zipWith const [0 ..] oids)
   | otherwise = zipWith const [0 ..] oids
@@ -790,10 +790,10 @@ loseLifeSpec s registry = Spec.describe s "LoseLife" $ do
 -- The life events the whole step logged, by player and amount. CR 701.12c makes
 -- the exchange a GAIN and a LOSS rather than two assignments, so this is what a
 -- "whenever you gain life" trigger would have to read.
-lifeGains :: GameState.GameState -> [(PlayerId.PlayerId, Natural)]
+lifeGains :: GameState.GameState -> [(PlayerId.PlayerId, Natural.Natural)]
 lifeGains gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeGained (LifeChange.MkLifeChange pid n _ _ _) -> Just (pid, n); _ -> Nothing) (S.eventsOf gs)
 
-lifeLosses :: GameState.GameState -> [(PlayerId.PlayerId, Natural)]
+lifeLosses :: GameState.GameState -> [(PlayerId.PlayerId, Natural.Natural)]
 lifeLosses gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeLost (LifeChange.MkLifeChange pid n _ _ _) -> Just (pid, n); _ -> Nothing) (S.eventsOf gs)
 
 -- CR 701.12g. The life-for-power and life-for-toughness exchanges are the
@@ -1433,7 +1433,7 @@ randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards
             (elvesId, withElves) = S.addPermanent elves S.bob withPiker
             (withRites, ritesId) = S.handOne ritesCard withElves
             stocked = List.foldl' (\gs p -> snd (S.addHandCard p S.alice gs)) withRites held
-            named_ :: Natural
+            named_ :: Natural.Natural
             named_ = number
             answer :: Prompt.Prompt r -> r
             answer p = case p of
@@ -1474,7 +1474,7 @@ randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards
             stocked = List.foldl' (\gs p -> snd (S.addHandCard p S.alice gs)) withKindle held
             -- Pinned by the run count the prompt carries, so each ask is told
             -- apart.
-            limit :: Natural
+            limit :: Natural.Natural
             limit = runs
             answer :: Prompt.Prompt r -> r
             answer p = case p of

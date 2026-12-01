@@ -1,6 +1,6 @@
 module Parun.Types.AimedAt where
 
-import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Filter as Filter
@@ -20,7 +20,7 @@ data AimedAt = MkAimedAt
   { defenders :: AimedPlayers.AimedPlayers,
     -- | CR 506.3: which announcements aimed at a player in 'defenders' are
     -- barred. Chronomantic Escape writes OfPlayer alone.
-    kinds :: Set AttackTargetKind.AttackTargetKind,
+    kinds :: Set.Set AttackTargetKind.AttackTargetKind,
     -- | CR 508.1c: which attacked permanents of those kinds are barred, the
     -- player themselves never; Nothing bars every announcement 'kinds' names. Jace,
     -- Multiverse Architect's "Jaces you control". Parun.FilterPositionLintSpec's

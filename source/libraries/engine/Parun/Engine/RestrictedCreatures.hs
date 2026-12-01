@@ -10,10 +10,9 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -26,7 +25,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- CR 109.5's "you" in the Filter is the STORED controller, not the source's
 -- projected one: the source is a sorcery in a graveyard by now, with no
 -- controller to project (Parun.Types.ActivePlayerEffect's argument).
-covered :: PlayerId -> ObjectId -> RestrictedCreatures.RestrictedCreatures ObjectId -> [ObjectId] -> GameState -> [ObjectId]
+covered :: PlayerId.PlayerId -> ObjectId.ObjectId -> RestrictedCreatures.RestrictedCreatures ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
 covered controller source affected candidates gs = case affected of
   RestrictedCreatures.Named oid -> filter (== oid) candidates
   RestrictedCreatures.Matching f ->
@@ -37,7 +36,7 @@ covered controller source affected candidates gs = case affected of
 -- covers right now (StoredEffects.objectProhibitions). A row whose window has not
 -- begun covers nothing yet (Expiry.begun): Exhaustion's "during their next
 -- untap step" is stored as the sorcery resolves.
-prohibited :: Prohibition.Prohibition -> [ObjectId] -> GameState -> Set.Set ObjectId
+prohibited :: Prohibition.Prohibition -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 prohibited what candidates gs =
   let live row = ActiveObjectProhibition.what row == what && Expiry.begun gs (ActiveObjectProhibition.expiry row)
       covers row = covered (ActiveObjectProhibition.controller row) (ActiveObjectProhibition.source row) (ActiveObjectProhibition.affected row) candidates gs

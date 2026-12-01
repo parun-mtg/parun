@@ -17,7 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -283,7 +283,7 @@ sharedVictimBoard s registry victims = do
   pure (foldr (\p gs -> snd (S.addPermanent p S.alice gs)) (Setup.emptyGame S.bothPlayers) (altar : tower : replicate victims piker))
 
 -- Whether alice could pay {n} off this board.
-paysGeneric :: Natural -> GameState.GameState -> Bool
+paysGeneric :: Natural.Natural -> GameState.GameState -> Bool
 paysGeneric n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n])
 
 -- CR 118.3's "fully" over the UNTAPPED permanents, which is sharedVictimSpec's

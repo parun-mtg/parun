@@ -23,7 +23,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Driver as Driver
@@ -123,7 +123,7 @@ commandNames :: GameState.GameState -> [CardName.CardName]
 commandNames gs = fmap (\oid -> maybe (CardName.MkCardName (Text.pack "?")) S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers Zone.Command S.alice gs)
 
 -- One noncombat hit, the shape Parun.Engine.Damage.applyDamage takes.
-hit :: ObjectId.ObjectId -> Recipient.Recipient -> Natural -> DamageEvent.DamageEvent
+hit :: ObjectId.ObjectId -> Recipient.Recipient -> Natural.Natural -> DamageEvent.DamageEvent
 hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
 
 -- How much life `pid` lost between the two boards. A difference rather than a
@@ -467,7 +467,7 @@ spec s registry = Spec.describe s "Vanguard" $ do
   Spec.it s "a vanguard's at-the-beginning-of-the-game life payment sets how many cards Maralen looks at" $ do
     mountain <- S.printingOf s registry "Mountain"
     maralen <- S.printingOf s registry "Maralen of the Mornsong Avatar"
-    let paying :: Natural -> Prompt.Prompt r -> r
+    let paying :: Natural.Natural -> Prompt.Prompt r -> r
         paying n p = case p of
           Prompt.ChooseNumber _ pid _ _ _ _ | pid == S.alice -> n
           _ -> keepAnswer p

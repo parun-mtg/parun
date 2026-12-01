@@ -19,11 +19,10 @@ module Parun.Engine.IgnoredAbility where
 
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.AbilityName as AbilityName
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StoredEffects as StoredEffects
 
 -- CR 116.2d: has `pid` paid to ignore the ability `source` states under `name`?
@@ -32,7 +31,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- be suppressed -- which is exact rather than a shortcut. Parun.AbilitySlotLintSpec
 -- joins the two sides, so a face that names no ability grants no ignore either
 -- and there is nothing that could have been paid for.
-ignoredBy :: PlayerId -> ObjectId -> Maybe AbilityName.AbilityName -> GameState -> Bool
+ignoredBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> GameState.GameState -> Bool
 ignoredBy pid source name gs =
   let matches ignored =
         IgnoredAbility.player ignored == pid
@@ -51,7 +50,7 @@ ignoredBy pid source name gs =
 -- The EMPTY-LIST guard comes first, and it is what keeps this affordable: every
 -- caller asks per (row, restricted object), and every board on which nobody has
 -- taken the action would otherwise pay a control projection per pair.
-ignoredForSubject :: ObjectId -> ObjectId -> Maybe AbilityName.AbilityName -> GameState -> Bool
+ignoredForSubject :: ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> GameState.GameState -> Bool
 ignoredForSubject subject source name gs
   | null (StoredEffects.ignoredAbilities (GameState.stored gs)) = False
   | otherwise = case Projection.controllerOf subject gs of

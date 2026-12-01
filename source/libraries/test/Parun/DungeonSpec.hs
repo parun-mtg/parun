@@ -26,7 +26,7 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
@@ -67,7 +67,7 @@ resolveAll answer =
 -- The lands are what make repeated ventures possible in ONE main phase: Secret
 -- Door's ability has no tap in its cost, so the only limit on how deep a case can
 -- go is mana.
-dungeonBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Int -> (ObjectId, GameState.GameState)
+dungeonBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Int -> (ObjectId.ObjectId, GameState.GameState)
 dungeonBoard island door dungeons lands =
   let stocked = List.foldl' (\g _ -> snd (S.addLibraryCard island S.alice g)) (S.landsInPlay island lands) [1 .. (4 :: Int)]
       (doorId, g1) = S.addPermanent door S.alice stocked

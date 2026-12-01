@@ -33,22 +33,19 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Turn as Turn
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.Keyword (Keyword)
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
-import Parun.Types.PlayerId (PlayerId)
-import Parun.Types.ProjectedCharacteristics (ProjectedCharacteristics)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -71,7 +68,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- `offBoard` is a Projection.projectOffBoard map of `gs`, or empty to project
 -- the card afresh (#9709).
-plotCostsOf :: Map.Map ObjectId ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> [Cost Keyword]
+plotCostsOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 plotCostsOf offBoard pid oid gs = case Game.cardOfHandMember oid gs of
   Nothing -> []
   Just card ->
@@ -111,7 +108,7 @@ plotCostsOf offBoard pid oid gs = case Game.cardOfHandMember oid gs of
 --
 -- The PRIORITY clause has no conjunct, for the reason CR 116.2a's land play has
 -- none: legalActions is asked only of the priority holder.
-canPlot :: Map.Map ObjectId ProjectedCharacteristics -> PlayerId -> ObjectId -> Cost Keyword -> GameState -> Bool
+canPlot :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPlot offBoard pid oid printed gs =
   elem printed (plotCostsOf offBoard pid oid gs)
     && Turn.sorcerySpeedWindow pid gs
@@ -130,7 +127,7 @@ canPlot offBoard pid oid printed gs =
 -- which the payer makes (Cost.announceReductions).
 -- data/scenarios/doc-aurlock-takes-two-off-plotting-from-hand-and-casting-from-the-graveyard
 -- proves it.
-plotCost :: PlayerId -> ObjectId -> Cost Keyword -> GameState -> (CostAdjustments.CostAdjustments, Cost Keyword)
+plotCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Type.Keyword)
 plotCost pid oid printed gs =
   let adjustments = PlayerEffect.specialActionCostAdjustments CostedSpecialAction.Plot pid oid gs
    in (adjustments, Cost.plusComponents adjustments printed)
@@ -139,7 +136,7 @@ plotCost pid oid printed gs =
 -- from, and the shape Room.unlockable and FaceDown.turnableFaceUp have. The
 -- candidates are the player's hand and the cards Cast.pileCandidates offers of
 -- each pile a PlotFrom grant opens.
-plottable :: Map.Map ObjectId ProjectedCharacteristics -> PlayerId -> GameState -> [(ObjectId, Cost Keyword)]
+plottable :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]
 plottable offBoard pid gs =
   let candidates =
         ListUtils.nubOrd
@@ -181,7 +178,7 @@ plottable offBoard pid gs =
 -- nothing, so there is no event to record. It is what a "when this card becomes
 -- plotted" trigger (CR 702.170a, CR 702.170c) reads, the exile's own zone change
 -- saying only that a card left a hand or a library.
-plot :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> ObjectId -> Cost Keyword -> Game ()
+plot :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ()
 plot perform pid oid printed = do
   before <- State.get
   Monad.when (canPlot Map.empty pid oid printed before) $ do
@@ -211,7 +208,7 @@ plot perform pid oid printed = do
 -- Takes an ObjectId and nothing else, which is this module's invariant: it never
 -- asks which CARD is being plotted, so the opcode's arm hands it CR 400.7's
 -- exiled incarnation exactly as the special action does.
-becomePlotted :: ObjectId -> GameState -> GameState
+becomePlotted :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomePlotted newId = Event.recordEvent (GameEvent.Plotted newId) . stamp newId
 
 -- CR 702.170a's "it becomes a plotted card", stamped with the turn the action was
@@ -221,7 +218,7 @@ becomePlotted newId = Event.recordEvent (GameEvent.Plotted newId) . stamp newId
 -- Read AFTER the move rather than from `before`: nothing in a zone change ends a
 -- turn, so the two numbers agree, and reading the board the stamp is written to
 -- is what keeps them from drifting apart if one ever could.
-stamp :: ObjectId -> GameState -> GameState
+stamp :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stamp newId gs =
   gs
     { GameState.objects =

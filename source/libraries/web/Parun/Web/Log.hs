@@ -9,7 +9,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.GameEvent as GameEvent
@@ -31,7 +31,7 @@ data Entry
   = -- | CR 103: the game began, before its first turn.
     MkPregame
   | -- | A turn began: its number, and whose it is.
-    MkTurn Natural PlayerId.PlayerId
+    MkTurn Natural.Type.Natural PlayerId.PlayerId
   | -- | Something happened; minor when the board already shows it.
     MkEvent Weight Text.Text
   | -- | CR 605.1a: a run of one player's mana abilities, by their sources' names.
@@ -48,7 +48,7 @@ data Weight
 -- entries) moved past them: the rest of last turn's, where the seat last read during it,
 -- then a heading for this turn and its entries, those the turn's log holds
 -- from before the first turn (CR 103) under a heading of their own.
-unseen :: Map.Map (PlayerId.PlayerId, Natural) (Natural, Natural) -> PlayerView.PlayerView -> (Map.Map (PlayerId.PlayerId, Natural) (Natural, Natural), [Entry])
+unseen :: Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
 unseen seen view =
   let mark = (PlayerView.viewer view, PlayerView.game view)
       turn = PlayerView.turn view
@@ -69,7 +69,7 @@ unseen seen view =
 -- | How many of the turn's entries are from before the first turn (CR 103.8,
 -- as Turn.pregame reads it): all of them until it begins, then those ahead
 -- of its first step's.
-pregame :: PlayerView.PlayerView -> Natural
+pregame :: PlayerView.PlayerView -> Natural.Type.Natural
 pregame view
   | not (PlayerView.begun view) = Natural.length (PlayerView.witnessed view)
   | otherwise = Natural.length (takeWhile (not . isStep . LoggedEvent.event) (PlayerView.witnessed view))

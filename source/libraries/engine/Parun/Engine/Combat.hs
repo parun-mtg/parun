@@ -7,13 +7,11 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AttackCost as AttackCost
 import qualified Parun.Engine.AttackRequirement as AttackRequirement
 import qualified Parun.Engine.Battle as Battle
@@ -55,30 +53,28 @@ import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
-import Parun.Types.Combat (Combat)
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
-import Parun.Types.Cost (Cost)
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.Filter as Filter.Type
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
@@ -90,7 +86,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.Undoing as Undoing
 
-emptyCombat :: Combat
+emptyCombat :: Combat.Combat
 emptyCombat =
   Combat.MkCombat
     { Combat.attackers = Map.empty,
@@ -128,7 +124,7 @@ emptyCombat =
 -- the same removal at a different moment, so Resolve's Effect.EndTurn arm calls
 -- it too, guarded on the turn having been ended during a combat phase, and its
 -- Effect.EndCombatPhase arm inside CR 725.2g's guard.
-clearCombat :: GameState -> GameState
+clearCombat :: GameState.GameState -> GameState.GameState
 clearCombat gs =
   gs
     { GameState.turn =
@@ -144,7 +140,7 @@ clearCombat gs =
 -- only in the combat steps (or only as the combat phase ends, where CR 511.3
 -- puts clearCombat) would strand the record into a later turn whenever the step
 -- carrying it never happened.
-clearAttackedThisStep :: GameState -> GameState
+clearAttackedThisStep :: GameState.GameState -> GameState.GameState
 clearAttackedThisStep gs =
   gs
     { GameState.turn =
@@ -160,7 +156,7 @@ clearAttackedThisStep gs =
 -- Combat.attacked and NOT Map.null on Combat.attackers: CR 506.4's removal takes
 -- away the attacking, never the declaration, so asking the map skipped both steps
 -- for a lone attacker a Ray of Command took during the step.
-skipEmptyCombat :: GameState -> GameState
+skipEmptyCombat :: GameState.GameState -> GameState.GameState
 skipEmptyCombat gs =
   if Set.null (Combat.attacked (TurnRegisters.combat (GameState.turn gs)))
     then
@@ -210,21 +206,21 @@ skipEmptyCombat gs =
 -- removed. Game.seatsFrom, a seat walk, so a reversed turn order (Aeon Engine)
 -- leaves left and right where they sit; not Game.apnapOrder, which also
 -- regroups the seats by team under CR 805.6.
-attackableOpponents :: GameState -> [PlayerId]
+attackableOpponents :: GameState.GameState -> [PlayerId.PlayerId]
 attackableOpponents = gathered attackableBy
 
 -- CR 805.10a: under the shared team turns option every player on the active
 -- team is an attacking player, so the turn's list gathers each one's own
 -- (`perSeat`), still in APNAP order from the active seat. Just the active
 -- seat's otherwise ('sideOf').
-gathered :: (PlayerId -> GameState -> [PlayerId]) -> GameState -> [PlayerId]
+gathered :: (PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]) -> GameState.GameState -> [PlayerId.PlayerId]
 gathered perSeat gs =
   let active = TurnRegisters.activePlayer (GameState.turn gs)
       reach = concatMap (`perSeat` gs) (sideOf active gs)
    in filter (`List.elem` reach) (Game.turnOrderFrom active gs)
 
 -- attackableOpponents for one attacking player, `pid`.
-attackableBy :: PlayerId -> GameState -> [PlayerId]
+attackableBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 attackableBy pid gs =
   let others = drop 1 (Game.seatsFrom pid gs)
       opponents = opponentsInRangeOf pid gs
@@ -260,11 +256,11 @@ attackableBy pid gs =
 -- defending players: CR 802.2 names every opponent, but CR 801.2's range
 -- covers attacking and making choices, so an opponent outside it is not
 -- designated.
-opponentsInRange :: GameState -> [PlayerId]
+opponentsInRange :: GameState.GameState -> [PlayerId.PlayerId]
 opponentsInRange = gathered opponentsInRangeOf
 
 -- opponentsInRange for one attacking player, `pid`.
-opponentsInRangeOf :: PlayerId -> GameState -> [PlayerId]
+opponentsInRangeOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 opponentsInRangeOf pid gs =
   let playing = Game.stillPlaying gs
    in filter (\p -> Game.areOpponents gs pid p && List.elem p playing && Game.inRangeOf pid p gs) (Game.turnOrderFrom pid gs)
@@ -273,7 +269,7 @@ opponentsInRangeOf pid gs =
 -- attack `target`, whose defending player the gathered list holds for some
 -- attacking player, perhaps not `pid`. Only shared team turns gather more than
 -- one seat's list, so every target passes otherwise.
-withinReach :: PlayerId -> GameState -> AttackTarget.AttackTarget -> Bool
+withinReach :: PlayerId.PlayerId -> GameState.GameState -> AttackTarget.AttackTarget -> Bool
 withinReach pid gs target
   | GameSettings.sharedTeamTurns (MatchScope.settings (GameState.match gs)) = all (`List.elem` attackableBy pid gs) (targetDefender target gs)
   | otherwise = True
@@ -281,7 +277,7 @@ withinReach pid gs target
 -- withinReach for the controller of the creature `oid`: CR 801.3 / 508.7e's
 -- cut on what that creature may attack, be it declared, put onto the
 -- battlefield attacking or reselected.
-withinControllerReach :: ObjectId -> GameState -> AttackTarget.AttackTarget -> Bool
+withinControllerReach :: ObjectId.ObjectId -> GameState.GameState -> AttackTarget.AttackTarget -> Bool
 withinControllerReach oid gs target = all (\controller -> withinReach controller gs target) (Projection.controllerOf oid gs)
 
 -- CR 508.1b: what the active player may announce a chosen creature is attacking,
@@ -295,7 +291,7 @@ withinControllerReach oid gs target = all (\controller -> withinReach controller
 -- re-asking this filter is HALF of CR 506.4's removal, the other half being the
 -- record noteAttackingNothing keeps so that a removal already sampled cannot be
 -- re-derived away.
-attackTargets :: PlayerId -> GameState -> NonEmpty.NonEmpty AttackTarget.AttackTarget
+attackTargets :: PlayerId.PlayerId -> GameState.GameState -> NonEmpty.NonEmpty AttackTarget.AttackTarget
 attackTargets defender gs =
   AttackTarget.OfPlayer defender
     NonEmpty.:| fmap AttackTarget.OfPlaneswalker (attackablePlaneswalkers defender gs)
@@ -304,7 +300,7 @@ attackTargets defender gs =
 -- CR 508.1c through CR 802.3a: may this creature be announced as attacking this
 -- target? A membership test, the whole judgement having been made once per
 -- declaration pass by barredAnnouncements.
-attackTargetAllowed :: Set (ObjectId, AttackTarget.AttackTarget) -> ObjectId -> AttackTarget.AttackTarget -> Bool
+attackTargetAllowed :: Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool
 attackTargetAllowed barred oid target = not (Set.member (oid, target) barred)
 
 -- CR 306.6 / CR 508.1b: the planeswalkers a defending player controls, in
@@ -315,7 +311,7 @@ attackTargetAllowed barred oid target = not (Set.member (oid, target) barred)
 -- (CR 506.2, 805.10a) protects: its protector can never attack it, as either
 -- kind. The designation is asked first, so a board with no battle projects
 -- nothing more.
-attackablePlaneswalkers :: PlayerId -> GameState -> [ObjectId]
+attackablePlaneswalkers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 attackablePlaneswalkers defender gs =
   let attacking = Turn.activePlayers gs
       protectedByAttacker oid =
@@ -332,7 +328,7 @@ attackablePlaneswalkers defender gs =
 -- the argument is the DEFENDING player. PROJECTED card types (CR 613.1d), the
 -- protector surviving a permanent ceasing to be a battle (CR 310.9g), with the
 -- designation asked FIRST so a board with no battle projects nothing.
-attackableBattles :: PlayerId -> GameState -> [ObjectId]
+attackableBattles :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 attackableBattles defender gs =
   let protects oid = Battle.protectorOf oid gs == Just defender
       isOne oid = Battle.isBattle (Projection.project oid gs)
@@ -345,7 +341,7 @@ attackableBattles defender gs =
 -- announcement outside those lists has nobody to be about. Once a creature IS
 -- attacking, Defender.playerOf is the reader -- the lists forget a planeswalker
 -- or battle CR 506.4 has removed from combat, and rule 802.2a does not.
-targetDefender :: AttackTarget.AttackTarget -> GameState -> Maybe PlayerId
+targetDefender :: AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
 targetDefender target gs = case target of
   AttackTarget.OfPlayer pid -> if List.elem pid (Defender.defendingPlayers gs) then Just pid else Nothing
   AttackTarget.OfPlaneswalker pw -> List.find (\d -> List.elem pw (attackablePlaneswalkers d gs)) (Defender.defendingPlayers gs)
@@ -383,7 +379,7 @@ targetDefender target gs = case target of
 -- The seat is rule 802.2a's third sentence throughout, so a planeswalker stolen
 -- mid-combat leaves its attacker on the list of the player who controlled it
 -- before the theft (Parun.Types.Combat's attackedUnder).
-attackersOn :: PlayerId -> GameState -> [ObjectId]
+attackersOn :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 attackersOn pid gs =
   let recorded = Combat.attackers (TurnRegisters.combat (GameState.turn gs))
       mine oid = Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid gs == Just pid
@@ -408,7 +404,7 @@ attackersOn pid gs =
 -- from this very function by noteAttackingNothing below and asked ahead of it by
 -- both callers (Damage.combatRecipient and
 -- Projection.viewOfCharacteristics).
-stillAttacked :: ObjectId -> GameState -> Bool
+stillAttacked :: ObjectId.ObjectId -> GameState.GameState -> Bool
 stillAttacked oid gs =
   -- No defending player is no attack (see Parun.Engine.Defender.defendingPlayers).
   List.any (\defender -> List.elem oid (attackablePlaneswalkers defender gs)) (Defender.defendingPlayers gs)
@@ -428,7 +424,7 @@ stillAttacked oid gs =
 -- see it: a control change leaves the protector where it was, so every candidate
 -- list still finds the battle. noteAttackingNothing asks it separately, against
 -- Parun.Types.Combat's attackedControlledBy.
-stillAttackedBattle :: ObjectId -> GameState -> Bool
+stillAttackedBattle :: ObjectId.ObjectId -> GameState.GameState -> Bool
 stillAttackedBattle oid gs =
   List.any (\defender -> List.elem oid (attackableBattles defender gs)) (Defender.defendingPlayers gs)
 
@@ -452,7 +448,7 @@ stillAttackedBattle oid gs =
 --
 -- data/scenarios/planeswalker-combat's "cr-506-4e-whole-card" scenarios prove
 -- the disjuncts.
-targetStillAttacked :: AttackTarget.AttackTarget -> GameState -> Bool
+targetStillAttacked :: AttackTarget.AttackTarget -> GameState.GameState -> Bool
 targetStillAttacked target gs = case target of
   AttackTarget.OfPlayer _ -> True
   AttackTarget.OfPlaneswalker pw -> stillAttacked pw gs || stillBattle pw
@@ -471,17 +467,17 @@ targetStillAttacked target gs = case target of
 --
 -- One function so that the two writers of `attackers` cannot record the seat
 -- differently, which is what Defender.playerOf is for attackedUnder beside it.
-attackedBattleController :: AttackTarget.AttackTarget -> GameState -> Maybe PlayerId
+attackedBattleController :: AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
 attackedBattleController target gs = case target of
   AttackTarget.OfBattle battle -> Projection.controllerOf battle gs
   AttackTarget.OfPlaneswalker pw
     | Battle.isBattle (Projection.project pw gs) -> Projection.controllerOf pw gs
   _ -> Nothing
 
-isCreatureObject :: ObjectId -> GameState -> Bool
+isCreatureObject :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isCreatureObject = isCreatureObjectGiven Map.empty
 
-isCreatureObjectGiven :: Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> Bool
+isCreatureObjectGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isCreatureObjectGiven = Projection.isCreatureGiven
 
 -- CR 508.1a: an attacking creature must be untapped, controlled by the active
@@ -506,10 +502,10 @@ isCreatureObjectGiven = Projection.isCreatureGiven
 -- `waived` are each one battlefield-wide walk, taken once per declaration pass. An
 -- absent projection is a cache miss the projection recovers from, while an absent
 -- restriction set is a wrong answer -- which is why canAttack computes one.
-canAttack :: PlayerId -> ObjectId -> GameState -> Bool
+canAttack :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canAttack pid oid gs = canAttackGiven (Snapshot.onDemand gs) (CombatRestriction.cantAttack [oid] gs) (RulePermission.waivers [oid] gs) pid oid gs
 
-canAttackGiven :: Snapshot.Snapshot -> Set ObjectId -> Map (ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set (PlayerId, AttackTargetKind.AttackTargetKind))) -> PlayerId -> ObjectId -> GameState -> Bool
+canAttackGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind))) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canAttackGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) restricted waived pid oid gs = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj ->
@@ -549,10 +545,10 @@ canAttackGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants =
 -- `pid`, then each still-playing teammate under the shared team turns option, in
 -- seat order. Just `pid` otherwise, which is CR 508.1's and CR 509.1's one
 -- declaring player.
-sideOf :: PlayerId -> GameState -> [PlayerId]
+sideOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 sideOf pid gs = pid : filter (\p -> p /= pid && Turn.sharesTurn gs pid p) (Game.stillPlaying gs)
 
-legalAttackers :: PlayerId -> GameState -> [ObjectId]
+legalAttackers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 legalAttackers pid gs =
   let board = Snapshot.whole gs
       controlled = Projection.controlsGiven (Snapshot.grants board) pid gs
@@ -578,7 +574,7 @@ legalAttackers pid gs =
 -- Asked of the ANNOUNCEMENT, for CR 508.5a's reason: a gate naming the defending
 -- player is read at the seat the restricted creature is announced against
 -- (`aloneAnnouncements`).
-aloneAllows :: Map (ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Map ObjectId AttackTarget.AttackTarget -> Bool
+aloneAllows :: Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Bool
 aloneAllows alone declaration =
   all
     (\announcement -> all (CombatRestriction.companyHolds (`Map.member` declaration)) (Map.findWithDefault [] announcement alone))
@@ -590,7 +586,7 @@ aloneAllows alone declaration =
 -- the seat-keyed answer CombatRestriction gives is mapped onto CR 508.1b's
 -- announcement list through targetDefender, so a planeswalker's controller
 -- answers for an attack on it.
-aloneAnnouncements :: [ObjectId] -> GameState -> Map (ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company]
+aloneAnnouncements :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company]
 aloneAnnouncements candidates gs =
   let alone = CombatRestriction.cantAttackAlone candidates (Defender.defendingPlayers gs) gs
    in if Map.null alone
@@ -631,7 +627,7 @@ aloneAnnouncements candidates gs =
 -- here: it forbids (creature, target) pairs independently of every other creature,
 -- so the search stays exact by narrowing each creature's announcements instead
 -- (attackCeilingGiven's `announceable`).
-attackDeclarationAllowed :: CombatRestriction.AttackLimits -> Map (ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Map ObjectId AttackTarget.AttackTarget -> GameState -> Bool
+attackDeclarationAllowed :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
 attackDeclarationAllowed limits alone declaration gs =
   aloneAllows alone declaration
     && all (\(seats, n) -> withinLimit (Just n) (declaredAt seats declaration gs)) (Map.toList (CombatRestriction.whole limits))
@@ -643,11 +639,11 @@ attackDeclarationAllowed limits alone declaration gs =
 -- a seat's planeswalker or battle counts there: the bound is on the whole
 -- declaration, and only its gate is read per creature, at CR 508.5's defending
 -- player.
-declaredAt :: Set PlayerId -> Map ObjectId AttackTarget.AttackTarget -> GameState -> Int
+declaredAt :: Set.Set PlayerId.PlayerId -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Int
 declaredAt seats declaration gs = length (filter (\target -> countsAt seats target gs) (Map.elems declaration))
 
 -- Whether an announcement at `target` counts against a bound over `seats`.
-countsAt :: Set PlayerId -> AttackTarget.AttackTarget -> GameState -> Bool
+countsAt :: Set.Set PlayerId.PlayerId -> AttackTarget.AttackTarget -> GameState.GameState -> Bool
 countsAt seats target gs = Maybe.maybe False (`Set.member` seats) (targetDefender target gs)
 
 -- CR 802.3a: how many of a declaration's creatures are attacking `key` -- the
@@ -659,13 +655,13 @@ countsAt seats target gs = Maybe.maybe False (`Set.member` seats) (targetDefende
 -- still attack planeswalkers you control with any number of creatures each
 -- combat". So this is CombatRestriction.attacked and not a targetDefender
 -- reading, which is the opposite of what barredAnnouncements' gated half does.
-declaredAgainst :: CombatRestriction.Attacked -> Map ObjectId AttackTarget.AttackTarget -> Int
+declaredAgainst :: CombatRestriction.Attacked -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Int
 declaredAgainst key = length . filter ((== key) . CombatRestriction.attacked) . Map.elems
 
 -- CR 508.1c / CR 509.1b read through Silent Arbiter: is a declaration of this
 -- SIZE one the bound in force allows? "No more than one" is `<=`, so the empty
 -- declaration is within every bound and declining to attack stays legal.
-withinLimit :: Maybe Natural -> Int -> Bool
+withinLimit :: Maybe Natural.Type.Natural -> Int -> Bool
 withinLimit limit size = case limit of
   Nothing -> True
   Just n -> toInteger size <= toInteger n
@@ -735,7 +731,7 @@ withinLimit limit size = case limit of
 -- controller and not attacking a planeswalker they control, so a requirement to
 -- attack the PLAYER is excused while a requirement to attack the planeswalker
 -- stands.
-attackCeiling :: [ObjectId] -> GameState -> (Requirement.Instances (ObjectId, AttackTarget.AttackTarget), Map ObjectId AttackTarget.AttackTarget)
+attackCeiling :: [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
 attackCeiling candidates gs =
   attackCeilingGiven (CombatRestriction.attackLimit gs) (aloneAnnouncements candidates gs) (barredAnnouncements candidates gs) candidates gs
 
@@ -772,7 +768,7 @@ attackCeiling candidates gs =
 -- targetDefender answering Nothing is an announcement naming no defending player
 -- at all, which CR 508.1b's candidate list cannot produce: the gate has nobody to
 -- be about, so nothing is forbidden.
-barredAnnouncements :: [ObjectId] -> GameState -> Set (ObjectId, AttackTarget.AttackTarget)
+barredAnnouncements :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget)
 barredAnnouncements candidates gs =
   let defenders = Defender.defendingPlayers gs
       aimed = CombatRestriction.cantAttackPlayer candidates defenders gs
@@ -823,7 +819,7 @@ barredAnnouncements candidates gs =
 -- attackCeiling against the restrictions the caller already gathered: each caller
 -- also asks attackDeclarationAllowed of the player's own declaration, and the two
 -- must be judging the same board.
-attackCeilingGiven :: CombatRestriction.AttackLimits -> Map (ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set (ObjectId, AttackTarget.AttackTarget) -> [ObjectId] -> GameState -> (Requirement.Instances (ObjectId, AttackTarget.AttackTarget), Map ObjectId AttackTarget.AttackTarget)
+attackCeilingGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
 attackCeilingGiven limits alone barred candidates gs =
   -- CR 508.1d's cost clause. AttackCost.costsOn is asked of the ANNOUNCEMENT,
   -- which is the question that rule's cards ask.
@@ -839,7 +835,7 @@ attackCeilingGiven limits alone barred candidates gs =
 -- attackCeilingGiven's search over the announcements `freely` admits and the
 -- requirement instances given, so couldAttack can ask it with costs left to
 -- its own check and a requirement of its own added.
-ceilingUnder :: (ObjectId -> AttackTarget.AttackTarget -> Bool) -> Requirement.Instances (ObjectId, AttackTarget.AttackTarget) -> CombatRestriction.AttackLimits -> Map (ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set (ObjectId, AttackTarget.AttackTarget) -> [ObjectId] -> GameState -> (Requirement.Instances (ObjectId, AttackTarget.AttackTarget), Map ObjectId AttackTarget.AttackTarget)
+ceilingUnder :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
 ceilingUnder freely required limits alone barred candidates gs =
   let targets = declarableTargets gs
       -- CR 802.3a's unscoped bounds as the announcements each counts, read once
@@ -1056,7 +1052,7 @@ ceilingUnder freely required limits alone barred candidates gs =
 -- over the class counts the groups allow -- the maximal ones suffice, a smaller
 -- count admitting fewer assignments -- of one flow per count, capped there.
 -- Parun.CombatSpec's CrossingAttackBounds group is the proof.
-heaviestBySize :: (Ord target) => [(Set target, Integer)] -> (target -> Maybe Integer) -> [[(target, Natural)]] -> [Natural]
+heaviestBySize :: (Ord target) => [(Set.Set target, Integer)] -> (target -> Maybe Integer) -> [[(target, Natural.Type.Natural)]] -> [Natural.Type.Natural]
 heaviestBySize groups roomAt creatures =
   let present = Set.fromList (concatMap (fmap fst) creatures)
       -- Each bound over the announcements some creature can make; one reaching
@@ -1087,7 +1083,7 @@ heaviestBySize groups roomAt creatures =
 -- The backward arcs are a fence rather than a proof: dropping them keeps the
 -- Combat subtree green, since Parun.CombatEffectSpec's Crawlspace board re-aims
 -- its third creature at carol directly rather than along a path moving another.
-flowBySize :: (Ord target, Ord klass) => (target -> klass) -> Map klass Integer -> (target -> Maybe Integer) -> [[(target, Natural)]] -> [Natural]
+flowBySize :: (Ord target, Ord klass) => (target -> klass) -> Map.Map klass Integer -> (target -> Maybe Integer) -> [[(target, Natural.Type.Natural)]] -> [Natural.Type.Natural]
 flowBySize classOf counts roomAt creatures =
   let start = 0 :: Int
       finish = 1 :: Int
@@ -1156,7 +1152,7 @@ flowBySize classOf counts roomAt creatures =
 -- departure scenarios "a player who leaves during beginning of combat cannot be
 -- attacked" and "a player who left is not offered to tokens entering
 -- attacking" prove it.
-declarableTargets :: GameState -> [AttackTarget.AttackTarget]
+declarableTargets :: GameState.GameState -> [AttackTarget.AttackTarget]
 declarableTargets gs =
   let playing = Game.stillPlaying gs
    in concatMap (\defender -> NonEmpty.toList (attackTargets defender gs)) (filter (`List.elem` playing) (Defender.defendingPlayers gs))
@@ -1167,7 +1163,7 @@ declarableTargets gs =
 -- of its announcements. Summing multiplicities rather than counting keys,
 -- because CR 508.1d counts REQUIREMENTS: two naming one pair are both obeyed by
 -- making that announcement.
-attackRequirementsMet :: Requirement.Instances (ObjectId, AttackTarget.AttackTarget) -> Map ObjectId AttackTarget.AttackTarget -> Natural
+attackRequirementsMet :: Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Natural.Type.Natural
 attackRequirementsMet required declaration =
   Requirement.met required (Set.fromList (Map.toList declaration))
 
@@ -1175,7 +1171,7 @@ attackRequirementsMet required declaration =
 -- 508.1c: does it obey at least as many requirements as the maximum? Split out so
 -- declareAttackers can ask it against a ceiling it computed once, and so the two
 -- cannot drift.
-obeysAttackRequirements :: (Requirement.Instances (ObjectId, AttackTarget.AttackTarget), Map ObjectId AttackTarget.AttackTarget) -> Map ObjectId AttackTarget.AttackTarget -> Bool
+obeysAttackRequirements :: (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Bool
 obeysAttackRequirements (required, best) chosen =
   attackRequirementsMet required chosen >= attackRequirementsMet required best
 
@@ -1192,7 +1188,7 @@ obeysAttackRequirements (required, best) chosen =
 -- every creature attacks the defending player, which is the announcement parun
 -- makes without asking on a board with no planeswalker and no battle. A
 -- declaration that names its targets goes through legalAttackDeclarationAs.
-legalAttackDeclaration :: PlayerId -> [ObjectId] -> GameState -> Bool
+legalAttackDeclaration :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
 legalAttackDeclaration pid chosen gs = case declarableTargets gs of
   -- No defending player: CR 508.1b has nothing to announce, so no creature can
   -- attack and only the empty declaration is a declaration at all. Its
@@ -1202,10 +1198,10 @@ legalAttackDeclaration pid chosen gs = case declarableTargets gs of
 
 -- legalAttackDeclaration with CR 508.1b's announcement spelled out, which is the
 -- form a board with a planeswalker or a battle on it needs.
-legalAttackDeclarationAs :: PlayerId -> [(ObjectId, AttackTarget.AttackTarget)] -> GameState -> Bool
+legalAttackDeclarationAs :: PlayerId.PlayerId -> [(ObjectId.ObjectId, AttackTarget.AttackTarget)] -> GameState.GameState -> Bool
 legalAttackDeclarationAs pid chosen gs = legalAttackDeclarationGiven (legalAttackers pid gs) (Map.fromList chosen) gs
 
-legalAttackDeclarationGiven :: [ObjectId] -> Map ObjectId AttackTarget.AttackTarget -> GameState -> Bool
+legalAttackDeclarationGiven :: [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
 legalAttackDeclarationGiven candidates chosen gs =
   -- Both gathered ONCE and shared with the ceiling: the restriction check and the
   -- maximization have to be judging one board.
@@ -1232,7 +1228,7 @@ legalAttackDeclarationGiven candidates chosen gs =
 -- 508.1c as well as CR 508.1d, attackCeiling's search having ranged over the legal
 -- declarations only. Ordered by `candidates` rather than by Map.toList, so it
 -- comes back in the order the player was offered its creatures.
-forcedAttackDeclaration :: (Requirement.Instances (ObjectId, AttackTarget.AttackTarget), Map ObjectId AttackTarget.AttackTarget) -> [ObjectId] -> [(ObjectId, AttackTarget.AttackTarget)]
+forcedAttackDeclaration :: (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> [(ObjectId.ObjectId, AttackTarget.AttackTarget)]
 forcedAttackDeclaration (_, best) =
   Maybe.mapMaybe (\oid -> fmap ((,) oid) (Map.lookup oid best))
 
@@ -1247,10 +1243,10 @@ forcedAttackDeclaration (_, best) =
 --
 -- canBlockGiven/legalBlockersGiven are canAttackGiven's pair, hoisted for the
 -- same reason and with the same snapshot argument.
-canBlock :: PlayerId -> ObjectId -> GameState -> Bool
+canBlock :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canBlock pid oid gs = canBlockGiven (Snapshot.onDemand gs) (CombatRestriction.cantBlock (Just pid) [oid] gs) pid oid gs
 
-canBlockGiven :: Snapshot.Snapshot -> Set ObjectId -> PlayerId -> ObjectId -> GameState -> Bool
+canBlockGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canBlockGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) restricted pid oid gs = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj ->
@@ -1268,13 +1264,13 @@ canBlockGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = 
       -- stored by the resolution that said it (Zirda, the Dawnwaker).
       && not (Set.member oid restricted)
 
-legalBlockers :: PlayerId -> GameState -> [ObjectId]
+legalBlockers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 legalBlockers pid gs = legalBlockersGiven (Snapshot.whole gs) pid gs
 
 -- The restriction walk is taken HERE rather than handed in: nothing but this
 -- filter reads it, where the grant list and the projection are shared with the
 -- whole blocking search.
-legalBlockersGiven :: Snapshot.Snapshot -> PlayerId -> GameState -> [ObjectId]
+legalBlockersGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 legalBlockersGiven board pid gs =
   let controlled = Projection.controlsGiven (Snapshot.grants board) pid gs
       -- CR 509.1a's defending player is `pid`, the one declaring blocks, so a
@@ -1290,10 +1286,10 @@ legalBlockersGiven board pid gs =
 -- creature with flying CAN block a creature with or without flying, so flying
 -- restricts being blocked, never blocking. The question is asked of the ATTACKER
 -- first, and only then of the blocker.
-evasionAllows :: ObjectId -> ObjectId -> GameState -> Bool
+evasionAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 evasionAllows = evasionAllowsGiven Map.empty
 
-evasionAllowsGiven :: Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> ObjectId -> GameState -> Bool
+evasionAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 evasionAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Flying attacker gs)
     || Projection.hasKeywordGiven pcs Keyword.Flying blocker gs
@@ -1305,10 +1301,10 @@ evasionAllowsGiven pcs blocker attacker gs =
 -- evasionAllows' asymmetry. Both halves of the exception read the PROJECTION: a
 -- creature made black by a CR 613 layer-5 effect blocks legally, and a devoid
 -- creature with a black mana cost does not.
-fearAllows :: ObjectId -> ObjectId -> GameState -> Bool
+fearAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 fearAllows = fearAllowsGiven Map.empty
 
-fearAllowsGiven :: Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> ObjectId -> GameState -> Bool
+fearAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 fearAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Fear attacker gs)
     || Set.member CardType.Artifact (Projection.cardTypesGiven pcs blocker gs)
@@ -1325,10 +1321,10 @@ fearAllowsGiven pcs blocker attacker gs =
 -- The overlap test is what gets a COLOURLESS attacker right: CR 105.2c says a
 -- colourless object has no color, so such an intimidator shares a colour with
 -- nobody and only artifact creatures may block it.
-intimidateAllows :: ObjectId -> ObjectId -> GameState -> Bool
+intimidateAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 intimidateAllows = intimidateAllowsGiven Map.empty
 
-intimidateAllowsGiven :: Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> ObjectId -> GameState -> Bool
+intimidateAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 intimidateAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Intimidate attacker gs)
     || Set.member CardType.Artifact (Projection.cardTypesGiven pcs blocker gs)
@@ -1348,10 +1344,10 @@ intimidateAllowsGiven pcs blocker attacker gs =
 -- A separate conjunct in pairAllowedGiven rather than folded into
 -- evasionAllowsGiven, since CR 509.1b checks EVERY restriction in force.
 -- Membership and never a count (CR 702.28c).
-shadowAllows :: ObjectId -> ObjectId -> GameState -> Bool
+shadowAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 shadowAllows = shadowAllowsGiven Map.empty
 
-shadowAllowsGiven :: Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> ObjectId -> GameState -> Bool
+shadowAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 shadowAllowsGiven pcs blocker attacker gs =
   Projection.hasKeywordGiven pcs Keyword.Shadow attacker gs
     == Projection.hasKeywordGiven pcs Keyword.Shadow blocker gs
@@ -1364,10 +1360,10 @@ shadowAllowsGiven pcs blocker attacker gs =
 -- evasionAllows' asymmetry, and shadow's equality would be wrong here, barring a
 -- horseman from blocking a groundling -- the falsifier in Parun.CombatSpec.
 -- Membership and never a count (CR 702.31c).
-horsemanshipAllows :: ObjectId -> ObjectId -> GameState -> Bool
+horsemanshipAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 horsemanshipAllows = horsemanshipAllowsGiven Map.empty
 
-horsemanshipAllowsGiven :: Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> ObjectId -> GameState -> Bool
+horsemanshipAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 horsemanshipAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Horsemanship attacker gs)
     || Projection.hasKeywordGiven pcs Keyword.Horsemanship blocker gs
@@ -1380,10 +1376,10 @@ horsemanshipAllowsGiven pcs blocker attacker gs =
 -- Both powers come off the PROJECTION (CR 613.4c layer 7c), read at declaration
 -- time; nothing re-checks them, and CR 509.1h keeps the attacker blocked whatever
 -- happens to the blocker later.
-skulkAllows :: ObjectId -> ObjectId -> GameState -> Bool
+skulkAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 skulkAllows = skulkAllowsGiven Map.empty
 
-skulkAllowsGiven :: Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> ObjectId -> GameState -> Bool
+skulkAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 skulkAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Skulk attacker gs)
     || case (Projection.powerGiven pcs blocker gs, Projection.powerGiven pcs attacker gs) of
@@ -1404,10 +1400,10 @@ skulkAllowsGiven pcs blocker attacker gs =
 -- (CR 702.14e). The MAP rather than hasKeywordGiven, because CR 702.14a's [type]
 -- rides the constructor, so there is no single Keyword value to ask about. All
 -- four of CR 702.14c's clauses, the keyword carrying a Filter.
-landwalkAllows :: ObjectId -> GameState -> Bool
+landwalkAllows :: ObjectId.ObjectId -> GameState.GameState -> Bool
 landwalkAllows attacker gs = landwalkAllowsGiven (Snapshot.onDemand gs) attacker gs
 
-landwalkAllowsGiven :: Snapshot.Snapshot -> ObjectId -> GameState -> Bool
+landwalkAllowsGiven :: Snapshot.Snapshot -> ObjectId.ObjectId -> GameState.GameState -> Bool
 landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) attacker gs =
   let -- A wildcard rather than an exhaustive case: this asks about ONE named
       -- constructor rather than classifying every keyword.
@@ -1458,7 +1454,7 @@ landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.gra
 -- evasionAllows' asymmetry, so a creature with menace blocking alone is legal.
 -- Membership rather than a per-keyword count (CR 702.111c), so a creature with two
 -- instances still needs two blockers rather than four.
-blockerCountsAllowedGiven :: Map ObjectId CombatRestriction.Bounds -> Map ObjectId PC.ProjectedCharacteristics -> Map ObjectId (Set ObjectId) -> GameState -> Bool
+blockerCountsAllowedGiven :: Map.Map ObjectId.ObjectId CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
 blockerCountsAllowedGiven most pcs declaration gs =
   let -- blocker -> attackers inverted into attacker -> how many blockers. One
       -- blocker declared against two attackers counts once for each of them and
@@ -1480,7 +1476,7 @@ blockerCountsAllowedGiven most pcs declaration gs =
 -- blockers that answer both. Every restriction asked here is at most pairwise;
 -- menace (CR 702.111b) constrains the SET blocking one attacker, so it is asked in
 -- blockDeclarationAllowed.
-pairAllowed :: [ObjectId] -> [ObjectId] -> ObjectId -> ObjectId -> GameState -> Bool
+pairAllowed :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 pairAllowed candidates attackers blocker attacker gs =
   pairAllowedGiven (Snapshot.onDemand gs) (CombatRestriction.barredBlocks candidates attackers gs) candidates attackers blocker attacker gs
 
@@ -1492,7 +1488,7 @@ pairAllowed candidates attackers blocker attacker gs =
 -- `barred` is CR 509.1b's PAIRWISE restrictions, stated on either side of the
 -- pair, decided for every pair by CombatRestriction.barredBlocks. An EMPTY
 -- set is a board stating no such restriction rather than a cache miss.
-pairAllowedGiven :: Snapshot.Snapshot -> Set (ObjectId, ObjectId) -> [ObjectId] -> [ObjectId] -> ObjectId -> ObjectId -> GameState -> Bool
+pairAllowedGiven :: Snapshot.Snapshot -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) barred candidates attackers blocker attacker gs =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
   -- the attacker must actually be attacking.
@@ -1520,7 +1516,7 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) barred c
 -- declaration. This is also
 -- the seam bestBlockDeclaration's search judges each leaf through, and it takes
 -- a projected board and a hoisted `limit` because it is asked once per leaf.
-blockDeclarationAllowed :: CombatRestriction.Bounds -> Map ObjectId CombatRestriction.Bounds -> Map ObjectId [CombatRestriction.Company] -> (ObjectId -> Maybe Natural) -> Map ObjectId PC.ProjectedCharacteristics -> (ObjectId -> ObjectId -> Bool) -> Map ObjectId (Set ObjectId) -> GameState -> Bool
+blockDeclarationAllowed :: CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId [CombatRestriction.Company] -> (ObjectId.ObjectId -> Maybe Natural.Type.Natural) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
 blockDeclarationAllowed limit most alone arity pcs able declaration gs =
   -- CR 509.1b restriction-checks every creature against every creature it is
   -- declared against: a blocker may block a flier and a non-flier only if it could
@@ -1545,12 +1541,12 @@ blockDeclarationAllowed limit most alone arity pcs able declaration gs =
 -- attacker, or -- for a GROUP -- has some blocker blocking some attacker the
 -- group names. Summing multiplicities rather than counting keys, because CR
 -- 509.1c counts REQUIREMENTS and BlockRequirement.instances is a multiset.
-requirementsMet :: Requirement.Instances (ObjectId, ObjectId) -> Map ObjectId (Set ObjectId) -> Natural
+requirementsMet :: Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Natural.Type.Natural
 requirementsMet requirements declaration = Requirement.met requirements (declaredPairs declaration)
 
 -- A block declaration read as the atoms CR 509.1c counts requirements over: one
 -- (blocker, attacker) pair per block it declares.
-declaredPairs :: Map ObjectId (Set ObjectId) -> Set (ObjectId, ObjectId)
+declaredPairs :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 declaredPairs declaration =
   Set.fromList
     ( do
@@ -1589,7 +1585,7 @@ declaredPairs declaration =
 -- `payable` is a further test of each leaf: declarableBlockers' CR 509.1f
 -- payment, `const True` for the ceiling. Dropping a block never adds to CR
 -- 509.1d's total, so the drop argument keeps a payable leaf payable.
-bestBlockDeclaration :: Requirement.Instances (ObjectId, ObjectId) -> CombatRestriction.Bounds -> Map ObjectId CombatRestriction.Bounds -> Map ObjectId [CombatRestriction.Company] -> (ObjectId -> Maybe Natural) -> Map ObjectId PC.ProjectedCharacteristics -> (ObjectId -> ObjectId -> Bool) -> (Map ObjectId (Set ObjectId) -> Bool) -> [ObjectId] -> [ObjectId] -> GameState -> Map ObjectId (Set ObjectId)
+bestBlockDeclaration :: Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId) -> CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId CombatRestriction.Bounds -> Map.Map ObjectId.ObjectId [CombatRestriction.Company] -> (ObjectId.ObjectId -> Maybe Natural.Type.Natural) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) -> (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Bool) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
 bestBlockDeclaration requirements limit most alone arity pcs able payable candidates attackers gs =
   let weights = Requirement.pairs requirements
       -- Every pair some requirement names, a GROUP's members included: a block
@@ -1689,7 +1685,7 @@ bestBlockDeclaration requirements limit most alone arity pcs able payable candid
 -- Every subset of `attackers` of size at most `n`, the empty one first, or every
 -- subset at all when `n` is Nothing. Declining to block is always among them,
 -- which is the seed blockCeiling's fold relies on.
-choicesUpTo :: Maybe Natural -> [ObjectId] -> [Set ObjectId]
+choicesUpTo :: Maybe Natural.Type.Natural -> [ObjectId.ObjectId] -> [Set.Set ObjectId.ObjectId]
 choicesUpTo n attackers =
   let extend acc attacker =
         acc <> fmap (Set.insert attacker) (filter (\chosen -> withinLimit n (Set.size chosen + 1)) acc)
@@ -1715,10 +1711,10 @@ choicesUpTo n attackers =
 -- in force. attackCeilingGiven applies the same clause in the same place, and the
 -- placement is the whole of the rule -- a taxed block is still legal, it is only
 -- never one the defending player must reach for.
-blockCeiling :: PlayerId -> GameState -> (Requirement.Instances (ObjectId, ObjectId), Map ObjectId (Set ObjectId))
+blockCeiling :: PlayerId.PlayerId -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
 blockCeiling pid gs = blockCeilingGiven (Snapshot.whole gs) pid gs
 
-blockCeilingGiven :: Snapshot.Snapshot -> PlayerId -> GameState -> (Requirement.Instances (ObjectId, ObjectId), Map ObjectId (Set ObjectId))
+blockCeilingGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
 blockCeilingGiven board pid gs =
   let (candidates, attackers, barred, (limit, most, alone)) = blockScopeGiven board pid gs
       able blocker attacker = pairAllowedGiven board barred candidates attackers blocker attacker gs
@@ -1726,7 +1722,7 @@ blockCeilingGiven board pid gs =
       -- CR 509.1 / Camouflage: each pile's creature able to block the attacker
       -- the pile was assigned to does so, read as one requirement per pair
       -- (docs/decisions.md, "Camouflage's piles are block requirements").
-      piled :: Map (ObjectId, ObjectId) Natural
+      piled :: Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) Natural.Type.Natural
       piled = case Combat.pileBlocks (TurnRegisters.combat (GameState.turn gs)) of
         Nothing -> Map.empty
         Just piles -> Map.fromList [((blocker, attacker), 1) | (blocker, assigned) <- Map.toList piles, attacker <- Set.toList assigned, able blocker attacker]
@@ -1767,7 +1763,7 @@ blockCeilingGiven board pid gs =
 -- other together, which reaches that weight plus CR 509.1c's maximum exactly
 -- when a payable declaration containing the pair attains the maximum too
 -- (menace, Mogg Flunkies, Archangel of Tithes).
-declarableBlockers :: PlayerId -> GameState -> [(ObjectId, [ObjectId])]
+declarableBlockers :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, [ObjectId.ObjectId])]
 declarableBlockers pid gs =
   let board = Snapshot.whole gs
       pcs = Snapshot.projected board
@@ -1795,13 +1791,13 @@ declarableBlockers pid gs =
 
 -- CR 509.1d: the total cost to block of `pid`'s side's declaration, one toll
 -- per defending player over the creatures they control.
-blockTolls :: PlayerId -> Map ObjectId (Set ObjectId) -> GameState -> [(PlayerId, [(ObjectId, Cost Keyword.Keyword)])]
+blockTolls :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(PlayerId.PlayerId, [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)])]
 blockTolls pid declaration gs =
   let blockerOf oid = Maybe.fromMaybe pid (Projection.controllerOf oid gs)
    in fmap (\p -> (p, BlockCost.totalCost (Map.filterWithKey (\oid _ -> blockerOf oid == p) declaration) gs)) (sideOf pid gs)
 
 -- CR 509.1f: can each defending player pay their share of blockTolls?
-blockTollsPayable :: PlayerId -> Map ObjectId (Set ObjectId) -> GameState -> Bool
+blockTollsPayable :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
 blockTollsPayable pid declaration gs = all (\(payer, charges) -> tollPayable payer charges gs) (blockTolls pid declaration gs)
 
 -- CR 509.1: is this declaration one the defending player may make? Both checks
@@ -1812,7 +1808,7 @@ blockTollsPayable pid declaration gs = all (\(payer, charges) -> tollPayable pay
 -- CR 509.1c's cost clause rides the ceiling rather than this function: a
 -- declaration that costs mana is legal, it is only never the one the maximization
 -- demands. CR 509.1d-509.1f's determination and payment are declareBlockers'.
-legalBlockDeclaration :: PlayerId -> Map ObjectId (Set ObjectId) -> GameState -> Bool
+legalBlockDeclaration :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
 legalBlockDeclaration pid declaration gs =
   let board = Snapshot.whole gs
       -- pairAllowedGiven refuses a pair whose attacker is not on `attackers`,
@@ -1827,7 +1823,7 @@ legalBlockDeclaration pid declaration gs =
 -- The pairs of this declaration CR 509.1b's pairwise restrictions forbid, or
 -- CR 509.1a's own conditions do: blockDeclarationAllowed's first conjunct, kept
 -- apart so a refusal can name the attacker.
-forbiddenBlocks :: PlayerId -> Map ObjectId (Set ObjectId) -> GameState -> [(ObjectId, ObjectId)]
+forbiddenBlocks :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(ObjectId.ObjectId, ObjectId.ObjectId)]
 forbiddenBlocks pid declaration gs =
   let board = Snapshot.whole gs
       (candidates, attackers, barred, _) = blockScopeGiven board pid gs
@@ -1847,7 +1843,7 @@ forbiddenBlocks pid declaration gs =
 -- per-attacker bound at the seat that attacker is attacking.
 -- One walk for the whole search: CR 509.1b's pairwise restrictions are decided
 -- once here and read by every pair the caller judges.
-blockScopeGiven :: Snapshot.Snapshot -> PlayerId -> GameState -> ([ObjectId], [ObjectId], Set (ObjectId, ObjectId), (CombatRestriction.Bounds, Map ObjectId CombatRestriction.Bounds, Map ObjectId [CombatRestriction.Company]))
+blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), (CombatRestriction.Bounds, Map.Map ObjectId.ObjectId CombatRestriction.Bounds, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
 blockScopeGiven board pid gs =
   let side = sideOf pid gs
       attackers = concatMap (`attackersOn` gs) side
@@ -1869,7 +1865,7 @@ blockScopeGiven board pid gs =
 -- CR 509.1a: how many attacking creatures each of `candidates` may be declared
 -- blocking -- the rule's one, plus whatever Parun.Engine.BlockPermission adds, and
 -- Nothing for a card's "any number of creatures" (Palace Guard).
-blockArityGiven :: [ObjectId] -> GameState -> ObjectId -> Maybe Natural
+blockArityGiven :: [ObjectId.ObjectId] -> GameState.GameState -> ObjectId.ObjectId -> Maybe Natural.Type.Natural
 blockArityGiven candidates gs =
   let extra = BlockPermission.additionalBlocks candidates gs
    in \blocker -> fmap (1 +) (Map.findWithDefault (Just 0) blocker extra)
@@ -1878,13 +1874,13 @@ blockArityGiven candidates gs =
 -- with no requirement in force is the empty one (declining to block). CR 509.1's
 -- preamble asks for a fresh declaration instead, so this is reached only when an
 -- interpreter REPEATS a declaration that was already rewound.
-forcedBlockDeclaration :: PlayerId -> GameState -> Map ObjectId (Set ObjectId)
+forcedBlockDeclaration :: PlayerId.PlayerId -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
 forcedBlockDeclaration pid gs = snd (blockCeiling pid gs)
 
 -- Who is CURRENTLY blocking this attacker -- not whether it is blocked. The two
 -- come apart, so a reader that wants blocked-ness asks isBlocked rather than
 -- testing this for emptiness.
-blockersOf :: ObjectId -> GameState -> Set ObjectId
+blockersOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 blockersOf oid gs = Map.findWithDefault Set.empty oid (Combat.blockers (TurnRegisters.combat (GameState.turn gs)))
 
 -- CR 509.1h: an attacking creature with one or more blockers declared for it
@@ -1896,13 +1892,13 @@ blockersOf oid gs = Map.findWithDefault Set.empty oid (Combat.blockers (TurnRegi
 -- and it can empty out while the key stays -- a regenerated blocker (CR 701.19a)
 -- is deleted from it. Testing the set for emptiness instead let a creature blocked
 -- by a regenerated Drudge Skeletons become unblocked.
-isBlocked :: ObjectId -> GameState -> Bool
+isBlocked :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isBlocked oid gs = Map.member oid (Combat.blockers (TurnRegisters.combat (GameState.turn gs)))
 
 -- Combat.blockedBy's write, beside every write that adds a creature to an
 -- attacker's blockers (CR 509.1h). A union, so handing it the whole new
 -- `blockers` map is the same as handing it the arrivals.
-noteBlockedBy :: Map ObjectId (Set ObjectId) -> Combat -> Combat
+noteBlockedBy :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Combat.Combat -> Combat.Combat
 noteBlockedBy added c = c {Combat.blockedBy = Map.unionWith Set.union (Map.filter (not . Set.null) added) (Combat.blockedBy c)}
 
 -- CR 509.1h's escape clause performed: an effect SAYS an attacking creature
@@ -1920,13 +1916,13 @@ noteBlockedBy added c = c {Combat.blockedBy = Map.unionWith Set.union (Map.filte
 -- blocking creature here, and rule 509.3d's last sentence says so in as many
 -- words ("It won't trigger if the creature becomes blocked by an effect rather
 -- than a creature").
-becomeBlocked :: ObjectId -> GameState -> GameState
+becomeBlocked :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomeBlocked oid gs =
   -- CR 702.22i: the whole band becomes blocked.
   List.foldl' (flip becomeBlockedAlone) gs (oid : Set.toList (bandmatesOf oid (TurnRegisters.combat (GameState.turn gs))))
 
 -- becomeBlocked for one creature, its band aside.
-becomeBlockedAlone :: ObjectId -> GameState -> GameState
+becomeBlockedAlone :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomeBlockedAlone oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
    in if not (Map.member oid (Combat.attackers c)) || isBlocked oid gs
@@ -1983,7 +1979,7 @@ becomeBlockedAlone oid gs =
 -- leaving one member stays on that member's bandmates, since nothing removes it.
 -- data/scenarios/combat-cost/cr-702-22h-a-blocker-switched-onto-a-band-blocks-every-member.json
 -- is the proof.
-switchBlockers :: ObjectId -> ObjectId -> GameState -> GameState
+switchBlockers :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 switchBlockers first second gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       onFirst = blockersOf first gs
@@ -2080,7 +2076,7 @@ switchBlockers first second gs =
 --
 -- The attackers keep their keys throughout, which is CR 509.1h: they never
 -- stopped being blocked, so no GameEvent.AttackerBlocked is recorded.
-exchangeBlocks :: ObjectId -> ObjectId -> GameState -> GameState
+exchangeBlocks :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 exchangeBlocks first second gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       attacking = Map.keys (Combat.attackers c)
@@ -2127,7 +2123,7 @@ exchangeBlocks first second gs =
 -- effect's block makes records, under BlockProducer.ByEffect, read against the
 -- board as it stood before the block (`before`) and the attackers' blockers
 -- after it (`after`). switchBlockers, exchangeBlocks and blockAttacker share it.
-recordEffectBlocks :: GameState -> Map ObjectId (Set ObjectId) -> [(ObjectId, ObjectId)] -> GameState -> GameState
+recordEffectBlocks :: GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> [(ObjectId.ObjectId, ObjectId.ObjectId)] -> GameState.GameState -> GameState.GameState
 recordEffectBlocks before after pairs gs =
   let record h (blocker, attacker) =
         recordBecameBlocking
@@ -2141,7 +2137,7 @@ recordEffectBlocks before after pairs gs =
 -- they stand on the board it is recorded on. Both are on the battlefield on
 -- every road, so the snapshots always exist; AttackerDeclared's posture skips
 -- the event where one would not.
-recordBecameBlocking :: (ObjectSnapshot.ObjectSnapshot -> ObjectSnapshot.ObjectSnapshot -> BecameBlocking.BecameBlocking) -> ObjectId -> ObjectId -> GameState -> GameState
+recordBecameBlocking :: (ObjectSnapshot.ObjectSnapshot -> ObjectSnapshot.ObjectSnapshot -> BecameBlocking.BecameBlocking) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordBecameBlocking build blocker attacker gs =
   maybe gs (\event -> Event.recordEvent (GameEvent.BecameBlocking event) gs) (build <$> Projection.objectSnapshot blocker gs <*> Projection.objectSnapshot attacker gs)
 
@@ -2152,7 +2148,7 @@ recordBecameBlocking build blocker attacker gs =
 --
 -- No GameEvent.AttackerUnblocked: that ruling keeps "attacks and isn't blocked"
 -- from triggering (CR 509.3g), and the event is the declaration's alone.
-removeUnblocking :: ObjectId -> GameState -> GameState
+removeUnblocking :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 removeUnblocking oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       sole attacker current = Set.member oid current && Map.lookup attacker (Combat.blockedBy c) == Just (Set.singleton oid)
@@ -2179,7 +2175,7 @@ removeUnblocking oid gs =
 -- it was not a blocking creature (CR 509.3a), and AttackerBlocked for an
 -- attacker that was unblocked (CR 509.3c, Balduvian Warlord's 2006-07-15
 -- ruling). CR 702.22h spreads the block across the attacker's band.
-blockAttacker :: PlayerId -> ObjectId -> Game ()
+blockAttacker :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 blockAttacker chooser oid = do
   gs <- State.get
   let c = TurnRegisters.combat (GameState.turn gs)
@@ -2236,7 +2232,7 @@ blockAttacker chooser oid = do
 -- Combat.joinedUnder, which can outlive the record it was taken for.
 -- data/scenarios/combat/cr-510-4-white-knight-blocking-nothing-still-makes-a-first-strike-step.json
 -- proves that inclusion.
-combatants :: Combat -> Set ObjectId
+combatants :: Combat.Combat -> Set.Set ObjectId.ObjectId
 combatants c = Set.unions [Map.keysSet (Combat.attackers c), Combat.blockingNothing c, Set.unions (Map.elems (Combat.blockers c))]
 
 -- CR 506.4's two clauses whose trigger is DERIVED state -- a combatant's
@@ -2267,7 +2263,7 @@ combatants c = Set.unions [Map.keysSet (Combat.attackers c), Combat.blockingNoth
 --
 -- The gather is NOT shared with Sba.performStateBasedActions' earlier one: a
 -- state-based action can change the board between the two.
-removeChanged :: GameState -> GameState
+removeChanged :: GameState.GameState -> GameState.GameState
 removeChanged gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       inCombat = combatants c
@@ -2302,7 +2298,7 @@ removeChanged gs =
 -- attacking that same planeswalker (CR 508.4) needs no such removal -- the record
 -- is keyed by the ATTACKER, so the arriving creature is simply not in it, and CR
 -- 506.4c leaves the earlier attacker attacking nothing all the same.
-noteAttackingNothing :: GameState -> GameState
+noteAttackingNothing :: GameState.GameState -> GameState.GameState
 noteAttackingNothing gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       -- CR 506.4's controller clause, asked against the seat recorded as this
@@ -2410,7 +2406,7 @@ noteAttackingNothing gs =
 -- An answer outside the candidate list is a broken interpreter, not a game state,
 -- and degrades to the first candidate -- the same value Replay.defaultAnswer gives
 -- this prompt. The two must agree, since neither path can observe the other.
-designateDefenders :: Game ()
+designateDefenders :: Game.Type.Game ()
 designateDefenders = do
   gs <- State.get
   let pid = TurnRegisters.activePlayer (GameState.turn gs)
@@ -2472,7 +2468,7 @@ designateDefenders = do
 -- or battle, or the game allows attacking multiple players. An out-of-list answer
 -- degrades to the first candidate, the defending player -- designateDefenders'
 -- posture and Replay.defaultAnswer's value for this prompt.
-announceAttackTarget :: PlayerId -> ObjectId -> NonEmpty.NonEmpty AttackTarget.AttackTarget -> Game AttackTarget.AttackTarget
+announceAttackTarget :: PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty AttackTarget.AttackTarget -> Game.Type.Game AttackTarget.AttackTarget
 announceAttackTarget pid oid options =
   Maybe.fromMaybe (NonEmpty.head options) <$> Game.chooseAmong (\decider who -> Prompt.ChooseAttackTarget decider who oid) pid (NonEmpty.toList options)
 
@@ -2490,7 +2486,7 @@ announceAttackTarget pid oid options =
 -- player cannot comply with is illegal and the game returns to the moment before
 -- it, and the declaration is still owed -- so it is made again, which is
 -- attemptAttackDeclaration's recursion.
-declareAttackers :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> Game ()
+declareAttackers :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Game.Type.Game ()
 declareAttackers perform pid = do
   gs <- State.get
   -- No defending player means no attack is possible: either the beginning of
@@ -2527,7 +2523,7 @@ declareAttackers perform pid = do
 -- announcement to be about. legalAttackDeclarationGiven refuses the same
 -- declaration through its announcement conjunct rather than through its
 -- candidate test, so the two agree without sharing this filter.
-attackCandidates :: PlayerId -> GameState -> ([ObjectId], Set (ObjectId, AttackTarget.AttackTarget))
+attackCandidates :: PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget))
 attackCandidates pid gs =
   let legal = concatMap (`legalAttackers` gs) (sideOf pid gs)
       barred = barredAnnouncements legal gs
@@ -2535,7 +2531,7 @@ attackCandidates pid gs =
 
 -- CR 508.1c / 508.1d: whether attemptAttackDeclaration lets this declaration,
 -- announcements included, stand, for a caller asking before it does.
-attackProposalAllowed :: PlayerId -> Map ObjectId AttackTarget.AttackTarget -> GameState -> Bool
+attackProposalAllowed :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
 attackProposalAllowed pid proposal gs =
   let (candidates, barred) = attackCandidates pid gs
       alone = aloneAnnouncements candidates gs
@@ -2550,21 +2546,21 @@ attackProposalAllowed pid proposal gs =
 -- confined to `chosen` and `admits`, makes the ceiling's witness hold every
 -- chosen creature exactly when some such declaration exists. ProtocolSpec's
 -- Jace Beleren and Alluring Siren cases are the proof.
-attackCreaturesAllowed :: PlayerId -> (ObjectId -> AttackTarget.AttackTarget -> Bool) -> [ObjectId] -> GameState -> Bool
+attackCreaturesAllowed :: PlayerId.PlayerId -> (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
 attackCreaturesAllowed pid admits chosen gs =
   let (candidates, barred) = attackCandidates pid gs
       alone = aloneAnnouncements candidates gs
       limits = CombatRestriction.attackLimit gs
    in attackCreaturesAllowedGiven limits alone barred candidates (attackCeilingGiven limits alone barred candidates gs) admits chosen gs
 
-attackCreaturesAllowedGiven :: CombatRestriction.AttackLimits -> Map (ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set (ObjectId, AttackTarget.AttackTarget) -> [ObjectId] -> (Requirement.Instances (ObjectId, AttackTarget.AttackTarget), Map ObjectId AttackTarget.AttackTarget) -> (ObjectId -> AttackTarget.AttackTarget -> Bool) -> [ObjectId] -> GameState -> Bool
+attackCreaturesAllowedGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
 attackCreaturesAllowedGiven limits alone barred candidates bound admits chosen gs =
   let wanted = Set.fromList chosen
       (_, boosted) = Requirement.boosted [(oid, target) | oid <- Set.toList wanted, target <- declarableTargets gs] (fst bound)
       (_, witness) = ceilingUnder (\oid target -> Set.member oid wanted && admits oid target) boosted limits alone barred candidates gs
    in Map.keysSet witness == wanted && attackProposalAllowedGiven limits alone bound witness gs
 
-attackProposalAllowedGiven :: CombatRestriction.AttackLimits -> Map (ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> (Requirement.Instances (ObjectId, AttackTarget.AttackTarget), Map ObjectId AttackTarget.AttackTarget) -> Map ObjectId AttackTarget.AttackTarget -> GameState -> Bool
+attackProposalAllowedGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
 attackProposalAllowedGiven limits alone bound proposal gs =
   attackDeclarationAllowed limits alone proposal gs && obeysAttackRequirements bound proposal
 
@@ -2591,7 +2587,7 @@ attackProposalAllowedGiven limits alone bound proposal gs =
 -- requirement on it alone, heavier than every other together: the maximum
 -- reaches that weight plus CR 508.1d's maximum exactly when a declaration
 -- containing the candidate attains CR 508.1d's maximum too.
-couldAttack :: PlayerId -> GameState -> Set ObjectId
+couldAttack :: PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 couldAttack pid gs =
   let (candidates, barred) = attackCandidates pid gs
       alone = aloneAnnouncements candidates gs
@@ -2671,7 +2667,7 @@ couldAttack pid gs =
 -- carried through the retries so a rewind does not ask it again. `forced` is the
 -- degradation below standing in for a declaration: forcedAttackDeclaration's,
 -- unprompted.
-attemptAttackDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> Maybe PlayerId -> Bool -> Set (Map ObjectId AttackTarget.AttackTarget) -> Game ()
+attemptAttackDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Bool -> Set.Set (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Game.Type.Game ()
 attemptAttackDeclaration perform pid asked forced rejected = do
   gs <- State.get
   -- CR 805.10b: the active team has one combined attack, so the candidates are
@@ -3146,7 +3142,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
 -- two or more of them, all attacking the same thing, and either at most one
 -- without banding (so at least one with it), or all of one [quality] with one of
 -- them holding "bands with other [quality]".
-legalBand :: Map ObjectId AttackTarget.AttackTarget -> Set ObjectId -> GameState -> Bool
+legalBand :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Set.Set ObjectId.ObjectId -> GameState.GameState -> Bool
 legalBand recorded band gs =
   let members = Set.toList band
       withBanding = filter (\oid -> Projection.hasKeyword Keyword.Banding oid gs) members
@@ -3160,7 +3156,7 @@ legalBand recorded band gs =
 -- creature with banding, or a [quality] creature with "bands with other
 -- [quality]", and another creature attacking the same thing (of that quality,
 -- for the second).
-bandable :: Map ObjectId AttackTarget.AttackTarget -> GameState -> Bool
+bandable :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
 bandable recorded gs =
   any
     ( \(oid, target) ->
@@ -3174,27 +3170,27 @@ bandable recorded gs =
 -- instance of the keyword whose gate, if any, it matches, read from the holder
 -- as every keyword-borne Filter is (Combat Celebrant's "if this creature hasn't
 -- been exerted this turn").
-exertOffered :: ObjectId -> GameState -> Bool
+exertOffered :: ObjectId.ObjectId -> GameState.GameState -> Bool
 exertOffered oid gs =
   any
     (maybe True (\gate -> ofQuality gate oid gs oid))
     [gate | Keyword.Exert gate <- Map.keys (Projection.keywordsOf oid gs)]
 
 -- CR 702.22b: the qualities of this creature's "bands with other" abilities.
-bandsWithOtherOf :: ObjectId -> GameState -> [Filter.Type.Filter Keyword.Keyword]
+bandsWithOtherOf :: ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Keyword]
 bandsWithOtherOf oid gs = [quality | Keyword.BandsWithOther quality <- Map.keys (Projection.keywordsOf oid gs)]
 
 -- CR 702.22c: whether a creature is a [quality] creature for the "bands with
 -- other [quality]" of `holder`, read from the holder as every keyword-borne
 -- Filter is.
-ofQuality :: Filter.Type.Filter Keyword.Keyword -> ObjectId -> GameState -> ObjectId -> Bool
+ofQuality :: Filter.Type.Filter Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 ofQuality quality holder gs oid =
   Filter.matches (Projection.sourceContext gs (Projection.controllerOf holder gs) holder) (Projection.viewOfObject oid gs) quality
 
 -- CR 702.22j / 702.22k: the creatures among these whose "bands with other
 -- [quality]" counts -- each a [quality] creature, with another [quality]
 -- creature among them.
-bandingWithOther :: [ObjectId] -> GameState -> [ObjectId]
+bandingWithOther :: [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
 bandingWithOther creatures gs =
   filter
     (\holder -> any (\quality -> ofQuality quality holder gs holder && any (\other -> other /= holder && ofQuality quality holder gs other) creatures) (bandsWithOtherOf holder gs))
@@ -3202,7 +3198,7 @@ bandingWithOther creatures gs =
 
 -- CR 702.22c / 702.22f: the other creatures in this attacker's band that are
 -- still attacking; empty when it is in none.
-bandmatesOf :: ObjectId -> Combat -> Set ObjectId
+bandmatesOf :: ObjectId.ObjectId -> Combat.Combat -> Set.Set ObjectId.ObjectId
 bandmatesOf oid c =
   let attacking = Map.keysSet (Combat.attackers c)
    in if Set.member oid attacking
@@ -3211,13 +3207,13 @@ bandmatesOf oid c =
 
 -- CR 702.22h: a block declaration with each blocker's attackers widened to
 -- their bands -- blocking one member blocks every member still attacking.
-withBands :: Combat -> Map ObjectId (Set ObjectId) -> Map ObjectId (Set ObjectId)
+withBands :: Combat.Combat -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
 withBands c = fmap (\attackers -> Set.union attackers (Set.unions (fmap (`bandmatesOf` c) (Set.toList attackers))))
 
 -- CR 508.1k / 509.1g: whether a creature chosen under `who` still joins combat
 -- once its declaration's costs are paid: on the battlefield and still controlled
 -- by `who`. A cost can sacrifice it (Ashnod's Altar).
-stillChosen :: PlayerId -> ObjectId -> GameState -> Bool
+stillChosen :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 stillChosen who oid gs = Set.member oid (GameState.battlefield gs) && Projection.controllerOf oid gs == Just who
 
 -- CR 508.1j / 509.1f: pay each player's locked-in toll, in `owed`'s order,
@@ -3240,7 +3236,7 @@ stillChosen who oid gs = Set.member oid (GameState.battlefield gs) && Projection
 -- payer's window answers for their own only, so an earlier payer's toll
 -- sacrificing theirs (CR 508.1j, any order) refuses no later one. A block's is
 -- empty, CR 509.1 having no optional costs.
-payTolls :: ManaAbilityPerformer.ManaAbilityPerformer -> Maybe PlayerId -> GameState -> [(PlayerId, ObjectId)] -> [(PlayerId, [(ObjectId, Cost Keyword.Keyword)])] -> Game Bool
+payTolls :: ManaAbilityPerformer.ManaAbilityPerformer -> Maybe PlayerId.PlayerId -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> [(PlayerId.PlayerId, [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)])] -> Game.Type.Game Bool
 payTolls perform handed before held charged = do
   gs <- State.get
   -- CR 118.3: only a payer who CAN pay the whole toll is asked; one who can't
@@ -3264,7 +3260,7 @@ payTolls perform handed before held charged = do
 -- CR 118.3: can this player pay these charges together, as Cost.payToll
 -- pools them, in the order CR 508.1j and CR 509.1f leave them? Nothing owed is
 -- always paid.
-tollPayable :: PlayerId -> [(ObjectId, Cost Keyword.Keyword)] -> GameState -> Bool
+tollPayable :: PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)] -> GameState.GameState -> Bool
 tollPayable payer charges gs = case charges of
   [] -> True
   (source, first) : rest -> Cost.canPayToll payer source (List.foldl' Cost.plus first (fmap snd rest)) gs
@@ -3277,7 +3273,7 @@ tollPayable payer charges gs = case charges of
 -- controller, the same departed player. So CR 800.4h hands THAT choice -- who
 -- makes the declaration -- to the next player in turn order, who names any
 -- player still in the game. Nobody left to ask leaves `pid` choosing.
-declarationChooser :: CombatDeclaration.CombatDeclaration -> PlayerId -> Game PlayerId
+declarationChooser :: CombatDeclaration.CombatDeclaration -> PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 declarationChooser declaration pid = do
   gs <- State.get
   case PlayerEffect.declarationRow (PlayerEffect.Type.YouChoose declaration) pid gs of
@@ -3291,7 +3287,7 @@ declarationChooser declaration pid = do
               Just next -> Maybe.fromMaybe pid <$> Players.chooseOne next (ActivePlayerEffect.source row) Nothing (Players.offer next gs PlayerRelation.AnyPlayer)
 
 -- The player a declaration was handed to, when it is not the declarer's own.
-handedTo :: PlayerId -> PlayerId -> Maybe PlayerId
+handedTo :: PlayerId.PlayerId -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId
 handedTo chooser pid = if chooser == pid then Nothing else Just chooser
 
 -- CR 508.4: a creature put onto the battlefield attacking has its controller
@@ -3325,7 +3321,7 @@ handedTo chooser pid = if chooser == pid then Nothing else Just chooser
 -- candidates is CR 508.4a's no-op, the candidates being exactly the players,
 -- planeswalkers and battles that rule still allows. Parun.ActivateSpec's
 -- Ninjutsu group proves a ninja takes the returned creature's planeswalker.
-putOntoBattlefieldAttacking :: AttackChoice.AttackChoice -> ObjectId -> Game ()
+putOntoBattlefieldAttacking :: AttackChoice.AttackChoice -> ObjectId.ObjectId -> Game.Type.Game ()
 putOntoBattlefieldAttacking choice oid = do
   -- CR 508.4e: this effect's specification applies to the entry whatever a
   -- queued EntryRewrite.EntersAttacking (Kira Nerys, Firebrand) would add, so
@@ -3429,7 +3425,7 @@ putOntoBattlefieldAttacking choice oid = do
 -- The candidates are read off Combat.attackers as the effect resolves, so what
 -- no creature attacks any more is none; through announceAttackTarget, elided at
 -- one candidate, and a no-op at none.
-joinAttack :: PlayerId -> PlayerId -> ObjectId -> Game ()
+joinAttack :: PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 joinAttack chooser alongside oid = do
   gs <- State.get
   let attacked =
@@ -3467,7 +3463,7 @@ joinAttack chooser alongside oid = do
 --
 -- Its band moves with it (CR 702.22d, 702.22e): docs/decisions.md, "A
 -- reselected attacker takes its band along".
-reselectAttack :: Set AttackTargetKind.AttackTargetKind -> PlayerId -> ObjectId -> Game ()
+reselectAttack :: Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 reselectAttack kinds chooser oid = do
   gs <- State.get
   -- CR 508.7e: under shared team turns, only the targets within the
@@ -3557,7 +3553,7 @@ reselectAttack kinds chooser oid = do
 -- defending players, but Aetherplasm's own trigger still binds an attacker its
 -- controller was allowed to block; the first needs a card that removes the
 -- target from combat between targeting and resolution.
-putOntoBattlefieldBlocking :: BlockChoice.BlockChoice -> ObjectId -> Game ()
+putOntoBattlefieldBlocking :: BlockChoice.BlockChoice -> ObjectId.ObjectId -> Game.Type.Game ()
 putOntoBattlefieldBlocking choice oid = do
   start <- State.get
   let blockable controller attacker =
@@ -3582,7 +3578,7 @@ putOntoBattlefieldBlocking choice oid = do
     _ -> pure ()
 
 -- putOntoBattlefieldBlocking's write, once the attacker is settled.
-enterBlocking :: PlayerId -> ObjectId -> ObjectId -> Game ()
+enterBlocking :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
 enterBlocking controller oid attacker = do
   gs <- State.get
   let c = TurnRegisters.combat (GameState.turn gs)
@@ -3663,7 +3659,7 @@ enterBlocking controller oid attacker = do
 -- player's objects, so legalBlockers finds nothing. At two seats CR 800.4a never
 -- runs (CR 800.1), but CR 104.2a has ended the game, which Engine.playGame's loop
 -- reads before calling this again.
-declareBlockers :: ManaAbilityPerformer.ManaAbilityPerformer -> Game ()
+declareBlockers :: ManaAbilityPerformer.ManaAbilityPerformer -> Game.Type.Game ()
 declareBlockers perform = do
   -- CR 506.8b's boundary, raised BEFORE the short-circuit below and before any
   -- prompt, the rule opening the window "regardless of whether any blockers are
@@ -3747,7 +3743,7 @@ declareBlockers perform = do
 -- each such declarer, who then settles its declaration where a choice is left
 -- (CR 509.1c's costs, or a restriction leaving several ways to obey the
 -- piles): whoever divided its piles.
-pileBlocksFor :: [PlayerId] -> Game (Map PlayerId PlayerId)
+pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map PlayerId.PlayerId PlayerId.PlayerId)
 pileBlocksFor declarers = do
   start <- State.get
   let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow PlayerEffect.Type.BlocksFromPiles pid start)) declarers
@@ -3767,7 +3763,7 @@ pileBlocksFor declarers = do
 -- controller (Odric, Master Tactician), applying after the piles' row in
 -- timestamp order (docs/decisions.md, "Camouflage's piles are block
 -- requirements").
-pileChooser :: PlayerId -> Game PlayerId
+pileChooser :: PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 pileChooser p = do
   gs <- State.get
   let handing = PlayerEffect.declarationRow (PlayerEffect.Type.YouChoose CombatDeclaration.Blockers) p gs
@@ -3782,13 +3778,13 @@ pileChooser p = do
 -- asked where `p` controls no creature or nothing attacks `p`. Filtered, not
 -- trusted, as bands are: a pile past the count is dropped, and so is a
 -- creature that is not `p`'s or has filled its piles.
-dividePiles :: PlayerId -> PlayerId -> [ObjectId] -> Game [Set ObjectId]
+dividePiles :: PlayerId.PlayerId -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game [Set.Set ObjectId.ObjectId]
 dividePiles chooser p attacking = do
   gs <- State.get
   let board = Snapshot.whole gs
       creatures = filter (\oid -> isCreatureObjectGiven (Snapshot.projected board) oid gs) (Projection.controlsGiven (Snapshot.grants board) p gs)
       arity = blockArityGiven creatures gs
-      count :: Natural
+      count :: Natural.Type.Natural
       count = List.genericLength attacking
       keep (kept, used) pile =
         let admitted = Set.filter (\oid -> List.elem oid creatures && withinLimit (arity oid) (Map.findWithDefault 0 oid used + 1)) pile
@@ -3797,11 +3793,11 @@ dividePiles chooser p attacking = do
     then pure []
     else do
       answer <- Game.choose (Prompt.DividePiles (Decide.deciderFor chooser gs) p creatures count)
-      pure (fst (List.foldl' keep ([], Map.empty :: Map ObjectId Int) (List.genericTake count answer)))
+      pure (fst (List.foldl' keep ([], Map.empty :: Map.Map ObjectId.ObjectId Int) (List.genericTake count answer)))
 
 -- CR 509.1 / Camouflage: Combat.pileBlocks, set before the defending players'
 -- declarations and cleared after them.
-setPileBlocks :: Maybe (Map ObjectId (Set ObjectId)) -> GameState -> GameState
+setPileBlocks :: Maybe (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> GameState.GameState -> GameState.GameState
 setPileBlocks piles g =
   g
     { GameState.turn =
@@ -3813,7 +3809,7 @@ setPileBlocks piles g =
 -- CR 509.1 / Camouflage: while `pid`'s blockers come from piles, the
 -- declaration making every block the piles ask for that CR 509.1b's pairwise
 -- restrictions allow. Nothing otherwise.
-pileDeclaration :: PlayerId -> GameState -> Maybe (Map ObjectId (Set ObjectId))
+pileDeclaration :: PlayerId.PlayerId -> GameState.GameState -> Maybe (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
 pileDeclaration pid gs = case Combat.pileBlocks (TurnRegisters.combat (GameState.turn gs)) of
   Nothing -> Nothing
   Just _ ->
@@ -3825,7 +3821,7 @@ pileDeclaration pid gs = case Combat.pileBlocks (TurnRegisters.combat (GameState
 -- CR 509.1a's record of WHICH creatures were declared as blockers this combat
 -- phase, unioned in. Shared by attemptBlockDeclaration's two writers so the
 -- in-flight write and the one that stands cannot disagree about the field.
-recordDeclaredBlockers :: Set ObjectId -> GameState -> GameState
+recordDeclaredBlockers :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordDeclaredBlockers oids g =
   g
     { GameState.turn =
@@ -3850,7 +3846,7 @@ recordDeclaredBlockers oids g =
 -- forcedBlockDeclaration rather than being rewound a second time.
 --
 -- `asked` is who chooses, attemptAttackDeclaration's.
-attemptBlockDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> Maybe PlayerId -> [ObjectId] -> Set (Map ObjectId (Set ObjectId)) -> Game ()
+attemptBlockDeclaration :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Set.Set (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> Game.Type.Game ()
 attemptBlockDeclaration perform pid asked attacking rejected = do
   gs <- State.get
   -- Only creatures some legal declaration contains: with none, declining is

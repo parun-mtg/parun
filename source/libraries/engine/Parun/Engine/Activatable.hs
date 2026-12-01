@@ -7,7 +7,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
@@ -45,15 +45,13 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import Parun.Types.Keyword (Keyword)
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
@@ -64,18 +62,18 @@ import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
-import Parun.Types.RowSource (RowSource)
-import Parun.Types.SlotName (SlotName)
+import qualified Parun.Types.RowSource as RowSource
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -86,10 +84,10 @@ import qualified Parun.Types.Zone as Zone
 -- needs the same one and cannot come through here -- CR 605.3b is why
 -- activatableGiven refuses a mana ability outright. All that is left on this
 -- side is handing over the ability's cost.
-sicknessOk :: PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> Bool
+sicknessOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 sicknessOk pid srcId ability gs = sicknessOkGiven (Projection.controlGrants gs) Map.empty pid srcId ability gs
 
-sicknessOkGiven :: [Projection.ControlGrant] -> Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> Bool
+sicknessOkGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 sicknessOkGiven grants pcs pid srcId ability =
   Cost.sicknessOkGiven grants pcs pid srcId (ActivatedAbility.cost ability)
 
@@ -131,7 +129,7 @@ sicknessOkGiven grants pcs pid srcId ability =
 -- reaches Projection.project for itself, as do sicknessOk above and
 -- activatable's membership check when called the same way. The ENUMERATION path
 -- goes through abilitiesForGiven instead.
-abilitiesFor :: ObjectId -> GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+abilitiesFor :: ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 abilitiesFor = abilitiesForGiven Map.empty Map.empty
 
 -- The ...Given half of the pair, and the one the enumeration calls:
@@ -139,7 +137,7 @@ abilitiesFor = abilitiesForGiven Map.empty Map.empty
 -- Snapshot.offBoard map of the same state for an object in a hand, a graveyard
 -- or the command zone, so nothing here re-derives a projection per object
 -- (#6472). An object either map lacks is projected afresh.
-abilitiesForGiven :: Map.Map ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId PC.ProjectedCharacteristics -> ObjectId -> GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+abilitiesForGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 abilitiesForGiven pcs offBoard oid gs = case fmap Object.zone (Game.lookupObject oid gs) of
   -- Filtered by CR 113.6m's "functions ONLY in that zone", exactly as the
   -- graveyard arm below is. For an ability whose COST names another zone the
@@ -252,7 +250,7 @@ abilitiesForGiven pcs offBoard oid gs = case fmap Object.zone (Game.lookupObject
 --
 -- The VIEW is Projection.fullView, matching Projection.abilitiesGiven: nothing
 -- here is inside the layer fold, so there is no circularity to bound against.
-zoneAbilitiesOf :: PC.ProjectedCharacteristics -> Zone.Zone -> ObjectId -> GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+zoneAbilitiesOf :: PC.ProjectedCharacteristics -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 zoneAbilitiesOf projected zone oid gs = case (Game.faceOf oid gs, Game.lookupObject oid gs) of
   (Just _, Just _) ->
     let delayed = PC.delayedAbilities projected
@@ -292,13 +290,13 @@ zoneAbilitiesOf projected zone oid gs = case (Game.faceOf oid gs, Game.lookupObj
 -- ability's printed instructions.
 --
 -- Nothing for every other zone, matching abilitiesFor's silence there.
-activatorOf :: ObjectId -> GameState -> Maybe PlayerId
+activatorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 activatorOf oid gs = activatorOfGiven (Projection.controlGrants gs) oid gs
 
 -- activatorOf with the control-grant list PRECOMPUTED, so an enumeration over
 -- every permanent walks the battlefield for control-granting statics once rather
 -- than once per permanent (#200).
-activatorOfGiven :: [Projection.ControlGrant] -> ObjectId -> GameState -> Maybe PlayerId
+activatorOfGiven :: [Projection.ControlGrant] -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
   Nothing -> Nothing
   Just obj -> case Object.zone obj of
@@ -323,7 +321,7 @@ activatorOfGiven grants oid gs = case Game.lookupObject oid gs of
 -- CR 602.1a is untouched: the cost is paid by whoever is activating, which is
 -- `pid` at every conjunct of activatableGiven and at every payment
 -- activateAbility makes.
-mayActivateGiven :: [Projection.ControlGrant] -> PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> Bool
+mayActivateGiven :: [Projection.ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcId gs of
   Nothing -> False
   Just usual -> Players.activatorPermits (`Projection.controllerOf` gs) (ActivatedAbility.activator ability) usual srcId pid gs && elem pid (Game.stillPlaying gs)
@@ -360,10 +358,10 @@ mayActivateGiven grants pid srcId ability gs = case activatorOfGiven grants srcI
 -- someone else's hand, graveyard, command zone or exile would pass the permission and is kept
 -- out by this enumeration's zone scoping alone. No printing writes one, per the
 -- search above.
-activationSources :: PlayerId -> GameState -> [ObjectId]
+activationSources :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 activationSources pid gs = activationSourcesGiven (Projection.controlGrants gs) Map.empty pid gs
 
-activationSourcesGiven :: [Projection.ControlGrant] -> Map.Map ObjectId PC.ProjectedCharacteristics -> PlayerId -> GameState -> [ObjectId]
+activationSourcesGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 activationSourcesGiven grants pcs pid gs =
   let own = Projection.controlsGiven grants pid gs
       mine = Set.fromList own
@@ -410,7 +408,7 @@ activationSourcesGiven grants pcs pid gs =
 -- data/scenarios/the-chain-veil proves the count, and its
 -- each-players-grant-is-spent-by-their-own-activations scenario the per-player
 -- spending; data/scenarios' kaito-dancing-shadow cases prove the raised count.
-loyaltyOk :: PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> Bool
+loyaltyOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 loyaltyOk pid srcId ability gs =
   not (Loyalty.isLoyaltyCost (ActivatedAbility.cost ability))
     || let grants = PlayerEffect.loyaltyGrants pid srcId gs
@@ -426,11 +424,11 @@ loyaltyOk pid srcId ability gs =
 -- Refueler's lifts it. Parun.ActivateSpec's InstantSpeedEquip group proves the
 -- first, data/scenarios/activate's Birgi cases the second, and data/scenarios'
 -- wonder-man-hollywood-hero and elvish-refueler cases the last two.
-riderOk :: PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> Bool
+riderOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 riderOk pid srcId ability gs =
   ActivationRestriction.riderOk pid srcId (Just ability) (Keyword.restrictionsOf ability) (PlayerEffect.keywordRiderGrants (ActivatedAbility.keyword ability) pid srcId gs) gs
 
-loyaltyActivatedThisTurn :: ObjectId -> GameState -> Bool
+loyaltyActivatedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
 loyaltyActivatedThisTurn srcId gs = any (loyaltyOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
   where
     loyaltyOf event = case event of
@@ -441,7 +439,7 @@ loyaltyActivatedThisTurn srcId gs = any (loyaltyOf . LoggedEvent.event) (Turn.ev
 -- 606.3's one, so spent a grant: all of theirs, less the turn's first
 -- activation of it when that was theirs. Off CR 602.2's log, the event log
 -- recording no activator.
-graceUsed :: PlayerId -> ObjectId -> GameState -> Int
+graceUsed :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Int
 graceUsed pid srcId gs =
   let activators =
         [ PastActivation.activator past
@@ -465,7 +463,7 @@ graceUsed pid srcId gs =
 -- demands nothing at all (Mana.waysOf), so leaving it in place would answer the
 -- same as X=0 by accident rather than by rule -- the accident that made the {X}
 -- free (#544).
-payableCost :: [(Map.Map SlotName (Natural, Natural), Map.Map SlotName (Set.Set ObjectId))] -> Maybe Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableCost :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCost aimable = payableCostAt aimable 0
 
 -- The same question asked at some OTHER value of X -- `activatable` asks it at
@@ -489,7 +487,7 @@ payableCost aimable = payableCostAt aimable 0
 -- offers: CR 601.2b's completion comes before CR 601.2f's totalling, so a {2/R}
 -- totalled while still spelled {2/R} would hide the generic reduction the
 -- announcement exposes.
-payableCostAt :: [(Map.Map SlotName (Natural, Natural), Map.Map SlotName (Set.Set ObjectId))] -> Natural -> Maybe Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableCostAt :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Natural.Type.Natural -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAt aimable x stamp named spendable pid srcId gs =
   let board = Snapshot.whole gs
    in payableCostAtGiven (PlayerEffect.applying pid gs) aimable (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) pid gs) board x stamp named spendable pid srcId gs
@@ -497,7 +495,7 @@ payableCostAt aimable x stamp named spendable pid srcId gs =
 -- The same predicate on a board the caller already walked -- see
 -- Cost.canPaySomeCompletionGiven. `effects` MUST be `PlayerEffect.applying pid
 -- gs`'s own answer, which a per-ability loop takes once.
-payableCostAtGiven :: [(RowSource, PlayerEffect.Type.PlayerEffect)] -> [(Map.Map SlotName (Natural, Natural), Map.Map SlotName (Set.Set ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural -> Maybe Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableCostAtGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAtGiven effects aimable sources board x stamp named spendable pid srcId gs cost =
   aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable stamp named (Loyalty.loyaltyKindOf cost) pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots (PaymentSubject.Activating srcId AbilityKind.NonManaAbility named stamp spendable) ManaSpending.AsProduced sources board pid srcId (Cost.totalManas adjustments) (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs) totalled gs)
 
@@ -555,7 +553,7 @@ payableCostAtGiven effects aimable sources board x stamp named spendable pid src
 -- `slotReading` is asked of the cost with the blind gather's components added,
 -- so a criterion arriving on a component CR 601.2f's adjustments add takes the
 -- cost search as a printed one does.
-aimingSomewhere :: [(RowSource, PlayerEffect.Type.PlayerEffect)] -> (CostAdjustments.CostAdjustments -> Cost Keyword) -> [(Map.Map SlotName (Natural, Natural), Map.Map SlotName (Set.Set ObjectId))] -> Maybe Keyword -> Maybe AbilityName.AbilityName -> LoyaltyKind.LoyaltyKind -> PlayerId -> ObjectId -> GameState -> (Map.Map SlotName (Set.Set Recipient.Recipient) -> CostAdjustments.CostAdjustments -> Bool) -> Bool
+aimingSomewhere :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> (CostAdjustments.CostAdjustments -> Cost.Type.Cost Keyword.Type.Keyword) -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> LoyaltyKind.LoyaltyKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CostAdjustments.CostAdjustments -> Bool) -> Bool
 aimingSomewhere effects costWith aimable stamp named loyalty pid srcId gs payable =
   -- CR 605.1a's kind is AbilityKind.NonManaAbility at all three sites in this
   -- module, and CR 605.3b is why: activatableGiven refuses a mana ability
@@ -591,7 +589,7 @@ aimingSomewhere effects costWith aimable stamp named loyalty pid srcId gs payabl
 -- target too, and Recipient.objectOf drops those: a reduction's criterion is
 -- matched against an OBJECT's projection, so a player recipient is not something
 -- it could answer about.
-recipientObjects :: Set.Set Recipient.Recipient -> Set.Set ObjectId
+recipientObjects :: Set.Set Recipient.Recipient -> Set.Set ObjectId.ObjectId
 recipientObjects = Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList
 
 -- What CR 601.2c could still bind, for a gate that has to measure the cost
@@ -611,7 +609,7 @@ recipientObjects = Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList
 --
 -- `seed` is empty, or CR 601.2b's X alone where activatableGiven asks at an X
 -- (boundReadsX): a bound reading it then narrows as at CR 601.2c.
-candidateSlotsGiven :: Maybe AbilityName.AbilityName -> Target.Pools -> PlayerId -> ObjectId -> Map.Map SlotName Binding.Type.Binding -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Set.Set ModeIndex.ModeIndex -> GameState -> [(Map.Map SlotName (Natural, Natural), Map.Map SlotName (Set.Set ObjectId))]
+candidateSlotsGiven :: Maybe AbilityName.AbilityName -> Target.Pools -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Set.Set ModeIndex.ModeIndex -> GameState.GameState -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))]
 candidateSlotsGiven reader pools pid srcId seed modal fillable gs =
   let -- CR 601.2c's per-player copies, as the announcement will offer them. A
       -- REGRESSION FENCE: no card pairs a per-player slot with a target-reading cost.
@@ -636,7 +634,7 @@ candidateSlotsGiven reader pools pid srcId seed modal fillable gs =
 -- defines it (Cost.definingCandidates), the least any candidate gives: CR
 -- 601.2b makes the choice as X is announced, so the gate asks whether SOME
 -- card is payable.
-leastX :: PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState -> Natural
+leastX :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Natural.Type.Natural
 leastX pid srcId ability gs = case Cost.definingCandidates pid srcId ability gs of
   Just candidates@(_ : _) -> minimum (Maybe.mapMaybe (\chosen -> Cost.definedX (Just chosen) pid srcId ability gs) candidates)
   _ -> Maybe.fromMaybe (Cost.variableFloor (ActivatedAbility.cost ability)) (Cost.definedX Nothing pid srcId ability gs)
@@ -656,7 +654,7 @@ leastX pid srcId ability gs = case Cost.definingCandidates pid srcId ability gs 
 --
 -- A criterion reading X makes payability non-monotone, so its greatest payable
 -- X is found among `gateXs` instead of by the climb.
-affordableX :: Maybe Natural -> [(Map.Map SlotName (Natural, Natural), Map.Map SlotName (Set.Set ObjectId))] -> Maybe Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Natural
+affordableX :: Maybe Natural.Type.Natural -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
 affordableX mCeiling aimable stamp named spendable pid srcId gs cost
   | criterionReadsX cost = Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs mCeiling 0 pid srcId gs cost))))
   | otherwise = Cost.greatestPayableX mCeiling payableAt cost
@@ -665,7 +663,7 @@ affordableX mCeiling aimable stamp named spendable pid srcId gs cost
 
 -- Does a component's criterion compare against X (CostAmount.Engine.criterionReadsOfX),
 -- or its total other than as a floor (Cost.costTotalReadsX)?
-criterionReadsX :: Cost Keyword -> Bool
+criterionReadsX :: Cost.Type.Cost Keyword.Type.Keyword -> Bool
 criterionReadsX cost = not (all (null . CostAmount.Engine.criterionReadsOfX) (Cost.Type.components cost)) || Cost.costTotalReadsX cost
 
 -- CR 601.2b via 602.2b: the values of X a gate asks an activation cost at, in
@@ -677,7 +675,7 @@ criterionReadsX cost = not (all (null . CostAmount.Engine.criterionReadsOfX) (Co
 -- where a total compares against X other than as a floor (Fabrication
 -- Foundry's), at each total its pool reaches (Cost.totallingXs).
 -- Cast.gateXs extends it with a spell's own climb.
-gateXs :: Maybe Natural -> Natural -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> [Natural]
+gateXs :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 gateXs mCeiling floorX pid srcId gs cost =
   let compared = fmap (Filter.measureOf . Measures.measure) (concatMap CostAmount.Engine.criterionReadsOfX (Cost.Type.components cost))
       totals = [x | x <- Cost.totallingXs pid srcId gs cost, x > floorX, all (x <=) mCeiling]
@@ -687,7 +685,7 @@ gateXs mCeiling floorX pid srcId gs cost =
 -- `offsets` from a compared number of some object, each read off its view:
 -- where an X-reading comparison can change its answer. gateXs' and boundXs' one
 -- enumeration.
-breakpointXs :: [Integer] -> Maybe Natural -> Natural -> GameState -> [Filter.View -> Maybe Integer] -> [Natural]
+breakpointXs :: [Integer] -> Maybe Natural.Type.Natural -> Natural.Type.Natural -> GameState.GameState -> [Filter.View -> Maybe Integer] -> [Natural.Type.Natural]
 breakpointXs offsets mCeiling floorX gs compared =
   let viewOf = Projection.viewsOf gs
       values = [v | readOf <- compared, oid <- Map.keys (GameState.objects gs), Just v <- [readOf (viewOf oid)]]
@@ -713,7 +711,7 @@ xReads = foldMap (Filter.comparedReads (Operand.AmountInSlot Binding.variableX))
 -- meets a compared number of some object (Filter.comparedReads): each such
 -- value, the one before it and the one after it, which reach the pool's bounds
 -- of X, X plus 1 and less than X. In ascending order; costXs holds the floor.
-boundXs :: Maybe Natural -> Natural -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> [Natural] -> [Natural]
+boundXs :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Natural.Type.Natural] -> [Natural.Type.Natural]
 boundXs mCeiling floorX modal gs costXs
   | boundReadsX modal =
       let slots = concatMap (Map.elems . Mode.targetSlots) (Modal.Type.modes modal)
@@ -731,7 +729,7 @@ boundXs mCeiling floorX modal gs costXs
 -- is the player's rows (PlayerEffect.applying), taken once per enumeration.
 -- A printed cost naming another object's mana cost names it here, off `srcId`
 -- (Cost.withManaCostsOf).
-costsFor :: [(RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> [Cost Keyword]
+costsFor :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 costsFor effects pid srcId ability gs =
   let printed = fmap (Cost.withManaCostsOf srcId gs) (Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
       alternatives = fmap (\m -> Cost.Type.MkCost (Just m) (ruleComponents ability)) (PlayerEffect.alternativeActivationCosts effects pid (ActivatedAbility.keyword ability) gs)
@@ -742,7 +740,7 @@ costsFor effects pid srcId ability gs =
 -- "pay {0} rather than pay cycling costs" keeps (its 2017-04-18 ruling). Equip
 -- adds none (CR 702.6a). Empty when the printed cost does not open with the
 -- stated one.
-ruleComponents :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [CostComponent.CostComponent Keyword]
+ruleComponents :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [CostComponent.CostComponent Keyword.Type.Keyword]
 ruleComponents ability =
   let printed = Cost.Type.components (ActivatedAbility.cost ability)
       stated = foldMap (Const.getConst . Children.keywordChildren Children.keywordLeaves {Children.keywordCost = \c -> Const.Const [c]}) (ActivatedAbility.keyword ability)
@@ -795,12 +793,12 @@ ruleComponents ability =
 -- fallback costs little, and it makes the plain path a genuinely independent computation a
 -- differential test could hold the threaded one against -- its `sources` is
 -- built off that same board for the same reason.
-activatable :: PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> Bool
+activatable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 activatable pid srcId ability gs =
   let board = Snapshot.onDemand gs
    in activatableGiven (Target.poolsOf board gs) (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) pid gs) pid srcId ability gs
 
-activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> Bool
+activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 activatableGiven pools sources pid srcId ability gs =
   let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.offBoard = offBoard, Snapshot.grants = grants} = Target.board pools
       modal = ActivatedAbility.modal ability

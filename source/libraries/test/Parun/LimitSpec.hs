@@ -18,7 +18,6 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.Asked as Asked
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.Object as Object
@@ -26,7 +25,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 
 -- Activates whatever it is offered until the game holds twenty objects.
-activating :: Asked.Asked GameState r -> r
+activating :: Asked.Asked GameState.GameState r -> r
 activating asked = case Asked.prompt asked of
   Prompt.ChooseAction _ _ actions
     | Map.size (GameState.objects (Asked.game asked)) < 20,

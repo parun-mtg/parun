@@ -11,7 +11,7 @@ import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -33,17 +33,17 @@ data Builder = MkBuilder
     -- (CardIndex.cap).
     showing :: Int,
     -- | The main deck: how many of each card.
-    deck :: Map.Map CardName.CardName Natural,
+    deck :: Map.Map CardName.CardName Natural.Natural,
     -- | Every other zone's cards, by its section (`zones`): CR 100.4a's
     -- sideboard, unless a pool makes it (CR 100.4b), CR 903.3's commanders
     -- and CR 901.3's planar deck.
-    zoned :: Map.Map DeckList.Section (Map.Map CardName.CardName Natural),
+    zoned :: Map.Map DeckList.Section (Map.Map CardName.CardName Natural.Natural),
     -- | Which of those the search's cards go to.
     target :: DeckList.Section,
     -- | A card's lines in a section of a list opened, in order: what follows
     -- its name on each (its printing and annotations other than a choice)
     -- and how many that line names; absent for a card on one bare line.
-    suffixes :: Map.Map (DeckList.Section, CardName.CardName) [(Text.Text, Natural)],
+    suffixes :: Map.Map (DeckList.Section, CardName.CardName) [(Text.Text, Natural.Natural)],
     -- | The choice a card in a section makes as its deck is built, and the
     -- colours chosen (CR 207.5, 903.4b).
     chosen :: Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set Color.Color),
@@ -59,7 +59,7 @@ data Builder = MkBuilder
     formats :: [Text.Text],
     -- | The fewest cards the format allows, and whether a commander counts
     -- toward them, once known.
-    least :: Maybe (Natural, Bool),
+    least :: Maybe (Natural.Natural, Bool),
     -- | Why the list as it stands breaks its format.
     problems :: [Text.Text],
     -- | The cards those problems are about.
@@ -82,7 +82,7 @@ data Builder = MkBuilder
     leaving :: Bool,
     -- | CR 100.2b: a limited card pool, which caps each card but a basic
     -- land at its count, by the names its list wrote.
-    pool :: Maybe (Map.Map CardName.CardName Natural),
+    pool :: Maybe (Map.Map CardName.CardName Natural.Natural),
     -- | The cards the search draws on.
     scope :: Scope,
     -- | A card pool being pasted in, while its panel is open.
@@ -107,7 +107,7 @@ data Builder = MkBuilder
   deriving (Eq, Show)
 
 -- | What a save keeps of a deck: its zones, choices, format and pool.
-type Snapshot = ([Map.Map CardName.CardName Natural], Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set Color.Color), Text.Text, Maybe (Map.Map CardName.CardName Natural))
+type Snapshot = ([Map.Map CardName.CardName Natural.Natural], Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set Color.Color), Text.Text, Maybe (Map.Map CardName.CardName Natural.Natural))
 
 -- | The deck as a save keeps it.
 snapshot :: Builder -> Snapshot
@@ -122,13 +122,13 @@ planar :: DeckList.Section
 planar = DeckList.Supplementary SideDeck.Planar
 
 -- | A zone's cards.
-zoneOf :: DeckList.Section -> Builder -> Map.Map CardName.CardName Natural
+zoneOf :: DeckList.Section -> Builder -> Map.Map CardName.CardName Natural.Natural
 zoneOf section builder
   | section == DeckList.Main = deck builder
   | otherwise = Map.findWithDefault Map.empty section (zoned builder)
 
 -- | The builder with a zone's cards.
-withZone :: DeckList.Section -> Map.Map CardName.CardName Natural -> Builder -> Builder
+withZone :: DeckList.Section -> Map.Map CardName.CardName Natural.Natural -> Builder -> Builder
 withZone section cards builder
   | section == DeckList.Main = builder {deck = cards}
   | otherwise = builder {zoned = if Map.null cards then Map.delete section (zoned builder) else Map.insert section cards (zoned builder)}
@@ -340,7 +340,7 @@ checked found named builder = builder {problems = found, flagged = named}
 
 -- | A card's lines holding this many copies: copies added go on the first,
 -- copies removed come off the last.
-fitted :: Natural -> [(Text.Text, Natural)] -> [(Text.Text, Natural)]
+fitted :: Natural.Natural -> [(Text.Text, Natural.Natural)] -> [(Text.Text, Natural.Natural)]
 fitted n parts
   | n >= total = case parts of
       (suffix, k) : more -> (suffix, k + n - total) : more
@@ -360,7 +360,7 @@ saved name builder = builder {savedAs = Just name, baseline = snapshot builder, 
 
 -- | The sections of a list opened beside its main deck, each with how many
 -- cards its lines name, in the order written.
-kept :: Builder -> [(DeckList.Section, Natural)]
+kept :: Builder -> [(DeckList.Section, Natural.Natural)]
 kept builder =
   let step acc raw = case (DeckList.sectionNamed line, acc) of
         (Just section, _) -> (section, 0) : acc
@@ -729,7 +729,7 @@ withIndex entries builder =
             aliases = Map.fromList [(Text.toCaseFold alias, CardIndex.name e) | e <- Foldable.toList entries, alias <- CardName.unwrap (CardIndex.name e) : Text.intercalate (Text.pack " // ") (CardIndex.faceNames e) : CardIndex.faceNames e]
           }
       -- Every card the deck names, renamed as the index names it.
-      rename :: Map.Map CardName.CardName Natural -> Map.Map CardName.CardName Natural
+      rename :: Map.Map CardName.CardName Natural.Natural -> Map.Map CardName.CardName Natural.Natural
       rename = Map.mapKeysWith (+) (canonical known)
       renamePair :: Map.Map (DeckList.Section, CardName.CardName) a -> (a -> a -> a) -> Map.Map (DeckList.Section, CardName.CardName) a
       renamePair m merge = Map.mapKeysWith merge (fmap (canonical known)) m
@@ -777,7 +777,7 @@ searchQuery builder =
    in (query builder) {CardIndex.among = fmap (Set.fromList . fmap (foldName . canonical builder)) among', CardIndex.pile = pile'}
 
 -- | A pool's counts by the index's names.
-held :: Builder -> Map.Map CardName.CardName Natural
+held :: Builder -> Map.Map CardName.CardName Natural.Natural
 held builder = Map.fromListWith (+) [(canonical builder card, n) | (card, n) <- foldMap Map.toList (pool builder)]
 
 -- | A card's name as a pool compares it.
@@ -786,7 +786,7 @@ foldName = Text.toCaseFold . CardName.unwrap
 
 -- | How many of a card the pool holds, when it caps the card: a limited
 -- pool's count, none for a card it lacks; never a basic land's (CR 100.2b).
-capOf :: Builder -> CardName.CardName -> Maybe Natural
+capOf :: Builder -> CardName.CardName -> Maybe Natural.Natural
 capOf builder card
   | Maybe.isJust (pool builder), not (isBasic builder card) = Just (Map.findWithDefault 0 (canonical builder card) (held builder))
   | otherwise = Nothing
@@ -794,7 +794,7 @@ capOf builder card
 -- | How many of a card a zone may hold, when it is capped: the main deck's
 -- by a pool (capOf), the planar deck's at one, each card a different name
 -- (CR 901.3).
-limitOf :: Builder -> DeckList.Section -> CardName.CardName -> Maybe Natural
+limitOf :: Builder -> DeckList.Section -> CardName.CardName -> Maybe Natural.Natural
 limitOf builder section card
   | section == DeckList.Main = capOf builder card
   | section == planar = Just 1
@@ -806,7 +806,7 @@ isBasic builder card = maybe (card `elem` basics) CardIndex.basic (Map.lookup (c
 
 -- | The cards a list's lines name, whatever section they are in, headers,
 -- a format and a name skipped.
-entriesOf :: [Text.Text] -> [(CardName.CardName, Natural)]
+entriesOf :: [Text.Text] -> [(CardName.CardName, Natural.Natural)]
 entriesOf lines' =
   [ (card, n)
   | raw <- lines',
@@ -831,7 +831,7 @@ split wanted lines' =
 
 -- | The pool's cards a Limited deck leaves out, by name, basic lands aside:
 -- its sideboard (CR 100.4b).
-unused :: Builder -> [(CardName.CardName, Natural)]
+unused :: Builder -> [(CardName.CardName, Natural.Natural)]
 unused builder
   | format builder /= Text.pack "limited" = []
   | otherwise =

@@ -27,11 +27,11 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
@@ -43,7 +43,7 @@ import qualified Parun.Types.Zone as Zone
 -- The zero entry is filtered out rather than trusted absent: Event.removeCounters
 -- is free to leave a kind mapped to zero, and a card whose last time counter has
 -- gone is no longer suspended (CR 702.62b).
-hasTimeCounter :: ObjectId -> GameState.GameState -> Bool
+hasTimeCounter :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hasTimeCounter oid gs = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj -> Map.findWithDefault 0 CounterKind.Time (Object.counters obj) > 0
@@ -59,7 +59,7 @@ hasTimeCounter oid gs = case Game.lookupObject oid gs of
 -- one or more time counters on them", so Rotating Fireplace, which enters with a
 -- time counter and prints neither keyword, is as much a candidate as a Waning
 -- Wurm.
-permanentCandidates :: PlayerId -> GameState.GameState -> [ObjectId]
+permanentCandidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 permanentCandidates pid gs = filter (\oid -> hasTimeCounter oid gs) (Projection.controls pid gs)
 
 -- CR 701.56a's second half: "suspended cards you own in exile with one or more
@@ -76,14 +76,14 @@ permanentCandidates pid gs = filter (\oid -> hasTimeCounter oid gs) (Projection.
 -- The keyword is read through the PROJECTION (CR 613.1 names no zone), so a
 -- suspend an effect gave the exiled card counts -- Delay's "it gains suspend".
 -- Parun.Engine.Event.Trigger's exile scan reads it the same way.
-suspendedCandidates :: PlayerId -> GameState.GameState -> [ObjectId]
+suspendedCandidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 suspendedCandidates pid gs =
   let hasSuspend oid = Maybe.isJust (Keyword.suspendKeyword (Map.keysSet (PC.keywords (Projection.project oid gs))))
    in filter (\oid -> hasSuspend oid && hasTimeCounter oid gs) (Game.zoneMembers Zone.Exile pid gs)
 
 -- CR 701.56a's whole candidate set, ASCENDING so a transcript and the prompt's
 -- offered list are deterministic -- Parun.Engine.Populate.candidates' posture.
-candidates :: PlayerId -> GameState.GameState -> [ObjectId]
+candidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 candidates pid gs = List.sort (permanentCandidates pid gs <> suspendedCandidates pid gs)
 
 -- CR 701.56a: choose any number of those objects and, for each, put a time
@@ -118,7 +118,7 @@ candidates pid gs = List.sort (permanentCandidates pid gs <> suspendedCandidates
 -- 2026-09-19, puts the action in a spell's or ability's EFFECT on every printing
 -- -- Rotating Fireplace's "{4}, {T}: Time travel." charges the mana and the tap
 -- and time travels on resolution -- so every caller is a resolving effect.
-timeTravel :: PlayerId -> ObjectId -> Game ()
+timeTravel :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 timeTravel pid resolving = do
   gs <- State.get
   let offered = candidates pid gs

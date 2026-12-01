@@ -96,7 +96,7 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Feasibility as Feasibility
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GainControl as GainControl
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -1428,7 +1428,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
     let g0 = Setup.emptyGame S.bothPlayers
         -- a stub runner: no real subgame, just report alice won.
-        stubRunner :: Game Result.Result
+        stubRunner :: Game.Type.Game Result.Result
         stubRunner = pure (Result.Won S.alice)
         (spellId, g1) = subgameSpellOn lightningBolt "Subgame Test Spell" nonWinnersLose3 g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Resolve.resolveSpellWith stubRunner spellId))
@@ -1439,7 +1439,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- Result -- so what the two cases differ by is who won and nothing else.
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
     let g0 = Setup.emptyGame S.bothPlayers
-        stubRunner :: Game Result.Result
+        stubRunner :: Game.Type.Game Result.Result
         stubRunner = pure Result.Drawn
         (spellId, g1) = subgameSpellOn lightningBolt "Subgame Test Spell" nonWinnersLose3 g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Resolve.resolveSpellWith stubRunner spellId))
@@ -1454,7 +1454,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- in the raw seating roster (GameState.seating) and is the non-participant
     -- a roster bug would wrongly charge.
     let g0 = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
-        stubRunner :: Game Result.Result
+        stubRunner :: Game.Type.Game Result.Result
         stubRunner = pure (Result.Won S.alice)
         (spellId, g1) = subgameSpellOn lightningBolt "Subgame Test Spell (Three Seats, One Departed)" nonWinnersLose3 g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Resolve.resolveSpellWith stubRunner spellId))

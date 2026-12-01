@@ -37,16 +37,13 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CompanionCondition as CompanionCondition
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Format as Format
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.Keyword (Keyword)
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
@@ -57,8 +54,8 @@ import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.Player as Player
-import Parun.Types.PlayerId (PlayerId)
-import Parun.Types.PrintingId (PrintingId)
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 
 -- CR 116.2g: what the special action costs -- "may pay {3} to put that card from
@@ -67,7 +64,7 @@ import qualified Parun.Types.Prompt as Prompt
 -- Minted here rather than read off Keyword.Companion, Parun.Engine.Foretell's
 -- `actionCost` reason: rule 116.2g fixes this amount for every printing, and the
 -- keyword's own payload is the CONDITION rather than a price.
-actionCost :: Cost Keyword
+actionCost :: Cost.Type.Cost Keyword.Keyword
 actionCost =
   Cost.Type.MkCost
     { Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]),
@@ -80,7 +77,7 @@ actionCost =
 -- The PRINTED face, Parun.Engine.Event.eligible's reason: a card outside the game
 -- has no object to project (CR 400.11), and rule 702.139a says the ability
 -- "functions outside the game", so there is nothing else to read it from.
-conditionOf :: PrintingId -> GameState -> Maybe (CompanionCondition.CompanionCondition Keyword)
+conditionOf :: PrintingId.PrintingId -> GameState.GameState -> Maybe (CompanionCondition.CompanionCondition Keyword.Keyword)
 conditionOf printingId gs = do
   card <- Game.cardOfPrinting printingId gs
   let face = Game.resolveFaceFor Nothing card
@@ -128,7 +125,7 @@ conditionOf printingId gs = do
 -- face is the whole of what a projection could answer. It is also the only
 -- reading available for a Commander game's commander, which CR 702.139b counts
 -- and CR 903.6 has already put in the command zone.
-fulfilled :: CompanionCondition.CompanionCondition Keyword -> PlayerId -> GameState -> Bool
+fulfilled :: CompanionCondition.CompanionCondition Keyword.Keyword -> PlayerId.PlayerId -> GameState.GameState -> Bool
 fulfilled condition pid gs =
   let context = Filter.contextIn gs (Just pid) Nothing
       deck = filter (\(_, n) -> n > 0) (Map.toAscList (maybe Map.empty Player.startingDeck (Map.lookup pid (GameState.players gs))))
@@ -162,7 +159,7 @@ fulfilled condition pid gs =
 -- outside the game too, so each one this player owns is offered on the same
 -- terms -- Parun.Engine.Event.eligible's two sources. A FACE-DOWN one is not:
 -- CR 708.2 leaves it no abilities, so it has no companion ability to reveal.
-revealable :: PlayerId -> GameState -> [OutsideCard.OutsideCard]
+revealable :: PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
 revealable pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
       admits printingId = case conditionOf printingId gs of
@@ -184,7 +181,7 @@ revealable pid gs =
 
 -- CR 116.2g: is this card still outside the game, where the special action has
 -- to find it?
-stillOutside :: PlayerId -> OutsideCard.OutsideCard -> GameState -> Bool
+stillOutside :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> Bool
 stillOutside pid card gs = case card of
   OutsideCard.InPool printingId ->
     Map.findWithDefault 0 printingId (maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))) > 0
@@ -203,7 +200,7 @@ stillOutside pid card gs = case card of
 -- The card is NOT taken out of Player.outsideTheGame, which is rule 103.2b's last
 -- sentence: "the revealed card remains outside the game". CR 116.2g is what
 -- spends it.
-reveal :: PlayerId -> Game ()
+reveal :: PlayerId.PlayerId -> Game.Type.Game ()
 reveal pid = do
   gs0 <- State.get
   case NonEmpty.nonEmpty (revealable pid gs0) of
@@ -243,7 +240,7 @@ reveal pid = do
 --
 -- The PRIORITY clause has no conjunct, for the reason CR 116.2a's land play has
 -- none: legalActions is asked only of the priority holder.
-canTake :: PlayerId -> GameState -> Bool
+canTake :: PlayerId.PlayerId -> GameState.GameState -> Bool
 canTake pid gs = case Map.lookup pid (GameState.players gs) of
   Nothing -> False
   Just player -> case Player.companion player of
@@ -275,7 +272,7 @@ canTake pid gs = case Map.lookup pid (GameState.players gs) of
 -- CR 702.139c -- the card "remains in the game until the game ends", so a
 -- second action could not find it again even if the flag below did not stop
 -- one.
-take :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> Game ()
+take :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Game.Type.Game ()
 take perform pid = do
   before <- State.get
   if not (canTake pid before)

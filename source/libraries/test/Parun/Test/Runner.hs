@@ -25,7 +25,7 @@ import qualified Data.Text.IO as TextIO
 import qualified Data.Word as Word
 import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Exceptions.AssertionFailed as AssertionFailed
 import qualified Parun.Extra.Int as Int
@@ -63,7 +63,7 @@ data Outcome
 -- | Where an assertion was made: its file, as the build names it, and line.
 data Site = MkSite
   { sourceFile :: Text.Text,
-    sourceLine :: Natural
+    sourceLine :: Natural.Type.Natural
   }
   deriving (Eq, Show)
 
@@ -73,7 +73,7 @@ data Result = MkResult
   { title :: Text.Text,
     failure :: Maybe Text.Text,
     site :: Maybe Site,
-    nanoseconds :: Natural
+    nanoseconds :: Natural.Type.Natural
   }
   deriving (Eq, Show)
 
@@ -107,8 +107,8 @@ reportCodec = Fields.object $ do
 
 -- | How many cases ran, and how many of them failed.
 data Summary = MkSummary
-  { total :: Natural,
-    failures :: Natural
+  { total :: Natural.Type.Natural,
+    failures :: Natural.Type.Natural
   }
   deriving (Eq, Show)
 
@@ -214,7 +214,7 @@ ordered options s cases = State.evalState (Generator.shuffle . filter (selected 
 -- with its own message, not the context GHC wraps it in, and so does a message
 -- that throws while it is rendered; a failed assertion also says where it was
 -- made.
-runCase :: Maybe Natural -> Case -> IO Outcome
+runCase :: Maybe Natural.Type.Natural -> Case -> IO Outcome
 runCase limit c = do
   result <- Exception.try $ case limit of
     Nothing -> fmap Just $ action c
@@ -245,7 +245,7 @@ failureLine t m = Text.intercalate (Text.pack "\n  ") $ Text.lines (Text.pack "F
 -- line beneath, redrawn in place with a
 -- carriage return after a failure, at the last case, and otherwise at most
 -- every tenth of a second. The caller holds the lock.
-shown :: (Text.Text -> IO ()) -> Display.Display -> Natural -> Word.Word64 -> IORef.IORef Screen -> Result -> IO ()
+shown :: (Text.Text -> IO ()) -> Display.Display -> Natural.Type.Natural -> Word.Word64 -> IORef.IORef Screen -> Result -> IO ()
 shown write how count started screen result = do
   now <- Clock.getMonotonicTimeNSec
   before <- IORef.readIORef screen
@@ -278,7 +278,7 @@ erased w = Text.pack "\r" <> Text.replicate w (Text.pack " ") <> Text.pack "\r"
 
 -- | The progress line: the cases run of @count@, the failures among them, and
 -- the minutes and seconds since the first started.
-progressLine :: Natural -> Summary -> Natural -> Text.Text
+progressLine :: Natural.Type.Natural -> Summary -> Natural.Type.Natural -> Text.Text
 progressLine count tally elapsed =
   let (minutes, seconds) = divMod (div elapsed 1000000000) 60
    in Text.pack (show (total tally) <> "/" <> show count <> " run, " <> show (failures tally) <> " failed, " <> show minutes <> ":" <> (if seconds < 10 then "0" else "") <> show seconds)

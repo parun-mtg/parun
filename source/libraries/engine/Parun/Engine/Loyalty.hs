@@ -7,7 +7,6 @@ module Parun.Engine.Loyalty where
 
 import qualified Data.Maybe as Maybe
 import qualified Parun.Engine.Binding as Binding
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
@@ -20,7 +19,7 @@ import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 -- ability -- CR 606.2 is a rule about what a cost CONTAINS and not a rider a
 -- card prints, which is why Jace Beleren's abilities carry no
 -- ActivationRestriction.SorcerySpeed.
-isLoyaltyCost :: Cost Keyword.Type.Keyword -> Bool
+isLoyaltyCost :: Cost.Cost Keyword.Type.Keyword -> Bool
 isLoyaltyCost cost = any isLoyaltyComponent (Cost.components cost)
 
 -- The same question in the shape a cost adjustment asks it
@@ -31,7 +30,7 @@ isLoyaltyCost cost = any isLoyaltyComponent (Cost.components cost)
 -- adjustments in would make every ability it touched a loyalty ability and tax
 -- itself into applying. Parun.Engine.Activatable.loyaltyOk reads CR 606.3 off the
 -- printed cost for that reason too.
-loyaltyKindOf :: Cost Keyword.Type.Keyword -> LoyaltyKind.LoyaltyKind
+loyaltyKindOf :: Cost.Cost Keyword.Type.Keyword -> LoyaltyKind.LoyaltyKind
 loyaltyKindOf cost = if isLoyaltyCost cost then LoyaltyKind.LoyaltyAbility else LoyaltyKind.NonLoyaltyAbility
 
 -- CR 606.2 reads the symbol, not its number, so an unannounced [-X] is one too.

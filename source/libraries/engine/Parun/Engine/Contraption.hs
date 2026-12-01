@@ -27,16 +27,15 @@ import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Designation as Designation
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Player as Player
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
@@ -51,7 +50,7 @@ import qualified Parun.Types.Subtype as Subtype
 -- each Contraption apart ("you choose individually for each one"). Proposed
 -- first as WouldPerform, so a row can change how many. An empty deck
 -- assembles nothing and loses nobody the game.
-assemble :: Settle.Settle -> Maybe ObjectId -> PlayerId -> Game ()
+assemble :: Settle.Settle -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 assemble settle assembler pid = do
   outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Assemble assembler pid 1)
   Monad.forM_ (outcome >>= Replacement.asPerformed PlayerInstruction.Assemble) $ \(assembling, times) ->
@@ -61,7 +60,7 @@ assemble settle assembler pid = do
 -- controller picks, so the card is face up when the choice is put and an entry
 -- a replacement kept off the battlefield asks nothing. Three sprockets are
 -- always three candidates, so the prompt is never elided.
-assembleOne :: Settle.Settle -> PlayerId -> Game ()
+assembleOne :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()
 assembleOne settle pid = do
   entered <- Attraction.enterTop settle SideDeck.Contraption pid
   Monad.forM_ entered $ \oid -> do
@@ -69,7 +68,7 @@ assembleOne settle pid = do
     Monad.forM_ picked (State.modify' . putOnSprocket oid)
 
 -- Mark this permanent as on this sprocket, and on no other.
-putOnSprocket :: ObjectId -> Designation.Designation -> GameState -> GameState
+putOnSprocket :: ObjectId.ObjectId -> Designation.Designation -> GameState.GameState -> GameState.GameState
 putOnSprocket oid sprocket gs =
   let move o = o {Object.designations = Set.insert sprocket (Set.filter (not . Sector.isSprocket) (Object.designations o))}
    in gs {GameState.objects = Map.adjust move oid (GameState.objects gs)}
@@ -83,7 +82,7 @@ putOnSprocket oid sprocket gs =
 --
 -- Implementation-defined: one whose control the gain did not reach is not
 -- moved either, the FAQ being silent on a control change that fails.
-reassemble :: (ObjectId -> Game ()) -> PlayerId -> [ObjectId] -> Game ()
+reassemble :: (ObjectId.ObjectId -> Game.Type.Game ()) -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game ()
 reassemble gainControl pid oids = Monad.forM_ oids $ \oid -> do
   before <- State.get
   Monad.when (Set.member oid (GameState.battlefield before)) $ do
@@ -101,7 +100,7 @@ reassemble gainControl pid oids = Monad.forM_ oids $ \oid -> do
 -- against the projection a state-based pass took (Parun.Engine.Sba). Only
 -- assemble and reassemble put one on a sprocket, so a copy (Phyrexian
 -- Metamorph's) and a Contraption that left and came back are on none.
-unassembled :: Map.Map ObjectId PC.ProjectedCharacteristics -> GameState -> [ObjectId]
+unassembled :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 unassembled pcs gs =
   [ oid
   | oid <- Set.toList (GameState.battlefield gs),
@@ -110,7 +109,7 @@ unassembled pcs gs =
   ]
 
 -- | Which sprocket this player's CRANK! counter is on.
-crankCounterOf :: PlayerId -> GameState -> Designation.Designation
+crankCounterOf :: PlayerId.PlayerId -> GameState.GameState -> Designation.Designation
 crankCounterOf pid gs = maybe (NonEmpty.last Sector.sprockets) Player.crankCounter (Map.lookup pid (GameState.players gs))
 
 -- | The Gatherer rulings: this player's CRANK! counter moves to their next
@@ -126,7 +125,7 @@ crankCounterOf pid gs = maybe (NonEmpty.last Sector.sprockets) Player.crankCount
 -- none included, and asked even of one; the answer is filtered against what was
 -- offered. Their abilities are then ordered as any triggers are (CR 603.3b),
 -- which is the FAQ's "in any order".
-crank :: PlayerId -> Game ()
+crank :: PlayerId.PlayerId -> Game.Type.Game ()
 crank pid = do
   gs <- State.get
   let next = Sector.nextSprocket (crankCounterOf pid gs)

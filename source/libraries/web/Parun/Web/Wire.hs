@@ -7,7 +7,7 @@ import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Builder as Builder
 import qualified Parun.Json.Value as Value
 import qualified Parun.Web.Attribute as Attribute
@@ -30,7 +30,7 @@ patch p = case p of
   where
     op name at rest = Value.object $ Value.pair "op" (Value.string name) : Value.pair "path" (path at) : rest
 
-path :: Seq.Seq Natural -> Value.Value
+path :: Seq.Seq Natural.Natural -> Value.Value
 path = Value.array . fmap (Value.integer . toInteger) . Foldable.toList
 
 source :: Patch.Source msg -> Value.Value
@@ -56,7 +56,7 @@ html node = case node of
 
 -- | An event's path as the page sends it: child indices joined by dots, the
 -- empty text for the root. Nothing for anything else.
-eventPath :: Text.Text -> Maybe (Seq.Seq Natural)
+eventPath :: Text.Text -> Maybe (Seq.Seq Natural.Natural)
 eventPath t
   | Text.null t = Just Seq.empty
   | otherwise = fmap Seq.fromList . traverse index $ Text.splitOn (Text.pack ".") t

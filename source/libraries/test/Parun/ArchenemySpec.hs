@@ -13,7 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
@@ -36,7 +36,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MatchScope as MatchScope
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
@@ -155,7 +155,7 @@ spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
 
 -- Step the game until turn n's `step` is current, WITHOUT running it. Bounded,
 -- so a schedule that never reaches it stops rather than looping.
-upTo :: Natural -> Phase.Phase -> GameState.GameState -> GameState.GameState
+upTo :: Natural.Natural -> Phase.Phase -> GameState.GameState -> GameState.GameState
 upTo n step =
   let go budget g =
         if budget <= (0 :: Int) || Maybe.isJust (GameState.result g) || (TurnRegisters.turnNumber (GameState.turn g), TurnRegisters.phase (GameState.turn g)) == (n, step)
@@ -197,10 +197,10 @@ inMain pid gs =
           }
     }
 
-names :: [ObjectId] -> GameState.GameState -> [String]
+names :: [ObjectId.ObjectId] -> GameState.GameState -> [String]
 names oids gs = Maybe.mapMaybe (\oid -> fmap (Text.unpack . CardName.unwrap . Face.name) (Game.faceOf oid gs)) oids
 
-creaturesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId]
+creaturesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 creaturesOf pid gs = filter (`Projection.isCreatureOf` gs) (Projection.controls pid gs)
 
 -- Every Prompt.RandomFirstPlayer answered with its last candidate; everything

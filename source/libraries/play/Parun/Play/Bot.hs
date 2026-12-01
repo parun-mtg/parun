@@ -12,7 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Filter as Filter
@@ -324,7 +324,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
 
 -- | Any index into the items, each equally likely, or the prompt's default
 -- where there is none.
-indexInto :: (Monad m) => Prompt.Prompt Natural -> [a] -> State.StateT Generator.Type.Generator m Natural
+indexInto :: (Monad m) => Prompt.Prompt Natural.Type.Natural -> [a] -> State.StateT Generator.Type.Generator m Natural.Type.Natural
 indexInto prompt items = pickOr (Replay.defaultAnswer prompt) (zipWith const [0 ..] items)
 
 -- | Any of the items or none, each equally likely.
@@ -338,17 +338,17 @@ pickOr fallback = maybe (pure fallback) Generator.pick . NonEmpty.nonEmpty
 
 -- | Every division of the offered counters, each permanent giving from none
 -- to all it carries, zero shares left out.
-removals :: (Ord k) => Map.Map k Natural -> [Map.Map k Natural]
+removals :: (Ord k) => Map.Map k Natural.Type.Natural -> [Map.Map k Natural.Type.Natural]
 removals offered = fmap (Map.filter (> 0) . Map.fromList) (traverse (\(key, carried) -> fmap ((,) key) [0 .. carried]) (Map.toList offered))
 
 -- | Any count of each key from none to its tally, each such answer equally
 -- likely, zero counts left out.
-upTo :: (Monad m) => Map.Map k Natural -> State.StateT Generator.Type.Generator m (Map.Map k Natural)
+upTo :: (Monad m) => Map.Map k Natural.Type.Natural -> State.StateT Generator.Type.Generator m (Map.Map k Natural.Type.Natural)
 upTo = fmap (Map.filter (> 0)) . traverse (Generator.between 0)
 
 -- | The draw again until it names something, so each nonempty answer stays
 -- equally likely; empty only when the tallies offer nothing.
-untilSome :: (Monad m) => Map.Map k Natural -> State.StateT Generator.Type.Generator m (Map.Map r v) -> State.StateT Generator.Type.Generator m (Map.Map r v)
+untilSome :: (Monad m) => Map.Map k Natural.Type.Natural -> State.StateT Generator.Type.Generator m (Map.Map r v) -> State.StateT Generator.Type.Generator m (Map.Map r v)
 untilSome offered draw
   | all (== 0) offered = pure Map.empty
   | otherwise = do
@@ -359,7 +359,7 @@ untilSome offered draw
 -- spread allows equally likely: each kind's tally up to all of it, at least
 -- one counter in all, all of it, one kind's count of it, or at most one
 -- counter in all (Parun.Types.MoveSpread).
-spreadMoved :: (Monad m, Ord k, Ord r) => MoveSpread.MoveSpread -> Map.Map k Natural -> [r] -> State.StateT Generator.Type.Generator m (Map.Map r (Map.Map k Natural))
+spreadMoved :: (Monad m, Ord k, Ord r) => MoveSpread.MoveSpread -> Map.Map k Natural.Type.Natural -> [r] -> State.StateT Generator.Type.Generator m (Map.Map r (Map.Map k Natural.Type.Natural))
 spreadMoved spread offered recipients = case spread of
   MoveSpread.AnyNumber -> perKind (\held -> concatMap (divisions recipients) [0 .. held])
   MoveSpread.AtLeastOne -> untilSome offered (perKind (\held -> concatMap (divisions recipients) [0 .. held]))
@@ -380,18 +380,18 @@ starting chooser seats = case seats of
 
 -- | A subset of at most so many of the items, each such subset equally
 -- likely: its size drawn by how many subsets have it, then its members.
-atMost :: (Monad m) => Natural -> [a] -> State.StateT Generator.Type.Generator m [a]
+atMost :: (Monad m) => Natural.Type.Natural -> [a] -> State.StateT Generator.Type.Generator m [a]
 atMost most items = do
-  let total = List.genericLength items :: Natural
+  let total = List.genericLength items :: Natural.Type.Natural
   size <- weighted (fmap (\size -> (size, choose total size)) [0 .. min most total])
   fmap (List.genericTake size) (Generator.shuffle items)
 
 -- | A subset of at least so many of the items, each such subset equally
 -- likely, or all of them where there are fewer: atMost's draw over the sizes
 -- from the floor up.
-atLeast :: (Monad m) => Natural -> [a] -> State.StateT Generator.Type.Generator m [a]
+atLeast :: (Monad m) => Natural.Type.Natural -> [a] -> State.StateT Generator.Type.Generator m [a]
 atLeast least items = do
-  let total = List.genericLength items :: Natural
+  let total = List.genericLength items :: Natural.Type.Natural
   size <- weighted (fmap (\size -> (size, choose total size)) [min least total .. total])
   fmap (List.genericTake size) (Generator.shuffle items)
 
@@ -413,7 +413,7 @@ reaching threshold candidates
 
 -- | For each suffix of the values, the whole list first and the empty one
 -- last, how many of its subsets sum to at least a total.
-reachCounts :: [Integer] -> NonEmpty.NonEmpty (Integer -> Natural)
+reachCounts :: [Integer] -> NonEmpty.NonEmpty (Integer -> Natural.Type.Natural)
 reachCounts values = case values of
   [] -> pure (\total -> if total <= 0 then 1 else 0)
   value : rest ->
@@ -429,7 +429,7 @@ reachCounts values = case values of
 -- length drawn by how many sequences have it, then its members.
 arrangement :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [a]
 arrangement items = do
-  let total = List.genericLength items :: Natural
+  let total = List.genericLength items :: Natural.Type.Natural
   size <- weighted (fmap (\size -> (size, product [total - size + 1 .. total])) [0 .. total])
   fmap (List.genericTake size) (Generator.shuffle items)
 
@@ -440,30 +440,30 @@ partition :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [[a]]
 partition items = case items of
   [] -> pure []
   first : rest -> do
-    let others = List.genericLength rest :: Natural
+    let others = List.genericLength rest :: Natural.Type.Natural
     companions <- weighted (fmap (\k -> (k, choose others k * bell (others - k))) [0 .. others])
     shuffled <- Generator.shuffle rest
     let (block, remaining) = List.genericSplitAt companions shuffled
     fmap ((first : block) :) (partition remaining)
 
 -- | One of the values, each as likely as its weight, which are not all zero.
-weighted :: (Monad m) => [(Natural, Natural)] -> State.StateT Generator.Type.Generator m Natural
+weighted :: (Monad m) => [(Natural.Type.Natural, Natural.Type.Natural)] -> State.StateT Generator.Type.Generator m Natural.Type.Natural
 weighted options = do
   draw <- Generator.between 0 (sum (fmap snd options) - 1)
   pure (maybe 0 fst (List.find ((> draw) . snd) (zip (fmap fst options) (scanl1 (+) (fmap snd options)))))
 
 -- | How many ways to choose k of n.
-choose :: Natural -> Natural -> Natural
+choose :: Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural
 choose n k = product [n - k + 1 .. n] `div` product [1 .. k]
 
 -- | How many partitions a set of n items has.
-bell :: Natural -> Natural
+bell :: Natural.Type.Natural -> Natural.Type.Natural
 bell = List.genericIndex bells
   where
     bells = 1 : fmap (\n -> sum (zipWith (\k b -> choose n k * b) [0 .. n] bells)) [0 ..]
 
 -- | A permutation of the items' indices, each equally likely.
-order :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [Natural]
+order :: (Monad m) => [a] -> State.StateT Generator.Type.Generator m [Natural.Type.Natural]
 order items = Generator.shuffle (zipWith const [0 ..] items)
 
 -- | The items in any order, cut at any point, each such answer equally likely.
@@ -482,7 +482,7 @@ someOf items = do
 
 -- | Every way to spend the whole amount over the caps, each share within its
 -- own.
-allocations :: [Natural] -> Natural -> [[Natural]]
+allocations :: [Natural.Type.Natural] -> Natural.Type.Natural -> [[Natural.Type.Natural]]
 allocations caps amount = case caps of
   [] -> [[] | amount == 0]
   cap : rest -> do
@@ -490,7 +490,7 @@ allocations caps amount = case caps of
     fmap (share :) (allocations rest (amount - share))
 
 -- | Every way to divide an amount among the keys, zero shares left out.
-divisions :: (Ord k) => [k] -> Natural -> [Map.Map k Natural]
+divisions :: (Ord k) => [k] -> Natural.Type.Natural -> [Map.Map k Natural.Type.Natural]
 divisions keys amount = case keys of
   [] -> [Map.empty | amount == 0]
   key : rest -> do

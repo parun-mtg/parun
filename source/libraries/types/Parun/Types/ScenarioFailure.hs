@@ -3,7 +3,7 @@ module Parun.Types.ScenarioFailure where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Check as Check
@@ -71,7 +71,7 @@ data ScenarioFailure
     MkUnexpectedQualifier When.When Text.Text Reference.Reference
   | -- | A prompt no entry answers: the depth of the game asking it (CR
     -- 730.1a), its turn, step and decider, its kind, and what it offered.
-    MkUnscheduledPrompt Natural Natural Phase.Phase (Maybe Label.Label) Text.Text [Text.Text]
+    MkUnscheduledPrompt Natural.Natural Natural.Natural Phase.Phase (Maybe Label.Label) Text.Text [Text.Text]
   | MkUnexpectedPrompt When.When Entry.Entry Text.Text [Text.Text]
   | MkActionNotOffered When.When Move.Move [Text.Text]
   | MkAmbiguousAction When.When Move.Move [Text.Text]
@@ -91,13 +91,13 @@ data ScenarioFailure
   | -- | Between two priority prompts, the event log failed to account for the
     -- board (Parun.Engine.Ledger), at the depth, turn and step of the later
     -- prompt.
-    MkUnloggedChanges Natural Natural Phase.Phase (NonEmpty.NonEmpty Discrepancy.Discrepancy)
+    MkUnloggedChanges Natural.Natural Natural.Natural Phase.Phase (NonEmpty.NonEmpty Discrepancy.Discrepancy)
   | -- | Entries whose moment never came, at least one of them a move, and the
     -- turn and step the run stopped at.
-    MkUnreachedEntries Natural Phase.Phase (Seq.Seq Timed.Timed)
+    MkUnreachedEntries Natural.Natural Phase.Phase (Seq.Seq Timed.Timed)
   | -- | Checks whose moment never came: assertions that never ran, which must
     -- never read like ones that ran false.
-    MkUnrunChecks Natural Phase.Phase (Seq.Seq Timed.Timed)
+    MkUnrunChecks Natural.Natural Phase.Phase (Seq.Seq Timed.Timed)
   | -- | A check that ran false, its moment (Nothing for a final check), what
     -- was observed instead, and the entries still queued for earlier steps,
     -- which never ran.

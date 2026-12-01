@@ -15,7 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
@@ -70,7 +70,7 @@ import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -89,7 +89,6 @@ import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.DamageTrigger as DamageTrigger
-import Parun.Types.DelayedTrigger (DelayedTrigger)
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.DiscardCause as DiscardCause
@@ -105,11 +104,9 @@ import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FacedDilemma as FacedDilemma
-import Parun.Types.Game (Game)
-import Parun.Types.GameEvent (GameEvent)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
@@ -135,10 +132,9 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MulliganDeclared as MulliganDeclared
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.OwnedZone as OwnedZone
-import Parun.Types.PendingTrigger (PendingTrigger)
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -148,7 +144,7 @@ import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
@@ -173,7 +169,6 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Transformed as Transformed
-import Parun.Types.TriggerCondition (TriggerCondition)
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
@@ -188,9 +183,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.WhichCounters as WhichCounters
-import Parun.Types.Zone (Zone)
 import qualified Parun.Types.Zone as Zone
-import Parun.Types.ZoneChange (ZoneChange)
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- CR 603.10's "objects that exist immediately after an event", taken of the
@@ -206,7 +199,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 --
 -- Projected ONCE for the whole board rather than per permanent, Projection.project
 -- rerunning the whole-board gather fold on every call.
-battlefieldCandidates :: GameState -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
+battlefieldCandidates :: GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
 battlefieldCandidates gs =
   let projected = Projection.projectAll gs
       grants = Projection.controlGrants gs
@@ -234,7 +227,7 @@ battlefieldCandidates gs =
 -- Through Projection.mintedTriggeredAbilitiesOf, which applies no CR 612 text
 -- change to the words rule 702 writes (CR 702.1). Rule 310.12b's Siege ability is minted without
 -- that function too.
-abilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+abilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 abilitiesOf pc = PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc <> Battle.triggeredAbilitiesOf pc
 
 -- CR 113.6m's "functions ONLY in that zone", asked of a permanent read AS
@@ -276,7 +269,7 @@ abilitiesOf pc = PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilities
 -- (Binding.delayedAsRead).
 -- Parun.Engine.Activatable.abilitiesForGiven carries the same pairing and
 -- the same note.
-battlefieldAbilitiesOf :: PC.ProjectedCharacteristics -> [(TriggerCondition, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]
+battlefieldAbilitiesOf :: PC.ProjectedCharacteristics -> [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 battlefieldAbilitiesOf pc = Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.delayedAbilities pc) Zone.Battlefield) (abilitiesOf pc)
 
 -- CR 603.10's first sentence, per EVENT GROUP: the permanents that existed
@@ -299,7 +292,7 @@ battlefieldAbilitiesOf pc = Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.del
 -- appends to the log directly has no sampled board, and the game as it
 -- stands is the only one there is. Lazy, so a scan whose every group is
 -- sampled never projects it.
-onBattlefieldOf :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> Map.Map ObjectId (PlayerId, [(TriggerCondition, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))])
+onBattlefieldOf :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))])
 onBattlefieldOf =
   Map.map
     (\candidate -> (BattlefieldCandidate.controller candidate, battlefieldAbilitiesOf (BattlefieldCandidate.characteristics candidate)))
@@ -309,14 +302,14 @@ onBattlefieldOf =
 -- function in. Each is a function of the board alone, so many scans of one
 -- board share one (Mana.triggeredYields).
 data Standing = MkStanding
-  { standingGraveyards :: Map.Map ObjectId (PlayerId, [(TriggerCondition, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]),
-    standingExile :: Map.Map ObjectId (PlayerId, [(TriggerCondition, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]),
-    standingStated :: Map.Map ObjectId (PlayerId, [(TriggerCondition, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]),
-    standingCommand :: Map.Map ObjectId (PlayerId, [(TriggerCondition, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))])
+  { standingGraveyards :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]),
+    standingExile :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]),
+    standingStated :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]),
+    standingCommand :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, [(TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))])
   }
 
 -- `gs`'s Standing.
-standingOf :: GameState -> Standing
+standingOf :: GameState.GameState -> Standing
 standingOf gs =
   let -- CR 113.6k and CR 113.6m: every card in every graveyard carrying at least
       -- one ability those rules put there. The one source that widens the SCANNED
@@ -574,7 +567,7 @@ standingOf gs =
 -- event `group` names, which is the board that rule checks a trigger condition
 -- against. `recordEvent` files one sample per group; the live board answers for a
 -- group no sample names, `eventTriggers`' fallback and its reason.
-battlefieldAt :: EventGroup.EventGroup -> GameState -> Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
+battlefieldAt :: EventGroup.EventGroup -> GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
 battlefieldAt group gs = Map.findWithDefault (battlefieldCandidates gs) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))
 
 -- CR 113.7a: the delayed abilities `oid`'s rules text declared as an ability of
@@ -585,7 +578,7 @@ battlefieldAt group gs = Map.findWithDefault (battlefieldCandidates gs) group (S
 -- hold. data/scenarios/copy's Mirrorweaved Clone of Harried Dronesmith
 -- scenario proves the freeze, and its Protean Hydra and Synthetic Shifting
 -- Sting scenario the sample's.
-delayedAsTriggered :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> ObjectId -> GameState -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))
+delayedAsTriggered :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> ObjectId.ObjectId -> GameState.GameState -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 delayedAsTriggered board oid gs = maybe (Projection.delayedSnapshotOf oid gs) (PC.delayedAbilities . BattlefieldCandidate.characteristics) (Map.lookup oid board)
 
 -- CR 603.10: the board "immediately after" a permanent entered includes what its
@@ -597,7 +590,7 @@ delayedAsTriggered board oid gs = maybe (Projection.delayedSnapshotOf oid gs) (P
 -- Parun.Engine.Restamp.settle resamples after it reassigns them. Only an existing
 -- sample is replaced; a group without one reads the live board anyway
 -- (`battlefieldAt`).
-resampleEntry :: ObjectId -> GameState -> GameState
+resampleEntry :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 resampleEntry oid gs = case Game.entryGroup oid gs of
   Nothing -> gs
   Just group -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.adjust (const (battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}}
@@ -616,7 +609,7 @@ resampleEntry oid gs = case Game.entryGroup oid gs of
 -- The open-group exemption is a regression fence: filing the open group too
 -- leaves the suite green, no pool card reading an intervening "if" off a
 -- multi-instruction CR 608.2f group.
-fileBoards :: GameState -> GameState
+fileBoards :: GameState.GameState -> GameState.GameState
 fileBoards gs =
   let filed = Snapshots.boardAfterEvent (GameState.snapshots gs)
       open group = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) > 0 && group == Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
@@ -626,7 +619,7 @@ fileBoards gs =
    in if null groups then gs else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.boardAfterEvent = List.foldl' (\m group -> Map.insert group board m) filed groups}}
 
 -- The zone change an event describes, if it is one.
-movedOf :: GameEvent -> Maybe ZoneChange
+movedOf :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedOf event = case event of
   GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _) -> Just zc
   -- CR 713.8 / CR 731.3: each component card after the leading one DID change
@@ -752,7 +745,7 @@ movedOf event = case event of
 -- 805.4/801.7 a teammate two seats from the active player still sees the
 -- team's own step begin" and "CR 805.4d/801.7 each player's upkeep triggers for
 -- exactly the in-range members of a shared team turn" prove it.
-eventWithinRange :: Map.Map ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState -> Maybe PlayerId -> GameEvent -> Bool
+eventWithinRange :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe PlayerId.PlayerId -> GameEvent.GameEvent -> Bool
 eventWithinRange board gs perspective event = case perspective of
   Nothing -> True
   Just you
@@ -782,7 +775,7 @@ eventWithinRange board gs perspective event = case perspective of
 --
 -- A TOTAL case, looksBack's reason: a new event must be read against the rule
 -- rather than silently counted in range.
-participants :: GameEvent -> ([ObjectId], [PlayerId])
+participants :: GameEvent.GameEvent -> ([ObjectId.ObjectId], [PlayerId.PlayerId])
 participants event =
   let recipient r = (Maybe.maybeToList (Recipient.objectOf r), Maybe.maybeToList (Recipient.playerOf r))
       attacked t = case t of
@@ -925,7 +918,7 @@ participants event =
 -- in the event's OWN group is offered for this ability. A bearer that left at a
 -- later group is offered either way (CR 603.10's first sentence), and a
 -- condition's own matcher still has the last word.
-looksBack :: TriggerCondition -> Bool
+looksBack :: TriggerCondition.TriggerCondition -> Bool
 looksBack condition = case condition of
   -- CR 603.10a is about a bearer that left the battlefield, and CR 309.2c keeps a
   -- dungeon card in the command zone until it leaves the game.
@@ -1164,7 +1157,7 @@ looksBack condition = case condition of
 -- rather than once per group plus once per member. FilterPositionLintSpec's
 -- anyOfOffends rejects a card that mixes the two readings; one that needed to
 -- would need this arm re-derived rather than reused.
-batchScoped :: TriggerCondition -> Bool
+batchScoped :: TriggerCondition.TriggerCondition -> Bool
 batchScoped condition = case condition of
   TriggerCondition.RoomEntered _ -> False
   -- Per-occurrence, and for PlayerAction.RollDice indistinguishable from the
@@ -1416,7 +1409,7 @@ eventGroups = NonEmpty.groupBy (\a b -> LoggedEvent.group a == LoggedEvent.group
 -- and, for a delayed trigger,
 -- cr-609-7a-a-delayed-dies-trigger-refers-to-the-graveyard-card-only-if-it-returns-it
 -- prove it.
-arrivalsIfRead :: TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
+arrivalsIfRead :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
 arrivalsIfRead ability
   | leavesOnly (TriggeredAbility.condition ability) && all Slots.slotsAreExhaustive (Modal.allEffects (TriggeredAbility.modal ability)) = \bindings -> foldr Map.delete bindings (filter (`Map.notMember` Slots.triggeredAbilitySlots ability) [Binding.became, Binding.departedCard])
   | otherwise = id
@@ -1437,7 +1430,7 @@ arrivalsIfRead ability
 --
 -- A partial case with a wildcard: this answers about one condition and one
 -- event shape, and every other pair keeps its single trigger.
-stepTriggerPlayers :: GameState -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Maybe [PlayerId]
+stepTriggerPlayers :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe [PlayerId.PlayerId]
 stepTriggerPlayers gs bearer you cond event ability = case (cond, event) of
   (TriggerCondition.StepBegins (StepBegins.MkStepBegins wanted _ scope), GameEvent.StepBegan (StepBegan.MkStepBegan began _))
     | began == wanted && Map.member Binding.triggerPlayer (Slots.triggeredAbilitySlots ability) -> Just (filter (\player -> Game.wasInRangeOf you player gs) (Match.stepPlayers gs bearer scope you))
@@ -1449,7 +1442,7 @@ stepTriggerPlayers gs bearer you cond event ability = case (cond, event) of
 -- "that player" (Binding.triggerPlayer), where stepTriggerPlayers says the
 -- ability reads that player; the trigger alone otherwise. Shared by
 -- eventTriggers and inherentTriggers.
-stepCopies :: GameState -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> PendingTrigger -> [PendingTrigger]
+stepCopies :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> PendingTrigger.PendingTrigger -> [PendingTrigger.PendingTrigger]
 stepCopies gs bearer you cond event ability one =
   let for player = one {PendingTrigger.bindings = Binding.setTriggerPlayer player (PendingTrigger.bindings one)}
    in maybe [one] (fmap for) (stepTriggerPlayers gs bearer you cond event ability)
@@ -1459,7 +1452,7 @@ stepCopies gs bearer you cond event ability one =
 -- moved (Protean Hydra's ruling). `matches` is the matcher over this event, so
 -- an AnyOf counts only a branch that matched. Nothing for every other condition,
 -- which keeps its single trigger. Parun.EventSpec's Protean Hydra cases prove it.
-counterOccurrences :: (TriggerCondition -> Bool) -> TriggerCondition -> GameEvent -> Maybe Natural
+counterOccurrences :: (TriggerCondition.TriggerCondition -> Bool) -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Maybe Natural.Type.Natural
 counterOccurrences matches cond event = case cond of
   TriggerCondition.CountersChange counterTrigger
     | CounterTrigger.grouping counterTrigger == CounterGrouping.EachCounter && matches cond -> fmap snd (Event.Binding.countersMovedOn event)
@@ -1548,14 +1541,14 @@ counterOccurrences matches cond event = case cond of
 -- after a group's first leaves each surviving trigger at the position its earliest
 -- matching event gave it, where appending the batch's triggers to the block would
 -- have moved them.
-eventTriggers :: [LoggedEvent.LoggedEvent] -> GameState -> [PendingTrigger]
+eventTriggers :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 eventTriggers events gs = eventTriggersGiven Nothing (standingOf gs) events gs
 
 -- `eventTriggers` over a `standing` taken once for many scans of one board,
 -- and offering only the trigger sources in `scope` (every one for Nothing):
 -- its answer is the whole scan's, less the triggers of sources outside it.
 -- `standing` MUST be `gs`'s own up to its log, Mana.triggeredYields' reason.
-eventTriggersGiven :: Maybe (Set.Set ObjectId) -> Standing -> [LoggedEvent.LoggedEvent] -> GameState -> [PendingTrigger]
+eventTriggersGiven :: Maybe (Set.Set ObjectId.ObjectId) -> Standing -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 eventTriggersGiven scope standing events gs =
   let -- The scope, applied to every source alike, so the triggers it leaves
       -- are exactly the whole scan's triggers from objects in it.
@@ -2555,7 +2548,7 @@ eventTriggersGiven scope standing events gs =
             -- the batch's bindings without it.
             key (index, (cond, _)) (extra, trigger) =
               if batchScoped cond
-                then Just ((oid, index :: Natural, Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural)
+                then Just ((oid, index :: Natural.Type.Natural, Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural.Type.Natural)
                 else Nothing
             keyed indexed = fmap (\pair -> (key indexed pair, snd pair)) (pends (snd indexed))
          in concatMap keyed (filter (fires . snd) (zip [0 ..] abilities))
@@ -2629,7 +2622,7 @@ eventTriggersGiven scope standing events gs =
 -- data/scenarios/zone-trigger/cr-704-3-two-death-groups-in-one-trigger-scan-are-two-trigger-events.json
 -- is what tells the two readings apart. Shared by
 -- eventTriggers and inherentTriggers.
-oncePerBatch :: (Ord j, Ord k) => (k -> j) -> [(Maybe k, PendingTrigger)] -> [PendingTrigger]
+oncePerBatch :: (Ord j, Ord k) => (k -> j) -> [(Maybe k, PendingTrigger.PendingTrigger)] -> [PendingTrigger.PendingTrigger]
 oncePerBatch joinOn entries =
   let canonical = Map.fromListWith min [(joinOn batch, batch) | (Just batch, _) <- entries]
       joined = Map.fromListWith (flip (<>)) [(joinOn batch, [PendingTrigger.bindings trigger]) | (Just batch, trigger) <- entries, Map.lookup (joinOn batch) canonical == Just batch]
@@ -2675,7 +2668,7 @@ oncePerBatch joinOn entries =
 -- Ability outer, then groups, then events: each controller's own triggers come
 -- out in the order of the abilities' list, which the CR 603.3b ordering prompt
 -- indexes into.
-inherentTriggers :: [(TriggerSource.TriggerSource, PlayerId, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))] -> [LoggedEvent.LoggedEvent] -> GameState -> [PendingTrigger]
+inherentTriggers :: [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))] -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 inherentTriggers held events gs =
   let forHeld (source, you, ability) = concatMap (scanBlock source you ability) (eventGroups events)
       scanBlock source you ability block =
@@ -2703,7 +2696,7 @@ inherentTriggers held events gs =
               TriggerSource.Sourceless -> 0
             -- Keyed by the instance too, as eventTriggers keys it, so a batch
             -- trigger's additional instances survive the join.
-            key extra trigger = if batchScoped cond then Just (Event.Binding.batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural) else Nothing
+            key extra trigger = if batchScoped cond then Just (Event.Binding.batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural.Type.Natural) else Nothing
          in oncePerBatch fst [(key extra trigger, trigger) | logged <- NonEmpty.toList block, let event = LoggedEvent.event logged, fires event, extra <- [0 .. additional], trigger <- stepCopies gs bearer you cond event ability (pend logged)]
    in concatMap (Maybe.mapMaybe (asTriggered gs) . forHeld) held
 
@@ -2779,7 +2772,7 @@ inherentTriggers held events gs =
 -- this card from your graveyard" functions on the battlefield for the death and
 -- in the graveyard for the upkeep -- Parun.ZoneTriggerSpec's
 -- `anyOfEffectZoneTriggerSpec` proves it on Synthetic Homing Nabob.
-zonesFunctionedIn :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card)) -> TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Set.Set Zone
+zonesFunctionedIn :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Set.Set Zone.Zone
 zonesFunctionedIn subtypes delayed ability = conditionZones subtypes delayed ability (TriggeredAbility.condition ability)
 
 -- `zonesFunctionedIn`'s answer for one condition of the ability, which may be
@@ -2792,7 +2785,7 @@ zonesFunctionedIn subtypes delayed ability = conditionZones subtypes delayed abi
 -- CR 613.1f: an ability acquired from a lending card arms that card's delayed
 -- ability of a name (Binding.delayedAsRead), proved by the scenario
 -- koh-the-face-stealer-s-borrowed-graveyard-trigger-does-not-function-on-the-battlefield.
-conditionZones :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card)) -> TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> TriggerCondition -> Set.Set Zone
+conditionZones :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> TriggerCondition.TriggerCondition -> Set.Set Zone.Zone
 conditionZones subtypes delayed ability
   | not (Set.null (TriggeredAbility.functionsFrom ability)) = const (TriggeredAbility.functionsFrom ability)
   | otherwise =
@@ -2821,7 +2814,7 @@ conditionZones subtypes delayed ability
 -- `conditionPutsSelfInto` is False for every zone, so this is the source slot
 -- alone. See that function's own note -- no printing writes the shape, and the
 -- rule's main sentence is what stands for it.
-selfNamingSlots :: TriggerCondition -> Set.Set SlotName.SlotName
+selfNamingSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 selfNamingSlots condition =
   Set.insert
     Binding.triggerSource
@@ -2847,7 +2840,7 @@ selfNamingSlots condition =
 -- family of conditions, so a condition that says nothing about the enchanted
 -- object's departure gets the rule's main sentence, which is what False means
 -- here.
-enchantedObjectLeaves :: TriggerCondition -> Bool
+enchantedObjectLeaves :: TriggerCondition.TriggerCondition -> Bool
 enchantedObjectLeaves condition = case condition of
   TriggerCondition.Leaves t -> LeavesTrigger.permanent t == LeavingPermanent.Attached
   -- False, stated rather than left to the wildcard: this watches the SAME
@@ -2896,7 +2889,7 @@ enchantedObjectLeaves condition = case condition of
 -- The `_` is otherwise a decision, `enchantedObjectLeaves`'s reason: every other
 -- condition says nothing about the object's own arrival anywhere, so the rule's
 -- main sentence stands.
-conditionPutsSelfInto :: TriggerCondition -> Zone -> Bool
+conditionPutsSelfInto :: TriggerCondition.TriggerCondition -> Zone.Zone -> Bool
 conditionPutsSelfInto condition zone = case condition of
   -- CR 700.4's "dies" puts the object in the graveyard and nowhere else, and any
   -- other named destination likewise. CR 603.6c's unnarrowed departure names NO
@@ -2949,7 +2942,7 @@ conditionPutsSelfInto condition zone = case condition of
 -- functions here is handed back untouched, and a nested AnyOf is kept or
 -- dropped whole. The ability stays whole because it is what goes on the stack,
 -- and CR 707.9a's "except it has this ability" copies it from there.
-functionsIn :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card)) -> Zone -> TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Maybe (TriggerCondition, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))
+functionsIn :: Set.Set Subtype.Subtype -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Zone.Zone -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe (TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 functionsIn subtypes delayed zone ability =
   let here = Set.member zone . conditionZones subtypes delayed ability
       condition = TriggeredAbility.condition ability
@@ -2963,7 +2956,7 @@ functionsIn subtypes delayed zone ability =
 
 -- A candidate whose every condition functions where it is offered -- a source
 -- that `functionsIn` does not filter -- paired as `functionsIn` pairs.
-whole :: TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> (TriggerCondition, TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))
+whole :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> (TriggerCondition.TriggerCondition, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
 whole ability = (TriggeredAbility.condition ability, ability)
 
 -- CR 113.6k, both sentences: "a trigger condition that can't trigger from the
@@ -2990,7 +2983,7 @@ whole ability = (TriggeredAbility.condition ability, ability)
 -- The default is `battlefield`, which is CR 113.6's own: abilities usually
 -- function only while the object is on the battlefield. Every `battlefield` arm
 -- below is that sentence, not an omission.
-zonesTriggeredFrom :: TriggerCondition -> Set.Set Zone
+zonesTriggeredFrom :: TriggerCondition.TriggerCondition -> Set.Set Zone.Zone
 zonesTriggeredFrom cond =
   let battlefield = Set.singleton Zone.Battlefield
    in case cond of
@@ -3316,7 +3309,7 @@ zonesTriggeredFrom cond =
 -- The command zone too, for standingOf's `inCommand` reasons and by the same
 -- walk: CR 114.4 makes an emblem's abilities function there, and CR 603.8 does not
 -- restrict the bearer. Parun.ZoneTriggerSpec's "CommandZoneStateTrigger" proves it.
-stateTriggersOn :: GameState -> [PendingTrigger]
+stateTriggersOn :: GameState.GameState -> [PendingTrigger.PendingTrigger]
 stateTriggersOn gs
   -- A stack id whose object can't be found: fail CLOSED, not open. This runs
   -- inside the settleForPriority fixpoint, so a lost suppression loops forever
@@ -3569,7 +3562,7 @@ stateTriggersOn gs
 -- reading comes first and keeps its order. data/scenarios/trigger's City in a
 -- Bottle scenario proves it, and data/scenarios/turn's Synthetic Final
 -- Raising one the boards CR 725.1c's check hands on (Snapshots.heldBoards).
-stateTriggers :: [GameState] -> GameState -> [PendingTrigger]
+stateTriggers :: [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 stateTriggers boards live = List.foldl' widen (armedOn live) (reverse boards)
   where
     armedOn board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn board)
@@ -3584,7 +3577,7 @@ stateTriggers boards live = List.foldl' widen (armedOn live) (reverse boards)
 -- your next turn" fires on that one turn and no other, whatever its
 -- condition matches. Read against the LIVE turn number, so an entry with no
 -- onset is untouched.
-delayedArmed :: GameState -> DelayedTrigger -> Bool
+delayedArmed :: GameState.GameState -> DelayedTrigger.DelayedTrigger -> Bool
 delayedArmed gs entry = case DelayedTrigger.window entry of
   TurnWindow.AnyTurn -> True
   -- The named turn has not begun, so no occurrence counts -- including one
@@ -3605,14 +3598,14 @@ delayedArmed gs entry = case DelayedTrigger.window entry of
 -- CR 514.2: a lapsed entry sees the events of the action that ended its
 -- duration and earlier, never a later one (the cleanup step's CR 514.3a
 -- state-based actions included). Every other window sees every event.
-delayedSees :: DelayedTrigger -> LoggedEvent.LoggedEvent -> Bool
+delayedSees :: DelayedTrigger.DelayedTrigger -> LoggedEvent.LoggedEvent -> Bool
 delayedSees entry logged = case DelayedTrigger.window entry of
   TurnWindow.Lapsed ended -> LoggedEvent.group logged <= ended
   _ -> True
 
 -- Is this entry's duration already over (TurnWindow.Lapsed)? It is retired by
 -- the gather that gives it its last look, whether or not it fired.
-hasLapsed :: DelayedTrigger -> Bool
+hasLapsed :: DelayedTrigger.DelayedTrigger -> Bool
 hasLapsed entry = case DelayedTrigger.window entry of
   TurnWindow.Lapsed _ -> True
   _ -> False
@@ -3640,7 +3633,7 @@ hasLapsed entry = case DelayedTrigger.window entry of
 -- the entry would sit unfired rather than firing early. No card can reach
 -- that -- CardSpec's onset lint needs a controller-scoped condition and this
 -- one is not -- so the guard is a fence, not a live branch.
-isReflexive :: DelayedTrigger -> Bool
+isReflexive :: DelayedTrigger.DelayedTrigger -> Bool
 isReflexive entry = TriggeredAbility.condition (DelayedTrigger.ability entry) == TriggerCondition.Reflexive
 
 -- One firing, whatever the batch holds. CR 603.12a's second sentence wants
@@ -3648,7 +3641,7 @@ isReflexive entry = TriggeredAbility.condition (DelayedTrigger.ability entry) ==
 -- retires the entry immediately after, an expiry-less entry having CR 603.7b's one
 -- shot. Not implemented: that rule's FIRST sentence, once per occurrence
 -- (#2121).
-reflexiveFiring :: DelayedTrigger -> PendingTrigger
+reflexiveFiring :: DelayedTrigger.DelayedTrigger -> PendingTrigger.PendingTrigger
 reflexiveFiring entry =
   PendingTrigger.MkPendingTrigger
     (TriggerSource.OfObject (DelayedTrigger.source entry))
@@ -3677,14 +3670,14 @@ reflexiveFiring entry =
 
 -- CR 113.2c: how many instances of `ability` a bearer's list holds, which is
 -- PendingTrigger.copies. Two Well Rested grant one creature two.
-copiesIn :: [TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card)] -> TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Natural
+copiesIn :: [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Natural.Type.Natural
 copiesIn abilities ability = List.genericLength (filter (== ability) abilities)
 
 -- CR 603.7 and CR 603.2c: the occurrences among `grouped` that fire one delayed
 -- entry, and the pending trigger each one becomes -- before CR 603.7b's one-shot
 -- choice and CR 603.4's check, which delayedPending applies. Pure, so
 -- Parun.Engine.Mana's offer reads the same match the payment fires.
-delayedMatches :: [LoggedEvent.LoggedEvent] -> GameState -> (DelayedTrigger -> [LoggedEvent.LoggedEvent], DelayedTrigger -> LoggedEvent.LoggedEvent -> PendingTrigger)
+delayedMatches :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> (DelayedTrigger.DelayedTrigger -> [LoggedEvent.LoggedEvent], DelayedTrigger.DelayedTrigger -> LoggedEvent.LoggedEvent -> PendingTrigger.PendingTrigger)
 delayedMatches grouped gs =
   let -- WHICH events fired the entry, rather than merely whether one did: the
       -- payload reads CR 603.2's event through eventBindings below, so the match
@@ -3812,7 +3805,7 @@ delayedMatches grouped gs =
 -- 603.7 subrule evicts an entry, so triggering and a stated duration remain its
 -- only two exits -- but for a reflexive entry, which CR 603.12 checks once
 -- (`spent` below).
-delayedPending :: [LoggedEvent.LoggedEvent] -> GameState -> Game ([PendingTrigger], Seq.Seq DelayedTrigger)
+delayedPending :: [LoggedEvent.LoggedEvent] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
 delayedPending grouped gs =
   let (occurrences, pend) = delayedMatches grouped gs
       -- Which entries CR 603.7b's second sentence actually ASKS, answered without
@@ -3995,7 +3988,7 @@ delayedPending grouped gs =
 -- construction while its own entry is being gathered, and a PLAYER slot needs no
 -- view at all. So this is a fence keeping the two checks reading alike, not a
 -- proved behaviour -- the proved one is Stack's re-check.
-interveningHolds :: GameState -> PendingTrigger -> Bool
+interveningHolds :: GameState.GameState -> PendingTrigger.PendingTrigger -> Bool
 interveningHolds live pending =
   let (gs, oid, context) = triggerFrame live pending
    in dealtEnough pending && case TriggeredAbility.intervening (PendingTrigger.ability pending) of
@@ -4010,7 +4003,7 @@ interveningHolds live pending =
 -- Resolve's BindAmount posture; a negative one binds 0 (CR 107.1b).
 -- data/scenarios/imminent-doom-deals-the-doom-counters-it-had-as-it-triggered.json
 -- proves it.
-asTriggered :: GameState -> PendingTrigger -> Maybe PendingTrigger
+asTriggered :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe PendingTrigger.PendingTrigger
 asTriggered live pending
   | interveningHolds live pending =
       let (gs, oid, context) = triggerFrame live pending
@@ -4021,7 +4014,7 @@ asTriggered live pending
 
 -- The board, subject and frame both CR 603.4's check and `asTriggered` read a
 -- pending trigger against.
-triggerFrame :: GameState -> PendingTrigger -> (GameState, ObjectId, Filter.Context)
+triggerFrame :: GameState.GameState -> PendingTrigger.PendingTrigger -> (GameState.GameState, ObjectId.ObjectId, Filter.Context)
 triggerFrame live pending =
   let gs = boardWhenTriggered live pending
       -- An inherent ability has no source, so an id naming no object stands in
@@ -4056,12 +4049,12 @@ triggerFrame live pending =
 -- proves it, and
 -- data/scenarios/innocent-bystander-investigates-for-3-damage-not-2-and-sums-two-blockers.json
 -- the recipient's floor.
-dealtEnough :: PendingTrigger -> Bool
+dealtEnough :: PendingTrigger.PendingTrigger -> Bool
 dealtEnough pending = Maybe.fromMaybe 0 (Binding.amountOf Binding.eventAmount (PendingTrigger.bindings pending)) >= damageFloor (TriggeredAbility.condition (PendingTrigger.ability pending))
 
 -- The least damage a condition's trigger event deals: an AnyOf's least
 -- disjunct's, since the floor binds only the disjunct printing it.
-damageFloor :: TriggerCondition -> Natural
+damageFloor :: TriggerCondition.TriggerCondition -> Natural.Type.Natural
 damageFloor cond = case cond of
   TriggerCondition.DealsDamage watched -> DamageTrigger.atLeast watched
   TriggerCondition.IsDealtDamage watched -> PermanentIsDealtDamage.atLeast watched
@@ -4072,7 +4065,7 @@ damageFloor cond = case cond of
 -- CR 603.4's "when the trigger event occurs": the board `fileBoards` filed
 -- under the event's group (`gameAfter`). An ability no event fired (a reflexive
 -- one) is answered by `live`.
-boardWhenTriggered :: GameState -> PendingTrigger -> GameState
+boardWhenTriggered :: GameState.GameState -> PendingTrigger.PendingTrigger -> GameState.GameState
 boardWhenTriggered live pending = case PendingTrigger.firedBy pending of
   Just logged -> Match.gameAfter (LoggedEvent.group logged) live
   Nothing -> live
@@ -4094,7 +4087,7 @@ boardWhenTriggered live pending = case PendingTrigger.firedBy pending of
 -- An effect sourced by the trigger's source or by a bound object is named
 -- without the question, and never removed: removing it would remove an object
 -- of the event itself.
-loopShapers :: PendingTrigger -> GameState -> [PlayerId]
+loopShapers :: PendingTrigger.PendingTrigger -> GameState.GameState -> [PlayerId.PlayerId]
 loopShapers pending gs =
   let bearer = case PendingTrigger.source pending of
         TriggerSource.OfObject oid -> [oid]
@@ -4112,7 +4105,7 @@ loopShapers pending gs =
 -- `open` gone. A board with more candidates than `neededLimit` names them all
 -- rather than walk every subset -- never short of the rule, at worst over it.
 -- That bound is a regression fence: no spec board reaches it.
-neededAmong :: Set.Set ObjectId -> PendingTrigger -> GameState -> Set.Set ObjectId
+neededAmong :: Set.Set ObjectId.ObjectId -> PendingTrigger.PendingTrigger -> GameState.GameState -> Set.Set ObjectId.ObjectId
 neededAmong open pending gs
   | firesWithout open pending gs = Set.empty
   | Set.size open > neededLimit = open
@@ -4158,7 +4151,7 @@ neededLimit = 8
 -- The CR 603.4 check is a regression fence rather than a proved behaviour:
 -- dropping it leaves Parun.RangeOfInfluenceSpec green, no ability in its loop
 -- having an "if".
-firesWithout :: Set.Set ObjectId -> PendingTrigger -> GameState -> Bool
+firesWithout :: Set.Set ObjectId.ObjectId -> PendingTrigger.PendingTrigger -> GameState.GameState -> Bool
 firesWithout gone pending gs =
   case (PendingTrigger.firedBy pending, PendingTrigger.createdAt pending, PendingTrigger.source pending) of
     (Just logged, Nothing, TriggerSource.OfObject _) ->
@@ -4201,14 +4194,14 @@ firesWithout gone pending gs =
 --
 -- A TOTAL case, participants' reason: a new event carrying a snapshot must be
 -- read here rather than silently kept.
-resnapshot :: GameState -> GameState -> GameEvent -> Maybe GameEvent
+resnapshot :: GameState.GameState -> GameState.GameState -> GameEvent.GameEvent -> Maybe GameEvent.GameEvent
 resnapshot gs without event =
   let reread = rereadBy Projection.project
       -- A reveal's or a look's snapshot is what it showed (Event.revealedOn,
       -- Event.look), so it is re-read the same way. A fence rather than a
       -- proof: reading Projection.project here instead reddens nothing in the
       -- suite.
-      rereadBy :: (Eq a) => (ObjectId -> GameState -> a) -> ObjectId -> a -> Maybe a
+      rereadBy :: (Eq a) => (ObjectId.ObjectId -> GameState.GameState -> a) -> ObjectId.ObjectId -> a -> Maybe a
       rereadBy view oid pc =
         let before = view oid gs
             after = view oid without

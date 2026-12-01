@@ -17,7 +17,7 @@ module Parun.CommandLine.Completion where
 import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Reply as Reply
 import qualified Parun.CommandLine.Completion.Value as Value
@@ -26,7 +26,7 @@ import qualified System.Console.GetOpt as GetOpt
 -- | The reply for the word at this index of these, among these commands,
 -- these the shipped formats: a command's name, then its options, their
 -- arguments and its positional arguments as GetOpt reads them.
-complete :: [String] -> [Command.Command] -> Natural -> [String] -> Reply.Reply
+complete :: [String] -> [Command.Command] -> Natural.Natural -> [String] -> Reply.Reply
 complete formats commands index typed =
   let current = Maybe.fromMaybe "" (Maybe.listToMaybe (List.genericDrop index typed))
    in case List.genericTake index typed of
@@ -41,7 +41,7 @@ complete formats commands index typed =
 within :: [String] -> Command.Command -> [String] -> String -> Reply.Reply
 within formats command = go 0
   where
-    go :: Natural -> [String] -> String -> Reply.Reply
+    go :: Natural.Natural -> [String] -> String -> Reply.Reply
     go given before current = case before of
       [] -> atCursor given current
       "--" : after -> positional False (given + List.genericLength after) current

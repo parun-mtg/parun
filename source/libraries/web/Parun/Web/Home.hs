@@ -10,7 +10,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.PlayerId as PlayerId
@@ -40,7 +40,7 @@ data Home = MkHome
 -- showed it.
 data Paused = MkPaused
   { -- | Nothing where the question showed no board.
-    turn :: Maybe Natural,
+    turn :: Maybe Natural.Natural,
     -- | Each seat's name, its deck where known, and its life, in turn order.
     lives :: [(Text.Text, Maybe Text.Text, Integer)]
   }
@@ -55,7 +55,7 @@ data Deck = MkDeck
     -- | Its colours, empty until read.
     colours :: Set.Set Color.Color,
     -- | How many cards its main deck holds, once read.
-    size :: Maybe Natural
+    size :: Maybe Natural.Natural
   }
   deriving (Eq, Show)
 

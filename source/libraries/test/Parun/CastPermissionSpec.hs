@@ -15,7 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -365,7 +365,7 @@ searchIsUntimedSpec s registry =
             }
       -- Takes the first offer ONCE and declines after, so a rewound cast
       -- ends the loop instead of being re-offered forever.
-      searchCasting :: Natural -> Prompt.Prompt r -> State.State Bool r
+      searchCasting :: Natural.Natural -> Prompt.Prompt r -> State.State Bool r
       searchCasting x p = case p of
         Prompt.CastWhileSearching _ _ options -> do
           taken <- State.get
@@ -1689,7 +1689,7 @@ dawnhandVigilance = CounterKind.Keyword Keyword.Vigilance
 -- +1/+1 count and whose turn it is (alice holding priority on it with an empty
 -- stack). Answers the linked Cheetah, the unlinked one, bob's linked one, the
 -- one in her hand, the Piker and the Giant.
-dawnhandBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> PlayerId.PlayerId -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+dawnhandBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> PlayerId.PlayerId -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 dawnhandBoard s registry giantPlusOne active = do
   dissident <- S.printingOf s registry "Dawnhand Dissident"
   cheetah <- S.printingOf s registry "Pouncing Cheetah"
@@ -1730,7 +1730,7 @@ dawnhandBoard s registry giantPlusOne active = do
 
 -- castOnly, answering CR 601.2h's division of the counters with the one given.
 -- PINNED, so an answer the engine did not ask for cannot be repaired.
-castLinkedAnswering :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural) -> Prompt.Prompt r -> r
+castLinkedAnswering :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) -> Prompt.Prompt r -> r
 castLinkedAnswering wanted answer p = case p of
   Prompt.ChooseMixedCounterRemoval {} -> answer
   _ -> castOnly wanted p

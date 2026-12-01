@@ -33,10 +33,9 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterRestriction as CounterRestriction
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
@@ -54,7 +53,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- which is the shape of the question rather than a narrowing: the kind is a
 -- property of the individual placement, and both callers hold exactly one
 -- placement.
-prohibited :: ObjectId -> CounterKind.CounterKind Keyword.Keyword -> GameState -> Bool
+prohibited :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Keyword -> GameState.GameState -> Bool
 prohibited oid kind gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs

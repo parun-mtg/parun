@@ -24,7 +24,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
@@ -32,29 +32,25 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Turn as Turn
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.EntryRiders as EntryRiders
-import Parun.Types.ForetellCost (ForetellCost)
 import qualified Parun.Types.ForetellCost as ForetellCost
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.Keyword (Keyword)
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import Parun.Types.PlayerId (PlayerId)
-import Parun.Types.ProjectedCharacteristics (ProjectedCharacteristics)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -67,7 +63,7 @@ import qualified Parun.Types.Zone as Zone
 -- every printing, and the keyword's own payload is the later CAST's cost
 -- (Parun.Engine.Keyword.foretellCosts). Parun.Engine.Cost.faceDownCost is the same
 -- shape one rule over -- an amount rule 702.37a states rather than any card.
-actionCost :: Cost Keyword
+actionCost :: Cost.Type.Cost Keyword.Type.Keyword
 actionCost =
   Cost.Type.MkCost
     { Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2]),
@@ -88,7 +84,7 @@ actionCost =
 --
 -- `offBoard` is a Projection.projectOffBoard map of `gs`, or empty to project
 -- the card afresh (#9709).
-foretellCostsOf :: Map.Map ObjectId ProjectedCharacteristics -> ObjectId -> GameState -> [ForetellCost Keyword]
+foretellCostsOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ForetellCost.ForetellCost Keyword.Type.Keyword]
 foretellCostsOf offBoard oid gs = case Game.cardOfHandMember oid gs of
   Nothing -> []
   Just _ -> Keyword.foretellCosts (Map.keysSet (PC.keywords (Projection.projectEachGiven offBoard oid gs)))
@@ -122,7 +118,7 @@ foretellCostsOf offBoard oid gs = case Game.cardOfHandMember oid gs of
 --
 -- The PRIORITY clause has no conjunct, for the reason CR 116.2a's land play has
 -- none: legalActions is asked only of the priority holder.
-canForetell :: Map.Map ObjectId ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Bool
+canForetell :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canForetell offBoard pid oid gs =
   not (null (foretellCostsOf offBoard oid gs))
     && elem oid (Game.zoneMembers Zone.Hand pid gs)
@@ -138,14 +134,14 @@ canForetell offBoard pid oid gs =
 -- the rows whose subject is CostSubject.SpecialActions Foretell, and the cost
 -- with their added components -- Plot.plotCost's shape, asked of the card in
 -- hand before the exile.
-foretellCost :: PlayerId -> ObjectId -> GameState -> (CostAdjustments.CostAdjustments, Cost Keyword)
+foretellCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Type.Keyword)
 foretellCost pid oid gs =
   let adjustments = PlayerEffect.specialActionCostAdjustments CostedSpecialAction.Foretell pid oid gs
    in (adjustments, Cost.plusComponents adjustments actionCost)
 
 -- Every card this player may foretell right now -- what Action.Foretell is built
 -- from, and the shape Plot.plottable has.
-foretellable :: Map.Map ObjectId ProjectedCharacteristics -> PlayerId -> GameState -> [ObjectId]
+foretellable :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 foretellable offBoard pid gs = filter (\oid -> canForetell offBoard pid oid gs) (Game.zoneMembers Zone.Hand pid gs)
 
 -- CR 702.143a: pay {2} and exile the card from hand face down, leaving it a
@@ -178,7 +174,7 @@ foretellable offBoard pid gs = filter (\oid -> canForetell offBoard pid oid gs) 
 -- granted cost to a seat that may look at the card
 -- (Parun.Engine.PlayerView.objectView). Parun.PlayerViewSpec's "CR 702.143e a
 -- foretold card shows the foretell cost Dream Devourer gave it" proves it.
-foretell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> ObjectId -> Game ()
+foretell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 foretell perform pid oid = do
   before <- State.get
   Monad.when (canForetell Map.empty pid oid before) $ do
@@ -204,7 +200,7 @@ foretell perform pid oid = do
 -- Scryfall @o:"foretell" -kw:foretell@, 2026-09-26, names none (Dream Devourer
 -- and Bohn, Beguiling Balladeer both grant the reduction). Both grant the same
 -- {2}, so the first reduction is the only one.
-reductionOf :: ForetellCost Keyword -> Maybe ManaCost.ManaCost
+reductionOf :: ForetellCost.ForetellCost Keyword.Type.Keyword -> Maybe ManaCost.ManaCost
 reductionOf payload = case payload of
   ForetellCost.Stated _ -> Nothing
   ForetellCost.ManaCostReducedBy amount -> Just amount
@@ -214,7 +210,7 @@ reductionOf payload = case payload of
 --
 -- The funnel's instantiation, a settled count rather than a Quantity: nothing
 -- here is resolving, so there is no CR 608.2h moment to evaluate one at.
-riders :: EntryRiders.EntryRiders Natural ability
+riders :: EntryRiders.EntryRiders Natural.Natural ability
 riders =
   EntryRiders.defaultValue {EntryRiders.exiledFaceDown = True}
 
@@ -245,7 +241,7 @@ riders =
 -- No GameEvent rides along, where Plot.becomePlotted records one: CR 702.143c's
 -- "foretelling a card" is the special action alone, so `foretell` above records
 -- GameEvent.PlayerActed and CR 702.143d's route records nothing.
-becomeForetold :: Maybe ManaCost.ManaCost -> ObjectId -> GameState -> GameState
+becomeForetold :: Maybe ManaCost.ManaCost -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomeForetold reduction newId gs =
   gs
     { GameState.objects =

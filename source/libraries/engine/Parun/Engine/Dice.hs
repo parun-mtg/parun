@@ -23,16 +23,15 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Filter as Filter
-import Parun.Types.Game (Game)
-import Parun.Types.GameEvent (GameEvent)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermissionLimit as PermissionLimit
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollModifier as RollModifier
@@ -49,7 +48,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- once-per-instruction posture: that one is Edgar, King of Figaro's printed
 -- "the first time you flip one or more coins each turn", plain card text with no
 -- rule behind it, and no printing of a die-roll modifier says anything like it.
-modifiersFor :: PlayerId -> Game [(Maybe ObjectId, ModifiedRoll.ModifiedRoll)]
+modifiersFor :: PlayerId.PlayerId -> Game.Type.Game [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)]
 modifiersFor pid = fmap (PlayerEffect.rollModifiers pid) State.get
 
 -- | CR 706.2b's first step: which of the modifiers in force offer a REROLL of a
@@ -71,7 +70,7 @@ modifiersFor pid = fmap (PlayerEffect.rollModifiers pid) State.get
 -- `reach` picks the offers that reach that many dice (Parun.Types.RerollReach).
 -- `natural` is Nothing where the offer is over several dice at once, and then
 -- a modifier stating a number is not one of them; no printing states both.
-rerollOffers :: RerollReach.RerollReach -> Natural.Natural -> Maybe Natural.Natural -> [(Maybe ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId, ModifiedRoll.ModifiedRoll)]
+rerollOffers :: RerollReach.RerollReach -> Natural.Natural -> Maybe Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)]
 rerollOffers reach sides natural modifiers =
   let matches modifier =
         ModifiedRoll.modifier modifier == RollModifier.Reroll reach
@@ -87,7 +86,7 @@ rerollOffers reach sides natural modifiers =
 -- reaching that die alone and stating no number, `rerollOffers`'s Nothing:
 -- docs/decisions.md, "Whether Monitor Monitor rerolls a Die creature outside a
 -- roll". One with no object behind it has no payer and is not offered.
-shownDieRerolls :: GameState -> [(ObjectId, ModifiedRoll.ModifiedRoll, ObjectId, PlayerId)]
+shownDieRerolls :: GameState.GameState -> [(ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, ObjectId.ObjectId, PlayerId.PlayerId)]
 shownDieRerolls gs =
   [ (stated, offer, die, roller)
   | die <- Game.diceOnBattlefield gs,
@@ -103,7 +102,7 @@ shownDieRerolls gs =
 --
 -- `natural` is not read: it is a reroll's narrowing (Clam-I-Am), and no
 -- increase-or-decrease printing states one.
-adjustOffers :: Natural.Natural -> [(Maybe ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId, ModifiedRoll.ModifiedRoll, Natural.Natural)]
+adjustOffers :: Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, Natural.Natural)]
 adjustOffers sides modifiers =
   let amountOf (stated, modifier) = case ModifiedRoll.modifier modifier of
         RollModifier.Reroll _ -> Nothing
@@ -123,7 +122,7 @@ adjustOffers sides modifiers =
 -- "CR 706.2b the roller picks among their own modifiers").
 --
 -- FILTERED, NOT TRUSTED: an index past the end takes the first.
-pickModifier :: PlayerId -> (a -> Maybe (Natural.Natural, Natural.Natural)) -> [(PlayerId, Maybe ObjectId, a)] -> Game (Maybe ((PlayerId, Maybe ObjectId, a), [(PlayerId, Maybe ObjectId, a)]))
+pickModifier :: PlayerId.PlayerId -> (a -> Maybe (Natural.Natural, Natural.Natural)) -> [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)] -> Game.Type.Game (Maybe ((PlayerId.PlayerId, Maybe ObjectId.ObjectId, a), [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)]))
 pickModifier roller dieOf candidates = case candidates of
   [] -> pure Nothing
   first : rest
@@ -142,7 +141,7 @@ pickModifier roller dieOf candidates = case candidates of
 -- the modifier's "you" (CR 109.5). A
 -- budgeted modifier with no object behind it has nowhere to be spent and is not
 -- offered; no printing has one.
-withinLimit :: GameState -> PlayerId -> Maybe ObjectId -> ModifiedRoll.ModifiedRoll -> Bool
+withinLimit :: GameState.GameState -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> Bool
 withinLimit gs payer stated modifier =
   let unspent = case stated of
         Nothing -> False
@@ -162,7 +161,7 @@ withinLimit gs payer stated modifier =
 -- Fortune's "tap an untapped Wall you control" taps any Wall, whichever Wall
 -- states it. The scenario
 -- cr-706-2b-offers-from-walls-nothing-tells-apart-are-one-question proves it.
-sameOffer :: (PlayerId, Maybe ObjectId, ModifiedRoll.ModifiedRoll) -> (PlayerId, Maybe ObjectId, ModifiedRoll.ModifiedRoll) -> Bool
+sameOffer :: (PlayerId.PlayerId, Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll) -> (PlayerId.PlayerId, Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll) -> Bool
 sameOffer (payer, stated, offer) (payer', stated', offer') =
   payer == payer' && case (ModifiedRoll.cost offer, ModifiedRoll.cost offer') of
     (Nothing, Nothing) -> True
@@ -199,7 +198,7 @@ readsNoStater cost = maybe False (null . ManaCost.unwrap) (Cost.mana cost) && al
       _ -> False
 
 -- | Spend a modifier's budget once it is taken; a no-op for an unbudgeted one.
-spendLimit :: Maybe ObjectId -> ModifiedRoll.ModifiedRoll -> GameState -> GameState
+spendLimit :: Maybe ObjectId.ObjectId -> ModifiedRoll.ModifiedRoll -> GameState.GameState -> GameState.GameState
 spendLimit stated modifier gs = case stated of
   Just oid
     | ModifiedRoll.limit modifier /= PermissionLimit.Unlimited ->
@@ -244,7 +243,7 @@ spendLimit stated modifier gs = case stated of
 -- instruction then binds nothing and reads an unbound slot. Unreachable from card
 -- data -- every ignore comes from a row that added the die it ignores -- and so
 -- defensive.
-ignoreLowest :: (Ord k) => PlayerId -> (a -> Integer) -> (a -> k) -> (a -> (Natural.Natural, PlayerId, [GameEvent], [Natural.Natural])) -> Natural.Natural -> [a] -> Game [a]
+ignoreLowest :: (Ord k) => PlayerId.PlayerId -> (a -> Integer) -> (a -> k) -> (a -> (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural])) -> Natural.Natural -> [a] -> Game.Type.Game [a]
 ignoreLowest roller valueOf keyOf shownOf n rolls = case NonEmpty.nonEmpty rolls of
   Just held | n > 0 -> do
     let low = minimum (fmap valueOf held)

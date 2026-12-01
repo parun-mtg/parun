@@ -15,7 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CombatEffectSpec as CombatEffectSpec
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
@@ -1574,7 +1574,7 @@ conditionalAttackRequirementSpec s registry = Spec.describe s "ConditionalAttack
 -- second, counting the asks. The first answer is ILLEGAL rather than
 -- unaffordable, which is CR 508.1's preamble reached through CR 508.1d instead of
 -- through CR 508.1j.
-declineThenAttackAnswer :: Prompt.Prompt r -> State.State Natural r
+declineThenAttackAnswer :: Prompt.Prompt r -> State.State Natural.Natural r
 declineThenAttackAnswer p = case p of
   Prompt.DeclareAttackers _ _ candidates -> do
     asked <- State.get
@@ -1584,7 +1584,7 @@ declineThenAttackAnswer p = case p of
 
 -- declineThenAttackAnswer's twin for CR 509.1a: no blocks the first time, every
 -- candidate on the first attacker the second.
-declineThenBlockAnswer :: Prompt.Prompt r -> State.State Natural r
+declineThenBlockAnswer :: Prompt.Prompt r -> State.State Natural.Natural r
 declineThenBlockAnswer p = case p of
   Prompt.DeclareBlockers _ _ mine attackers -> do
     asked <- State.get
@@ -1643,7 +1643,7 @@ declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
 
 -- `answer`, recording beside its count the CR 734.1 note `pid` holds at each
 -- declaration of attackers or blockers it is asked.
-notedAt :: PlayerId.PlayerId -> (Prompt.Prompt r -> State.State Natural r) -> Asked.Asked GameState.GameState r -> State.State (Natural, [Maybe Undoing.Undoing]) r
+notedAt :: PlayerId.PlayerId -> (Prompt.Prompt r -> State.State Natural.Natural r) -> Asked.Asked GameState.GameState r -> State.State (Natural.Natural, [Maybe Undoing.Undoing]) r
 notedAt pid answer asked = do
   (n, seen) <- State.get
   let prompt = Asked.prompt asked

@@ -18,7 +18,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event as Event
@@ -32,18 +32,16 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
-import Parun.Types.Card (Card)
-import Parun.Types.Cost (Cost)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Effect as Effect
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
-import Parun.Types.Keyword (Keyword)
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
@@ -51,7 +49,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
@@ -62,7 +60,7 @@ import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
 import qualified Parun.Types.PlaneswalkedFrom as PlaneswalkedFrom
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
@@ -73,7 +71,7 @@ import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerSource as TriggerSource
-import Parun.Types.TriggeredAbility (TriggeredAbility)
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -81,14 +79,14 @@ import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 
 -- | CR 901.3: this player's planar deck, top first; under CR 901.15c, the
 -- communal one.
-deckOf :: PlayerId -> GameState -> [ObjectId]
+deckOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 deckOf pid gs = Game.sideDeckOf SideDeck.Planar (Plane.planarDeckHolder pid gs) gs
 
 -- | CR 901.15c: under the single planar deck option, every planar card any
 -- seat holds, gathered into one deck under the lowest seat keyed, in seat order.
 -- Nothing otherwise. For a game rebuilt from its cards, which regroups them by
 -- owner (Parun.Engine.Setup's restart and subgame return).
-gather :: GameState -> GameState
+gather :: GameState.GameState -> GameState.GameState
 gather gs
   | GameSettings.singlePlanarDeck (MatchScope.settings (GameState.match gs)) =
       Game.overSideDecks SideDeck.Planar (\decks -> maybe decks (\(holder, _) -> Map.singleton holder (Foldable.fold decks)) (Map.lookupMin decks)) gs
@@ -100,17 +98,17 @@ gather gs
 -- player owns one (Parun.Engine.Departure.objectsLeaveWith).
 -- Parun.PlanechaseSpec's "CR 901.15b the communal planar deck stays when the
 -- player who brought it leaves" proves it.
-communalDeck :: GameState -> Set.Set ObjectId
+communalDeck :: GameState.GameState -> Set.Set ObjectId.ObjectId
 communalDeck gs
   | GameSettings.singlePlanarDeck (MatchScope.settings (GameState.match gs)) = foldMap (Set.fromList . Foldable.toList) (Game.sideDecksOf SideDeck.Planar gs)
   | otherwise = Set.empty
 
 -- | CR 901.1: is this a Planechase game? Some player brought a planar deck.
-isPlanechase :: GameState -> Bool
+isPlanechase :: GameState.GameState -> Bool
 isPlanechase gs = not (Map.null (Game.sideDecksOf SideDeck.Planar gs))
 
 -- | CR 901.4: the face-up plane and phenomenon cards.
-faceUp :: GameState -> [ObjectId]
+faceUp :: GameState.GameState -> [ObjectId.ObjectId]
 faceUp gs = filter (`Plane.isPlanarCard` gs) (Set.toAscList (GameState.command gs))
 
 -- | CR 701.31a: may this player planeswalk? Only in a Planechase game, and only
@@ -119,7 +117,7 @@ faceUp gs = filter (`Plane.isPlanarCard` gs) (Set.toAscList (GameState.command g
 -- (CR 901.8, 901.12b):
 -- data/scenarios/planechase/cr-901-12b-the-active-team-s-primary-player-controls-the-plane.json
 -- proves it.
-canPlaneswalk :: PlayerId -> GameState -> Bool
+canPlaneswalk :: PlayerId.PlayerId -> GameState.GameState -> Bool
 canPlaneswalk pid gs = isPlanechase gs && List.elem pid (Plane.planarControllers gs)
 
 -- | CR 901.14a: the Grand Melee turn marker a plane this player turns face up
@@ -130,7 +128,7 @@ canPlaneswalk pid gs = isPlanechase gs && List.elem pid (Plane.planarControllers
 -- Implementation-defined: CR 901.6's heir of a departed holder can carry two
 -- markers' planar control, and the CR does not say under which their plane
 -- comes.
-markerOf :: PlayerId -> GameState -> Maybe Natural
+markerOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Type.Natural
 markerOf pid gs =
   let theirs = [m | m <- GameState.turnMarkers gs, Plane.markerController m gs == Just pid]
       worked = [m | m <- theirs, Just (TurnMarker.number m) == Turn.workedMarker gs]
@@ -138,7 +136,7 @@ markerOf pid gs =
 
 -- | CR 901.6: the controller of this face-up plane or phenomenon card on `gs`
 -- (Plane.planarControllerOf).
-controllerOfFaceUp :: ObjectId -> GameState -> Maybe PlayerId
+controllerOfFaceUp :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 controllerOfFaceUp oid gs = Game.lookupObject oid gs >>= (`Plane.planarControllerOf` gs)
 
 -- | CR 701.31b: put each face-up plane and phenomenon card on the bottom of its
@@ -154,7 +152,7 @@ controllerOfFaceUp oid gs = Game.lookupObject oid gs >>= (`Plane.planarControlle
 -- 901.11c), and the plane turned up comes under this player's marker
 -- (markerOf). Parun.PlanechaseSpec's "CR 901.11c a Grand Melee planeswalk
 -- walks away from every face-up plane" proves it.
-planeswalk :: PlaneswalkCause.PlaneswalkCause -> PlaneswalkAway.PlaneswalkAway -> Maybe [ObjectId] -> PlayerId -> Game ()
+planeswalk :: PlaneswalkCause.PlaneswalkCause -> PlaneswalkAway.PlaneswalkAway -> Maybe [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game ()
 planeswalk cause from to pid = proposed cause pid $ do
   now <- State.get
   let leaves oid = case from of
@@ -170,7 +168,7 @@ planeswalk cause from to pid = proposed cause pid $ do
 
 -- CR 901.11b: does a planeswalk away from these face-up cards walk away from a
 -- plane? Read before they go to the bottom.
-walkedFrom :: GameState -> [ObjectId] -> PlaneswalkedFrom.PlaneswalkedFrom
+walkedFrom :: GameState.GameState -> [ObjectId.ObjectId] -> PlaneswalkedFrom.PlaneswalkedFrom
 walkedFrom gs away =
   let isPlane oid = maybe False (not . Plane.isPhenomenonFace) (Game.faceOf oid gs)
    in case filter isPlane away of
@@ -180,7 +178,7 @@ walkedFrom gs away =
 -- CR 614.1a: propose this player's planeswalk for this cause, and perform it
 -- unless a replacement took its place. Nothing for a player CR 701.31a does not
 -- let planeswalk.
-proposed :: PlaneswalkCause.PlaneswalkCause -> PlayerId -> Game () -> Game ()
+proposed :: PlaneswalkCause.PlaneswalkCause -> PlayerId.PlayerId -> Game.Type.Game () -> Game.Type.Game ()
 proposed cause pid perform = do
   gs <- State.get
   Monad.when (canPlaneswalk pid gs) $ do
@@ -192,10 +190,10 @@ proposed cause pid perform = do
 -- nothing here records an event. Bounded by the deck's size, so a deck of
 -- phenomena alone ends with none face up rather than looping. In Grand Melee
 -- the plane comes under the turn marker given (CR 901.14a).
-setStartingPlane :: Maybe Natural -> PlayerId -> Game ()
+setStartingPlane :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Game.Type.Game ()
 setStartingPlane marker pid = do
   gs <- State.get
-  let go :: Int -> Game ()
+  let go :: Int -> Game.Type.Game ()
       go n = Monad.when (n > 0) $ do
         turned <- turnUpTop marker pid
         g <- State.get
@@ -209,7 +207,7 @@ setStartingPlane marker pid = do
 -- order, under that marker. Nothing outside a Planechase game.
 -- Parun.PlanechaseSpec's "CR 901.14a each player with a turn marker sets a
 -- starting plane" proves it.
-setStartingPlanes :: Game ()
+setStartingPlanes :: Game.Type.Game ()
 setStartingPlanes = do
   gs <- State.get
   Monad.when (isPlanechase gs) $
@@ -245,7 +243,7 @@ setStartingPlanes = do
 -- controlled. Then a face-up card whose marker is gone goes to the bottom too
 -- (markerlessToBottom). Parun.PlanechaseSpec's "CR 901.14b a departing marker
 -- holder's planes go to the bottom and nobody planeswalks" proves it.
-playersLeft :: GameState -> [PlayerId] -> Game ()
+playersLeft :: GameState.GameState -> [PlayerId.PlayerId] -> Game.Type.Game ()
 playersLeft before pids = do
   let owned oid = maybe False (\obj -> List.elem (Object.owner obj) pids) (Game.lookupObject oid before)
       left = filter owned (faceUp before)
@@ -273,7 +271,7 @@ playersLeft before pids = do
 -- planeswalks (docs/decisions.md, "Where a removed turn marker's planes go").
 -- Nothing outside Grand Melee. Parun.PlanechaseSpec's "CR 807.4g a removed
 -- turn marker's plane goes to the bottom" proves it.
-markerlessToBottom :: Game ()
+markerlessToBottom :: Game.Type.Game ()
 markerlessToBottom = do
   gs <- State.get
   let numbers = fmap TurnMarker.number (GameState.turnMarkers gs)
@@ -281,12 +279,12 @@ markerlessToBottom = do
   Monad.when (Plane.isGrandMelee gs) (bottomAll (filter gone (faceUp gs)))
 
 -- CR 901.10a: every planeswalking ability on the stack ceases to exist.
-ceasePlaneswalking :: GameState -> GameState
+ceasePlaneswalking :: GameState.GameState -> GameState.GameState
 ceasePlaneswalking gs = List.foldl' (flip Game.cease) gs (filter (`isPlaneswalkingAbility` gs) (Game.allStacks gs))
 
 -- | CR 901.8: is this object a planeswalking ability? Read as CR 901.8's own
 -- inherent ability, which is the rule's and not a card's.
-isPlaneswalkingAbility :: ObjectId -> GameState -> Bool
+isPlaneswalkingAbility :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isPlaneswalkingAbility oid gs = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfInherentTrigger inherent) -> InherentTriggerSource.ability inherent == planeswalkingAbility
   _ -> False
@@ -300,7 +298,7 @@ isPlaneswalkingAbility oid gs = case fmap Object.source (Game.lookupObject oid g
 -- plane, "away from a plane"), marking every CR 610.3 and 610.4 watch on it
 -- (Parun.Engine.MoveDuration.markPlaneswalked). CR 103.7's starting plane is turned up by
 -- turnUpTop alone, CR 901.5 letting nothing trigger.
-encounterTop :: Maybe Natural -> PlayerId -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId -> Game ()
+encounterTop :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 encounterTop marker pid walked away = do
   turned <- turnUpTop marker pid
   Monad.forM_ turned $ \oid -> do
@@ -315,7 +313,7 @@ encounterTop marker pid walked away = do
 -- "away from" triggers once. Effects lasting "until a player planeswalks" end
 -- once. Parun.PlanechaseSpec's "CR 701.31d Spatial Merging planeswalks to two
 -- planes at once" proves it.
-encounterAll :: Maybe Natural -> PlayerId -> [ObjectId] -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId -> Game ()
+encounterAll :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 encounterAll marker pid cards walked away = do
   turned <- Monad.filterM (turnUp marker pid) cards
   Monad.unless (null turned) (State.modify' MoveDuration.markPlaneswalked)
@@ -327,7 +325,7 @@ encounterAll marker pid cards walked away = do
 -- planeswalk, each the source of no triggered ability on the stack or among
 -- `waiting`, the abilities triggered on events not yet scanned
 -- (Parun.Engine.Archenemy.abandonedBySba's reason).
-spentPhenomena :: [PendingTrigger.PendingTrigger] -> GameState -> [ObjectId]
+spentPhenomena :: [PendingTrigger.PendingTrigger] -> GameState.GameState -> [ObjectId.ObjectId]
 spentPhenomena waiting gs =
   let phenomena = filter (\oid -> maybe False Plane.isPhenomenonFace (Game.faceOf oid gs)) (faceUp gs)
       onStack oid = any (fromSource oid) (Game.allStacks gs)
@@ -345,7 +343,7 @@ spentPhenomena waiting gs =
 -- Off the communal deck, the card keeps the owner CR 901.15b gave it there:
 -- `pid`, the planar controller at every caller. See docs/decisions.md, "Who
 -- owns a face-up card off the communal planar deck".
-turnUpTop :: Maybe Natural -> PlayerId -> Game (Maybe ObjectId)
+turnUpTop :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
 turnUpTop marker pid = do
   gs <- State.get
   case deckOf pid gs of
@@ -354,7 +352,7 @@ turnUpTop marker pid = do
 
 -- turnUpTop for a card anywhere in this player's planar deck (Spatial
 -- Merging's revealed planes). False, and nothing done, for a card not in it.
-turnUp :: Maybe Natural -> PlayerId -> ObjectId -> Game Bool
+turnUp :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
 turnUp marker pid card = do
   gs <- State.get
   let holder = Plane.planarDeckHolder pid gs
@@ -374,7 +372,7 @@ turnUp marker pid card = do
 -- theirs on the bottom in the order they choose (CR 401.4, and Spatial
 -- Merging's ruling of 2012-06-01), asked at two or more, the answer read from
 -- the bottom inward as Prompt.ArrangeLibraryArrivals says.
-bottomAll :: [ObjectId] -> Game ()
+bottomAll :: [ObjectId.ObjectId] -> Game.Type.Game ()
 bottomAll away = do
   gs <- State.get
   let owners = ListUtils.nubOrd (Maybe.mapMaybe (fmap Object.owner . (`Game.lookupObject` gs)) away)
@@ -393,7 +391,7 @@ bottomAll away = do
 -- make it a new object. Plane.phenomenonOwnerOf reads the old id's record.
 -- Unobserved, as playersLeft's phenomenon gate is: it needs a planeswalk while
 -- that ability waits.
-toBottom :: ObjectId -> Game ()
+toBottom :: ObjectId.ObjectId -> Game.Type.Game ()
 toBottom oid = State.modify' $ \gs ->
   maybe gs (\obj -> Event.turnFaceDownToBottom SideDeck.Planar (Plane.planarDeckHolder (Object.owner obj) gs) oid gs) (Game.lookupObject oid gs)
 
@@ -403,7 +401,7 @@ toBottom oid = State.modify' $ \gs ->
 -- caused by the special action, and an effect's roll and every reroll are an
 -- instruction's (`rollFor`), so the count is CR 901.9's "times they have
 -- previously taken this action" (Fractured Powerstone's ruling).
-rollsThisTurn :: PlayerId -> GameState -> Natural
+rollsThisTurn :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 rollsThisTurn pid gs =
   let rolled logged = case LoggedEvent.event logged of
         GameEvent.PlanarDieRolled r -> PlanarDieRolled.roller r == pid && PlanarDieRolled.cause r == PlanarRollCause.SpecialAction
@@ -411,7 +409,7 @@ rollsThisTurn pid gs =
    in Natural.length (filter rolled (Foldable.toList (Turn.eventsThisTurn gs)))
 
 -- | CR 901.9: {1} for each earlier roll this turn, so the first is free.
-rollCost :: PlayerId -> GameState -> Cost Keyword
+rollCost :: PlayerId.PlayerId -> GameState.GameState -> Cost.Type.Cost Keyword.Keyword
 rollCost pid gs =
   let n = rollsThisTurn pid gs
    in Cost.Type.MkCost
@@ -421,7 +419,7 @@ rollCost pid gs =
 
 -- | CR 116.2i / 901.9: may this player roll the planar die now? The active
 -- player, in a main phase of their turn with an empty stack, able to pay.
-canRoll :: PlayerId -> GameState -> Bool
+canRoll :: PlayerId.PlayerId -> GameState.GameState -> Bool
 canRoll pid gs =
   isPlanechase gs
     && Turn.sorcerySpeedWindow pid gs
@@ -430,7 +428,7 @@ canRoll pid gs =
 -- | CR 901.3a: a six-sided die with one Planeswalker face, one chaos face and
 -- four blank ones. Which number stands for which face is parun's; anything the
 -- answerer returns outside 1 to 6 is blank.
-faceOf :: Natural -> PlanarDieFace.PlanarDieFace
+faceOf :: Natural.Type.Natural -> PlanarDieFace.PlanarDieFace
 faceOf n = case n of
   5 -> PlanarDieFace.Chaos
   6 -> PlanarDieFace.Planeswalker
@@ -440,7 +438,7 @@ faceOf n = case n of
 -- performer's Settle always carries a thrower (Resolve.Effect.settleWith), so a
 -- road with none rolls nothing. A payment that fails restores the state,
 -- Parun.Engine.Companion.take's posture, and nothing is rolled.
-roll :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> Game ()
+roll :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Game.Type.Game ()
 roll perform pid = do
   before <- State.get
   Monad.when (canRoll pid before) $ do
@@ -458,7 +456,7 @@ roll perform pid = do
 -- recorded a PlanarDieRolled with no face first
 -- (Resolve.Effect.throwSettled's `recordRerolls`). Outside a Planechase game
 -- nothing is rolled (Fractured Powerstone's ruling).
-rollFor :: (Throw.Throw -> Game [Natural]) -> PlanarRollCause.PlanarRollCause -> PlayerId -> Game ()
+rollFor :: (Throw.Throw -> Game.Type.Game [Natural.Type.Natural]) -> PlanarRollCause.PlanarRollCause -> PlayerId.PlayerId -> Game.Type.Game ()
 rollFor thrown cause pid = do
   planechase <- State.gets isPlanechase
   Monad.when planechase $ do
@@ -478,11 +476,11 @@ rollFor thrown cause pid = do
 -- Parun.Engine.Event.Trigger.inherentTriggers. Planechase games have it; it "has
 -- no source and is controlled by the player whose planar die roll caused it to
 -- trigger", which is each player holding it with themselves as its "you".
-abilities :: GameState -> [(PlayerId, TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]
+abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs = if isPlanechase gs then fmap (\pid -> (pid, planeswalkingAbility)) (Map.keys (GameState.players gs)) else []
 
 -- | CR 901.8's text: "Whenever you roll the Planeswalker symbol on the planar
 -- die, planeswalk."
-planeswalkingAbility :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+planeswalkingAbility :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 planeswalkingAbility =
   Mint.trigger (TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Planeswalker))) (Seq.singleton (Effect.Planeswalk (Planeswalk.MkPlaneswalk Nothing PlaneswalkAway.FromEveryCard)))

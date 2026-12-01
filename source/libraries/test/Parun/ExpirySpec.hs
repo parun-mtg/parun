@@ -24,7 +24,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
@@ -1184,7 +1184,7 @@ castingFromExile oid p = case p of
 
 -- Whole steps, through the real turn machinery, until that turn number begins or
 -- the game ends. Bounded so a rules bug cannot hang the suite rather than fail.
-runToTurn :: (forall r. Prompt.Prompt r -> r) -> Natural -> GameState.GameState -> GameState.GameState
+runToTurn :: (forall r. Prompt.Prompt r -> r) -> Natural.Natural -> GameState.GameState -> GameState.GameState
 runToTurn answer turn =
   let go budget gs =
         if budget <= 0 || TurnRegisters.turnNumber (GameState.turn gs) >= turn || Maybe.isJust (GameState.result gs)

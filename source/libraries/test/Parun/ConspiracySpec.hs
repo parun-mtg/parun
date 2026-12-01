@@ -50,7 +50,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Conspiracy as Conspiracy
@@ -80,7 +80,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
@@ -128,8 +128,8 @@ zoneNames zone pid gs = fmap (\oid -> maybe (CardName.MkCardName (Text.pack "?")
 data Asked
   = DeclaredBy PlayerId.PlayerId
   | DrewFrom [PlayerId.PlayerId]
-  | NamedBy PlayerId.PlayerId ObjectId
-  | KeptAmong PlayerId.PlayerId [[ObjectId]]
+  | NamedBy PlayerId.PlayerId ObjectId.ObjectId
+  | KeptAmong PlayerId.PlayerId [[ObjectId.ObjectId]]
   | Shuffled Int
   deriving (Eq, Show)
 
@@ -157,7 +157,7 @@ recording pick p = case p of
 
 -- `recording 0`, but keeping the hand at index `keep` of those CR 315.5a
 -- offers, and recording that ask and the size of every shuffle after it.
-keeping :: Natural -> Prompt.Prompt r -> State.State [Asked] r
+keeping :: Natural.Natural -> Prompt.Prompt r -> State.State [Asked] r
 keeping keep p = case p of
   Prompt.KeepHand _ pid hands -> do
     State.modify' (KeptAmong pid (NonEmpty.toList hands) :)
@@ -172,7 +172,7 @@ keeping keep p = case p of
       _ -> False
 
 -- `started`, answered by `keeping keep`.
-startedKeeping :: Natural -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (GameState.GameState, [Asked])
+startedKeeping :: Natural.Natural -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (GameState.GameState, [Asked])
 startedKeeping keep matchup =
   let ((_, gs), asked) = State.runState (Engine.runGame (keeping keep) (Setup.emptyGame (fmap fst matchup)) (Setup.newGame S.performer matchup)) []
    in (gs, reverse asked)
@@ -191,7 +191,7 @@ draws :: [Asked] -> [[PlayerId.PlayerId]]
 draws asked = [pids | DrewFrom pids <- asked]
 
 -- Run the upkeep of the given turn, with the given player active.
-upkeep :: PlayerId.PlayerId -> Natural -> GameState.GameState -> GameState.GameState
+upkeep :: PlayerId.PlayerId -> Natural.Natural -> GameState.GameState -> GameState.GameState
 upkeep active turn gs =
   S.runPure
     S.identityAnswer
@@ -569,9 +569,9 @@ bonded land bond =
 -- Alice casts this card off her hand and both players pass until the stack is
 -- empty, taking every optional and the first card each search offers; with
 -- what each search offered.
-casting :: ObjectId -> GameState.GameState -> ([[ObjectId]], GameState.GameState)
+casting :: ObjectId.ObjectId -> GameState.GameState -> ([[ObjectId.ObjectId]], GameState.GameState)
 casting oid gs =
-  let answer :: Prompt.Prompt r -> State.State [[ObjectId]] r
+  let answer :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
       answer p = case p of
         Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
         Prompt.Search _ _ offered cap -> do
@@ -592,12 +592,12 @@ renaming p = case p of
 
 -- The one card in this player's command zone, Nothing unless there is exactly
 -- one.
-commandCard :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId
+commandCard :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 commandCard pid gs = case Game.zoneMembers Zone.Command pid gs of
   [oid] -> Just oid
   _ -> Nothing
 
-isFaceDown :: ObjectId -> GameState.GameState -> Bool
+isFaceDown :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFaceDown oid gs = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs)
 
 -- A creature that came under this player's control this turn (CR 302.6).

@@ -20,7 +20,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Emperor as Emperor
@@ -39,27 +39,24 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Decider as Decider
-import Parun.Types.Departure (Departure)
 import qualified Parun.Types.Departure as Departure
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
-import Parun.Types.Result (Result)
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
@@ -71,7 +68,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- Mark a player as having left, with the reason they left, and perform
 -- everything the rules attach to that moment.
-depart :: Departure -> PlayerId -> Game ()
+depart :: Departure.Departure -> PlayerId.PlayerId -> Game.Type.Game ()
 depart reason pid = departTogether True reason [pid]
 
 -- Mark a SET of players as having left at once -- CR 104.3b's players losing in
@@ -110,7 +107,7 @@ depart reason pid = departTogether True reason [pid]
 -- meet (CR 614.1a): False only for CR 104.2b's win, which parun spells as the
 -- winner's opponents leaving but which is no loss of theirs -- Lich's Mirror's
 -- ruling gives it no effect against "wins the game".
-departTogether :: Bool -> Departure -> [PlayerId] -> Game ()
+departTogether :: Bool -> Departure.Departure -> [PlayerId.PlayerId] -> Game.Type.Game ()
 departTogether replacing reason named = Monad.join (leaveTogether Nothing replacing reason named)
 
 -- `departTogether` up to CR 800.4a's fourth clause, which it hands back rather
@@ -124,7 +121,7 @@ departTogether replacing reason named = Monad.join (leaveTogether Nothing replac
 -- pre-pass board (through `losing`) for CR 704.3's reason: a Lich's Mirror the
 -- same pass destroys still replaces the loss (Event.applyReplacementsIn).
 -- Nothing reads the live board.
-leaveTogether :: Maybe GameState -> Bool -> Departure -> [PlayerId] -> Game (Game ())
+leaveTogether :: Maybe GameState.GameState -> Bool -> Departure.Departure -> [PlayerId.PlayerId] -> Game.Type.Game (Game.Type.Game ())
 leaveTogether asOf replacing reason named = losing asOf replacing reason named >>= leaveAll
 
 -- Who leaves, and why, when these players would: `leaveTogether` up to its
@@ -132,7 +129,7 @@ leaveTogether asOf replacing reason named = losing asOf replacing reason named >
 -- Split out so Parun.Engine.Sba can offer a check's losses before the check
 -- moves anything, and run what replaced them while the moves are still
 -- contested (Scratch.contested).
-losing :: Maybe GameState -> Bool -> Departure -> [PlayerId] -> Game [(Departure, PlayerId)]
+losing :: Maybe GameState.GameState -> Bool -> Departure.Departure -> [PlayerId.PlayerId] -> Game.Type.Game [(Departure.Departure, PlayerId.PlayerId)]
 losing asOf replacing reason named = do
   before <- State.get
   -- CR 104.3 / 614.1a: each loss is one event, whatever its reasons, offered to
@@ -168,7 +165,7 @@ losing asOf replacing reason named = do
   pure (filter (\(why, pid) -> why /= Departure.Lost || not (spared pid)) leaving)
 
 -- `leaveTogether`'s departures, for the players `losing` named.
-leaveAll :: [(Departure, PlayerId)] -> Game (Game ())
+leaveAll :: [(Departure.Departure, PlayerId.PlayerId)] -> Game.Type.Game (Game.Type.Game ())
 leaveAll departing = do
   continues <- State.gets continuesAfterDeparture
   before <- State.get
@@ -220,7 +217,7 @@ leaveAll departing = do
 -- Parun.Engine.PlayerEffect.precludes asks them of the whole team, so no member a
 -- can't-lose effect covers loses in the first place. A conceding player leaves
 -- before they lose (CR 104.3a), so CR 810.8b still takes the team.
-teamFallsWith :: Departure -> [PlayerId] -> GameState -> [(Departure, PlayerId)]
+teamFallsWith :: Departure.Departure -> [PlayerId.PlayerId] -> GameState.GameState -> [(Departure.Departure, PlayerId.PlayerId)]
 teamFallsWith reason leaving gs =
   let teams = Game.teams gs
       followed pid = List.notElem pid leaving && any (Teams.sameTeam teams pid) leaving
@@ -247,7 +244,7 @@ teamFallsWith reason leaving gs =
 --
 -- A bare Bool, following Engine.skipsDraw: a proposition read by one `if`, with
 -- no third state to model, naming the CAPABILITY rather than the cause.
-continuesAfterDeparture :: GameState -> Bool
+continuesAfterDeparture :: GameState.GameState -> Bool
 continuesAfterDeparture gs = length (GameState.seating gs) > 2
 
 -- CR 800.4a, first clause: every object owned by the departing player leaves the
@@ -315,7 +312,7 @@ continuesAfterDeparture gs = length (GameState.seating gs) > 2
 --
 --   * any other row whose VALUE names a departing object; Event.leaveTheGame
 --     says why each of those stays.
-objectsLeaveWith :: GameState -> PlayerId -> GameState -> GameState
+objectsLeaveWith :: GameState.GameState -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 objectsLeaveWith asOf pid gs =
   let -- CR 800.4n: objects the player owns in the ante do not leave the game,
       -- an exception to CR 800.4a.
@@ -438,7 +435,7 @@ objectsLeaveWith asOf pid gs =
 -- drop its effect through Expiry.sweepConditional, but a sweep runs only at the
 -- next settle or the end of an instruction, and the gap between the two is
 -- exactly the difference between the rule and an approximation of it.
-controlEffectsEnd :: PlayerId -> GameState -> GameState
+controlEffectsEnd :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 controlEffectsEnd pid gs =
   let heldBy decider = case decider of
         Decider.MkDecider d -> d == pid
@@ -476,7 +473,7 @@ controlEffectsEnd pid gs =
 -- Opponent rides its own static ability, never a floating row; a floating row
 -- naming somebody else would need the recipient re-derived here rather than
 -- this field read.
-givesControlOnEntryTo :: PlayerId -> ActiveReplacement.ActiveReplacement -> Bool
+givesControlOnEntryTo :: PlayerId.PlayerId -> ActiveReplacement.ActiveReplacement -> Bool
 givesControlOnEntryTo pid active =
   ActiveReplacement.controller active == pid
     && Replacement.bucketOfEffect (ActiveReplacement.effect active) == ReplacementBucket.ControlOnEntry
@@ -532,7 +529,7 @@ givesControlOnEntryTo pid active =
 --
 -- Written anyway, so a FOURTH source of control could not silently skip a
 -- clause of this rule -- nothing would warn.
-nonCardStackObjectsCease :: PlayerId -> GameState -> GameState
+nonCardStackObjectsCease :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 nonCardStackObjectsCease pid gs =
   let notACard oid = case Game.lookupObject oid gs of
         Nothing -> False
@@ -633,7 +630,7 @@ nonCardStackObjectsCease pid gs =
 -- exiled" is one event, so neither a member's CR 608.2h record nor its CR 616.1
 -- candidate list may read a board its siblings have already left, and a CR
 -- 603.10a look-back must read the group rather than a sequence.
-remainingControlledExiled :: PlayerId -> Game ()
+remainingControlledExiled :: PlayerId.PlayerId -> Game.Type.Game ()
 remainingControlledExiled pid = do
   gs <- State.get
   exileAll gs (controlledBy pid gs)
@@ -644,7 +641,7 @@ remainingControlledExiled pid = do
 -- the far side of CR 702.26b's "except". The control-grant list is hoisted once
 -- for the battlefield and the phased-out rows; the stack is short enough that the
 -- plain query is not worth threading it.
-controlledBy :: PlayerId -> GameState -> [ObjectId]
+controlledBy :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 controlledBy pid gs =
   let grants = Projection.controlGrants gs
       onStack = filter (\oid -> Projection.controllerOf oid gs == Just pid) (Game.allStacks gs)
@@ -658,7 +655,7 @@ controlledBy pid gs =
 -- siblings have already left.
 --
 -- A phased-out victim goes by exilePhasedOut instead of the funnel.
-exileAll :: GameState -> [ObjectId] -> Game ()
+exileAll :: GameState.GameState -> [ObjectId.ObjectId] -> Game.Type.Game ()
 exileAll gs victims =
   let (hidden, seen) = List.partition (`Map.member` GameState.phasedOut gs) victims
    in Event.simultaneously $ do
@@ -675,7 +672,7 @@ exileAll gs victims =
 -- phased-out row, and each card it represents (CR 713.8, CR 731.3) arrives in
 -- its owner's exile as a new object (CR 400.7), its stickers on the one its
 -- owner picks (CR 400.7m, CR 123.5c, CR 613.7k).
-exilePhasedOut :: GameState -> ObjectId -> Game ()
+exilePhasedOut :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
 exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
   Nothing -> pure ()
   Just obj -> do
@@ -728,7 +725,7 @@ exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
 --
 -- Reports whether it moved anything, since the exile is a zone change that can
 -- fire CR 603.6c's leaves-the-battlefield abilities and the settle must loop.
-exileOrphanedByEndedControl :: Game Bool
+exileOrphanedByEndedControl :: Game.Type.Game Bool
 exileOrphanedByEndedControl = do
   gs <- State.get
   let playing = Game.stillPlaying gs
@@ -757,7 +754,7 @@ exileOrphanedByEndedControl = do
 -- Implementation-defined: CR 100.1 seats two players or more, so a game
 -- seated with one (the web client's goldfish) is outside it; its player
 -- never wins by having no opponents, and their leaving is CR 104.4a's draw.
-outcomeAfterLeaving :: [PlayerId] -> GameState -> Maybe Result
+outcomeAfterLeaving :: [PlayerId.PlayerId] -> GameState.GameState -> Maybe Result.Result
 outcomeAfterLeaving leaving gs = case Game.stillPlaying gs of
   [] -> if null leaving then Nothing else Just Result.Drawn
   _ | length (GameState.seating gs) < 2 -> Nothing
@@ -772,7 +769,7 @@ outcomeAfterLeaving leaving gs = case Game.stillPlaying gs of
 -- out as it is set (CR 407.2, Ante.payOut), and every face-down card is
 -- revealed as the game ends (CR 708.9, Event.endOfGameReveals) -- a subgame's
 -- too, since its end comes through here.
-settle :: Maybe Result -> Game ()
+settle :: Maybe Result.Result -> Game.Type.Game ()
 settle outcome = do
   gs <- State.get
   case (GameState.result gs, outcome) of
@@ -788,7 +785,7 @@ settle outcome = do
 -- and CR 104.2a's override describes the win itself, not a license to replace a
 -- result the game already has. settle keeps it, the door Parun.Engine.Sba's pass
 -- shares.
-leaveGame :: Departure -> PlayerId -> Game ()
+leaveGame :: Departure.Departure -> PlayerId.PlayerId -> Game.Type.Game ()
 leaveGame reason pid = leaveGameTogether True reason [pid]
 
 -- The same door for a SET of players leaving at once, which is what CR 104.3e's
@@ -798,7 +795,7 @@ leaveGame reason pid = leaveGameTogether True reason [pid]
 -- 104.4a's "if all the players remaining in a game lose simultaneously, the game
 -- is a draw" reachable: settling seat by seat would instead hand the
 -- second-to-last departure's survivor the win.
-leaveGameTogether :: Bool -> Departure -> [PlayerId] -> Game ()
+leaveGameTogether :: Bool -> Departure.Departure -> [PlayerId.PlayerId] -> Game.Type.Game ()
 leaveGameTogether replacing reason pids = do
   departTogether replacing reason pids
   departed <- State.get
@@ -814,7 +811,7 @@ leaveGameTogether replacing reason pids = do
 -- 613.7c, 613.7d), and the slowest real ending -- decking out from a 60-card
 -- library -- spends on the order of fifty of them, twenty times under the limit,
 -- where a two-card recursion loop arrives in a few hundred.
-mandatoryLoopLimit :: Natural
+mandatoryLoopLimit :: Natural.Natural
 mandatoryLoopLimit = 1000
 
 -- CR 104.4b: a game that has entered a loop of mandatory actions is a draw. Never
@@ -838,7 +835,7 @@ mandatoryLoopLimit = 1000
 -- The subtractions cannot underflow: Bookkeeping.lastChoice only ever takes a past
 -- Bookkeeping.nextTimestamp, that supply only counts up, and `recent` is floored at
 -- zero.
-checkMandatoryLoop :: Natural -> Game ()
+checkMandatoryLoop :: Natural.Natural -> Game.Type.Game ()
 checkMandatoryLoop passes = do
   gs <- State.get
   let now = Timestamp.unwrap (Bookkeeping.nextTimestamp (GameState.bookkeeping gs))
@@ -857,7 +854,7 @@ checkMandatoryLoop passes = do
 -- The `passes` checkMandatoryLoop counts, one pass on: none if a player was asked
 -- something during it (Bookkeeping.lastChoice moved off `before`, its value as the
 -- pass began), one more otherwise.
-passesSince :: Timestamp.Timestamp -> Natural -> Game Natural
+passesSince :: Timestamp.Timestamp -> Natural.Natural -> Game.Type.Game Natural.Natural
 passesSince before passes = do
   now <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
   pure (if now == before then passes + 1 else 0)

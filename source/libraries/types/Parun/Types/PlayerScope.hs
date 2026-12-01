@@ -1,6 +1,6 @@
 module Parun.Types.PlayerScope where
 
-import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackedDuring as AttackedDuring
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -65,5 +65,5 @@ data PlayerScope
     SourceOwner
   | -- | CR 508.1b / 508.5: the players who, in the window, attacked the perspective or a
     -- permanent of one of these kinds the perspective then defended.
-    AttackedYou AttackedDuring.AttackedDuring (Set AttackTargetKind.AttackTargetKind)
+    AttackedYou AttackedDuring.AttackedDuring (Set.Set AttackTargetKind.AttackTargetKind)
   deriving (Eq, Ord, Show)

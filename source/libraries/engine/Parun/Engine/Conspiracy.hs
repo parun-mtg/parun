@@ -13,7 +13,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.Card as Card
@@ -23,15 +23,14 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
-import Parun.Types.PlayerId (PlayerId)
-import Parun.Types.PrintingId (PrintingId)
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
@@ -45,20 +44,20 @@ isConspiracyFace face = Set.member CardType.Conspiracy (TypeLine.types (Face.typ
 -- (Game.faceUpFaceOf): CR 315.5b leaves a face-down one with no
 -- characteristics, yet it is still a conspiracy card that CR 315.3 holds in the
 -- command zone, where nothing can copy it or change its type.
-isConspiracy :: ObjectId -> GameState -> Bool
+isConspiracy :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isConspiracy oid gs = maybe False isConspiracyFace (Game.faceUpFaceOf oid gs)
 
 -- | CR 315.2: the conspiracy cards in this player's sideboard pool, with how
 -- many copies of each. Read off the printed face, Parun.Engine.Event.eligible's
 -- reason: a card outside the game has no object to project (CR 400.11).
-inSideboard :: PlayerId -> GameState -> Map.Map PrintingId Natural
+inSideboard :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PrintingId.PrintingId Natural.Natural
 inSideboard pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
       admits printingId = maybe False (isConspiracyFace . Game.resolveFaceFor Nothing) (Game.cardOfPrinting printingId gs)
    in Map.filterWithKey (\printingId n -> n > 0 && admits printingId) pool
 
 -- | CR 315.5b / 315.7: is this a conspiracy card lying face down?
-isFaceDownConspiracy :: ObjectId -> GameState -> Bool
+isFaceDownConspiracy :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFaceDownConspiracy oid gs =
   isConspiracy oid gs && maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs)
 
@@ -72,7 +71,7 @@ isFaceDownConspiracy oid gs =
 -- The names are in no seat's view (Parun.Engine.Driver.seated), so a later
 -- chooser's answerer cannot read an earlier player's, nor any seat how many
 -- there are (CR 702.106f; Parun.PlayerViewSpec).
-hideAgenda :: PlayerId -> ObjectId -> Game ()
+hideAgenda :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 hideAgenda pid oid = do
   gs <- State.get
   case Game.faceOf oid gs >>= agendaNames . Face.keywords of
@@ -89,7 +88,7 @@ hideAgenda pid oid = do
 
 -- | How many names a face's agenda chooses: one for hidden agenda (CR
 -- 702.106a), two for double agenda (CR 702.106f), Nothing for neither.
-agendaNames :: Map.Map Keyword.Keyword a -> Maybe Natural
+agendaNames :: Map.Map Keyword.Keyword a -> Maybe Natural.Natural
 agendaNames keywords
   | Map.member Keyword.DoubleAgenda keywords = Just 2
   | Map.member Keyword.HiddenAgenda keywords = Just 1
@@ -99,7 +98,7 @@ agendaNames keywords
 -- up now. CR 315.6 makes the owner the controller, so the owner-indexed command
 -- zone is the controller's; the timing is any time they have priority, which
 -- Parun.Engine.Action.legalActions being asked only of the priority holder is.
-turnable :: PlayerId -> GameState -> [ObjectId]
+turnable :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 turnable pid gs = filter (`isFaceDownConspiracy` gs) (Game.zoneMembers Zone.Command pid gs)
 
 -- | CR 702.106c: turn a face-down conspiracy this player controls face up,
@@ -107,7 +106,7 @@ turnable pid gs = filter (`isFaceDownConspiracy` gs) (Game.zoneMembers Zone.Comm
 -- turning a permanent face up, so it records no GameEvent.TurnedFaceUp: a
 -- conspiracy is never a permanent (CR 315.3). Game.turnFacing gives it CR
 -- 613.7j's new timestamp.
-turnFaceUp :: PlayerId -> ObjectId -> Game ()
+turnFaceUp :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUp pid oid = do
   gs <- State.get
   Monad.when (oid `elem` turnable pid gs) (State.modify' (Game.turnFacing Facing.FaceUp oid))

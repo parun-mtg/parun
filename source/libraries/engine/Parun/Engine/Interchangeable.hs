@@ -62,7 +62,6 @@ import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.History as History
@@ -76,7 +75,7 @@ import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PastRoll as PastRoll
@@ -95,7 +94,6 @@ import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
-import Parun.Types.StoredKind (StoredKind)
 import qualified Parun.Types.StoredKind as StoredKind
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerSource as TriggerSource
@@ -136,7 +134,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 --     row about some third object leaves the pair alike.
 --   * The board must be QUIET: the entry bookkeeping, which no traversal here
 --     reads, is required EMPTY instead.
-objects :: Map.Map ObjectId PC.ProjectedCharacteristics -> GameState -> ObjectId -> ObjectId -> Bool
+objects :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
 objects pcs gs a b =
   let sameObject = case (Map.lookup a (GameState.objects gs), Map.lookup b (GameState.objects gs)) of
         -- An identity's serial is bookkeeping, on the object and on each card a
@@ -219,7 +217,7 @@ objects pcs gs a b =
       -- Keyed by every permanent alike, so compared rather than searched. A
       -- CR 603.10 sample's attachers (BattlefieldCandidate.attached) are
       -- searched: a host's entry may name one of the two and not the other.
-      sameSample :: (Eq v) => Map.Map ObjectId v -> Bool
+      sameSample :: (Eq v) => Map.Map ObjectId.ObjectId v -> Bool
       sameSample m = Map.lookup a m == Map.lookup b m
       namesOne candidate = Set.member a (BattlefieldCandidate.attached candidate) == Set.member b (BattlefieldCandidate.attached candidate)
       -- CR 305.1's GameState.cardsPlayed is never cleared, so it keys every
@@ -258,7 +256,7 @@ objects pcs gs a b =
 -- than searched, so two objects the same creature damaged stay alike.
 -- Parun.ManaSourceSpec's "CR 120.1 Elves damaged by different Bears" case
 -- proves the damage arm, both ways; the other three are regression fences.
-actedOnBy :: ObjectId -> GameState -> (Set.Set ObjectId, Set.Set ObjectId, Set.Set ObjectId, Set.Set ObjectId)
+actedOnBy :: ObjectId.ObjectId -> GameState.GameState -> (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId)
 actedOnBy oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
       damagers =
@@ -272,7 +270,7 @@ actedOnBy oid gs =
 -- | One candidate per interchangeability class, keeping the FIRST of each in the
 -- order it was offered. Deterministic, because Parun.Engine.Replay.defaultAnswer
 -- and several callers read the head of a candidate list.
-representatives :: Map.Map ObjectId PC.ProjectedCharacteristics -> GameState -> NonEmpty.NonEmpty ObjectId -> NonEmpty.NonEmpty ObjectId
+representatives :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> NonEmpty.NonEmpty ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId
 representatives pcs gs candidates =
   let keep kept oid = if any (objects pcs gs oid) kept then kept else kept <> [oid]
    in case List.foldl' keep [] (NonEmpty.toList candidates) of
@@ -379,7 +377,7 @@ representatives pcs gs candidates =
 -- Scratch.arrivals is required to hold no arrival rather than to be closed: an
 -- open scope with none names no object, and every simultaneous move opens one
 -- (Event.simultaneously), Restamp.order's batches included.
-quiet :: GameState -> Bool
+quiet :: GameState.GameState -> Bool
 quiet gs =
   Seq.null (GameState.broughtIn gs)
     && Set.null (Scratch.enteringBeside (GameState.scratch gs))
@@ -422,7 +420,7 @@ quiet gs =
 -- proves the later payment's. The pending queues are regression fences: no board
 -- in the suite reaches a mana-source window with one non-empty. They are
 -- searched by construction, since rowNames answers every kind of row.
-namedByStored :: ObjectId -> GameState -> Bool
+namedByStored :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByStored oid gs =
   combatNames oid (TurnRegisters.combat (GameState.turn gs))
     || any (combatNames oid . TurnRegisters.combat) (GameState.parkedTurns gs)
@@ -431,7 +429,7 @@ namedByStored oid gs =
 -- Whether one stored row might name this object: namedByStored's question,
 -- asked of every Parun.Types.StoredKind in one exhaustive case, so a new kind
 -- of row is a build error here until it says how it is searched.
-rowNames :: ObjectId -> GameState -> StoredKind r -> r -> Monoid.Any
+rowNames :: ObjectId.ObjectId -> GameState.GameState -> StoredKind.StoredKind r -> r -> Monoid.Any
 rowNames oid gs kind row = case kind of
   StoredKind.Continuous -> Monoid.Any (continuousNames oid gs row)
   StoredKind.Copy -> Monoid.Any (copyNames oid row)
@@ -460,13 +458,13 @@ rowNames oid gs kind row = case kind of
 
 -- The question asked of a row that stores the environment its slots read --
 -- searched alongside the row's trees, so a slot read is answered there.
-searched :: ObjectId -> Mentions.Asking Monoid.Any
+searched :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any
 searched oid = (unread oid) {Mentions.context = mempty}
 
 -- The question asked of a row that stores no environment, so every slot read
 -- might name the object. A history read names none, the look-back atoms that
 -- single an object out answering through Mentions.keyed.
-unread :: ObjectId -> Mentions.Asking Monoid.Any
+unread :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any
 unread oid =
   Mentions.MkAsking
     { Mentions.names = \named -> Monoid.Any (named oid),
@@ -483,7 +481,7 @@ unread oid =
 -- abilities and before the other's -- and which of the two is left once the
 -- other is gone can then change what the board projects. Conservative: asked
 -- whether or not either object has a static ability at all.
-layeredBetween :: ObjectId -> ObjectId -> GameState -> Bool
+layeredBetween :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 layeredBetween a b gs = case (Map.lookup a (GameState.objects gs), Map.lookup b (GameState.objects gs)) of
   (Just x, Just y) ->
     let lo = min (Object.timestamp x) (Object.timestamp y)
@@ -496,7 +494,7 @@ layeredBetween a b gs = case (Map.lookup a (GameState.objects gs), Map.lookup b 
 -- Whether the combat in progress names this object, as an attacker, a blocker
 -- or an attacked planeswalker or battle (CR 506.4, 508, 509). Positional, so
 -- a new Combat field is an arity error here.
-combatNames :: ObjectId -> Combat.Combat -> Bool
+combatNames :: ObjectId.ObjectId -> Combat.Combat -> Bool
 combatNames oid combat = case combat of
   Combat.MkCombat attackers blockers struckFirst joinedUnder attackedUnder attackedControlledBy attackedProtectedBy attacked declaredAttacked declaredAttackedBy declaredAttackedThisStep declaredAttackers declaredBlockers hadToAttack _blockersDeclared attackingNothing blockingNothing removedDefending _defenders _barred bands pileBlocks blockedBy ->
     Map.member oid attackers
@@ -523,20 +521,20 @@ combatNames oid combat = case combat of
       || Map.member oid blockedBy
       || any (Set.member oid) (Map.elems blockedBy)
 
-attackTargetNames :: ObjectId -> AttackTarget.AttackTarget -> Bool
+attackTargetNames :: ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool
 attackTargetNames oid target = case target of
   AttackTarget.OfPlayer _player -> False
   AttackTarget.OfPlaneswalker walker -> walker == oid
   AttackTarget.OfBattle battle -> battle == oid
 
-continuousNames :: ObjectId -> GameState -> ContinuousEffect.ContinuousEffect Card.Card -> Bool
+continuousNames :: ObjectId.ObjectId -> GameState.GameState -> ContinuousEffect.ContinuousEffect Card.Card -> Bool
 continuousNames oid gs row = case row of
   ContinuousEffect.MkContinuousEffect source _timestamp expiry modification affected ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.modificationNames (unread oid) (Mentions.grantedAbilityNames (unread oid) (const mempty)) modification) || affectedNames oid source gs affected
 
 -- CR 707.2: the snapshot is copiable values, which hold printed text and no
 -- runtime id, exactly as a printed card does.
-copyNames :: ObjectId -> ActiveCopy.ActiveCopy -> Bool
+copyNames :: ObjectId.ObjectId -> ActiveCopy.ActiveCopy -> Bool
 copyNames oid row = case row of
   ActiveCopy.MkActiveCopy source _timestamp expiry covers _snapshot _turned _up ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || case covers of
@@ -544,34 +542,34 @@ copyNames oid row = case row of
       CopyCoverage.SourceHost overtaken -> Map.member oid overtaken
       CopyCoverage.Attachment host -> oid == host
 
-playerEffectRowNames :: ObjectId -> ActivePlayerEffect.ActivePlayerEffect -> Bool
+playerEffectRowNames :: ObjectId.ObjectId -> ActivePlayerEffect.ActivePlayerEffect -> Bool
 playerEffectRowNames oid row = case row of
   ActivePlayerEffect.MkActivePlayerEffect source _controller _choices _timestamp expiry _scope effect ability slots ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.playerEffectNames (unread oid) effect) || any (Binding.isAcquiredFrom oid) ability || any (Set.member oid) slots
 
-blockRequirementNames :: ObjectId -> ActiveBlockRequirement.ActiveBlockRequirement -> Bool
+blockRequirementNames :: ObjectId.ObjectId -> ActiveBlockRequirement.ActiveBlockRequirement -> Bool
 blockRequirementNames oid row = case row of
   ActiveBlockRequirement.MkActiveBlockRequirement source _controller _timestamp expiry blocker attacker _arity ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid blocker || any (restrictedNames oid) attacker
 
-attackRequirementNames :: ObjectId -> ActiveAttackRequirement.ActiveAttackRequirement -> Bool
+attackRequirementNames :: ObjectId.ObjectId -> ActiveAttackRequirement.ActiveAttackRequirement -> Bool
 attackRequirementNames oid row = case row of
   ActiveAttackRequirement.MkActiveAttackRequirement source _controller _timestamp expiry attacker defender ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid attacker || any (attackTargetNames oid) defender
 
-objectProhibitionNames :: ObjectId -> ActiveObjectProhibition.ActiveObjectProhibition -> Bool
+objectProhibitionNames :: ObjectId.ObjectId -> ActiveObjectProhibition.ActiveObjectProhibition -> Bool
 objectProhibitionNames oid row = case row of
   ActiveObjectProhibition.MkActiveObjectProhibition source _controller _timestamp expiry _what affected ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid affected
 
 -- AimedAt names players and target kinds, and objects only through its
 -- permanents filter.
-attackProhibitionNames :: ObjectId -> ActiveAttackProhibition.ActiveAttackProhibition -> Bool
+attackProhibitionNames :: ObjectId.ObjectId -> ActiveAttackProhibition.ActiveAttackProhibition -> Bool
 attackProhibitionNames oid row = case row of
   ActiveAttackProhibition.MkActiveAttackProhibition source _controller _timestamp expiry affected aimedAt ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid affected || maybe False (aimedAtNames oid) aimedAt
 
-aimedAtNames :: ObjectId -> AimedAt.AimedAt -> Bool
+aimedAtNames :: ObjectId.ObjectId -> AimedAt.AimedAt -> Bool
 aimedAtNames oid aimed = case aimed of
   AimedAt.MkAimedAt defenders _kinds permanents ->
     let players = case defenders of
@@ -580,18 +578,18 @@ aimedAtNames oid aimed = case aimed of
           AimedPlayers.BoundPlayer _player -> False
      in players || any (Monoid.getAny . Mentions.filterNames (unread oid)) permanents
 
-evasionNames :: ObjectId -> ActiveEvasion.ActiveEvasion -> Bool
+evasionNames :: ObjectId.ObjectId -> ActiveEvasion.ActiveEvasion -> Bool
 evasionNames oid row = case row of
   ActiveEvasion.MkActiveEvasion source _controller _timestamp expiry affected barred ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.filterNames (unread oid) affected) || Monoid.getAny (Mentions.filterNames (unread oid) barred)
 
 -- CR 116.2d: the ignored ability is its source's, so the source is the subject.
-ignoredNames :: ObjectId -> IgnoredAbility.IgnoredAbility -> Bool
+ignoredNames :: ObjectId.ObjectId -> IgnoredAbility.IgnoredAbility -> Bool
 ignoredNames oid row = case row of
   IgnoredAbility.MkIgnoredAbility _player source _ability expiry ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry)
 
-restrictedNames :: ObjectId -> RestrictedCreatures.RestrictedCreatures ObjectId -> Bool
+restrictedNames :: ObjectId.ObjectId -> RestrictedCreatures.RestrictedCreatures ObjectId.ObjectId -> Bool
 restrictedNames oid restricted = case restricted of
   RestrictedCreatures.Named named -> named == oid
   RestrictedCreatures.Matching criterion -> Monoid.getAny (Mentions.filterNames (unread oid) criterion)
@@ -599,7 +597,7 @@ restrictedNames oid restricted = case restricted of
 -- CR 611.2c: who a stored continuous effect applies to. A fixed set is
 -- searched; a predicate is filterNames' question; CR 303.4m's "enchanted"
 -- reads the source's host, which namedByAnother also reads from the other end.
-affectedNames :: ObjectId -> ObjectId -> GameState -> Affected.Affected -> Bool
+affectedNames :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Affected.Affected -> Bool
 affectedNames oid source gs affected = case affected of
   Affected.TheseObjects held -> Set.member oid held
   Affected.Matching criterion -> Monoid.getAny (Mentions.filterNames (unread oid) criterion)
@@ -680,11 +678,11 @@ affectedNames oid source gs affected = case affected of
 -- GameState.notes' cannot: Ice Cauldron's noted mana pays only for the card it
 -- exiled, so a Cauldron whose mana any payment admits is already named by that
 -- card's exiledWith row.
-namedByRelation :: ObjectId -> GameState -> Bool
+namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByRelation oid gs =
-  let relates :: (v -> Set.Set ObjectId) -> Map.Map ObjectId v -> Bool
+  let relates :: (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool
       relates names = any (\(key, value) -> key == oid || Set.member oid (names value)) . Map.toList
-      keyed :: Map.Map ObjectId v -> Bool
+      keyed :: Map.Map ObjectId.ObjectId v -> Bool
       keyed = Map.member oid
       parked = Map.elems (GameState.parkedTurns gs)
    in relates phasedOutNames (GameState.phasedOut gs)
@@ -738,7 +736,7 @@ namedByRelation oid gs =
         || any (producedBy oid . Object.manaSpent) (Map.elems (GameState.objects gs))
 
 -- Does some unit of this mana name the object as its producer?
-producedBy :: ObjectId -> Mana.Mana -> Bool
+producedBy :: ObjectId.ObjectId -> Mana.Mana -> Bool
 producedBy oid = any ((== Just oid) . ManaUnit.producer) . Mana.unwrap
 
 -- The objects a GameState.phasedOut row names BEYOND its key: none, since CR
@@ -748,7 +746,7 @@ producedBy oid = any ((== Just oid) . ManaUnit.producer) . Mana.unwrap
 -- Total over PhasedOut's constructors and POSITIONAL, so a field added to any of
 -- them is an arity error here rather than an ObjectId this silently stops
 -- reading -- the failure mode a `_` arm or a `{}` pattern would hide.
-phasedOutNames :: PhasedOut.PhasedOut -> Set.Set ObjectId
+phasedOutNames :: PhasedOut.PhasedOut -> Set.Set ObjectId.ObjectId
 phasedOutNames row = case row of
   PhasedOut.Directly _under -> Set.empty
   PhasedOut.Indirectly _under -> Set.empty
@@ -759,14 +757,14 @@ phasedOutNames row = case row of
 -- source, whose leaving the battlefield ends the move, and CR 607.5's, whose
 -- effect made it (a CR 726 crowning watch's ending names none). Positional for
 -- phasedOutNames' reason.
-returnWatchNames :: ReturnWatch.ReturnWatch -> Set.Set ObjectId
+returnWatchNames :: ReturnWatch.ReturnWatch -> Set.Set ObjectId.ObjectId
 returnWatchNames watch = case watch of
   ReturnWatch.MkReturnWatch ending _zone link -> Set.insert (EntryLink.source link) (endingNames ending)
 
 -- The objects an "until" ending names: CR 610.3's and CR 610.4's watched object, and
 -- nothing for a crowning or a planeswalk, whose values are a player and an
 -- event group. Positional for phasedOutNames' reason.
-endingNames :: ReturnEnding.ReturnEnding -> Set.Set ObjectId
+endingNames :: ReturnEnding.ReturnEnding -> Set.Set ObjectId.ObjectId
 endingNames ending = case ending of
   ReturnEnding.Leaves watched -> Set.singleton watched
   ReturnEnding.OpponentCrowned (MonarchWatch.MkMonarchWatch _controller _due) -> Set.empty
@@ -775,7 +773,7 @@ endingNames ending = case ending of
 -- The objects a GameState.exilePiles row names beyond its key: none. Its value is
 -- CR 406.4's pile stamp, which names a pile rather than an object. Positional for
 -- phasedOutNames' reason.
-pileNames :: Timestamp.Timestamp -> Set.Set ObjectId
+pileNames :: Timestamp.Timestamp -> Set.Set ObjectId.ObjectId
 pileNames stamp = case stamp of
   Timestamp.MkTimestamp _n -> Set.empty
 
@@ -784,7 +782,7 @@ pileNames stamp = case stamp of
 -- Positional for phasedOutNames' reason. The granter read, and
 -- spentActivationNames below, are a REGRESSION FENCE: no rider granter in
 -- data/cards/ is itself a mana source, the one kind of candidate asked.
-triggeredNames :: ObjectId -> AbilityTriggered.AbilityTriggered -> Bool
+triggeredNames :: ObjectId.ObjectId -> AbilityTriggered.AbilityTriggered -> Bool
 triggeredNames oid entry = case entry of
   AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers ->
     any (Binding.isAcquiredFrom oid) (TriggeredAbility.name ability) || stackObject == Just oid || or (Map.mapWithKey (\move causer -> causerNames move && Set.member oid causer) causers) || case source of
@@ -805,12 +803,12 @@ causerNames move = case move of
 
 -- Whether a counted activation (CR 602.5b) spent an ability named for this
 -- object as its granter (Binding.acquiredFrom).
-spentActivationNames :: ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
+spentActivationNames :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
 spentActivationNames oid ability = any (Binding.isAcquiredFrom oid) (ActivatedAbility.name ability)
 
 -- Whether a CR 602.2 activation this turn names this object, as its source or
 -- among its targets. Positional for phasedOutNames' reason.
-activationNames :: ObjectId -> PastActivation.PastActivation -> Bool
+activationNames :: ObjectId.ObjectId -> PastActivation.PastActivation -> Bool
 activationNames oid entry = case entry of
   PastActivation.MkPastActivation _activator source _ability _kind targets _loggedAt ->
     any (\snapshot -> ObjectSnapshot.object snapshot == oid) (source : targets)
@@ -818,7 +816,7 @@ activationNames oid entry = case entry of
 -- Whether a roll an ability made this turn (CR 706.1) names this object, as
 -- the ability's source or its object on the stack. Positional for
 -- phasedOutNames' reason.
-rollNames :: ObjectId -> PastRoll.PastRoll -> Bool
+rollNames :: ObjectId.ObjectId -> PastRoll.PastRoll -> Bool
 rollNames oid entry = case entry of
   PastRoll.MkPastRoll ability resolution _roller _total ->
     resolution == oid || case ability of
@@ -829,7 +827,7 @@ rollNames oid entry = case entry of
 -- Whether an attack declared in its player's last turn (CR 508.1a) names this
 -- object, as the attacker or the planeswalker or battle attacked. Positional
 -- for phasedOutNames' reason; the snapshot names the attacker again.
-attackedLastTurnNames :: ObjectId -> AttackerDeclared.AttackerDeclared -> Bool
+attackedLastTurnNames :: ObjectId.ObjectId -> AttackerDeclared.AttackerDeclared -> Bool
 attackedLastTurnNames oid entry = case entry of
   AttackerDeclared.MkAttackerDeclared attacker _defender target _count _attackingPlayer _snapshot ->
     attacker == oid || attackTargetNames oid target
@@ -866,7 +864,7 @@ attackedLastTurnNames oid entry = case entry of
 -- Bewitching Leechcraft's enters trigger still taps the creature it enchanted.
 -- Every record is searched, not only those a pending ability's source names,
 -- which can only keep a choice the engine would otherwise have elided.
-namedByAnother :: ObjectId -> GameState -> Bool
+namedByAnother :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByAnother oid gs =
   let names (other, obj) =
         other /= oid
@@ -880,7 +878,7 @@ namedByAnother oid gs =
         || any (\lk -> (LastKnown.host lk >>= Recipient.objectOf) == Just oid) (Snapshots.lastKnown (GameState.snapshots gs))
 
 -- Whether one slot's binding names this object.
-bindingNames :: ObjectId -> Binding.Binding -> Bool
+bindingNames :: ObjectId.ObjectId -> Binding.Binding -> Bool
 bindingNames oid binding =
   any (\recipient -> Recipient.objectOf recipient == Just oid) (Maybe.fromMaybe Set.empty (Binding.targets binding))
     || elem oid (Maybe.fromMaybe Seq.empty (Binding.objects binding))

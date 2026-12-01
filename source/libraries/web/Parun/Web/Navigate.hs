@@ -6,7 +6,7 @@ module Parun.Web.Navigate where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Builder as Builder
@@ -30,7 +30,7 @@ data Next
     MkToBuilder (Maybe Text.Text) Next
   | MkToReplays
   | -- | This replay, at this position.
-    MkToReplay Replay.Source Natural
+    MkToReplay Replay.Source Natural.Natural
   | -- | The lobby of a game played on from a replay's position, seated so
     -- (Lobby.PlayOn).
     MkToPlayOn Link.PlayedOn
@@ -49,7 +49,7 @@ data Next
   deriving (Eq, Show)
 
 -- | Whether a kept game is played on from this position of this replay.
-playsOn :: Replay.Source -> Natural -> Link.Origin -> Bool
+playsOn :: Replay.Source -> Natural.Natural -> Link.Origin -> Bool
 playsOn source at begun = case begun of
   Link.MkReplayed game -> Link.replayed game == source && Link.position game == at
   Link.MkLobby _ -> False

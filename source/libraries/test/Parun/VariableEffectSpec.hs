@@ -15,7 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
@@ -78,7 +78,7 @@ isPayResponse response = case response of
 
 -- CR 601.2c's announcement, answered with a stated number for every variable
 -- slot -- where S.identityAnswer announces as many as the board allows.
-announcingCount :: Natural -> Prompt.Prompt r -> r
+announcingCount :: Natural.Natural -> Prompt.Prompt r -> r
 announcingCount n p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> fmap (const n) offers
   _ -> S.identityAnswer p
@@ -86,14 +86,14 @@ announcingCount n p = case p of
 -- Announces `n` targets per slot and aims them at `wanted`, in that order of
 -- preference. S.identityAnswer would take the least Recipients instead, which on
 -- these boards is not what the assertions are about.
-takingTargets :: Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
+takingTargets :: Natural.Natural -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 takingTargets n wanted p = case p of
   Prompt.AnnounceTargets {} -> announcingCount n p
   Prompt.ChooseTargets _ _ _ sets -> S.preferring (maybe False (\oid -> elem oid wanted) . Recipient.objectOf) sets
   _ -> S.identityAnswer p
 
 -- The +1/+1 counters on one permanent.
-plusCountersOn :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural
+plusCountersOn :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Natural
 plusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
 
 -- CR 601.2c's count above one, read at resolution.
@@ -412,7 +412,7 @@ blighting oid p = case p of
 
 -- The -1/-1 counters on one permanent, plusCountersOn's sibling: Nothing once the
 -- object is gone, which is what keeps "took none" apart from "is not there".
-minusCountersOn :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural
+minusCountersOn :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Natural
 minusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOne . Object.counters) (Game.lookupObject oid gs)
 
 -- CR 701.68a's "you" is whoever the instruction ADDRESSES, which need not be the
@@ -1138,7 +1138,7 @@ mazeBoard s registry = do
 -- Cast the enchantment for the stated X and resolve it, let the CR 603.3d
 -- placement choose the trigger's targets -- which is where the inherited count is
 -- read -- and resolve the trigger.
-mazeTrigger :: Natural -> [ObjectId.ObjectId] -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+mazeTrigger :: Natural.Natural -> [ObjectId.ObjectId] -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 mazeTrigger x wanted gs spellId =
   let answer :: Prompt.Prompt r -> r
       answer p = case p of
@@ -1154,7 +1154,7 @@ tappedIn :: GameState.GameState -> ObjectId.ObjectId -> Bool
 tappedIn gs oid = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped
 
 -- CR 122.1d's stun counters on one permanent.
-stunCountersOn :: GameState.GameState -> ObjectId.ObjectId -> Maybe Natural
+stunCountersOn :: GameState.GameState -> ObjectId.ObjectId -> Maybe Natural.Natural
 stunCountersOn gs oid = fmap (Map.findWithDefault 0 CounterKind.Stun . Object.counters) (Game.lookupObject oid gs)
 
 -- CR 608.2f's per-object BODY, and the per-iteration binding that makes it more
@@ -1249,7 +1249,7 @@ soulfireEruptionSpec s registry =
 -- legal permutation: an answerer that looked for one would find the engine's own
 -- again after a mutation, and the assertion would stay green while the choice was
 -- gone.
-soulfireOrdering :: [Recipient.Recipient] -> [Natural] -> Prompt.Prompt r -> r
+soulfireOrdering :: [Recipient.Recipient] -> [Natural.Natural] -> Prompt.Prompt r -> r
 soulfireOrdering wanted order p = case p of
   Prompt.AnnounceTargets {} -> announcingCount 2 p
   Prompt.ChooseTargets _ _ _ sets -> S.preferring (`elem` wanted) sets

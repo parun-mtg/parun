@@ -22,7 +22,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Contraption as Contraption
@@ -47,13 +47,13 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -78,14 +78,14 @@ armsDepot :: CardName.CardName
 armsDepot = CardName.MkCardName (Text.pack "Arms Depot")
 
 -- `pid` brings `n` Arms Depots as a Contraption deck, and nothing else.
-withDepots :: Printing.Printing -> Natural -> PlayerId -> GameState.GameState -> GameState.GameState
+withDepots :: Printing.Printing -> Natural.Natural -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 withDepots depot n pid gs =
   S.runPure S.identityAnswer gs (Setup.createDeck pid (Deck.fromCards Map.empty) {Deck.sideDecks = Map.singleton SideDeck.Contraption (Map.singleton depot n)})
 
 -- What the answerer below was asked.
 data Asked = MkAsked
   { sprocketsOffered :: [[Designation.Designation]],
-    cranksOffered :: [[ObjectId]]
+    cranksOffered :: [[ObjectId.ObjectId]]
   }
 
 -- Run `game`, answering each sprocket prompt from `sprockets` in turn (the
@@ -93,7 +93,7 @@ data Asked = MkAsked
 -- offered, every target slot with what it offers of `targets`, the attackers
 -- as S.aggressiveAnswer does, and everything else as S.identityAnswer does.
 -- Answers the final board and what was asked.
-driving :: [Designation.Designation] -> ([ObjectId] -> [ObjectId]) -> [ObjectId] -> GameState.GameState -> Game a -> (GameState.GameState, Asked)
+driving :: [Designation.Designation] -> ([ObjectId.ObjectId] -> [ObjectId.ObjectId]) -> [ObjectId.ObjectId] -> GameState.GameState -> Game.Type.Game a -> (GameState.GameState, Asked)
 driving sprockets crank targets gs game =
   let answering :: Prompt.Prompt r -> State.State ([Designation.Designation], Asked) r
       answering p = case p of
@@ -123,7 +123,7 @@ depotsOn gs =
     obj <- Maybe.maybeToList (Game.lookupObject oid gs)
   ]
 
-plusCounters :: ObjectId -> GameState.GameState -> Integer
+plusCounters :: ObjectId.ObjectId -> GameState.GameState -> Integer
 plusCounters oid gs = maybe 0 (toInteger . Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
 
 -- The Unstable FAQ's assemble, by a player.
@@ -176,7 +176,7 @@ assembleSpec s registry = Spec.describe s "Assemble" $ do
 
 -- alice controls an Arms Depot on `sprocket` and a Goblin Piker, and it is the
 -- beginning of her upkeep. Answers the Depot and the Piker.
-crankBoard :: Printing.Printing -> Printing.Printing -> Designation.Designation -> (GameState.GameState, ObjectId, ObjectId)
+crankBoard :: Printing.Printing -> Printing.Printing -> Designation.Designation -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 crankBoard depot piker sprocket =
   let (pikerId, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
       (depotId, g2) = S.addPermanent depot S.alice g1
@@ -194,7 +194,7 @@ crankBoard depot piker sprocket =
       )
 
 -- The upkeep's crank, then everything it triggered resolved.
-upkeep :: Game ()
+upkeep :: Game.Type.Game ()
 upkeep = Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Upkeep) >> Engine.priorityLoop
 
 -- The Gatherer rulings' crank at the beginning of the upkeep.
@@ -250,7 +250,7 @@ crankSpec s registry = Spec.describe s "Crank" $ do
 -- alice controls Clock of DOOOOOOOOOOOOM!, four Mountains and a Goblin Piker,
 -- in her precombat main phase, and an Arms Depot on `sprocket` if given.
 -- Answers the board, the Clock and the Piker.
-clockBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Maybe (Printing.Printing, Designation.Designation) -> (GameState.GameState, ObjectId, ObjectId)
+clockBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Maybe (Printing.Printing, Designation.Designation) -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 clockBoard clock mountain piker depot =
   let (clockId, g1) = S.addPermanent clock S.alice (S.landsInPlay mountain 4)
       (pikerId, g2) = S.addPermanent piker S.alice g1
@@ -272,7 +272,7 @@ clockBoard clock mountain piker depot =
       )
 
 -- Activate the Clock's one ability, then resolve everything.
-activateClock :: Printing.Printing -> ObjectId -> Game ()
+activateClock :: Printing.Printing -> ObjectId.ObjectId -> Game.Type.Game ()
 activateClock clock clockId = case Face.activatedAbilities (S.combinedFace clock) of
   ability : _ -> Activate.activateAbility S.alice clockId ability >> Engine.priorityLoop
   [] -> pure ()
@@ -381,7 +381,7 @@ bossSpec s registry = Spec.describe s "Steamflogger Boss" $ do
     Spec.assertEqWith s "bob's Rigger is 1/1" (Projection.powerOf bobsRigger gs) (Just 1)
 
 -- Put this permanent on this sprocket, as an assemble would have.
-onSprocket :: Designation.Designation -> ObjectId -> GameState.GameState -> GameState.GameState
+onSprocket :: Designation.Designation -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 onSprocket sprocket oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.insert sprocket (Object.designations o)}) oid (GameState.objects gs)}
 
 -- The Unstable FAQ's reassemble.

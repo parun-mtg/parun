@@ -28,17 +28,16 @@ module Parun.Engine.Rad where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Turn as Turn
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
@@ -50,7 +49,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -58,7 +57,7 @@ import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TriggerCondition as TriggerCondition
-import Parun.Types.TriggeredAbility (TriggeredAbility)
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 
 -- | CR 122.1: how many rad counters a player has, as the rules core reads it.
@@ -67,7 +66,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 -- makes a player who has never seen a rad counter answer 0 rather than nothing.
 --
 -- Nothing only for a player the game does not hold.
-radCountersOf :: PlayerId -> GameState -> Maybe Natural
+radCountersOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Natural
 radCountersOf pid gs =
   fmap
     (Map.findWithDefault 0 PlayerCounterKind.Rad . Player.counters)
@@ -121,7 +120,7 @@ hasRadCounters =
 -- Single mode, no targets, mandatory: rule 729.1 fixes the whole text and
 -- chooses nothing, which is what lets Engine.placeSourceless put it on the stack
 -- unprompted.
-ability :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+ability :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ability =
   Mint.triggerIf
     -- CR 500.1 / 505.1a: a turn has exactly one precombat main phase and it is
@@ -175,5 +174,5 @@ ability =
 -- has one or more rad counters" is Event.interveningHolds' check. A player with
 -- no rad counters does not trigger at all, which is observable: a trigger going
 -- on the stack is a thing other players may respond to.
-abilities :: GameState -> [(PlayerId, TriggeredAbility Card (GrantedAbility.GrantedAbility Card))]
+abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs = fmap (\pid -> (pid, ability)) (Turn.activePlayers gs)

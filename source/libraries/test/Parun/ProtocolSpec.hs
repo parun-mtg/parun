@@ -13,7 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Cards as Cards
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
@@ -277,8 +277,8 @@ spec s registry = Spec.describe s "Protocol" $ do
 
   Spec.it s "CR 510.1 a combat damage assignment offers each recipient's lethal damage and what is already paid in the answer's vocabulary" $ do
     let o7 = ObjectId.MkObjectId 7
-        lethal = Map.fromList [(Recipient.ToCreature (ObjectId.MkObjectId 9), 2), (Recipient.ToCreature (ObjectId.MkObjectId 11), 3 :: Natural)]
-        paid = Map.singleton (Recipient.ToCreature (ObjectId.MkObjectId 11)) (1 :: Natural)
+        lethal = Map.fromList [(Recipient.ToCreature (ObjectId.MkObjectId 9), 2), (Recipient.ToCreature (ObjectId.MkObjectId 11), 3 :: Natural.Natural)]
+        paid = Map.singleton (Recipient.ToCreature (ObjectId.MkObjectId 11)) (1 :: Natural.Natural)
         prompt = Prompt.AssignCombatDamage (Decider.MkDecider S.alice) S.alice o7 lethal paid 5
         offer = PromptOffer.offerOf Protocol.namer (Setup.emptyGame S.bothPlayers) prompt
     Spec.assertEqWith s "lethal" (fmap (Protocol.decodeAnswer prompt) (field "lethal" offer)) (Just (Right lethal))
@@ -566,8 +566,8 @@ spec s registry = Spec.describe s "Protocol" $ do
         caps :: Prompt.Prompt r -> Maybe (Either Text.Text r)
         caps prompt = fmap (Protocol.decodeAnswer prompt) (field "amounts" (PromptOffer.offerOf Protocol.namer gs prompt))
         plus = CounterKind.PlusOnePlusOne
-        carried = Map.fromList [(o9, 2), (o11, 1 :: Natural)]
-        kinds = Map.fromList [(plus, 2), (CounterKind.Time, 1)] :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural
+        carried = Map.fromList [(o9, 2), (o11, 1 :: Natural.Natural)]
+        kinds = Map.fromList [(plus, 2), (CounterKind.Time, 1)] :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
         hit amount = DamageEvent.MkDamageEvent o7 (Recipient.ToPlayer S.bob) amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
         allocate = Prompt.AllocateDamage alice S.alice [hit 2, hit 3] 4
         slot = SlotName.MkSlotName (Text.pack "target")
@@ -577,7 +577,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         moved = Prompt.ChooseMovedCounters alice S.alice o7 o9 kinds
         distributed spread = Prompt.ChooseDistributedMovedCounters alice S.alice o7 spread kinds (o9 NonEmpty.:| [o11])
         distribution = Prompt.ChooseDistribution alice S.alice o7 3 (o9 NonEmpty.:| [o11])
-        stored = Map.singleton (StoredResult.MkStoredResult 20 7) (2 :: Natural)
+        stored = Map.singleton (StoredResult.MkStoredResult 20 7) (2 :: Natural.Natural)
         redistribution = Prompt.ChooseRedistribution alice S.alice [(S.alice, 20), (S.bob, -3)]
         player = Reply.encode Reply.player Protocol.namer
     Spec.assertEqWith s "CR 615.7 each event's own amount" (caps allocate) (Just (Right [2, 3]))

@@ -68,7 +68,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -205,7 +205,7 @@ theNissa gs =
 -- from the prompt: an answerer that computed either from what it was offered
 -- would go on answering legally after a mutation, and what these cases are about
 -- is which number the engine itself reached.
-announcingX :: Natural -> Prompt.Prompt r -> r
+announcingX :: Natural.Type.Natural -> Prompt.Prompt r -> r
 announcingX x p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   Prompt.ChooseOptional {} -> OptionalDecision.Exercises
@@ -219,7 +219,7 @@ announcingX x p = case p of
 -- Nine lands covers the largest X below ({6}{G}{U} is eight), so the BOARD is
 -- what every pair here holds constant and the announcement is the only thing that
 -- moves between the halves.
-nissaCastFor :: Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Natural -> (ObjectId.ObjectId, GameState.GameState)
+nissaCastFor :: Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Natural.Type.Natural -> (ObjectId.ObjectId, GameState.GameState)
 nissaCastFor forest island nissa deck x =
   let lands = S.landsFor forest S.alice 6 (S.landsInPlay island 3)
       -- addLibraryCard puts its card ON TOP, so the deepest is stocked first.
@@ -463,7 +463,7 @@ minusFive = 2
 -- and the -5 needs more loyalty than the printed 3. The -5 case is the one
 -- whose loyalty is not the printed 3, so it asserts the six the fixture put on
 -- before reading what the cost took off; the other boards keep the printed number.
-gristWith :: Natural -> Printing.Printing -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
+gristWith :: Natural.Type.Natural -> Printing.Printing -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 gristWith loyalty grist gs =
   let (oid, placed) = S.addPermanent grist S.alice gs
    in (oid, S.addCounter CounterKind.Loyalty loyalty oid placed)
@@ -696,14 +696,14 @@ tamiyoMinusXBoard s registry = do
 
 -- Announces X and narrows the target slot to one card by FILTERING the offered
 -- set, so CR 608.2b's re-read keeps the recipient.
-answerXAt :: Natural -> ObjectId.ObjectId -> Prompt.Prompt r -> r
+answerXAt :: Natural.Type.Natural -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 answerXAt x wanted p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just wanted) . Recipient.objectOf) . snd) sets
   _ -> S.identityAnswer p
 
 -- Records the bound Prompt.ChooseX carries and announces it.
-answerAtBoundX :: Prompt.Prompt r -> State.State [Natural] r
+answerAtBoundX :: Prompt.Prompt r -> State.State [Natural.Type.Natural] r
 answerAtBoundX p = case p of
   Prompt.ChooseX _ _ _ _ _ bound -> do
     State.modify' (<> [bound])

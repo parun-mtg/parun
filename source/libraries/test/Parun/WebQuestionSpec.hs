@@ -19,7 +19,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Engine.Activate as Activate
@@ -219,7 +219,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     -- closes.
     let (_, updated) = S.addPermanent bears S.bob gs
         again = requestFor updated prompt
-        split :: Set.Set (Natural, Natural)
+        split :: Set.Set (Natural.Type.Natural, Natural.Type.Natural)
         split = Set.fromList [(0, 2), (1, 1)]
         mid = Question.Web.blank {Question.Web.selected = split, Question.Web.reading = Just (Card.MkReading a [] True)}
         kept = Question.Web.replaced (Just request) again mid
@@ -813,7 +813,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (library, g1) = into Zone.Library (Setup.emptyGame S.bothPlayers)
         (hand, g2) = into Zone.Hand g1
         (source, gs) = S.addPermanent bridge S.alice g2
-        card n = List.genericIndex library (n :: Natural)
+        card n = List.genericIndex library (n :: Natural.Type.Natural)
         labels request = [Html.content b | b <- Html.elements (Text.pack "button") (Question.Web.view request Question.Web.blank), Html.content b `elem` fmap Text.pack ["Shock", "Air Elemental", "Mountain"]]
         says request note = Text.isInfixOf (Text.pack note) (Html.content (Question.Web.view request Question.Web.blank))
         search = requestFor gs (Prompt.Search (Decider.MkDecider S.alice) S.alice library 1)
@@ -1671,7 +1671,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 607.2d a permanent's choice shows on its tile and sheet to every seat" $ do
     -- Each stop follows the choice's answer.
-    let cases :: [(String, Natural, String, String, String)]
+    let cases :: [(String, Natural.Type.Natural, String, String, String)]
         cases =
           [ ("heralds-horn-discounts-and-finds-creatures-of-the-chosen-type", 4, "Herald's Horn", "Goblin", "Chosen type: Goblin"),
             ("voice-of-all-has-protection-from-the-chosen-color", 3, "Voice of All", "Red", "Chosen color: Red"),
@@ -1721,7 +1721,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
     -- Entry 3 is checked after Kalakscion's second 7-point swing.
     stop <- replayed s registry "commander/cr-903-10a-fourteen-does-not" 2
     let dealt seat = fmap SeatView.commanderDamage (List.find ((== S.bob) . SeatView.player) (PlayerView.Type.seats (PlayerView.viewFor seat (Stop.state stop))))
-        tally = Map.singleton S.alice (Map.singleton (CardName.MkCardName (Text.pack "Kalakscion, Hunger Tyrant")) (14 :: Natural))
+        tally = Map.singleton S.alice (Map.singleton (CardName.MkCardName (Text.pack "Kalakscion, Hunger Tyrant")) (14 :: Natural.Type.Natural))
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
         page = Html.toText (Board.view marks Map.empty (boardOf stop))
     Spec.assertEqWith s "bob's seat, as each seat sees it" (dealt S.alice, dealt S.bob) (Just tally, Just tally)
@@ -1800,7 +1800,7 @@ sheetWhere s registry stop name picks = do
 
 -- | The scenario named (beneath data/scenarios, less its extension) replayed
 -- to a position.
-replayed :: Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> IO Stop.Stop
+replayed :: Spec.Spec IO n -> Registry.Registry IO -> String -> Natural.Type.Natural -> IO Stop.Stop
 replayed s registry name at = do
   root <- Load.defaultRoot
   bytes <- ByteString.readFile (root <> "/" <> name <> ".json")
@@ -1871,13 +1871,13 @@ kindsIn contents =
 
 -- | What submitting the picks answers, as the engine reads it and its offer
 -- lets it stand.
-answered :: Prompt.Prompt r -> Request.Request -> Set.Set (Natural, Natural) -> Either Text.Text r
+answered :: Prompt.Prompt r -> Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Either Text.Text r
 answered prompt request picks = case Question.Web.step request picks Question.Web.MkSubmit Text.empty of
   Question.Web.MkReplied reply -> Protocol.decodeAnswer prompt reply >>= Protocol.onOffer (Question.offer (Request.question request)) prompt
   other -> Left (Text.pack (show other))
 
 -- | The picks a run of events leaves.
-picking :: Request.Request -> [Question.Web.Event] -> Set.Set (Natural, Natural)
+picking :: Request.Request -> [Question.Web.Event] -> Set.Set (Natural.Type.Natural, Natural.Type.Natural)
 picking request = Foldable.foldl' (\picked event -> case Question.Web.step request picked event Text.empty of Question.Web.MkPicking now -> now; _ -> picked) Set.empty
 
 -- | The questions only a game of three or more seats asks, each answered
@@ -1924,7 +1924,7 @@ multiplayerSpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "mu
 -- its seat would, the reply read as the engine reads it; every other question
 -- declined (S.identityAnswer). The requests the page answered, and the game
 -- at the first other question after the last of them.
-playedThrough :: Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> String -> [[String]] -> IO ([Request.Request], GameState.GameState)
+playedThrough :: Spec.Spec IO n -> Registry.Registry IO -> String -> Natural.Type.Natural -> String -> [[String]] -> IO ([Request.Request], GameState.GameState)
 playedThrough s registry name at kind taps = do
   root <- Load.defaultRoot
   bytes <- ByteString.readFile (root <> "/" <> name <> ".json")

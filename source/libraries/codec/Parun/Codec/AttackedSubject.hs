@@ -2,7 +2,6 @@
 
 module Parun.Codec.AttackedSubject where
 
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.AttackTargetKind as AttackTargetKind
@@ -36,13 +35,13 @@ tagOf x = case x of
 --
 -- Unprinted: a battle among the kinds, or none. Both are refused, and
 -- Parun.Codec.AttackedSubjectSpec proves the refusals.
-related :: Codec.Codec (PlayerRelation.PlayerRelation, Set AttackTargetKind.AttackTargetKind)
+related :: Codec.Codec (PlayerRelation.PlayerRelation, Set.Set AttackTargetKind.AttackTargetKind)
 related = Fields.objectWith kindsArePrinted $ do
   relation <- Fields.required "relation" PlayerRelation.codec fst
   kinds <- Fields.defaulted "kinds" (Set.singleton AttackTargetKind.OfPlayer) (Common.set AttackTargetKind.codec) snd
   pure (relation, kinds)
 
-kindsArePrinted :: (PlayerRelation.PlayerRelation, Set AttackTargetKind.AttackTargetKind) -> Either Text.Text (PlayerRelation.PlayerRelation, Set AttackTargetKind.AttackTargetKind)
+kindsArePrinted :: (PlayerRelation.PlayerRelation, Set.Set AttackTargetKind.AttackTargetKind) -> Either Text.Text (PlayerRelation.PlayerRelation, Set.Set AttackTargetKind.AttackTargetKind)
 kindsArePrinted x@(_, kinds)
   | Set.null kinds = Left (Text.pack "AttackedSubject: a Related subject admitting no kind is unprinted and not supported")
   | Set.member AttackTargetKind.OfBattle kinds = Left (Text.pack "AttackedSubject: a Related subject admitting a battle is unprinted and not supported")

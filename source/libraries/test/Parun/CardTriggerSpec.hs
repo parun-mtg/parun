@@ -17,7 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
@@ -440,7 +440,7 @@ anafenzaAttackSpec s registry =
       -- offer reaches the same board whether or not the filter rejected anything.
       -- One legal target is bound unasked (CR 601.2c), so a second would show
       -- as a recorded offer.
-      recordTargets :: Prompt.Prompt r -> State.State [Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient)] r
+      recordTargets :: Prompt.Prompt r -> State.State [Map.Map SlotName.SlotName (Natural.Natural, Set.Set Recipient.Recipient)] r
       recordTargets p = case p of
         Prompt.ChooseTargets _ _ _ sets -> do
           State.modify' (<> [sets])

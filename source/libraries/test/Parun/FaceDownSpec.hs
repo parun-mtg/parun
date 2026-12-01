@@ -139,7 +139,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -2707,7 +2707,7 @@ turnedUpXSpec s registry =
 -- CR 107.3d's X answered with `x`, and CR 601.2c's announcement answered with
 -- the most the engine offers, taken in id order. Offering the most is what makes
 -- the count the ENGINE's: a wrong X changes the offer, and the answer follows it.
-choosingX :: Natural -> Prompt.Prompt r -> r
+choosingX :: Natural.Type.Natural -> Prompt.Prompt r -> r
 choosingX x p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   Prompt.AnnounceTargets _ _ _ offers -> fmap (\(count, legal) -> maybe (Natural.length legal) (min (Natural.length legal)) (TargetCount.most count)) offers

@@ -21,7 +21,6 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Sequence (Seq)
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Activate as Activate
@@ -52,9 +51,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.ObjectId as ObjectId
-import Parun.Types.Phase (Phase)
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseAnchor as PhaseAnchor
 import qualified Parun.Types.PhaseGrant as PhaseGrant
@@ -415,7 +412,7 @@ skipSpec s registry = Spec.describe s "Skip" $ do
 
 -- The schedule Engine.advance leaves once the precombat main phase is current:
 -- everything after it in an ordinary turn (Turn.allPhases).
-afterPrecombatMain :: Seq Phase
+afterPrecombatMain :: Seq.Seq Phase.Phase
 afterPrecombatMain = S.phasesAfter Phase.PrecombatMain
 
 -- alice, in her precombat main phase with priority, controlling five untapped
@@ -427,7 +424,7 @@ assaultBoard ::
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
-  (GameState.GameState, ObjectId, ObjectId, ObjectId)
+  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 assaultBoard mountain assault mine piker =
   let (enchantment, gs1) = S.addPermanent assault S.alice (S.landsInPlay mountain 5)
       (ours, gs2) = S.addPermanent mine S.alice gs1
@@ -457,7 +454,7 @@ assaultAbility assault = case Face.activatedAbilities (S.combinedFace assault) o
 -- here: ActivationRestriction.restrictionsOk gates Action.legalActions, and a direct
 -- activateAbility call goes around it, so the test that cares asks
 -- Activatable.activatable itself.
-activateAssault :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId -> GameState.GameState -> GameState.GameState
+activateAssault :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 activateAssault ability enchantment gs =
   let activated = snd (Engine.runGamePure S.identityAnswer gs (Activate.activateAbility S.alice enchantment ability))
    in snd (Engine.runGamePure S.identityAnswer activated Stack.resolveTop)
@@ -465,7 +462,7 @@ activateAssault ability enchantment gs =
 -- Run whole steps until the turn hands off (Engine.advance on an empty
 -- schedule) or the game ends, keeping the phase each step ran in alongside the
 -- board the turn left. Bounded so a bug cannot loop forever.
-runTurn :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> (GameState.GameState, [Phase])
+runTurn :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> (GameState.GameState, [Phase.Phase])
 runTurn answer gs0 =
   let turn = TurnRegisters.turnNumber (GameState.turn gs0)
       go n g =
@@ -483,7 +480,7 @@ throttleBoard ::
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
-  (GameState.GameState, ObjectId, ObjectId)
+  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 throttleBoard mountain throttle piker =
   let (attacker, gs1) = S.addPermanent piker S.alice (S.landsInPlay mountain 6)
       (gs2, spell) = S.handOne throttle gs1
@@ -502,10 +499,10 @@ throttleBoard mountain throttle piker =
 
 -- Cast a spell from alice's hand through the real path -- Cast.castSpell pays
 -- its cost off the board -- and let it resolve.
-castAndResolve :: ObjectId -> GameState.GameState -> GameState.GameState
+castAndResolve :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castAndResolve = castAndResolveWith S.identityAnswer
 
-castAndResolveWith :: (forall r. Prompt.Prompt r -> r) -> ObjectId -> GameState.GameState -> GameState.GameState
+castAndResolveWith :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castAndResolveWith answer spell gs =
   let cast = snd (Engine.runGamePure answer gs (S.cast S.alice spell))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
@@ -706,7 +703,7 @@ aimPlayer pid p = case p of
 -- draw step takes a card -- an empty library would end the game by CR 704.5b
 -- before the turn order could be read off. `fortuneBoard` and the
 -- Pact board below stock them for the same reason.
-warpBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (GameState.GameState, [ObjectId])
+warpBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (GameState.GameState, [ObjectId.ObjectId])
 warpBoard island warp piker n =
   let addOne (ids, g) _ = let (oid, g1) = S.addHandCard warp S.alice g in (ids <> [oid], g1)
       (held, withHand) = List.foldl' addOne ([], S.landsInPlay island (5 * n)) [1 .. n]
@@ -824,7 +821,7 @@ runTurns n gs = if n <= 0 then gs else runTurns (n - 1) (fst (runTurn S.identity
 -- alice in her precombat main phase holding Final Fortune and Time Warp, with
 -- exactly {R}{R} and {3}{U}{U} to cast them, both libraries stocked for the
 -- turns these run.
-fortuneBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId, ObjectId)
+fortuneBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 fortuneBoard island mountain fortune warp piker =
   let (fortuneId, withFortune) = S.addHandCard fortune S.alice (S.landsFor mountain S.alice 2 (S.landsInPlay island 5))
       (warpId, withWarp) = S.addHandCard warp S.alice withFortune
@@ -934,7 +931,7 @@ timeStopBoard ::
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
-  (GameState.GameState, ObjectId, ObjectId)
+  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 timeStopBoard island mountain gnarlbark timeStop divination burst brothers =
   let (tree, gs1) = S.addPermanent gnarlbark S.alice (S.landsFor mountain S.bob 4 (S.landsInPlay island 9))
       (shaman, gs2) = S.addPermanent brothers S.bob gs1
@@ -1057,7 +1054,7 @@ mandateBoard ::
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
-  (GameState.GameState, ObjectId, ObjectId, ObjectId, ObjectId, ObjectId)
+  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 mandateBoard plains mountain piker statue mandate burst =
   let (base, ours, _) = S.combatBoardOf [piker] [piker]
       attacker = case ours of
@@ -1086,7 +1083,7 @@ mandateBoard plains mountain piker statue mandate burst =
 -- leaving every combat decision to S.aggressiveAnswer. Pinned to the OBJECT
 -- rather than to "the first cast on offer": alice also holds a Burst Lightning
 -- she could afford, and the survivor case below needs it unspent.
-castingMandate :: ObjectId -> Prompt.Prompt r -> r
+castingMandate :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 castingMandate spell p = case p of
   Prompt.ChooseAction _ _ actions -> case filter (S.isCastOf spell) actions of
     h : _ -> h
@@ -1180,7 +1177,7 @@ truncateBoard ::
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
-  (GameState.GameState, ObjectId, ObjectId, ObjectId, ObjectId)
+  (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 truncateBoard island piker wall statue fray =
   let (base, ours, theirs) = S.combatBoardOf [piker] [wall]
       attacker = case ours of

@@ -13,7 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CombatEffectSpec as CombatEffectSpec
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
@@ -299,9 +299,9 @@ planeswalkerAttackSpec s registry = Spec.describe s "AttackingAPlaneswalker" $ d
 -- report what it was offered, and what CR 702.19c is about is the shape of the
 -- offer.
 runCombatLogging ::
-  (forall r. Prompt.Prompt r -> State.State [Map.Map Recipient.Recipient Natural] r) ->
+  (forall r. Prompt.Prompt r -> State.State [Map.Map Recipient.Recipient Natural.Natural] r) ->
   GameState.GameState ->
-  (GameState.GameState, [Map.Map Recipient.Recipient Natural])
+  (GameState.GameState, [Map.Map Recipient.Recipient Natural.Natural])
 runCombatLogging answer gs0 =
   let go n g =
         if n <= (0 :: Int) || Maybe.isJust (GameState.result g) || not (S.inCombatPhase (TurnRegisters.phase (GameState.turn g)))
@@ -320,11 +320,11 @@ runCombatLogging answer gs0 =
 -- `recorded` picks what is logged of each offer's thresholds and paid map:
 -- `const` for the thresholds.
 pinnedAssignments ::
-  (Map.Map Recipient.Recipient Natural -> Map.Map Recipient.Recipient Natural -> Map.Map Recipient.Recipient Natural) ->
+  (Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural) ->
   (forall a. Prompt.Prompt a -> a) ->
-  [(ObjectId.ObjectId, Map.Map Recipient.Recipient Natural)] ->
+  [(ObjectId.ObjectId, Map.Map Recipient.Recipient Natural.Natural)] ->
   Prompt.Prompt r ->
-  State.State [Map.Map Recipient.Recipient Natural] r
+  State.State [Map.Map Recipient.Recipient Natural.Natural] r
 pinnedAssignments recorded base answers p = case p of
   Prompt.AssignCombatDamage _ _ source thresholds paid _ -> do
     State.modify' (\seen -> seen <> [recorded thresholds paid])
@@ -1054,7 +1054,7 @@ towershellBoard towershell island theirs =
 -- turn `turn`, WITHOUT running that step. Bounded so a bug cannot loop forever,
 -- and it stops on a finished game so an empty library ends the run rather than
 -- spinning.
-runToTurnStep :: Natural -> Phase.Phase -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
+runToTurnStep :: Natural.Natural -> Phase.Phase -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
 runToTurnStep turn phase answer gs0 =
   let go n g =
         if n <= (0 :: Int)

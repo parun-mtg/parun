@@ -14,7 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -458,7 +458,7 @@ castSpec s registry = Spec.describe s "Cast" $ do
 -- Chooses this value of X and aims every target slot at bob; other prompts take
 -- the identity fallback. Casing on a GADT prompt with an identityAnswer default
 -- is the liar pattern from the illegal-target test.
-answerXOf :: Natural -> Prompt.Prompt r -> r
+answerXOf :: Natural.Type.Natural -> Prompt.Prompt r -> r
 answerXOf n p = case p of
   Prompt.ChooseX {} -> XDecision.Announces n
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets
@@ -471,7 +471,7 @@ discardLastAnswer p = case p of
   Prompt.ChooseDiscard _ _ ids n _ -> lastN n ids
   _ -> S.identityAnswer p
 
-lastN :: Natural -> [a] -> [a]
+lastN :: Natural.Type.Natural -> [a] -> [a]
 lastN n xs = reverse (List.genericTake n (reverse xs))
 
 -- Bob draws to eight, then discards at cleanup under discardLastAnswer.
@@ -548,7 +548,7 @@ magicalHackSpec s registry = Spec.describe s "MagicalHack" $ do
 -- on the board records; answering WITH it is what proves the bound is payable
 -- rather than merely reported. Aims every target slot at bob, and takes the
 -- identity fallback elsewhere (the liar pattern answerXOf uses).
-answerAtBound :: Prompt.Prompt r -> State.State [Natural] r
+answerAtBound :: Prompt.Prompt r -> State.State [Natural.Type.Natural] r
 answerAtBound p = case p of
   Prompt.ChooseX _ _ _ _ _ bound -> do
     State.modify' (\seen -> seen <> [bound])
@@ -569,7 +569,7 @@ answerAboveBound p = case p of
 -- past it. The count is the only way a test can see a step the cast did NOT
 -- take, since a cast reversed at CR 601.2h leaves a board identical to one
 -- reversed earlier.
-answerAtBoundOffsetCounting :: Natural -> Prompt.Prompt r -> State.State Int r
+answerAtBoundOffsetCounting :: Natural.Type.Natural -> Prompt.Prompt r -> State.State Int r
 answerAtBoundOffsetCounting offset p = case p of
   Prompt.ChooseX _ _ _ _ _ bound -> pure (XDecision.Announces (bound + offset))
   Prompt.ChooseTargets _ _ _ sets -> do
@@ -1029,7 +1029,7 @@ promisesByGift p = case p of
 
 -- Promises the gift `times` times and aims each slot at `victim`, FILTERED out
 -- of the offered set, since a Sol Ring is offered as a ToObject.
-floodMaws :: Natural -> ObjectId.ObjectId -> Prompt.Prompt r -> r
+floodMaws :: Natural.Type.Natural -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 floodMaws times victim p = case p of
   Prompt.ChooseKicker {} -> KickerDecision.Pays times
   Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter (`elem` [Recipient.ToCreature victim, Recipient.ToObject victim]) . snd) sets
@@ -1052,7 +1052,7 @@ jiltKopalaBoard s registry mountains = do
 
 -- Kicks `times` times and pins each of Jilt's slots: "target" at `bounced`,
 -- "other" at `damaged`.
-jilts :: Natural -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
+jilts :: Natural.Type.Natural -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 jilts times bounced damaged p = case p of
   Prompt.ChooseKicker {} -> KickerDecision.Pays times
   Prompt.ChooseTargets _ _ _ sets -> Map.mapWithKey (\slot _ -> Set.singleton (Recipient.ToCreature (if slot == SlotName.MkSlotName (Text.pack "target") then bounced else damaged))) sets
@@ -1079,7 +1079,7 @@ kickerAnnouncements = Maybe.mapMaybe (\response -> case response of Response.Ann
 
 -- CR 702.33c: answers every kicker question with the same count, CR 702.174a's
 -- gift promise among them. Everything else defers to S.identityAnswer.
-kicksTimes :: Natural -> Prompt.Prompt r -> r
+kicksTimes :: Natural.Type.Natural -> Prompt.Prompt r -> r
 kicksTimes times p = case p of
   Prompt.ChooseKicker {} -> KickerDecision.Pays times
   _ -> S.identityAnswer p
@@ -1183,7 +1183,7 @@ boostSlot = SlotName.MkSlotName (Text.pack "boosted")
 -- that names a recipient the engine never offered cannot slip past CR 608.2b's
 -- re-read at resolution as a silent no-op.
 malevolences ::
-  [Natural] ->
+  [Natural.Type.Natural] ->
   ObjectId.ObjectId ->
   ObjectId.ObjectId ->
   Prompt.Prompt r ->
@@ -1284,7 +1284,7 @@ derailmentBoard mountain derailment hillGiant sphere lands =
 -- one permanent it is for, FILTERED out of the offered set for `malevolences`'
 -- reason.
 derailments ::
-  [Natural] ->
+  [Natural.Type.Natural] ->
   ObjectId.ObjectId ->
   ObjectId.ObjectId ->
   Prompt.Prompt r ->
@@ -1352,7 +1352,7 @@ fireMagicBoard mountain fireMagic wallOfStone lands =
       (gs, spellId) = S.handOne fireMagic gs1
    in (gs, spellId, wallId)
 
-fireMagics :: Natural -> Prompt.Prompt r -> r
+fireMagics :: Natural.Type.Natural -> Prompt.Prompt r -> r
 fireMagics mode p = case p of
   Prompt.ChooseModes {} -> Seq.singleton (ModeIndex.MkModeIndex mode)
   _ -> S.identityAnswer p
@@ -3426,7 +3426,7 @@ slotOffer slot oids = Map.singleton (SlotName.MkSlotName (Text.pack slot)) (Set.
 -- The cleave cycle's answerer: names `cost`, aims every slot at the recipients
 -- `aim` admits, announces `x`, and takes the card named `wanted` from a choice or
 -- a search wherever it is offered, the first card otherwise.
-cleaving :: [ManaSymbol.ManaSymbol] -> (Recipient.Recipient -> Bool) -> String -> Natural -> GameState.GameState -> Prompt.Prompt r -> r
+cleaving :: [ManaSymbol.ManaSymbol] -> (Recipient.Recipient -> Bool) -> String -> Natural.Type.Natural -> GameState.GameState -> Prompt.Prompt r -> r
 cleaving cost aim wanted x gs p = case p of
   Prompt.ChooseTargets _ _ _ sets -> Map.map (Set.filter aim . snd) sets
   Prompt.ChooseX {} -> XDecision.Announces x

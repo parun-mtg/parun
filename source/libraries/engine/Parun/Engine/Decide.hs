@@ -3,15 +3,12 @@ module Parun.Engine.Decide where
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Types.ControlDuration as ControlDuration
-import Parun.Types.Decider (Decider)
 import qualified Parun.Types.Decider as Decider
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.PlayerControl as PlayerControl
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 
 -- Who actually decides for a player (CR 724.5). A controlled player has their
 -- decisions made by the controller; everyone else decides for themselves.
@@ -23,12 +20,12 @@ import Parun.Types.PlayerId (PlayerId)
 -- else's turn, see #881, so the row's own lifetime ends it: rule 724.1's at
 -- Parun.Engine.Engine's turn handoff, rule 724.2's at Parun.Engine.Stack's end of
 -- resolution.
-deciderFor :: PlayerId -> GameState -> Decider
+deciderFor :: PlayerId.PlayerId -> GameState.GameState -> Decider.Decider
 deciderFor pid gs = maybe (Decider.MkDecider pid) PlayerControl.decider (Map.lookup pid (GameState.control gs) >>= effective)
 
 -- | CR 724.4: who sees what a player privately sees -- the player and whoever
 -- makes their decisions.
-privyTo :: PlayerId -> GameState -> Set PlayerId
+privyTo :: PlayerId.PlayerId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 privyTo pid gs = Set.fromList [pid, Decider.unwrap (deciderFor pid gs)]
 
 -- CR 724.1a: "the last one to be created is the one that works" -- the latest

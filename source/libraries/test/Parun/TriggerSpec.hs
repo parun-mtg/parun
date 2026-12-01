@@ -23,7 +23,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
@@ -1925,7 +1925,7 @@ towershellStonehornBoard towershell island plains stonehorn =
 -- that step. Bounded so a bug cannot loop forever; stops on a finished game.
 -- Parun.CombatSpec has the same helper for the same card, kept local to each
 -- group per the suite's convention.
-runToTurnStep :: Natural -> Phase.Phase -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
+runToTurnStep :: Natural.Natural -> Phase.Phase -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
 runToTurnStep turn phase answer gs0 =
   let go n g =
         if n <= (0 :: Int)

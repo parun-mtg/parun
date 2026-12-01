@@ -22,7 +22,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified GHC.Clock as Clock
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
 import qualified Parun.Engine.Departure as Departure
@@ -417,7 +417,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "CR 103.1 among three seats, the seat picked chooses which seat takes the first turn" $ do
     let seeds = [0 .. 15 :: Word.Word32]
-        three = 1 NonEmpty.:| [2, 3 :: Natural]
+        three = 1 NonEmpty.:| [2, 3 :: Natural.Natural]
         run = startingAmong three PlayOptions.none
         third _ _ = Just 3
         chooserOf seed = Maybe.listToMaybe (pickedIn (snd (run [third] seed)))
@@ -465,26 +465,26 @@ inOneGroup = fmap (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0))
 told :: PlayerView.Type.PlayerView -> [Text.Text]
 told view = Wording.events Nothing view (Wording.witnessed view)
 
-otherSeat :: Natural -> Natural
+otherSeat :: Natural.Natural -> Natural.Natural
 otherSeat n = if n == 1 then 2 else 1
 
 -- A seat asked who plays first: itself, or the next seat.
-plays, draws :: Natural -> NonEmpty.NonEmpty Natural -> Maybe Natural
+plays, draws :: Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> Maybe Natural.Natural
 plays chooser _ = Just chooser
 draws chooser _ = Just (otherSeat chooser)
 
 -- What Game.starter told, and each seat it asked, in order; and the answers
 -- not yet given.
-data Heard = MkHeard {said :: [Text.Text], asks :: [Natural], answers :: [Natural -> NonEmpty.NonEmpty Natural -> Maybe Natural]}
+data Heard = MkHeard {said :: [Text.Text], asks :: [Natural.Natural], answers :: [Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> Maybe Natural.Natural]}
 
 -- Game.starter from this seed between two seats, the seat asked answering
 -- each of these in turn and nothing after: the seat that plays first and the
 -- generator after, and what was heard.
-starting :: PlayOptions.PlayOptions -> [Natural -> NonEmpty.NonEmpty Natural -> Maybe Natural] -> Word.Word32 -> ((Maybe Natural, Generator.Generator), Heard)
+starting :: PlayOptions.PlayOptions -> [Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> Maybe Natural.Natural] -> Word.Word32 -> ((Maybe Natural.Natural, Generator.Generator), Heard)
 starting = startingAmong (1 NonEmpty.:| [2])
 
 -- 'starting' among these seats.
-startingAmong :: NonEmpty.NonEmpty Natural -> PlayOptions.PlayOptions -> [Natural -> NonEmpty.NonEmpty Natural -> Maybe Natural] -> Word.Word32 -> ((Maybe Natural, Generator.Generator), Heard)
+startingAmong :: NonEmpty.NonEmpty Natural.Natural -> PlayOptions.PlayOptions -> [Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> Maybe Natural.Natural] -> Word.Word32 -> ((Maybe Natural.Natural, Generator.Generator), Heard)
 startingAmong seats options given seed =
   State.runState (State.runStateT (Game.starter tell ask seats options) (S.seeded seed)) (MkHeard [] [] given)
   where
@@ -496,7 +496,7 @@ startingAmong seats options given seed =
         next : rest -> State.put h {asks = asks h <> [chooser], answers = rest} >> pure (next chooser among)
 
 -- The seats told they were picked to choose who plays first.
-pickedIn :: Heard -> [Natural]
+pickedIn :: Heard -> [Natural.Natural]
 pickedIn heard = [n | n <- [1, 2, 3], Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.") `elem` said heard]
 
 -- | Command.game, which runs in IO.

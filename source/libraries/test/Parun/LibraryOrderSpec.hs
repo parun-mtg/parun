@@ -13,7 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
@@ -932,7 +932,7 @@ hakbalBoard s registry crowded = do
 -- card. Pinned rather than searched for a legal permutation: an answerer that
 -- looked for one would find the engine's own again after a mutation, and these
 -- cases would stay green over a choice that had stopped being made.
-exploreOrdering :: [Natural] -> Prompt.Prompt r -> r
+exploreOrdering :: [Natural.Natural] -> Prompt.Prompt r -> r
 exploreOrdering order p = case p of
   Prompt.OrderForEach {} -> order
   Prompt.ChooseExplore {} -> OptionalDecision.Exercises
@@ -1649,7 +1649,7 @@ isOptionalResponse r = case r of
   _ -> False
 
 -- How many +1/+1 counters (CR 122.6) sit on a permanent, 0 for none.
-plusOnePlusOnesOn :: Maybe ObjectId.ObjectId -> GameState.GameState -> Natural
+plusOnePlusOnesOn :: Maybe ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
 plusOnePlusOnesOn moid gs =
   Maybe.fromMaybe 0 $ do
     oid <- moid

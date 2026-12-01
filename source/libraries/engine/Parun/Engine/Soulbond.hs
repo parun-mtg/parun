@@ -28,12 +28,12 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.CardType as CardType
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Pairing as Pairing
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 
 -- CR 702.95c and CR 702.95d together: pair `one` with `other` under `under`,
@@ -50,7 +50,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 --
 -- A no-op for an id naming nothing, and for `one == other`: rule 702.95a says
 -- "another creature".
-pair :: PlayerId -> ObjectId -> ObjectId -> GameState.GameState -> GameState.GameState
+pair :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 pair under one other gs =
   let pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
@@ -67,7 +67,7 @@ pair under one other gs =
 -- CR 702.95b read backwards: drop this permanent's half of a pairing. Only ever
 -- CLEARS, Parun.Engine.Ring.endOnControlChange's posture -- no rule restores a
 -- pairing that CR 702.95e has ended.
-unpair :: ObjectId -> Map.Map ObjectId Object.Object -> Map.Map ObjectId Object.Object
+unpair :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object
 unpair = Map.adjust (\o -> o {Object.paired = Nothing})
 
 -- CR 702.95e: a paired creature becomes unpaired when another player gains
@@ -89,7 +89,7 @@ unpair = Map.adjust (\o -> o {Object.paired = Nothing})
 -- The paired permanents are gathered first, off a stored field, and the
 -- projection is forced only if there are any -- Parun.Engine.Ring.endOnControlChange's
 -- posture, almost every board having no pairing on it at all.
-endWhenBroken :: Game Bool
+endWhenBroken :: Game.Type.Game Bool
 endWhenBroken = do
   gs <- State.get
   let marked =

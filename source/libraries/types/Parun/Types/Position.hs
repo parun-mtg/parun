@@ -1,7 +1,7 @@
 module Parun.Types.Position where
 
 import qualified Data.Map.Strict as Map
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Features as Features
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -9,7 +9,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- every player's generic features, the rows `parun fit` fits the search bot's
 -- weights to (Parun.Play.Fit).
 data Position = MkPosition
-  { turn :: Natural,
+  { turn :: Natural.Natural,
     features :: Map.Map PlayerId.PlayerId Features.Features
   }
   deriving (Eq, Show)

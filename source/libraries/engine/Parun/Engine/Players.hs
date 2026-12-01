@@ -6,7 +6,6 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Filter as Filter
@@ -20,24 +19,22 @@ import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Combat as Combat
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
-import Parun.Types.Recipient (Recipient)
 import qualified Parun.Types.Recipient as Recipient
-import Parun.Types.SlotName (SlotName)
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
@@ -50,36 +47,36 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 data Reads = MkReads
   { -- | CR 109.5's "you". Nothing is an unframed evaluation, which only a
     -- perspective-free reference can answer.
-    perspective :: Maybe PlayerId,
+    perspective :: Maybe PlayerId.PlayerId,
     -- | Whether the evaluation carries bindings at all, so that a slot naming
     -- nobody can exclude nobody. A reader with no source has none, and an
     -- excluding reference names nobody there (Parun.Engine.Mana.recipientsOf).
     bound :: Bool,
     -- | CR 601.2c: the players a slot names, Nothing where it is not bound.
-    slotPlayers :: SlotName -> Maybe [PlayerId],
+    slotPlayers :: SlotName.SlotName -> Maybe [PlayerId.PlayerId],
     -- | The ONE object a slot names, Nothing where it names none or several.
-    slotObject :: SlotName -> Maybe ObjectId,
+    slotObject :: SlotName.SlotName -> Maybe ObjectId.ObjectId,
     -- | EVERY object a slot names, a group's members included; Nothing where
     -- it is not bound.
-    slotObjects :: SlotName -> Maybe [ObjectId],
+    slotObjects :: SlotName.SlotName -> Maybe [ObjectId.ObjectId],
     -- | CR 613.1b's controller of an object, as this position sees it.
-    controllerOf :: ObjectId -> Maybe PlayerId,
+    controllerOf :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId,
     -- | CR 108.3's owner of an object, as this position sees it.
-    ownerOf :: ObjectId -> Maybe PlayerId,
+    ownerOf :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId,
     -- | CR 607.5: which acquisition's choices this position reads off an
     -- object -- Game.readingAcquisition for a resolution, Game.acquisitionOf
     -- elsewhere.
-    acquisitionOf :: ObjectId -> Acquisition.Acquisition,
+    acquisitionOf :: ObjectId.ObjectId -> Acquisition.Acquisition,
     -- | The players a relation is judged over: CR 801.10 / 801.11's 'table'
     -- for a spell or ability, every player still in the game where no range
     -- applies (Parun.Engine.PlayerEffect.zoneOwners), and departed seats too for
     -- a tally of what happened (Parun.Engine.Count.historyPlayersFor).
-    roster :: [PlayerId],
+    roster :: [PlayerId.PlayerId],
     -- | CR 801.10: whether an answer read off a slot, an object or a choice
     -- still reaches this position. A resolution cuts it to its 'table'; a
     -- position that names a turn or a count rather than affecting anyone does
     -- not cut.
-    reaches :: PlayerId -> Bool
+    reaches :: PlayerId.PlayerId -> Bool
   }
 
 -- | What a RESOLUTION reads (CR 608.2): its controller as "you", the slots it
@@ -93,7 +90,7 @@ data Reads = MkReads
 -- outside the controller's range is dealt no damage" proves it. The range is
 -- the caller's @reach@ (Plane.rangePerspective), so CR 801.18's planar source
 -- cuts nobody.
-resolution :: (ObjectId -> Maybe PlayerId) -> (ObjectId -> Maybe PlayerId) -> (ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName (Set Recipient) -> Maybe PlayerId -> PlayerId -> GameState -> Reads
+resolution :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Reads
 resolution controllerRead ownerRead acquisitionRead slots reach controller gs =
   let reached = table reach gs
    in MkReads
@@ -115,7 +112,7 @@ resolution controllerRead ownerRead acquisitionRead slots reach controller gs =
 -- row in GameState.players, so this is Game.stillPlaying rather than the map's
 -- keys; an unframed evaluation has no controller to measure range from, and
 -- cuts nothing else.
-table :: Maybe PlayerId -> GameState -> [PlayerId]
+table :: Maybe PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 table viewer gs = filter (\pid -> all (\you -> Game.inRangeOf you pid gs) viewer) (Game.stillPlaying gs)
 
 -- | The players on 'table' standing in this relation to the perspective,
@@ -126,12 +123,12 @@ table viewer gs = filter (\pid -> all (\you -> Game.inRangeOf you pid gs) viewer
 -- range, so the range cut has nothing to remove, and CR 800.4i reads a
 -- departed player through their last known information rather than dropping
 -- them -- Specific's posture.
-related :: Maybe PlayerId -> GameState -> PlayerRelation.PlayerRelation -> Maybe [PlayerId]
+related :: Maybe PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelation -> Maybe [PlayerId.PlayerId]
 related viewer gs = relatedAmong (table viewer gs) viewer gs
 
 -- | 'related' over a roster the caller names, for a position whose table is
 -- not the perspective's range ('roster').
-relatedAmong :: [PlayerId] -> Maybe PlayerId -> GameState -> PlayerRelation.PlayerRelation -> Maybe [PlayerId]
+relatedAmong :: [PlayerId.PlayerId] -> Maybe PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelation -> Maybe [PlayerId.PlayerId]
 relatedAmong players viewer gs relation = case viewer of
   Just you -> case relation of
     PlayerRelation.You -> Just [you]
@@ -144,7 +141,7 @@ relatedAmong players viewer gs relation = case viewer of
 -- relation -- still in the game (CR 102.1), within range, and standing in the
 -- relation. THE candidate list every "choose a player" or "choose an
 -- opponent" builds; 'chooseOne' asks it.
-offer :: PlayerId -> GameState -> PlayerRelation.PlayerRelation -> [PlayerId]
+offer :: PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]
 offer you gs = Maybe.fromMaybe [] . related (Just you) gs
 
 -- | CR 801.5a / 801.5c: the players @you@ may name to MAKE a choice in this
@@ -157,7 +154,7 @@ offer you gs = Maybe.fromMaybe [] . related (Just you) gs
 --
 -- Parun.RangeOfInfluenceSpec's "CR 801.5c a choice no opponent in range can make
 -- goes to the nearest opponent to the controller's left" proves it.
-chooserOffer :: PlayerId -> GameState -> PlayerRelation.PlayerRelation -> [PlayerId]
+chooserOffer :: PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]
 chooserOffer you gs relation = case offer you gs relation of
   [] ->
     let playing = Game.stillPlaying gs
@@ -171,7 +168,7 @@ chooserOffer you gs relation = case offer you gs relation of
 -- the candidate set rather than any scope's name; the latter carries @promise@,
 -- the CR 702.174a gift a payment names. Hexproof and shroud do not enter into
 -- it: a choice is not a target (CR 115.10a).
-chooseOne :: PlayerId -> ObjectId -> Maybe PlayerChoice.PlayerChoice -> [PlayerId] -> Game (Maybe PlayerId)
+chooseOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerChoice.PlayerChoice -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe PlayerId.PlayerId)
 chooseOne chooser source promise =
   let question decider asked offered =
         if elem asked offered
@@ -183,14 +180,14 @@ chooseOne chooser source promise =
 -- position cannot answer it. THE one reading of every PlayerRef arm; a caller
 -- with an ordering rule imposes it, and a caller with no use for
 -- "unanswerable" reads Nothing as nobody.
-named :: Reads -> GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId]
+named :: Reads -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 named given gs ref = case ref of
   -- The baked seat, uncut: see 'namedUncut'.
   PlayerRef.Specific _ -> namedUncut given gs ref
   _ -> fmap (filter (reaches given)) (namedUncut given gs ref)
 
 -- | 'named' before CR 801.10's cut on what the position reaches.
-namedUncut :: Reads -> GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId]
+namedUncut :: Reads -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 namedUncut given gs ref =
   let you = perspective given
       related' = relatedAmong (roster given) you gs
@@ -344,7 +341,7 @@ namedUncut given gs ref =
           found -> Just (concat found)
 
 -- CR 508.1b: the player an attack target is, if it is one.
-attackedPlayer :: AttackTarget.AttackTarget -> Maybe PlayerId
+attackedPlayer :: AttackTarget.AttackTarget -> Maybe PlayerId.PlayerId
 attackedPlayer target = case target of
   AttackTarget.OfPlayer pid -> Just pid
   _ -> Nothing
@@ -359,7 +356,7 @@ attackedPlayer target = case target of
 -- Mind Control counts the permanent for its new controller (CR 110.1 makes every
 -- object on the battlefield a permanent). Counters are read off the player row
 -- (CR 122.1), and so is a life total (CR 119.1).
-superlative :: (ObjectId -> Maybe PlayerId) -> [PlayerId] -> GameState -> Superlative.Superlative -> [PlayerId]
+superlative :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> [PlayerId.PlayerId] -> GameState.GameState -> Superlative.Superlative -> [PlayerId.PlayerId]
 superlative controllerOf' roster' gs leading =
   let measureOf pid = case Superlative.measure leading of
         PlayerMeasure.PermanentsControlled -> toInteger (length (filter ((== Just pid) . controllerOf') (Set.toList (GameState.battlefield gs))))
@@ -379,7 +376,7 @@ superlative controllerOf' roster' gs leading =
 -- 113.7's source slot (Binding.triggerSource), which holds the ability's own
 -- source: Merseine's "the controller of the enchanted creature". A grant bakes
 -- its reference as it resolves (Parun.Engine.Resolve.Arms.Damage.modifyTarget).
-activatorPermits :: (ObjectId -> Maybe PlayerId) -> Activator.Activator -> PlayerId -> ObjectId -> PlayerId -> GameState -> Bool
+activatorPermits :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Activator.Activator -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 activatorPermits controllerOf' activator usual oid pid gs = case activator of
   Activator.Related relation -> PlayerRelation.holds (Game.teams gs) relation usual pid
   Activator.Owner -> fmap Object.owner (Game.lookupObject oid gs) == Just pid

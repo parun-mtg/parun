@@ -30,7 +30,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -295,7 +295,7 @@ sagaOf gs =
 -- The chapter numbers of `oid`'s own chapter abilities currently on the stack --
 -- CR 704.5s's "the source of a chapter ability that has triggered but not yet left
 -- the stack", read back so a test can name WHICH chapter is waiting.
-chaptersOnStackFrom :: ObjectId.ObjectId -> GameState.GameState -> [Natural]
+chaptersOnStackFrom :: ObjectId.ObjectId -> GameState.GameState -> [Natural.Natural]
 chaptersOnStackFrom oid gs =
   let from sid = case fmap Object.source (Game.lookupObject sid gs) of
         Just (Source.OfTrigger triggered) | TriggeredAbilitySource.source triggered == oid -> Saga.chapterOf (TriggeredAbilitySource.ability triggered)

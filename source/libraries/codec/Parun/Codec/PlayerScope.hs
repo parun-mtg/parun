@@ -2,7 +2,7 @@
 
 module Parun.Codec.PlayerScope where
 
-import Data.Set (Set)
+import qualified Data.Set as Set
 import qualified Parun.Codec.AttackTargetKind as AttackTargetKind
 import qualified Parun.Codec.AttackedDuring as AttackedDuring
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
@@ -40,7 +40,7 @@ tagOf x = case x of
   PlayerScope.AttackedYou {} -> "AttackedYou"
 
 -- | PlayerScope.AttackedYou's two keys, "kinds" required for Parun.Codec.AimedAt's reason.
-attackedYou :: Codec.Codec (AttackedDuring.AttackedDuring, Set AttackTargetKind.AttackTargetKind)
+attackedYou :: Codec.Codec (AttackedDuring.AttackedDuring, Set.Set AttackTargetKind.AttackTargetKind)
 attackedYou = Fields.object $ do
   during <- Fields.required "during" AttackedDuring.codec fst
   kinds <- Fields.required "kinds" (Common.set AttackTargetKind.codec) snd

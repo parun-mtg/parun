@@ -13,7 +13,7 @@ import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
@@ -76,14 +76,14 @@ data Pick = Lowest | Highest | Decline
 
 -- The +1/+1 and shield tallies on one object -- the pair every case below reads,
 -- and the two kinds the artifact bears when its ability resolves.
-pairOn :: ObjectId.ObjectId -> GameState.GameState -> (Natural, Natural)
+pairOn :: ObjectId.ObjectId -> GameState.GameState -> (Natural.Natural, Natural.Natural)
 pairOn oid gs = (S.counterOf CounterKind.PlusOnePlusOne oid gs, S.counterOf CounterKind.Shield oid gs)
 
 -- The three kinds these boards use, read off one object: CR 122.1a's +1/+1 and
 -- -1/-1 counters and CR 122.1c's shield counter. Three, not pairOn's two,
 -- because a move of every kind and a move of one kind are only different boards
 -- where the object bears more than one kind.
-tripleOn :: ObjectId.ObjectId -> GameState.GameState -> (Natural, Natural, Natural)
+tripleOn :: ObjectId.ObjectId -> GameState.GameState -> (Natural.Natural, Natural.Natural, Natural.Natural)
 tripleOn oid gs =
   ( S.counterOf CounterKind.PlusOnePlusOne oid gs,
     S.counterOf CounterKind.Shield oid gs,
@@ -121,7 +121,7 @@ tripleOn oid gs =
 -- it at least one.
 bandarAnswer ::
   ObjectId.ObjectId ->
-  Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural ->
+  Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural ->
   Prompt.Prompt r ->
   State.State Int r
 bandarAnswer taker wanted p = case p of
@@ -183,7 +183,7 @@ namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of c
       stocked oid = S.addCounter CounterKind.Shield 2 oid . S.addCounter CounterKind.PlusOnePlusOne 3 oid
       -- Names both kinds, so the arm's own filter is what keeps the shield
       -- counters home. An arm reading MovedKinds.AnyNumber would honour both.
-      both :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural
+      both :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
       both = Map.fromList [(CounterKind.PlusOnePlusOne, 2), (CounterKind.Shield, 2)]
   -- THE CASE THIS UNIT EXISTS FOR. Two of the three +1/+1 counters cross -- fewer
   -- than the pile holds, so this is not "all the +1/+1 counters" -- and the two
@@ -248,7 +248,7 @@ namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of c
 -- 122.1c's shield and CR 122.1h's finality. Not CR 122.1a's -1/-1 beside its
 -- +1/+1, which CR 122.3 would annihilate as a state-based action before any
 -- assertion ran.
-finalityTripleOn :: ObjectId.ObjectId -> GameState.GameState -> (Natural, Natural, Natural)
+finalityTripleOn :: ObjectId.ObjectId -> GameState.GameState -> (Natural.Natural, Natural.Natural, Natural.Natural)
 finalityTripleOn oid gs =
   ( S.counterOf CounterKind.PlusOnePlusOne oid gs,
     S.counterOf CounterKind.Shield oid gs,
@@ -681,7 +681,7 @@ upToOneSpec s registry = Spec.describe s "CR 122.5 moving up to one counter off 
 -- as a CounterKind, which is what the floor's repair falls back on.
 goldberryFloorAnswer ::
   ObjectId.ObjectId ->
-  Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural ->
+  Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural ->
   Prompt.Prompt r ->
   State.State (Int, Int) r
 goldberryFloorAnswer taker wanted p = case p of
@@ -782,7 +782,7 @@ atLeastOneSpec s registry = Spec.describe s "CR 122.5 moving one or more counter
 -- spreading four of them unequally over two of three candidates is a different
 -- board from every even split and from every single recipient.
 forgottenAnswer ::
-  Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural) ->
+  Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) ->
   Prompt.Prompt r ->
   State.State (Int, Set.Set ObjectId.ObjectId) r
 forgottenAnswer wanted p = case p of
@@ -924,7 +924,7 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
 -- counter are three different boards, and "all counters" differs from "all
 -- +1/+1 counters".
 redistributorAnswer ::
-  Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural) ->
+  Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) ->
   Prompt.Prompt r ->
   State.State [(MoveSpread.MoveSpread, Set.Set ObjectId.ObjectId)] r
 redistributorAnswer wanted p = case p of

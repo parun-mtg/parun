@@ -12,7 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
@@ -229,7 +229,7 @@ hydraBroodmasterSpec s registry =
               (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just hydraToken) (Game.zoneMembers Zone.Battlefield S.alice gs))
           )
       -- CR 601.2b's announcement is the one question the activation asks.
-      announcing :: Natural -> Prompt.Prompt r -> r
+      announcing :: Natural.Natural -> Prompt.Prompt r -> r
       announcing x p = case p of
         Prompt.ChooseX {} -> XDecision.Announces x
         _ -> S.identityAnswer p

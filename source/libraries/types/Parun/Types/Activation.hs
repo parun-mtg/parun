@@ -1,6 +1,6 @@
 module Parun.Types.Activation where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Reference as Reference
 
@@ -9,7 +9,7 @@ data Activation = MkActivation
   { object :: Reference.Reference,
     -- | Which of the object's activated abilities, by its index among them;
     -- Nothing accepts any, and two offers are then ambiguous.
-    ability :: Maybe Natural,
+    ability :: Maybe Natural.Natural,
     choices :: Choices.Choices
   }
   deriving (Eq, Ord, Show)

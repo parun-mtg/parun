@@ -47,7 +47,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Departure as Departure
@@ -632,7 +632,7 @@ attackedHeightsHiding ::
   Registry.Registry m ->
   Maybe String ->
   String ->
-  m (ObjectId.ObjectId, ObjectId.ObjectId, (GameState.GameState -> GameState.GameState) -> Natural -> Int -> ObjectId.ObjectId -> GameState.GameState)
+  m (ObjectId.ObjectId, ObjectId.ObjectId, (GameState.GameState -> GameState.GameState) -> Natural.Natural -> Int -> ObjectId.ObjectId -> GameState.GameState)
 attackedHeightsHiding s registry copier hidden = do
   heights <- S.printingOf s registry "Windbrisk Heights"
   played <- maybe (pure heights) (S.printingOf s registry) copier

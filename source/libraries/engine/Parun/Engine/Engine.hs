@@ -13,7 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Archenemy as Archenemy
@@ -106,10 +106,9 @@ import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.FacedDilemma as FacedDilemma
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.History as History
@@ -132,15 +131,14 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerControl as PlayerControl
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PriorityWindow as PriorityWindow
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as PC
-import Parun.Types.Prompt (Prompt)
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.RestartSignal as RestartSignal
-import Parun.Types.Result (Result)
+import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SkipWindow as SkipWindow
@@ -176,17 +174,17 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- The PRIMITIVE form, and the only one that sees which game asked -- an Asked
 -- carries the asking game's state and the games it is nested inside (CR 730.1a),
 -- which CR 724.4's visibility split needs.
-runGameAsked :: (Monad m) => (forall r. Asked.Asked GameState.GameState r -> m r) -> GameState -> Game a -> m (a, GameState)
+runGameAsked :: (Monad m) => (forall r. Asked.Asked GameState.GameState r -> m r) -> GameState.GameState -> Game.Type.Game a -> m (a, GameState.GameState)
 runGameAsked answer gs game = Program.foldProgramM answer (State.runStateT game gs)
 
-runGameAskedPure :: (forall r. Asked.Asked GameState.GameState r -> r) -> GameState -> Game a -> (a, GameState)
+runGameAskedPure :: (forall r. Asked.Asked GameState.GameState r -> r) -> GameState.GameState -> Game.Type.Game a -> (a, GameState.GameState)
 runGameAskedPure answer gs game = Program.foldProgram answer (State.runStateT game gs)
 
 -- The seam for an answerer that does not care which game it is in.
-runGame :: (Monad m) => (forall r. Prompt r -> m r) -> GameState -> Game a -> m (a, GameState)
+runGame :: (Monad m) => (forall r. Prompt.Prompt r -> m r) -> GameState.GameState -> Game.Type.Game a -> m (a, GameState.GameState)
 runGame answer = runGameAsked (answer . Asked.prompt)
 
-runGamePure :: (forall r. Prompt r -> r) -> GameState -> Game a -> (a, GameState)
+runGamePure :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> Game.Type.Game a -> (a, GameState.GameState)
 runGamePure answer = runGameAskedPure (answer . Asked.prompt)
 
 -- One entry point from matchup to played game: the player list is DERIVED from it,
@@ -194,13 +192,13 @@ runGamePure answer = runGameAskedPure (answer . Asked.prompt)
 -- 806.2: the options are settled before the game begins, so they are an
 -- argument here.
 -- Parun.Engine.Driver.match is the same, for an answerer that runs in a monad.
-runMatchPure :: (forall r. Prompt r -> r) -> GameSettings.GameSettings -> NonEmpty.NonEmpty (PlayerId, Deck.Deck) -> (Result, GameState)
+runMatchPure :: (forall r. Prompt.Prompt r -> r) -> GameSettings.GameSettings -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (Result.Result, GameState.GameState)
 runMatchPure answer settings matchup =
   runGamePure answer (Setup.gameWith settings (fmap fst matchup)) (playFrom matchup)
 
 -- The next entry of a cyclic order after 'pid', falling back to 'pid' when the
 -- order is empty or does not mention it.
-nextInOrder :: [PlayerId] -> PlayerId -> PlayerId
+nextInOrder :: [PlayerId.PlayerId] -> PlayerId.PlayerId -> PlayerId.PlayerId
 nextInOrder order pid = case dropWhile (/= pid) order of
   _ : y : _ -> y
   _ -> case order of
@@ -214,7 +212,7 @@ nextInOrder order pid = case dropWhile (/= pid) order of
 -- priorityLoop's concede arm calls this. Total. Deliberately NOT shared with
 -- Game.heirOnDeparture (CR 726.4 / 727.4), which anchors on the ACTIVE seat,
 -- excludes it, and must return a Maybe.
-nextStillPlaying :: GameState -> PlayerId -> PlayerId
+nextStillPlaying :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId
 nextStillPlaying gs pid =
   let order = Turn.turnOrder gs
       playing = Game.stillPlaying gs
@@ -235,7 +233,7 @@ nextStillPlaying gs pid =
 --
 -- CR 807.5a: a Grand Melee game passes over a player without priority for the
 -- stack (GrandMelee.eligible), as passPriorityFrom does.
-priorityHolder :: GameState -> PlayerId
+priorityHolder :: GameState.GameState -> PlayerId.PlayerId
 priorityHolder gs =
   case filter (\pid -> List.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs) of
     holder : _ -> holder
@@ -258,7 +256,7 @@ priorityHolder gs =
 -- Without the option a player's team is themselves, and this is
 -- nextStillPlaying. CR 807.5a: never to a player without priority for the
 -- stack (GrandMelee.eligible).
-passPriorityFrom :: GameState -> PlayerId -> PlayerId
+passPriorityFrom :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId
 passPriorityFrom gs pid =
   let playing = Game.stillPlaying gs
       order = Turn.turnOrder gs
@@ -317,7 +315,7 @@ passPriorityFrom gs pid =
 -- one is not (its ruling of 2004-10-04). UntapHold.Never is the exception,
 -- worded against every untap and asked in Event.proposeUntap. A stun counter
 -- (CR 122.1d) still takes it, any untap being its event.
-untapAll :: [PlayerId] -> Game ()
+untapAll :: [PlayerId.PlayerId] -> Game.Type.Game ()
 untapAll actives = do
   determined <- Monad.mapM determineUntap actives
   gs <- State.get
@@ -363,7 +361,7 @@ untapAll actives = do
 
 -- One active player's half of `untapAll`: the permanents `pid` determines will
 -- untap, and the ones whose Object.doesNotUntapFor this step spends.
-determineUntap :: PlayerId -> Game ([ObjectId.ObjectId], [ObjectId.ObjectId])
+determineUntap :: PlayerId.PlayerId -> Game.Type.Game ([ObjectId.ObjectId], [ObjectId.ObjectId])
 determineUntap pid = do
   gs <- State.get
   let ids = Projection.controls pid gs
@@ -421,7 +419,7 @@ determineUntap pid = do
 -- permanent: Control Magic grants control indefinitely, so the creature can still
 -- be the thief's at their own turn. A phased-out permanent `pid` controlled as it
 -- phased out is settled too, CR 702.26d keeping it under that control.
-settleAll :: PlayerId -> Game ()
+settleAll :: PlayerId.PlayerId -> Game.Type.Game ()
 settleAll pid = do
   gs <- State.get
   let settle obj = obj {Object.sickness = Sickness.Settled pid}
@@ -434,7 +432,7 @@ settleAll pid = do
 -- is asked, so a skipped untap step or beginning phase owes it too, a CR 500.8
 -- additional untap step does not repeat it, and a turn whose phases are
 -- reversed (Topsy Turvy) owes it at its end step rather than its last.
-openTurn :: Game ()
+openTurn :: Game.Type.Game ()
 openTurn = do
   live <- State.gets (\gs -> filter (\pid -> List.elem pid (Game.stillPlaying gs)) (Turn.activePlayers gs))
   Monad.forM_ live $ \pid -> do
@@ -452,7 +450,7 @@ openTurn = do
 -- control changed, while granting from a sample would invent continuity across
 -- the gap between two samples. Derives the check the same way `settleAll` writes
 -- it, so the two cannot disagree about who controls what.
-checkControlContinuity :: Game ()
+checkControlContinuity :: Game.Type.Game ()
 checkControlContinuity = do
   gs <- State.get
   let grants = Projection.controlGrants gs
@@ -475,7 +473,7 @@ checkControlContinuity = do
 -- window on an ARRIVAL and never on an absence, so there is nothing for a
 -- tombstone to suppress, and Parun.Types.ControlClock says why "no window" then
 -- has one representation.
-advanceControlClock :: PlayerId -> Game ()
+advanceControlClock :: PlayerId.PlayerId -> Game.Type.Game ()
 advanceControlClock pid = do
   gs <- State.get
   let step clock = case clock of
@@ -494,7 +492,7 @@ advanceControlClock pid = do
 -- became world simultaneously compare equal, and no special case for a PRINTED
 -- world supertype -- seeding from Object.timestamp would make one clock an ENTRY
 -- instant and the other a SETTLE.
-sampleWorldSince :: Game ()
+sampleWorldSince :: Game.Type.Game ()
 sampleWorldSince = do
   gs <- State.get
   let pcs = Projection.projectAll gs
@@ -521,7 +519,7 @@ sampleWorldSince = do
 -- pitch. The answer is filtered to cards actually in hand and capped at the
 -- excess, so a misbehaving interpreter cannot discard someone else's card or
 -- overshoot; one that returns too few simply discards too few.
-discardToHandSize :: PlayerId -> Game ()
+discardToHandSize :: PlayerId.PlayerId -> Game.Type.Game ()
 discardToHandSize pid = do
   gs <- State.get
   -- CR 402.2, not CR 103.5: the maximum hand size is its own rule and its own
@@ -555,7 +553,7 @@ discardToHandSize pid = do
 -- its draw: runStep asks this ahead of the replacement system. Every draw step
 -- of that turn, a CR 500.8 added one included (docs/decisions.md, "Whether an
 -- added draw step on the first turn is skipped").
-skipsDraw :: GameState -> Bool
+skipsDraw :: GameState.GameState -> Bool
 skipsDraw gs =
   Turn.isFirstTurnOfGame gs
     && (length (GameState.seating gs) <= 2 || GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)))
@@ -563,7 +561,7 @@ skipsDraw gs =
       starter : _ -> starter == TurnRegisters.activePlayer (GameState.turn gs)
       [] -> False
 
-runTurnBasedActions :: Phase.Phase -> Game ()
+runTurnBasedActions :: Phase.Phase -> Game.Type.Game ()
 runTurnBasedActions phase = do
   active <- State.gets (TurnRegisters.activePlayer . GameState.turn)
   -- CR 800.4j: a turn whose player has left the game continues to its completion
@@ -718,7 +716,7 @@ runTurnBasedActions phase = do
 -- though it DOES double the lore counter CR 715.3a's replacement gives it as it
 -- enters. The player it carries is rule 715.3c's "that player", which is
 -- load-bearing: a clause naming a PLAYER (Vorinclex) does reach this placement.
-advanceSagas :: Phase.Phase -> PlayerId -> Game ()
+advanceSagas :: Phase.Phase -> PlayerId.PlayerId -> Game.Type.Game ()
 advanceSagas phase pid = do
   gs <- State.get
   let pcs = Projection.projectAll gs
@@ -743,7 +741,7 @@ advanceSagas phase pid = do
 -- the departing player's, so it is never put on the stack". CR 800.4d's FIRST
 -- sentence and CR 800.4b's SECOND are enforced at the head of
 -- `Event.createTokens`. `boards` are settlePasses'.
-placePendingTriggers :: [GameState] -> Game Bool
+placePendingTriggers :: [GameState.GameState] -> Game.Type.Game Bool
 placePendingTriggers boards = do
   gs <- State.get
   let -- The unscanned events with their CR 608.2f groups still on them, which
@@ -854,7 +852,7 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event Monad.<=< 
 -- `samples` are the CR 603.10 samples the first round was gathered over, kept
 -- for `triggeredEvent` past their clearing; a later round's events are records
 -- of abilities triggering, which `triggeredEvent` reads no sample for.
-reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> [PendingTrigger.PendingTrigger] -> Game [PendingTrigger.PendingTrigger]
+reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 reactions samples incoming = do
   before <- State.get
   case Event.withinTriggerLimit before incoming of
@@ -904,7 +902,7 @@ reactions samples incoming = do
 -- Parun.Types.TriggerSource, so there is no id it lacks. Its attackers are read
 -- off the firing event's CR 603.10 sample, as the trigger matched them, and its
 -- entrant off the firing event.
-triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
+triggeredEvent :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> GameState.GameState -> PendingTrigger.PendingTrigger -> GameEvent.GameEvent
 triggeredEvent samples gs pending =
   GameEvent.AbilityTriggered
     AbilityTriggered.MkAbilityTriggered
@@ -929,14 +927,14 @@ triggeredEvent samples gs pending =
     entrantOf logged = foldMap (Set.singleton . ZoneChange.object) (Game.enteredBattlefieldChange (LoggedEvent.event logged))
 
 -- CR 603.3: reserve the id one triggered ability takes on the stack.
-reserve :: PendingTrigger.PendingTrigger -> Game PendingTrigger.PendingTrigger
+reserve :: PendingTrigger.PendingTrigger -> Game.Type.Game PendingTrigger.PendingTrigger
 reserve pending = do
   abilId <- State.state Game.freshObjectId
   pure pending {PendingTrigger.stackId = Just abilId}
 
 -- The id `reserve` gave a pending trigger, or a fresh one for a trigger placed
 -- without passing through `reactions`.
-stackIdOf :: PendingTrigger.PendingTrigger -> GameState -> (ObjectId.ObjectId, GameState)
+stackIdOf :: PendingTrigger.PendingTrigger -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 stackIdOf pending gs = maybe (Game.freshObjectId gs) (\abilId -> (abilId, gs)) (PendingTrigger.stackId pending)
 
 -- `triggeredEvent`'s payload, kept only for an ability whose rider is per-GAME
@@ -966,7 +964,7 @@ perGameRecord pending = case TriggeredAbility.limit (PendingTrigger.ability pend
 -- TurnRegisters.stackCaused is read. Parun.GrandMeleeSpec's "CR 807.5b a
 -- trigger's controller with priority for several stacks chooses one" proves
 -- it.
-placeChosen :: PendingTrigger.PendingTrigger -> Game ()
+placeChosen :: PendingTrigger.PendingTrigger -> Game.Type.Game ()
 placeChosen pending = do
   gs <- State.get
   let controller = PendingTrigger.controller pending
@@ -994,7 +992,7 @@ placeChosen pending = do
 -- on decides how: an ability BORNE by an object goes through placeBorne, where
 -- every step is keyed to that object -- CR 113.7's reserved source binding, and
 -- the fillableModes/legalSets pair. A sourceless ability has no such object.
-placeOne :: PendingTrigger.PendingTrigger -> Game ()
+placeOne :: PendingTrigger.PendingTrigger -> Game.Type.Game ()
 placeOne pending = Game.byStackObject $ do
   -- CR 801.16: the ability is an object its controller controls, and a
   -- continuous effect without which it would not have triggered is part of
@@ -1016,7 +1014,7 @@ placeOne pending = Game.byStackObject $ do
 -- general about sourceless triggers. An inherent ability with a real choice in
 -- it would have to prompt here. The chosen modes ride under the reserved
 -- chosenModes slot, which Stack.resolveTop's OfInherentTrigger arm reads.
-placeSourceless :: PendingTrigger.PendingTrigger -> Game ()
+placeSourceless :: PendingTrigger.PendingTrigger -> Game.Type.Game ()
 placeSourceless pending = do
   gs <- State.get
   let controller = PendingTrigger.controller pending
@@ -1054,7 +1052,7 @@ placeSourceless pending = do
 -- ability is removed from the stack -- the trigger-only half of the rule, a SPELL
 -- that can't choose a mode never being offered for casting (CR 700.2a). The
 -- guard precedes the mode prompt.
-placeBorne :: ObjectId.ObjectId -> PendingTrigger.PendingTrigger -> Game ()
+placeBorne :: ObjectId.ObjectId -> PendingTrigger.PendingTrigger -> Game.Type.Game ()
 placeBorne srcId pending = do
   gs <- State.get
   let controller = PendingTrigger.controller pending
@@ -1348,7 +1346,7 @@ placeBorne srcId pending = do
 -- within-controller ORDER is itself a choice. A departed seat is not in the APNAP
 -- order at all (CR 101.4 with CR 102.1) and CR 800.4d keeps its triggers off the
 -- stack; seating being the permanent roster, the filter below enforces both.
-apnapPlayers :: GameState -> [PendingTrigger.PendingTrigger] -> [PlayerId]
+apnapPlayers :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PlayerId.PlayerId]
 apnapPlayers gs pending =
   let rotated = Game.apnapOrder gs
       playing = Game.stillPlaying gs
@@ -1361,13 +1359,13 @@ apnapPlayers gs pending =
 -- CR 805.7: under the shared team turns option a whole team's triggers are one
 -- set, in any order its players choose, interleaved. CR 805.2 makes the team's
 -- primary player the one asked, since a disagreement is theirs to settle.
-orderPending :: [PendingTrigger.PendingTrigger] -> Game [PendingTrigger.PendingTrigger]
+orderPending :: [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 orderPending pending = do
   gs <- State.get
   groups <- Monad.mapM (orderFor gs pending) (List.groupBy (Turn.sharesTurn gs) (apnapPlayers gs pending))
   pure (concat groups)
 
-orderFor :: GameState -> [PendingTrigger.PendingTrigger] -> [PlayerId] -> Game [PendingTrigger.PendingTrigger]
+orderFor :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PlayerId.PlayerId] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 orderFor gs pending team = do
   let mine = filter (\pt -> List.elem (PendingTrigger.controller pt) team) pending
       entries = fmap entryOf mine
@@ -1437,7 +1435,7 @@ entryOf pending =
 -- game, so a filter is never asked about again. A grant is gathered while its
 -- source is on the battlefield, whatever that source is attached to, so the
 -- answer is in hand from the first settle after the source arrives.
-learnReferenceNames :: Game ()
+learnReferenceNames :: Game.Type.Game ()
 learnReferenceNames = do
   gs <- State.get
   let unasked = Set.filter (`Map.notMember` Bookkeeping.referenceNames (GameState.bookkeeping gs)) (Projection.referenceQueries gs)
@@ -1446,7 +1444,7 @@ learnReferenceNames = do
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.referenceNames = Map.insert predicate (Set.fromList names) (Bookkeeping.referenceNames (GameState.bookkeeping g))}})
 
 -- CR 117.5's settle, discarding the report; `performSettle` below is the same act.
-settleForPriority :: Game ()
+settleForPriority :: Game.Type.Game ()
 settleForPriority = Monad.void performSettle
 
 -- CR 117.5: each time a player would receive priority, sweep expired "for as
@@ -1475,7 +1473,7 @@ settleForPriority = Monad.void performSettle
 -- the stack of the turn in which its event happened unless CR 807.5b lets its
 -- controller choose (placeChosen; docs/decisions.md, "Which stack a Grand
 -- Melee trigger goes on").
-performSettle :: Game Bool
+performSettle :: Game.Type.Game Bool
 performSettle = do
   -- CR 725.1f / 725.2f: the boards CR 725.1c's or 725.2c's check left behind
   -- (Resolve.Common.checkWithoutPriority) open this settle's.
@@ -1489,7 +1487,7 @@ performSettle = do
 -- (Departure.passesSince). `boards` are the states this settle stood in before
 -- each state-based action check that performed something since triggers were
 -- last placed, oldest first: the boards CR 603.8 reads (Trigger.stateTriggers).
-settlePasses :: Natural -> [GameState] -> Game Bool
+settlePasses :: Natural.Type.Natural -> [GameState.GameState] -> Game.Type.Game Bool
 settlePasses passes boards = do
   begun <- State.gets (Bookkeeping.lastChoice . GameState.bookkeeping)
   -- CR 612.7: FIRST, so every state-based action and state trigger below reads
@@ -1598,7 +1596,7 @@ settlePasses passes boards = do
 
 -- CR 117.5: settle, then grant `holder` priority with `standing` as the pass
 -- count (CR 117.4); nobody holds it during the settle (CR 117.3a, 117.3c).
-grantAfterSettle :: Set.Set PlayerId -> PlayerId -> Game ()
+grantAfterSettle :: Set.Set PlayerId.PlayerId -> PlayerId.PlayerId -> Game.Type.Game ()
 grantAfterSettle standing holder = do
   State.modify'
     ( \gs ->
@@ -1626,7 +1624,7 @@ grantAfterSettle standing holder = do
 -- the action whole -- noted in Bookkeeping.undone, no mana ability it
 -- activated kept -- which leaves the passes before it standing (CR 734.2).
 -- See docs/decisions.md, "Whether a reversed action restarts the pass count".
-grantAfterAction :: GameState -> PlayerId -> Game ()
+grantAfterAction :: GameState.GameState -> PlayerId.PlayerId -> Game.Type.Game ()
 grantAfterAction before p = do
   after <- State.get
   let reversed = Map.member p (Bookkeeping.undone (GameState.bookkeeping after))
@@ -1638,13 +1636,13 @@ grantAfterAction before p = do
 -- passed in succession (CR 117.4). A full round of passes resolves the top of the
 -- stack and hands priority back to the active player; only an EMPTY stack ends
 -- the step.
-priorityLoop :: Game ()
+priorityLoop :: Game.Type.Game ()
 priorityLoop = do
   openPriorityWindow
   priorityRounds
 
 -- Priority decisions until the window closes, from a fresh trail.
-priorityRounds :: Game ()
+priorityRounds :: Game.Type.Game ()
 priorityRounds =
   let loop trail = do
         window <- priorityDecision trail
@@ -1658,7 +1656,7 @@ priorityRounds =
 -- here (Parun.Play.Search). Only a decision of a step's own priority round
 -- (runStepThatBegan) resumes right: not one inside a subgame or a turn
 -- marker's unit. A fresh trail forgets CR 733's fragmented-loop record.
-resumePriority :: Game Result
+resumePriority :: Game.Type.Game Result.Result
 resumePriority = do
   priorityRounds
   phase <- State.gets (TurnRegisters.phase . GameState.turn)
@@ -1667,7 +1665,7 @@ resumePriority = do
 
 -- CR 117.3a: a priority round opens with the active player's grant, unless they
 -- have left the game (CR 800.4j).
-openPriorityWindow :: Game ()
+openPriorityWindow :: Game.Type.Game ()
 openPriorityWindow = do
   holder <- State.gets priorityHolder
   grantAfterSettle Set.empty holder
@@ -1679,7 +1677,7 @@ openPriorityWindow = do
 -- window opens, and after each resolution or board-changing action -- never
 -- after a bare priority pass, which leaves the game state untouched. Observably
 -- identical to settling on every priority grant.
-priorityDecision :: LoopTrail.LoopTrail -> Game PriorityWindow.PriorityWindow
+priorityDecision :: LoopTrail.LoopTrail -> Game.Type.Game PriorityWindow.PriorityWindow
 priorityDecision trail = do
   -- CR 104.4b, checked HERE as well as at playGame's loop head: a
   -- resolution cycle repeats inside one priority round and never reaches it.
@@ -2117,7 +2115,7 @@ priorityDecision trail = do
 -- it back to the conceder's question (Parun.Play.Command.rewinding). Grand
 -- Melee's players without priority (CR 807.5a) are asked here too. Asked of
 -- the TRUE player, as the holder is. Whether any left.
-offerConcessions :: PlayerId -> Game Bool
+offerConcessions :: PlayerId.PlayerId -> Game.Type.Game Bool
 offerConcessions p = do
   gs <- State.get
   fmap or . Monad.forM (filter (/= p) (Game.stillPlayingInOrder gs)) $ \other -> do
@@ -2149,13 +2147,13 @@ offerConcessions p = do
 -- (Hope of Ghirapur's ruling) and CR 724.1b's pending control waits for a turn
 -- actually taken. Event.beginsPhase asks every seat and every extra turn that
 -- would begin, through CR 616.1's loop.
-handoffTurn :: Game ()
+handoffTurn :: Game.Type.Game ()
 handoffTurn = takeNextTurn
 
 -- CR 500.7 / 103.1: the seat the ordinary turn order resumes from, read through
 -- one function so the two callers cannot drift -- the active player, unless an
 -- extra turn is under way, when it is the seat that turn was inserted after.
-turnAnchorOf :: GameState -> PlayerId
+turnAnchorOf :: GameState.GameState -> PlayerId.PlayerId
 turnAnchorOf gs = Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs)) (TurnRegisters.turnAnchor (GameState.turn gs))
 
 -- CR 500.7: extra turns are added directly after the specified turn, and every
@@ -2183,14 +2181,14 @@ turnAnchorOf gs = Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn gs
 -- reversed (Topsy Turvy) takes that step second. Before an extra turn's entry
 -- is popped, so a duration naming that turn (Expiry.DuringExtraTurn) still
 -- sees it pending.
-takeNextTurn :: Game ()
+takeNextTurn :: Game.Type.Game ()
 takeNextTurn = do
   State.modify' (Expiry.sweep Expiry.TurnEnded)
   markers <- State.gets GameState.turnMarkers
   if null markers then takeOrdinaryTurn else takeMarkedTurn
 
 -- takeNextTurn without turn markers.
-takeOrdinaryTurn :: Game ()
+takeOrdinaryTurn :: Game.Type.Game ()
 takeOrdinaryTurn = do
   gs <- State.get
   case GameState.extraTurns gs of
@@ -2240,7 +2238,7 @@ takeOrdinaryTurn = do
 -- closed, and the marker kept, passed or removed (GrandMelee.passTurn); then
 -- every marker whose holder can begin begins its turn (beginReady). An extra
 -- turn whose taker has left is spent.
-takeMarkedTurn :: Game ()
+takeMarkedTurn :: Game.Type.Game ()
 takeMarkedTurn = do
   gs <- State.get
   let playing = Game.stillPlaying gs
@@ -2255,7 +2253,7 @@ takeMarkedTurn = do
 -- holder can begin, in number order (docs/decisions.md, "In what order Grand
 -- Melee's running turns are asked"), and the first such marker regardless
 -- when no turn would otherwise run.
-beginReady :: Game ()
+beginReady :: Game.Type.Game ()
 beginReady = do
   gs <- State.get
   let running = any TurnMarker.underWay (GameState.turnMarkers gs)
@@ -2271,7 +2269,7 @@ beginReady = do
 --
 -- CR 500.11: a skipped turn passes its marker on as at the end of a turn
 -- (docs/decisions.md, "Where a skipped Grand Melee turn leaves its marker").
-beginMarked :: TurnMarker.TurnMarker -> Game ()
+beginMarked :: TurnMarker.TurnMarker -> Game.Type.Game ()
 beginMarked marker = do
   State.modify' (workOn (TurnMarker.number marker))
   gs <- State.get
@@ -2298,7 +2296,7 @@ beginMarked marker = do
 
 -- CR 807.4b: work marker `n`'s turn: park the worked turn, if one runs, and
 -- make `n`'s GameState.turn, a turn not yet begun if it has none parked.
-workOn :: Natural -> GameState -> GameState
+workOn :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 workOn n gs
   | worked == Just n = gs
   | otherwise =
@@ -2311,7 +2309,7 @@ workOn n gs
     worked = Turn.workedMarker gs
 
 -- The fields of a turn not yet begun, as closeTurn leaves them, for newTurn.
-unbegunRegisters :: GameState -> TurnRegisters.TurnRegisters
+unbegunRegisters :: GameState.GameState -> TurnRegisters.TurnRegisters
 unbegunRegisters gs =
   (GameState.turn (closeTurn gs))
     { TurnRegisters.stack = [],
@@ -2331,7 +2329,7 @@ unbegunRegisters gs =
 -- being the one worked. A turn running alone takes its step whole, as runStep
 -- does outside the variant. A priority holder reached with priority for
 -- several stacks picks the one this unit's decision is on (chooseStack).
-runMarkedUnit :: Game ()
+runMarkedUnit :: Game.Type.Game ()
 runMarkedUnit = do
   beginReady
   gs <- State.get
@@ -2347,7 +2345,7 @@ runMarkedUnit = do
 -- asked of them only when another running turn's window has them holding
 -- priority too, the worked marker `n` offered first and the rest in `order`.
 -- A pass then passes on the chosen stack alone (CR 117.3d).
-chooseStack :: Natural -> [Natural] -> Game Natural
+chooseStack :: Natural.Type.Natural -> [Natural.Type.Natural] -> Game.Type.Game Natural.Type.Natural
 chooseStack n order = do
   gs <- State.get
   case (TurnRegisters.turnResume (GameState.turn gs), TurnRegisters.priority (GameState.turn gs)) of
@@ -2367,7 +2365,7 @@ chooseStack n order = do
 -- window's CR 733.3 trail is kept on its turn between units
 -- (TurnRegisters.loopTrail), so a loop on one stack is seen across them;
 -- Parun.GrandMeleeSpec's "CR 733.3" case is the proof.
-runUnit :: Bool -> Game ()
+runUnit :: Bool -> Game.Type.Game ()
 runUnit alone = do
   resume <- State.gets (TurnRegisters.turnResume . GameState.turn)
   case resume of
@@ -2428,7 +2426,7 @@ runUnit alone = do
 -- CR 800.4k / 800.4m / 702.26n: a turn `pid` would have begun and doesn't.
 -- It sweeps `pid` alone: a teammate still playing has no turn that would have
 -- begun, only one that begins or is skipped (CR 614.10a).
-wouldHaveBegun :: PlayerId -> GameState -> GameState
+wouldHaveBegun :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 wouldHaveBegun pid gs = expireLastTurn pid (Phasing.orphanSchedule pid (Expiry.dropAtTurnOf pid gs))
 
 -- One seat at a time, bounded by the number of seats, so it terminates even when
@@ -2449,7 +2447,7 @@ wouldHaveBegun pid gs = expireLastTurn pid (Phasing.orphanSchedule pid (Expiry.d
 -- Uses.Once row (Parun.EffectLintSpec's "no card skips a turn without limit");
 -- an optional one ends on a decline, which CR 733.3 forces in a loop
 -- (Parun.Engine.Event's PhaseR arm).
-walkToNextTurn :: Int -> PlayerId -> PlayerId -> Game ()
+walkToNextTurn :: Int -> PlayerId.PlayerId -> PlayerId.PlayerId -> Game.Type.Game ()
 walkToNextTurn seatsLeft anchor seat = do
   gs <- State.get
   Monad.when (seatsLeft > 0) $ do
@@ -2487,13 +2485,13 @@ walkToNextTurn seatsLeft anchor seat = do
 
 -- CR 800.4i: a departed player's last turn answers "during their last turn"
 -- only until their next turn would have begun, which is here.
-expireLastTurn :: PlayerId -> GameState -> GameState
+expireLastTurn :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 expireLastTurn pid gs = gs {GameState.history = (GameState.history gs) {History.expiredLastTurns = Set.insert pid (History.expiredLastTurns (GameState.history gs))}}
 
 -- CR 611.2a's sweep for a turn that begins: every player who takes it, which
 -- under CR 805.4 is the whole team. A departed teammate's turn is one that
 -- would have begun (CR 800.4m).
-dropAtTurnOfTeam :: PlayerId -> GameState -> GameState
+dropAtTurnOfTeam :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 dropAtTurnOfTeam pid gs =
   let playing = Game.stillPlaying gs
       sweepSeat g seat = if List.elem seat playing then Expiry.dropAtTurnOf seat g else wouldHaveBegun seat g
@@ -2501,13 +2499,13 @@ dropAtTurnOfTeam pid gs =
 
 -- The turn actually begins for `pid`, split out so the CR 800.4k seat walk has
 -- exactly one place to land.
-beginTurnOf :: PlayerId -> GameState -> GameState
+beginTurnOf :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 beginTurnOf = beginTurn Nothing
 
 -- beginTurnOf, naming the extra turn beginning by its ExtraTurn.createdAt when
 -- this is one, so Event.settleOnsets can settle a delayed ability armed for
 -- "that turn" (CR 500.7).
-beginTurn :: Maybe Timestamp.Timestamp -> PlayerId -> GameState -> GameState
+beginTurn :: Maybe Timestamp.Timestamp -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 beginTurn extra pid = newTurn extra pid . closeTurn
 
 -- CR 500.7 / 608.2i: GameState.turn is over. Its log and tallies join the
@@ -2516,7 +2514,7 @@ beginTurn extra pid = newTurn extra pid . closeTurn
 -- (takeMarkedTurn), so its "last turn" is the one that ended most recently
 -- (docs/decisions.md, "What "this turn" and "last turn" read in Grand
 -- Melee"); every other game, as the next begins (beginTurn).
-closeTurn :: GameState -> GameState
+closeTurn :: GameState.GameState -> GameState.GameState
 closeTurn gs =
   let -- `gs` still holds the OUTGOING active players.
       outgoing = Turn.activePlayers gs
@@ -2610,7 +2608,7 @@ closeTurn gs =
 
 -- The turn `pid` takes begins in GameState.turn, which closeTurn has left
 -- as a turn that has not begun holds them.
-newTurn :: Maybe Timestamp.Timestamp -> PlayerId -> GameState -> GameState
+newTurn :: Maybe Timestamp.Timestamp -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 newTurn extra pid gs =
   let -- CR 805.4: every player whose turn this is, `pid` alone without the
       -- shared team turns option.
@@ -2668,7 +2666,7 @@ newTurn extra pid gs =
 -- CR 800.4b: a player who would be controlled by a departed player isn't, so a
 -- pending row naming one is spent unpromoted. CR 800.4a's second clause clears
 -- the row at the departure itself; this guard answers otherwise.
-promoteControl :: ControlDuration.ControlDuration -> [PlayerId] -> GameState -> GameState
+promoteControl :: ControlDuration.ControlDuration -> [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
 promoteControl duration takers gs =
   let due = (== duration) . PlayerControl.duration
       playing row = case PlayerControl.decider row of
@@ -2684,7 +2682,7 @@ promoteControl duration takers gs =
 -- Consume the schedule: the next step becomes current. An empty schedule means
 -- the turn is over, so hand off. The turn is data, and this is the only thing
 -- that reads its order.
-advance :: Game ()
+advance :: Game.Type.Game ()
 advance = do
   gs <- State.get
   case Seq.viewl (TurnRegisters.remaining (GameState.turn gs)) of
@@ -2713,7 +2711,7 @@ advance = do
 --
 -- CR 807.4b: a Grand Melee game's turns run at once, so there it is one unit
 -- of one running turn (runMarkedUnit), and Driver.drive's budget counts units.
-runStep :: Game ()
+runStep :: Game.Type.Game ()
 runStep = do
   markers <- State.gets GameState.turnMarkers
   if null markers
@@ -2722,7 +2720,7 @@ runStep = do
 
 -- Everything runStep does before a step begins: the step, unless a skip took
 -- it (CR 614.1b) and moved on.
-enterStep :: Game (Maybe Phase.Phase)
+enterStep :: Game.Type.Game (Maybe Phase.Phase)
 enterStep = do
   -- The turn's first step -- its untap step, or the end step of a turn whose
   -- phases are reversed -- is the one reached before fileTurnBegan files the
@@ -2800,7 +2798,7 @@ enterStep = do
 -- "until your next turn" effect is already gone (Crystalline Resonance's and
 -- Tezzeret, Cruel Machinist's rulings, "immediately before your next turn
 -- begins"). The record is left unforced.
-fileTurnBegan :: GameState -> GameState
+fileTurnBegan :: GameState.GameState -> GameState.GameState
 fileTurnBegan gs = case TurnRegisters.permanentsAsTurnBegan (GameState.turn gs) of
   Just _ -> gs
   Nothing ->
@@ -2828,7 +2826,7 @@ fileTurnBegan gs = case TurnRegisters.permanentsAsTurnBegan (GameState.turn gs) 
 -- The ENDING phase is the one whose skip still owes something, and
 -- `cleanupSecondAction` says what: the phase never happened, but the turn it was
 -- the last of ends all the same.
-skipWholePhase :: Phase.Phase -> Game ()
+skipWholePhase :: Phase.Phase -> Game.Type.Game ()
 skipWholePhase phase = do
   State.modify'
     ( \gs ->
@@ -2880,7 +2878,7 @@ skipWholePhase phase = do
 -- One event group (Event.simultaneously), whose control changes are sampled
 -- inside it: a "this turn" delayed trigger the sweep ends sees them, its
 -- duration ending in the same action (Expiry.dropAtCleanup).
-cleanupSecondAction :: Game ()
+cleanupSecondAction :: Game.Type.Game ()
 cleanupSecondAction = Event.simultaneously $ do
   State.modify' Damage.removeAllDamage
   State.modify' Expiry.dropAtCleanup
@@ -2909,7 +2907,7 @@ cleanupSecondAction = Event.simultaneously $ do
 -- No CR 704.3 check: that rule keys the sweep to a player receiving priority,
 -- and a skipped step grants none. The next step's own check, which runs ahead of
 -- its priority round, catches whatever the sweeps here raised.
-skipStep :: Phase.Phase -> Game ()
+skipStep :: Phase.Phase -> Game.Type.Game ()
 skipStep phase = do
   Foldable.traverse_ endPhase (Turn.phaseEndingAt phase)
   advance
@@ -2937,7 +2935,7 @@ skipStep phase = do
 -- makes the draw step the beginning phase's last, and Fatigue skips exactly that
 -- -- so a beginning-phase-scoped duration would be swept here the day one
 -- exists. Only CR 511.3 is combat-shaped, that rule naming the combat phase.
-endPhase :: PhaseSelector.PhaseSelector -> Game ()
+endPhase :: PhaseSelector.PhaseSelector -> Game.Type.Game ()
 endPhase ending = do
   State.modify' (Expiry.dropAtEndOf ending)
   -- CR 500.5a's UNIT-axis half: a mana unit's "until end of combat" retention
@@ -2972,12 +2970,12 @@ endPhase ending = do
 -- The body of a step that was not skipped, split out only so `runStep`'s CR
 -- 614.1b check reads as a guard rather than as a nesting level: the step's
 -- start, its priority window if it grants one, then its end.
-runStepThatBegan :: Phase.Phase -> Game ()
+runStepThatBegan :: Phase.Phase -> Game.Type.Game ()
 runStepThatBegan phase = startStep phase >>= finishBegunStep phase
 
 -- A begun step's priority window, if it grants one, then its end: nothing if
 -- the game ended as it began (startStep's Nothing).
-finishBegunStep :: Phase.Phase -> Maybe Bool -> Game ()
+finishBegunStep :: Phase.Phase -> Maybe Bool -> Game.Type.Game ()
 finishBegunStep phase started = Foldable.for_ started $ \grants -> do
   Monad.when grants priorityLoop
   endStep phase
@@ -2989,7 +2987,7 @@ finishBegunStep phase started = Foldable.for_ started $ \grants -> do
 -- 509.1) resumes right: Combat.declareAttackers and Combat.declareBlockers
 -- change nothing before asking it but what they set again. Not one inside a
 -- subgame or a turn marker's unit, and not a later defending player's.
-resumeTurnBasedAction :: Game Result
+resumeTurnBasedAction :: Game.Type.Game Result.Result
 resumeTurnBasedAction = do
   phase <- State.gets (TurnRegisters.phase . GameState.turn)
   runTurnBasedActions phase
@@ -2998,7 +2996,7 @@ resumeTurnBasedAction = do
 
 -- Everything a step does before its priority window: Nothing if the game ended
 -- first, else whether the step grants priority (CR 117.3a).
-startStep :: Phase.Phase -> Game (Maybe Bool)
+startStep :: Phase.Phase -> Game.Type.Game (Maybe Bool)
 startStep phase = do
   -- CR 603.2b: the step began. Recorded BEFORE the step's turn-based actions, so
   -- the first priority boundary of this step scans it. No player receives priority
@@ -3036,7 +3034,7 @@ startStep phase = do
 
 -- Everything a step does between its turn-based actions and its priority
 -- window: startStep's answer.
-afterTurnBasedActions :: Phase.Phase -> Game (Maybe Bool)
+afterTurnBasedActions :: Phase.Phase -> Game.Type.Game (Maybe Bool)
 afterTurnBasedActions phase = do
   -- Asked BEFORE the CR 704.3 check below. For every step but one the order is
   -- free -- this line is pure there -- and for the cleanup step it is forced: CR
@@ -3059,7 +3057,7 @@ afterTurnBasedActions phase = do
   pure (if finished then Nothing else Just grants)
 
 -- Everything a step does after its priority window, as it ends.
-endStep :: Phase.Phase -> Game ()
+endStep :: Phase.Phase -> Game.Type.Game ()
 endStep phase = do
   restarted <- State.gets GameState.restartSignal
   case restarted of
@@ -3105,7 +3103,7 @@ endStep phase = do
 -- Whether THIS step grants a priority round. Every step but one answers from the
 -- phase alone (Turn.grantsPriority); the cleanup step's answer is CR 514.3
 -- qualified by CR 514.3a's exception, a question about the board.
-grantsPriorityNow :: Phase.Phase -> Game Bool
+grantsPriorityNow :: Phase.Phase -> Game.Type.Game Bool
 grantsPriorityNow phase = case phase of
   Phase.Ending EndingStep.Cleanup -> cleanupException
   _ -> pure (Turn.grantsPriority phase)
@@ -3122,7 +3120,7 @@ grantsPriorityNow phase = case phase of
 -- general, and Magic does not bound it either -- an ability triggering at the
 -- beginning of each cleanup step loops forever, and CR 104.4b's draw, which
 -- `checkMandatoryLoop` applies heuristically, is the rules' answer.
-cleanupException :: Game Bool
+cleanupException :: Game.Type.Game Bool
 cleanupException = do
   fired <- performSettle
   Monad.when fired $
@@ -3150,7 +3148,7 @@ cleanupException = do
 -- two players CAN still act in is left alone, so a Stasis lock is not ended by it
 -- either. `Parun.GameSpec`'s "a mandatory loop (CR 104.4b)" group holds both
 -- halves; CR 514.3a's extra CLEANUP steps argue for themselves.
-playGame :: Game Result
+playGame :: Game.Type.Game Result.Result
 playGame =
   let loop = do
         Departure.checkMandatoryLoop 0
@@ -3183,7 +3181,7 @@ playGame =
 -- vanguards and the supplementary decks are the kinds Setup carries both ways,
 -- dungeons ride Player.dungeons rather than the command zone, and a conspiracy
 -- stays in the main game, which is CR 730.2's "no other cards ... are moved".
-playSubgame :: Game Result
+playSubgame :: Game.Type.Game Result.Result
 playSubgame = do
   parent <- State.get
   -- CR 730.2: randomly determine which player goes first. The engine asks; the
@@ -3245,7 +3243,7 @@ playSubgame = do
 performManaAbility :: ManaAbilityPerformer.ManaAbilityPerformer
 performManaAbility = Resolve.performManaAbility playSubgame
 
-playFrom :: NonEmpty.NonEmpty (PlayerId, Deck.Deck) -> Game Result
+playFrom :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Game.Type.Game Result.Result
 playFrom matchup = do
   Setup.newGame (Resolve.performHandAction playSubgame) matchup
   playGame

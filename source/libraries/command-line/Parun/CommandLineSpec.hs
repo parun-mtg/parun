@@ -2,7 +2,7 @@ module Parun.CommandLineSpec where
 
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Spec as Spec
 import qualified System.Console.GetOpt as GetOpt
@@ -29,6 +29,6 @@ spec s = Spec.describe s "Parun.CommandLine" $ do
   where
     parsed :: [String] -> Either String ([String], [String])
     parsed = Bifunctor.first shown . CommandLine.options [GetOpt.Option "x" [] (GetOpt.ReqArg id "N") "", GetOpt.Option [] ["why"] (GetOpt.ReqArg id "N") ""]
-    checked :: [String] -> Maybe Natural -> [String] -> Either String ()
+    checked :: [String] -> Maybe Natural.Natural -> [String] -> Either String ()
     checked required most = Bifunctor.first shown . CommandLine.positionals required most
     shown (Exception.SomeException e) = Exception.displayException e

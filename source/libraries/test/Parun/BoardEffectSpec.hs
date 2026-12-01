@@ -16,7 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -1180,7 +1180,7 @@ communeWithLavaSpec s registry =
         let g1 = List.foldl' (\g p -> snd (S.addLibraryCard p S.alice g)) (S.landsInPlay mountain 6) stocked
             g2 = snd (S.addLibraryCard sentry S.bob g1)
             (withSpell, spell) = S.handOne commune g2
-            announced = x :: Natural
+            announced = x :: Natural.Natural
             announcing :: Prompt.Prompt r -> r
             announcing p = case p of
               Prompt.ChooseX {} -> XDecision.Announces announced
@@ -1962,7 +1962,7 @@ castRampage forest rampage board =
 
 -- The CR 608.2f intra-seat orderings alice was asked for, in order. VariableEffectSpec's
 -- own reader, one spec over.
-orderAnswersIn :: [Response.Response] -> [[Natural]]
+orderAnswersIn :: [Response.Response] -> [[Natural.Natural]]
 orderAnswersIn = Maybe.mapMaybe (\r -> case r of Response.OrderedForEach o -> Just o; _ -> Nothing)
 
 -- The permanents on the battlefield named "Centaur Token" that this player
@@ -2189,7 +2189,7 @@ archfiendOfDepravitySpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       -- Records every ChooseAnyNumber over permanents as (decider, candidates,
       -- ceiling) and answers with the first and third candidates.
-      answering :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, [ObjectId.ObjectId], Maybe Natural)] r
+      answering :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, [ObjectId.ObjectId], Maybe Natural.Natural)] r
       answering p = case p of
         Prompt.ChooseAnyNumber decider _ _ AnyNumberOf.Permanents candidates atMost _ -> do
           State.modify (<> [(Decider.unwrap decider, candidates, atMost)])

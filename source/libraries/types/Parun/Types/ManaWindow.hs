@@ -1,6 +1,6 @@
 module Parun.Types.ManaWindow where
 
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ManaActivation as ManaActivation
 import qualified Parun.Types.ManaSegment as ManaSegment
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -23,9 +23,9 @@ data ManaWindow = MkManaWindow
     -- paid.
     spent :: [ManaUnit.ManaUnit],
     -- | The state the window opened on.
-    opened :: GameState,
+    opened :: GameState.GameState,
     -- | The state it closed on, before a symbol of the cost was paid.
-    closed :: GameState,
+    closed :: GameState.GameState,
     -- | Not a mana window at all but a stretch of a combat toll's payment that
     -- CR 734.1 forbids reversing (Parun.Engine.Cost.unreversibleStretch): it
     -- stands, and nobody is asked about it.

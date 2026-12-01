@@ -9,7 +9,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
@@ -24,7 +24,6 @@ import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
-import Parun.Types.AttackTarget (AttackTarget)
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Combat as Combat.Type
@@ -37,20 +36,19 @@ import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.ExcessDestination as ExcessDestination
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -69,7 +67,7 @@ import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 -- (Ancient Adamantoise), asked of the battlefield, so a phased-out permanent
 -- neither keeps its damage nor gives one (CR 702.26b). Scenario
 -- ancient-adamantoise-keeps-its-damage-through-cleanup proves it.
-removeAllDamage :: GameState -> GameState
+removeAllDamage :: GameState.GameState -> GameState.GameState
 removeAllDamage gs =
   let kept = Set.map fst (Set.filter ((== RuleWaiver.CleanupDamage) . snd) (Map.keysSet (RulePermission.waivers (Set.toList (GameState.battlefield gs)) gs)))
       clear oid obj = if Set.member oid kept then obj else obj {Object.damage = 0}
@@ -87,7 +85,7 @@ removeAllDamage gs =
 -- their zone still reads Zone.Battlefield (CR 702.26d). Rule 702.26b's own last
 -- sentence puts such a permanent in the same position as one that left, so the
 -- set is the reading CR 506.4 wants.
-onBattlefield :: ObjectId -> GameState -> Bool
+onBattlefield :: ObjectId.ObjectId -> GameState.GameState -> Bool
 onBattlefield oid gs = Set.member oid (GameState.battlefield gs)
 
 -- CR 510.1e, one of the rule's two halves: an answer is well formed iff it totals
@@ -95,7 +93,7 @@ onBattlefield oid gs = Set.member oid (GameState.battlefield gs)
 -- are about THIS creature's answer alone, which is what separates them from the
 -- trample gates below -- rule 510.1e's own parenthesis, "not solely the damage
 -- assignment of any individual attacking or blocking creature", is about those.
-wellFormedAssignment :: Map.Map Recipient.Recipient Natural -> Natural -> Map.Map Recipient.Recipient Natural -> Bool
+wellFormedAssignment :: Map.Map Recipient.Recipient Natural.Type.Natural -> Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural -> Bool
 wellFormedAssignment thresholds power answer =
   sum (Map.elems answer) == power
     && all (\r -> Map.member r thresholds) (Map.keys answer)
@@ -151,7 +149,7 @@ tier r = case r of
 -- determining if excess damage is being dealt". The rule is about the recipient
 -- and not about who is spilling past it, so it clears the gate for every creature
 -- assigning this step -- deathtouchedRecipients reads it off the step's events.
-tiersCleared :: Map.Map Recipient.Recipient Natural -> Map.Map Recipient.Recipient Natural -> Set.Set Recipient.Recipient -> Map.Map Recipient.Recipient Natural -> Bool
+tiersCleared :: Map.Map Recipient.Recipient Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural -> Set.Set Recipient.Recipient -> Map.Map Recipient.Recipient Natural.Type.Natural -> Bool
 tiersCleared thresholds assigned lethal answer =
   let -- Every recipient in a STRICTLY EARLIER tier is at its threshold. Vacuously
       -- true at tier 0, which is CR 702.19b's "need not assign lethal damage to
@@ -196,7 +194,7 @@ deathtouchedRecipients events =
 -- events plus an answer is tiersCleared over the answer plus this, so a
 -- division leaning on damage announced earlier in the step can be offered.
 -- A recipient paid nothing is absent.
-paidBy :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient Natural -> Map.Map Recipient.Recipient Natural
+paidBy :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural
 paidBy events thresholds =
   let totals = totalsOf events
       lethal = deathtouchedRecipients events
@@ -206,7 +204,7 @@ paidBy events thresholds =
    in Map.filter (> 0) (Map.mapWithKey paid thresholds)
 
 -- Each recipient's total damage across these events.
-totalsOf :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient Natural
+totalsOf :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient Natural.Type.Natural
 totalsOf events = Map.fromListWith (+) (fmap (\ev -> (DamageEvent.target ev, DamageEvent.amount ev)) events)
 
 -- CR 702.19b / 702.2c / 120.4a: what is lethal to this creature from this source:
@@ -220,7 +218,7 @@ totalsOf events = Map.fromListWith (+) (fmap (\ev -> (DamageEvent.target ev, Dam
 -- bar for everyone (CR 702.2c, in tiersCleared's `lethal`), but only once the
 -- whole step has been announced; what is announced before the offer rides
 -- beside it as paid (paidBy).
-lethalFrom :: GameState -> ObjectId -> ObjectId -> Natural
+lethalFrom :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Natural.Type.Natural
 lethalFrom gs source creature =
   let lethal = lethalRemaining gs creature
    in if lethal > 0 && Projection.hasKeyword Keyword.Deathtouch source gs
@@ -233,7 +231,7 @@ lethalFrom gs source creature =
 -- CR 704.5g SBA reads it: Projection.lethalDamageMeasure (power under Zilortha,
 -- Strength Incarnate), and at least 1 while nothing is marked, CR 704.5g's "it
 -- has damage marked on it" (Zilortha's rulings: a 0-power creature).
-lethalRemaining :: GameState -> ObjectId -> Natural
+lethalRemaining :: GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural
 lethalRemaining gs oid =
   let marked = maybe 0 Object.damage (Game.lookupObject oid gs)
    in case Projection.lethalDamageMeasure (Projection.project oid gs) of
@@ -279,7 +277,7 @@ lethalRemaining gs oid =
 -- let the attacker's controller legally assign trample excess to something that
 -- cannot take it and then lose that damage, rather than never offering the
 -- choice.
-combatRecipient :: GameState -> ObjectId -> AttackTarget -> Maybe Recipient.Recipient
+combatRecipient :: GameState.GameState -> ObjectId.ObjectId -> AttackTarget.AttackTarget -> Maybe Recipient.Recipient
 combatRecipient gs attacker target =
   let -- CR 800.4e: a player who has left the game is nobody to assign to.
       stillPlaying pid =
@@ -342,14 +340,14 @@ combatRecipient gs attacker target =
 -- pay any part of the same bar. Where one can, the question is asked -- and the
 -- answer may turn out to have been forced after all, which is the direction CR
 -- 510.1 itself takes by announcing the whole assignment at once.
-attackerAssignment :: GameState -> [DamageEvent.DamageEvent] -> Bool -> (ObjectId, AttackTarget) -> Game Assignment
+attackerAssignment :: GameState.GameState -> [DamageEvent.DamageEvent] -> Bool -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Game.Type.Game Assignment
 attackerAssignment gs announced contested (attacker, target) = case Projection.combatDamageAmountOf attacker gs of
   Nothing -> pure (Nothing, Right [], Map.empty)
   Just p ->
     if p <= 0
       then pure (Nothing, Right [], Map.empty)
       else do
-        let power :: Natural
+        let power :: Natural.Type.Natural
             power = Integer.toNaturalSaturating p
             -- CR 702.19c makes trample over planeswalkers a VARIANT of trample --
             -- it assigns "as described in rule 702.19b, with one exception" -- and
@@ -379,7 +377,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             -- The threshold is this planeswalker's own loyalty, whatever other
             -- creatures are assigning to it: rule 702.19c's last sentence is about
             -- CHECKING the bar, which tiersCleared does against the whole step.
-            defenderEntries :: [(Recipient.Recipient, Natural)]
+            defenderEntries :: [(Recipient.Recipient, Natural.Type.Natural)]
             defenderEntries = case attacked of
               Just recipient@(Recipient.ToPlaneswalker oid)
                 | overPlaneswalkers ->
@@ -410,7 +408,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
             -- 702.19c's threshold) is at least the creature's power, which absorbs
             -- everything it could assign -- and, for that second shape, only while
             -- nothing else this step can pay part of that loyalty.
-            toDefender :: Game Assignment
+            toDefender :: Game.Type.Game Assignment
             toDefender = case defenderEntries of
               _ : _ : _
                 | contested || power > sum (fmap snd defenderEntries) ->
@@ -537,7 +535,7 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
 -- the still-playing cut (CR 800.4a), and the range-of-influence scenario "CR
 -- 801.5a / 805.9 the banding creature's controller names an active player
 -- within range" the range cut.
-blockerChooser :: GameState -> [ObjectId] -> PlayerId -> Game PlayerId
+blockerChooser :: GameState.GameState -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 blockerChooser gs attackers controller =
   case (banding, ListUtils.nubOrd (Maybe.mapMaybe (`Projection.controllerOf` gs) banding)) of
     ([], _) -> pure controller
@@ -573,7 +571,7 @@ blockerChooser gs attackers controller =
 -- damage divided among them, so the unit of assignment is the blocker. An action
 -- and not a list for that division alone -- with one attacker blocked the rule
 -- forces the whole assignment and asks nothing.
-blockerAssignment :: GameState -> (ObjectId, Set.Set ObjectId) -> Game Assignment
+blockerAssignment :: GameState.GameState -> (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Game.Type.Game Assignment
 blockerAssignment gs (blocker, attackers) = case Projection.combatDamageAmountOf blocker gs of
   Nothing -> pure (Nothing, Right [], Map.empty)
   Just p
@@ -614,7 +612,7 @@ blockerAssignment gs (blocker, attackers) = case Projection.combatDamageAmountOf
 -- `announced` is what the step's other attacking creatures have announced so
 -- far, offered as the part of each threshold it pays (paidBy). A blocking
 -- creature's thresholds are all 0, so it passes none.
-divideAssignment :: GameState -> [DamageEvent.DamageEvent] -> ObjectId -> Natural -> PlayerId -> [(Recipient.Recipient, Natural)] -> Game Assignment
+divideAssignment :: GameState.GameState -> [DamageEvent.DamageEvent] -> ObjectId.ObjectId -> Natural.Type.Natural -> PlayerId.PlayerId -> [(Recipient.Recipient, Natural.Type.Natural)] -> Game.Type.Game Assignment
 divideAssignment gs announced source power chooser entries = do
   let thresholds = Map.fromList entries
   chosen <- Game.choose (Prompt.AssignCombatDamage (Decide.deciderFor chooser gs) chooser source thresholds (paidBy announced thresholds) power)
@@ -629,11 +627,11 @@ divideAssignment gs announced source power chooser entries = do
 
 -- One creature's combat damage assignment: the events it announces, or the
 -- answer that was not a division of its power (CR 510.1c-d).
-type Division = Either (Map.Map Recipient.Recipient Natural) [DamageEvent.DamageEvent]
+type Division = Either (Map.Map Recipient.Recipient Natural.Type.Natural) [DamageEvent.DamageEvent]
 
 -- One creature's combat damage assignment: who divided it, Nothing where the
 -- rules forced it, the division, and the thresholds its gates are stated over.
-type Assignment = (Maybe PlayerId, Division, Map.Map Recipient.Recipient Natural)
+type Assignment = (Maybe PlayerId.PlayerId, Division, Map.Map Recipient.Recipient Natural.Type.Natural)
 
 -- What a division deals: nothing, for one that was not one.
 divisionEvents :: Division -> [DamageEvent.DamageEvent]
@@ -653,7 +651,7 @@ divisionEvents = Either.fromRight []
 -- attackers blocked by one Palace Guard between them owe it one lethal bar, not
 -- two, and a creature attacking a planeswalker beside a trampler pays down the
 -- loyalty the trampler would otherwise have to cover alone.
-gatherCombatDamage :: (ObjectId -> Bool) -> Game [DamageEvent.DamageEvent]
+gatherCombatDamage :: (ObjectId.ObjectId -> Bool) -> Game.Type.Game [DamageEvent.DamageEvent]
 gatherCombatDamage assigns = do
   gs <- State.get
   let combat = TurnRegisters.combat (GameState.turn gs)
@@ -769,7 +767,7 @@ gatherCombatDamage assigns = do
 -- effect reaches it (Scryfall `o:"would assign"`, 2026-10-22, the Mask alone), so
 -- CR 616.1 has one candidate and applying it here is that loop -- Event.tap's
 -- reasoning for the tap, one event over.
-turnUpToAssign :: Either (ObjectId, AttackTarget) (ObjectId, Set.Set ObjectId) -> Game ()
+turnUpToAssign :: Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Game.Type.Game ()
 turnUpToAssign entry = do
   gs <- State.get
   let creature = either fst fst entry
@@ -785,7 +783,7 @@ turnUpToAssign entry = do
 -- though unblocked counts as one that would (Siege Behemoth grants a face-down creature
 -- that). Cunning Giant's option counts too, a regression fence: a face-down
 -- creature cannot have it (CR 708.2, 613.2b).
-wouldAssign :: GameState -> Either (ObjectId, AttackTarget) (ObjectId, Set.Set ObjectId) -> Bool
+wouldAssign :: GameState.GameState -> Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Bool
 wouldAssign gs entry =
   maybe False (> 0) (Projection.combatDamageAmountOf creature gs) && case entry of
     Left (attacker, target) ->
@@ -821,7 +819,7 @@ wouldAssign gs entry =
 -- nothing toward the shared bar after all, leaving a division that had one legal
 -- answer. That is the safe direction -- CR 510.1 announces the whole assignment at
 -- once, so the choice is the player's to make even when it turns out forced.
-contestedAssignment :: GameState -> [(ObjectId, AttackTarget)] -> (ObjectId, AttackTarget) -> Bool
+contestedAssignment :: GameState.GameState -> [(ObjectId.ObjectId, AttackTarget.AttackTarget)] -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Bool
 contestedAssignment gs attackers (attacker, target) =
   let blockersFor oid = Set.filter (\b -> onBattlefield b gs) (Combat.blockersOf oid gs)
       mine = blockersFor attacker
@@ -854,12 +852,12 @@ contestedAssignment gs attackers (attacker, target) =
 -- gatherCombatDamage asks an illegal assignment again (CR 510.1e), so what this
 -- drops is a repeated illegal answer the asking kept. The loop is a fence rather
 -- than a proven behaviour, no test being able to distinguish it from one pass.
-settleAssignments :: [([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural)] -> [DamageEvent.DamageEvent]
+settleAssignments :: [([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural)] -> [DamageEvent.DamageEvent]
 settleAssignments = concatMap (fst . snd) . settledAnnouncements . fmap ((,) ())
 
 -- settleAssignments' fixpoint, over announcements each carrying a tag that
 -- says which it is.
-settledAnnouncements :: [(a, ([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural))] -> [(a, ([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural))]
+settledAnnouncements :: [(a, ([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural))] -> [(a, ([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural))]
 settledAnnouncements announced =
   let everything = concatMap (fst . snd) announced
       assigned = totalsOf everything
@@ -896,7 +894,7 @@ settledAnnouncements announced =
 -- Projection.damagedCardTypes reads the recipient's projected card types as the damage is applied, so a
 -- permanent that is both a creature and a planeswalker gets CR 120.3c and CR
 -- 120.3e whichever arm classified it.
-damageRecipient :: GameState -> Recipient.Recipient -> Maybe Recipient.Recipient
+damageRecipient :: GameState.GameState -> Recipient.Recipient -> Maybe Recipient.Recipient
 damageRecipient gs recipient = case recipient of
   Recipient.ToPlayer _ -> Just recipient
   Recipient.ToCreature _ -> Just recipient
@@ -940,7 +938,7 @@ damageRecipient gs recipient = case recipient of
 -- time". An instruction stating excess has one dealer, Parun.Codec.DealDamage
 -- refusing several, so every event in one of these batches comes from the
 -- same source.
-excessThreshold :: GameState -> ObjectId -> Recipient.Recipient -> Maybe Natural
+excessThreshold :: GameState.GameState -> ObjectId.ObjectId -> Recipient.Recipient -> Maybe Natural.Type.Natural
 excessThreshold gs source recipient = do
   oid <- Recipient.objectOf recipient
   let types = Projection.damagedCardTypes gs recipient
@@ -977,7 +975,7 @@ excessThreshold gs source recipient = do
 -- is made, so it carries the same source and the same deal-time riders (CR
 -- 702.2e, CR 702.15c): a lifelink source redirecting its excess to a player
 -- still gains its controller that life.
-redirectExcess :: GameState -> Maybe ExcessDestination.ExcessDestination -> [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
+redirectExcess :: GameState.GameState -> Maybe ExcessDestination.ExcessDestination -> [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
 redirectExcess gs destination events = case destination of
   Nothing -> events
   -- "Excess damage is dealt to that creature's controller instead", read off the
@@ -994,7 +992,7 @@ redirectExcess gs destination events = case destination of
 -- which the sibling reading in Resolve's DealDamage arm already takes for a
 -- quantity that evaluates to 0. An already-lethal creature therefore sends the
 -- whole amount on and takes no second event.
-splitExcess :: GameState -> DamageEvent.DamageEvent -> [DamageEvent.DamageEvent]
+splitExcess :: GameState.GameState -> DamageEvent.DamageEvent -> [DamageEvent.DamageEvent]
 splitExcess gs event =
   Maybe.fromMaybe [event] $ do
     oid <- Recipient.objectOf (DamageEvent.target event)
@@ -1011,7 +1009,7 @@ splitExcess gs event =
 -- against the bars of the board it was dealt on. A recipient is the one the
 -- instruction aimed at: damage a replacement dealt elsewhere (CR 614.9) is not
 -- dealt "to that creature", and a player has no bar.
-excessDealt :: GameState -> ObjectId -> [Recipient.Recipient] -> [DamageEvent.DamageEvent] -> Natural
+excessDealt :: GameState.GameState -> ObjectId.ObjectId -> [Recipient.Recipient] -> [DamageEvent.DamageEvent] -> Natural.Type.Natural
 excessDealt before source aimed settled =
   sum (Maybe.mapMaybe excessOn (ListUtils.nubOrd aimed))
   where
@@ -1026,7 +1024,7 @@ excessDealt before source aimed settled =
 -- source makes 1 lethal (Aegar, the Freezing Flame's rulings). The shares fill
 -- the bar in event order and sum to the permanent's excess; which event carries
 -- it is unobservable, since a trigger on it reads the batch.
-settleExcess :: GameState -> [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
+settleExcess :: GameState.GameState -> [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
 settleExcess board events = snd (List.mapAccumL share Map.empty events)
   where
     hit ev = Recipient.objectOf (DamageEvent.target ev)
@@ -1095,7 +1093,7 @@ settleExcess board events = snd (List.mapAccumL share Map.empty events)
 --
 -- `settle` is Event.drawSeries', for the draws Lich makes in place of a gain
 -- the batch causes (CR 614.11a).
-applyDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game [DamageEvent.DamageEvent]
+applyDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game [DamageEvent.DamageEvent]
 applyDamage settle events = do
   (dealt, gains) <- Event.simultaneously (processDamage settle events)
   recordLifelinkGains gains
@@ -1110,7 +1108,7 @@ applyDamage settle events = do
 -- CR 614.1's funnel for the class, so a LifeGainR row resizes it -- and the
 -- record has to name what the player actually gained, or a "whenever you gain
 -- life" trigger would read the amount before the replacement.
-processDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game ([DamageEvent.DamageEvent], [(PlayerId, Natural)])
+processDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [(PlayerId.PlayerId, Natural.Type.Natural)])
 processDamage settle events = do
   (resolved, prevented) <- Event.resolveDamageBatch events
   -- The state the whole batch is read against: recipients are classified off it
@@ -1622,7 +1620,7 @@ processDamage settle events = do
 -- CR 615.5: adds one application to the tally Quantity.DamagePreventedThisWay
 -- reads, under the object printing the effect (Replacement.printedBy) and
 -- nothing for a minted row.
-tallyPrevention :: Prevention.Prevention -> GameState -> GameState
+tallyPrevention :: Prevention.Prevention -> GameState.GameState -> GameState.GameState
 tallyPrevention p gs = case Replacement.printedBy (Prevention.by p) of
   Nothing -> gs
   Just printer -> gs {GameState.damagePreventedBy = Map.insertWith (+) printer (sum (fmap sum (Prevention.amounts p))) (GameState.damagePreventedBy gs)}
@@ -1676,7 +1674,7 @@ tallyPrevention p gs = case Replacement.printedBy (Prevention.by p) of
 -- same posture `lifeLostBy` takes. It is live rather than a restatement now that
 -- the amounts are SETTLED: a rewrite that resized a gain to nothing would leave a
 -- 0 here, and rule 119.9 says no life gain event has occurred.
-recordLifelinkGains :: [(PlayerId, Natural)] -> Game ()
+recordLifelinkGains :: [(PlayerId.PlayerId, Natural.Type.Natural)] -> Game.Type.Game ()
 recordLifelinkGains gains =
   State.modify' $ \gs ->
     List.foldl'
@@ -1687,7 +1685,7 @@ recordLifelinkGains gains =
 -- One (source, gainer) pair's damage, summed, in the order the sources first
 -- appear in the batch. What processDamage proposes, one entry per CR 702.15e
 -- life gain event.
-lifelinkGains :: [DamageEvent.DamageEvent] -> [(PlayerId, Natural)]
+lifelinkGains :: [DamageEvent.DamageEvent] -> [(PlayerId.PlayerId, Natural.Type.Natural)]
 lifelinkGains survivors =
   let keyed =
         Maybe.mapMaybe
@@ -1709,7 +1707,7 @@ lifelinkGains survivors =
 -- step is gone for the second.
 --
 -- `settle` is applyDamage's.
-dealCombatDamage :: Settle.Settle -> Game Bool
+dealCombatDamage :: Settle.Settle -> Game.Type.Game Bool
 dealCombatDamage settle = do
   gs <- State.get
   let combat = TurnRegisters.combat (GameState.turn gs)
@@ -1760,7 +1758,7 @@ dealCombatDamage settle = do
 -- bracket has closed. Per WAVE and not per combat: CR 510.4's second combat
 -- damage step is a second step, so a double striker that connects in both is
 -- two occurrences.
-dealWave :: Settle.Settle -> (ObjectId -> Bool) -> Game ()
+dealWave :: Settle.Settle -> (ObjectId.ObjectId -> Bool) -> Game.Type.Game ()
 dealWave settle assigns = do
   assignment <- gatherCombatDamage assigns
   (_, gains) <- Event.simultaneously (processDamage settle assignment)

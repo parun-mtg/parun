@@ -83,7 +83,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -1359,7 +1359,7 @@ researchBoard s registry = do
   pure (ready, researchId, (signInBlood, miasma, dragon, bolt), printingsIn Zone.Library S.alice ready)
 
 -- alice casts one half of a split card by name (CR 709.3), paying from her lands.
-castHalf :: String -> ObjectId.ObjectId -> Game ()
+castHalf :: String -> ObjectId.ObjectId -> Game.Type.Game ()
 castHalf half oid = Cast.castSpell S.manaPerformer S.alice oid (CardName.MkCardName (Text.pack half)) Facing.FaceUp
 
 -- Research's two answers: the cards it brings in, named by POSITION in the offer

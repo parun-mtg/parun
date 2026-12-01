@@ -1,8 +1,8 @@
 module Parun.Types.Payment where
 
-import Data.Map.Strict (Map)
-import Parun.Types.Binding (Binding)
-import Parun.Types.SlotName (SlotName)
+import qualified Data.Map.Strict as Strict
+import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.SlotName as SlotName
 
 -- | Whether a cost was paid. CR 601.2h allows no partial payments, so the answer
 -- is genuinely two-valued, and a sum type rather than a Bool.
@@ -25,6 +25,6 @@ import Parun.Types.SlotName (SlotName)
 -- same map. Empty for every component that binds nothing, which is all of them
 -- but the ones Parun.Engine.Cost's payComponent gives a reserved name.
 data Payment
-  = Paid (Map SlotName Binding)
+  = Paid (Strict.Map SlotName.SlotName Binding.Binding)
   | Unpaid
   deriving (Eq, Ord, Show)

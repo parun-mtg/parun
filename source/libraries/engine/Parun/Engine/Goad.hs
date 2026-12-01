@@ -23,13 +23,12 @@
 module Parun.Engine.Goad where
 
 import qualified Data.Map.Strict as Map
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 
 -- CR 701.15a: goad this permanent until `until_`'s next turn. `until_` is the
@@ -43,7 +42,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 --
 -- A no-op for an id naming nothing, which is what an ObjectRef that matched a
 -- permanent already gone delivers.
-goad :: PlayerId -> ObjectId -> GameState.GameState -> GameState.GameState
+goad :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 goad until_ oid gs =
   gs
     { GameState.objects =
@@ -62,7 +61,7 @@ goad until_ oid gs =
 -- the Unslayable's "for the rest of the game"; Koloth, Tribble Hunter's static
 -- ability), which the projection folds into PC.goadedBy. CR 701.15d makes a
 -- seat on both one goader.
-goadedBy :: ObjectId -> GameState.GameState -> Set PlayerId
+goadedBy :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 goadedBy oid gs = case Map.lookup oid (GameState.objects gs) of
   Nothing -> Set.empty
   Just o -> Set.union (Object.goadedBy o) (PC.goadedBy (Projection.project oid gs))

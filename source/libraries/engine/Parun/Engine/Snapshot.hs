@@ -6,21 +6,18 @@
 module Parun.Engine.Snapshot where
 
 import qualified Data.Map.Lazy as Map.Lazy
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.KeywordCostPart (KeywordCostPart)
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.ProjectedCharacteristics (ProjectedCharacteristics)
+import qualified Parun.Types.KeywordCostPart as KeywordCostPart
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
 -- LAZY FIELDS: each is a thunk until a question forces it, so a caller that
@@ -30,25 +27,25 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 data Snapshot = MkSnapshot
   { -- Every object's characteristics, or empty to project each object on
     -- demand (Projection.projectGiven's fallback).
-    projected :: Map ObjectId ProjectedCharacteristics,
+    projected :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics,
     -- Every object off the battlefield, each projected against one gather
     -- when first read (Projection.projectEach, #6472).
-    offBoard :: Map ObjectId ProjectedCharacteristics,
+    offBoard :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics,
     grants :: [Projection.ControlGrant],
     -- Projection.viewsOf's answer, read off `projected` for a permanent.
-    views :: ObjectId -> Filter.View,
+    views :: ObjectId.ObjectId -> Filter.View,
     -- CR 101.2: the permanents an effect in force says can't be sacrificed
     -- (ObjectRestriction.restricted of the whole battlefield).
-    unsacrificeable :: Set ObjectId,
+    unsacrificeable :: Set.Set ObjectId.ObjectId,
     -- CR 702.122d / 702.196b: per keyword cost part, the permanents an effect
     -- in force says can't pay it (KeywordCostRestriction.prohibited of the
     -- whole battlefield), each set gathered when first read.
-    cantPayKeywordCost :: Map KeywordCostPart (Set ObjectId)
+    cantPayKeywordCost :: Map.Map KeywordCostPart.KeywordCostPart (Set.Set ObjectId.ObjectId)
   }
 
 -- The snapshot of `gs` over a board, off-battlefield map and grant list the
 -- caller already took of that same `gs`.
-given :: Map ObjectId ProjectedCharacteristics -> Map ObjectId ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState -> Snapshot
+given :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Snapshot
 given pcs offBoard_ grants_ gs =
   let fresh = Projection.viewsOf gs
       battlefield = Set.toList (GameState.battlefield gs)
@@ -67,10 +64,10 @@ given pcs offBoard_ grants_ gs =
 
 -- The whole board projected at once: for a caller about to ask about most of
 -- the battlefield.
-whole :: GameState -> Snapshot
+whole :: GameState.GameState -> Snapshot
 whole gs = let (pcs, offBoard_) = Projection.projectBoard gs in given pcs offBoard_ (Projection.controlGrants gs) gs
 
 -- Each object projected only when asked about: for a caller asking about one
 -- object, where projecting the rest would be waste.
-onDemand :: GameState -> Snapshot
+onDemand :: GameState.GameState -> Snapshot
 onDemand gs = given Map.empty (Projection.projectOffBoard gs) (Projection.controlGrants gs) gs

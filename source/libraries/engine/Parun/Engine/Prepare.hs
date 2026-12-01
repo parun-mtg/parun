@@ -30,13 +30,12 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.Designation as Designation
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Zone as Zone
@@ -56,7 +55,7 @@ import qualified Parun.Types.Zone as Zone
 -- Every zone, which is CR 723.2a's own scope -- "a card, spell, or permanent". A
 -- token, an ability and an emblem have no card and no snapshot, and so no prepare
 -- spell.
-hasPrepareSpell :: ObjectId -> GameState -> Bool
+hasPrepareSpell :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hasPrepareSpell oid gs = case Game.prepareSpellOf oid gs of
   Nothing -> False
   Just _ -> True
@@ -70,7 +69,7 @@ hasPrepareSpell oid gs = case Game.prepareSpellOf oid gs of
 -- keyword (docs/design.md section 1): every other mark in Parun.Types.Designation
 -- is set by a rule that states no such precondition, so they answer True and the
 -- rule that does state one answers for itself.
-mayGain :: Designation.Designation -> ObjectId -> GameState -> Bool
+mayGain :: Designation.Designation -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayGain designation oid gs = case designation of
   Designation.Renowned -> True
   Designation.Monstrous -> True
@@ -98,7 +97,7 @@ mayGain designation oid gs = case designation of
 -- A no-op for every other designation, and for a permanent with no prepare spell
 -- (CR 723.3a already refused that one at `mayGain` above) -- both by construction
 -- rather than by a guard, since `mint` answers with the state unchanged.
-mintOnDesignated :: Designation.Designation -> ObjectId -> Game ()
+mintOnDesignated :: Designation.Designation -> ObjectId.ObjectId -> Game.Type.Game ()
 mintOnDesignated designation oid =
   Monad.when (designation == Designation.Prepared) (State.modify' (mint oid))
 
@@ -120,7 +119,7 @@ mintOnDesignated designation oid =
 --
 -- A no-op for a permanent that phases in UNPREPARED, which is every other
 -- permanent that ever phases in.
-mintOnPhasedIn :: ObjectId -> GameState -> GameState
+mintOnPhasedIn :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 mintOnPhasedIn oid gs =
   let prepared = maybe False (Set.member Designation.Prepared . Object.designations) (Game.lookupObject oid gs)
    in if prepared then mint oid gs else gs
@@ -156,7 +155,7 @@ mintOnPhasedIn oid gs =
 -- Answers with the state unchanged for a permanent with no prepare spell (CR
 -- 723.3a already refused that one at `mayGain` above), by construction rather
 -- than by a guard, since Parun.Engine.Game.prepareSpellOf answers Nothing.
-mint :: ObjectId -> GameState -> GameState
+mint :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 mint oid gs =
   case (Game.prepareSpellOf oid gs, Projection.controllerOf oid gs) of
     (Just face, Just controller) ->
@@ -211,7 +210,7 @@ mint oid gs =
 --
 -- False for an object that is not a prepare copy at all, which is every object but
 -- one per prepared permanent -- so the caller may ask it of anything.
-copyStands :: Object.Object -> GameState -> Bool
+copyStands :: Object.Object -> GameState.GameState -> Bool
 copyStands copy gs = case Object.preparedCopyOf copy of
   Nothing -> False
   Just permanentId -> case Game.lookupObject permanentId gs of
@@ -230,7 +229,7 @@ copyStands copy gs = case Object.preparedCopyOf copy of
 -- `copyStands` above has nothing left to sweep, and CR 723.3a's "can't gain this
 -- designation if the permanent already has it" is what makes a second preparation
 -- mint a second copy rather than a duplicate.
-unprepare :: ObjectId -> Game ()
+unprepare :: ObjectId.ObjectId -> Game.Type.Game ()
 unprepare oid =
   State.modify'
     ( \gs ->

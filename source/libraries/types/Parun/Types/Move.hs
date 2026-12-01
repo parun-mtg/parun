@@ -3,7 +3,7 @@ module Parun.Types.Move where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Activation as Activation
 import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.Casting as Casting
@@ -29,7 +29,7 @@ data Move
     Block (Map.Map Reference.Reference (Set.Set Reference.Reference))
   | -- | CR 510.1c-d, passed to the engine unvalidated so CR 510.1's checks stay
     -- the engine's.
-    AssignDamage (Map.Map Reference.Reference Natural)
+    AssignDamage (Map.Map Reference.Reference Natural.Natural)
   | -- | CR 506.2.
     ChooseDefender Label.Label
   | -- | CR 508.1b.

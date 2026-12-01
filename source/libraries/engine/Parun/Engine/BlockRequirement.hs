@@ -22,9 +22,8 @@ import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Types.ActiveBlockRequirement as ActiveBlockRequirement
 import qualified Parun.Types.BlockRequirement as BlockRequirement
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RequiredBlockers as RequiredBlockers
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -73,11 +72,11 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- creatures. Both are handed in because they are the defending player's, and
 -- only the caller knows who that is.
 instances ::
-  (ObjectId -> ObjectId -> Bool) ->
-  [ObjectId] ->
-  [ObjectId] ->
-  GameState ->
-  Requirement.Instances (ObjectId, ObjectId)
+  (ObjectId.ObjectId -> ObjectId.ObjectId -> Bool) ->
+  [ObjectId.ObjectId] ->
+  [ObjectId.ObjectId] ->
+  GameState.GameState ->
+  Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId)
 instances able candidates attackers gs =
   let -- Hoisted out of the walk as PlayerEffect.applying hoists them, and both
       -- unforced until some permanent actually declares a requirement.

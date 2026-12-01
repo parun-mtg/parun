@@ -4,15 +4,15 @@
 module Parun.Engine.CounterLimit where
 
 import qualified Data.Map.Strict as Map
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLimit as CounterLimit
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 704.5r: each kind of counter `oid` holds more of than an ability of its
@@ -24,7 +24,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- the limit to a copy, and a permanent whose abilities CR 613.1f or CR 305.7
 -- removed has none, so it keeps its counters. A permanent with no counters,
 -- every permanent in almost every game, is never projected.
-excess :: ObjectId -> GameState -> [(CounterKind.CounterKind Keyword.Keyword, Natural)]
+excess :: ObjectId.ObjectId -> GameState.GameState -> [(CounterKind.CounterKind Keyword.Keyword, Natural.Natural)]
 excess oid gs = case Object.counters <$> Game.lookupObject oid gs of
   Just held | not (Map.null held) -> case limits of
     [] -> []

@@ -5,7 +5,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -43,7 +43,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "previous turn" (fmap (going "Previous turn") [1, 2, 3]) (fmap Just [0, 0, 2])
 
     Spec.it s "steps from where it stands when read, so taps queued meanwhile add up" $ do
-      let from :: Natural -> [Replay.Step] -> Natural
+      let from :: Natural.Natural -> [Replay.Step] -> Natural.Natural
           from = Foldable.foldl' (Replay.stepTo [0, 2, 4] 6)
       Spec.assertEqWith s "three steps on" (from 1 (replicate 3 Replay.MkStepOn)) 4
       Spec.assertEqWith s "two turns on" (from 1 [Replay.MkTurnOn, Replay.MkTurnOn]) 4
@@ -262,13 +262,13 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "again" (tapped "Play on again") (Just Replay.MkBranch)
 
 -- | The path to the step button a screen reader names this.
-step :: String -> Html.Html msg -> Maybe (Seq.Seq Natural)
+step :: String -> Html.Html msg -> Maybe (Seq.Seq Natural.Natural)
 step label = Html.search $ \node -> case node of
   Html.MkElement n -> Html.tag n == Text.pack "button" && Html.spoken node == Text.pack label
   Html.MkText _ -> False
 
 -- | A question of this seat's of this kind and offer.
-request :: Natural -> String -> Reply.Reply -> Request.Request
+request :: Natural.Natural -> String -> Reply.Reply -> Request.Request
 request seat kind offer = Request.MkRequest Nothing (Question.MkQuestion (PlayerId.MkPlayerId seat) (Text.pack kind) offer Nothing Nothing) Nothing 0
 
 -- | Two seats, as a scenario labels them.

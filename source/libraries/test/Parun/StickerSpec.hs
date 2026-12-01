@@ -19,7 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -173,14 +173,14 @@ committedSheets = do
   pure (Maybe.mapMaybe (\n -> Map.lookup (Text.pack n) byName) ["Night Brushwagg Ringmaster", "Slimy Burrito Illusion", "Contortionist Otter Storm", "Ancestral Hot Dog Minotaur"])
 
 -- One Oracle line, "{TK}{TK} — rest", as its ticket count and its rest.
-ticketLine :: Text.Text -> (Natural, Text.Text)
+ticketLine :: Text.Text -> (Natural.Type.Natural, Text.Text)
 ticketLine line =
   let (cost, rest) = Text.breakOn (Text.pack " \8212 ") line
    in (Natural.length (drop 1 (Text.splitOn (Text.pack "{TK}") cost)), Text.drop 3 rest)
 
 -- Keeps every hand and records each CR 103.2d draw's candidates, answering
 -- with the LAST, pinned by position.
-sheetDraws :: Prompt.Prompt r -> State.State [[Natural]] r
+sheetDraws :: Prompt.Prompt r -> State.State [[Natural.Type.Natural]] r
 sheetDraws p = case p of
   Prompt.RandomStickerSheet slots -> do
     State.modify' (NonEmpty.toList slots :)
@@ -189,12 +189,12 @@ sheetDraws p = case p of
   _ -> pure (S.identityAnswer p)
 
 -- Setup.newGame over this matchup, with what sheetDraws was asked, in order.
-startedWith :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (GameState.GameState, [[Natural]])
+startedWith :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (GameState.GameState, [[Natural.Type.Natural]])
 startedWith matchup =
   let ((_, gs), asked) = State.runState (Engine.runGame sheetDraws (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame S.performer matchup)) []
    in (gs, reverse asked)
 
-chosenOf :: PlayerId.PlayerId -> GameState.GameState -> Set.Set Natural
+chosenOf :: PlayerId.PlayerId -> GameState.GameState -> Set.Set Natural.Type.Natural
 chosenOf pid gs = foldMap Player.chosenStickerSheets (Map.lookup pid (GameState.players gs))
 
 withSheetsDeck :: [StickerSheet.StickerSheet] -> Deck.Deck -> Deck.Deck
@@ -214,7 +214,7 @@ stickerOn oid gs = case Sticker.available S.alice (Set.singleton StickerKind.Art
 
 -- One of alice's name stickers, by its sheet's position in committedSheets'
 -- order and its index among that sheet's name stickers.
-nameSticker :: Natural -> Natural -> StickerRef.StickerRef
+nameSticker :: Natural.Type.Natural -> Natural.Type.Natural -> StickerRef.StickerRef
 nameSticker slot i = StickerRef.MkStickerRef {StickerRef.owner = S.alice, StickerRef.sheet = slot, StickerRef.kind = StickerKind.Name, StickerRef.index = i}
 
 -- "Night", "Slimy" and "Otter".
@@ -229,7 +229,7 @@ otter = nameSticker 2 1
 
 -- One of alice's stickers, by its sheet's position, its kind and its index
 -- among that sheet's stickers of the kind.
-aliceSticker :: Natural -> StickerKind.StickerKind -> Natural -> StickerRef.StickerRef
+aliceSticker :: Natural.Type.Natural -> StickerKind.StickerKind -> Natural.Type.Natural -> StickerRef.StickerRef
 aliceSticker slot kind i = StickerRef.MkStickerRef {StickerRef.owner = S.alice, StickerRef.sheet = slot, StickerRef.kind = kind, StickerRef.index = i}
 
 -- Night's menace (2 tickets), Hot Dog Minotaur's flying (3) and Juggler's
@@ -304,7 +304,7 @@ placing onto p = case p of
 
 -- `placing`, answering ChooseX with `x` and ChooseSticker with `ref` where it
 -- is offered, the first offered otherwise.
-placingRef :: Natural -> Maybe ObjectId.ObjectId -> StickerRef.StickerRef -> Prompt.Prompt r -> State.State Offers r
+placingRef :: Natural.Type.Natural -> Maybe ObjectId.ObjectId -> StickerRef.StickerRef -> Prompt.Prompt r -> State.State Offers r
 placingRef x onto ref p = case p of
   Prompt.ChooseX {} -> pure (XDecision.Announces x)
   Prompt.ChooseSticker _ _ _ offered -> do
@@ -315,7 +315,7 @@ placingRef x onto ref p = case p of
 -- alice casts Pin Collection with X = `x` and everything resolves under
 -- `placingRef x Nothing ref`; the permanent it became, the board and what was
 -- offered.
-castPin :: Printing.Printing -> Natural -> StickerRef.StickerRef -> GameState.GameState -> (Maybe ObjectId.ObjectId, GameState.GameState, Offers)
+castPin :: Printing.Printing -> Natural.Type.Natural -> StickerRef.StickerRef -> GameState.GameState -> (Maybe ObjectId.ObjectId, GameState.GameState, Offers)
 castPin pin x ref gs0 =
   let (card, board) = S.addHandCard pin S.alice (mainPhaseForAlice gs0)
       ((_, after), offers) = State.runState (Engine.runGame (placingRef x Nothing ref) board (S.cast S.alice card >> drain)) (MkOffers [] [] 0)
@@ -346,7 +346,7 @@ pyrodancerEnters pyrodancer onto gs0 =
 -- What name placements asked, oldest first: each position prompt's chooser and
 -- positions, and each ChooseCardFromAmong's size.
 data Asked
-  = Positioned PlayerId.PlayerId [Natural]
+  = Positioned PlayerId.PlayerId [Natural.Type.Natural]
   | LookedAt Int
   deriving (Eq, Show)
 
@@ -355,11 +355,11 @@ data Asked
 data Naming = MkNaming
   { namingOnto :: Maybe ObjectId.ObjectId,
     namingSticker :: StickerRef.StickerRef,
-    namingPosition :: Natural,
+    namingPosition :: Natural.Type.Natural,
     namingPrefers :: Recipient.Recipient -> Bool
   }
 
-placingAt :: Maybe ObjectId.ObjectId -> StickerRef.StickerRef -> Natural -> Naming
+placingAt :: Maybe ObjectId.ObjectId -> StickerRef.StickerRef -> Natural.Type.Natural -> Naming
 placingAt onto ref k = MkNaming {namingOnto = onto, namingSticker = ref, namingPosition = k, namingPrefers = const False}
 
 naming :: Naming -> Prompt.Prompt r -> State.State [Asked] r
@@ -407,7 +407,7 @@ stickeringCard card ref p = case p of
 -- Pays each optional cost `kicks` names that many times and answers
 -- ChooseStickerOrNone with `ref` where it is offered, declining otherwise,
 -- counting the ChooseStickerOrNone asks.
-kicking :: (Keyword.Keyword -> Natural) -> Maybe StickerRef.StickerRef -> Prompt.Prompt r -> State.State Int r
+kicking :: (Keyword.Keyword -> Natural.Type.Natural) -> Maybe StickerRef.StickerRef -> Prompt.Prompt r -> State.State Int r
 kicking kicks ref p = case p of
   Prompt.ChooseKicker _ _ _ keyword _ _ -> pure (KickerDecision.Pays (kicks keyword))
   Prompt.ChooseStickerOrNone _ _ _ offered -> do
@@ -420,20 +420,20 @@ kicking kicks ref p = case p of
   _ -> pure (S.identityAnswer p)
 
 -- Sticker kicker once, every other optional cost declined.
-stickerKick :: Keyword.Keyword -> Natural
+stickerKick :: Keyword.Keyword -> Natural.Type.Natural
 stickerKick keyword = case keyword of
   Keyword.StickerKicker _ -> 1
   _ -> 0
 
 -- A printed kicker once, every other optional cost declined.
-printedKick :: Keyword.Keyword -> Natural
+printedKick :: Keyword.Keyword -> Natural.Type.Natural
 printedKick keyword = case keyword of
   Keyword.Kicker _ -> 1
   _ -> 0
 
 -- alice casts `card` under `kicking kicks ref`, then everything resolves: the
 -- board as the cast ends, the board after, and the ChooseStickerOrNone asks.
-castKicking :: (Keyword.Keyword -> Natural) -> Maybe StickerRef.StickerRef -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, GameState.GameState, Int)
+castKicking :: (Keyword.Keyword -> Natural.Type.Natural) -> Maybe StickerRef.StickerRef -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, GameState.GameState, Int)
 castKicking kicks ref card gs =
   let ((_, cast), asked) = State.runState (Engine.runGame (kicking kicks ref) gs (S.cast S.alice card)) 0
       ((_, resolved), asked') = State.runState (Engine.runGame (kicking kicks ref) cast drain) asked
@@ -449,7 +449,7 @@ castSnapshots gs = [SpellWasCast.characteristics w | GameEvent.SpellCast w <- fm
 
 -- alice's Wicker Picker beside `lands` Forests, her sheets and `tickets`
 -- tickets, in her main phase, with `card` in her hand.
-pickerBoard :: [StickerSheet.StickerSheet] -> Printing.Printing -> Printing.Printing -> Int -> Natural -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
+pickerBoard :: [StickerSheet.StickerSheet] -> Printing.Printing -> Printing.Printing -> Int -> Natural.Type.Natural -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
 pickerBoard sheets picker land lands tickets card =
   let base = S.addPlayerCounter PlayerCounterKind.Ticket tickets S.alice (S.landsFor land S.alice lands (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
       (_, withPicker) = S.addPermanent picker S.alice base
@@ -962,7 +962,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
         (_, g2) = S.addPermanent wall S.bob g1
         (kitId, g3) = S.addPermanent kit S.alice g2
-        answer :: Prompt.Prompt r -> State.State [[Natural]] r
+        answer :: Prompt.Prompt r -> State.State [[Natural.Type.Natural]] r
         answer p = case p of
           Prompt.ChooseSticker {} -> pure otter
           Prompt.ChooseNamePosition _ _ _ offered -> do

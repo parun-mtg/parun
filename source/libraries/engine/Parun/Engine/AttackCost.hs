@@ -15,7 +15,6 @@
 -- an identity: Combat pays what the tag names and never reads its text.
 module Parun.Engine.AttackCost where
 
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -31,12 +30,11 @@ import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Cost as Cost
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -78,7 +76,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- Empty for the board almost every game is played on: the battlefield walk
 -- stops at `Face.attackCosts face` for every permanent that prints none, so no
 -- projection is forced (#200).
-costsOn :: ObjectId -> AttackTarget.AttackTarget -> GameState -> [(ObjectId, Cost.Cost Keyword.Keyword)]
+costsOn :: ObjectId.ObjectId -> AttackTarget.AttackTarget -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 costsOn attacker target gs =
   let -- Hoisted out of the walk as CombatRestriction.restricted hoists them, and
       -- both unforced until some permanent actually declares a cost.
@@ -201,6 +199,6 @@ costsOn attacker target gs =
 -- CR 508.1h then locks the total in, which is the CALLER's to honour and cannot
 -- be honoured here: this is a pure function of a game state.
 -- Combat.declareAttackers calls it once, binds the result, and pays THAT.
-totalCost :: Map ObjectId AttackTarget.AttackTarget -> GameState -> [(ObjectId, Cost.Cost Keyword.Keyword)]
+totalCost :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 totalCost declaration gs =
   concatMap (\(oid, target) -> costsOn oid target gs) (Map.toList declaration)

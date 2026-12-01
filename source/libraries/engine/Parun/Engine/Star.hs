@@ -12,7 +12,6 @@ module Parun.Engine.Star where
 
 import qualified Data.Functor.Identity as Identity
 import qualified Parun.Engine.Children as Children
-import Parun.Types.Quantity (Quantity)
 import qualified Parun.Types.Quantity as Quantity
 
 -- CR 208.2: resolve a printed star to the quantity a characteristic-defining
@@ -23,7 +22,7 @@ import qualified Parun.Types.Quantity as Quantity
 -- No descent into a count's per-member number or a payload aimed elsewhere:
 -- each reads against ANOTHER object, where a star would be that object's box
 -- and not this one's.
-substituteStar :: Quantity -> Quantity -> Quantity
+substituteStar :: Quantity.Quantity -> Quantity.Quantity -> Quantity.Quantity
 substituteStar star quantity = case quantity of
   Quantity.Star -> star
   _ -> Identity.runIdentity (Children.quantityChildren Children.leaves {Children.term = Identity.Identity . substituteStar star} quantity)
@@ -39,7 +38,7 @@ substituteStar star quantity = case quantity of
 -- values once, as the effect resolves), and by Parun.Engine.Card's CR 709.4c
 -- merge, which asks it of each half's box to find the half whose
 -- characteristic-defining ability defines that box.
-containsStar :: Quantity -> Bool
+containsStar :: Quantity.Quantity -> Bool
 containsStar quantity = case quantity of
   Quantity.Star -> True
   Quantity.Arithmetic arithmetic -> any containsStar arithmetic

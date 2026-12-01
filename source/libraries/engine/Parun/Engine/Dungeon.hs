@@ -31,18 +31,18 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RoomIndex as RoomIndex
@@ -62,7 +62,7 @@ import qualified Parun.Types.Zone as Zone
 -- effect ends.
 -- data/scenarios/dungeon/cr-309-2a-bombardment-makes-a-dungeon-a-missile-so-a-venture-starts-another.json
 -- proves it.
-isDungeon :: ObjectId -> GameState.GameState -> Bool
+isDungeon :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isDungeon oid gs = Set.member CardType.Dungeon (Projection.cardTypesOf oid gs)
 
 -- | CR 309.3: the dungeon card this player owns in the command zone, if any;
@@ -73,7 +73,7 @@ isDungeon oid gs = Set.member CardType.Dungeon (Projection.cardTypesOf oid gs)
 --
 -- The one carrying the venture marker wins: an effect that ends
 -- can leave two, and `enter` took CR 309.4a's single marker off the other.
-inDungeon :: PlayerId -> GameState.GameState -> Maybe ObjectId
+inDungeon :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 inDungeon pid gs =
   let dungeons = filter (`isDungeon` gs) (Game.zoneMembers Zone.Command pid gs)
       marked oid = Maybe.isJust (Object.ventureRoom =<< Game.lookupObject oid gs)
@@ -82,7 +82,7 @@ inDungeon pid gs =
 -- | CR 309.4: the rooms printed on a dungeon card, topmost first. Empty for
 -- anything that is not a dungeon, which is how every other command-zone resident
 -- answers.
-roomsOf :: ObjectId -> GameState.GameState -> Seq.Seq (DungeonRoom.DungeonRoom Card.Type.Card)
+roomsOf :: ObjectId.ObjectId -> GameState.GameState -> Seq.Seq (DungeonRoom.DungeonRoom Card.Type.Card)
 roomsOf oid gs = maybe Seq.empty Face.rooms (Game.faceOf oid gs)
 
 -- | CR 309.4: one room by index, or Nothing for an index the card has no room
@@ -119,7 +119,7 @@ roomAbility room dungeonRoom =
 -- stack with no special case -- which is what lets a room ability choose
 -- targets (CR 603.3d) and resolve against the dungeon as a permanent's trigger
 -- resolves against itself.
-abilities :: GameState.GameState -> [(TriggerSource.TriggerSource, PlayerId, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+abilities :: GameState.GameState -> [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 abilities gs =
   [ (TriggerSource.OfObject oid, Object.owner obj, roomAbility (RoomIndex.MkRoomIndex index) room)
   | oid <- Set.toList (GameState.command gs),
@@ -137,7 +137,7 @@ abilities gs =
 -- an event this settle has not yet scanned is on no stack and in no batch. The
 -- unscanned VentureMarkerEntered naming this dungeon is what stands for it, and
 -- it is exactly the event the ability will be gathered from.
-finished :: GameState.GameState -> [ObjectId]
+finished :: GameState.GameState -> [ObjectId.ObjectId]
 finished gs =
   let onStack oid = any (fromDungeon oid) (Game.allStacks gs)
       fromDungeon oid stacked = case fmap Object.source (Game.lookupObject stacked gs) of
@@ -208,7 +208,7 @@ enterable quality gs printingId = case fmap Card.frontFace (Game.cardOfPrinting 
 -- Ring.tempt takes. CR 701.49d reaches the same place from the other side: a
 -- player owning no dungeon with the indicated quality is asked nothing and enters
 -- nothing.
-enter :: PlayerId -> Maybe Subtype.Subtype -> Game ()
+enter :: PlayerId.PlayerId -> Maybe Subtype.Subtype -> Game.Type.Game ()
 enter pid quality = do
   gs0 <- State.get
   let owned = maybe Set.empty Player.dungeons (Map.lookup pid (GameState.players gs0))
@@ -271,7 +271,7 @@ enter pid quality = do
 --
 -- Nothing is recorded on the Nothing branch, which is right: a lookup miss
 -- removed no dungeon and so completed none -- no tally, no name and no event.
-remove :: ObjectId -> GameState.GameState -> GameState.GameState
+remove :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 remove oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
   Just obj ->
@@ -296,7 +296,7 @@ remove oid gs = case Game.lookupObject oid gs of
 -- The arrow is the player's choice where there are several (CR 309.5a) and no
 -- choice at all where there is one, asked through Game.chooseAmong, since the
 -- move is mandatory.
-advance :: PlayerId -> ObjectId -> RoomIndex.RoomIndex -> Game ()
+advance :: PlayerId.PlayerId -> ObjectId.ObjectId -> RoomIndex.RoomIndex -> Game.Type.Game ()
 advance pid oid room = do
   -- Ascending, so both the single-arrow shortcut and a transcript are
   -- deterministic -- Ring.tempt's posture.
@@ -336,7 +336,7 @@ advance pid oid room = do
 -- CR 701.49d's venture into Undercity included, which is how CR 727.2's
 -- initiative ventures; data/scenarios/dungeon's Keen-Eared Sentry scenarios
 -- prove both.
-venture :: PlayerId -> Maybe Subtype.Subtype -> Game ()
+venture :: PlayerId.PlayerId -> Maybe Subtype.Subtype -> Game.Type.Game ()
 venture pid quality = do
   gs <- State.get
   Monad.unless (PlayerEffect.prohibitsMore LimitedAct.Venture 1 pid gs) $ case inDungeon pid gs of

@@ -12,7 +12,7 @@ module Parun.Engine.BlockPermission where
 import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -21,9 +21,8 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.BlockPermission as BlockPermission
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 509.1a: how many creatures BEYOND the first each of `candidates` may block
@@ -44,7 +43,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- Parun.Engine.CombatRestriction.restricted gives: the caller asks once per
 -- declaration pass and tests against the answer, where a function would walk the
 -- battlefield per candidate (#200).
-additionalBlocks :: [ObjectId] -> GameState -> Map.Map ObjectId (Maybe Natural)
+additionalBlocks :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Maybe Natural.Natural)
 additionalBlocks candidates gs =
   let -- Hoisted out of the walk exactly as CombatRestriction.inForce hoists them,
       -- and unforced until some permanent actually prints a permission.

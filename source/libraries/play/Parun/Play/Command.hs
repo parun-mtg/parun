@@ -24,7 +24,7 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
 import qualified GHC.Clock as Clock
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
@@ -270,7 +270,7 @@ game client send stored kept watchers breathe options prior registry settings de
 -- result and final state, or why it stopped first: the scenario failing
 -- before the stop, the game running out of steps first, or a concession
 -- that decides it (MkConceded).
-branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> Scenario.Scenario -> Natural -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState))
+branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState))
 branch send stored kept watchers breathe options prior registry scenario at seed = do
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
@@ -345,7 +345,7 @@ leavingIO act handler = Exception.catch act (\(MkLeaving pid) -> handler pid)
 -- | Each prompt's deciding seat, if it has one (Driver.deciderOf), given to
 -- `asked` before it is answered, whoever answers it, with the game then and
 -- its depth (Protocol.depthOf).
-asking :: (Monad m) => (Maybe PlayerId.PlayerId -> GameState.GameState -> Natural -> m ()) -> Observer.Observer m
+asking :: (Monad m) => (Maybe PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> m ()) -> Observer.Observer m
 asking asked =
   Observer.MkObserver
     { Observer.before = \prompt -> asked (Driver.deciderOf (Asked.prompt prompt)) (Asked.game prompt) (Protocol.depthOf prompt),
@@ -359,7 +359,7 @@ asking asked =
 -- `clock` (Search.search), its answers taken from `stored` and given to
 -- `kept` (Game.remembered); the goldfish, if it is the goldfish's
 -- (Game.goldfish); otherwise `send`.
-answerer :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> m (Maybe R.Reply) -> (R.Reply -> m ()) -> m (Map.Map PlayerId.PlayerId Search.Memory) -> Search.Aim m -> m () -> Search.Clock m -> PlayOptions.PlayOptions -> Search.Prior -> Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
+answerer :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> m (Maybe R.Reply) -> (R.Reply -> m ()) -> m (Map.Map PlayerId.PlayerId Search.Memory) -> Search.Aim m -> m () -> Search.Clock m -> PlayOptions.PlayOptions -> Search.Prior -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 answerer registry send stored kept memories aim breathe clock options prior n
   | Just (budget, weights) <- Map.lookup n (PlayOptions.bots options) = Game.remembered stored kept (Search.search registry budget weights prior (pure []) (Game.underneath (fmap (Map.findWithDefault Search.blank (idOf n)) memories)) aim (Game.underneath breathe) clock)
   | Set.member n (PlayOptions.goldfish options) = Game.goldfish registry
@@ -367,33 +367,33 @@ answerer registry send stored kept memories aim breathe clock options prior n
 
 -- | A decision's clock running out once `limit` milliseconds have passed
 -- since it started; at 0, never.
-timed :: Natural -> Search.Clock IO
+timed :: Natural.Type.Natural -> Search.Clock IO
 timed limit
   | limit == 0 = Search.unhurried
   | otherwise = do
       start <- Game.underneath Clock.getMonotonicTimeNSec
       pure (Game.underneath (fmap (\now -> toInteger (now - start) >= toInteger limit * 1000000) Clock.getMonotonicTimeNSec))
 
-idOf :: Natural -> PlayerId.PlayerId
+idOf :: Natural.Type.Natural -> PlayerId.PlayerId
 idOf n = PlayerId.MkPlayerId (n - 1)
 
 -- | Every seat with its deck, numbered from 1 in turn order, the seat
 -- numbered `first` at the head, which plays first (Game.run).
-seated :: Natural -> NonEmpty.NonEmpty Deck.Deck -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)
+seated :: Natural.Type.Natural -> NonEmpty.NonEmpty Deck.Deck -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)
 seated first decks =
-  let numbered = NonEmpty.zip (NonEmpty.fromList [1 :: Natural ..]) decks
+  let numbered = NonEmpty.zip (NonEmpty.fromList [1 :: Natural.Type.Natural ..]) decks
       (before, from) = NonEmpty.break ((== first) . fst) numbered
    in fmap (Bifunctor.first idOf) (Maybe.fromMaybe numbered (NonEmpty.nonEmpty (from <> before)))
 
 -- | The decks of the meta file at `path`, each with its share and its path as
 -- the file names it, or exits saying why it holds none.
-loadMeta :: Registry.Registry Identity.Identity -> FilePath -> IO (NonEmpty.NonEmpty (Natural, (Text.Text, DeckList.Listed)))
+loadMeta :: Registry.Registry Identity.Identity -> FilePath -> IO (NonEmpty.NonEmpty (Natural.Type.Natural, (Text.Text, DeckList.Listed)))
 loadMeta registry path = do
   meta <- orExit (readMeta path)
   traverse (\(share, name) -> (,) share . (,) name <$> orExit (load registry (relativeTo path (Text.unpack name)))) meta
 
 -- | The meta file at `path`, or why it holds none.
-readMeta :: FilePath -> IO (Either [Text.Text] (NonEmpty.NonEmpty (Natural, Text.Text)))
+readMeta :: FilePath -> IO (Either [Text.Text] (NonEmpty.NonEmpty (Natural.Type.Natural, Text.Text)))
 readMeta path = do
   bytes <- ByteString.readFile path
   pure $ case Encoding.decodeUtf8' bytes of
@@ -405,9 +405,9 @@ readMeta path = do
 -- | A meta file's decks, each with its share: one deck list's path a line,
 -- after a share (a positive whole number) and a space, or alone for a share
 -- of 1. A blank line and one starting `#` say nothing. Or every bad line.
-parseMeta :: Text.Text -> Either [Text.Text] (NonEmpty.NonEmpty (Natural, Text.Text))
+parseMeta :: Text.Text -> Either [Text.Text] (NonEmpty.NonEmpty (Natural.Type.Natural, Text.Text))
 parseMeta contents =
-  let entry :: (Natural, Text.Text) -> Either Text.Text (Maybe (Natural, Text.Text))
+  let entry :: (Natural.Type.Natural, Text.Text) -> Either Text.Text (Maybe (Natural.Type.Natural, Text.Text))
       entry (number, line) =
         let stripped = Text.strip line
             (first, rest) = Text.break (== ' ') stripped
@@ -417,7 +417,7 @@ parseMeta contents =
               Just 0 | not (Text.null path) -> Left (Text.pack ("line " <> show number <> ": a share of 0"))
               Just share | not (Text.null path) -> Right (Just (share, path))
               _ -> Right (Just (1, stripped))
-      parsed :: ([Text.Text], [Maybe (Natural, Text.Text)])
+      parsed :: ([Text.Text], [Maybe (Natural.Type.Natural, Text.Text)])
       parsed = Either.partitionEithers (fmap entry (zip [1 ..] (Text.lines contents)))
       (problems, entries) = parsed
    in case (problems, NonEmpty.nonEmpty (Maybe.catMaybes entries)) of
@@ -432,7 +432,7 @@ relativeTo meta path = case (path, List.dropWhileEnd (/= '/') meta) of
   (_, directory) -> directory <> path
 
 -- | Each of so many seats' label in a saved game.
-labels :: Natural -> Map.Map PlayerId.PlayerId Label.Label
+labels :: Natural.Type.Natural -> Map.Map PlayerId.PlayerId Label.Label
 labels count = Map.fromList [(idOf n, Label.MkLabel (Text.pack ("player" <> show n))) | n <- [1 .. count]]
 
 -- | The scenario a game played from this matchup under `settings`, each seat at

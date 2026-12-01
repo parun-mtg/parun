@@ -37,9 +37,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
@@ -71,16 +70,13 @@ import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.AttachRewrite as AttachRewrite
-import Parun.Types.CandidateId (CandidateId)
 import qualified Parun.Types.CandidateId as CandidateId
-import Parun.Types.Card (Card)
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Condition as Condition.Type
-import Parun.Types.ControllerRelation (ControllerRelation)
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CopyDomain as CopyDomain
@@ -121,14 +117,12 @@ import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Expiry as Expiry
-import Parun.Types.ExtraTurn (ExtraTurn)
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameLossR as GameLossR
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
@@ -151,7 +145,7 @@ import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
@@ -162,29 +156,23 @@ import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import Parun.Types.PlayerScope (PlayerScope)
-import Parun.Types.Prevention (Prevention)
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
-import Parun.Types.ProposedEvent (ProposedEvent)
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
-import Parun.Types.ReplacementBucket (ReplacementBucket)
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
-import Parun.Types.ReplacementCandidate (ReplacementCandidate)
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
-import Parun.Types.ReplacementEffect (ReplacementEffect)
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
-import Parun.Types.ReplacementEntry (ReplacementEntry)
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
@@ -193,7 +181,6 @@ import qualified Parun.Types.SacrificeToEnter as SacrificeToEnter
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
-import Parun.Types.SkipWindow (SkipWindow)
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
@@ -201,7 +188,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
-import Parun.Types.Timestamp (Timestamp)
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TokenLot as TokenLot
 import qualified Parun.Types.TokenPattern as TokenPattern
@@ -221,12 +208,11 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
-import Parun.Types.ZoneChange (ZoneChange)
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
-asZoneChange :: ProposedEvent -> Maybe ZoneChange
+asZoneChange :: ProposedEvent.ProposedEvent -> Maybe ZoneChange.ZoneChange
 asZoneChange event = case event of
   ProposedEvent.WouldChangeZone zc _ _ _ -> Just zc
   ProposedEvent.WouldEnter _ -> Nothing
@@ -282,7 +268,7 @@ asZoneChange event = case event of
 -- the split cannot be got backwards. The third reads `sources` for segment 1's
 -- reason: it is derived from the board, so it must be derived from the board a CR
 -- 608.2f batch began in.
-collect :: GameState -> [ActiveReplacement.ActiveReplacement] -> [ReplacementCandidate]
+collect :: GameState.GameState -> [ActiveReplacement.ActiveReplacement] -> [ReplacementCandidate.ReplacementCandidate]
 collect sources floating =
   let fromPermanent (instance_, (src, provenance, re)) =
         ReplacementCandidate.MkReplacementCandidate
@@ -546,7 +532,7 @@ collect sources floating =
 -- "prevent that damage and remove that many +1/+1 counters from it", whose
 -- ObjectRef names that slot where Stormwild Capridor's names its source by
 -- Filter and needs no binding.
-printedRider :: ObjectId -> Maybe PlayerId -> ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Maybe PreventionRider.PreventionRider
+printedRider :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Maybe PreventionRider.PreventionRider
 printedRider src you re = case re of
   ReplacementEffect.DamageR damageR
     | not (Seq.null (DamageR.riders damageR)),
@@ -578,7 +564,7 @@ printedRider src you re = case re of
 -- replacement's position mid-loop. What the ordinal DOES prove is the duplicate
 -- itself -- dropping it to a constant reddens Parun.ReplacementSpec's two
 -- "CR 702.136b riot twice" cases.
-numberInstances :: [(ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)))] -> [(InstanceOrdinal.InstanceOrdinal, (ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))))]
+numberInstances :: [(ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))] -> [(InstanceOrdinal.InstanceOrdinal, (ObjectId.ObjectId, ReplacementProvenance.ReplacementProvenance, ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))))]
 numberInstances =
   let step seen row =
         let n = Map.findWithDefault 0 row seen
@@ -599,7 +585,7 @@ numberInstances =
 -- removed has no controller, so the two have to agree on which board that is.
 --
 -- `breaches` alone reads the LIVE board (`changesLoss`).
-applicable :: Maybe GameState -> GameState -> ProposedEvent -> [ReplacementCandidate]
+applicable :: Maybe GameState.GameState -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate]
 applicable asOf gs event =
   let sources = Maybe.fromMaybe gs asOf
       -- One gather and one grant walk, shared by every candidate asked.
@@ -618,7 +604,7 @@ applicable asOf gs event =
 -- "If you have less than 7 life, damage dealt to you reduces your life total as
 -- normal"). What the floor does beside a loss in the same event is
 -- docs/decisions.md's "How a life floor treats a loss in the same damage event".
-changesLoss :: GameState -> ProposedEvent -> ReplacementCandidate -> Bool
+changesLoss :: GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ rewrite), ProposedEvent.WouldLoseLife _ pid n) ->
     breaches gs candidate rewrite pid n
@@ -640,7 +626,7 @@ changesLoss gs event candidate = case (ReplacementCandidate.effect candidate, ev
 --
 -- The rows are gathered before `oid` is taken, so a caller asking of every
 -- source binds `manaRewrites gs` once and gathers once.
-manaRewrites :: GameState -> ObjectId -> Natural -> [(Maybe ManaType.ManaType, Maybe Natural, Natural)]
+manaRewrites :: GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]
 manaRewrites gs =
   let viewOf = Projection.viewsOf gs
       rows = [(candidate, row) | candidate <- collect gs (StoredEffects.replacements (GameState.stored gs)), ReplacementEffect.ManaR row <- [ReplacementCandidate.effect candidate]]
@@ -719,7 +705,7 @@ admits regenerability cause rewrite = case rewrite of
 -- A function rather than a Filter written onto every such row because these
 -- subjects are the RULES' words, not a card's: two of the three name the source
 -- itself and the third names its attachment.
-scopes :: GameState -> DestructionRewrite.DestructionRewrite effect -> ObjectId -> ObjectId -> Bool
+scopes :: GameState.GameState -> DestructionRewrite.DestructionRewrite effect -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
 scopes gs rewrite src oid = case rewrite of
   DestructionRewrite.Regenerate -> src == oid
   DestructionRewrite.RemoveShieldCounter -> src == oid
@@ -748,7 +734,7 @@ scopes gs rewrite src oid = case rewrite of
 -- effect parameter filled in as Parun.Types.Face declares it. Named for
 -- Parun.Engine.Projection.Rewrite's `Modification`: the parameter is a
 -- module-cycle device, so no caller here ever varies it.
-type Rewrite = DamageRewrite.DamageRewrite (Effect.Effect Card (GrantedAbility.GrantedAbility Card))
+type Rewrite = DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 
 unspent :: Rewrite -> Bool
 unspent rewrite = case rewrite of
@@ -800,7 +786,7 @@ unspent rewrite = case rewrite of
 -- (Fog shields no one in particular; CR 615.7's row names its recipient in the
 -- pattern). Exhaustive, so a later rewrite with a scope of its own is asked here
 -- rather than silently given every recipient.
-admitsRecipient :: ObjectId -> Rewrite -> DamageEvent.DamageEvent -> Bool
+admitsRecipient :: ObjectId.ObjectId -> Rewrite -> DamageEvent.DamageEvent -> Bool
 admitsRecipient src rewrite de = case rewrite of
   DamageRewrite.PreventRemovingShieldCounter -> Recipient.objectOf (DamageEvent.target de) == Just src
   -- The counters come off the row's own permanent, so it shields only that.
@@ -822,7 +808,7 @@ admitsRecipient src rewrite de = case rewrite of
 
 -- CR 614.1: does this replacement apply to this event -- its printed pattern
 -- matches (`matchesPrinted`), and CR 801.13a lets it reach (`reaches`)?
-applies :: (ObjectId -> Filter.View) -> [Projection.ControlGrant] -> GameState -> ProposedEvent -> ReplacementCandidate -> Bool
+applies :: (ObjectId.ObjectId -> Filter.View) -> [Projection.ControlGrant] -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 applies viewOf grants gs event candidate = matchesPrinted viewOf gs event candidate && reaches grants gs event candidate
 
 -- CR 801.13a: a replacement that would affect an object or player outside its
@@ -840,7 +826,7 @@ applies viewOf grants gs event candidate = matchesPrinted viewOf gs event candid
 -- permanent whose controller left this turn is still in range of the rows
 -- that were in range of that seat. Parun.DepartureSpec's "CR 801.2c a survivor's
 -- exile replacement still reaches a departing neighbour's permanent" proves it.
-reaches :: [Projection.ControlGrant] -> GameState -> ProposedEvent -> ReplacementCandidate -> Bool
+reaches :: [Projection.ControlGrant] -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 reaches grants gs event candidate = case (reachOf gs candidate, ReplacementCandidate.effect candidate) of
   (Nothing, _) -> True
   (Just _, ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _))
@@ -856,7 +842,7 @@ reaches grants gs event candidate = case (reachOf gs candidate, ReplacementCandi
 --
 -- A TOTAL case, Parun.Engine.Event.Trigger.participants' reason: a new event
 -- class must be read against the rule rather than silently counted in range.
-affected :: ProposedEvent -> ([ObjectId], [PlayerId])
+affected :: ProposedEvent.ProposedEvent -> ([ObjectId.ObjectId], [PlayerId.PlayerId])
 affected event = case event of
   ProposedEvent.WouldChangeZone zc _ _ _ -> ([ZoneChange.object zc], [])
   ProposedEvent.WouldEnter oid -> ([oid], [])
@@ -896,7 +882,7 @@ confinedToSource pat = case pat of
 -- they arrive (docs/decisions.md's "Which rows CR 731.3e counts as reaching
 -- only cards"). The rule's first sentence needs nothing here, since a filter
 -- that excludes tokens already admits a merged permanent that is no token.
-reachesCardComponents :: (ObjectId -> Filter.View) -> GameState -> ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId -> Bool
+reachesCardComponents :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 reachesCardComponents viewOf gs candidate filter_ oid =
   Filter.token (viewOf oid)
     && maybe False (not . all Game.componentIsToken . Game.componentsOf . Object.source) (Game.lookupObject oid gs)
@@ -906,7 +892,7 @@ reachesCardComponents viewOf gs candidate filter_ oid =
 -- through its card components, so that it moves those and leaves the rest of
 -- the merged permanent headed where it was? Asked of a candidate `applicable`
 -- already offered, under the same board.
-cardComponentsOnly :: Maybe GameState -> GameState -> ProposedEvent -> ReplacementCandidate -> Bool
+cardComponentsOnly :: Maybe GameState.GameState -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 cardComponentsOnly asOf gs event candidate = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.ZoneChangeR row, ProposedEvent.WouldChangeZone zc _ _ _) ->
     let sources = Maybe.fromMaybe gs asOf
@@ -924,7 +910,7 @@ admitsDiscard discarded match = case match of
   DiscardMatch.Except cause -> discarded /= Just cause
 
 -- CR 614.1: does this replacement's printed pattern match this event?
-matchesPrinted :: (ObjectId -> Filter.View) -> GameState -> ProposedEvent -> ReplacementCandidate -> Bool
+matchesPrinted :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Bool
 matchesPrinted viewOf gs event candidate =
   let src = ReplacementCandidate.source candidate
    in case (ReplacementCandidate.effect candidate, event) of
@@ -1367,7 +1353,7 @@ matchesPrinted viewOf gs event candidate =
 -- ExileFromTopOfYourLibrary arm and for its reason. The player asked is the one
 -- the EVENT named, which is who rule 702.52a mills; the row reaches this only
 -- once ControllerRelation.Related You has made that seat the card's own owner.
-stocked :: GameState -> DrawRewrite.DrawRewrite effect -> PlayerId -> Bool
+stocked :: GameState.GameState -> DrawRewrite.DrawRewrite effect -> PlayerId.PlayerId -> Bool
 stocked gs rewrite pid = case rewrite of
   DrawRewrite.Dredge n -> Natural.length (Game.cardsIn Zone.Library pid gs) >= n
   DrawRewrite.GainLife _ -> True
@@ -1382,7 +1368,7 @@ stocked gs rewrite pid = case rewrite of
   DrawRewrite.KeepOneOfTopThenDraw _ -> True
   DrawRewrite.RunEffects _ _ -> True
 
-breaches :: GameState -> ReplacementCandidate -> LifeLossRewrite.LifeLossRewrite -> PlayerId -> Natural -> Bool
+breaches :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> Natural.Type.Natural -> Bool
 breaches gs candidate rewrite pid n = case rewrite of
   -- Read off the LIVE board rather than off the event, because the event carries
   -- only the loss and the rule's threshold is on the resulting TOTAL. A player
@@ -1430,7 +1416,7 @@ breaches gs candidate rewrite pid n = case rewrite of
 -- Gore's "a spell or ability would cause its controller to gain life" is the
 -- gaining player controlling the spell or ability; a gain no spell or ability
 -- causes (combat damage's lifelink) is not one.
-gainCaused :: LifeGainCause.LifeGainCause -> Maybe Cause.Cause -> PlayerId -> Bool
+gainCaused :: LifeGainCause.LifeGainCause -> Maybe Cause.Cause -> PlayerId.PlayerId -> Bool
 gainCaused whichCause cause pid = case whichCause of
   LifeGainCause.AnyCause -> True
   LifeGainCause.ByOwnSpellOrAbility -> case cause of
@@ -1447,7 +1433,7 @@ gainCaused whichCause cause pid = case whichCause of
 -- which is `breaches`' Scaled arm carried over word for word: a fence rather than
 -- a proved behaviour, no printing in data/cards/ scaling a life gain by an
 -- identity.
-resizes :: GameState -> ReplacementCandidate -> LifeGainRewrite.LifeGainRewrite -> Natural -> Bool
+resizes :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> LifeGainRewrite.LifeGainRewrite -> Natural.Type.Natural -> Bool
 resizes gs candidate rewrite n = case rewrite of
   LifeGainRewrite.Scaled scaling -> scale gs candidate scaling n /= n
   LifeGainRewrite.DrawInstead -> True
@@ -1479,7 +1465,7 @@ resizes gs candidate rewrite n = case rewrite of
 -- board rather than the live one (see `applicable`). Immaterial today -- every
 -- WouldEnter reaches here from Event.runEntry, which passes no `asOf` -- but a
 -- batched entry would read the designation and the card off a frozen board.
-admitsEntry :: GameState -> ObjectId -> EntryRewrite.EntryRewrite ability effect -> Bool
+admitsEntry :: GameState.GameState -> ObjectId.ObjectId -> EntryRewrite.EntryRewrite ability effect -> Bool
 admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.AsCopy _ -> True
   EntryRewrite.ChoiceOf _ -> True
@@ -1664,7 +1650,7 @@ admitsEntry gs oid rewrite = case rewrite of
 -- CR 614.12b: the FIXED sacrifice an entry rewrite demands, if it demands one
 -- -- how many, and matching what. Every other rewrite is optional, "any number"
 -- or spends nothing, so no earlier choice can leave it owing what it cannot pay.
-entryCostOf :: EntryRewrite.EntryRewrite ability effect -> Maybe (Natural, Filter.Type.Filter Keyword.Type.Keyword)
+entryCostOf :: EntryRewrite.EntryRewrite ability effect -> Maybe (Natural.Type.Natural, Filter.Type.Filter Keyword.Type.Keyword)
 entryCostOf rewrite = case rewrite of
   EntryRewrite.SacrificeToEnter s -> Just (SacrificeToEnter.count s, SacrificeToEnter.filter s)
   EntryRewrite.AsCopy _ -> Nothing
@@ -1700,7 +1686,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.InOrder rewrites -> Foldable.asum (fmap entryCostOf rewrites)
 
 -- Every way to take exactly `n` of the candidates, in their order.
-subsetsOf :: Natural -> [a] -> [[a]]
+subsetsOf :: Natural.Type.Natural -> [a] -> [[a]]
 subsetsOf 0 _ = [[]]
 subsetsOf _ [] = []
 subsetsOf n (x : xs) = fmap (x :) (subsetsOf (n - 1) xs) <> subsetsOf n xs
@@ -1708,12 +1694,12 @@ subsetsOf n (x : xs) = fmap (x :) (subsetsOf (n - 1) xs) <> subsetsOf n xs
 -- CR 614.12b with CR 614.13a: can every demand, each a count out of its own
 -- candidates, still be paid from what `used` has not already taken, no
 -- permanent paying twice?
-jointlyPayable :: Set ObjectId -> [(Natural, [ObjectId])] -> Bool
+jointlyPayable :: Set.Set ObjectId.ObjectId -> [(Natural.Type.Natural, [ObjectId.ObjectId])] -> Bool
 jointlyPayable _ [] = True
 jointlyPayable used ((n, pool) : rest) =
   any (\chosen -> jointlyPayable (used <> Set.fromList chosen) rest) (subsetsOf n (filter (`Set.notMember` used) pool))
 
-matchesPutter :: GameState -> ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
+matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of
   (CounterSubject.ByEffect, CounterCause.ByEffect _) -> True
   (CounterSubject.ByEffect, CounterCause.ByPayment _) -> False
@@ -1760,7 +1746,7 @@ matchesPutter gs candidate subject cause = case (subject, cause) of
 -- Unprinted: a row watching the source's chosen player here, which no card
 -- prints; Parun.EffectLintSpec's "CR 607.2d no card watches the source's chosen
 -- player in a replacement row but a damage recipient" keeps it out.
-relationHolds :: GameState -> ReplacementCandidate -> ControllerRelation -> Maybe PlayerId -> Bool
+relationHolds :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> Maybe PlayerId.PlayerId -> Bool
 relationHolds gs candidate rel theirs = case rel of
   ControllerRelation.Related relation -> PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) theirs
   ControllerRelation.NamedBySource which -> any (`Set.member` Game.sourcePlayersOf which (ReplacementCandidate.source candidate) gs) theirs
@@ -1776,14 +1762,14 @@ relationHolds gs candidate rel theirs = case rel of
 -- pattern names outright rather than through an object -- the token's
 -- controller (CR 111.2), the player putting counters (CR 122.6a) and the player
 -- receiving them (CR 122.1), the drawer, the loser of life.
-matchesPlayer :: GameState -> ReplacementCandidate -> ControllerRelation -> PlayerId -> Bool
+matchesPlayer :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> PlayerId.PlayerId -> Bool
 matchesPlayer gs candidate rel pid = relationHolds gs candidate rel (Just pid)
 
 -- CR 109.5 / 614.1: does `oid` satisfy this pattern's controller relation?
 -- Controller-based, unlike matchesZoneOwner below. Parun.TeamSpec's "CR 102.4 a
 -- your-team replacement reaches a teammate's permanent and not an opponent's"
 -- proves the Related arm through this reader.
-matchesController :: GameState -> ReplacementCandidate -> ControllerRelation -> ObjectId -> Bool
+matchesController :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> ObjectId.ObjectId -> Bool
 matchesController gs candidate rel oid = relationHolds gs candidate rel (Projection.controllerOf oid gs)
 
 -- CR 614.1 / 615.1: is this DAMAGE coming from a source the pattern admits?
@@ -1826,7 +1812,7 @@ matchesController gs candidate rel oid = relationHolds gs candidate rel (Project
 -- controller it last had (CR 113.7a), not by CR 108.4a's owner fallback for the
 -- card it left behind. Proved by Parun.DamageSpec's "a stolen Fire-Eater sacrificed at a
 -- Nemesis naming its owner still deals its damage".
-matchesDamageSource :: (ObjectId -> Filter.View) -> GameState -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> DamageEvent.DamageEvent -> Bool
+matchesDamageSource :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> DamageEvent.DamageEvent -> Bool
 matchesDamageSource viewOf gs context filter_ de =
   let oid = DamageEvent.source de
       view = Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)
@@ -1863,7 +1849,7 @@ matchesDamageSource viewOf gs context filter_ de =
 -- The rewrite is NOT asked about here, though `applies` asks `unspent` right
 -- after: a spent shield is a row that no longer exists as a prevention effect,
 -- which is a fact about the ROW and not about which events the pattern admits.
-matchesDamagePattern :: (ObjectId -> Filter.View) -> GameState -> Filter.Context -> DamagePattern.DamagePattern -> DamageEvent.DamageEvent -> Bool
+matchesDamagePattern :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> DamagePattern.DamagePattern -> DamageEvent.DamageEvent -> Bool
 matchesDamagePattern viewOf gs context pat de =
   maybe True (== DamageEvent.kind de) (DamagePattern.whichKind pat)
     && matchesDamageSource viewOf gs context (DamagePattern.whatSource pat) de
@@ -1875,7 +1861,7 @@ matchesDamagePattern viewOf gs context pat de =
 -- CR 614.1a: does the event's amount compare thus with the threshold, read
 -- against the context's source as the event would happen (Ojer Axonil,
 -- Deepest Might)? A threshold that cannot be read admits nothing.
-amountAdmitted :: GameState -> Filter.Context -> DamageEvent.DamageEvent -> ComparedTo.ComparedTo -> Bool
+amountAdmitted :: GameState.GameState -> Filter.Context -> DamageEvent.DamageEvent -> ComparedTo.ComparedTo -> Bool
 amountAdmitted gs context de (ComparedTo.MkComparedTo comparison threshold) =
   case Filter.source context >>= \src -> Quantity.evaluate (Projection.fullView gs) context gs src threshold of
     Nothing -> False
@@ -1895,7 +1881,7 @@ amountAdmitted gs context de (ComparedTo.MkComparedTo comparison threshold) =
 -- carries Nothing on BOTH halves and admits every recipient, which is the
 -- unrestricted reading DamagePattern documents and the empty disjunction would
 -- get backwards.
-matchesPrintedRecipient :: (ObjectId -> Filter.View) -> GameState -> Filter.Context -> DamageEvent.DamageEvent -> DamagePattern.DamagePattern -> Bool
+matchesPrintedRecipient :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> DamageEvent.DamageEvent -> DamagePattern.DamagePattern -> Bool
 matchesPrintedRecipient viewOf gs context de pat = case (DamagePattern.whatRecipient pat, DamagePattern.whoRecipient pat) of
   (Nothing, Nothing) -> True
   (what, who) ->
@@ -1916,7 +1902,7 @@ matchesPrintedRecipient viewOf gs context de pat = case (DamagePattern.whatRecip
 -- no perspective is judged as relationHolds judges a candidate with no "you"; an
 -- unbaked InSlot names nobody, and a NamedBySource is read off the context's
 -- source, both relationHolds' answers.
-matchesRecipientPlayer :: GameState -> Filter.Context -> DamageEvent.DamageEvent -> ControllerRelation -> Bool
+matchesRecipientPlayer :: GameState.GameState -> Filter.Context -> DamageEvent.DamageEvent -> ControllerRelation.ControllerRelation -> Bool
 matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.target de) of
   Nothing -> False
   Just pid -> case rel of
@@ -1940,7 +1926,7 @@ matchesRecipientPlayer gs context de rel = case Recipient.playerOf (DamageEvent.
 -- filter, so this is reached only where a card really did describe an object, and
 -- a pattern whose sentence ALSO names a player says so in `whoRecipient`, which
 -- matchesPrintedRecipient asks beside this one.
-matchesDamageRecipient :: (ObjectId -> Filter.View) -> Filter.Context -> DamageEvent.DamageEvent -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
+matchesDamageRecipient :: (ObjectId.ObjectId -> Filter.View) -> Filter.Context -> DamageEvent.DamageEvent -> Filter.Type.Filter Keyword.Type.Keyword -> Bool
 matchesDamageRecipient viewOf context de filter_ = case Recipient.objectOf (DamageEvent.target de) of
   Nothing -> False
   Just oid -> Filter.matches context (viewOf oid) filter_
@@ -1977,7 +1963,7 @@ matchesDamageRecipient viewOf context de filter_ = case Recipient.objectOf (Dama
 -- CR 303.4b's enchanted player is Wheel of Sun and Moon's, and
 -- Parun.ZoneChangeSpec's "Wheel of Sun and Moon reroutes only the enchanted
 -- player's cards" is the proof.
-matchesZoneOwner :: GameState -> ReplacementCandidate -> ControllerRelation -> ObjectId -> Bool
+matchesZoneOwner :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> ObjectId.ObjectId -> Bool
 matchesZoneOwner gs candidate rel oid = relationHolds gs candidate rel (fmap Object.owner (Game.lookupObject oid gs))
 
 -- Which permanents a pattern admits, matched through Parun.Engine.Filter over the
@@ -2006,12 +1992,12 @@ matchesZoneOwner gs candidate rel oid = relationHolds gs candidate rel (fmap Obj
 -- The source's frame rides along (Projection.framedBy), CR 607.2d's
 -- link from "choose a creature type" to a cost printed beside it: Doom Cannon's
 -- "Sacrifice a creature of the chosen type" (Parun.CostSpec's Doom Cannon group).
-matchesPermanent :: (ObjectId -> Filter.View) -> GameState -> Maybe PlayerId -> Map.Map SlotName.SlotName (Set Recipient.Recipient) -> Maybe ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId -> Bool
+matchesPermanent :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 matchesPermanent viewOf gs you slots source filter_ oid =
   Filter.matches (permanentContext gs you slots source) (viewOf oid) filter_
 
 -- matchesPermanent's Context, which sacrificeCandidates also frames its pool by.
-permanentContext :: GameState -> Maybe PlayerId -> Map.Map SlotName.SlotName (Set Recipient.Recipient) -> Maybe ObjectId -> Filter.Context
+permanentContext :: GameState.GameState -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe ObjectId.ObjectId -> Filter.Context
 permanentContext gs you slots source =
   let base = Projection.contextWithSlots gs you source slots
    in maybe base (\asking -> Projection.framedBy asking gs base) source
@@ -2051,12 +2037,12 @@ permanentContext gs you slots source =
 -- entering permanent, who is also `pid` there, but the edict's CONTROLLER rather
 -- than its victim. data/scenarios/grim-hireling-sacrifices-x-treasures.json
 -- proves the cost reading.
-sacrificeCandidates :: Maybe PlayerId -> Map.Map SlotName.SlotName (Set Recipient.Recipient) -> PlayerId -> Maybe ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+sacrificeCandidates :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (Snapshot.onDemand gs) you slots pid source filter_ gs
 
 -- The same pool read off a snapshot of `gs` the caller already took, which is
 -- what a gate asking it once per ability wants.
-sacrificeCandidatesGiven :: Snapshot.Snapshot -> Maybe PlayerId -> Map.Map SlotName.SlotName (Set Recipient.Recipient) -> PlayerId -> Maybe ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+sacrificeCandidatesGiven :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificeCandidatesGiven board you slots pid source filter_ gs =
   let context = permanentContext gs you slots source
       -- CR 608.2d: the OfEachOtherCandidate operand compares against the
@@ -2092,7 +2078,7 @@ sacrificeCandidatesGiven board you slots pid source filter_ gs =
 -- rule's object "leaving any zone at the same time": an earlier member's
 -- entry put it there (Thunder-Thrash Elder's devour). The cr-614-13a
 -- Victimize scenario in data/scenarios/entry-replacement proves it.
-graveyardCandidates :: PlayerId -> PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+graveyardCandidates :: PlayerId.PlayerId -> PlayerScope.PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 graveyardCandidates pid scope filter_ gs =
   let context = Filter.contextIn gs (Just pid) Nothing
       viewOf = Projection.viewsOf gs
@@ -2130,7 +2116,7 @@ graveyardCandidates pid scope filter_ gs =
 -- `gs` and is read as it last existed there rather than as the card it becomes in
 -- the graveyard (CR 400.7). For a CR 608.2f batch `gs` is the pre-batch board
 -- Replacement.applicable passed down, which is that same reading.
-matchesFiltered :: (ObjectId -> Filter.View) -> GameState -> ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId -> Bool
+matchesFiltered :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 matchesFiltered viewOf gs candidate filter_ oid =
   Filter.matches (candidateContext gs candidate) (viewOf oid) filter_
 
@@ -2165,7 +2151,7 @@ matchesFiltered viewOf gs candidate filter_ oid =
 -- every row: Parun.Types.LastKnown records no chosen player, and rule
 -- 702.16k's carrier is a permanent on the battlefield whenever its own static
 -- ability mints a row.
-candidateContext :: GameState -> ReplacementCandidate -> Filter.Context
+candidateContext :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Context
 candidateContext gs candidate =
   let source = ReplacementCandidate.source candidate
       choices = Maybe.fromMaybe (SourceContext.choicesOf (Game.acquisitionOf source gs) source gs) (ReplacementCandidate.choices candidate)
@@ -2199,7 +2185,7 @@ reachesLot pat lot = not (TokenPattern.effectsOnly pat) || TokenLot.byEffect lot
 -- data/scenarios/replacement's Synthetic Minting Ledger pair proves the copy
 -- arm; the given-text arm is a regression fence, no token in data/cards/ being
 -- given such a clause.
-matchesTokenLot :: GameState -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId -> TokenLot.TokenLot -> Bool
+matchesTokenLot :: GameState.GameState -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> TokenLot.TokenLot -> Bool
 matchesTokenLot gs context filter_ pid lot =
   let deploys = Count.deployIn gs Zone.Battlefield
       clausesOf = Set.fromList . Maybe.mapMaybe ActivatedAbility.condition
@@ -2220,12 +2206,12 @@ matchesTokenLot gs context filter_ pid lot =
 
 -- The counters `oid` is so far entering with, by putter, empty outside an entry
 -- (see Scratch.enteringCounters).
-enteringCountersOf :: GameState -> ObjectId -> Map.Map (Maybe PlayerId) (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural)
+enteringCountersOf :: GameState.GameState -> ObjectId.ObjectId -> Map.Map (Maybe PlayerId.PlayerId) (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 enteringCountersOf gs oid = Map.findWithDefault Map.empty oid (Scratch.enteringCounters (GameState.scratch gs))
 
 -- CR 122.6a: the player putting one share of them -- the one the effect named,
 -- else the object's controller.
-enteringPutter :: GameState -> ObjectId -> Maybe PlayerId -> Maybe PlayerId
+enteringPutter :: GameState.GameState -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId
 enteringPutter gs oid named = named Applicative.<|> Projection.controllerOf oid gs
 
 -- Those of them a row's pattern admits: the shares whose putter its subject
@@ -2237,7 +2223,7 @@ enteringPutter gs oid named = named Applicative.<|> Projection.controllerOf oid 
 -- can't happen, so no row may modify it (CR 614.17c). Judged on the subject as
 -- it would exist on the battlefield (CR 614.17d), which is how runEntry has
 -- materialized it.
-matchingEnteringCounters :: GameState -> ReplacementCandidate -> CounterPattern.CounterPattern -> ObjectId -> Map.Map (Maybe PlayerId) (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural)
+matchingEnteringCounters :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterPattern.CounterPattern -> ObjectId.ObjectId -> Map.Map (Maybe PlayerId.PlayerId) (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 matchingEnteringCounters gs candidate pat oid =
   Map.filter (not . Map.null) (Map.mapWithKey admitted (enteringCountersOf gs oid))
   where
@@ -2255,7 +2241,7 @@ matchingEnteringCounters gs candidate pat oid =
 -- happen, and CR 107.1b floors the total at zero: Hawkeye, Young Avenger at
 -- negative power adds that negative number. Proved by the scenario
 -- hawkeye-adds-his-power-to-a-shock-at-an-opponent.
-scale :: GameState -> ReplacementCandidate -> Scaling.Scaling -> Natural -> Natural
+scale :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Scaling.Scaling -> Natural.Type.Natural -> Natural.Type.Natural
 scale gs candidate s n = case s of
   Scaling.Multiply m -> n * m
   Scaling.AddMore quantity -> Integer.toNaturalSaturating (toInteger n + rowQuantity gs candidate quantity)
@@ -2270,13 +2256,13 @@ scale gs candidate s n = case s of
 
 -- CR 614.1a: a rewrite's Quantity, read against the row's own context and
 -- source as the event would happen; an undeterminable one is 0 (CR 107.2).
-rowQuantity :: GameState -> ReplacementCandidate -> Quantity.Type.Quantity -> Integer
+rowQuantity :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Quantity.Type.Quantity -> Integer
 rowQuantity gs candidate = Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView gs) (candidateContext gs candidate) gs (ReplacementCandidate.source candidate)
 
 -- CR 616.1a-e: take the HIGHEST non-empty bucket. Ord on ReplacementBucket is
 -- ascending in the CR's own order, so that is the minimum present; the fold seeds
 -- from Other (the largest) so it needs no partial `minimum`.
-highestBucket :: [ReplacementCandidate] -> [ReplacementCandidate]
+highestBucket :: [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
 highestBucket candidates =
   let bucketed = fmap (\c -> (bucketOf c, c)) candidates
       best = List.foldl' min ReplacementBucket.Other (fmap fst bucketed)
@@ -2289,13 +2275,13 @@ highestBucket candidates =
 -- the effect, so no ReplacementEffect value could answer it (see
 -- Parun.Types.ReplacementOrigin). Every remaining step reads the payload's SHAPE,
 -- never its identity.
-bucketOf :: ReplacementCandidate -> ReplacementBucket
+bucketOf :: ReplacementCandidate.ReplacementCandidate -> ReplacementBucket.ReplacementBucket
 bucketOf candidate = case ReplacementCandidate.origin candidate of
   ReplacementOrigin.SelfReplacement -> ReplacementBucket.SelfReplacement
   ReplacementOrigin.Other -> bucketOfEffect (ReplacementCandidate.effect candidate)
 
 -- CR 616.1b-e: which bucket an effect that is NOT CR 614.15's falls in.
-bucketOfEffect :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> ReplacementBucket
+bucketOfEffect :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ReplacementBucket.ReplacementBucket
 bucketOfEffect re = case re of
   ReplacementEffect.ZoneChangeR {} -> ReplacementBucket.Other
   -- CR 616.1c: entering as a copy is its own, HIGHER bucket. The split only
@@ -2470,7 +2456,7 @@ bucketOfEffect re = case re of
 -- bucketOfEffect and Event.apply. A wildcard defaulting to False would hand an
 -- author who teaches Event.apply a new controller-reading rewrite an unasked choice
 -- instead of a build failure.
-readsApplier :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Bool
+readsApplier :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 readsApplier re = case re of
   -- The destination zone is the effect's own field, and the pattern is matched
   -- before Event.apply runs (Rest in Peace, Leyline of the Void). CR 701.20's
@@ -2834,7 +2820,7 @@ instructionRewriteReadsApplier rewrite = case rewrite of
 -- to carry out the other? Parun.Engine.Event.flipOneCoin keeps such a row out of
 -- the offer on a road that cannot. A CLASSIFICATION of the row, one arm per
 -- constructor and no wildcard, readsApplier's discipline.
-substitutesAction :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Bool
+substitutesAction :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 substitutesAction effect = case effect of
   ReplacementEffect.InstructionR row -> instructionRewriteSubstitutes (InstructionR.rewrite row)
   ReplacementEffect.PerformerR row -> instructionRewriteSubstitutes (PerformerR.rewrite row)
@@ -2895,7 +2881,7 @@ computedAmount rewrite = case rewrite of
 
 -- CR 616.1: the rows this player has applied to the token creations of the CR
 -- 608.2f action under way, first applied first. Empty outside one.
-creationOrder :: PlayerId -> GameState -> Seq.Seq CandidateId
+creationOrder :: PlayerId.PlayerId -> GameState.GameState -> Seq.Seq CandidateId.CandidateId
 creationOrder pid gs = maybe Seq.empty (Map.findWithDefault Seq.empty pid . EnteringTogether.creationOrder) (Scratch.enteringTogether (GameState.scratch gs))
 
 -- CR 707.2: does this token row make copies of a permanent it names, rather
@@ -2940,7 +2926,7 @@ computedScaling scaling = case scaling of
 -- constructor breaks the build here, and a new REWRITE under an existing
 -- constructor is covered by that same argument until one of them names its own
 -- source.
-readsSource :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Bool
+readsSource :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 readsSource effect = case effect of
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.Dredge _)) -> True
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ (DrawRewrite.GainLife _)) -> False
@@ -3092,7 +3078,7 @@ instructionRewriteReadsSource rewrite = case rewrite of
 -- `origin` is NOT such a hole: highestBucket has already partitioned by bucket,
 -- and CR 616.1a's bucket is exactly an origin of SelfReplacement, so every
 -- candidate reaching this comparison shares one origin.
-choose :: GameState -> ProposedEvent -> [ReplacementCandidate] -> Game (Maybe ReplacementCandidate)
+choose :: GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Game.Type.Game (Maybe ReplacementCandidate.ReplacementCandidate)
 choose gs event candidates = case candidates of
   [] -> pure Nothing
   first : _ ->
@@ -3113,7 +3099,7 @@ choose gs event candidates = case candidates of
 
 -- `choose`'s elision: whether every order of these candidates yields the same
 -- board, so CR 616.1 leaves nothing to ask. True of none or one.
-interchangeable :: GameState -> [ReplacementCandidate] -> Bool
+interchangeable :: GameState.GameState -> [ReplacementCandidate.ReplacementCandidate] -> Bool
 interchangeable gs candidates =
   let -- What two candidates must agree on to be interchangeable here.
       distinguishing c =
@@ -3146,7 +3132,7 @@ interchangeable gs candidates =
 -- it for a delayed trigger of that source yet to fire or resolve (Sacred Boon
 -- beside Healing Salve); one already resolved reads nothing more, and Heal's
 -- draw never did.
-observedSource :: GameState -> ReplacementCandidate -> Bool
+observedSource :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Bool
 observedSource gs c =
   (Maybe.isJust (ReplacementCandidate.rider c) && Maybe.isJust (Game.lookupObject source gs))
     || any (\entry -> DelayedTrigger.source entry == source && Mentions.readsPrevention (DelayedTrigger.ability entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
@@ -3169,7 +3155,7 @@ observedSource gs c =
 -- counter ... of the chosen type" share a paragraph, so one ability, written as
 -- a choice row and then a counter row. The choice goes first, or the count reads
 -- no type; a counter row reading no choice makes the same order unobservable.
-oneSentenceOfChoices :: [ReplacementCandidate] -> Bool
+oneSentenceOfChoices :: [ReplacementCandidate.ReplacementCandidate] -> Bool
 oneSentenceOfChoices candidates = case candidates of
   [] -> False
   first : rest ->
@@ -3178,7 +3164,7 @@ oneSentenceOfChoices candidates = case candidates of
       && all ((== ReplacementCandidate.source first) . ReplacementCandidate.source) rest
 
 -- Whether a row's whole work is placing counters as its object enters.
-placesCounters :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Bool
+placesCounters :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 placesCounters effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> True
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder rewrites)) -> all (placesCounters . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
@@ -3200,11 +3186,11 @@ data EntryPool = OnBattlefield | InGraveyards | InExile | InHands | LifeTotals |
 -- too: not a sacrifice's battlefield, since a player sacrifices only their own
 -- permanents (CR 701.21a).
 data EntryAccess = MkEntryAccess
-  { removes :: Set EntryPool,
-    adds :: Set EntryPool,
-    records :: Set EntryPool,
-    ownRecords :: Set EntryPool,
-    shared :: Set EntryPool
+  { removes :: Set.Set EntryPool,
+    adds :: Set.Set EntryPool,
+    records :: Set.Set EntryPool,
+    ownRecords :: Set.Set EntryPool,
+    shared :: Set.Set EntryPool
   }
   deriving (Eq, Show)
 
@@ -3233,7 +3219,7 @@ seeingEverything = mempty {records = records touchesEverything}
 -- (Thunder-Thrash Elder beside Gorger Wurm); between two seats the first takes
 -- its pick first from a pool both can spend from. What `first` adds to a pool
 -- `second` spends from is no candidate for it (CR 614.13a).
-entryConflicts :: (PlayerId, EntryAccess) -> (PlayerId, EntryAccess) -> Bool
+entryConflicts :: (PlayerId.PlayerId, EntryAccess) -> (PlayerId.PlayerId, EntryAccess) -> Bool
 entryConflicts (seat, first) (otherSeat, second) =
   meets (removes first <> adds first) (records second)
     || meets (reaching <> adds first) (ownRecords second)
@@ -3253,7 +3239,7 @@ entryConflicts (seat, first) (otherSeat, second) =
 -- changes the state of the permanents it affects (`Elsewhere`), another
 -- seat's included (Thunder-Thrash Elder devouring Goblin King beside a
 -- teammate's Frontier Mastodon).
-entryAccess :: GameState -> PlayerId -> ObjectId -> ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> EntryAccess
+entryAccess :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> EntryAccess
 entryAccess gs seat oid = row asEntering
   where
     row onCopy effect = case effect of
@@ -3432,7 +3418,7 @@ zoneAccess over criterion = case over of
 -- member can change it: a conditioned row records what its condition reads
 -- (`conditionAccess`), whether or not it is live on the board before the batch
 -- (Sunpetal Grove beside Thunder-Thrash Elder devouring Alice's only Forest).
-entryMemberAccess :: GameState -> PlayerId -> ObjectId -> Maybe EntryAccess
+entryMemberAccess :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe EntryAccess
 entryMemberAccess gs seat oid = case (live, conditioned) of
   ([], []) -> Nothing
   _ -> Just (foldMap (entryAccess gs seat oid) live <> foldMap (\(effect, condition) -> entryAccess gs seat oid effect <> conditionAccess condition) conditioned)
@@ -3452,7 +3438,7 @@ entryMemberAccess gs seat oid = case (live, conditioned) of
 -- Whether a row's whole work is a choice its entering object's controller alone
 -- makes and the object records (Object.chosenColors, chosenSubtype,
 -- chosenCardType, chosenPlayers, chosenNames, chosenNumber) -- `oneSentenceOfChoices`' question.
-recordsAChoice :: ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Bool
+recordsAChoice :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 recordsAChoice effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> case rewrite of
     EntryRewrite.ChooseQuality _ -> True
@@ -3516,7 +3502,7 @@ recordsAChoice effect = case effect of
 -- What a candidate looks like to the player being asked (#74): its source and
 -- the effect that distinguishes it from another of the same source. A
 -- projection, not a computation -- the candidate already carries both.
-entryOf :: ReplacementCandidate -> ReplacementEntry
+entryOf :: ReplacementCandidate.ReplacementCandidate -> ReplacementEntry.ReplacementEntry
 entryOf c =
   ReplacementEntry.MkReplacementEntry
     { ReplacementEntry.source = ReplacementCandidate.source c,
@@ -3524,7 +3510,7 @@ entryOf c =
     }
 
 -- Total index into a list, with a fallback.
-at :: [a] -> Natural -> a -> a
+at :: [a] -> Natural.Type.Natural -> a -> a
 at xs i fallback = case List.genericDrop i xs of
   h : _ -> h
   [] -> fallback
@@ -3544,11 +3530,11 @@ at xs i fallback = case List.genericDrop i xs of
 -- Parun.DepartureSpec's "a replacement choice inside the departure's exile goes
 -- to the next player" proves it for CR 800.4a's exile; CR 800.4c's
 -- (Departure.exileOrphanedByEndedControl) reaches the same wrapper.
-chooserOf :: GameState -> ProposedEvent -> Maybe PlayerId
+chooserOf :: GameState.GameState -> ProposedEvent.ProposedEvent -> Maybe PlayerId.PlayerId
 chooserOf gs event = affectedChooserOf gs event >>= Game.ruleChooser gs
 
 -- CR 616.1's own question, before rule 800.4h is applied to the answer.
-affectedChooserOf :: GameState -> ProposedEvent -> Maybe PlayerId
+affectedChooserOf :: GameState.GameState -> ProposedEvent.ProposedEvent -> Maybe PlayerId.PlayerId
 affectedChooserOf gs event = case event of
   ProposedEvent.WouldChangeZone zc _ _ _ -> Projection.controllerOf (ZoneChange.object zc) gs
   -- CR 616.1's affected object's controller, read LIVE off the materialized
@@ -3635,7 +3621,7 @@ affectedChooserOf gs event = case event of
 -- and ends with it (CR 611.2a). The stamp otherwise. data/scenarios/copy's
 -- "CR 616.2 a Vesuvan Shapeshifter copying a 2/2-flying Plasma" proves the row
 -- road.
-applyEntryOption :: ObjectId -> EntryOption.EntryOption -> GameState -> GameState
+applyEntryOption :: ObjectId.ObjectId -> EntryOption.EntryOption -> GameState.GameState -> GameState.GameState
 applyEntryOption oid option gs =
   let base = Projection.copiableCharacteristics oid gs
       stamped =
@@ -3709,7 +3695,7 @@ applyEntryOption oid option gs =
 -- Parun.FlipSpec's flipped Sakashima. The retained value the CR 707.9c arm writes
 -- is the subject's UNFLIPPED reading in both, since no flip card prints a
 -- decline-to-copy clause.
-applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyCopyExceptions this own exceptions snapshot =
   let excepted = Projection.withCopyExceptions this own exceptions
    in (excepted snapshot) {PC.flipped = fmap excepted (PC.flipped snapshot)}
@@ -3748,7 +3734,7 @@ applyCopyExceptions this own exceptions snapshot =
 -- judged by the controller and protector it last had (CR 608.2h, 801.11),
 -- with the seats as this turn began (CR 801.2c). Proved by the
 -- mystic-reflection-range-* scenarios.
-legalCopyTargets :: Filter.Context -> Set ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> CopyDomain.CopyDomain -> ObjectId -> GameState -> [ObjectId]
+legalCopyTargets :: Filter.Context -> Set.Set ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> CopyDomain.CopyDomain -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 legalCopyTargets context batch filter_ among self gs =
   let viewOf = Projection.viewsOf gs
       grants = Projection.controlGrants gs
@@ -3781,7 +3767,7 @@ legalCopyTargets context batch filter_ among self gs =
 -- (Parun.Engine.Keyword.enlistReflexive): the entry's existence is the "you
 -- do", and it fires at the next gather (CR 603.3). Nothing for a row that links
 -- none.
-linkedTrigger :: Seq.Seq (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Maybe (TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card))
+linkedTrigger :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 linkedTrigger whenYouDo
   | Seq.null whenYouDo = Nothing
   | otherwise = Just (Mint.trigger TriggerCondition.Reflexive whenYouDo)
@@ -3801,7 +3787,7 @@ linkedTrigger whenYouDo
 -- states a quality of the card ("a Kithkin card") and names no player, so
 -- HeldBy Controller and IsSource are vacuously False. Whose hand is asked by the zone
 -- lookup instead, which is the whole of the "from your hand" in the sentence.
-revealableFromHand :: PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+revealableFromHand :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 revealableFromHand pid filter_ gs =
   let viewOf = Projection.viewsOf gs
       matching oid = Filter.matches (Filter.contextIn gs Nothing Nothing) (viewOf oid) filter_
@@ -3814,7 +3800,7 @@ revealableFromHand pid filter_ gs =
 -- it is there to choose (Drowned Catacomb, Gatherer 2009-10-01: "It won't see
 -- lands that are entering at the same time").
 -- theorists-sanctum-co-entering-with-jace-enters-tapped proves the batch half.
-beholdableOnEntry :: PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+beholdableOnEntry :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 beholdableOnEntry pid filter_ gs = revealableFromHand pid filter_ gs <> controlledOnEntry pid filter_ gs
 
 -- The permanents a player controls matching a Filter, on CR 614.12a's board:
@@ -3823,7 +3809,7 @@ beholdableOnEntry pid filter_ gs = revealableFromHand pid filter_ gs <> controll
 -- exclusion, the entering object and its siblings not being on it (Rescuer
 -- Sphinx, WAR ruling: "You may choose only permanents that are already on the
 -- battlefield").
-controlledOnEntry :: PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+controlledOnEntry :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 controlledOnEntry pid filter_ gs =
   let viewOf = Projection.viewsOf gs
       matching oid = Filter.matches (Filter.contextIn gs Nothing Nothing) (viewOf oid) filter_
@@ -3847,7 +3833,7 @@ controlledOnEntry pid filter_ gs =
 -- materializes every member of the batch on the battlefield before the entry
 -- loop runs (Parun.Engine.Event.runEntry), so no card entering beside this one is
 -- in a hand for the walk below to find.
-amplifiableFromHand :: PlayerId -> Set Subtype.Subtype -> GameState -> [ObjectId]
+amplifiableFromHand :: PlayerId.PlayerId -> Set.Set Subtype.Subtype -> GameState.GameState -> [ObjectId.ObjectId]
 amplifiableFromHand pid types gs =
   let viewOf = Projection.viewsOf gs
       sharing oid = not (Set.disjoint types (Filter.subtypes (viewOf oid)))
@@ -3868,7 +3854,7 @@ amplifiableFromHand pid types gs =
 -- 615.8 damage batch. Each entrant's own CR 616.1 loop still applies the row
 -- once. Proved by the scenario
 -- storyweave-counters-each-enchantment-creature-entering-together-and-no-later-one.
-consume :: CandidateId -> Game ()
+consume :: CandidateId.CandidateId -> Game.Type.Game ()
 consume identity_ = case identity_ of
   CandidateId.OfPermanent {} -> pure ()
   CandidateId.OfFloating floating ->
@@ -3883,13 +3869,13 @@ consume identity_ = case identity_ of
 
 -- | `consume`'s held-back entry rows, spent as Event.arrivingTogether's scope
 -- ends.
-spendEntries :: GameState -> GameState
+spendEntries :: GameState.GameState -> GameState.GameState
 spendEntries gs =
   let held = Scratch.spentEntries (GameState.scratch gs)
    in List.foldl' (flip spendOnce) gs {GameState.scratch = (GameState.scratch gs) {Scratch.spentEntries = Set.empty}} (Set.toList held)
 
 -- | Drop a floating row whose `uses` is Once.
-spendOnce :: FloatingCandidate.FloatingCandidate -> GameState -> GameState
+spendOnce :: FloatingCandidate.FloatingCandidate -> GameState.GameState -> GameState.GameState
 spendOnce floating gs =
   let spent active = isRow floating active && ActiveReplacement.uses active == Uses.Once
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.replacements = filter (not . spent) (StoredEffects.replacements (GameState.stored gs))}}
@@ -3915,7 +3901,7 @@ isRow floating active =
 -- Only a prevention that prevented some damage spends the row: CR 609.7b /
 -- 615.12's shield preventing none is not used up, and `preventionBy` records
 -- that application at 0. `consume` is a no-op for a row with no use count.
-spendPrevented :: [Prevention] -> Game ()
+spendPrevented :: [Prevention.Prevention] -> Game.Type.Game ()
 spendPrevented = mapM_ (consume . Prevention.by) . filter (any (any (> 0)) . Prevention.amounts)
 
 -- CR 615.7: write back what is left of a shield after it prevented some damage,
@@ -3940,7 +3926,7 @@ spendPrevented = mapM_ (consume . Prevention.by) . filter (any (any (> 0)) . Pre
 -- which is spent in the same unit -- and the 0 that drops the row is read off
 -- `remainingOf`, so the two counted rewrites cannot disagree about when a row
 -- is used up.
-setShield :: CandidateId -> DamageR.DamageR (Effect.Effect Card (GrantedAbility.GrantedAbility Card)) -> Rewrite -> Game ()
+setShield :: CandidateId.CandidateId -> DamageR.DamageR (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Rewrite -> Game.Type.Game ()
 setShield identity_ damageR spent = case identity_ of
   CandidateId.OfPermanent {} -> pure ()
   CandidateId.OfFloating floating ->
@@ -3965,7 +3951,7 @@ setShield identity_ damageR spent = case identity_ of
 -- A CLASSIFICATION of effects, in `prevents`' genre: one arm per constructor,
 -- no wildcard, so a third counted rewrite is asked here rather than never
 -- dropped at 0.
-remainingOf :: Rewrite -> Maybe Natural
+remainingOf :: Rewrite -> Maybe Natural.Type.Natural
 remainingOf rewrite = case rewrite of
   DamageRewrite.PreventNext remaining -> Just remaining
   DamageRewrite.RedirectNext remaining _ -> Just remaining
@@ -4008,7 +3994,7 @@ remainingOf rewrite = case rewrite of
 --
 -- A CLASSIFICATION of effects, in `prevents`' genre: one arm per constructor,
 -- no wildcard.
-partialCoverage :: GameState -> Map.Map CandidateId Natural -> ReplacementCandidate -> ProposedEvent -> Maybe Natural
+partialCoverage :: GameState.GameState -> Map.Map CandidateId.CandidateId Natural.Type.Natural -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 partialCoverage gs allowances candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.RedirectNext remaining dest
@@ -4042,7 +4028,7 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
 
 -- CR 615.7: the share of a countdown the batch's allocation gave this event,
 -- where that is less than the whole event.
-shareBelowEvent :: Map.Map CandidateId Natural -> ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe Natural
+shareBelowEvent :: Map.Map CandidateId.CandidateId Natural.Type.Natural -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe Natural.Type.Natural
 shareBelowEvent allowances candidate de = Monad.mfilter (< DamageEvent.amount de) (Map.lookup (ReplacementCandidate.identity candidate) allowances)
 
 -- The two halves of a damage event `partialCoverage` split: the covered part,
@@ -4050,7 +4036,7 @@ shareBelowEvent allowances candidate de = Monad.mfilter (< DamageEvent.amount de
 -- the loop as an event of its own with the same source, recipient and riders.
 -- Nothing for an event that is not damage or a cover that is not smaller than
 -- it; the caller has already asked `partialCoverage`, so neither arises.
-splitDamage :: Natural -> ProposedEvent -> Maybe (ProposedEvent, ProposedEvent)
+splitDamage :: Natural.Type.Natural -> ProposedEvent.ProposedEvent -> Maybe (ProposedEvent.ProposedEvent, ProposedEvent.ProposedEvent)
 splitDamage covered event = case event of
   ProposedEvent.WouldDealDamage de
     | covered < DamageEvent.amount de ->
@@ -4222,7 +4208,7 @@ spentInertly rewrite = case rewrite of
 -- every source; the recipient by any of its recipient halves, or by CR
 -- 122.1c's shield, whose recipient is its own permanent (`admitsRecipient`).
 -- A source with no controller cuts nothing.
-preventsInRange :: GameState -> Maybe PlayerId -> DamagePattern.DamagePattern -> Rewrite -> DamageEvent.DamageEvent -> Bool
+preventsInRange :: GameState.GameState -> Maybe PlayerId.PlayerId -> DamagePattern.DamagePattern -> Rewrite -> DamageEvent.DamageEvent -> Bool
 preventsInRange gs controller pat rewrite de = case controller of
   Nothing -> True
   Just you ->
@@ -4243,7 +4229,7 @@ preventsInRange gs controller pat rewrite de = case controller of
 -- CR 801.2d: is this damage recipient within @you@'s range -- a player in
 -- range, or an object controlled (a battle, or protected) by one? A pile of
 -- face-down cards names no one, so it is.
-recipientInRange :: GameState -> PlayerId -> Recipient.Recipient -> Bool
+recipientInRange :: GameState.GameState -> PlayerId.PlayerId -> Recipient.Recipient -> Bool
 recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipient.playerOf recipient) of
   (Just oid, _) -> Projection.objectInRangeGiven (Projection.controlGrants gs) you oid gs
   (Nothing, Just pid) -> Game.inRangeOf you pid gs
@@ -4279,7 +4265,7 @@ recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipien
 --
 -- CR 801.13a: a destination outside the redirecting effect's controller's
 -- range is no destination either, so that portion does nothing.
-redirectDestination :: GameState -> ReplacementCandidate -> Recipient.Recipient -> Maybe Recipient.Recipient
+redirectDestination :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Recipient.Recipient -> Maybe Recipient.Recipient
 redirectDestination gs candidate dest = Monad.mfilter (withinRangeOf gs (reachOf gs candidate)) $ case Recipient.objectOf dest of
   Nothing -> Monad.mfilter (maybe True (`elem` Game.stillPlaying gs) . Recipient.playerOf) (Just dest)
   Just oid -> liveDestination gs oid
@@ -4290,14 +4276,14 @@ redirectDestination gs candidate dest = Monad.mfilter (withinRangeOf gs (reachOf
 -- controller. Parun.PlanechaseSpec's "CR 614.6 The Doctor's Tomb exiles ..."
 -- proves it through `reaches`; no plane in `data/cards/` prints a damage
 -- redirection.
-reachOf :: GameState -> ReplacementCandidate -> Maybe PlayerId
+reachOf :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Maybe PlayerId.PlayerId
 reachOf gs candidate
   | Plane.exemptFromRange (ReplacementCandidate.source candidate) gs = Nothing
   | otherwise = ReplacementCandidate.controller candidate
 
 -- CR 801.13a: may a redirection controlled by this player send damage here?
 -- Always for a row with no controller.
-withinRangeOf :: GameState -> Maybe PlayerId -> Recipient.Recipient -> Bool
+withinRangeOf :: GameState.GameState -> Maybe PlayerId.PlayerId -> Recipient.Recipient -> Bool
 withinRangeOf gs controller dest = maybe True (\you -> recipientInRange gs you dest) controller
 
 -- CR 614.9's two conditions asked of ONE object id, and the CR 613.1d re-tag
@@ -4305,7 +4291,7 @@ withinRangeOf gs controller dest = maybe True (\you -> recipientInRange gs you d
 -- destination below reaches the same three lines: a description and a baked id
 -- must agree about what a live destination is, or Pariah and Turn the Tables
 -- would disagree about a phased-out creature.
-liveDestination :: GameState -> ObjectId -> Maybe Recipient.Recipient
+liveDestination :: GameState.GameState -> ObjectId.ObjectId -> Maybe Recipient.Recipient
 liveDestination gs oid
   | not (Set.member oid (GameState.battlefield gs)) = Nothing
   | Projection.isCreatureOf oid gs = Just (Recipient.ToCreature oid)
@@ -4335,7 +4321,7 @@ liveDestination gs oid
 --
 -- The Filter is read in the candidate's Context (candidateContext), and CR
 -- 801.13a asked as redirectDestination asks it.
-printedDestination :: GameState -> ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe Recipient.Recipient
+printedDestination :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe Recipient.Recipient
 printedDestination gs candidate filter_ =
   let viewOf = Projection.viewsOf gs
       context = candidateContext gs candidate
@@ -4378,14 +4364,14 @@ printedDestination gs candidate filter_ =
 -- source to derive it from -- the printed static ability's permanent, and the
 -- object a CR 611.2c stored effect resolved off (Lava Burst's own spell, still on
 -- the stack while the damage it deals is proposed).
-preventable :: (ObjectId -> Filter.View) -> GameState -> DamageEvent.DamageEvent -> Bool
+preventable :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Bool
 preventable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unpreventable gs))
 
 -- CR 120.3 / 613.11: the keywords this damage event is dealt as though its source
 -- had (Phyrexian Unlife), `preventable`'s reading of a pattern in its source's
 -- context, one entry per matching effect. A Set first, since AnyPlayer lists one
 -- effect once per seat.
-dealtAsThough :: GameState -> DamageEvent.DamageEvent -> [Keyword.Type.Keyword]
+dealtAsThough :: GameState.GameState -> DamageEvent.DamageEvent -> [Keyword.Type.Keyword]
 dealtAsThough gs de =
   [ keyword
   | (src, pat, keyword) <- Set.toList (Set.fromList (PlayerEffect.damageAsThough gs)),
@@ -4396,7 +4382,7 @@ dealtAsThough gs de =
 -- controller of the effect's own source, derived off the board rather than
 -- carried. Shared by the two questions of that shape so they cannot disagree
 -- about what "you" and IsSource mean.
-patternContext :: GameState -> Maybe ObjectId -> Filter.Context
+patternContext :: GameState.GameState -> Maybe ObjectId.ObjectId -> Filter.Context
 patternContext gs src = maybe id (`Projection.framedBy` gs) src (Filter.contextIn gs (src >>= \oid -> Projection.controllerOf oid gs) src)
 
 -- CR 614.9: is this rewrite a REDIRECTION -- "dealt instead to another permanent
@@ -4447,7 +4433,7 @@ redirects rewrite = case rewrite of
 --
 -- Delegated to Parun.Engine.PlayerEffect, which owns the CR 613.10/613.11 axis:
 -- this module sees a DamagePattern and never a PlayerEffect constructor.
-redirectable :: (ObjectId -> Filter.View) -> GameState -> DamageEvent.DamageEvent -> Bool
+redirectable :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> DamageEvent.DamageEvent -> Bool
 redirectable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf gs (patternContext gs src) pat de) (PlayerEffect.unredirectable gs))
 
 -- CR 615.12: is this the pairing the rule describes -- a PREVENTION effect
@@ -4472,7 +4458,7 @@ redirectable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf
 -- "this pair is not a prevention of damage" -- preventionBy's arrangement, for
 -- preventionBy's reason: the per-constructor obligation is discharged by
 -- `prevents`, which this delegates to.
-inertPrevention :: GameState -> ReplacementCandidate -> ProposedEvent -> Maybe Rewrite
+inertPrevention :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Rewrite
 inertPrevention gs candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de)
     | prevents rewrite && not (preventable (Projection.viewsOf gs) gs de) ->
@@ -4506,7 +4492,7 @@ inertPrevention gs candidate event = case (ReplacementCandidate.effect candidate
 -- The wildcard is over (effect, event) PAIRS, where it is the only way to say
 -- "this pair is not a prevention of damage"; the per-constructor obligation this
 -- module carries is discharged by `prevents` above, which the guard delegates to.
-preventionBy :: Maybe Rewrite -> ReplacementCandidate -> ProposedEvent -> Maybe ProposedEvent -> Maybe Prevention
+preventionBy :: Maybe Rewrite -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Prevention.Prevention
 preventionBy inert candidate before after = case (ReplacementCandidate.effect candidate, before) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de)
     | prevents rewrite ->
@@ -4566,7 +4552,7 @@ preventionBy inert candidate before after = case (ReplacementCandidate.effect ca
 -- segments are still apart -- Parun.Engine.Projection.replacementsOf for the
 -- keyword's permanent half, `collect`'s player segment for rule 702.16e's other
 -- one; see Parun.Types.ReplacementProvenance.
-printedBy :: CandidateId.CandidateId -> Maybe ObjectId
+printedBy :: CandidateId.CandidateId -> Maybe ObjectId.ObjectId
 printedBy candidate = case candidate of
   CandidateId.OfFloating floating -> Just (FloatingCandidate.source floating)
   CandidateId.OfPermanent permanent -> case PermanentCandidate.provenance permanent of
@@ -4610,7 +4596,7 @@ printedBy candidate = case candidate of
 -- prevention under rule 615.13, and keeps both sources and each one's share.
 -- Parun.DamageReplacementSpec's Comeuppance group proves the rider's per-source
 -- read and its Judgment of Alexander group the trigger's.
-groupPreventions :: [Prevention] -> [Prevention]
+groupPreventions :: [Prevention.Prevention] -> [Prevention.Prevention]
 groupPreventions ps =
   let merge (a1, r1) (a2, _) = (Map.unionWith (Map.unionWith (+)) a1 a2, r1)
       keyed =
@@ -4656,7 +4642,7 @@ groupPreventions ps =
 --
 -- `asked` narrows the questions to those touching a thread it admits
 -- (Event.settleThreads). Answers each thread with its division, in batch order.
-orderBatch :: [PlayerId] -> (DamageThread -> Bool) -> [DamageThread] -> Game [(DamageThread, Map.Map CandidateId Natural)]
+orderBatch :: [PlayerId.PlayerId] -> (DamageThread -> Bool) -> [DamageThread] -> Game.Type.Game [(DamageThread, Map.Map CandidateId.CandidateId Natural.Type.Natural)]
 orderBatch order asked threads = do
   gs <- State.get
   -- Sorted FIRST: `contested` and `allocations` both report batch positions, so
@@ -4677,10 +4663,10 @@ orderBatch order asked threads = do
 -- A damage event settling in a batch, with the rows CR 614.5 keeps from applying
 -- to it again. Two equal events can differ in the second, so the pair travels
 -- together.
-type DamageThread = (DamageEvent.DamageEvent, Set.Set CandidateId)
+type DamageThread = (DamageEvent.DamageEvent, Set.Set CandidateId.CandidateId)
 
 -- The threads some seat's question is about, before any narrowing.
-questioned :: [PlayerId] -> GameState -> [DamageThread] -> [DamageThread]
+questioned :: [PlayerId.PlayerId] -> GameState.GameState -> [DamageThread] -> [DamageThread]
 questioned order gs threads =
   let sorted = byApnap order gs threads
       (orders, divisions) = batchQuestions (const True) gs sorted
@@ -4697,7 +4683,7 @@ questioned order gs threads =
 -- positions, and both `contested` and `allocations` read the chooser off each
 -- hit's recipient, so no later seat's answer can move an event this seat has
 -- already divided its countdown over.
-askSeat :: (DamageThread -> Bool) -> ([DamageThread], Map.Map Natural (Map.Map CandidateId Natural)) -> PlayerId -> Game ([DamageThread], Map.Map Natural (Map.Map CandidateId Natural))
+askSeat :: (DamageThread -> Bool) -> ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)) -> PlayerId.PlayerId -> Game.Type.Game ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
 askSeat asked (batch, allowances) pid = do
   before <- State.get
   ordered <- case lookup pid (fst (batchQuestions asked before batch)) of
@@ -4709,9 +4695,9 @@ askSeat asked (batch, allowances) pid = do
 
 -- `contested` and `allocations`, narrowed to the questions touching a thread
 -- `asked` admits.
-batchQuestions :: (DamageThread -> Bool) -> GameState -> [DamageThread] -> ([(PlayerId, [Natural])], [(CandidateId, Natural, PlayerId, [Natural])])
+batchQuestions :: (DamageThread -> Bool) -> GameState.GameState -> [DamageThread] -> ([(PlayerId.PlayerId, [Natural.Type.Natural])], [(CandidateId.CandidateId, Natural.Type.Natural, PlayerId.PlayerId, [Natural.Type.Natural])])
 batchQuestions asked gs batch =
-  let byPosition :: Map.Map Natural DamageThread
+  let byPosition :: Map.Map Natural.Type.Natural DamageThread
       byPosition = Map.fromList (zip [0 ..] batch)
       touches = any asked . Maybe.mapMaybe (\i -> Map.lookup i byPosition)
    in ( filter (touches . snd) (contested gs batch),
@@ -4736,10 +4722,10 @@ batchQuestions asked gs batch =
 -- Elided on the two readings the rule cannot tell apart: one hit, where the
 -- whole share is forced onto it, and a share large enough for every hit, where
 -- every division covers everything.
-askAllocation :: [DamageThread] -> Map.Map Natural (Map.Map CandidateId Natural) -> (CandidateId, Natural, PlayerId, [Natural]) -> Game (Map.Map Natural (Map.Map CandidateId Natural))
+askAllocation :: [DamageThread] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> (CandidateId.CandidateId, Natural.Type.Natural, PlayerId.PlayerId, [Natural.Type.Natural]) -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
 askAllocation ordered allowances (identity_, left, pid, positions) = do
   gs <- State.get
-  let byPosition :: Map.Map Natural DamageEvent.DamageEvent
+  let byPosition :: Map.Map Natural.Type.Natural DamageEvent.DamageEvent
       byPosition = Map.fromList (zip [0 ..] (fmap fst ordered))
       group = Maybe.mapMaybe (\i -> Map.lookup i byPosition) positions
       committed = sum (fmap (Map.findWithDefault 0 identity_) (Map.elems allowances))
@@ -4761,7 +4747,7 @@ askAllocation ordered allowances (identity_, left, pid, positions) = do
 -- Spend a countdown down a list of events in their own order, each taking as
 -- much as it can. The canonical division, and the one parun settled a contested
 -- batch by before the division became the shielded side's to choose.
-spendDown :: Natural -> [DamageEvent.DamageEvent] -> [Natural]
+spendDown :: Natural.Type.Natural -> [DamageEvent.DamageEvent] -> [Natural.Type.Natural]
 spendDown countdown =
   snd . List.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown
 
@@ -4776,9 +4762,9 @@ spendDown countdown =
 -- the rule's own unit: the pool is exhausted by everything it admits, not by one
 -- seat's share of it. Two seats sharing one row are then asked in APNAP order,
 -- each seeing what is left (`askAllocation`).
-allocations :: GameState -> [DamageThread] -> [(CandidateId, Natural, PlayerId, [Natural])]
+allocations :: GameState.GameState -> [DamageThread] -> [(CandidateId.CandidateId, Natural.Type.Natural, PlayerId.PlayerId, [Natural.Type.Natural])]
 allocations gs threads =
-  let indexed :: [(Natural, DamageThread)]
+  let indexed :: [(Natural.Type.Natural, DamageThread)]
       indexed = zip [0 ..] threads
       viewOf = Projection.viewsOf gs
       grants = Projection.controlGrants gs
@@ -4800,14 +4786,14 @@ allocations gs threads =
 
 -- What a counted rewrite has left to divide: the number on its row
 -- (`remainingOf`), or the counters on its permanent for one spending those.
-allocationSupply :: GameState -> ReplacementCandidate -> Rewrite -> Maybe Natural
+allocationSupply :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Rewrite -> Maybe Natural.Type.Natural
 allocationSupply gs candidate rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters kind -> Just (Projection.counterCount kind (ReplacementCandidate.source candidate) gs)
   _ -> remainingOf rewrite
 
 -- The damage rewrite a candidate carries, and Nothing for a candidate that
 -- rewrites some other class of event.
-damageRewriteOf :: ReplacementCandidate -> Maybe Rewrite
+damageRewriteOf :: ReplacementCandidate.ReplacementCandidate -> Maybe Rewrite
 damageRewriteOf candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _) -> Just rewrite
   _ -> Nothing
@@ -4819,7 +4805,7 @@ damageRewriteOf candidate = case ReplacementCandidate.effect candidate of
 -- CR 615.12's filter is a PREVENTION's: a redirect never prevents, so
 -- unpreventable damage contends for Harm's Way's 2 exactly as any other damage
 -- does, and `applies` alone says whether the row reaches it.
-hitsOf :: (ObjectId -> Filter.View) -> [Projection.ControlGrant] -> GameState -> [(Natural, DamageThread)] -> ReplacementCandidate -> [(Natural, DamageEvent.DamageEvent)]
+hitsOf :: (ObjectId.ObjectId -> Filter.View) -> [Projection.ControlGrant] -> GameState.GameState -> [(Natural.Type.Natural, DamageThread)] -> ReplacementCandidate.ReplacementCandidate -> [(Natural.Type.Natural, DamageEvent.DamageEvent)]
 hitsOf viewOf grants gs indexed candidate =
   let contends event = case damageRewriteOf candidate of
         Just rewrite -> not (prevents rewrite) || preventable viewOf gs event || spentInertly rewrite
@@ -4834,7 +4820,7 @@ hitsOf viewOf grants gs indexed candidate =
 -- CR 615.7: a candidate the batch's allocation gave none of its countdown to
 -- covers none of this event, so CR 616.1 never offers it. Event.loop's filter,
 -- which is why the Map's shape stays here rather than being read there.
-allocatedOut :: Map.Map CandidateId Natural -> ReplacementCandidate -> Bool
+allocatedOut :: Map.Map CandidateId.CandidateId Natural.Type.Natural -> ReplacementCandidate.ReplacementCandidate -> Bool
 allocatedOut allowances candidate = Map.lookup (ReplacementCandidate.identity candidate) allowances == Just 0
 
 -- A damage batch's record so far: the preventions CR 615.13 reports, and what
@@ -4843,9 +4829,9 @@ allocatedOut allowances candidate = Map.lookup (ReplacementCandidate.identity ca
 -- recipient at one time, which docs/decisions.md's "Whether one instruction
 -- naming a recipient twice deals one damage event" makes one event, so a row's
 -- amount spans both (`ceilingLeft`, `floorLeft`).
-type Tally = ([Prevention], [Passage])
+type Tally = ([Prevention.Prevention], [Passage])
 
-type Passage = (CandidateId, DamageEvent.DamageEvent)
+type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
 
 -- CR 702.64b / 615.10: what is left of a PreventUpTo row's ceiling for this
 -- event's source and recipient, given what the row has prevented of it earlier
@@ -4853,7 +4839,7 @@ type Passage = (CandidateId, DamageEvent.DamageEvent)
 -- permanent still has ("if it has a +1/+1 counter on it"), each spent as it is
 -- applied so the batch needs no tally. Nothing for every other rewrite;
 -- Event.loop's filter refuses a row at Just 0, so CR 616.1 never offers it.
-ceilingLeft :: GameState -> Tally -> ReplacementCandidate -> ProposedEvent -> Maybe Natural
+ceilingLeft :: GameState.GameState -> Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventUpTo quantity ->
@@ -4885,7 +4871,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
 -- and recipient, given what the row has let through of it earlier in the batch
 -- (`Tally`). Nothing for every other rewrite. Unlike the ceiling, a floor at
 -- Just 0 is still offered: it prevents the whole event.
-floorLeft :: Tally -> ReplacementCandidate -> ProposedEvent -> Maybe Natural
+floorLeft :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventAllBut surviving ->
@@ -4916,7 +4902,7 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
 -- CR 615.10: what a floor row just let through of `before`, read off the event
 -- before and after as `preventionBy` reads a prevention; Nothing for a row with
 -- no floor (`floorLeft`).
-passageBy :: ReplacementCandidate -> ProposedEvent -> Maybe ProposedEvent -> Maybe Passage
+passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
 passageBy candidate before after = case before of
   ProposedEvent.WouldDealDamage de
     | Maybe.isJust (floorLeft mempty candidate before) ->
@@ -4930,17 +4916,17 @@ passageBy candidate before after = case before of
 --
 -- An event with no chooser -- its affected object has left -- sorts last with
 -- the unseated, since `choose` will not prompt for it either.
-byApnap :: [PlayerId] -> GameState -> [DamageThread] -> [DamageThread]
+byApnap :: [PlayerId.PlayerId] -> GameState.GameState -> [DamageThread] -> [DamageThread]
 byApnap order gs = List.sortOn (apnapRank order gs . fst)
 
 -- How far down `order` this event's CR 616.1 chooser sits.
-apnapRank :: [PlayerId] -> GameState -> DamageEvent.DamageEvent -> Int
+apnapRank :: [PlayerId.PlayerId] -> GameState.GameState -> DamageEvent.DamageEvent -> Int
 apnapRank order gs de = maybe (length order) (seatOf order) (chooserOf gs (ProposedEvent.WouldDealDamage de))
 
 -- CR 101.4: how far down `order`, usually Game.apnapOrder, a player sits. A
 -- player off it sorts last, the fallback Resolve.objectRefObjects takes for the
 -- same lookup.
-seatOf :: [PlayerId] -> PlayerId -> Int
+seatOf :: [PlayerId.PlayerId] -> PlayerId.PlayerId -> Int
 seatOf order pid = Maybe.fromMaybe (length order) (List.elemIndex pid order)
 
 -- Ask one chooser for the order of the positions their shields are contested
@@ -4949,10 +4935,10 @@ seatOf order pid = Maybe.fromMaybe (length order) (List.elemIndex pid order)
 -- The events keep their POSITIONS in the batch and only trade places with each
 -- other, so a second chooser's group -- a different recipient's -- is neither
 -- moved nor renumbered by the first's answer.
-askOne :: [DamageThread] -> (PlayerId, [Natural]) -> Game [DamageThread]
+askOne :: [DamageThread] -> (PlayerId.PlayerId, [Natural.Type.Natural]) -> Game.Type.Game [DamageThread]
 askOne batch (pid, positions) = do
   gs <- State.get
-  let byPosition :: Map.Map Natural DamageThread
+  let byPosition :: Map.Map Natural.Type.Natural DamageThread
       byPosition = Map.fromList (zip [0 ..] batch)
       group = Maybe.mapMaybe (\i -> Map.lookup i byPosition) positions
   case group of
@@ -5004,9 +4990,9 @@ askOne batch (pid, positions) = do
 -- shield's own resource is contested over -- which a narrowed clause reaches: an
 -- Excruciator and an ordinary creature hitting one shielded permanent at once is
 -- exactly that batch.
-contested :: GameState -> [DamageThread] -> [(PlayerId, [Natural])]
+contested :: GameState.GameState -> [DamageThread] -> [(PlayerId.PlayerId, [Natural.Type.Natural])]
 contested gs threads =
-  let indexed :: [(Natural, DamageThread)]
+  let indexed :: [(Natural.Type.Natural, DamageThread)]
       indexed = zip [0 ..] threads
       viewOf = Projection.viewsOf gs
       grants = Projection.controlGrants gs
@@ -5058,7 +5044,7 @@ contested gs threads =
 -- is -- in the same genre as bucketOf and readsApplier above. One arm per
 -- constructor, no wildcard, so a new rewrite a batch can exhaust breaks the
 -- build here rather than silently going unasked about.
-contestedResource :: GameState -> ReplacementCandidate -> Maybe (Natural, [DamageEvent.DamageEvent] -> Natural)
+contestedResource :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Maybe (Natural.Type.Natural, [DamageEvent.DamageEvent] -> Natural.Type.Natural)
 contestedResource gs candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _) -> case rewrite of
     -- CR 615.7's own shield, and Harm's Way's counted redirection beside it
@@ -5162,7 +5148,7 @@ contestedResource gs candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.PlaneswalkR {} -> Nothing
   ReplacementEffect.PhaseR _ -> Nothing
 
-asDamageEvent :: ProposedEvent -> Maybe DamageEvent.DamageEvent
+asDamageEvent :: ProposedEvent.ProposedEvent -> Maybe DamageEvent.DamageEvent
 asDamageEvent event = case event of
   ProposedEvent.WouldDealDamage de -> Just de
   ProposedEvent.WouldChangeZone {} -> Nothing
@@ -5186,7 +5172,7 @@ asDamageEvent event = case event of
   ProposedEvent.WouldLoseGame {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
-asDestruction :: ProposedEvent -> Maybe ObjectId
+asDestruction :: ProposedEvent.ProposedEvent -> Maybe ObjectId.ObjectId
 asDestruction event = case event of
   ProposedEvent.WouldBeDestroyed target _ _ -> Just target
   ProposedEvent.WouldChangeZone {} -> Nothing
@@ -5212,7 +5198,7 @@ asDestruction event = case event of
 
 -- asDestruction's twin one event class over: the permanent that actually becomes
 -- untapped, or Nothing when a replacement took the event.
-asUntap :: ProposedEvent -> Maybe ObjectId
+asUntap :: ProposedEvent.ProposedEvent -> Maybe ObjectId.ObjectId
 asUntap event = case event of
   ProposedEvent.WouldUntap oid -> Just oid
   ProposedEvent.WouldChangeZone {} -> Nothing
@@ -5238,7 +5224,7 @@ asUntap event = case event of
 
 -- asUntap's twin one event class over: the player who actually draws a card, or
 -- Nothing when a replacement took the event (CR 614.6).
-asDraw :: ProposedEvent -> Maybe PlayerId
+asDraw :: ProposedEvent.ProposedEvent -> Maybe PlayerId.PlayerId
 asDraw event = case event of
   ProposedEvent.WouldDraw pid _ -> Just pid
   ProposedEvent.WouldPerform {} -> Nothing
@@ -5267,7 +5253,7 @@ asDraw event = case event of
 -- when a row replaced it outright (CR 614.6). A row that turns one instruction
 -- into another (Eligeth, Crossroads Augur's draw instead of a scry) proposes the
 -- new one as an event of its own, so a different instruction here is none.
-asPerformed :: PlayerInstruction.PlayerInstruction -> ProposedEvent -> Maybe (PlayerId, Natural)
+asPerformed :: PlayerInstruction.PlayerInstruction -> ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Natural.Type.Natural)
 asPerformed instruction event = case event of
   ProposedEvent.WouldPerform performed _ pid n
     | performed == instruction -> Just (pid, n)
@@ -5296,7 +5282,7 @@ asPerformed instruction event = case event of
 -- asPerformed one rule over. Answers the WHOLE payload rather than a pair, since
 -- Parun.Types.Throw's fields are all read back by Parun.Engine.Event's flip and
 -- roll funnels and naming them beats ordering them.
-asThrow :: ProposedEvent -> Maybe Throw.Throw
+asThrow :: ProposedEvent.ProposedEvent -> Maybe Throw.Throw
 asThrow event = case event of
   ProposedEvent.WouldThrow throw -> Just throw
   ProposedEvent.WouldPerform {} -> Nothing
@@ -5320,7 +5306,7 @@ asThrow event = case event of
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
 
-asCounters :: ProposedEvent -> Maybe (ObjectId, CounterKind.CounterKind Keyword.Type.Keyword, Natural)
+asCounters :: ProposedEvent.ProposedEvent -> Maybe (ObjectId.ObjectId, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)
 asCounters event = case event of
   ProposedEvent.WouldPutCounters _ oid kind n -> Just (oid, kind, n)
   ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
@@ -5347,7 +5333,7 @@ asCounters event = case event of
 -- asCounters' player half. The CAUSE is dropped by both, for the same reason: what
 -- the funnel needs back is the placement to carry out, and the provenance has
 -- already been read by every row that could apply.
-asPlayerCounters :: ProposedEvent -> Maybe (PlayerId, PlayerCounterKind.PlayerCounterKind, Natural)
+asPlayerCounters :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, PlayerCounterKind.PlayerCounterKind, Natural.Type.Natural)
 asPlayerCounters event = case event of
   ProposedEvent.WouldPutPlayerCounters _ pid kind n -> Just (pid, kind, n)
   ProposedEvent.WouldChangeZone {} -> Nothing
@@ -5376,7 +5362,7 @@ asPlayerCounters event = case event of
 -- event outright. The CAUSE is dropped for that function's reason -- what the
 -- funnel needs back is the loss to carry out, and the provenance has already been
 -- read by every row that could apply.
-asLifeLoss :: ProposedEvent -> Maybe (PlayerId, Natural)
+asLifeLoss :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Natural.Type.Natural)
 asLifeLoss event = case event of
   ProposedEvent.WouldLoseLife _ pid n -> Just (pid, n)
   ProposedEvent.WouldGainLife {} -> Nothing
@@ -5402,7 +5388,7 @@ asLifeLoss event = case event of
 
 -- asLifeLoss one event class over: the permanent losing counters to damage, the
 -- kind, and how many of them the replacements left the removal at.
-asCounterLoss :: ProposedEvent -> Maybe (ObjectId, CounterKind.CounterKind Keyword.Type.Keyword, Natural)
+asCounterLoss :: ProposedEvent.ProposedEvent -> Maybe (ObjectId.ObjectId, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)
 asCounterLoss event = case event of
   ProposedEvent.WouldLoseCountersToDamage oid kind n -> Just (oid, kind, n)
   ProposedEvent.WouldLoseLife {} -> Nothing
@@ -5428,12 +5414,12 @@ asCounterLoss event = case event of
 
 -- CR 122.1: how many counters of one kind an object has, zero for an object with
 -- none and zero for one that is not there.
-countersOn :: CounterKind.CounterKind Keyword.Type.Keyword -> ObjectId -> GameState -> Natural
+countersOn :: CounterKind.CounterKind Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 countersOn kind oid gs = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
 
 -- asLifeLoss the other direction: the player who would gain life and how much of
 -- the gain has survived, or Nothing when a replacement took the event outright.
-asLifeGain :: ProposedEvent -> Maybe (PlayerId, Natural)
+asLifeGain :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Natural.Type.Natural)
 asLifeGain event = case event of
   ProposedEvent.WouldGainLife _ pid n -> Just (pid, n)
   ProposedEvent.WouldLoseLife {} -> Nothing
@@ -5457,7 +5443,7 @@ asLifeGain event = case event of
   ProposedEvent.WouldLoseGame {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
-asTokens :: ProposedEvent -> Maybe (PlayerId, Seq.Seq TokenLot.TokenLot)
+asTokens :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Seq.Seq TokenLot.TokenLot)
 asTokens event = case event of
   ProposedEvent.WouldCreateTokens pid lots -> Just (pid, lots)
   ProposedEvent.WouldChangeZone {} -> Nothing
@@ -5484,7 +5470,7 @@ asTokens event = case event of
 -- CR 500.7 / 614.10a: whether a skip naming `named` takes the beginning the
 -- engine offers. A skip of any turn takes an extra turn too (Magosi, the
 -- Waterveil's ruling); every other window only itself.
-skipCovers :: SkipWindow -> SkipWindow -> Bool
+skipCovers :: SkipWindow.SkipWindow -> SkipWindow.SkipWindow -> Bool
 skipCovers named offered = case (named, offered) of
   (SkipWindow.WholeTurn TurnKind.AnyTurn, SkipWindow.WholeTurn _) -> True
   _ -> named == offered
@@ -5517,7 +5503,7 @@ skipCovers named offered = case (named, offered) of
 -- is what actually fires for the one card in the pool. The sweep reaches a turn
 -- whose ending phase was skipped too, Engine.cleanupSecondAction running it on
 -- that road as well, so an unspent row is held to its turn there as here.
-installTurnSkips :: ExtraTurn -> GameState -> GameState
+installTurnSkips :: ExtraTurn.ExtraTurn -> GameState.GameState -> GameState.GameState
 installTurnSkips entry gs =
   let install g selector =
         let (ts, g1) = Game.freshTimestamp g
@@ -5587,7 +5573,7 @@ installTurnSkips entry gs =
 -- create the continuous effect, and CR 614.15 scopes a self-replacement to an
 -- effect of a RESOLVING spell replacing that spell's own effect. So CR 616.1a
 -- buckets neither these nor Rest in Peace, and CR 616.1e is the step that applies.
-installSpellMoveRow :: Zone.Zone -> Bool -> ObjectId -> PlayerId -> GameState -> (Timestamp, GameState)
+installSpellMoveRow :: Zone.Zone -> Bool -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
 installSpellMoveRow destination shuffling spellId caster gs =
   let (ts, gs1) = Game.freshTimestamp gs
       active =
@@ -5644,7 +5630,7 @@ installSpellMoveRow destination shuffling spellId caster gs =
 -- spell into its owner's hand instead of into that player's graveyard as it
 -- resolves". Its condition is the designation Parun.Engine.Cast.stampBoughtBack
 -- wrote.
-installBuybackReturn :: ObjectId -> PlayerId -> GameState -> (Timestamp, GameState)
+installBuybackReturn :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
 installBuybackReturn = installSpellMoveRow Zone.Hand False
 
 -- CR 702.88a's static ability: "if this spell was cast from your hand, instead of
@@ -5655,14 +5641,14 @@ installBuybackReturn = installSpellMoveRow Zone.Hand False
 -- lands, against the incarnation CR 400.7 minted -- and only where `rowApplied`
 -- says THIS row is what moved the card, CR 614.6 leaving an outraced rule 702.88a
 -- nothing to apply.
-installReboundExile :: ObjectId -> PlayerId -> GameState -> (Timestamp, GameState)
+installReboundExile :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
 installReboundExile = installSpellMoveRow Zone.Exile False
 
 -- CR 716.3d's first sentence: "Instead of putting a spell that was cast as an
 -- Adventure into its owner's graveyard as it resolves, its controller exiles it."
 -- Its second sentence -- the permission on the exiled card -- is finishSpell's,
 -- armed off `rowApplied` the way rule 702.88a's delayed ability is.
-installAdventureExile :: ObjectId -> PlayerId -> GameState -> (Timestamp, GameState)
+installAdventureExile :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
 installAdventureExile = installSpellMoveRow Zone.Exile False
 
 -- CR 721.3d: "As an Omen spell resolves, its controller shuffles it into its
@@ -5670,19 +5656,19 @@ installAdventureExile = installSpellMoveRow Zone.Exile False
 -- resolves." CR 701.24a's randomisation is the row's own `shuffling` rider --
 -- Nexus of Fate's -- which is what keeps the shuffle from happening on an order
 -- that sent the card somewhere other than a library.
-installOmenShuffle :: ObjectId -> PlayerId -> GameState -> (Timestamp, GameState)
+installOmenShuffle :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
 installOmenShuffle = installSpellMoveRow Zone.Library True
 
 -- CR 614.3 / 614.6: is the row installSpellMoveRow minted at `ts` what moved the
 -- card? `consume` deletes a spent Uses.Once row, so a row still standing is one
 -- CR 616.1's loop never chose -- which is how finishSpell tells rule 702.88a's own
 -- exile from Rest in Peace's, the two being the same destination.
-rowApplied :: ObjectId -> Timestamp -> GameState -> Bool
+rowApplied :: ObjectId.ObjectId -> Timestamp.Timestamp -> GameState.GameState -> Bool
 rowApplied spellId ts gs =
   let standing active = ActiveReplacement.source active == spellId && ActiveReplacement.timestamp active == ts
    in not (any standing (StoredEffects.replacements (GameState.stored gs)))
 
-asPhaseBegin :: ProposedEvent -> Maybe (SkipWindow, PlayerId)
+asPhaseBegin :: ProposedEvent.ProposedEvent -> Maybe (SkipWindow.SkipWindow, PlayerId.PlayerId)
 asPhaseBegin event = case event of
   ProposedEvent.WouldBeginPhase selector pid -> Just (selector, pid)
   ProposedEvent.WouldChangeZone {} -> Nothing
@@ -5710,7 +5696,7 @@ asPhaseBegin event = case event of
 -- `slot` bound to `oid`, and the timestamp it was stored at. Uses.Once with
 -- expiry Never, since the object it names enters or leaves the stack once and
 -- the rider states no duration.
-replacementRow :: ObjectId -> PlayerId -> SlotName.SlotName -> ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState -> (Timestamp, GameState)
+replacementRow :: ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> ObjectId.ObjectId -> ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
 replacementRow src controller slot oid effect gs =
   let (ts, stamped) = Game.freshTimestamp gs
       active =

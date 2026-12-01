@@ -40,16 +40,14 @@ import qualified Parun.Engine.Target as Target
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter.Type
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
-import Parun.Types.Recipient (Recipient)
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
@@ -106,19 +104,19 @@ import qualified Parun.Types.Zone as Zone
 -- answer from the slot's candidate list is what keeps Sba's CR 303.4c re-check
 -- able to compare against that same list later, so `destination` is matched by
 -- which object or player it names rather than by how the caller tagged it.
-attachmentFor :: ObjectId -> Recipient -> GameState -> Maybe Recipient
+attachmentFor :: ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient
 attachmentFor = attachmentWith Projection.isCreatureOf
 
 -- CR 702.6e: attachmentFor, with a planeswalker destination treated "as though
 -- that planeswalker were a creature" by the Equipment branch's CR 301.5 test.
 -- Effect.AttachAsThoughCreature's alone: every other move asks attachmentFor,
 -- and CR 704.5n's re-check (Sba.becomesUnattached) reads the host as it is.
-attachmentAsThoughCreature :: ObjectId -> Recipient -> GameState -> Maybe Recipient
+attachmentAsThoughCreature :: ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient
 attachmentAsThoughCreature =
   attachmentWith (\oid gs -> Projection.isCreatureOf oid gs || Set.member CardType.Planeswalker (Projection.cardTypesOf oid gs))
 
 -- The body of both, parameterised by the Equipment branch's creature test.
-attachmentWith :: (ObjectId -> GameState -> Bool) -> ObjectId -> Recipient -> GameState -> Maybe Recipient
+attachmentWith :: (ObjectId.ObjectId -> GameState.GameState -> Bool) -> ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient
 attachmentWith equippable src destination gs
   | Recipient.objectOf destination == Just src = Nothing
   -- CR 303.4's last sentence and CR 301.5 with CR 101.2: the DESTINATION's own
@@ -200,7 +198,7 @@ attachmentWith equippable src destination gs
 -- `subject` is already attached there. Event.attachVia moves on it and CR
 -- 608.2d's offer (Resolve.Common.effectIsImpossible) asks it, so the two
 -- cannot disagree.
-moveFor :: (ObjectId -> Recipient -> GameState -> Maybe Recipient) -> ObjectId -> Recipient -> GameState -> Maybe Recipient
+moveFor :: (ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient) -> ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient
 moveFor legality subject destination gs = do
   attachment <- legality subject destination gs
   if fmap Object.attachedTo (Game.lookupObject subject gs) == Just (Just attachment)
@@ -242,7 +240,7 @@ moveFor legality subject destination gs = do
 --
 -- `src` is judged as the permanent it would be under `player`, who would put it
 -- onto the battlefield (enteringUnder).
-attachableWithLastKnown :: PlayerId -> ObjectId -> ObjectId -> GameState -> Bool
+attachableWithLastKnown :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 attachableWithLastKnown player src host before = case Game.lastKnownOf host gs of
   Nothing -> Maybe.isJust (attachmentFor src (Recipient.ToObject host) gs)
   Just _ ->
@@ -294,7 +292,7 @@ attachableWithLastKnown player src host before = case Game.lastKnownOf host gs o
 -- CR 303.4k rider are card text with no resolution's slots behind them. Threading a resolution's `legal` map
 -- and bindings through here for the two callers that have neither is what the
 -- shared signature would otherwise force.
-hostsFor :: Filter.Context -> ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+hostsFor :: Filter.Context -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 hostsFor context subject filter_ gs = hostsAmong (Set.toList (GameState.battlefield gs)) context subject filter_ gs
 
 -- CR 303.4f: what an Aura entering by any means but resolving may enchant, "a
@@ -312,7 +310,7 @@ hostsFor context subject filter_ gs = hostsAmong (Set.toList (GameState.battlefi
 -- offered only hosts within its chooser's range" proves both.
 --
 -- Judged on enteringUnder's board, so the Aura is `chooser`'s throughout.
-entryHostsFor :: PlayerId -> ObjectId -> GameState -> [Recipient]
+entryHostsFor :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient]
 entryHostsFor chooser subject before =
   let gs = enteringUnder chooser subject before
       context = Projection.sourceContext gs (Just chooser) subject
@@ -325,20 +323,20 @@ entryHostsFor chooser subject before =
 
 -- CR 701.3a: whether `subject` could become attached to player `pid`, the test
 -- an offer of players to attach it to filters by (CR 303.4f, 608.2d).
-canHostPlayer :: ObjectId -> PlayerId -> GameState -> Bool
+canHostPlayer :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 canHostPlayer subject pid gs = Maybe.isJust (attachmentFor subject (Recipient.ToPlayer pid) gs)
 
 -- CR 303.4f / 303.4g: whether `subject` is an Aura that entryHostsFor would
 -- offer something to under some player still in the game; False for anything
 -- else. The Aura test is Event's CR 303.4f gate's, the projection's subtypes.
-hasEntryHost :: ObjectId -> GameState -> Bool
+hasEntryHost :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hasEntryHost subject gs =
   Set.member Subtype.Aura (Projection.subtypesOf subject gs)
     && any (\pid -> not (null (entryHostsFor pid subject gs))) (Game.stillPlaying gs)
 
 -- attachmentFor for a card about to enter under `player`, on enteringUnder's
 -- board: the tag entryHostsFor's offer was made with.
-entryAttachmentFor :: PlayerId -> ObjectId -> Recipient -> GameState -> Maybe Recipient
+entryAttachmentFor :: PlayerId.PlayerId -> ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient
 entryAttachmentFor player subject destination gs = attachmentFor subject destination (enteringUnder player subject gs)
 
 -- CR 110.2a / 303.4f: `gs` with `subject` controlled by `player`, the player it
@@ -347,7 +345,7 @@ entryAttachmentFor player subject destination gs = attachmentFor subject destina
 -- question asked of it before it enters is about the permanent it will be: CR
 -- 109.5's "you" on its enchant ability, and CR 702.16k's "Auras that player
 -- controls". A hypothetical board for those reads, never written back.
-enteringUnder :: PlayerId -> ObjectId -> GameState -> GameState
+enteringUnder :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 enteringUnder player subject gs =
   gs {GameState.objects = Map.adjust (\obj -> obj {Object.enteredUnder = Just player}) subject (GameState.objects gs)}
 
@@ -356,7 +354,7 @@ enteringUnder player subject gs =
 -- effect says is transformed (Radiant Grace's back face enchants a player;
 -- Journey to Eternity's is no Aura at all). Unchanged for Nothing.
 -- Hypothetical, enteringUnder's posture.
-showingFace :: Maybe CardName.CardName -> ObjectId -> GameState -> GameState
+showingFace :: Maybe CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 showingFace shown subject gs = case shown of
   Nothing -> gs
   Just name -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.face = Just name}) subject (GameState.objects gs)}
@@ -372,14 +370,14 @@ showingFace shown subject gs = case shown of
 -- player-enchanting Aura from every permanent, and no printed enchant ability
 -- names a graveyard card and a player at once: Scryfall `o:/^enchant
 -- [^\n]*player/ t:aura`, 2026-10-02, 47 hits, every one "Enchant player".
-chooseEntryHost :: PlayerId -> ObjectId -> [Recipient] -> Game (Maybe Recipient)
+chooseEntryHost :: PlayerId.PlayerId -> ObjectId.ObjectId -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)
 chooseEntryHost chooser subject candidates =
   case (Maybe.mapMaybe Recipient.objectOf candidates, Maybe.mapMaybe Recipient.playerOf candidates) of
     ([], players) -> fmap (fmap Recipient.ToPlayer) (Players.chooseOne chooser subject Nothing players)
     (objects, _) -> fmap (fmap Recipient.ToObject) (chooseHost chooser subject objects)
 
 -- hostsFor over the candidates the caller names.
-hostsAmong :: [ObjectId] -> Filter.Context -> ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+hostsAmong :: [ObjectId.ObjectId] -> Filter.Context -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 hostsAmong candidates context subject filter_ gs =
   let host = Game.hostOf subject gs
       viewOf oid =
@@ -411,7 +409,7 @@ hostsAmong candidates context subject filter_ gs =
 -- on is still one the others can move to (Balan, Wandering Knight), and
 -- Event.attach applies the no-op mover by mover. Filter.subjectHostCardTypes is
 -- left as the caller's: a group has no one host to read it off.
-groupHostsFor :: Filter.Context -> [ObjectId] -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+groupHostsFor :: Filter.Context -> [ObjectId.ObjectId] -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 groupHostsFor context subjects filter_ gs =
   let viewOf oid =
         (Projection.viewOfObject oid gs)
@@ -452,7 +450,7 @@ groupHostsFor context subjects filter_ gs =
 -- A bare Filter.contextFor, built here rather than taken from the caller: the
 -- rider is the Aura's OWN card text (CR 303.4k), so there is no resolution whose
 -- slots it could name.
-turnUpHosts :: PlayerId -> ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState -> [ObjectId]
+turnUpHosts :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 turnUpHosts controller aura filter_ gs =
   hostsFor (Projection.sourceContext gs (Just controller) aura) aura (Filter.Type.And [filter_, Filter.Type.CanHostSubject]) gs
 
@@ -465,7 +463,7 @@ turnUpHosts controller aura filter_ gs =
 --
 -- Asked through Game.chooseAmong. The current host is never among the
 -- candidates (CR 701.3b), so eliding the ask at one candidate withholds nothing.
-chooseHost :: PlayerId -> ObjectId -> [ObjectId] -> Game (Maybe ObjectId)
+chooseHost :: PlayerId.PlayerId -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game (Maybe ObjectId.ObjectId)
 chooseHost controller subject =
   Game.chooseAmong (\decider asked -> Prompt.ChooseAttachment decider asked subject) controller
 
@@ -492,7 +490,7 @@ chooseHost controller subject =
 -- A subject with no controller has nobody to make CR 303.4d's choice, so nothing
 -- moves. Unreachable: the subject is a battlefield permanent, and
 -- Projection.controllerOf answers Nothing only for an object that is not there.
-arbitrate :: ObjectId -> [ObjectId] -> Game (Maybe ObjectId)
+arbitrate :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game (Maybe ObjectId.ObjectId)
 arbitrate subject candidates = do
   gs <- State.get
   Maybe.maybe (pure Nothing) (\chooser -> chooseHost chooser subject candidates) (Projection.controllerOf subject gs)

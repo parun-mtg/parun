@@ -5,7 +5,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Char as Char
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
@@ -21,7 +21,7 @@ import qualified Text.Read as Read
 -- instead.
 data Config = MkConfig
   { patterns :: [Text.Text],
-    timeout :: Maybe Natural,
+    timeout :: Maybe Natural.Natural,
     seed :: Maybe Key.Type.Key,
     json :: Maybe FilePath,
     list :: Bool,
@@ -52,7 +52,7 @@ applyFlag config flag = case flag of
     invalid problem = Catch.throwM $ InvalidOption.MkInvalidOption problem
 
 -- | A duration in microseconds: a count of seconds, or of the unit it ends in.
-duration :: String -> Maybe Natural
+duration :: String -> Maybe Natural.Natural
 duration s = do
   let (digits, unit) = span Char.isDigit s
   n <- Read.readMaybe digits

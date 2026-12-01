@@ -22,21 +22,18 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Ledger as Ledger
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Combat as Combat
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
-import Parun.Types.Object (Object)
 import qualified Parun.Types.Object as Object
-import Parun.Types.Player (Player)
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Snapshots as Snapshots
@@ -69,7 +66,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- `objects` descends into each Object's fields, an id the window deleted
 -- staying deleted (`objectsWith`), and `combat` into its fields
 -- (`combatWith`).
-withoutAnnouncement :: GameState -> GameState -> [GameState] -> GameState -> Maybe GameState
+withoutAnnouncement :: GameState.GameState -> GameState.GameState -> [GameState.GameState] -> GameState.GameState -> Maybe GameState.GameState
 withoutAnnouncement before entry between closed = do
   settings <- one (MatchScope.settings . GameState.match)
   objects <- objectsWith (GameState.objects before) (GameState.objects entry) (fmap GameState.objects between) (GameState.objects closed)
@@ -433,33 +430,33 @@ withoutAnnouncement before entry between closed = do
       }
   where
     -- A whole value, compared as one leaf.
-    one :: (Eq a) => (GameState -> a) -> Maybe a
+    one :: (Eq a) => (GameState.GameState -> a) -> Maybe a
     one field = leaf (field before) (field entry) (field closed)
     -- The window's value, always: the monotone counters, and the two intern
     -- tables `nextPrintingId` indexes. Giving back a counter the announcement
     -- advanced would hand an id or a timestamp out twice, which is a state no
     -- rule describes; CR 734.1 reverses a game action, not the bookkeeping.
-    newest :: (GameState -> a) -> Maybe a
+    newest :: (GameState.GameState -> a) -> Maybe a
     newest field = Just (field closed)
     -- Per key, with an absent key its own value: a key only the announcement
     -- added goes, and one only the window added stays.
-    mapOf :: (Ord k, Eq v) => (GameState -> Map.Map k v) -> Maybe (Map.Map k v)
+    mapOf :: (Ord k, Eq v) => (GameState.GameState -> Map.Map k v) -> Maybe (Map.Map k v)
     mapOf field = mapWith leaf (field before) (field entry) (field closed)
-    mapOfMaps :: (Ord k, Ord j, Eq v) => (GameState -> Map.Map k (Map.Map j v)) -> Maybe (Map.Map k (Map.Map j v))
+    mapOfMaps :: (Ord k, Ord j, Eq v) => (GameState.GameState -> Map.Map k (Map.Map j v)) -> Maybe (Map.Map k (Map.Map j v))
     mapOfMaps field = mapWith (mapWith leaf) (field before) (field entry) (field closed)
-    tallies :: (Ord k, Ord j) => (GameState -> Map.Map k (Map.Map j Natural)) -> Maybe (Map.Map k (Map.Map j Natural))
+    tallies :: (Ord k, Ord j) => (GameState.GameState -> Map.Map k (Map.Map j Natural.Natural)) -> Maybe (Map.Map k (Map.Map j Natural.Natural))
     tallies field = nestedTally (field before) (field entry) (field closed)
-    mapOfMapsOfMaps :: (Ord k, Ord j, Ord i, Eq v) => (GameState -> Map.Map k (Map.Map j (Map.Map i v))) -> Maybe (Map.Map k (Map.Map j (Map.Map i v)))
+    mapOfMapsOfMaps :: (Ord k, Ord j, Ord i, Eq v) => (GameState.GameState -> Map.Map k (Map.Map j (Map.Map i v))) -> Maybe (Map.Map k (Map.Map j (Map.Map i v)))
     mapOfMapsOfMaps field = mapWith (mapWith (mapWith leaf)) (field before) (field entry) (field closed)
-    mapOfSets :: (Ord k, Ord v) => (GameState -> Map.Map k (Set.Set v)) -> Maybe (Map.Map k (Set.Set v))
+    mapOfSets :: (Ord k, Ord v) => (GameState.GameState -> Map.Map k (Set.Set v)) -> Maybe (Map.Map k (Set.Set v))
     mapOfSets field = mapWith members (field before) (field entry) (field closed)
-    setOf :: (Ord a) => (GameState -> Set.Set a) -> Maybe (Set.Set a)
+    setOf :: (Ord a) => (GameState.GameState -> Set.Set a) -> Maybe (Set.Set a)
     setOf field = members (field before) (field entry) (field closed)
-    listOf :: (Eq a) => (GameState -> [a]) -> Maybe [a]
+    listOf :: (Eq a) => (GameState.GameState -> [a]) -> Maybe [a]
     listOf field = Just (elements (field before) (field entry) (field closed))
-    seqOf :: (Eq a) => (GameState -> Seq.Seq a) -> Maybe (Seq.Seq a)
+    seqOf :: (Eq a) => (GameState.GameState -> Seq.Seq a) -> Maybe (Seq.Seq a)
     seqOf field = Just (Seq.fromList (elements (Foldable.toList (field before)) (Foldable.toList (field entry)) (Foldable.toList (field closed))))
-    zoneOf :: (Ord k, Eq a) => (GameState -> Map.Map k (Seq.Seq a)) -> Maybe (Map.Map k (Seq.Seq a))
+    zoneOf :: (Ord k, Eq a) => (GameState.GameState -> Map.Map k (Seq.Seq a)) -> Maybe (Map.Map k (Seq.Seq a))
     zoneOf field = absentAs Seq.empty (\b e c -> Just (Seq.fromList (elements (Foldable.toList b) (Foldable.toList e) (Foldable.toList c)))) (field before) (field entry) (field closed)
     -- CR 734.1's last sentence: a shuffle is never reversed, nor a move to a
     -- library or out of one to anywhere but the stack. So the window's ORDER
@@ -467,7 +464,7 @@ withoutAnnouncement before entry between closed = do
     -- announcement's own move, which is a cast from a library (Panglacial Wurm)
     -- and so the stack exception. A card the announcement took returns at the
     -- index it held, and a card it added goes.
-    libraries :: (Ord k, Eq a) => (GameState -> Map.Map k (Seq.Seq a)) -> Maybe (Map.Map k (Seq.Seq a))
+    libraries :: (Ord k, Eq a) => (GameState.GameState -> Map.Map k (Seq.Seq a)) -> Maybe (Map.Map k (Seq.Seq a))
     libraries field = pilesOf (field before) (field entry) (field closed)
     -- `libraries` for one map of piles; a supplementary deck is reversed as a
     -- library is, its order being a shuffle's too (CR 103.3a).
@@ -495,7 +492,7 @@ withoutAnnouncement before entry between closed = do
     -- during a resolution, and Parun.Engine.Cost.applyManaTriggers deliberately
     -- leaves the watermark where it found it. So the dropped segment is past
     -- both, and `one` answers them unchanged.
-    eventsOf :: (GameState -> Seq.Seq a) -> Maybe (Seq.Seq a)
+    eventsOf :: (GameState.GameState -> Seq.Seq a) -> Maybe (Seq.Seq a)
     eventsOf field = Just (Seq.take (Seq.length (field before)) (field closed) <> Seq.drop (Seq.length (field entry)) (field closed))
 
 -- `objectWith` reached through `GameState.objects`' ids, with an id the window
@@ -505,7 +502,7 @@ withoutAnnouncement before entry between closed = do
 -- Ashnod's Altar in the toll's window; the scenario
 -- combat-cost/cr-508-1i-the-exerted-attacker-sacrificed-for-the-toll-reverses-the-attack
 -- is the proof.
-objectsWith :: (Ord k) => Map.Map k Object -> Map.Map k Object -> [Map.Map k Object] -> Map.Map k Object -> Maybe (Map.Map k Object)
+objectsWith :: (Ord k) => Map.Map k Object.Object -> Map.Map k Object.Object -> [Map.Map k Object.Object] -> Map.Map k Object.Object -> Maybe (Map.Map k Object.Object)
 objectsWith before entry between =
   keysWith
     ( \key b e c -> case (b, e, c) of
@@ -540,7 +537,7 @@ objectsWith before entry between =
 --
 -- A TOTAL record construction for `withoutAnnouncement`'s reason: a new Object
 -- field is a `-Wmissing-fields` error here.
-objectWith :: Object -> Object -> [Object] -> Object -> Maybe Object
+objectWith :: Object.Object -> Object.Object -> [Object.Object] -> Object.Object -> Maybe Object.Object
 objectWith before entry between closed = do
   owner <- field Object.owner
   identity <- field Object.identity
@@ -705,7 +702,7 @@ objectWith before entry between closed = do
         Object.duplicate = duplicate
       }
   where
-    field :: (Eq a) => (Object -> a) -> Maybe a
+    field :: (Eq a) => (Object.Object -> a) -> Maybe a
     field get = leaf (get before) (get entry) (get closed)
 
 -- `leaf` reached through a Combat's fields, a map per key and a set per
@@ -784,7 +781,7 @@ combatWith before entry closed = do
 -- changed each taken as the sum of their two changes: Ancient Tomb's 2 damage
 -- and a second Tomb's are two losses, and undoing one leaves the other. Every
 -- other field is still one leaf.
-playerWith :: Player -> Player -> Player -> Maybe Player
+playerWith :: Player.Player -> Player.Player -> Player.Player -> Maybe Player.Player
 playerWith before entry closed = case leaf before entry closed of
   Just player -> Just player
   Nothing -> do
@@ -797,7 +794,7 @@ playerWith before entry closed = case leaf before entry closed of
 -- the sum of their two changes, absent meaning zero: Workhorse's "Remove a
 -- +1/+1 counter" activated twice, and Aether Hub's {E} paid by two Hubs.
 -- Nothing where the sum would go below zero.
-tally :: (Ord k) => Map.Map k Natural -> Map.Map k Natural -> Map.Map k Natural -> Maybe (Map.Map k Natural)
+tally :: (Ord k) => Map.Map k Natural.Natural -> Map.Map k Natural.Natural -> Map.Map k Natural.Natural -> Maybe (Map.Map k Natural.Natural)
 tally before entry closed = case leaf before entry closed of
   Just counts -> Just counts
   Nothing ->
@@ -811,7 +808,7 @@ tally before entry closed = case leaf before entry closed of
 -- `tally` one level down, an absent inner map an empty one, so that an
 -- object's first activation and a later one add up too. An emptied inner map
 -- goes.
-nestedTally :: (Ord k, Ord j) => Map.Map k (Map.Map j Natural) -> Map.Map k (Map.Map j Natural) -> Map.Map k (Map.Map j Natural) -> Maybe (Map.Map k (Map.Map j Natural))
+nestedTally :: (Ord k, Ord j) => Map.Map k (Map.Map j Natural.Natural) -> Map.Map k (Map.Map j Natural.Natural) -> Map.Map k (Map.Map j Natural.Natural) -> Maybe (Map.Map k (Map.Map j Natural.Natural))
 nestedTally before entry closed =
   let at key =
         let get = Map.lookup key

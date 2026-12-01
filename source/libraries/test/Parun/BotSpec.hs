@@ -16,7 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
@@ -192,9 +192,9 @@ spec s registry = Spec.describe s "Bot" $ do
     let first = Recipient.ToCreature (ObjectId.MkObjectId 8)
         second = Recipient.ToCreature (ObjectId.MkObjectId 9)
         player = Recipient.ToPlayer S.bob
-        thresholds :: Map.Map Recipient.Recipient Natural
+        thresholds :: Map.Map Recipient.Recipient Natural.Natural
         thresholds = Map.fromList [(first, 2), (second, 1), (player, 0)]
-        legal :: [Map.Map Recipient.Recipient Natural]
+        legal :: [Map.Map Recipient.Recipient Natural.Natural]
         legal =
           fmap
             (Map.filter (> 0) . Map.fromList . zip [first, second, player])
@@ -208,9 +208,9 @@ spec s registry = Spec.describe s "Bot" $ do
     let first = Recipient.ToCreature (ObjectId.MkObjectId 8)
         second = Recipient.ToCreature (ObjectId.MkObjectId 9)
         player = Recipient.ToPlayer S.bob
-        thresholds :: Map.Map Recipient.Recipient Natural
+        thresholds :: Map.Map Recipient.Recipient Natural.Natural
         thresholds = Map.fromList [(first, 2), (second, 1), (player, 0)]
-        legal :: [Map.Map Recipient.Recipient Natural]
+        legal :: [Map.Map Recipient.Recipient Natural.Natural]
         legal =
           fmap
             (Map.filter (> 0) . Map.fromList . zip [first, second, player])
@@ -246,7 +246,7 @@ spec s registry = Spec.describe s "Bot" $ do
     let first = Recipient.ToCreature (ObjectId.MkObjectId 8)
         second = Recipient.ToCreature (ObjectId.MkObjectId 9)
         player = Recipient.ToPlayer S.bob
-        ways :: [[Natural]] -> [Recipient.Recipient] -> Set.Set (Map.Map Recipient.Recipient Natural)
+        ways :: [[Natural.Natural]] -> [Recipient.Recipient] -> Set.Set (Map.Map Recipient.Recipient Natural.Natural)
         ways parts targets = Set.fromList (fmap (Map.fromList . zip targets) parts)
     Spec.assertEqWith s "totals" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.Total 4) (first NonEmpty.:| [second, player]))) (ways [[2, 1, 1], [1, 2, 1], [1, 1, 2]] [first, second, player])
     Spec.assertEqWith s "parts" (drawn (Prompt.ChooseDivision decider S.alice oid (Dividing.Parts (1 NonEmpty.:| [3])) (first NonEmpty.:| [second]))) (ways [[1, 3], [3, 1]] [first, second])
@@ -327,8 +327,8 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "removes counters any way the count allows" $ do
     let one = ObjectId.MkObjectId 8
         two = ObjectId.MkObjectId 9
-        bearers = Map.fromList [(one, 2), (two, 1)] :: Map.Map ObjectId.ObjectId Natural
-        every = [Map.filter (> 0) (Map.fromList [(one, a), (two, b)]) | a <- [0 .. 2], b <- [0 .. 1 :: Natural]]
+        bearers = Map.fromList [(one, 2), (two, 1)] :: Map.Map ObjectId.ObjectId Natural.Natural
+        every = [Map.filter (> 0) (Map.fromList [(one, a), (two, b)]) | a <- [0 .. 2], b <- [0 .. 1 :: Natural.Natural]]
         totalling p = Set.fromList (filter (p . sum) every)
     Spec.assertEqWith s "bearer" (drawn (Prompt.ChooseCounterRemoval decider S.alice oid (one NonEmpty.:| [two]))) (Set.fromList [one, two])
     Spec.assertEqWith s "among" (drawn (Prompt.ChooseCounterRemovalAmong decider S.alice oid 2 bearers)) (totalling (== 2))
@@ -341,10 +341,10 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "removes counters by permanent and kind any way the spread allows" $ do
     let one = ObjectId.MkObjectId 8
         two = ObjectId.MkObjectId 9
-        bearers :: Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural)
+        bearers :: Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
         bearers = Map.fromList [(one, Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)]), (two, Map.singleton CounterKind.PlusOnePlusOne 1)]
-        every :: [(Natural, Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural))]
-        every = [(a + b + c, Map.filter (not . Map.null) (Map.fromList [(one, Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)])), (two, Map.filter (> 0) (Map.singleton CounterKind.PlusOnePlusOne c))])) | a <- [0, 1], b <- [0, 1], c <- [0, 1 :: Natural]]
+        every :: [(Natural.Natural, Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))]
+        every = [(a + b + c, Map.filter (not . Map.null) (Map.fromList [(one, Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)])), (two, Map.filter (> 0) (Map.singleton CounterKind.PlusOnePlusOne c))])) | a <- [0, 1], b <- [0, 1], c <- [0, 1 :: Natural.Natural]]
         totalling p = Set.fromList [division | (total, division) <- every, p total]
     Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers)) (totalling (== 2))
     Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers)) (totalling (>= 2))
@@ -360,10 +360,10 @@ spec s registry = Spec.describe s "Bot" $ do
   -- number or one or more; two stored results, rerolled any number.
   Spec.it s "moves or rerolls any number up to each tally" $ do
     let to = ObjectId.MkObjectId 9
-        offered :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural
+        offered :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
         offered = Map.fromList [(CounterKind.PlusOnePlusOne, 2), (CounterKind.Shield, 1)]
-        every :: [Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural]
-        every = [Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)]) | a <- [0 .. 2], b <- [0, 1 :: Natural]]
+        every :: [Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural]
+        every = [Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, a), (CounterKind.Shield, b)]) | a <- [0 .. 2], b <- [0, 1 :: Natural.Natural]]
         result = StoredResult.MkStoredResult {StoredResult.sides = 6, StoredResult.value = 5}
     Spec.assertEqWith s "any number" (drawn (Prompt.ChooseMovedCounters decider S.alice oid to offered)) (Set.fromList every)
     Spec.assertEqWith s "one or more" (drawn (Prompt.ChooseMovedCountersAtLeastOne decider S.alice oid to offered)) (Set.fromList (filter (not . Map.null) every))
@@ -374,11 +374,11 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "moves counters onto several recipients any way the spread allows" $ do
     let one = ObjectId.MkObjectId 8
         two = ObjectId.MkObjectId 9
-        offered :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural
+        offered :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
         offered = Map.fromList [(CounterKind.PlusOnePlusOne, 2), (CounterKind.Shield, 1)]
         onto at plus shield = (at, Map.filter (> 0) (Map.fromList [(CounterKind.PlusOnePlusOne, plus), (CounterKind.Shield, shield)]))
-        every :: [((Natural, Natural), Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural))]
-        every = [((pa + pb, sa + sb), Map.filter (not . Map.null) (Map.fromList [onto one pa sa, onto two pb sb])) | pa <- [0 .. 2], pb <- [0 .. 2 - pa], sa <- [0, 1], sb <- [0 .. 1 - sa :: Natural]]
+        every :: [((Natural.Natural, Natural.Natural), Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))]
+        every = [((pa + pb, sa + sb), Map.filter (not . Map.null) (Map.fromList [onto one pa sa, onto two pb sb])) | pa <- [0 .. 2], pb <- [0 .. 2 - pa], sa <- [0, 1], sb <- [0 .. 1 - sa :: Natural.Natural]]
         moving p = Set.fromList [answer | (totals, answer) <- every, p totals]
         spread kind = drawn (Prompt.ChooseDistributedMovedCounters decider S.alice oid kind offered (one NonEmpty.:| [two]))
     Spec.assertEqWith s "any number" (spread MoveSpread.AnyNumber) (moving (const True))
@@ -606,7 +606,7 @@ spec s registry = Spec.describe s "Bot" $ do
     let one = ObjectId.MkObjectId 8
         two = ObjectId.MkObjectId 9
         ways = [Nothing, Just TimeTravelChoice.Add, Just TimeTravelChoice.Remove]
-        outside = (OutsideCard.InPool (PrintingId.MkPrintingId 7), 1 :: Natural) NonEmpty.:| [(OutsideCard.InPool (PrintingId.MkPrintingId 8), 1)]
+        outside = (OutsideCard.InPool (PrintingId.MkPrintingId 7), 1 :: Natural.Natural) NonEmpty.:| [(OutsideCard.InPool (PrintingId.MkPrintingId 8), 1)]
         offers = fmap fst (NonEmpty.toList outside)
     Spec.assertEqWith s "time travels" (drawn (Prompt.ChooseTimeTravel decider S.alice oid [one, two])) (Set.fromList [Map.fromList (Maybe.catMaybes [fmap ((,) one) a, fmap ((,) two) b]) | a <- ways, b <- ways])
     Spec.assertEqWith s "outside" (drawn (Prompt.ChooseFromOutsideTheGame decider S.alice outside 1 2)) (Set.fromList (fmap pure offers <> [[a, b] | a <- offers, b <- offers]))
@@ -687,7 +687,7 @@ drawnNaming names prompt = Set.fromList (fmap (State.evalState (Answerer.unwrap 
 -- The bot dividing every creature's combat damage from `seed`, recording what
 -- each offer says the step's other attacking creatures already pay; the
 -- Guard-style block of every attacker otherwise.
-botAssigning :: Word.Word32 -> [ObjectId.ObjectId] -> Prompt.Prompt r -> State.State [Map.Map Recipient.Recipient Natural] r
+botAssigning :: Word.Word32 -> [ObjectId.ObjectId] -> Prompt.Prompt r -> State.State [Map.Map Recipient.Recipient Natural.Natural] r
 botAssigning seed attackers p = case p of
   Prompt.AssignCombatDamage _ _ _ _ paid _ -> do
     State.modify' (<> [paid])
@@ -708,7 +708,7 @@ played :: Word.Word32 -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> ((R
 played seed matchup = State.runState (State.evalStateT (Driver.match Program.foldProgramM [watching] seats GameSettings.plain Limits.standard Map.empty matchup) (S.seeded seed)) []
 
 -- played's game stopped where turn `turn` ends, with no result to wait for.
-playedTo :: Natural -> Word.Word32 -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (GameState.GameState, [Answered])
+playedTo :: Natural.Natural -> Word.Word32 -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (GameState.GameState, [Answered])
 playedTo turn seed matchup = State.runState (State.evalStateT (S.playedThrough turn [watching] seats matchup) (S.seeded seed)) []
 
 -- The random bot in both seats.

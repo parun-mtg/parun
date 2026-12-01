@@ -4,7 +4,7 @@ module Parun.CommandLine.Bare.Config where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Bare.Flag as Flag
 
@@ -23,7 +23,7 @@ initial = MkConfig {arguments = [], help = False}
 -- | The config the flags ask for, each in turn over 'initial', with the
 -- positional arguments checked as 'CommandLine.positionals' checks them
 -- against the names required and the most allowed.
-fromFlags :: (Catch.MonadThrow m) => [String] -> Maybe Natural -> [Flag.Flag] -> [String] -> m Config
+fromFlags :: (Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [Flag.Flag] -> [String] -> m Config
 fromFlags required most fs positional = do
   config <- Monad.foldM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals required most positional

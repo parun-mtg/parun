@@ -11,7 +11,7 @@ module Parun.Engine.Discover where
 
 import qualified Data.Sequence as Seq
 import qualified Parun.Engine.Binding as Binding
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
@@ -54,7 +54,7 @@ import qualified Parun.Types.Zone as Zone
 -- The walk binds every card it exiled at Binding.discoveredCards. The player
 -- is the discovering one, whose library the walk reads and who is offered the
 -- cast (CR 701.57a); the Zoyowa's Justice scenarios prove both.
-walk :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card (GrantedAbility.GrantedAbility Card)
+walk :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 walk discoverer n =
   Effect.MoveToZone (move (ObjectRef.TopOfLibraryUntil exiling) Zone.Exile LibraryPlacement.defaultValue (Just Binding.discoveredCards))
   where
@@ -66,7 +66,7 @@ stopsOn :: Integer -> Filter.Filter Keyword.Keyword
 stopsOn n = Filter.And [Filter.Not (Filter.HasCardType CardType.Land), atMost n]
 
 -- | The process after the walk: the offer, the hand move and the bottom.
-afterWalk :: PlayerRef.PlayerRef -> Integer -> Seq.Seq (Effect.Effect Card (GrantedAbility.GrantedAbility Card))
+afterWalk :: PlayerRef.PlayerRef -> Integer -> Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
 afterWalk discoverer n =
   Seq.fromList
     [ Effect.OfferCast
@@ -102,7 +102,7 @@ afterWalk discoverer n =
 atMost :: Integer -> Filter.Filter Keyword.Keyword
 atMost n = Filter.Measures Measures.MkMeasures {Measures.measure = Measure.ManaValue, Measures.comparison = Comparison.AtMost, Measures.operand = Operand.Literal n}
 
-move :: ObjectRef.ObjectRef -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Maybe SlotName.SlotName -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card)
+move :: ObjectRef.ObjectRef -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Maybe SlotName.SlotName -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card.Card)
 move ref zone placement bound =
   MoveToZone.MkMoveToZone
     { MoveToZone.ref = ref,

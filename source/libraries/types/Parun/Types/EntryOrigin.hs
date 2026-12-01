@@ -1,6 +1,6 @@
 module Parun.Types.EntryOrigin where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 
@@ -13,6 +13,6 @@ data EntryOrigin = MkEntryOrigin
     holder :: Maybe PlayerId.PlayerId,
     -- | Its index from the head of that pile; 0 in a shared zone, which keeps
     -- no order.
-    index :: Natural
+    index :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

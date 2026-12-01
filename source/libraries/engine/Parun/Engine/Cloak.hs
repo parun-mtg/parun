@@ -22,18 +22,18 @@ module Parun.Engine.Cloak where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Zone as Zone
 
@@ -45,7 +45,7 @@ import qualified Parun.Types.Zone as Zone
 -- A settled count rather than a Quantity, Parun.Engine.Foretell.riders' reason:
 -- the rule states no counters, so there is no CR 608.2h moment to evaluate one
 -- at.
-riders :: EntryRiders.EntryRiders Natural ability
+riders :: EntryRiders.EntryRiders Natural.Natural ability
 riders =
   EntryRiders.defaultValue
     { EntryRiders.faceDown =
@@ -79,7 +79,7 @@ riders =
 --
 -- The result is the permanent the cloak put onto the battlefield, none when the
 -- move was cancelled or replaced elsewhere, for the arm's slot.
-cloak :: Settle.Settle -> PlayerId -> ObjectId -> Game [ObjectId]
+cloak :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 cloak settle cloaker card = do
   entered <- Event.changeZoneEntering settle card Zone.Battlefield LibraryPosition.defaultValue riders (Just cloaker)
   after <- State.get

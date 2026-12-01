@@ -2,7 +2,7 @@ module Parun.Types.Selection where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.ObjectId as ObjectId
@@ -17,8 +17,8 @@ data Selection
     Reaching Threshold.Threshold
   | -- | This many of them, no two sharing a Parun.Types.DifferentIn value (CR
     -- 201.2b): each pool object's values.
-    KeptApart Natural (Map.Map ObjectId.ObjectId (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue)))
+    KeptApart Natural.Natural (Map.Map ObjectId.ObjectId (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue)))
   | -- | This many of them, all holding one creature type (CR 205.3m): each
     -- pool object's creature types.
-    SharingOne Natural (Map.Map ObjectId.ObjectId (Set.Set Subtype.Subtype))
+    SharingOne Natural.Natural (Map.Map ObjectId.ObjectId (Set.Set Subtype.Subtype))
   deriving (Eq, Ord, Show)

@@ -16,7 +16,6 @@
 -- what the tag names and never reads its text.
 module Parun.Engine.BlockCost where
 
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -29,12 +28,11 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.Cost as Cost
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
@@ -56,7 +54,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- Empty for the board almost every game is played on: the battlefield walk stops
 -- at `Face.blockCosts face` for every permanent that prints none, so no projection
 -- is forced (#200).
-costsOn :: ObjectId -> Set.Set ObjectId -> GameState -> [(ObjectId, Cost.Cost Keyword.Keyword)]
+costsOn :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 costsOn blocker blocked gs =
   let -- Hoisted out of the walk as AttackCost.costsOn hoists them, and both
       -- unforced until some permanent actually declares a cost.
@@ -147,7 +145,7 @@ costsOn blocker blocked gs =
 -- CR 509.1d then locks the total in, which is the CALLER's to honour and cannot be
 -- honoured here: this is a pure function of a game state.
 -- Combat.declareBlockers calls it once, binds the result, and pays THAT.
-totalCost :: Map ObjectId (Set.Set ObjectId) -> GameState -> [(ObjectId, Cost.Cost Keyword.Keyword)]
+totalCost :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 totalCost declaration gs =
   concatMap (\(blocker, blocked) -> costsOn blocker blocked gs) (Map.toList (Map.filter (not . Set.null) declaration))
 
@@ -157,5 +155,5 @@ totalCost declaration gs =
 -- A PAIR, as the attacking side asks costsOn of each (creature, target)
 -- announcement CR 508.1b admits: a Hipparion taxed only against big attackers
 -- can still be required to block a small one.
-blocksFreely :: ObjectId -> ObjectId -> GameState -> Bool
+blocksFreely :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 blocksFreely blocker attacker gs = null (costsOn blocker (Set.singleton attacker) gs)

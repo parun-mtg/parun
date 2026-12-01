@@ -24,7 +24,6 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Count as Count
@@ -150,7 +149,7 @@ restrictionZone restriction = case restriction of
 -- answer too, CR 701.21a moving the object off the battlefield where CR 113.6
 -- already had it. Two components naming different zones leave the ability
 -- functioning nowhere, by the same conjunction.
-costZones :: Cost Keyword.Type.Keyword -> Set.Set Zone.Zone
+costZones :: Cost.Cost Keyword.Type.Keyword -> Set.Set Zone.Zone
 costZones cost = foldMap (foldMap Set.singleton . zoneOfComponent) (Cost.components cost)
 
 zoneOfComponent :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Zone.Zone

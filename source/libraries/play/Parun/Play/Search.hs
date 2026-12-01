@@ -21,7 +21,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Cost as Engine.Cost
@@ -141,7 +141,7 @@ known = MkPrior $ \memory viewer gs owner ->
 -- drawn by its 'posterior' given what the viewer 'seen' of theirs, less those
 -- cards, with the 'loose' ones, shuffled, and once that runs short from
 -- the whole deck shuffled.
-inferred :: NonEmpty.NonEmpty (Natural, Deck.Deck) -> Prior
+inferred :: NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck) -> Prior
 inferred meta = MkPrior $ \memory viewer gs owner ->
   let MkPrior ownList = known
       shown = seen memory viewer gs owner
@@ -187,14 +187,14 @@ dealtAs gs dealt =
    in (world, [(Source.OfCard pid, identityOf oid) | (oid, printing) <- dealt, pid <- Foldable.toList (Map.lookup printing ids)])
 
 -- | Each printing as many times as its count.
-spread :: Map.Map Printing.Printing Natural -> [Printing.Printing]
+spread :: Map.Map Printing.Printing Natural.Type.Natural -> [Printing.Printing]
 spread = foldMap (\(printing, n) -> List.genericReplicate n printing) . Map.toList
 
 -- | The cards of `owner`'s that `viewer` sees now, by printing, with those it
 -- remembers in their hand or library: the cards in the game outside the
 -- command zone (CR 408.1), which holds what a player brings beside their
 -- deck's cards (Deck).
-seen :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Map.Map Printing.Printing Natural
+seen :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Map.Map Printing.Printing Natural.Type.Natural
 seen memory viewer gs owner =
   Map.unionsWith
     (+)
@@ -221,9 +221,9 @@ printingOf object gs = case Object.source object of
 -- cards the size of those seen is exactly them (multivariate hypergeometric),
 -- normalised; by its share alone when no deck holds them all, and evenly when
 -- no share is positive.
-posterior :: NonEmpty.NonEmpty (Natural, Deck.Deck) -> Map.Map Printing.Printing Natural -> NonEmpty.NonEmpty (Rational, Deck.Deck)
+posterior :: NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck) -> Map.Map Printing.Printing Natural.Type.Natural -> NonEmpty.NonEmpty (Rational, Deck.Deck)
 posterior meta shown =
-  let choose :: Natural -> Natural -> Rational
+  let choose :: Natural.Type.Natural -> Natural.Type.Natural -> Rational
       choose n k = if k > n then 0 else toRational (product [n - k + 1 .. n] `div` product [1 .. k])
       likelihood deck =
         let ways = choose (sum (Deck.cards deck)) (sum shown)
@@ -258,7 +258,7 @@ data Memory = MkMemory
     remembered :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, Zone.Zone, Printing.Printing),
     -- | By owner, the printings it knows among that owner's hand and library
     -- without knowing which object holds them (CR 701.24a).
-    loose :: Map.Map PlayerId.PlayerId (Map.Map Printing.Printing Natural),
+    loose :: Map.Map PlayerId.PlayerId (Map.Map Printing.Printing Natural.Type.Natural),
     -- | How many entries of the whole log it has read.
     logged :: Int,
     -- | The last of them.
@@ -477,9 +477,9 @@ data Step
   | -- | The player asked to assist, if any (CR 601.2g, 702.132a).
     Assisted (Maybe PlayerId.PlayerId)
   | -- | The value announced for that variable (CR 601.2b, 107.3a).
-    Valued SlotName.SlotName Natural
+    Valued SlotName.SlotName Natural.Type.Natural
   | -- | Each slot's announced number of targets (CR 601.2c).
-    Announced (Map.Map SlotName.SlotName Natural)
+    Announced (Map.Map SlotName.SlotName Natural.Type.Natural)
   | -- | The targets chosen (CR 601.2c).
     Targeted Targets
   deriving (Eq, Ord, Show)
@@ -536,7 +536,7 @@ onward pid at world = deepest True (\through -> linesAfter through (stepsAnswere
 -- | The nonempty lines `enumerate` gives through the most steps (Nothing
 -- for every step) that keep them to 'widest', or through one step past
 -- that where `oneStep`, however many, else none.
-deepest :: Bool -> (Maybe Natural -> [[Step]]) -> [Line]
+deepest :: Bool -> (Maybe Natural.Type.Natural -> [[Step]]) -> [Line]
 deepest oneStep enumerate =
   let within through = case Maybe.mapMaybe NonEmpty.nonEmpty (take (widest + 1) (enumerate through)) of
         found | length found <= widest -> Just found
@@ -553,9 +553,9 @@ deepest oneStep enumerate =
 -- it, every concession prompt answered Continues, a line ending after
 -- `through` steps, where given, or at any other prompt, a prompt offering none
 -- ending it there.
-linesAfter :: Maybe Natural -> [Step] -> PlayerId.PlayerId -> Action.Action -> GameState.GameState -> [[Step]]
+linesAfter :: Maybe Natural.Type.Natural -> [Step] -> PlayerId.PlayerId -> Action.Action -> GameState.GameState -> [[Step]]
 linesAfter through forcing pid action world =
-  let go :: Bool -> [Step] -> Maybe Natural -> [Step] -> Program.Program (Asked.Asked GameState.GameState) a -> [[Step]]
+  let go :: Bool -> [Step] -> Maybe Natural.Type.Natural -> [Step] -> Program.Program (Asked.Asked GameState.GameState) a -> [[Step]]
       go acted forced left taken program = case program of
         Program.Then asked k -> case Asked.prompt asked of
           Prompt.Concede _ -> go acted forced left taken (k Concession.Continues)
@@ -635,12 +635,12 @@ firstFitting fits steps = case steps of
 -- | Every announcement of these slots' numbers of targets, each slot's from
 -- its least through what its legal recipients allow (TargetCount.ceilingOn),
 -- as the random bot announces them (Bot.bot).
-announcements :: Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> [Map.Map SlotName.SlotName Natural]
+announcements :: Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> [Map.Map SlotName.SlotName Natural.Type.Natural]
 announcements = traverse (\(count, legal) -> [TargetCount.least count .. TargetCount.ceilingOn (Natural.length legal) count])
 
 -- | Whether a kept announcement may answer an announcement of numbers of
 -- targets: each slot it offers given a number in its range, and no other.
-announcing :: Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Natural -> Bool
+announcing :: Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Natural.Type.Natural -> Bool
 announcing offers counts =
   Map.keysSet offers == Map.keysSet counts
     && and (Map.intersectionWith (\(count, legal) n -> TargetCount.least count <= n && n <= TargetCount.ceilingOn (Natural.length legal) count) offers counts)
@@ -648,12 +648,12 @@ announcing offers counts =
 -- | Every choice of targets for these slots, each slot its count of its legal
 -- recipients or all of them where it is offered fewer, as the random bot
 -- takes them (Bot.bot). The engine judges each (CR 601.2e).
-aims :: Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient) -> [Targets]
+aims :: Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> [Targets]
 aims = traverse (\(count, legal) -> fmap Set.fromList (combinations count (Set.toList legal)))
 
 -- | Every choice of `count` of the items in order, or of all of them where
 -- there are fewer.
-combinations :: Natural -> [a] -> [[a]]
+combinations :: Natural.Type.Natural -> [a] -> [[a]]
 combinations count items
   | count == 0 = [[]]
   | Natural.length items <= count = [items]
@@ -664,7 +664,7 @@ combinations count items
 -- | Whether targets kept may answer a choice of targets: each slot it offers
 -- given its count of its legal recipients, or all of them where it offers
 -- fewer, and no other slot.
-fitting :: Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient) -> Targets -> Bool
+fitting :: Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> Targets -> Bool
 fitting offered chosen =
   Map.keysSet offered == Map.keysSet chosen
     && and (Map.intersectionWith (\(count, legal) taken -> Set.isSubsetOf taken legal && Natural.length taken == min count (Natural.length legal)) offered chosen)
@@ -680,7 +680,7 @@ unhurried = pure (pure False)
 -- | `samples` rounds, each in a world `deal` deals playing each of `choices`
 -- out from the same random stream, folded by `play` from `start`; cut short
 -- once `expired` says so, asked before every playout but the first.
-spending :: (Monad m) => Game.Play m Bool -> Natural -> Game.Play m GameState.GameState -> (GameState.GameState -> s -> a -> Game.Play m s) -> s -> [a] -> Game.Play m s
+spending :: (Monad m) => Game.Play m Bool -> Natural.Type.Natural -> Game.Play m GameState.GameState -> (GameState.GameState -> s -> a -> Game.Play m s) -> s -> [a] -> Game.Play m s
 spending expired samples deal play start choices = rounds samples False start
   where
     rounds left asking folded
@@ -836,10 +836,10 @@ data Branch = MkBranch
   { -- | The rewards of the iterations through it, for its mover.
     reward :: Integer,
     -- | The iterations through it.
-    visits :: Natural,
+    visits :: Natural.Type.Natural,
     -- | The iterations reaching its node in a world offering it (SO-ISMCTS's
     -- availability count).
-    available :: Natural,
+    available :: Natural.Type.Natural,
     -- | The decisions after it.
     child :: Node
   }
@@ -859,7 +859,7 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
   let scale = maybe 1 (\(lowest, highest) -> max 1 (highest - lowest)) range
       seats = Game.consulting registry (Map.fromList [(seat, policyOf registry budget) | seat <- Map.keys (GameState.players world)])
       final = TurnRegisters.turnNumber (GameState.turn world) + SearchBudget.turns budget
-      go :: Natural -> Maybe Node -> [([Edge], Edge)] -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m ([([Edge], Edge)], PlayerId.PlayerId -> Integer)
+      go :: Natural.Type.Natural -> Maybe Node -> [([Edge], Edge)] -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m ([([Edge], Edge)], PlayerId.PlayerId -> Integer)
       go left at path picks program =
         breathe >> case program of
           Program.Return (result, _) -> pure (reverse path, (`score` result))
@@ -1219,7 +1219,7 @@ rollout :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudg
 rollout registry budget weights breathe restart pid picked world =
   let seats = Game.consulting registry (Map.fromList [(seat, policyOf registry budget) | seat <- Map.keys (GameState.players world)])
       final = TurnRegisters.turnNumber (GameState.turn world) + SearchBudget.turns budget
-      go :: Natural -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m Integer
+      go :: Natural.Type.Natural -> [Pick] -> Program.Program (Asked.Asked GameState.GameState) (Result.Result, GameState.GameState) -> Game.Play m Integer
       go left picks program =
         breathe >> case program of
           Program.Return (result, _) -> pure (score pid result)
@@ -1424,7 +1424,7 @@ greedyAction gs menu =
 -- effect harms, `chooser` or what they control where it helps. The rest of a
 -- slot's count, and a slot with no polarity, is drawn at random from the
 -- other recipients.
-polarTargets :: (Monad m) => PlayerId.PlayerId -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> GameState.GameState -> Map.Map SlotName.SlotName (Natural, Set.Set Recipient.Recipient) -> State.StateT Generator.Type.Generator m (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
+polarTargets :: (Monad m) => PlayerId.PlayerId -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> GameState.GameState -> Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> State.StateT Generator.Type.Generator m (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
 polarTargets chooser effects gs =
   let choose slot (count, legal) = do
         let polarity = Polarity.slotPolarity slot effects

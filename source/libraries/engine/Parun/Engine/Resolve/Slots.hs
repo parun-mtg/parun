@@ -13,9 +13,8 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
@@ -145,7 +144,6 @@ import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.EachCardInHand as EachCardInHand
 import qualified Parun.Types.Earthbend as Earthbend
-import Parun.Types.Effect (Effect)
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryAttack as EntryAttack
@@ -178,7 +176,6 @@ import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
@@ -230,8 +227,7 @@ import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindowOf as NextWindowOf
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.ObjectRef (ObjectRef)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
@@ -252,9 +248,8 @@ import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
-import Parun.Types.PlayerRef (PlayerRef)
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerSlot as PlayerSlot
@@ -271,7 +266,6 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Types.Reach as Reach
-import Parun.Types.Recipient (Recipient)
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RedirectDamage as RedirectDamage
@@ -303,10 +297,9 @@ import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SkipPhase as SkipPhase
-import Parun.Types.SlotArity (SlotArity)
 import qualified Parun.Types.SlotArity as SlotArity
 import qualified Parun.Types.SlotCount as SlotCount
-import Parun.Types.SlotName (SlotName)
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
@@ -351,16 +344,16 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- apiece (a slot read through an ObjectRef can hold CR 601.2c's "up to two").
 -- These combinators join, taking the conservative arity wherever two reads
 -- disagree; written out rather than left to Map's left-biased Monoid.
-joinTwo :: Map.Map SlotName SlotArity -> Map.Map SlotName SlotArity -> Map.Map SlotName SlotArity
+joinTwo :: Map.Map SlotName.SlotName SlotArity.SlotArity -> Map.Map SlotName.SlotName SlotArity.SlotArity -> Map.Map SlotName.SlotName SlotArity.SlotArity
 joinTwo = Map.unionWith min
 
-joinSlots :: [Map.Map SlotName SlotArity] -> Map.Map SlotName SlotArity
+joinSlots :: [Map.Map SlotName.SlotName SlotArity.SlotArity] -> Map.Map SlotName.SlotName SlotArity.SlotArity
 joinSlots = foldr joinTwo Map.empty
 
-oneSlot :: SlotName -> Map.Map SlotName SlotArity
+oneSlot :: SlotName.SlotName -> Map.Map SlotName.SlotName SlotArity.SlotArity
 oneSlot slot = Map.singleton slot SlotArity.One
 
-insertOne :: SlotName -> Map.Map SlotName SlotArity -> Map.Map SlotName SlotArity
+insertOne :: SlotName.SlotName -> Map.Map SlotName.SlotName SlotArity.SlotArity -> Map.Map SlotName.SlotName SlotArity.SlotArity
 insertOne slot = joinTwo (oneSlot slot)
 
 -- | The count a Repeat reads before its first run, if it runs a counted
@@ -400,7 +393,7 @@ moreTimes again = case again of
 --     Breaker, Into the Wilds, Wild Evocation). Classified by filterSlotsOf, as
 --     an effect's own Filter is: that arm reads the whole GROUP a slot names,
 --     and the atoms that read one thing are Filter.singularSlots'.
-quantitySlots :: Quantity.Type.Quantity -> Map.Map SlotName SlotArity
+quantitySlots :: Quantity.Type.Quantity -> Map.Map SlotName.SlotName SlotArity.SlotArity
 quantitySlots quantity =
   joinSlots
     ( Map.union
@@ -411,7 +404,7 @@ quantitySlots quantity =
     )
 
 -- The slots a CR 608.2g repetition's budget reads, Rod of Absorption's X.
-repetitionSlots :: CastRepetition.CastRepetition -> Map.Map SlotName SlotArity
+repetitionSlots :: CastRepetition.CastRepetition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 repetitionSlots = joinSlots . fmap quantitySlots . repetitionQuantities
 
 -- The Quantities a CR 608.2g repetition carries: Rod of Absorption's weight
@@ -483,7 +476,7 @@ tokenBoxQuantities card =
 -- destination other than the battlefield, which Parun.CardSpec lints.
 -- CR 110.2a's instructed player and CR 303.4f's host chooser, the references
 -- an entry rider holds.
-riderPlayerRefs :: EntryRiders.EntryRiders count ability -> [PlayerRef]
+riderPlayerRefs :: EntryRiders.EntryRiders count ability -> [PlayerRef.PlayerRef]
 riderPlayerRefs riders =
   let instructed = case EntryRiders.under riders of
         EntryController.Instructed who -> [who]
@@ -494,7 +487,7 @@ riderPlayerRefs riders =
         Nothing -> []
    in instructed <> chooser
 
-riderSlots :: EntryRiders.EntryRiders count ability -> Map.Map SlotName SlotArity
+riderSlots :: EntryRiders.EntryRiders count ability -> Map.Map SlotName.SlotName SlotArity.SlotArity
 riderSlots riders =
   let attacked = case EntryRiders.attacking riders of
         Just (EntryAttack.SameAs slot) -> oneSlot slot
@@ -521,7 +514,7 @@ riderSlots riders =
 -- each of its slots at arity Many; the rest name
 -- none, and the arms below carry the reason for each arity that is not
 -- self-evident.
-playerRefSlots :: PlayerRef -> Map.Map SlotName SlotArity
+playerRefSlots :: PlayerRef.PlayerRef -> Map.Map SlotName.SlotName SlotArity.SlotArity
 playerRefSlots ref = case ref of
   -- Every player the slot names is excluded -- CR 104.2c's winning team is
   -- several.
@@ -562,14 +555,14 @@ playerRefSlots ref = case ref of
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 
 -- The slots an AffectedPlayers reads. Only Named and AllBut do, and only ever one player.
-affectedPlayersSlots :: AffectedPlayers.AffectedPlayers SlotName -> Map.Map SlotName SlotArity
+affectedPlayersSlots :: AffectedPlayers.AffectedPlayers SlotName.SlotName -> Map.Map SlotName.SlotName SlotArity.SlotArity
 affectedPlayersSlots affected = case affected of
   AffectedPlayers.Scoped _ -> Map.empty
   AffectedPlayers.Named slot -> Map.singleton slot SlotArity.One
   AffectedPlayers.AllBut slot -> Map.singleton slot SlotArity.One
 
 -- The slots a Chooser reads: only BoundInSlot, and only ever one player.
-chooserSlots :: Chooser.Chooser -> Map.Map SlotName SlotArity
+chooserSlots :: Chooser.Chooser -> Map.Map SlotName.SlotName SlotArity.SlotArity
 chooserSlots chooser = case chooser of
   Chooser.TheController -> Map.empty
   Chooser.EachInScope -> Map.empty
@@ -579,7 +572,7 @@ chooserSlots chooser = case chooser of
 -- The slots a ZoneScope reads. Only InSlot names one, and at arity Many: the
 -- reader takes the whole recipient set, so "each of up to two target players'
 -- graveyards" would be seen whole.
-zoneScopeSlots :: ZoneScope.ZoneScope -> Map.Map SlotName SlotArity
+zoneScopeSlots :: ZoneScope.ZoneScope -> Map.Map SlotName.SlotName SlotArity.SlotArity
 zoneScopeSlots scope = case scope of
   ZoneScope.Scoped _ -> Map.empty
   ZoneScope.InSlot slot -> Map.singleton slot SlotArity.Many
@@ -602,7 +595,7 @@ zoneScopeSlots scope = case scope of
 -- The PlayerRefs the four per-player arms hold are taken from
 -- objectRefPlayerRefs below rather than arm by arm, so no arm of the case names
 -- one.
-objectRefSlots :: ObjectRef -> Map.Map SlotName SlotArity
+objectRefSlots :: ObjectRef.ObjectRef -> Map.Map SlotName.SlotName SlotArity.SlotArity
 objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRefs ref))) $ case ref of
   ObjectRef.InSlot slot -> Map.singleton slot SlotArity.Many
   -- InSlot's read of the slot, never a target (CR 115.10a).
@@ -727,7 +720,7 @@ chosenPermanentsQuantities choice = Foldable.toList (HowMany.quantity (ChosenPer
 totalCapQuantities :: Maybe TotalCap.TotalCap -> [Quantity.Type.Quantity]
 totalCapQuantities = foldMap (\(TotalCap.MkTotalCap weight most) -> [weight, most])
 
-objectRefQuantities :: ObjectRef -> [Quantity.Type.Quantity]
+objectRefQuantities :: ObjectRef.ObjectRef -> [Quantity.Type.Quantity]
 objectRefQuantities ref = case ref of
   ObjectRef.InSlot _ -> []
   ObjectRef.EachMatching _ -> []
@@ -785,7 +778,7 @@ objectRefQuantities ref = case ref of
 -- reads from here, so a reference dropped here stops being reported there.
 --
 -- No wildcard, objectRefQuantities' discipline above.
-objectRefPlayerRefs :: ObjectRef -> [PlayerRef]
+objectRefPlayerRefs :: ObjectRef.ObjectRef -> [PlayerRef.PlayerRef]
 objectRefPlayerRefs ref = case ref of
   ObjectRef.InSlot _ -> []
   ObjectRef.EachMatching _ -> []
@@ -837,7 +830,7 @@ objectRefPlayerRefs ref = case ref of
 
 -- The refs a group to choose among names: a pile's slot, and no ref for the
 -- sectors, which are designations.
-groupingRefs :: Grouping.Grouping -> [ObjectRef]
+groupingRefs :: Grouping.Grouping -> [ObjectRef.ObjectRef]
 groupingRefs grouping = case grouping of
   Grouping.Sectors -> []
   Grouping.Piles slots -> fmap ObjectRef.InSlot (NonEmpty.toList slots)
@@ -853,7 +846,7 @@ groupingRefs grouping = case grouping of
 -- they cannot come to disagree about which opcodes hold a ref. A field
 -- WIDENED to an ObjectRef is what nothing forces (#2729); slotsOf's corpus
 -- lints and Parun.CardSpec's planted objectRefPositions pay for that.
-effectObjectRefs :: Effect card ability -> [ObjectRef]
+effectObjectRefs :: Effect.Effect card ability -> [ObjectRef.ObjectRef]
 effectObjectRefs effect = case effect of
   -- The batch CR 702.85b's actions choose from.
   Effect.AsYouCascade slot -> [ObjectRef.InSlot slot]
@@ -889,7 +882,7 @@ effectObjectRefs effect = case effect of
 -- environment (CR 603.7c) rather than enumerating it -- save the player its
 -- onset names, which the arming itself reads.
 -- Exhaustive, not over Parun.Engine.Children: a classification, each arm choosing which nested references (a duration's, a rider's, an onset's) it joins.
-effectPlayerRefs :: Effect card ability -> [PlayerRef]
+effectPlayerRefs :: Effect.Effect card ability -> [PlayerRef.PlayerRef]
 effectPlayerRefs effect = case effect of
   Effect.DealDamage {} -> []
   Effect.Fight {} -> []
@@ -1132,7 +1125,7 @@ effectPlayerRefs effect = case effect of
     Nothing -> []
 
 -- CR 701.10f: whose pool a production doubles (ManaProduction.Pooled).
-productionPlayerRefs :: ManaProduction.ManaProduction -> [PlayerRef]
+productionPlayerRefs :: ManaProduction.ManaProduction -> [PlayerRef.PlayerRef]
 productionPlayerRefs production = case production of
   ManaProduction.OfType _ -> []
   ManaProduction.OneOf _ -> []
@@ -1153,7 +1146,7 @@ productionPlayerRefs production = case production of
 -- "could produce" filter names (Squandered Resources' sacrificed land, CR
 -- 106.7), and those a colour-among filter names (Omnath, Locus of All's
 -- looked-at card).
-productionSlots :: ManaProduction.ManaProduction -> Map.Map SlotName SlotArity
+productionSlots :: ManaProduction.ManaProduction -> Map.Map SlotName.SlotName SlotArity.SlotArity
 productionSlots production = case production of
   ManaProduction.OfType _ -> Map.empty
   ManaProduction.OneOf _ -> Map.empty
@@ -1171,7 +1164,7 @@ productionSlots production = case production of
   ManaProduction.ManaCostOf _ -> Map.empty
 
 -- The slots a MonarchTarget reads: only the targeted arm names one.
-monarchTargetSlots :: MonarchTarget.MonarchTarget -> Map.Map SlotName SlotArity
+monarchTargetSlots :: MonarchTarget.MonarchTarget -> Map.Map SlotName.SlotName SlotArity.SlotArity
 monarchTargetSlots target = case target of
   MonarchTarget.TheController -> Map.empty
   MonarchTarget.ControllerOfSource -> Map.empty
@@ -1179,21 +1172,21 @@ monarchTargetSlots target = case target of
 
 -- WithController reads one target; BetweenTargets takes both sides out of one
 -- slot (CR 601.2c) and so must see the whole set.
-exchangeSidesSlots :: ExchangeSides.ExchangeSides -> Map.Map SlotName SlotArity
+exchangeSidesSlots :: ExchangeSides.ExchangeSides -> Map.Map SlotName.SlotName SlotArity.SlotArity
 exchangeSidesSlots sides = case sides of
   ExchangeSides.WithController slot -> Map.singleton slot SlotArity.One
   ExchangeSides.BetweenTargets slot -> Map.singleton slot SlotArity.Many
 
 -- The ObjectRef one side of a CR 701.12g exchange holds: a power or a
 -- toughness names its creature, a life total names none.
-exchangedObjectRefs :: ExchangedValue.ExchangedValue -> [ObjectRef]
+exchangedObjectRefs :: ExchangedValue.ExchangedValue -> [ObjectRef.ObjectRef]
 exchangedObjectRefs value = case value of
   ExchangedValue.LifeTotal _ -> []
   ExchangedValue.Power ref -> [ref]
   ExchangedValue.Toughness ref -> [ref]
 
 -- exchangedObjectRefs' twin one type over: a life total names its player.
-exchangedPlayerRefs :: ExchangedValue.ExchangedValue -> [PlayerRef]
+exchangedPlayerRefs :: ExchangedValue.ExchangedValue -> [PlayerRef.PlayerRef]
 exchangedPlayerRefs value = case value of
   ExchangedValue.LifeTotal ref -> [ref]
   ExchangedValue.Power _ -> []
@@ -1203,7 +1196,7 @@ exchangedPlayerRefs value = case value of
 -- one slot -- CR 601.2c's target or CR 608.2d's choices -- and so must see the
 -- whole set, where WithSource reads the one permanent beside CR 113.7's source
 -- object.
-controlSidesSlots :: ControlSides.ControlSides -> Map.Map SlotName SlotArity
+controlSidesSlots :: ControlSides.ControlSides -> Map.Map SlotName.SlotName SlotArity.SlotArity
 controlSidesSlots sides = case sides of
   ControlSides.WithinSlot slot -> Map.singleton slot SlotArity.Many
   ControlSides.WithSource slot -> Map.singleton slot SlotArity.One
@@ -1219,11 +1212,11 @@ controlSidesSlots sides = case sides of
 -- slotsOf over an instruction sequence that runs with `defined` already bound:
 -- each instruction's reads, less `defined` and what the instructions ahead of
 -- it bind (CR 608.2c).
-sequenceSlots :: Set SlotName -> [Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Map.Map SlotName SlotArity
+sequenceSlots :: Set.Set SlotName.SlotName -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Map.Map SlotName.SlotName SlotArity.SlotArity
 sequenceSlots defined = joinSlots . snd . List.mapAccumL (\seen effect -> (seen <> boundSlots effect, Map.withoutKeys (slotsOf effect) seen)) defined
 
 -- Exhaustive, not over Parun.Engine.Children: a classification, every slot judged a read or a definition, at its reader's arity.
-slotsOf :: Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName SlotArity
+slotsOf :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectRefs effect))) (joinSlots (fmap playerRefSlots (effectPlayerRefs effect)))) $ case effect of
   -- The dealer is a read like any other (CR 120.2b), and of every object the
   -- slot names: each deals (CR 608.2f), and an amount reading that slot reads
@@ -1664,7 +1657,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
 -- against. durationSlots' twin one type over, and read by effectPlayerRefs
 -- rather than here, so the slot it names reaches Parun.EffectLintSpec's singly-read classification the way every other
 -- reference does.
-durationPlayerRefs :: Duration.Duration -> [PlayerRef]
+durationPlayerRefs :: Duration.Duration -> [PlayerRef.PlayerRef]
 durationPlayerRefs duration = case duration of
   Duration.UntilEndOfNextTurnOf ref -> [ref]
   Duration.UntilNextTurnOf ref -> [ref]
@@ -1691,14 +1684,14 @@ durationPlayerRefs duration = case duration of
 
 -- CR 610.3: the one object whose leaving ends the move
 -- (Parun.Engine.MoveDuration.watchedObject).
-moveDurationSlots :: MoveDuration.MoveDuration -> Map.Map SlotName SlotArity
+moveDurationSlots :: MoveDuration.MoveDuration -> Map.Map SlotName.SlotName SlotArity.SlotArity
 moveDurationSlots duration = case duration of
   MoveDuration.UntilLeavesTheBattlefield watched -> foldMap oneSlot watched
   MoveDuration.UntilAnOpponentBecomesTheMonarch -> Map.empty
   MoveDuration.UntilAPlayerPlaneswalks -> Map.empty
 
 -- CR 611.2b: only ForAsLongAs carries a Quantity, through its Condition.
-durationSlots :: Duration.Duration -> Map.Map SlotName SlotArity
+durationSlots :: Duration.Duration -> Map.Map SlotName.SlotName SlotArity.SlotArity
 durationSlots duration = case duration of
   Duration.UntilEndOfTurn -> Map.empty
   Duration.Indefinite -> Map.empty
@@ -1737,7 +1730,7 @@ durationSlots duration = case duration of
   Duration.UntilEvent (DurationEvent.CardCast _) -> Map.empty
 
 -- Both sides of a comparison are a Quantity, and either may read a slot.
-conditionSlots :: Condition.Type.Condition -> Map.Map SlotName SlotArity
+conditionSlots :: Condition.Type.Condition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 conditionSlots condition = case condition of
   Condition.Type.Compares c ->
     joinTwo (quantitySlots (Compares.measured c)) (quantitySlots (Compares.threshold c))
@@ -1782,7 +1775,7 @@ conditionSlots condition = case condition of
 -- and are not missing: what one of those reads is a whole effect's worth of
 -- reads rather than a Filter or a Quantity, so replacementRowEffects below
 -- declares them and replacementRowSlots joins slotsOf over the answer.
-replacementRowReads :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
+replacementRowReads :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 replacementRowReads re = case re of
   -- The rewrite is a Zone, a LibraryPosition and Bools (Parun.Types.ZoneChangeR),
   -- plus a linked trigger's effects replacementRowEffects answers for; only
@@ -1854,7 +1847,7 @@ addFilter filter_ (filters, quantities) = (filter_ : filters, quantities)
 -- is only sound if this list is complete -- a rewrite read left out is a slot the
 -- installed row does not carry, and the Filter or Quantity that wanted it then
 -- answers vacuously at the event.
-entryRewriteReads :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
+entryRewriteReads :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 entryRewriteReads rewrite = case rewrite of
   -- CR 707.9e's additional counters are Quantities beside the eligible filter,
   -- and read at the entry exactly as the CR 614.1c row's below are.
@@ -1989,9 +1982,9 @@ drawRewriteReads rewrite = case rewrite of
 -- row, replacementRowSlots' posture (Vexing Shusher's "target spell"). A
 -- spend-as-though clause's Filters too, which the player walk passes whole: Grell
 -- Philosopher's "those abilities" is IsBound Binding.thisAbility.
-playerEffectFilterSlots :: PlayerEffect.Type.PlayerEffect -> Map.Map SlotName SlotArity
+playerEffectFilterSlots :: PlayerEffect.Type.PlayerEffect -> Map.Map SlotName.SlotName SlotArity.SlotArity
 playerEffectFilterSlots =
-  let filters :: Filter.Type.Filter Keyword.Type.Keyword -> Functor.Const [Map.Map SlotName SlotArity] (Filter.Type.Filter Keyword.Type.Keyword)
+  let filters :: Filter.Type.Filter Keyword.Type.Keyword -> Functor.Const [Map.Map SlotName.SlotName SlotArity.SlotArity] (Filter.Type.Filter Keyword.Type.Keyword)
       filters = Functor.Const . pure . filterSlotsOf
       spending = Children.spendManaAsThoughChildren Children.manaLeaves {Children.manaCriterion = filters}
    in joinSlots . Functor.getConst . Children.playerEffectChildren Children.playerEffectLeaves {Children.playerFilter = filters, Children.playerSpending = spending}
@@ -2002,14 +1995,14 @@ playerEffectFilterSlots =
 -- CR 614.1c's WithCounters, CR 702.37b's and DrawRewrite.KeepOneOfTopThenDraw's
 -- count can carry one, as can a damage Scale's AddMore. The two capture sites take Map.keysSet, so the arity reaches only slotsOf's
 -- Replace arm.
-replacementRowSlots :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Map.Map SlotName SlotArity
+replacementRowSlots :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 replacementRowSlots re =
   let (filters, quantities) = replacementRowReads re
    in joinSlots (fmap filterSlotsOf filters <> fmap quantitySlots quantities <> fmap slotsOf (replacementRowEffects re) <> fmap relationSlots (relationsOf re))
 
 -- The slot a ControllerRelation.InSlot names, at arity Many: the install bakes
 -- every player the slot holds (Parun.Engine.Resolve.Arms.Objects's Effect.Replace arm).
-relationSlots :: ControllerRelation.ControllerRelation -> Map.Map SlotName SlotArity
+relationSlots :: ControllerRelation.ControllerRelation -> Map.Map SlotName.SlotName SlotArity.SlotArity
 relationSlots rel = case rel of
   ControllerRelation.InSlot slot -> Map.singleton slot SlotArity.Many
   ControllerRelation.Related _ -> Map.empty
@@ -2093,7 +2086,7 @@ overRelations f re = case re of
 -- damage-replacement/, whose nested Destroy reads a slot its DamageR pattern
 -- does not name: dropping this answer leaves that slot unannounced at cast (CR
 -- 601.2c) and uncaptured at install (CR 609.7a).
-replacementRowEffects :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+replacementRowEffects :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 replacementRowEffects re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> entryRewriteEffects rewrite
   -- CR 615.5's rider and CR 614.1a's instead-effects both, and in that order:
@@ -2141,7 +2134,7 @@ replacementRowEffects re = case re of
 
 -- The program an ENTRY rewrite runs. entryRewriteReads' discipline: no wildcard,
 -- so a second arm that nests one is asked here rather than losing its reads.
-entryRewriteEffects :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+entryRewriteEffects :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.RunEffects effects -> Foldable.toList effects
   -- CR 707.9g's linked trigger is not run by the rewrite: it resolves as its own
@@ -2181,7 +2174,7 @@ entryRewriteEffects rewrite = case rewrite of
 
 -- The program a DAMAGE rewrite runs. entryRewriteEffects' twin, and its
 -- discipline: no wildcard.
-damageRewriteEffects :: DamageRewrite.DamageRewrite (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
+damageRewriteEffects :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.RunEffects effects -> Foldable.toList effects
   DamageRewrite.PreventAll -> []
@@ -2210,7 +2203,7 @@ tokenPlusReads plus = case plus of
   TokenPlus.Instead _ -> []
   TokenPlus.InsteadCopies copied -> [copied]
 
-damageRewriteReads :: DamageRewrite.DamageRewrite (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
+damageRewriteReads :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 damageRewriteReads rewrite = case rewrite of
   DamageRewrite.RedirectMatching f -> ([f], [])
   DamageRewrite.Redirect _ -> ([], [])
@@ -2237,23 +2230,23 @@ damageRewriteReads rewrite = case rewrite of
 -- One Filter's slot reads, each at the arity its atom reads it with
 -- (Filter.slotArities): Many for an atom taking the whole set, which since
 -- Binding.objectsBySlot is every target of a multi-target slot at resolution too.
-filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName SlotArity
+filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
 filterSlotsOf = Filter.slotArities
 
 -- filterSlotsOf over a per-quality bound's Filter, and quantitySlots over its
 -- tally's members Count: every card type names no slot.
-onePerSlotsOf :: OnePer.OnePer -> Map.Map SlotName SlotArity
+onePerSlotsOf :: OnePer.OnePer -> Map.Map SlotName.SlotName SlotArity.SlotArity
 onePerSlotsOf per = case per of
   OnePer.ColorAmong among -> filterSlotsOf among
   OnePer.CardType among -> foldMap (\(KeywordTally.MkKeywordTally within filter_) -> quantitySlots (Quantity.Type.Count (Count.Type.MkCount within filter_ Aggregation.Members))) among
 
 -- filterSlotsOf over a sweep's optional Filter: none names no slot.
-maybeFilterSlots :: Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Map.Map SlotName SlotArity
+maybeFilterSlots :: Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 maybeFilterSlots = maybe Map.empty filterSlotsOf
 
 -- A CR 615.5 rider's slot reads, less the reserved amount and source slots that
 -- Parun.Engine.Resolve.Effect.runPreventionRider binds as the rider runs.
-riderSlotsOf :: Seq.Seq (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Map.Map SlotName SlotArity
+riderSlotsOf :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 riderSlotsOf rider =
   Map.withoutKeys
     (joinSlots (fmap slotsOf (Foldable.toList rider)))
@@ -2273,7 +2266,7 @@ riderSlotsOf rider =
 -- The Quantities nested in this effect's ObjectRefs are taken from
 -- effectObjectRefs here rather than arm by arm, so no arm of the case below
 -- names a ref.
-slotsAreExhaustive :: Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+slotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 slotsAreExhaustive effect = all (all Quantity.slotsAreExhaustive . objectRefQuantities) (effectObjectRefs effect) && ownSlotsAreExhaustive effect
 
 -- slotsAreExhaustive's half that is not an ObjectRef's: this opcode's own
@@ -2282,7 +2275,7 @@ slotsAreExhaustive effect = all (all Quantity.slotsAreExhaustive . objectRefQuan
 -- No wildcard: a new opcode must answer here as well as in slotsOf. The `{}`
 -- arms answer a constant, so a new FIELD on one is not forced.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
-ownSlotsAreExhaustive :: Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+ownSlotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ownSlotsAreExhaustive effect = case effect of
   Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _) -> all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
   Effect.Fight {} -> True
@@ -2602,7 +2595,7 @@ conditionHasRead wanted condition = case condition of
 -- how a Quantity nested in an ObjectRef went unread once (#2729), so those are
 -- taken from effectObjectRefs ahead of the case and no arm below names one.
 -- Exhaustive, not over Parun.Engine.Children: a classification, each arm choosing which of its positions can make the read.
-hasRead :: StaticRead.StaticRead -> [Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
+hasRead :: StaticRead.StaticRead -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
 hasRead wanted =
   let isX = wanted == StaticRead.ReadsX
       -- A ref's filter too: Ugin, the Spirit Dragon's "mana value X or less".
@@ -2845,7 +2838,7 @@ hasRead wanted =
 -- deliberately: a wildcard would file a new bind position under "binds nothing"
 -- in both the dataflow lint and that sweep, with no diagnostic.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
-boundSlots :: Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set SlotName
+boundSlots :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 boundSlots effect = case effect of
   -- CR 400.7: the incarnation minted at the destination.
   Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ _ mSlot _ _ _) -> foldMap Set.singleton mSlot
@@ -3159,12 +3152,12 @@ boundSlots effect = case effect of
 -- names SEVERAL (Binding.oneBySlot). Parun.AbilitySlotLintSpec's "no
 -- multi-target slot is read one at a time" keeps a card from aiming one of those
 -- at such a reader.
-legalOne :: SlotName -> Map.Map SlotName (Set Recipient) -> Maybe Recipient
+legalOne :: SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe Recipient.Recipient
 legalOne slot legal = Map.lookup slot (Binding.oneBySlot legal)
 
 -- The same read for a reader that takes them ALL, CR 608.2b's illegal ones
 -- already dropped.
-legalMany :: SlotName -> Map.Map SlotName (Set Recipient) -> [Recipient]
+legalMany :: SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient]
 legalMany slot legal = Set.toList (Map.findWithDefault Set.empty slot legal)
 
 -- The players a PlayerRef names DURING a resolution, read from the slots this
@@ -3173,7 +3166,7 @@ legalMany slot legal = Set.toList (Map.findWithDefault Set.empty slot legal)
 -- who controlled or owned an object the clause has already moved. Nobody where
 -- that reading is unanswerable: an unfilled or illegal slot is a no-op (CR
 -- 608.2b). In PlayerId order; a caller with an ordering rule imposes it.
-playerRefPlayers :: Map.Map SlotName (Set Recipient) -> ObjectId -> ObjectId -> PlayerId -> GameState -> PlayerRef -> [PlayerId]
+playerRefPlayers :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> [PlayerId.PlayerId]
 playerRefPlayers legal resolving source controller gs =
   Maybe.fromMaybe [] . Players.named (resolutionReads legal resolving source controller gs) gs
 
@@ -3183,7 +3176,7 @@ playerRefPlayers legal resolving source controller gs =
 -- the range Plane.rangePerspective gives it. A plural object read also sees
 -- the groups this resolution bound (Binding.objectsBySlot), Destroy's
 -- `permanents` among them; the singular one keeps to `legal`.
-resolutionReads :: Map.Map SlotName (Set Recipient) -> ObjectId -> ObjectId -> PlayerId -> GameState -> Players.Reads
+resolutionReads :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Players.Reads
 resolutionReads legal resolving source controller gs =
   let groups = Binding.objectsBySlot legal (slotBindings resolving gs)
    in (Players.resolution (`Projection.controllerWithLastKnown` gs) (`Game.ownerWithLastKnown` gs) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
@@ -3200,7 +3193,7 @@ resolutionReads legal resolving source controller gs =
 -- After them, the same read over the chooser's ownZones, where the chooser ref
 -- names one seat; Parun.Codec.ChosenPermanents refuses the ref that can name
 -- several beside ownZones.
-chosenCandidates :: Map.Map SlotName (Set Recipient) -> ObjectId -> PlayerId -> ObjectId -> GameState -> ChosenPermanents.ChosenPermanents -> [ObjectId]
+chosenCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ChosenPermanents.ChosenPermanents -> [ObjectId.ObjectId]
 chosenCandidates legal resolving controller source gs choice =
   shared <> case playerRefPlayers legal resolving source controller gs (ChosenPermanents.chooser choice) of
     [pid] -> concatMap (`inZoneOf` pid) (Set.toList (ChosenPermanents.ownZones choice))
@@ -3233,7 +3226,7 @@ chosenCandidates legal resolving controller source gs choice =
 -- leave such a card silently sweeping in its own target. It is also what answers
 -- a CONTROLLER-relative conjunct -- Tovolar's "Human Werewolves you control" is
 -- `HeldBy Controller You`, read against CR 109.5's perspective.
-battlefieldMatching :: Map.Map SlotName (Set Recipient) -> ObjectId -> PlayerId -> ObjectId -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId]
+battlefieldMatching :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 battlefieldMatching legal resolving controller source gs filter_ =
   let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
       viewOf = Projection.viewsOf gs
@@ -3271,7 +3264,7 @@ battlefieldMatching legal resolving controller source gs filter_ =
 -- CR 508.1b / 608.2h: what each creature the slot holds is attacking, read live,
 -- or off CR 608.2h's record for one that has left (Game.attackTargetWithLastKnown).
 -- A creature attacking nothing (CR 506.4c) names nothing.
-attackedBy :: Map.Map SlotName (Set Recipient) -> ObjectId -> PlayerId -> ObjectId -> GameState -> SlotName -> [AttackTarget.AttackTarget]
+attackedBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> [AttackTarget.AttackTarget]
 attackedBy legal resolving controller source gs slot =
   ListUtils.nubOrd (Maybe.mapMaybe (`Game.attackTargetWithLastKnown` gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
 
@@ -3306,7 +3299,7 @@ attackedBy legal resolving controller source gs slot =
 -- own order. `forEachOrder` is where CR 608.2f's secondary sentence
 -- and CR 701.44d's per-seat choice open, and both ask rather than reading this
 -- order.
-objectRefObjects :: Map.Map SlotName (Set Recipient) -> ObjectId -> PlayerId -> ObjectId -> GameState -> ObjectRef -> [ObjectId]
+objectRefObjects :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ObjectRef.ObjectRef -> [ObjectId.ObjectId]
 objectRefObjects legal resolving controller source gs ref = case ref of
   ObjectRef.InSlot slot -> case slotGroup slot resolving gs of
     -- The slot names every object bound there as a group, all at once. Ahead of
@@ -3597,7 +3590,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
         matches oid = Filter.matches context (viewOfCard oid) filter_
         weighs oid = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving oid weight)
         walkDown remaining oids =
-          if remaining <= (0 :: Natural)
+          if remaining <= (0 :: Natural.Natural)
             then []
             else case oids of
               [] -> []
@@ -3640,12 +3633,12 @@ objectRefObjects legal resolving controller source gs ref = case ref of
 
 -- The CARDS in one player's library, top first (CR 401.2): a token shuffled in
 -- is there until CR 704.5d removes it (CR 111.7), and is not a card.
-libraryCards :: PlayerId -> GameState -> [ObjectId]
+libraryCards :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 libraryCards = Game.cardsIn Zone.Library
 
 -- The cards in one player's library, or in their side deck of this kind, top
 -- first (CR 401.2 / 901.3).
-deckCards :: Maybe SideDeck.SideDeck -> PlayerId -> GameState -> [ObjectId]
+deckCards :: Maybe SideDeck.SideDeck -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 deckCards deck pid gs = case deck of
   Nothing -> libraryCards pid gs
   Just kind -> Game.sideDeckOf kind (Plane.deckHolder kind pid gs) gs
@@ -3656,7 +3649,7 @@ deckCards deck pid gs = case deck of
 -- and the resolution's own slots ride along: Deadly Brew's "another permanent
 -- card" reads `IsBound` over the slot its own sacrifice defined, which a bare
 -- contextFor would answer False for on every candidate.
-graveyardCardsOf :: Filter.Context -> GameState -> PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId]
+graveyardCardsOf :: Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 graveyardCardsOf context gs pid filter_ =
   let viewOf = Projection.viewsOf gs
    in List.sort
@@ -3673,7 +3666,7 @@ graveyardCardsOf context gs pid filter_ =
 --
 -- NOT sorted, where the graveyard sibling sorts: the candidates keep the zone's
 -- own order, which no rule reads (CR 402.3). Narrowing must not reorder.
-handCardsOf :: Filter.Context -> GameState -> PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId]
+handCardsOf :: Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 handCardsOf context gs pid filter_ =
   let viewOf = Projection.viewsOf gs
    in Filter.amongCandidates context viewOf filter_ (Game.cardsIn Zone.Hand pid gs)
@@ -3681,7 +3674,7 @@ handCardsOf context gs pid filter_ =
 -- The cards in ONE player's library matching the filter: handCardsOf one
 -- hidden zone over, and SORTED, graveyardCardsOf's order: CR 401.2 keeps the
 -- library's order from everyone, so the candidates must not carry it.
-libraryCardsOf :: Filter.Context -> GameState -> PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId]
+libraryCardsOf :: Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 libraryCardsOf context gs pid filter_ =
   let viewOf = Projection.viewsOf gs
    in List.sort
@@ -3692,7 +3685,7 @@ libraryCardsOf context gs pid filter_ =
 
 -- The cards in ONE player's hidden zone matching the filter: handCardsOf or
 -- libraryCardsOf, each keeping its own order.
-hiddenCardsOf :: HiddenZone.HiddenZone -> Filter.Context -> GameState -> PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId]
+hiddenCardsOf :: HiddenZone.HiddenZone -> Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 hiddenCardsOf zone = case zone of
   HiddenZone.Hand -> handCardsOf
   HiddenZone.Library -> libraryCardsOf
@@ -3710,7 +3703,7 @@ hiddenCardsOf zone = case zone of
 --
 -- Less a phased-out member (CR 702.26b), which every reader of a group owes:
 -- thatcher-revolt-phased-out-token-outlives-the-sacrifice is the board.
-slotGroup :: SlotName -> ObjectId -> GameState -> Maybe (Seq.Seq ObjectId)
+slotGroup :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> Maybe (Seq.Seq ObjectId.ObjectId)
 slotGroup slot resolving gs = Seq.filter (`Map.notMember` GameState.phasedOut gs) <$> Binding.objectsOf slot (resolvingBindings resolving gs)
 
 -- The bindings of the object whose own resolution this is, live while it is still
@@ -3727,7 +3720,7 @@ slotGroup slot resolving gs = Seq.filter (`Map.notMember` GameState.phasedOut gs
 -- (Parun.Engine.Resolve.Common's overHolderBindings), so the two cannot drift; the
 -- READ prefers the live board, since rule 702.50a's epic files its archive entry
 -- while the spell is still on the stack and that entry must not answer for it.
-resolvingBindings :: ObjectId -> GameState -> Map.Map SlotName Binding.Type.Binding
+resolvingBindings :: ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding
 resolvingBindings resolving gs = case Game.lookupObject resolving gs of
   Just obj -> Object.bindings obj
   Nothing -> maybe Map.empty Object.bindings (Map.lookup resolving (Snapshots.stackArchive (GameState.snapshots gs)))
@@ -3762,7 +3755,7 @@ resolvingBindings resolving gs = case Game.lookupObject resolving gs of
 -- alike, which each overlaid the names for themselves until Petra Sphinx wanted
 -- them at an ObjectRef's own filter too, see #2992. What holds a CARD to the
 -- positions this fills is Parun.FilterPositionLintSpec, not this function.
-effectContext :: GameState -> ObjectId -> PlayerId -> ObjectId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName Binding.Type.Binding -> Filter.Context
+effectContext :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContext gs resolving controller source legal bindings =
   -- CR 115.1's "could target", for Beamsplitter Mage's "choose one of those
   -- creatures" (framedByRetargets).
@@ -3805,7 +3798,7 @@ effectContext gs resolving controller source legal bindings =
 -- through Projection.framedBySlots with the narrowed map rather than by
 -- overriding slotObjects, so every slot-derived field (names, controllers,
 -- toughness) reads that one object too.
-effectContextNaming :: SlotName -> ObjectId -> GameState -> ObjectId -> PlayerId -> ObjectId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName Binding.Type.Binding -> Filter.Context
+effectContextNaming :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContextNaming slot oid gs resolving controller source legal bindings =
   Projection.framedBySlots
     gs
@@ -3814,14 +3807,14 @@ effectContextNaming slot oid gs resolving controller source legal bindings =
 
 -- Every object a resolution's TARGET slots name, CR 608.2b's legal ones only:
 -- what effectViewOf below answers through CR 608.2h's last-known reader.
-effectTargetObjects :: Map.Map SlotName (Set Recipient) -> Set ObjectId
+effectTargetObjects :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId.ObjectId
 effectTargetObjects = foldMap (Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList)
 
 -- The GROUP bindings a resolution has made so far, read LIVE off the resolving
 -- object (CR 608.2c): a slot an earlier clause of this same resolution defined is
 -- part of the state a later one is read against, which is exactly what "from
 -- among them" needs. By the name the effect wrote, as slotGroup above reads it.
-slotBindings :: ObjectId -> GameState -> Map.Map SlotName Binding.Type.Binding
+slotBindings :: ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding
 slotBindings = resolvingBindings
 
 -- CR 608.2h's reader for one resolution: Projection.viewWithLastKnown, which
@@ -3853,7 +3846,7 @@ slotBindings = resolvingBindings
 -- sacrificed (PlayerSacrifices.permanents).
 --
 -- Any other id keeps viewWithLastKnown's blank for a gone object.
-effectViewOf :: ObjectId -> ObjectId -> Map.Map SlotName (Set Recipient) -> GameState -> ObjectId -> Maybe Filter.View
+effectViewOf :: ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View
 effectViewOf resolving source legal gs =
   let named = effectTargetObjects (Binding.recipientsBySlot legal (slotBindings resolving gs))
    in \oid ->
@@ -3876,7 +3869,7 @@ effectViewOf resolving source legal gs =
 -- Comeuppance's "damage from a creature source" asks it of a source that may
 -- have left before its CR 615.5 rider runs, and Parun.DamageReplacementSpec's "a
 -- creature source that has left is still a creature source" proves it.
-matchingFromAmong :: Map.Map SlotName (Set Recipient) -> ObjectId -> PlayerId -> ObjectId -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId] -> [ObjectId]
+matchingFromAmong :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 matchingFromAmong legal resolving controller source gs filter_ members =
   let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
       viewOf = effectViewOf resolving source legal gs
@@ -3904,7 +3897,7 @@ matchingFromAmong legal resolving controller source gs filter_ members =
 --
 -- The last two are one claim, and Parun.CardSpec's "an enchant slot reads no slot,
 -- printed or granted" sweep is what states it: neither may read anything.
-targetSlotSlots :: TargetSlot.TargetSlot -> Map.Map SlotName SlotArity
+targetSlotSlots :: TargetSlot.TargetSlot -> Map.Map SlotName.SlotName SlotArity.SlotArity
 targetSlotSlots slot =
   -- CR 601.2c's "that player" of a "for each opponent" slot is bound by the
   -- slot itself (Target.announcedSlots), so it is not a read of anything else.
@@ -3951,7 +3944,7 @@ targetSlotSlots slot =
 
 -- Every slot a whole MODE reads: every clause's (clauseSlots), and every slot
 -- a target slot's own pool, filter or bound names.
-modeSlots :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName SlotArity
+modeSlots :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 modeSlots mode =
   joinSlots
     [ joinSlots (fmap clauseSlots (Foldable.toList (Mode.clauses mode))),
@@ -3965,7 +3958,7 @@ modeSlots mode =
 -- reads would otherwise dangle, and CR 702.33g's "that part of the ability"
 -- (Parun.Engine.Cast.clauseTargetSlotNames) is the clause whole: Risk Factor's
 -- target opponent is named only by its asker.
-clauseSlots :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName SlotArity
+clauseSlots :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 clauseSlots clause =
   joinSlots
     [ joinSlots (fmap slotsOf (Foldable.toList (Clause.effects clause))),
@@ -4002,7 +3995,7 @@ clauseSlots clause =
 -- which the gate substitutes before any component reads it
 -- (Parun.Engine.Resolve.Common.gateCostOf), so Warden's "endures X" reads no
 -- slot.
-payGateSlots :: PayGate.PayGate -> Map.Map SlotName SlotArity
+payGateSlots :: PayGate.PayGate -> Map.Map SlotName.SlotName SlotArity.SlotArity
 payGateSlots gate =
   joinSlots
     [ playerRefSlots (PayGate.payer gate),
@@ -4020,7 +4013,7 @@ payGateSlots gate =
 
 -- The slot a target pool draws its candidates from, if it draws them from one
 -- (CR 400.1's per-player graveyard), read singly.
-poolSlot :: Pool.Pool -> Map.Map SlotName SlotArity
+poolSlot :: Pool.Pool -> Map.Map SlotName.SlotName SlotArity.SlotArity
 poolSlot pool = case pool of
   Pool.Creatures -> Map.empty
   Pool.Players -> Map.empty
@@ -4049,7 +4042,7 @@ poolSlot pool = case pool of
 -- Every slot a TRIGGERED ability reads: each mode's (modeSlots), its shared
 -- clauses', its CR 603.4 intervening "if"'s, and its fixed amounts'. CR
 -- 805.4d's "refers to that player" is asked of it.
-triggeredAbilitySlots :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName SlotArity
+triggeredAbilitySlots :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 triggeredAbilitySlots ability =
   joinSlots
     ( maybe Map.empty conditionSlots (TriggeredAbility.intervening ability)
@@ -4089,7 +4082,7 @@ namedCopyQuantities x = case OfferNamedCopy.names x of
 -- funnel (Parun.Engine.TargetRestriction reads it). Every caller holds an object
 -- it has just looked up on the stack, so the Spell an object of no kind gets is
 -- never answered.
-resolvingKind :: ObjectId -> GameState -> StackObjectKind.StackObjectKind
+resolvingKind :: ObjectId.ObjectId -> GameState.GameState -> StackObjectKind.StackObjectKind
 resolvingKind resolving gs = Maybe.fromMaybe StackObjectKind.Spell (Game.stackObjectKind resolving gs)
 
 -- | CR 607.2a's name for the ability resolving as `resolving`: an activated or
@@ -4097,7 +4090,7 @@ resolvingKind resolving gs = Maybe.fromMaybe StackObjectKind.Spell (Game.stackOb
 -- exiling abilities of an object, and how one another object lent names its
 -- pair (Binding.isLinkedExile, CR 607.5). Nothing for every other kind of
 -- object, none of which carries a name a reference could state.
-resolvingAbilityName :: ObjectId -> GameState -> Maybe AbilityName.AbilityName
+resolvingAbilityName :: ObjectId.ObjectId -> GameState.GameState -> Maybe AbilityName.AbilityName
 resolvingAbilityName resolving gs = case fmap Object.source (Game.lookupObject resolving gs) of
   Nothing -> Nothing
   Just src -> case src of
@@ -4114,14 +4107,14 @@ resolvingAbilityName resolving gs = case fmap Object.source (Game.lookupObject r
 
 -- The ref a Parun.Types.RestrictedCreatures names, when its Named arm does; the
 -- Matching arm is a Filter, read by matchingSlots instead.
-namedRefs :: RestrictedCreatures.RestrictedCreatures ObjectRef -> [ObjectRef]
+namedRefs :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef -> [ObjectRef.ObjectRef]
 namedRefs restricted = case restricted of
   RestrictedCreatures.Named ref -> [ref]
   RestrictedCreatures.Matching _ -> []
 
 -- The slots a Matching class's Filter reads (CR 611.2c), Search's reading; a
 -- Named ref is reported at the head by namedRefs.
-matchingSlots :: RestrictedCreatures.RestrictedCreatures ObjectRef -> Map.Map SlotName SlotArity
+matchingSlots :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef -> Map.Map SlotName.SlotName SlotArity.SlotArity
 matchingSlots restricted = case restricted of
   RestrictedCreatures.Named _ -> Map.empty
   RestrictedCreatures.Matching f -> filterSlotsOf f
@@ -4131,7 +4124,7 @@ matchingSlots restricted = case restricted of
 -- applied. Off the face rather than off modesOf, which has no room for CR
 -- 303.4a's enchant slot. Both readers -- the fizzle test and resolveSpellWith's
 -- per-effect skip -- go through this, so they cannot disagree.
-targetSlotsOf :: Object.Object -> ObjectId -> GameState -> Face.Face Card.Type.Card -> Map.Map SlotName TargetSlot.TargetSlot
+targetSlotsOf :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> Face.Face Card.Type.Card -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 targetSlotsOf obj oid gs face =
   if Keyword.castOverloaded (Object.castUsing obj)
     then
@@ -4170,7 +4163,7 @@ targetSlotsOf obj oid gs face =
 --
 -- Read off the LIVE bindings rather than off what an announcement chose, which
 -- is what makes it answer for a copy whose targets CR 707.10c has just changed.
-targetsOnStack :: ObjectId -> GameState -> Map.Map SlotName (Set Recipient)
+targetsOnStack :: ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 targetsOnStack oid gs =
   Maybe.fromMaybe Map.empty $ do
     obj <- Game.lookupObject oid gs
@@ -4193,7 +4186,7 @@ targetsOnStack oid gs =
 -- announcement and Parun.Engine.Stack's resolution -- read the modal unrewritten,
 -- so a rewrite here would describe a slot neither of them announced. Whenever CR
 -- 612 does have to reach an ability on the stack, all three move together.
-stackTargetSlots :: Object.Object -> ObjectId -> GameState -> Map.Map SlotName TargetSlot.TargetSlot
+stackTargetSlots :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 stackTargetSlots obj oid gs =
   let chosen = Binding.modesOf (Object.bindings obj)
       fromFace = maybe Map.empty (targetSlotsOf obj oid gs) (Projection.spellFaceOf oid gs)
@@ -4247,7 +4240,7 @@ stackTargetSlots obj oid gs =
 --
 -- An original that has left the stack is read as it last existed (CR 608.2h),
 -- through lastKnownOriginal below.
-copyRetargets :: PlayerId -> ObjectId -> GameState -> [Recipient] -> [(Recipient, Map.Map SlotName (Set Recipient))]
+copyRetargets :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> [(Recipient.Recipient, Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))]
 copyRetargets perspective judged live candidates = Maybe.fromMaybe [] $ do
   let gs = lastKnownOriginal judged live
   obj <- Game.lookupObject judged gs
@@ -4274,7 +4267,7 @@ copyRetargets perspective judged live candidates = Maybe.fromMaybe [] $ do
 -- 608.2h the copy is made even when the Growth was countered first" (Ivy,
 -- Gleeful Spellthief) and "CR 608.2h Zada still copies a Growth countered while
 -- the trigger waited" prove the stated and the for-each roads.
-lastKnownOriginal :: ObjectId -> GameState -> GameState
+lastKnownOriginal :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 lastKnownOriginal original gs = case (Game.lookupObject original gs, Map.lookup original (Snapshots.stackArchive (GameState.snapshots gs))) of
   (Nothing, Just obj) -> gs {GameState.objects = Map.insert original obj (GameState.objects gs)}
   _ -> gs
@@ -4286,7 +4279,7 @@ lastKnownOriginal original gs = case (Game.lookupObject original gs, Map.lookup 
 -- disagree: both checks and effectContext frame through here. Judged from the
 -- original's controller (CR 109.5), copyForEachTargets' seat, and off its last
 -- known information where it has left the stack (CR 608.2h).
-framedByRetargets :: GameState -> Map.Map SlotName Binding.Type.Binding -> Filter.Context -> Filter.Context
+framedByRetargets :: GameState.GameState -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context -> Filter.Context
 framedByRetargets live bindings context =
   let objects = Binding.objectsOfSlots (Binding.recipientsBySlot (Binding.targetsOf bindings) bindings)
       couldTarget candidate original =

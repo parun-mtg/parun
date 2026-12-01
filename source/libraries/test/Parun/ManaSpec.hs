@@ -26,7 +26,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -2419,7 +2419,7 @@ workhorseSpec s registry = Spec.describe s "Workhorse" $ do
 -- nothing else on the board. The counters are placed by hand rather than by CR
 -- 614.1c so that the two counts a case wants differ in the counters ALONE; the
 -- entry rewrite has its own case above.
-workhorseBoard :: Printing.Printing -> Natural -> (ObjectId.ObjectId, GameState.GameState)
+workhorseBoard :: Printing.Printing -> Natural.Natural -> (ObjectId.ObjectId, GameState.GameState)
 workhorseBoard horse counters =
   let (horseId, gs) = S.addPermanent horse S.alice (Setup.emptyGame S.bothPlayers)
    in (horseId, S.addCounter CounterKind.PlusOnePlusOne counters horseId gs)
@@ -2513,7 +2513,7 @@ dynamoConduitSpec s registry = Spec.describe s "Synthetic Dynamo Conduit" $ do
 
 -- Alice with `conduits` Synthetic Dynamo Conduits, `energy` energy counters and
 -- nothing else.
-dynamoConduitBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Natural -> m GameState.GameState
+dynamoConduitBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Natural.Natural -> m GameState.GameState
 dynamoConduitBoard s registry conduits energy = do
   conduit <- S.printingOf s registry "Synthetic Dynamo Conduit"
   pure (S.addPlayerCounter PlayerCounterKind.Energy energy S.alice (alicePermanents (replicate conduits conduit)))

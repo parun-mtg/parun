@@ -1,7 +1,7 @@
 module Parun.Types.PendingTrigger where
 
 import qualified Data.Map.Strict as Map
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Card as Card
@@ -66,7 +66,7 @@ data PendingTrigger = MkPendingTrigger
     -- (two granters' grants are unequal, Parun.Engine.Binding.acquiredFrom).
     -- The allowance Parun.Engine.Event.withinTriggerLimit gives a "triggers
     -- only once" rider, since those instances are equal values.
-    copies :: Natural,
+    copies :: Natural.Natural,
     -- | CR 113.7a: the delayed abilities the source's rules text declared as
     -- this ability TRIGGERED (PC.delayedAbilities), which Engine.placeBorne
     -- hands to the stack object. Read as it triggered rather than at

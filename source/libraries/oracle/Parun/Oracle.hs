@@ -18,7 +18,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Continuous as Continuous
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Effect as Effect
@@ -374,7 +374,7 @@ restrictions rs = case rs of
   [] -> Text.empty
 
 -- | How many times: "once", "twice", "three times".
-times :: Natural -> Text.Text
+times :: Natural.Natural -> Text.Text
 times n = case n of
   1 -> Text.pack "once"
   2 -> Text.pack "twice"

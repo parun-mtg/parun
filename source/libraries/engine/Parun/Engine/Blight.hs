@@ -17,20 +17,20 @@ module Parun.Engine.Blight where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 
 -- | CR 701.68a's candidate set: every creature this player controls, UNNARROWED
@@ -42,7 +42,7 @@ import qualified Parun.Types.Prompt as Prompt
 -- ASCENDING, so both `blight`'s single-candidate shortcut and a transcript are
 -- deterministic -- Parun.Engine.Amass's posture, and Parun.Engine.Ring.tempt's
 -- before it.
-candidates :: PlayerId -> GameState.GameState -> [ObjectId]
+candidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 candidates pid gs = List.sort (filter (\oid -> Projection.isCreatureOf oid gs) (Projection.controls pid gs))
 
 -- | CR 701.68b's pool for a blight the player CHOOSES -- a cost, CR 601.2h's or
@@ -51,7 +51,7 @@ candidates pid gs = List.sort (filter (\oid -> Projection.isCreatureOf oid gs) (
 -- Proved by data/scenarios/suncleanser/'s
 -- a-blight-cost-goes-on-the-creature-suncleanser-did-not-name.json and its
 -- twins.
-payable :: PlayerId -> GameState.GameState -> [ObjectId]
+payable :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 payable pid gs = filter (\oid -> not (CounterRestriction.prohibited oid CounterKind.MinusOneMinusOne gs)) (candidates pid gs)
 
 -- | CR 701.68a's pool for a blight an effect INSTRUCTS: `payable` where it holds
@@ -62,7 +62,7 @@ payable pid gs = filter (\oid -> not (CounterRestriction.prohibited oid CounterK
 -- 608.2d a mandatory blight refuses the creature that can't take the counter"
 -- and "CR 701.68d Solemnity keeps every counter off and the Chronicler still
 -- triggers".
-instructed :: PlayerId -> GameState.GameState -> [ObjectId]
+instructed :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 instructed pid gs = case payable pid gs of
   [] -> candidates pid gs
   able -> able
@@ -82,7 +82,7 @@ instructed pid gs = case payable pid gs of
 -- causes: no creature, the one the rule names, and an effect saying -1\/-1
 -- counters can't be put on it (`payable`). No rule caps the counters a creature
 -- can bear, so a 1\/1 takes blight 5 as readily as blight 1.
-canBlight :: PlayerId -> GameState.GameState -> Bool
+canBlight :: PlayerId.PlayerId -> GameState.GameState -> Bool
 canBlight pid gs = not (null (payable pid gs))
 
 -- | CR 701.68a: put N -1\/-1 counters on a creature this player controls.
@@ -118,7 +118,7 @@ canBlight pid gs = not (null (payable pid gs))
 -- process is "put N -1\/-1 counters on a creature you control", so the
 -- creature is chosen whatever N is, and CR 701.68c's "blighted creature" is that
 -- creature.
-blight :: (PlayerId -> GameState.GameState -> [ObjectId]) -> CounterCause.CounterCause -> ObjectId -> Natural -> Game (Maybe ObjectId)
+blight :: (PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]) -> CounterCause.CounterCause -> ObjectId.ObjectId -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
 blight pool cause resolving n = do
   let pid = CounterCause.putter cause
   gs <- State.get

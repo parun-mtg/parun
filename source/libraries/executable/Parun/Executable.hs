@@ -13,7 +13,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Benchmark
 import qualified Parun.Benchmark.Config
 import qualified Parun.Codec.Card as Card
@@ -217,7 +217,7 @@ oracleCommand arguments = bare "oracle" "" [] (Just 0) arguments >> oracle
 -- | The config of a command taking no option but the usage's, under the usage
 -- of its name and positional arguments ('Bare.Flag.usage'), those checked
 -- against the names required and the most allowed; or the exit refusing it.
-bare :: String -> String -> [String] -> Maybe Natural -> [String] -> IO Bare.Config.Config
+bare :: String -> String -> [String] -> Maybe Natural.Natural -> [String] -> IO Bare.Config.Config
 bare name positional required most arguments = CommandLine.configured (Bare.Flag.usage name positional) Bare.Config.help (Bare.Flag.fromArguments arguments >>= uncurry (Bare.Config.fromFlags required most))
 
 -- | Reads script/ingest/candidates.jq's reduction of MTGJSON's AtomicCards and

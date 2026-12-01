@@ -7,7 +7,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Web.Attribute as Attribute
@@ -17,7 +17,7 @@ import qualified Parun.Web.Patch as Patch
 diff :: Html.Html msg -> Html.Html msg -> Seq.Seq (Patch.Patch msg)
 diff = diffAt Seq.empty
 
-diffAt :: Seq.Seq Natural -> Html.Html msg -> Html.Html msg -> Seq.Seq (Patch.Patch msg)
+diffAt :: Seq.Seq Natural.Type.Natural -> Html.Html msg -> Html.Html msg -> Seq.Seq (Patch.Patch msg)
 diffAt path old new = case (old, new) of
   (Html.MkText a, Html.MkText b) | a == b -> Seq.empty
   (Html.MkElement o, Html.MkElement n)
@@ -30,7 +30,7 @@ diffAt path old new = case (old, new) of
 propertyMap :: Seq.Seq (Attribute.Attribute msg) -> Map.Map Text.Text Text.Text
 propertyMap = Foldable.foldl' (\m attribute -> case attribute of Attribute.MkProperty name value -> Map.insert name value m; Attribute.MkOn _ _ -> m) Map.empty
 
-properties :: Seq.Seq Natural -> Seq.Seq (Attribute.Attribute msg) -> Seq.Seq (Attribute.Attribute msg) -> Seq.Seq (Patch.Patch msg)
+properties :: Seq.Seq Natural.Type.Natural -> Seq.Seq (Attribute.Attribute msg) -> Seq.Seq (Attribute.Attribute msg) -> Seq.Seq (Patch.Patch msg)
 properties path old new =
   let before = propertyMap old
       after = propertyMap new
@@ -40,13 +40,13 @@ properties path old new =
 
 -- | Nothing where one view keys its children and the other does not, which
 -- replaces the element.
-children :: Seq.Seq Natural -> Html.Children msg -> Html.Children msg -> Maybe (Seq.Seq (Patch.Patch msg))
+children :: Seq.Seq Natural.Type.Natural -> Html.Children msg -> Html.Children msg -> Maybe (Seq.Seq (Patch.Patch msg))
 children path old new = case (old, new) of
   (Html.MkUnkeyed o, Html.MkUnkeyed n) -> Just $ unkeyed path o n
   (Html.MkKeyed o, Html.MkKeyed n) -> Just $ keyed path o n
   _ -> Nothing
 
-unkeyed :: Seq.Seq Natural -> Seq.Seq (Html.Html msg) -> Seq.Seq (Html.Html msg) -> Seq.Seq (Patch.Patch msg)
+unkeyed :: Seq.Seq Natural.Type.Natural -> Seq.Seq (Html.Html msg) -> Seq.Seq (Html.Html msg) -> Seq.Seq (Patch.Patch msg)
 unkeyed path old new =
   let common = Seq.zip old new
       changed = Foldable.fold $ Seq.mapWithIndex (\i (o, n) -> diffAt (path Seq.|> Int.toNaturalSaturating i) o n) common
@@ -59,7 +59,7 @@ unkeyed path old new =
 -- | Each new child takes the DOM node of the first unclaimed old child with
 -- its key; the arrangement comes first, then each kept child's own patches
 -- at its new index.
-keyed :: Seq.Seq Natural -> Seq.Seq (Text.Text, Html.Html msg) -> Seq.Seq (Text.Text, Html.Html msg) -> Seq.Seq (Patch.Patch msg)
+keyed :: Seq.Seq Natural.Type.Natural -> Seq.Seq (Text.Text, Html.Html msg) -> Seq.Seq (Text.Text, Html.Html msg) -> Seq.Seq (Patch.Patch msg)
 keyed path old new =
   let unclaimed = Map.fromListWith (flip (<>)) . Foldable.toList $ Seq.mapWithIndex (\i (key, html) -> (key, [(Int.toNaturalSaturating i, html)])) old
       claim (pool, sources) (key, html) = case Map.lookup key pool of
@@ -102,7 +102,7 @@ applyOne patch = case patch of
       Html.MkElement node -> fmap Html.MkElement $ f node
       Html.MkText _ -> Nothing
 
-modifyAt :: Seq.Seq Natural -> (Html.Html msg -> Maybe (Html.Html msg)) -> Html.Html msg -> Maybe (Html.Html msg)
+modifyAt :: Seq.Seq Natural.Type.Natural -> (Html.Html msg -> Maybe (Html.Html msg)) -> Html.Html msg -> Maybe (Html.Html msg)
 modifyAt path f html = case Seq.viewl path of
   Seq.EmptyL -> f html
   i Seq.:< rest -> case html of

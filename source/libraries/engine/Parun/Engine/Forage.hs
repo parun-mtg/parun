@@ -25,13 +25,13 @@ import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.ForageMode as ForageMode
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Subtype as Subtype
@@ -44,7 +44,7 @@ import qualified Parun.Types.Zone as Zone
 -- In the graveyard's own order (CR 404.2), which is the order Game.zoneMembers
 -- answers, so the forced-choice shortcut below and a transcript are
 -- deterministic.
-exileCandidates :: PlayerId -> GameState.GameState -> [ObjectId]
+exileCandidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 exileCandidates = Game.cardsIn Zone.Graveyard
 
 -- | CR 701.61a's second candidate set: every permanent this player controls with
@@ -57,7 +57,7 @@ exileCandidates = Game.cardsIn Zone.Graveyard
 --
 -- ASCENDING, so the single-Food shortcut below and a transcript are
 -- deterministic -- Parun.Engine.Blight.candidates' posture.
-foodCandidates :: PlayerId -> GameState.GameState -> [ObjectId]
+foodCandidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 foodCandidates pid gs =
   List.sort (filter (\oid -> Set.member Subtype.Food (Projection.subtypesOf oid gs)) (Projection.controls pid gs))
 
@@ -73,7 +73,7 @@ foodCandidates pid gs =
 -- `admitted` says which Foods the sacrifice half may take: every one for an
 -- effect's forage, and for a cost's those CR 101.2 leaves sacrificeable
 -- (Parun.Engine.Cost.withoutForbiddenPayments' Yasharn, Implacable Earth).
-canForage :: (ObjectId -> Bool) -> PlayerId -> GameState.GameState -> Bool
+canForage :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
 canForage admitted pid gs = length (exileCandidates pid gs) >= 3 || any admitted (foodCandidates pid gs)
 
 -- | CR 701.61a: exile three cards from this player's graveyard, or sacrifice a
@@ -101,7 +101,7 @@ canForage admitted pid gs = length (exileCandidates pid gs) >= 3 || any admitted
 --
 -- `admitted` is canForage's: a Food it refuses is not a candidate, so a board
 -- whose only Foods it refuses offers the exile half alone.
-forage :: Settle.Settle -> (ObjectId -> Bool) -> PlayerId -> ObjectId -> Game Bool
+forage :: Settle.Settle -> (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
 forage settle admitted pid resolving = do
   gs <- State.get
   let cards = exileCandidates pid gs

@@ -13,7 +13,6 @@ import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.PlayerId as PlayerId
@@ -29,7 +28,7 @@ import qualified Parun.Types.Teams as Teams
 -- The ranges are CR 809.6a's minima, which at three players a team are CR
 -- 809.3a's 1 for a general and 2 for an emperor. CR 809.4's starting emperor is
 -- Parun.Engine.Setup.randomEmperorFirst.
-setUp :: Teams.Teams -> Emperors.Emperors -> GameState -> Maybe GameState
+setUp :: Teams.Teams -> Emperors.Emperors -> GameState.GameState -> Maybe GameState.GameState
 setUp teams emperors gs =
   let set =
         gs
@@ -69,7 +68,7 @@ ranges teams emperors seats =
 -- departures -- the teammates still playing of each departing emperor, losing
 -- when the emperor loses or concedes and drawing when the emperor draws. None
 -- outside the Emperor variant.
-fallsWith :: Departure.Departure -> [PlayerId.PlayerId] -> GameState -> [(Departure.Departure, PlayerId.PlayerId)]
+fallsWith :: Departure.Departure -> [PlayerId.PlayerId] -> GameState.GameState -> [(Departure.Departure, PlayerId.PlayerId)]
 fallsWith reason leaving gs =
   let settings = MatchScope.settings (GameState.match gs)
       emperors = GameSettings.emperors settings

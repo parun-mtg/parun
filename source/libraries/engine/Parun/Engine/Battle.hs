@@ -46,14 +46,14 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AttackTarget as AttackTarget
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
@@ -66,8 +66,7 @@ import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.LastKnown as LastKnown
@@ -89,7 +88,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
-import Parun.Types.TriggeredAbility (TriggeredAbility)
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -110,7 +109,7 @@ isBattle = Set.member CardType.Battle . PC.cardTypes
 -- CR 310.9a's choice is made once, as the battle enters, and CR 310.9f is what
 -- moves it afterwards. Every reader asks it fresh, so a designation that moves
 -- while an attack stands moves the defending player with it (CR 310.9d).
-protectorOf :: ObjectId.ObjectId -> GameState -> Maybe PlayerId.PlayerId
+protectorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 protectorOf oid gs = Object.protector =<< Game.lookupObject oid gs
 
 -- CR 608.2h for the same designation: who protected a battle that no longer
@@ -119,7 +118,7 @@ protectorOf oid gs = Object.protector =<< Game.lookupObject oid gs
 -- 508.1i's attack cost was paid, and "the protector of the battle that creature
 -- was attacking" then has no live object to read
 -- (Parun.Engine.Defender.playerOf's battle arm).
-lastKnownProtectorOf :: ObjectId.ObjectId -> GameState -> Maybe PlayerId.PlayerId
+lastKnownProtectorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 lastKnownProtectorOf oid gs = LastKnown.protector =<< Game.lastKnownOf oid gs
 
 -- CR 310.5 / CR 704.5x: is any attacking creature currently attacking this battle?
@@ -137,7 +136,7 @@ lastKnownProtectorOf oid gs = LastKnown.protector =<< Game.lastKnownOf oid gs
 --
 -- Reads Parun.Types.Combat directly rather than going through Parun.Engine.Combat,
 -- which imports THIS module for CR 310.5's attackable battles.
-isBeingAttacked :: ObjectId.ObjectId -> GameState -> Bool
+isBeingAttacked :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isBeingAttacked oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       names target = target == AttackTarget.OfBattle oid || target == AttackTarget.OfPlaneswalker oid
@@ -250,7 +249,7 @@ designateProtector ::
   PC.ProjectedCharacteristics ->
   PlayerId.PlayerId ->
   ObjectId.ObjectId ->
-  Game (Maybe PlayerId.PlayerId)
+  Game.Type.Game (Maybe PlayerId.PlayerId)
 designateProtector pc controller oid = do
   gs <- State.get
   Game.chooseAmong
@@ -287,7 +286,7 @@ designateProtector pc controller oid = do
 -- that name -- the reserved slot for the incarnation a card became -- and
 -- Parun.Engine.Resolve reads it live, since a resolving ability's target map is
 -- fixed before its effect fold begins.
-siegeDefeat :: TriggeredAbility Card (GrantedAbility.GrantedAbility Card)
+siegeDefeat :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 siegeDefeat =
   let -- "Exile it": the permanent the ability triggered from, which CR 113.7 binds
       -- under Binding.triggerSource. No entry riders and no stated origin zone --
@@ -336,12 +335,12 @@ siegeDefeat =
 -- read off PC.lostAbilities, as Projection's mint of CR 310.4b is. The scenario
 -- battle/cr-613-1f-a-stripped-siege-at-defense-0-is-buried-with-no-offer proves
 -- it.
-triggeredAbilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility Card (GrantedAbility.GrantedAbility Card)]
+triggeredAbilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 triggeredAbilitiesOf pc = if Set.member Subtype.Siege (battleTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc)) then [siegeDefeat] else []
 
 -- CR 122.1g / 310.4c: the defense counters on a permanent. Zero for an object the
 -- game does not hold, the answer Saga.loreOn gives for rule 715.3.
-defenseOn :: ObjectId.ObjectId -> GameState -> Natural
+defenseOn :: ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
 defenseOn oid gs = case Game.lookupObject oid gs of
   Nothing -> 0
   Just obj -> Map.findWithDefault 0 CounterKind.Defense (Object.counters obj)
@@ -372,7 +371,7 @@ defenseOn oid gs = case Game.lookupObject oid gs of
 -- The pending sources arrive as an ARGUMENT, awaitingChapter's reason widened:
 -- Parun.Engine.Event owns both the watermark and the CR 603 matcher, and this
 -- module sits below it. Parun.Engine.Sba hands in Event.triggeredSources.
-awaitingAbility :: Set.Set ObjectId.ObjectId -> GameState -> ObjectId.ObjectId -> Bool
+awaitingAbility :: Set.Set ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 awaitingAbility pending gs oid =
   let onStack sid = case fmap Object.source (Game.lookupObject sid gs) of
         Just (Source.OfTrigger triggered) -> TriggeredAbilitySource.source triggered == oid
@@ -409,7 +408,7 @@ awaitingAbility pending gs oid =
 -- (a Siege printed with defense 0).
 --
 -- Ascending, for Saga.sacrificing's reason.
-defeated :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Set.Set ObjectId.ObjectId -> GameState -> [ObjectId.ObjectId]
+defeated :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Set.Set ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 defeated pcs pending gs =
   let gone oid = case Map.lookup oid pcs of
         Nothing -> Nothing

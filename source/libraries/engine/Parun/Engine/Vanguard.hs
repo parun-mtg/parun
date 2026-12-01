@@ -37,7 +37,7 @@ module Parun.Engine.Vanguard where
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Plane as Plane
@@ -46,12 +46,11 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Face as Face
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Vanguard as Vanguard
@@ -73,7 +72,7 @@ isVanguardFace face = Set.member CardType.Vanguard (TypeLine.types (Face.typeLin
 -- singled out by rule 903.3, where a vanguard announces itself by its card type,
 -- and rule 313.2 means the object never changes zones and so never trades its id
 -- under CR 400.7.
-isVanguard :: ObjectId -> GameState -> Bool
+isVanguard :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isVanguard oid gs = maybe False isVanguardFace (Game.faceOf oid gs)
 
 -- | CR 113.6p: does an ability that STATES NO ZONE function here because of what
@@ -109,7 +108,7 @@ isVanguard oid gs = maybe False isVanguardFace (Game.faceOf oid gs)
 -- A plane, phenomenon or scheme card's do only while it is face up (CR 901.7,
 -- CR 904.8), which is membership in GameState.command rather than in a planar
 -- or scheme deck.
-functionsFromCommandZone :: ObjectId -> GameState -> Bool
+functionsFromCommandZone :: ObjectId.ObjectId -> GameState.GameState -> Bool
 functionsFromCommandZone oid gs = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfEmblem _) -> True
   Just (Source.OfCard _) -> isVanguard oid gs || (Conspiracy.isConspiracy oid gs && not (Conspiracy.isFaceDownConspiracy oid gs)) || ((Plane.isPlanarCard oid gs || Scheme.isScheme oid gs) && Set.member oid (GameState.command gs))
@@ -118,7 +117,7 @@ functionsFromCommandZone oid gs = case fmap Object.source (Game.lookupObject oid
 -- | CR 113.6 \/ 113.6p: the zone where this object's abilities that state no zone
 -- function -- the command zone for an object functionsFromCommandZone names, the
 -- battlefield otherwise.
-homeZoneOf :: ObjectId -> GameState -> Zone.Zone
+homeZoneOf :: ObjectId.ObjectId -> GameState.GameState -> Zone.Zone
 homeZoneOf oid gs = if functionsFromCommandZone oid gs then Zone.Command else Zone.Battlefield
 
 -- | CR 902.3 \/ 902.6: this player's vanguard card, which is theirs to own and
@@ -128,13 +127,13 @@ homeZoneOf oid gs = if functionsFromCommandZone oid gs then Zone.Command else Zo
 -- Parun.Legality.check passes brings: Deck.vanguard holds one (CR 902.1), and
 -- a vanguard card in a supplementary deck is misplaced. An unchecked deck can,
 -- so the tie is broken.
-vanguardOf :: PlayerId -> GameState -> Maybe ObjectId
+vanguardOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 vanguardOf pid gs = List.find (\oid -> isVanguard oid gs) (Game.zoneMembers Zone.Command pid gs)
 
 -- | CR 313.6 \/ 313.7: the modifiers this player's vanguard prints, if they have
 -- one. THE one reader of Face.vanguard in the engine, so that the three rules
 -- that consult the two numbers cannot disagree about which card they came from.
-modifiersOf :: PlayerId -> GameState -> Maybe Vanguard.Vanguard
+modifiersOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Vanguard.Vanguard
 modifiersOf pid gs = do
   oid <- vanguardOf pid gs
   face <- Game.faceOf oid gs
@@ -143,7 +142,7 @@ modifiersOf pid gs = do
 -- | The "you begin the game with" actions this player's vanguard prints
 -- (Face.gameStartActions), each beside the card taking it. Off the printed face,
 -- modifiersOf's reason: no copy effect reaches a vanguard card.
-gameStartActionsOf :: PlayerId -> GameState -> [(ObjectId, HandAction.HandAction Card.Card)]
+gameStartActionsOf :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, HandAction.HandAction Card.Card)]
 gameStartActionsOf pid gs = do
   oid <- Maybe.maybeToList (vanguardOf pid gs)
   face <- Maybe.maybeToList (Game.faceOf oid gs)
@@ -162,7 +161,7 @@ gameStartActionsOf pid gs = do
 --
 -- A player with no vanguard gets the base back unchanged, which is every game
 -- outside the variant.
-handSize :: Natural -> PlayerId -> GameState -> Natural
+handSize :: Natural.Natural -> PlayerId.PlayerId -> GameState.GameState -> Natural.Natural
 handSize base pid gs =
   Integer.toNaturalSaturating (toInteger base + maybe 0 Vanguard.handModifier (modifiersOf pid gs))
 
@@ -175,5 +174,5 @@ handSize base pid gs =
 -- took a player below zero would have them lose to that rule at once, which is
 -- what it says happens; none has ever been printed, the largest negative in the
 -- set being Ashnod's -8.
-lifeModifierOf :: PlayerId -> GameState -> Integer
+lifeModifierOf :: PlayerId.PlayerId -> GameState.GameState -> Integer
 lifeModifierOf pid gs = maybe 0 Vanguard.lifeModifier (modifiersOf pid gs)

@@ -10,9 +10,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
-import Data.Set (Set)
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
@@ -77,7 +76,6 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Convoking as Convoking
 import qualified Parun.Types.CopyCoverage as CopyCoverage
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostReduction as CostReduction
@@ -100,13 +98,11 @@ import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InZone as InZone
-import Parun.Types.Keyword (Keyword)
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
@@ -119,7 +115,6 @@ import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
-import Parun.Types.ManaSpending (ManaSpending)
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -129,7 +124,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Payment as Payment
 import qualified Parun.Types.PaymentMoment as PaymentMoment
@@ -144,7 +139,7 @@ import qualified Parun.Types.PlayBudget as PlayBudget
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
@@ -195,7 +190,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- Shared with the CR 307.5 window an ability can carry
 -- (ActivationRestriction.restrictionsOk) --
 -- see Turn.sorcerySpeedWindow for why there is one copy.
-sorcerySpeed :: PlayerId -> GameState -> Bool
+sorcerySpeed :: PlayerId.PlayerId -> GameState.GameState -> Bool
 sorcerySpeed = Turn.sorcerySpeedWindow
 
 -- CR 117.1a is the default this implements: the first sentence for an instant
@@ -215,12 +210,12 @@ sorcerySpeed = Turn.sorcerySpeedWindow
 -- The window the RULES give a spell, and not the whole of when it may be cast: a
 -- card may narrow this further with a printed restriction (CR 601.3), which
 -- `castable` conjoins separately through printedRestrictionsOk.
-timingOk :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+timingOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 timingOk pid oid name gs = timingWith (PlayerEffect.mayCastAsThoughItHadFlash pid oid gs) pid oid name gs
 
 -- timingOk with the player's flash permission answered by the caller, so
 -- flashRefusedAt and windowedCandidates below can ask the window without it.
-timingWith :: Bool -> PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+timingWith :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 timingWith flash pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just face -> instantSpeed oid face gs || flash || sorcerySpeed pid gs
@@ -246,11 +241,11 @@ timingWith flash pid oid name gs = case proposedFace oid name gs of
 --
 -- `spell` is Cost.asSpellProjected's answer on `gs`, which cardGatesOk shares
 -- among its conjuncts (#9709).
-cardTimingOk :: PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+cardTimingOk :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 cardTimingOk spell pid oid name gs = cardTimingWith spell (timingOk pid oid name gs) pid oid name gs
 
 -- cardTimingOk over a card window the caller has already answered.
-cardTimingWith :: PC.ProjectedCharacteristics -> Bool -> PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+cardTimingWith :: PC.ProjectedCharacteristics -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 cardTimingWith spell window pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just face ->
@@ -287,7 +282,7 @@ cardTimingWith spell window pid oid name gs = case proposedFace oid name gs of
 -- cr-601-2e-untimely-aluren-takes-back-protean-hydra-at-x-2-and-not-at-x-3,
 -- cr-601-2e-untimely-aluren-takes-back-a-hasty-hydra-cast-for-its-printed-cost
 -- and silver-scrutiny-* are the proof.
-flashRefusedAt :: PlayerId -> ObjectId -> CardName.CardName -> CandidateCost.CandidateCost -> Bool -> Integer -> GameState -> Bool
+flashRefusedAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> CandidateCost.CandidateCost -> Bool -> Integer -> GameState.GameState -> Bool
 flashRefusedAt pid oid name candidate lapsed manaValue gs =
   (lapsed || PlayerEffect.mayCastAsThoughItHadFlash pid oid gs)
     && not (timingWith False pid oid name gs)
@@ -326,7 +321,7 @@ flashRefusedAt pid oid name candidate lapsed manaValue gs =
 -- Priority is `timed`: an untimed cast is made under another effect's
 -- permission, which Spider Climb's ruling (2022-12-08) has create nothing. The
 -- scenarios spider-climb-* prove each limb.
-windowedCandidates :: Bool -> PlayerId -> ObjectId -> CardName.CardName -> GameState -> [CandidateCost.CandidateCost] -> [CandidateCost.CandidateCost]
+windowedCandidates :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> [CandidateCost.CandidateCost] -> [CandidateCost.CandidateCost]
 windowedCandidates timed pid oid name gs offered =
   let candidates = filter (\candidate -> Maybe.isNothing (CandidateCost.arms candidate) || (timed && not (sorcerySpeed pid gs))) offered
       ownWindow = timingWith False pid oid name gs
@@ -362,7 +357,7 @@ windowedCandidates timed pid oid name gs offered =
 -- measuring CR 708.2a's characteristics. Read off `Object.facing` for the same
 -- reason `asProposed` exists at all -- one stamped state, so a gate and the
 -- announcement it authorises cannot disagree.
-proposedFace :: ObjectId -> CardName.CardName -> GameState -> Maybe (Face.Face Card.Type.Card)
+proposedFace :: ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 proposedFace oid name gs = case fmap Object.facing (Game.lookupObject oid gs) of
   Nothing -> Nothing
   Just (Facing.FaceDown state) -> Just (Card.faceDownFace (FaceDownState.listed state))
@@ -391,7 +386,7 @@ proposedFace oid name gs = case fmap Object.facing (Game.lookupObject oid gs) of
 -- through PlayerEffect.mayCastAsThoughItHadFlash. Widening this one instead would
 -- say the Orrery gave every card in every zone the flash keyword, which is not
 -- what CR 702.8a's "the card it's on" means.
-instantSpeed :: ObjectId -> Face.Face Card.Type.Card -> GameState -> Bool
+instantSpeed :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 instantSpeed oid face gs = Card.isInstant face || flashOn oid (Just face) gs
 
 -- CR 702.8a: does this card carry flash where it now sits? The ONE reader of the
@@ -430,7 +425,7 @@ instantSpeed oid face gs = Card.isInstant face || flashOn oid (Just face) gs
 -- 2026-08-20 returns only Hydroelectric Specimen // Hydroelectric Laboratory,
 -- whose flash is on the creature front face). A land card printing flash is what
 -- would separate the limbs, and nothing in CR 305 or CR 702.8 forbids one.
-flashOn :: ObjectId -> Maybe (Face.Face Card.Type.Card) -> GameState -> Bool
+flashOn :: ObjectId.ObjectId -> Maybe (Face.Face Card.Type.Card) -> GameState.GameState -> Bool
 flashOn oid face gs =
   let projected = Projection.project oid gs
    in (any (Keyword.hasFlash . Face.keywordSet) face && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities projected)))
@@ -454,7 +449,7 @@ flashOn oid face gs =
 -- since a cast-scoped grant (Vedalken Orrery) says "cast" and never widens a
 -- land play (CR 305.1). A printing whose permission says PLAY rather than
 -- cast -- Scout's Warning -- moves this window too, by CR 601.1a.
-landTimingOk :: PlayerId -> ObjectId -> Maybe (Face.Face Card.Type.Card) -> GameState -> Bool
+landTimingOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (Face.Face Card.Type.Card) -> GameState.GameState -> Bool
 landTimingOk pid oid face board =
   Turn.sorcerySpeedWindow pid board
     || flashOn oid face board
@@ -510,7 +505,7 @@ landTimingOk pid oid face board =
 --
 -- `seed` is empty, or CR 601.2b's X alone where the gate asks at an X
 -- (fillableXs): a bound reading it then narrows as at CR 601.2c.
-targetable :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe Keyword -> PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+targetable :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 targetable seed castFor pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just printed ->
@@ -543,7 +538,7 @@ targetable seed castFor pid oid name gs = case proposedFace oid name gs of
 -- | CR 700.2e: the players who may choose this face's modes -- its caster, or,
 -- where the face names another chooser, those the caster may pick among
 -- (Players.chooserOffer, CR 801.5c's fallback included).
-modeChoosers :: PlayerId -> Face.Face Card.Type.Card -> GameState -> [PlayerId]
+modeChoosers :: PlayerId.PlayerId -> Face.Face Card.Type.Card -> GameState.GameState -> [PlayerId.PlayerId]
 modeChoosers pid face gs = case Face.modeChooser face of
   PlayerRelation.You -> [pid]
   relation -> Players.chooserOffer pid gs relation
@@ -551,7 +546,7 @@ modeChoosers pid face gs = case Face.modeChooser face of
 -- | CR 700.2e: the face as @chooser@'s choice leaves it -- every target slot's
 -- "that player" (Binding.modeChooser) baked to them (Target.bakeModal), so CR
 -- 601.2c's "target creatures that player controls" is answerable.
-chosenBy :: PlayerId -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
+chosenBy :: PlayerId.PlayerId -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
 chosenBy chooser face = case Face.modeChooser face of
   PlayerRelation.You -> face
   _ -> face {Face.spell = Target.bakeModal (Map.singleton Binding.modeChooser chooser) (Face.spell face)}
@@ -595,7 +590,7 @@ chosenBy chooser face = case Face.modeChooser face of
 -- `spell` is Cost.asSpellProjected's answer on `gs`, which payableDeclaring
 -- shares among this gate's readers of the spell (#9713); so do gateXs,
 -- readsAnnouncedX and the payableCostAt family below.
-payableCost :: (Cost Keyword -> [Natural] -> [Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableCost :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCost among modes extra spending narrowing spell pid oid gs cost = any (\x -> payableCostAt modes x extra spending narrowing spell pid oid gs cost) (among cost (gateXs spell pid oid gs cost))
 
 -- The values of X a gate asks a cost at, in ascending order: Activatable.gateXs',
@@ -610,7 +605,7 @@ payableCost among modes extra spending narrowing spell pid oid gs cost = any (\x
 -- with X (Cost.componentDemandGrowsWith, an announced sacrifice's past the
 -- matching permanents) or at CR 101.1's ceiling. A cost with neither keeps the
 -- least X, the only value the climb could not overrun.
-gateXs :: PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> [Natural]
+gateXs :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 gateXs spell pid oid gs cost =
   let least = leastX (Game.faceOf oid gs) cost
       ceiling_ = (\face -> Cost.maximumX pid oid face gs) =<< Game.faceOf oid gs
@@ -626,14 +621,14 @@ gateXs spell pid oid gs cost =
 -- Up the Night's "if you cast this spell this way, X can't be 0"), whichever
 -- is greater. The cost's binds only the candidate carrying it, proven by
 -- Parun.CostSpec's "Light Up the Night" group.
-leastX :: Maybe (Face.Face card) -> Cost Keyword -> Natural
+leastX :: Maybe (Face.Face card) -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
 leastX face cost = max (maybe 0 Face.minimumX face) (Cost.variableFloor cost)
 
 -- Whether this cost still carries an X that the spell's own CR 601.2f
 -- reduction reads (Cost.selfSentences, a perEach naming Binding.variableX).
 -- False once the X is substituted, so a measure of the announced cost reads
 -- the announced binding rather than one of its own.
-readsAnnouncedX :: PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> Cost Keyword -> GameState -> Bool
+readsAnnouncedX :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 readsAnnouncedX spell pid oid cost gs =
   Cost.hasVariable cost && any (Quantity.hasRead StaticRead.ReadsX . CostReduction.perEach) (Cost.selfSentences spell pid oid gs)
 
@@ -703,14 +698,14 @@ readsAnnouncedX spell pid oid cost gs =
 -- and ahead of the substitutes, which is where castProposed pays them
 -- (Cost.assistable): a caster with one Forest may propose Charging Binox beside a
 -- player holding seven Plains. Off Cost.spellKeywords, as castProposed reads it.
-payableCostAt :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableCostAt :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAt modes x extra spending narrowing spell pid oid gs =
   let pcs = Projection.projectAll gs
    in payableCostAtGiven modes pcs (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Projection.controlGrants gs) pcs pid gs) x extra spending narrowing spell pid oid gs
 
 -- `payableCost` with the board's projection and CR 601.2g supply sweep handed
 -- in, so an enumeration over a hand builds the projection once (#435).
-payableCostGiven :: (Cost Keyword -> [Natural] -> [Natural]) -> Map.Map ObjectId PC.ProjectedCharacteristics -> Mana.Sources -> [AppliedReduction.AppliedReduction] -> ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableCostGiven :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Mana.Sources -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostGiven among pcs sources extra spending narrowing spell pid oid gs cost = any (\x -> payableCostAtGiven Nothing pcs sources x extra spending narrowing spell pid oid gs cost) (among cost (gateXs spell pid oid gs cost))
 
 -- `payableCostAt` with the projection and sweep handed in.
@@ -724,7 +719,7 @@ payableCostGiven among pcs sources extra spending narrowing spell pid oid gs cos
 -- names, bound on the spell as castProposed binds the announced one: the cast is
 -- legal if SOME announcement complies (CR 601.2), and a reduction reading the
 -- count makes its least value its dearest.
-payableCostAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Map.Map ObjectId PC.ProjectedCharacteristics -> Mana.Sources -> Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableCostAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAtGiven modes pcs sources x extra spending narrowing spell pid oid gs cost =
   let -- A count bound on the spell changes its board, so its projection is taken afresh.
       spellOn counts bound = if Map.null counts then spell else Cost.asSpellProjected pid oid bound
@@ -739,10 +734,10 @@ payableCostAtGiven modes pcs sources x extra spending narrowing spell pid oid gs
 -- count is not monotone in it. The other counts are asked at 0 and X at `x`.
 -- Zero alone where no component's demand grows with the count
 -- (Cost.componentDemandGrowsWith), the only value the climb could not overrun.
-countValues :: PlayerId -> ObjectId -> GameState -> Natural -> Cost Keyword -> SlotName.SlotName -> [Natural]
+countValues :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural -> Cost.Type.Cost Keyword.Type.Keyword -> SlotName.SlotName -> [Natural.Type.Natural]
 countValues pid oid gs x cost slot =
   let atX = Cost.substituteX x cost
-      zeroed = Map.fromSet (const (0 :: Natural)) (Set.fromList (Cost.announcedCounts atX))
+      zeroed = Map.fromSet (const (0 :: Natural.Type.Natural)) (Set.fromList (Cost.announcedCounts atX))
       componentsAt n = Cost.componentsPayable Map.empty pid oid (Cost.Type.components (Cost.substituteCounts (Map.insert slot n zeroed) atX)) gs
    in if any (Cost.componentDemandGrowsWith slot) (Cost.Type.components atX)
         then 0 : takeWhile componentsAt [1 ..]
@@ -751,18 +746,18 @@ countValues pid oid gs x cost slot =
 -- CR 601.2b: the counts announced beside X bound on the spell, each under its
 -- own slot, as Binding.fromChoices binds X -- so CR 601.2f's "for each card
 -- exiled this way" reads the count announced.
-bindAnnounced :: Map.Map SlotName.SlotName Natural -> ObjectId -> GameState -> GameState
+bindAnnounced :: Map.Map SlotName.SlotName Natural.Type.Natural -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 bindAnnounced counts oid gs
   | Map.null counts = gs
   | otherwise = gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = Map.union (Binding.fromAnnounced counts) (Object.bindings o)}) oid (GameState.objects gs)}
 
 -- CR 601.2h: the mana a candidate's spend rule admits (CandidateCost.spendOnly),
 -- Security Rhox's "Spend only mana produced by Treasures to cast it this way".
-candidateNarrowing :: ObjectId -> GameState -> CandidateCost.CandidateCost -> ManaNarrowing.ManaNarrowing
+candidateNarrowing :: ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> ManaNarrowing.ManaNarrowing
 candidateNarrowing oid gs = maybe ManaNarrowing.none (\specified -> ActivationRestriction.narrowingFor oid specified gs) . CandidateCost.spendOnly
 
 -- `payableCostAtGiven` once every count beside X is announced.
-payableCountedAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Map.Map ObjectId PC.ProjectedCharacteristics -> Mana.Sources -> Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableCountedAtGiven :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Mana.Sources -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCountedAtGiven modes pcs sources x extra spending narrowing spell pid oid gs cost =
   let substituted = Cost.substituteX x cost
       subject = PaymentSubject.Casting oid narrowing
@@ -840,7 +835,7 @@ payableCountedAtGiven modes pcs sources x extra spending narrowing spell pid oid
 -- shares candidates with a sibling (Target.cappedWalk, Target.matchedSlots).
 -- Parun.AbilitySlotLintSpec's "no card writes a joint check only the capped
 -- walk prices" keeps it out of card data.
-castAimable :: (Ord k) => (Recipient.Recipient -> k) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Natural -> PlayerId -> ObjectId -> GameState -> ([Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)], Bool)
+castAimable :: (Ord k) => (Recipient.Recipient -> k) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ([Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)], Bool)
 castAimable key announced x pid oid gs = case Game.faceOf oid gs of
   Nothing -> ([], False)
   Just printedFace ->
@@ -986,7 +981,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 -- criterion compares against it (Activatable.criterionReadsX), Nahiri's
 -- Sacrifice's being payable only at the mana values on the board. Those are the
 -- greatest payable X among `gateXs`.
-affordableX :: Seq.Seq ModeIndex.ModeIndex -> Maybe Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Natural
+affordableX :: Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
 affordableX modes mCeiling extra spending narrowing pid oid gs cost
   | readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost = Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs spell pid oid gs cost))))
   | otherwise = Cost.greatestPayableX mCeiling payableAt cost
@@ -1007,7 +1002,7 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost
 -- Left-associated in ascending Set order, which is only a spelling: Cost.plus
 -- concatenates the mana parts and appends the components, so the total is the
 -- same however it is nested.
-costTotal :: [Cost Keyword] -> Maybe (Cost Keyword)
+costTotal :: [Cost.Type.Cost Keyword.Type.Keyword] -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 costTotal costs = case costs of
   [] -> Nothing
   cost : rest -> Just (List.foldl' Cost.plus cost rest)
@@ -1027,7 +1022,7 @@ costTotal costs = case costs of
 --
 -- Zero and one mode both answer Nothing, and Natural subtraction is why that is
 -- written as a guard: `chosen - 1` at chosen = 0 underflows.
-escalateTotal :: [Cost Keyword] -> Natural -> Maybe (Cost Keyword)
+escalateTotal :: [Cost.Type.Cost Keyword.Type.Keyword] -> Natural.Type.Natural -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 escalateTotal costs chosen =
   costTotal (concat (List.genericReplicate (if chosen <= 1 then 0 else chosen - 1) costs))
 
@@ -1045,7 +1040,7 @@ escalateTotal costs chosen =
 --
 -- Not a question, escalateTotal's reason: rule 700.2h says the cost "must be
 -- paid", so once the modes are announced there is nothing left to ask.
-modeCostTotal :: Map.Map ModeIndex.ModeIndex (Cost Keyword) -> Seq.Seq ModeIndex.ModeIndex -> Maybe (Cost Keyword)
+modeCostTotal :: Map.Map ModeIndex.ModeIndex (Cost.Type.Cost Keyword.Type.Keyword) -> Seq.Seq ModeIndex.ModeIndex -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 modeCostTotal costs chosen =
   costTotal (Maybe.mapMaybe (\index -> Map.lookup index costs) (Foldable.toList chosen))
 
@@ -1080,7 +1075,7 @@ modeCostTotal costs chosen =
 -- time castSpell asks, CR 601.2a has already moved the card to the stack, and
 -- parun offers a candidate cost BY ZONE (flashback's only from a graveyard), so
 -- the list has to come from the proposal. See castSpell.
-entwineOffer :: ManaSpending -> PlayerId -> ObjectId -> [([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost Keyword)] -> GameState -> Maybe (Cost Keyword)
+entwineOffer :: ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> [([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost.Type.Cost Keyword.Type.Keyword)] -> GameState.GameState -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 entwineOffer spending pid oid candidates gs = case Game.faceOf oid gs of
   Nothing -> Nothing
   Just face -> do
@@ -1095,7 +1090,7 @@ entwineOffer spending pid oid candidates gs = case Game.faceOf oid gs of
 -- CR 601.2f: one candidate cost with every optional additional payment announced
 -- so far added to it -- CR 118.8a's "any number of additional costs may be
 -- applied", so a cost declared N times is added N times (CR 702.33c, CR 702.157a).
-withOptionalPayments :: Map.Map Keyword (Map.Map KeywordInstance.KeywordInstance Natural) -> Cost Keyword -> Cost Keyword
+withOptionalPayments :: Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> Cost.Type.Cost Keyword.Type.Keyword
 withOptionalPayments paid candidate =
   Map.foldrWithKey
     (\keyword times acc -> maybe acc (\(cost, _) -> List.foldl' Cost.plus acc (List.genericReplicate (sum times) cost)) (Keyword.optionalCost keyword))
@@ -1144,7 +1139,7 @@ withOptionalPayments paid candidate =
 -- posture, and castProposed rejects a cast whose announced total nothing can pay.
 --
 -- Nothing is a withdrawal (CR 734.1), after which nothing further is asked.
-announceOptionalCosts :: [Keyword] -> Seq.Seq ModeIndex.ModeIndex -> ManaSpending -> PlayerId -> ObjectId -> [(Maybe Keyword, ([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost Keyword))] -> [(Keyword, Natural)] -> GameState -> Game (Maybe (Map.Map Keyword (Map.Map KeywordInstance.KeywordInstance Natural)))
+announceOptionalCosts :: [Keyword.Type.Keyword] -> Seq.Seq ModeIndex.ModeIndex -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(Maybe Keyword.Type.Keyword, ([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost.Type.Cost Keyword.Type.Keyword))] -> [(Keyword.Type.Keyword, Natural.Type.Natural)] -> GameState.GameState -> Game.Type.Game (Maybe (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)))
 announceOptionalCosts held modes spending pid sid candidates offers gs =
   let -- Priced on the board this one more declaration and the candidate would
       -- make (CR 601.2c's slots, castAimable).
@@ -1189,7 +1184,7 @@ announceOptionalCosts held modes spending pid sid candidates offers gs =
 -- declared more than once, would need those combinations here too.
 --
 -- `spell` is Cost.asSpellProjected's answer on the board asked.
-gateDeclarations :: PC.ProjectedCharacteristics -> [Map.Map Keyword (Map.Map KeywordInstance.KeywordInstance Natural)]
+gateDeclarations :: PC.ProjectedCharacteristics -> [Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)]
 gateDeclarations spell =
   Map.empty : fmap (\keyword -> Map.singleton keyword (Map.singleton (KeywordInstance.Own 1) 1)) (Keyword.optionalCosts (Map.keysSet (PC.keywords spell)))
 
@@ -1201,7 +1196,7 @@ gateDeclarations spell =
 -- `payable` is handed the spell's projection on the board it is asked on
 -- (Cost.asSpellProjected): `board`'s own one where no declaration stamps
 -- anything new, so the readers on that board share one gather (#9713).
-payableDeclaring :: (PC.ProjectedCharacteristics -> GameState -> Cost Keyword -> Bool) -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payableDeclaring :: (PC.ProjectedCharacteristics -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableDeclaring payable pid oid board cost =
   let spell = Cost.asSpellProjected pid oid board
       unpaid = maybe False (Map.null . Object.paidCosts) (Game.lookupObject oid board)
@@ -1221,7 +1216,7 @@ payableDeclaring payable pid oid board cost =
 --
 -- Filed under Keyword.paymentKey, so a later CR 612 text change of the keyword's
 -- word does not lose the payment.
-stampPaidCosts :: Map.Map Keyword (Map.Map KeywordInstance.KeywordInstance Natural) -> ObjectId -> GameState -> GameState
+stampPaidCosts :: Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampPaidCosts paid sid gs =
   gs
     { GameState.objects =
@@ -1230,7 +1225,7 @@ stampPaidCosts paid sid gs =
 
 -- CR 702.47c: the printings whose rules text the spell gains, in the order CR
 -- 702.47b's announcement gave them.
-stampSpliced :: [ObjectId] -> ObjectId -> GameState -> GameState
+stampSpliced :: [ObjectId.ObjectId] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampSpliced cards sid gs =
   let printings = Seq.fromList (Maybe.mapMaybe (\cid -> Game.printingIdOfSource . Object.source =<< Game.lookupObject cid gs) cards)
    in gs {GameState.objects = Map.adjust (\o -> o {Object.spliced = printings}) sid (GameState.objects gs)}
@@ -1242,7 +1237,7 @@ stampSpliced cards sid gs =
 -- Read off the card's PROJECTED keywords, so a granted splice ability is offered
 -- as a printed one is; its text is the printing's, which is what
 -- Game.splicedModes reads back.
-spliceOffer :: PlayerId -> ObjectId -> GameState -> ObjectId -> Maybe (ObjectId, Cost Keyword)
+spliceOffer :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Maybe (ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)
 spliceOffer pid sid gs cid = do
   face <- Game.faceOf cid gs
   splicing <- List.find (\splicing -> PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource (Just cid)) (Splice.onto splicing) sid gs) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid gs)))
@@ -1260,7 +1255,7 @@ spliceOffer pid sid gs cid = do
 -- stampPaidCosts' shape above in every respect: an idempotent write of a field no
 -- layer computes, one direction only, rule 702.27a giving no way to unpay the
 -- cost and CR 400.7 ending the record with the incarnation.
-stampBoughtBack :: ObjectId -> GameState -> GameState
+stampBoughtBack :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampBoughtBack sid gs =
   gs
     { GameState.objects =
@@ -1283,7 +1278,7 @@ stampBoughtBack sid gs =
 -- An idempotent write of a field no layer computes, stampPaidCosts' shape, and one
 -- direction only: rule 702.103a's choice is available while casting and never
 -- after, so nothing here can set it back.
-stampBestowed :: ObjectId -> GameState -> GameState
+stampBestowed :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampBestowed sid gs =
   gs
     { GameState.objects =
@@ -1299,7 +1294,7 @@ stampBestowed sid gs =
 -- stampBestowed's shape above in every respect: an idempotent write of a field no
 -- layer computes, one direction only, rule 719.3's choice being available while
 -- casting and never after.
-stampPrototyped :: ObjectId -> GameState -> GameState
+stampPrototyped :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampPrototyped sid gs =
   gs
     { GameState.objects =
@@ -1310,7 +1305,7 @@ stampPrototyped sid gs =
 -- announcement settled on (`castFor`), read back by Quantity.CastUsing.
 -- stampPaidCosts' shape: an idempotent write of a field no layer computes, which a
 -- rejected proposal takes back with the spell.
-stampCastUsing :: Maybe Keyword -> ObjectId -> GameState -> GameState
+stampCastUsing :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampCastUsing castFor sid gs =
   gs
     { GameState.objects =
@@ -1324,7 +1319,7 @@ stampCastUsing castFor sid gs =
 -- about one announcement, `castUsing` which cost was paid and this which ability
 -- the spell still has. Parun.Engine.Projection.castGrantGathered turns it back
 -- into a layer-6 grant. CR 611.2f's keywords join it (castGrantsOf).
-stampCastGrants :: [Keyword] -> ObjectId -> GameState -> GameState
+stampCastGrants :: [Keyword.Type.Keyword] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampCastGrants granted sid gs =
   gs
     { GameState.objects =
@@ -1333,7 +1328,7 @@ stampCastGrants granted sid gs =
 
 -- CR 601.2f: Object.castCostChanges, the cost changes of the permission the
 -- spell `sid` is cast under.
-stampCastCostChanges :: [CostReduction.CostReduction] -> ObjectId -> GameState -> GameState
+stampCastCostChanges :: [CostReduction.CostReduction] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampCastCostChanges changes sid gs =
   gs
     { GameState.objects =
@@ -1345,7 +1340,7 @@ stampCastCostChanges changes sid gs =
 -- (CR 611.2f), in the rows' order, then `held`, the keywords the exile
 -- permission it is cast under gives it (CR 400.7h, 613.1f;
 -- ExilePlayPermission.keywords).
-castGrantsOf :: [Keyword] -> Maybe Keyword -> ObjectId -> [ActivePlayerEffect.ActivePlayerEffect] -> GameState -> [Keyword]
+castGrantsOf :: [Keyword.Type.Keyword] -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> [ActivePlayerEffect.ActivePlayerEffect] -> GameState.GameState -> [Keyword.Type.Keyword]
 castGrantsOf held castFor sid spent gs = Maybe.maybeToList (grantedCastKeyword castFor sid gs) <> PlayerEffect.spellKeywordsOf spent <> held
 
 -- CR 400.7g's premise, asked of the keyword CR 601.2b's announcement settled on:
@@ -1373,7 +1368,7 @@ castGrantsOf held castFor sid spent gs = Maybe.maybeToList (grantedCastKeyword c
 -- that is a copy of something else is measured against what it copies.
 -- Parun.CastSpec's "CR 613.1f a PRINTED flashback is ONE instance on the spell it
 -- was cast for" proves that half.
-grantedCastKeyword :: Maybe Keyword -> ObjectId -> GameState -> Maybe Keyword
+grantedCastKeyword :: Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Maybe Keyword.Type.Keyword
 grantedCastKeyword castFor oid gs = do
   keyword <- castFor
   let copiable = Projection.copiableCharacteristics oid gs
@@ -1384,7 +1379,7 @@ grantedCastKeyword castFor oid gs = do
 -- | CR 607.2a: the link `oid` has, in exile in `before`, to the object that
 -- exiled it, which the move out drops with the card (CR 400.7); recorded on
 -- the play's event for Voltaic Visionary's "a card exiled with this creature".
-exileLinkLeaving :: ObjectId -> GameState -> Maybe ExileLink.ExileLink
+exileLinkLeaving :: ObjectId.ObjectId -> GameState.GameState -> Maybe ExileLink.ExileLink
 exileLinkLeaving oid before
   | Game.zoneOf oid before == Just Zone.Exile = Map.lookup oid (GameState.exiledWith before)
   | otherwise = Nothing
@@ -1397,7 +1392,7 @@ exileLinkLeaving oid before
 -- stampBestowed's shape above: an idempotent write of a field no layer computes.
 -- Nothing means the id was unknown before the move, and a cast whose origin
 -- nothing recorded taxes and discounts nobody.
-stampCastFrom :: ObjectId -> Maybe Zone.Zone -> GameState -> GameState
+stampCastFrom :: ObjectId.ObjectId -> Maybe Zone.Zone -> GameState.GameState -> GameState.GameState
 stampCastFrom sid castFrom gs =
   gs
     { GameState.objects =
@@ -1408,7 +1403,7 @@ stampCastFrom sid castFrom gs =
 -- from the copy CR 723.3c minted -- which CR 400.7 would otherwise forget, so
 -- Filter.IsPreparedSpell can answer (docs/decisions.md, "What "a prepared
 -- spell" names"). stampCastFrom's shape above.
-stampCastPrepared :: ObjectId -> Bool -> GameState -> GameState
+stampCastPrepared :: ObjectId.ObjectId -> Bool -> GameState.GameState -> GameState.GameState
 stampCastPrepared sid prepared gs =
   gs
     { GameState.objects =
@@ -1422,7 +1417,7 @@ stampCastPrepared sid prepared gs =
 -- Harmless to the stamp's other readers: each asks about a card in exile
 -- (Parun.Engine.Exile, Parun.Engine.Cost.permitsCastForetold, the exile arm of
 -- Parun.Engine.Cost.costsFor), and the stamp dies with the spell's incarnation.
-stampForetold :: ObjectId -> Maybe Natural -> GameState -> GameState
+stampForetold :: ObjectId.ObjectId -> Maybe Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 stampForetold sid foretold gs =
   gs
     { GameState.objects =
@@ -1439,7 +1434,7 @@ stampForetold sid foretold gs =
 -- stampBestowed's shape above in every respect: an idempotent write of a field
 -- no layer computes, one direction only, rule 702.140a's choice being available
 -- while casting and never after.
-stampMutating :: ObjectId -> GameState -> GameState
+stampMutating :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampMutating sid gs =
   gs
     { GameState.objects =
@@ -1449,14 +1444,14 @@ stampMutating sid gs =
 -- CR 702.103a: was this the bestow candidate? Asked of the keyword that offered
 -- the cost CR 601.2b's announcement settled on (Cast.castProposed's `castFor`),
 -- which is the record Parun.Types.CandidateCost exists to keep.
-castBestowed :: Maybe Keyword -> Bool
+castBestowed :: Maybe Keyword.Type.Keyword -> Bool
 castBestowed castFor = case castFor of
   Just (Keyword.Type.Bestow _) -> True
   _ -> False
 
 -- CR 702.140a, castBestowed's twin: was this the mutate candidate? Asked of the
 -- same `castFor` tag.
-castMutating :: Maybe Keyword -> Bool
+castMutating :: Maybe Keyword.Type.Keyword -> Bool
 castMutating castFor = case castFor of
   Just (Keyword.Type.Mutate _) -> True
   _ -> False
@@ -1464,7 +1459,7 @@ castMutating castFor = case castFor of
 -- CR 719.3, castBestowed's twin: was this the prototype candidate? Asked of the
 -- same `castFor` tag, which is why a second payload keyword offering a cost joins
 -- this fold rather than needing a road of its own.
-castPrototyped :: Maybe Keyword -> Bool
+castPrototyped :: Maybe Keyword.Type.Keyword -> Bool
 castPrototyped castFor = case castFor of
   Just (Keyword.Type.Prototype _) -> True
   _ -> False
@@ -1487,13 +1482,13 @@ castPrototyped castFor = case castFor of
 -- the game. Projection.bestowGathered and
 -- Projection.View.baseCharacteristics are what make the stamps visible on a card
 -- still lying in the zone it would be cast from.
-proposedFor :: PlayerId -> ObjectId -> Maybe Keyword -> GameState -> GameState
+proposedFor :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> GameState.GameState
 proposedFor pid oid castFor gs = proposedUnder (Cost.permissionKeywords pid oid gs) pid oid castFor gs
 
 -- proposedFor with `held` the keywords the exile permission the cast is made
 -- under gives the spell (CR 400.7h), passed by castProposed for the spell on
 -- the stack, which no longer carries that permission (CR 400.7).
-proposedUnder :: [Keyword] -> PlayerId -> ObjectId -> Maybe Keyword -> GameState -> GameState
+proposedUnder :: [Keyword.Type.Keyword] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> GameState.GameState
 proposedUnder held pid oid castFor gs =
   let bestowedGs = if castBestowed castFor then stampBestowed oid gs else gs
       -- CR 702.140a's stamp joins the fold for the TARGET gate rather than for a
@@ -1546,7 +1541,7 @@ proposedUnder held pid oid castFor gs =
 -- The same rule withholds a candidate from a face printing a floor on X (CR
 -- 101.1, Face.minimumX): CR 107.3b's 0 is below it, so Mind Grind cast "without
 -- paying its mana cost" is no cast at all.
-candidateAllowed :: PlayerId -> ObjectId -> GameState -> CandidateCost.CandidateCost -> Bool
+candidateAllowed :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
 candidateAllowed pid oid proposed candidate =
   let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
       choice = Cost.variableChoice (CandidateCost.cost candidate)
@@ -1574,7 +1569,7 @@ candidateAllowed pid oid proposed candidate =
 -- moments: CR 601.2f's additional costs (kicker, entwine) land between them and
 -- can add target slots, so a candidate's fillability is re-derived at CR 601.2c
 -- proper (Cast.castProposed) against what the whole announcement chose.
-candidateFillable :: Map.Map SlotName.SlotName Binding.Type.Binding -> PlayerId -> ObjectId -> CardName.CardName -> GameState -> CandidateCost.CandidateCost -> Bool
+candidateFillable :: Map.Map SlotName.SlotName Binding.Type.Binding -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
 candidateFillable seed pid oid name proposed candidate =
   targetable seed (CandidateCost.keyword candidate) pid oid name (proposedFor pid oid (CandidateCost.keyword candidate) proposed)
 
@@ -1585,7 +1580,7 @@ candidateFillable seed pid oid name proposed candidate =
 -- gateXs) and the bound's (Activatable.boundXs), the ones its targets fill at.
 -- `costXs` unchanged otherwise. The cast scenarios "Stir the Grave is not
 -- offered where no X pays the cost and names a target" prove it.
-fillableXs :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> CandidateCost.CandidateCost -> Cost Keyword -> [Natural] -> [Natural]
+fillableXs :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]
 fillableXs pid oid name proposed candidate cost costXs = case proposedFace oid name proposed of
   Just face
     | Activatable.boundReadsX (Face.spell face) ->
@@ -1604,7 +1599,7 @@ fillableXs pid oid name proposed candidate cost costXs = case proposedFace oid n
 --
 -- Asks permittedFrom of the zone the card lies in, not inCastableZone's
 -- membership: cardGatesOk asked that, and no stamp moves the card.
-candidateInZone :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> CandidateCost.CandidateCost -> Bool
+candidateInZone :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> CandidateCost.CandidateCost -> Bool
 candidateInZone pid oid name proposed candidate =
   let board = proposedFor pid oid (CandidateCost.keyword candidate) proposed
    in case (Game.zoneOf oid board, proposedFace oid name board) of
@@ -1618,7 +1613,7 @@ candidateInZone pid oid name proposed candidate =
 -- (GameState.copyStandIns), the open permission the copy carries; no rule does.
 -- That row's is a permission to cast "a spell with that name", so it admits
 -- only the face `name` is the row's name.
-permittedOutside :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+permittedOutside :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 permittedOutside pid oid name gs =
   not (null (PlayerEffect.castPermissionsFrom pid CastOrigin.OutsideTheGame oid gs))
     || (fmap ActiveCopyCast.name (Game.copyCastOf oid gs) == Just name && not (null (Expiry.openPermissions pid oid gs)))
@@ -1644,7 +1639,7 @@ castZones = [Zone.Hand, Zone.Graveyard, Zone.Exile, Zone.Command, Zone.Library]
 -- Takes the object and the board, where a card-carried permission would need
 -- only the face: CR 716.3d's permission is state on ONE exiled incarnation and
 -- names ONE player, so no function of a Face could answer for it.
-permittedFrom :: PlayerId -> ObjectId -> Face.Face Card.Type.Card -> GameState -> Zone.Zone -> Bool
+permittedFrom :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Zone.Zone -> Bool
 permittedFrom pid oid face gs zone = case zone of
   -- CR 304.1 / 307.1: the rules' own allowance is worded "from their
   -- hand", so the hand needs no permission of its own -- unless a rule takes
@@ -1720,7 +1715,7 @@ permittedFrom pid oid face gs zone = case zone of
 --     effect's permission allows the Adventure half" and Parun.AdventureSpec's
 --     "CR 716.3d from exile the creature is castable and the Adventure is not"
 --     are the pair that proves both directions.
-permitsCastFromExile :: PlayerId -> ObjectId -> Face.Face Card.Type.Card -> GameState -> Bool
+permitsCastFromExile :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastFromExile pid oid face gs =
   exileOpen True pid oid face gs || PlayerEffect.mayCastFrom pid Zone.Exile oid gs
 
@@ -1729,7 +1724,7 @@ permitsCastFromExile pid oid face gs =
 -- of these admits need be made under no such grant, so it pays none of that
 -- grant's additional costs (castWays). `foretold` says whether CR 702.143a's
 -- permission counts, which castWays asks only of a foretell cost.
-exileOpen :: Bool -> PlayerId -> ObjectId -> Face.Face Card.Type.Card -> GameState -> Bool
+exileOpen :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 exileOpen foretold pid oid face gs =
   exileGranted foretold pid oid face gs
     || Cost.ownPermissionOpens Zone.Exile pid oid face gs
@@ -1737,7 +1732,7 @@ exileOpen foretold pid oid face gs =
 -- exileOpen's five permissions something other than the card's own text gives
 -- it: what a card exiled face down may still be cast under, its text being
 -- none until it is turned up (CR 406.3a, faceDownGateOk).
-exileGranted :: Bool -> PlayerId -> ObjectId -> Face.Face Card.Type.Card -> GameState -> Bool
+exileGranted :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 exileGranted foretold pid oid face gs =
   any (heldAdmits oid face gs) (Expiry.openPermissions pid oid gs)
     || Cost.permitsCastPlotted pid oid gs
@@ -1760,7 +1755,7 @@ exileGranted foretold pid oid face gs =
 -- exception takes, so the copy is castable exactly while it is allowed to be in
 -- exile. Nothing about the FACE is asked: the copy's printing has one, and CR
 -- 716.3d's Adventure exclusion is scoped to rule 716.3d's own permission.
-permitsCastPrepared :: PlayerId -> ObjectId -> GameState -> Bool
+permitsCastPrepared :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsCastPrepared pid oid gs = case Game.lookupObject oid gs of
   Nothing -> False
   Just copy -> case Object.preparedCopyOf copy of
@@ -1782,7 +1777,7 @@ permitsCastPrepared pid oid gs = case Game.lookupObject oid gs of
 --
 -- A classification of the PERMISSION, never of the effect that wrote one --
 -- ExilePlayPermission.origin has two arms and neither names a card.
-heldAdmits :: ObjectId -> Face.Face Card.Type.Card -> GameState -> ExilePlayPermission.ExilePlayPermission -> Bool
+heldAdmits :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> ExilePlayPermission.ExilePlayPermission -> Bool
 heldAdmits oid face board permission =
   not (Card.isAdventure face && ExilePlayPermission.origin permission == PlayPermissionOrigin.Adventure)
     && verbAdmits face permission
@@ -1814,13 +1809,13 @@ verbPlaysLand verb = case verb of
 -- CR 601.3: does some open permission in Object.playPermissions name this
 -- player and admit this face under its verb (verbAdmits)? Asked of a cast from
 -- a graveyard, where CR 716.3d's own permission never lies.
-permitsCastUnderPermission :: PlayerId -> ObjectId -> Face.Face Card.Type.Card -> GameState -> Bool
+permitsCastUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastUnderPermission pid oid face gs = any (verbAdmits face) (Expiry.openPermissions pid oid gs)
 
 -- CR 601.3 / 205.2b: which of `types` a spell may still be cast as under this
 -- permission's per-type budget (PlayAllowance.EachCardTypeBut); Nothing for a
 -- permission with no such budget.
-unspentTypes :: Set CardType.CardType -> ExilePlayPermission.ExilePlayPermission -> Maybe (Set CardType.CardType)
+unspentTypes :: Set.Set CardType.CardType -> ExilePlayPermission.ExilePlayPermission -> Maybe (Set.Set CardType.CardType)
 unspentTypes types permission = case fmap PlayBudget.remaining (ExilePlayPermission.budget permission) of
   Just (PlayAllowance.EachCardTypeBut spent) -> Just (Set.difference types spent)
   _ -> Nothing
@@ -1853,7 +1848,7 @@ unspentTypes types permission = case fmap PlayBudget.remaining (ExilePlayPermiss
 -- duration a permission can carry answers it True. Parun.BoardEffectSpec's
 -- GalvanicRelay group is the proof. The permission's own condition is the
 -- third (Expiry.permissionOpen).
-permitsPlayUnderPermission :: PlayerId -> ObjectId -> GameState -> Bool
+permitsPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsPlayUnderPermission pid oid gs = not (null (Expiry.openPermissions pid oid gs))
 
 -- The land side of permitsPlayUnderPermission: CR 305.9 / 601.3, a permission whose
@@ -1863,7 +1858,7 @@ permitsPlayUnderPermission pid oid gs = not (null (Expiry.openPermissions pid oi
 -- Parun.ConjureSpec's Kari Zev case proves the first, and
 -- the-omenkeel-plays-an-exiled-mdfc-by-its-land-face-and-casts-none-of-the-cards
 -- the second.
-permitsLandPlayUnderPermission :: PlayerId -> ObjectId -> GameState -> Bool
+permitsLandPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsLandPlayUnderPermission pid oid gs =
   any (verbPlaysLand . ExilePlayPermission.verb) (Expiry.openPermissions pid oid gs)
 
@@ -1885,7 +1880,7 @@ permitsLandPlayUnderPermission pid oid gs =
 -- 702.170d's plotted card, CR 702.143a's foretold card and CR 702.185a's warped
 -- card each permit a cast and none says anything about mana, so all three
 -- answer AsProduced by having no rider to read.
-spendingFor :: PlayerId -> ObjectId -> GameState -> ManaSpending
+spendingFor :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaSpending.ManaSpending
 spendingFor pid oid gs = case Expiry.openPermissions pid oid gs of
   permission : _ -> ExilePlayPermission.spending permission
   [] -> ManaSpending.AsProduced
@@ -1903,11 +1898,11 @@ spendingFor pid oid gs = case Expiry.openPermissions pid oid gs of
 -- and Parun.CastRestrictionSpec's Dire Fleet Daredevil group the permission's. The
 -- case where BOTH say AnyType is a regression fence, no card in data/cards/
 -- carrying an offer over a card that also holds the permission.
-spendingWith :: ManaSpending -> PlayerId -> ObjectId -> GameState -> ManaSpending
+spendingWith :: ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaSpending.ManaSpending
 spendingWith offered pid oid gs = widerSpending offered (spendingFor pid oid gs)
 
 -- The wider of two CR 118.14 permissions.
-widerSpending :: ManaSpending -> ManaSpending -> ManaSpending
+widerSpending :: ManaSpending.ManaSpending -> ManaSpending.ManaSpending -> ManaSpending.ManaSpending
 widerSpending one other = case (one, other) of
   (ManaSpending.AnyType, _) -> ManaSpending.AnyType
   (_, ManaSpending.AnyType) -> ManaSpending.AnyType
@@ -1943,7 +1938,7 @@ widerSpending one other = case (one, other) of
 --
 -- "For as long as it remains exiled" needs no conjunct here: the stamp is
 -- per-incarnation, so CR 400.7 takes it off the moment the card leaves exile.
-permitsCastWarped :: PlayerId -> ObjectId -> GameState -> Bool
+permitsCastWarped :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsCastWarped pid oid gs = Maybe.fromMaybe False $ do
   obj <- Game.lookupObject oid gs
   turn <- Object.warped obj
@@ -1980,7 +1975,7 @@ permitsCastWarped pid oid gs = Maybe.fromMaybe False $ do
 --
 -- A card exiled FACE DOWN is a candidate like any other: CR 601.3f's gate on it
 -- is `faceDownGateOk`'s, asked of the board before the card is turned up.
-zoneCandidates :: Zone.Zone -> PlayerId -> GameState -> [ObjectId]
+zoneCandidates :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 zoneCandidates zone pid gs = case zone of
   Zone.Exile -> Set.toList (GameState.exile gs)
   Zone.Hand -> everyPlayersCopyOf zone gs
@@ -2008,17 +2003,17 @@ zoneCandidates zone pid gs = case zone of
 -- is the permission's own. Parun.Engine.Visibility hides the top card from a
 -- player no such clause lets see it, and so does that seat's view
 -- (Parun.Engine.Driver.seated).
-pileCandidates :: Zone.Zone -> PlayerId -> GameState -> [ObjectId]
+pileCandidates :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 pileCandidates zone owner gs = case zone of
   Zone.Library -> take 1 (Game.zoneMembers zone owner gs)
   _ -> Game.zoneMembers zone owner gs
 
 -- Every player's copy of a per-player zone (CR 400.1), in seat order.
-everyPlayersCopyOf :: Zone.Zone -> GameState -> [ObjectId]
+everyPlayersCopyOf :: Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
 everyPlayersCopyOf zone gs = concatMap (\owner -> Game.zoneMembers zone owner gs) (Game.stillPlaying gs)
 
 -- Is this object somewhere this player may cast it from?
-inCastableZone :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+inCastableZone :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 inCastableZone pid oid name gs =
   case proposedFace oid name gs of
     Nothing -> False
@@ -2044,7 +2039,7 @@ inCastableZone pid oid name gs =
 -- proves it.
 --
 -- `spell` is Cost.asSpellProjected's answer on `gs`, as cardTimingOk takes it.
-legendaryRestrictionOk :: PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+legendaryRestrictionOk :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 legendaryRestrictionOk spell pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just _ ->
@@ -2059,7 +2054,7 @@ legendaryRestrictionOk spell pid oid name gs = case proposedFace oid name gs of
 -- own card carries no supertype at all. BOTH disjuncts are read that way, so a
 -- permanent animated into a planeswalker satisfies it and a planeswalker turned
 -- into something else does not.
-controlsLegendaryCreatureOrPlaneswalker :: PlayerId -> GameState -> Bool
+controlsLegendaryCreatureOrPlaneswalker :: PlayerId.PlayerId -> GameState.GameState -> Bool
 controlsLegendaryCreatureOrPlaneswalker pid gs =
   let qualifies oid =
         Projection.controllerOf oid gs == Just pid
@@ -2092,7 +2087,7 @@ controlsLegendaryCreatureOrPlaneswalker pid gs =
 -- never cast for free" proves it.
 --
 -- `spell` is Cost.asSpellProjected's answer on `gs`, as cardTimingOk takes it.
-printedRestrictionsOk :: PC.ProjectedCharacteristics -> PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+printedRestrictionsOk :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 printedRestrictionsOk spell pid oid name gs = case proposedFace oid name gs of
   Nothing -> False
   Just face -> not (Card.isLand face) && all (restrictionMet pid oid gs) (Face.castingRestrictions (Projection.wipedFace spell face))
@@ -2100,13 +2095,13 @@ printedRestrictionsOk spell pid oid name gs = case proposedFace oid name gs of
 -- The symbol a printed "Spend only [colour] mana on X" pays the spell's X as
 -- (CastingRestriction.SpendOnlyOnX), read as `printedRestrictionsOk` reads the
 -- rest.
-xConfinement :: ObjectId -> GameState -> Maybe ManaSymbol.ManaSymbol
+xConfinement :: ObjectId.ObjectId -> GameState.GameState -> Maybe ManaSymbol.ManaSymbol
 xConfinement oid gs = do
   face <- Game.faceOf oid gs
   Maybe.listToMaybe [symbol | CastingRestriction.SpendOnlyOnX symbol <- Face.castingRestrictions (Projection.wipedFace (Projection.project oid gs) face)]
 
 -- Does the game state satisfy this one printed clause?
-restrictionMet :: PlayerId -> ObjectId -> GameState -> CastingRestriction.CastingRestriction -> Bool
+restrictionMet :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CastingRestriction.CastingRestriction -> Bool
 restrictionMet pid oid gs restriction = case restriction of
   -- CR 500.1's phases and steps: Turn.inWindow asks whether TurnRegisters.phase
   -- falls inside the window the rider names. CONTAINMENT rather than equality,
@@ -2212,14 +2207,14 @@ restrictionMet pid oid gs restriction = case restriction of
 -- CR 406.3a's turn rides it too, through `turnedUpForPlay`: the same stamp is
 -- what the gate and the announcement both read, so the card's characteristics
 -- come back for both at once.
-asProposed :: ObjectId -> CardName.CardName -> Facing.Facing -> GameState -> GameState
+asProposed :: ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> GameState.GameState
 asProposed oid name facing gs =
   turnedUpForPlay oid facing gs {GameState.objects = Map.adjust (\o -> o {Object.face = Just name, Object.facing = facing, Object.castFrom = Just (Game.castOrigin (Game.zoneOf oid gs))}) oid (GameState.objects gs)}
 
 -- CR 712.9: `asProposed` for a land play, the board a permission is judged on:
 -- the land face the player chose where the card has one to choose, and per
 -- Kazandu Mammoth's ruling only that face's characteristics.
-asPlayed :: ObjectId -> Maybe CardName.CardName -> GameState -> GameState
+asPlayed :: ObjectId.ObjectId -> Maybe CardName.CardName -> GameState.GameState -> GameState.GameState
 asPlayed oid mName gs = maybe (turnedUpForPlay oid Facing.FaceUp gs) (\name -> asProposed oid name Facing.FaceUp gs) mName
 
 -- CR 406.3a: a card exiled face down is turned face up just before the player
@@ -2233,7 +2228,7 @@ asPlayed oid mName gs = maybe (turnedUpForPlay oid Facing.FaceUp gs) (\name -> a
 -- Written as STATE rather than as an argument, `asProposed`'s posture and for
 -- its reason: the gate, the cost and the announcement are one board apart, and
 -- a turn only one of them saw would price a cast the other refuses.
-turnedUpForPlay :: ObjectId -> Facing.Facing -> GameState -> GameState
+turnedUpForPlay :: ObjectId.ObjectId -> Facing.Facing -> GameState.GameState -> GameState.GameState
 turnedUpForPlay oid facing gs = case facing of
   Facing.FaceDown _ -> gs
   Facing.FaceUp -> gs {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = False}) oid (GameState.objects gs)}
@@ -2273,7 +2268,7 @@ turnedUpForPlay oid facing gs = case facing of
 -- characteristics (and not the face-up object's characteristics) are applied to
 -- casting this object". Every conjunct below reads the face-down face once the
 -- stamp is on, so none of them names morph.
-castable :: PlayerId -> ObjectId -> CardName.CardName -> Facing.Facing -> GameState -> Bool
+castable :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castable = castableGiven Nothing
 
 -- `castable` with the board's control grants and projection handed in, which
@@ -2292,11 +2287,11 @@ castable = castableGiven Nothing
 -- CR 601.3: castable under SOME permission the card holds, each asked on a
 -- board narrowed to it (heldBoards), since a cast is made under one and that
 -- one alone sets its cost, rider and Adventure exclusion.
-castableGiven :: Maybe ([Projection.ControlGrant], Map.Map ObjectId PC.ProjectedCharacteristics) -> PlayerId -> ObjectId -> CardName.CardName -> Facing.Facing -> GameState -> Bool
+castableGiven :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castableGiven shared pid oid name facing gs = any (castableUnderHeld shared pid oid name facing) (heldBoards pid oid gs)
 
 -- castableGiven on one board heldBoards narrowed.
-castableUnderHeld :: Maybe ([Projection.ControlGrant], Map.Map ObjectId PC.ProjectedCharacteristics) -> PlayerId -> ObjectId -> CardName.CardName -> Facing.Facing -> GameState -> Bool
+castableUnderHeld :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castableUnderHeld shared pid oid name facing gs =
   let proposed = asProposed oid name facing gs
       payable among extra spending narrowing spell board cost = case shared of
@@ -2363,7 +2358,7 @@ castableUnderHeld shared pid oid name facing gs =
 --
 -- Takes the board `asProposed` already stamped, since every conjunct reads the
 -- half being proposed off it.
-cardGatesOk :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+cardGatesOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 cardGatesOk pid oid name proposed =
   let -- The spell's projection, one gather shared by three conjuncts (#9709).
       spell = Cost.asSpellProjected pid oid proposed
@@ -2397,7 +2392,7 @@ cardGatesOk pid oid name proposed =
 --
 -- FACE UP and from the card's own zone, since rule 116.2f's subject is a card in
 -- a hand.
-couldBeginToCast :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> Bool
+couldBeginToCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 couldBeginToCast pid oid name gs =
   let proposed = asProposed oid name Facing.FaceUp gs
       allowed candidate = candidateAllowed pid oid proposed candidate && candidateInZone pid oid name proposed candidate
@@ -2419,7 +2414,7 @@ couldBeginToCast pid oid name gs =
 -- -- so such a grant opens the card only to a player who may look at it. Each
 -- of `exileGranted`'s permissions names ONE object, so rule 406.3a alone governs
 -- it.
-faceDownGateOk :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> GameState -> Bool
+faceDownGateOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> GameState.GameState -> Bool
 faceDownGateOk pid oid name before proposed =
   not (maybe False Object.exiledFaceDown (Game.lookupObject oid before))
     || maybe False (\face -> exileGranted True pid oid face proposed || (Exile.mayLookAt pid oid before && PlayerEffect.mayCastFrom pid Zone.Exile oid proposed)) (proposedFace oid name proposed)
@@ -2427,7 +2422,7 @@ faceDownGateOk pid oid name before proposed =
 -- `castWays`' options a cast may still be made under once CR 601.3f has been
 -- asked (`faceDownGateOk`): every one where the caster may look at the card, and
 -- otherwise only those made under no CastFrom grant.
-lookedWays :: Bool -> [Maybe (ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId, CastFromZone.CastFromZone)]
+lookedWays :: Bool -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 lookedWays looks ways = if looks then ways else filter Maybe.isNothing ways
 
 -- The facings a face may be cast in (CR 702.37d, 702.168c): face up always,
@@ -2442,7 +2437,7 @@ lookedWays looks ways = if looks then ways else filter Maybe.isNothing ways
 -- Tracker that perpetually lost all abilities cannot be cast face down" -- and a
 -- grant adds one: Parun.CommanderSpec's "CR 702.168a Disguise Agent's disguise
 -- casts a commander face down and turns it up for its mana cost".
-castFacings :: ObjectId -> Face.Face Card.Type.Card -> GameState -> [Facing.Facing]
+castFacings :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [Facing.Facing]
 castFacings oid face gs =
   let keywords = projectedKeywords oid (asProposed oid (Face.name face) Facing.FaceUp gs)
    in Facing.FaceUp
@@ -2496,13 +2491,13 @@ castFacings oid face gs =
 --
 -- AND ONE MORE FOR A HAND'S FUSE CARD, rule 702.102a's own permission, offered
 -- the same way for the same reason -- see `fusedProposals` below.
-castableSpells :: PlayerId -> GameState -> [(ObjectId, CardName.CardName, Facing.Facing)]
+castableSpells :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpells pid gs = castableSpellsGiven (Projection.controlGrants gs, Projection.projectAll gs) pid gs
 
 -- castableSpells over ONE control-grant walk and one projection of `gs` for the
 -- whole enumeration (#435), which Action.legalActions shares with its other
 -- offers (#9709).
-castableSpellsGiven :: ([Projection.ControlGrant], Map.Map ObjectId PC.ProjectedCharacteristics) -> PlayerId -> GameState -> [(ObjectId, CardName.CardName, Facing.Facing)]
+castableSpellsGiven :: ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpellsGiven shared pid gs =
   let buried = unpermittedInGraveyard gs
       othersHand = unpermittedInOthersHand pid gs
@@ -2512,7 +2507,7 @@ castableSpellsGiven shared pid gs =
 -- castable face of each card `among` admits in a zone this player could cast
 -- from, in each facing it may be cast in, plus a hand's fuse card. A test holds
 -- castableSpells against the plain per-card `castable` over `const True`.
-castProposals :: (ObjectId -> Bool) -> PlayerId -> GameState -> [(ObjectId, CardName.CardName, Facing.Facing)]
+castProposals :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castProposals among pid gs =
   let proposals oid = do
         face <- castableFacesFor oid gs
@@ -2569,7 +2564,7 @@ castProposals among pid gs =
 -- proves the keyword half, "an anthem confined to the battlefield leaves a
 -- buried card unprojected" the reach, and "a buried static that functions only
 -- on the battlefield is ruled out unprojected" the statics.
-unpermittedInGraveyard :: GameState -> ObjectId -> Bool
+unpermittedInGraveyard :: GameState.GameState -> ObjectId.ObjectId -> Bool
 unpermittedInGraveyard gs =
   let ungated = Projection.gatherUngated gs
       opensNothing g = let l = Projection.layer (Projection.gModification g) in l == Layer.Color || (l >= Layer.CharacteristicPT && l <= Layer.SwitchPT)
@@ -2593,7 +2588,7 @@ unpermittedInGraveyard gs =
 -- grants a player ability that could carry one (CR 601.3, 613.10): the
 -- condition under which no permission opens a zone a player could not
 -- already cast from.
-castFromQuiet :: [Projection.Gathered] -> GameState -> Bool
+castFromQuiet :: [Projection.Gathered] -> GameState.GameState -> Bool
 castFromQuiet ungated gs = not (PlayerEffect.anyCastFromRow gs) && not (any (Projection.grantsPlayerAbility . Projection.gModification) ungated)
 
 -- CR 304.1 / 601.3: is `oid` a card in a hand `pid` does not own that no
@@ -2606,7 +2601,7 @@ castFromQuiet ungated gs = not (PlayerEffect.anyCastFromRow gs) && not (any (Pro
 -- fails, leaving the card to `castable`. Parun.CastRestrictionSpec's "#9687
 -- bob's card is ruled out for alice unprojected until the grant" proves it,
 -- and its Sen Triplets cases that the grant still opens the card.
-unpermittedInOthersHand :: PlayerId -> GameState -> ObjectId -> Bool
+unpermittedInOthersHand :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 unpermittedInOthersHand pid gs =
   let quiet = castFromQuiet (Projection.gatherUngated gs) gs
       printsNothing face = null (Face.staticAbilities face) && null (Face.playerAbilities face)
@@ -2626,7 +2621,7 @@ unpermittedInOthersHand pid gs =
 -- to a card in a hand counts as a printed one does, and a printed one an effect
 -- removes does not. Parun.CastRestrictionSpec's "CR 702.102a a fuse granted to a
 -- card in a hand offers the fused cast" proves the grant.
-fusedFaceOf :: ObjectId -> GameState -> Maybe (Face.Face Card.Type.Card)
+fusedFaceOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 fusedFaceOf oid gs = do
   card <- Game.cardOf oid gs
   -- The split card before the projection, which only a split card needs
@@ -2638,7 +2633,7 @@ fusedFaceOf oid gs = do
 -- CR 601.3 (Panglacial): may this card be cast from the library while its
 -- controller searches their own library? A membership test on the card's casting
 -- permissions -- a classification, never card identity.
-permitsCastWhileSearching :: ObjectId -> Face.Face Card.Type.Card -> GameState -> Bool
+permitsCastWhileSearching :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastWhileSearching oid face gs =
   elem CastingPermission.CastFromLibraryWhileSearching (Cost.permissionsOf (Projection.project oid gs) oid face gs)
 
@@ -2673,7 +2668,7 @@ isFlashPermission permission = case permission of
 -- every card in the graveyard, which is neither CR 702.34a's meaning nor a thing
 -- any timestamp could order; the object-scoped list is deliberately left unable
 -- to say "for this player".
-permitsCastFromGraveyard :: PlayerId -> ObjectId -> Face.Face Card.Type.Card -> GameState -> Bool
+permitsCastFromGraveyard :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsCastFromGraveyard pid oid face gs =
   (ownedBy pid oid gs && (any (Cost.permitsFromZone Zone.Graveyard) (Cost.permissionsOf (Projection.project oid gs) oid face gs) || permitsDisturb oid face gs))
     || PlayerEffect.mayCastFrom pid Zone.Graveyard oid gs
@@ -2701,7 +2696,7 @@ permitsCastFromGraveyard pid oid face gs =
 -- Jailer a buried Baithook Angler offers no disturb cast" proves it.
 -- A GRANTED one counts the same way, and castableFacesFor below is what
 -- proposes the face it reaches.
-permitsDisturb :: ObjectId -> Face.Face Card.Type.Card -> GameState -> Bool
+permitsDisturb :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 permitsDisturb oid face gs = case Game.cardOf oid gs of
   Nothing -> False
   Just card ->
@@ -2720,7 +2715,7 @@ permitsDisturb oid face gs = case Game.cardOf oid gs of
 --
 -- An object carrying a copy stamp is left to Game.castableFacesOf alone: its
 -- faces are the stamp's (CR 707.2), and the printed card's back face is not one.
-castableFacesFor :: ObjectId -> GameState -> [Face.Face Card.Type.Card]
+castableFacesFor :: ObjectId.ObjectId -> GameState.GameState -> [Face.Face Card.Type.Card]
 castableFacesFor oid gs = case (Game.lookupObject oid gs, Game.cardOf oid gs) of
   (Just obj, _) | Maybe.isJust (Game.copyStampOf obj) -> Game.castableFacesOfId oid gs
   (_, Nothing) -> Game.castableFacesOfId oid gs
@@ -2739,7 +2734,7 @@ castableFacesFor oid gs = case (Game.lookupObject oid gs, Game.cardOf oid gs) of
 --
 -- An object with no record answers False, which is the only honest reading: a
 -- permission scoped to a seat cannot be judged for a card that is not there.
-ownedBy :: PlayerId -> ObjectId -> GameState -> Bool
+ownedBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 ownedBy pid oid gs = fmap Object.owner (Game.lookupObject oid gs) == Just pid
 
 -- CR 613.1: the keywords a card has where it lies, projected rather than
@@ -2751,7 +2746,7 @@ ownedBy pid oid gs = fmap Object.owner (Game.lookupObject oid gs) == Just pid
 -- Read off the OBJECT, so the CR 709.3a half the caller stamped through
 -- asProposed is the one projected -- the same posture Parun.Engine.Cost.costsFor
 -- takes for the cost half of the same sentence.
-projectedKeywords :: ObjectId -> GameState -> Set Keyword
+projectedKeywords :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
 projectedKeywords oid gs = Map.keysSet (Projection.keywordsOf oid gs)
 
 -- The library cards this player may cast while searching their own library:
@@ -2795,7 +2790,7 @@ projectedKeywords oid gs = Map.keysSet (Projection.keywordsOf oid gs)
 -- through (Aven Mindcensor), or Nothing for the whole of it. A card outside it
 -- is not offered (docs/decisions.md, "Whether a card outside a narrowed search
 -- can be cast while searching").
-castableWhileSearching :: Maybe (Set ObjectId) -> PlayerId -> GameState -> [(ObjectId, CardName.CardName, Facing.Facing)]
+castableWhileSearching :: Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableWhileSearching portion pid gs =
   let allowed oid face facing =
         let name = Face.name face
@@ -2847,7 +2842,7 @@ castableWhileSearching portion pid gs =
 -- can be the OFFER's own sentence (Parun.Types.CastOffer.spending) rather than the
 -- exiled card's permission, and the gate has to price the offer the way the cast
 -- will pay for it.
-castableWhenOffered :: ManaSpending -> PlayerId -> ObjectId -> CardName.CardName -> [CandidateCost.CandidateCost] -> GameState -> Bool
+castableWhenOffered :: ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> [CandidateCost.CandidateCost] -> GameState.GameState -> Bool
 castableWhenOffered spending pid oid name candidates proposed =
   -- CR 702.61a, for CR 601.3's own reason: an offered cast is still a cast.
   -- Reachable because CR 702.61b keeps triggered abilities going on the stack, so
@@ -2888,7 +2883,7 @@ castableWhenOffered spending pid oid name candidates proposed =
 -- a card from the library, so castableWhileSearching shrinks and the loop
 -- terminates. castSpellWith, untimed, is the re-entrant call -- casting
 -- mid-resolution, the whole point.
-castWhileSearching :: Maybe (Set ObjectId) -> ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> Game ()
+castWhileSearching :: Maybe (Set.Set ObjectId.ObjectId) -> ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Game.Type.Game ()
 castWhileSearching portion perform pid = do
   gs <- State.get
   case castableWhileSearching portion pid gs of
@@ -2954,7 +2949,7 @@ castWhileSearching portion perform pid = do
 -- for CR 709.3's reason one rule over: CR 708.4 puts the turning-over BEFORE the
 -- object is put onto the stack, so it cannot be a prompt inside the
 -- announcement.
-castSpell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> ObjectId -> CardName.CardName -> Facing.Facing -> Game ()
+castSpell :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
 castSpell perform = castSpellWith perform True False [] ManaSpending.AsProduced
 
 -- castSpell with CR 118.9's other source of an alternative cost: one "applied to
@@ -2991,7 +2986,7 @@ castSpell perform = castSpellWith perform True False [] ManaSpending.AsProduced
 -- mana toward whatever cost the two above settled on. Joined with the exile
 -- permission's rider by `spendingWith`, one step ahead of CR 601.2a's move for
 -- `spendingFor`'s reason.
-castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> Bool -> [CandidateCost.CandidateCost] -> ManaSpending -> PlayerId -> ObjectId -> CardName.CardName -> Facing.Facing -> Game ()
+castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> Bool -> [CandidateCost.CandidateCost] -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
 castSpellWith perform timed offered applied widened pid oid name facing = Event.announcing $ do
   -- CR 601.3f, asked of the card while it is still face down, `faceDownGateOk`'s
   -- reason; `permissions` below is what reads it.
@@ -3223,7 +3218,7 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
 -- reachable -- Exploration destroyed after the second land leaves an allowance
 -- of one against a tally of two. An allowance raised without bound (Naya's
 -- "any number") refuses nothing.
-landDropOpen :: PlayerId -> GameState -> Bool
+landDropOpen :: PlayerId.PlayerId -> GameState.GameState -> Bool
 landDropOpen pid gs =
   Turn.isActive gs pid
     && all (Map.findWithDefault 0 pid (GameState.landsPlayed gs) <) (PlayerEffect.landPlaysAllowed pid gs)
@@ -3247,7 +3242,7 @@ landDropOpen pid gs =
 -- enters as that permission's `landEnters` says -- Lightstall Inquisitor's
 -- "each land played this way enters tapped" -- through installLandEntry's row.
 -- A player permission's rider is `riders` below.
-playLand :: Settle.Settle -> Bool -> PlayerId -> ObjectId -> Maybe CardName.CardName -> Game ()
+playLand :: Settle.Settle -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe CardName.CardName -> Game.Type.Game ()
 playLand settle offered pid oid mName = do
   copy <- playedAsCopy offered pid oid
   case copy of
@@ -3261,7 +3256,7 @@ playLand settle offered pid oid mName = do
       playLandAs settle offered True pid oid Nothing
 
 -- CR 707.2: `oid` stamped as a copy of these values (Binding.setCopy).
-stampedAsCopy :: PC.ProjectedCharacteristics -> ObjectId -> GameState -> GameState
+stampedAsCopy :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stampedAsCopy pc oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setCopy pc (Object.bindings o)}) oid (GameState.objects gs)}
 
 -- CR 305.1 / 707.2: what `pid`'s play of `oid` makes it a copy of under a
@@ -3273,7 +3268,7 @@ stampedAsCopy pc oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.bi
 --
 -- ONE permission: CR 902.7's vanguard is the only printing, and a player has
 -- one vanguard.
-playedAsCopy :: Bool -> PlayerId -> ObjectId -> Game (Maybe (Maybe PC.ProjectedCharacteristics))
+playedAsCopy :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Maybe PC.ProjectedCharacteristics))
 playedAsCopy offered pid oid = do
   learnPlayAsCopyCards pid
   gs <- State.get
@@ -3306,7 +3301,7 @@ playedAsCopy offered pid oid = do
 --
 -- Narrowed, not drawn among all and refused: CR 734.1 reverses a play CR 101.2
 -- forbids, so a retry ends where the narrowed draw does.
-playAsCopyCandidates :: PlayerId -> ObjectId -> GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
+playAsCopyCandidates :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
 playAsCopyCandidates pid oid gs =
   let known predicate = Map.toList (Map.findWithDefault Map.empty predicate (Bookkeeping.referenceCards (GameState.bookkeeping gs)))
       playable pc =
@@ -3321,7 +3316,7 @@ playAsCopyCandidates pid oid gs =
 
 -- The filter each play-as-copy permission open to `pid` admits reference
 -- cards for `oid` by, Binding.playedLand's colors (CR 105.2) baked in.
-playAsCopyFilters :: PlayerId -> ObjectId -> GameState -> [Filter.Type.Filter Keyword]
+playAsCopyFilters :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
 playAsCopyFilters pid oid gs =
   let colors = maybe Set.empty Filter.colors (Projection.fullView gs oid)
    in [Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission) | (_, permission) <- PlayerEffect.playAsCopyPermissions pid oid gs]
@@ -3333,7 +3328,7 @@ playAsCopyFilters pid oid gs =
 -- reads and cannot ask. Asked before `pid` is offered a menu
 -- (Parun.Engine.Engine) and again before the play, where nothing is left to
 -- ask. The reference does not change during a game.
-learnPlayAsCopyCards :: PlayerId -> Game ()
+learnPlayAsCopyCards :: PlayerId.PlayerId -> Game.Type.Game ()
 learnPlayAsCopyCards pid = do
   gs <- State.get
   let unasked = Set.filter (`Map.notMember` Bookkeeping.referenceCards (GameState.bookkeeping gs)) (Set.fromList (concatMap (\oid -> playAsCopyFilters pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
@@ -3344,7 +3339,7 @@ learnPlayAsCopyCards pid = do
 
 -- The play itself, `asCopy` where playedAsCopy stamped the card, whose copy
 -- then follows it onto the battlefield.
-playLandAs :: Settle.Settle -> Bool -> Bool -> PlayerId -> ObjectId -> Maybe CardName.CardName -> Game ()
+playLandAs :: Settle.Settle -> Bool -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe CardName.CardName -> Game.Type.Game ()
 playLandAs settle offered asCopy pid oid mName = do
   -- CR 406.3a, the land half of the turn turnedUpForPlay states: a land played
   -- out of face-down exile is turned face up just before it is played, so the
@@ -3432,7 +3427,7 @@ playLandAs settle offered asCopy pid oid mName = do
 -- narrowed. Nothing for a play an effect instructs (`offered`, CR 608.2g),
 -- which is made under that effect -- a regression fence, no card in
 -- data/cards/ offering a cast of a card a budgeted grant covers.
-ownPlayPermission :: [Zone.Zone] -> Bool -> PlayerId -> ObjectId -> GameState -> Maybe ExilePlayPermission.ExilePlayPermission
+ownPlayPermission :: [Zone.Zone] -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe ExilePlayPermission.ExilePlayPermission
 ownPlayPermission zones offered pid oid gs
   | offered || maybe True (`notElem` zones) (Game.zoneOf oid gs) || not (permitsPlayUnderPermission pid oid gs) = Nothing
   | otherwise = Maybe.listToMaybe (Expiry.openPermissions pid oid gs)
@@ -3441,7 +3436,7 @@ ownPlayPermission zones offered pid oid gs
 -- made under, one per distinguishable outcome, oldest first. Two differing only
 -- in WHICH grant's budget they spend are one where the two budgets have the
 -- same plays left over the same cards: Idol of Endurance activated twice.
-heldOptions :: PlayerId -> ObjectId -> GameState -> [ExilePlayPermission.ExilePlayPermission]
+heldOptions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ExilePlayPermission.ExilePlayPermission]
 heldOptions pid oid gs =
   let unstamped permission = permission {ExilePlayPermission.budget = fmap (\budget -> budget {PlayBudget.granted = Timestamp.MkTimestamp 0}) (ExilePlayPermission.budget permission)}
    in ListUtils.nubOrdOn unstamped (Expiry.openPermissions pid oid gs)
@@ -3449,19 +3444,19 @@ heldOptions pid oid gs =
 -- CR 601.3: the board on which `oid` holds `permission` alone, or none where a
 -- play is made under the card's own ability instead, so every reader of a held
 -- permission's terms reads the one a play is made under.
-underHeld :: ObjectId -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState -> GameState
+underHeld :: ObjectId.ObjectId -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState.GameState -> GameState.GameState
 underHeld oid permission gs = gs {GameState.objects = Map.adjust (\o -> o {Object.playPermissions = Maybe.maybeToList permission}) oid (GameState.objects gs)}
 
 -- CR 601.3: one board per heldOptions entry, underHeld; the board itself where
 -- `pid` may use none.
-heldBoards :: PlayerId -> ObjectId -> GameState -> [GameState]
+heldBoards :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
 heldBoards pid oid gs = case heldOptions pid oid gs of
   [] -> [gs]
   options -> fmap (\permission -> underHeld oid (Just permission) gs) options
 
 -- The first permission `oid` holds, open or not: on a board underHeld narrowed,
 -- the one a play is made under.
-heldPermission :: ObjectId -> GameState -> Maybe ExilePlayPermission.ExilePlayPermission
+heldPermission :: ObjectId.ObjectId -> GameState.GameState -> Maybe ExilePlayPermission.ExilePlayPermission
 heldPermission oid gs = Game.lookupObject oid gs >>= Maybe.listToMaybe . Object.playPermissions
 
 -- CR 601.3 / 305.1: which heldOptions entry a play of `oid` by `pid` is made
@@ -3473,7 +3468,7 @@ heldPermission oid gs = Game.lookupObject oid gs >>= Maybe.listToMaybe . Object.
 -- the board holding none and every entry `differs` from it: an entry that does
 -- not is that same play. kaldring-the-rimestaff-under-kethis-casts-jorn-untapped
 -- proves it.
-chooseHeldPermission :: PlayerId -> ObjectId -> (GameState -> Bool) -> (GameState -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> GameState -> Game (Maybe (Maybe ExilePlayPermission.ExilePlayPermission))
+chooseHeldPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> (GameState.GameState -> Bool) -> (GameState.GameState -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> (ExilePlayPermission.ExilePlayPermission -> Bool) -> GameState.GameState -> Game.Type.Game (Maybe (Maybe ExilePlayPermission.ExilePlayPermission))
 chooseHeldPermission pid oid playable bare differs admits gs =
   let options = filter (\permission -> admits permission && playable (underHeld oid (Just permission) gs)) (heldOptions pid oid gs)
       own = not (null options) && all differs options && bare (underHeld oid Nothing gs)
@@ -3509,7 +3504,7 @@ landUnderDiffers permission =
 -- `pid`) is cast as: the one it has left, or, where it has several (an
 -- artifact creature under Aminatou's Augury), the one `pid` chooses, per the
 -- card's 2018-07-13 ruling.
-spendPlayBudget :: PlayerId -> ObjectId -> Maybe ExilePlayPermission.ExilePlayPermission -> Game ()
+spendPlayBudget :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe ExilePlayPermission.ExilePlayPermission -> Game.Type.Game ()
 spendPlayBudget pid played permission = Monad.forM_ (permission >>= ExilePlayPermission.budget) $ \budget -> do
   types <- State.gets (PC.cardTypes . Projection.project played)
   left <- case PlayBudget.remaining budget of
@@ -3542,7 +3537,7 @@ spendPlayBudget pid played permission = Monad.forM_ (permission >>= ExilePlayPer
 -- choice both ways, and
 -- kaldring-the-rimestaff-plays-a-snow-land-from-the-graveyard-that-enters-tapped
 -- the graveyard.
-installLandEntry :: PlayerId -> ObjectId -> GameState -> Game (Maybe Timestamp.Timestamp)
+installLandEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game (Maybe Timestamp.Timestamp)
 installLandEntry pid oid gs = case Game.lookupObject oid gs of
   Just obj
     | Object.zone obj `elem` [Zone.Exile, Zone.Graveyard],
@@ -3563,7 +3558,7 @@ installLandEntry pid oid gs = case Game.lookupObject oid gs of
 -- installLandEntry's "you", and installPermissionEntry's uses and expiry.
 -- kaldring-the-rimestaff-casts-a-snow-creature-from-the-graveyard-that-enters-tapped
 -- proves it.
-installSpellEntry :: PlayerId -> Maybe ExilePlayPermission.ExilePlayPermission -> ObjectId -> GameState -> GameState
+installSpellEntry :: PlayerId.PlayerId -> Maybe ExilePlayPermission.ExilePlayPermission -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 installSpellEntry pid permission spell gs = case permission of
   Just held
     | ExilePlayPermission.spellEnters held == TapState.Tapped ->
@@ -3584,7 +3579,7 @@ installSpellEntry pid permission spell gs = case permission of
 -- `castFor` is the keyword the candidate's cost came from: a costless permission
 -- of the card's naming that keyword's family (Tenacious Underdog's "using its
 -- blitz ability") opens the zone for that cost alone.
-castWays :: (ObjectId -> Bool) -> PlayerId -> ObjectId -> CastOrigin.CastOrigin -> Face.Face Card.Type.Card -> GameState -> Maybe Keyword -> [Maybe (ObjectId, CastFromZone.CastFromZone)]
+castWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CastOrigin.CastOrigin -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe Keyword.Type.Keyword -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 castWays rides pid oid origin face gs castFor =
   let named = ownedBy pid oid gs && any (\family -> (castFor >>= Keyword.familyOf) == Just family) [family | CastingPermission.CastFrom Zone.Graveyard _ (Just family) [] Nothing Nothing False <- Cost.permissionsOf (Projection.project oid gs) oid face gs]
       ownOpen = case origin of
@@ -3611,7 +3606,7 @@ castWays rides pid oid origin face gs castFor =
 -- an exile rider (Cost.addsToItsCast), as the
 -- unlimited CastFrom row a way is: the choice among ways is what lets a cast
 -- under another permission skip that cost and those counters.
-ownPayingWays :: ObjectId -> Face.Face Card.Type.Card -> GameState -> [(Maybe ObjectId, CastFromZone.CastFromZone)]
+ownPayingWays :: ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
 ownPayingWays oid face gs =
   [ ( Just oid,
       CastFromZone.MkCastFromZone
@@ -3639,7 +3634,7 @@ ownPayingWays oid face gs =
 -- one answer the gate and castProposed read. Nothing where the keyword's own
 -- sentence is the permission and the cost at once (escape, flashback, disturb):
 -- no way is chosen and none of a way's costs is paid. Otherwise castWays.
-candidateWays :: (ObjectId -> Bool) -> PlayerId -> ObjectId -> Maybe Zone.Zone -> Face.Face Card.Type.Card -> GameState -> Maybe Keyword -> Maybe [Maybe (ObjectId, CastFromZone.CastFromZone)]
+candidateWays :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Zone.Zone -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe Keyword.Type.Keyword -> Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 candidateWays rides pid oid zone face gs castFor =
   let cardTypes = PC.cardTypes (Projection.copiableCharacteristics oid gs)
       -- Keyword.permissionsFor answers [] for disturb, whose permission reaches
@@ -3658,7 +3653,7 @@ candidateWays rides pid oid zone face gs castFor =
 --
 -- For a timed cast alone: one an effect offers and a search cast are admitted
 -- by no way (castSpellWith's `permissions`).
-candidatesWithWays :: PlayerId -> ObjectId -> CardName.CardName -> GameState -> [CandidateCost.CandidateCost] -> [CandidateCost.CandidateCost]
+candidatesWithWays :: PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> [CandidateCost.CandidateCost] -> [CandidateCost.CandidateCost]
 candidatesWithWays pid oid name proposed candidates = case proposedFace oid name proposed of
   Nothing -> candidates
   Just face ->
@@ -3670,7 +3665,7 @@ candidatesWithWays pid oid name proposed candidates = case proposedFace oid name
 -- CR 118.8 / 601.2f / 118.14 / 118.9: the additional costs, the reductions, the
 -- spending and the alternative cost each way a cast could be made under would
 -- bring, one empty row where there is none to choose among.
-wayCosts :: Maybe [Maybe (ObjectId, CastFromZone.CastFromZone)] -> [([CostComponent.CostComponent Keyword], [AppliedReduction.AppliedReduction], ManaSpending, Maybe PermissionCost.PermissionCost)]
+wayCosts :: Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [([CostComponent.CostComponent Keyword.Type.Keyword], [AppliedReduction.AppliedReduction], ManaSpending.ManaSpending, Maybe PermissionCost.PermissionCost)]
 wayCosts ways = case Maybe.fromMaybe [] ways of
   [] -> [([], [], ManaSpending.AsProduced, Nothing)]
   options -> fmap (\way -> (PlayerEffect.permissionCosts way, PlayerEffect.permissionReductions way, PlayerEffect.permissionSpending way, PlayerEffect.permissionAlternative way)) options
@@ -3688,7 +3683,7 @@ wayCosts ways = case Maybe.fromMaybe [] ways of
 -- even under Void Winnower. Zaffai and the Tempests' scenarios prove the
 -- latter, "warped-space-adds-no-second-alternative-cost-to-a-valgavoth-cast"
 -- the grant.
-underAlternative :: (CandidateCost.CandidateCost -> Bool) -> Face.Face card -> Maybe PermissionCost.PermissionCost -> CandidateCost.CandidateCost -> Maybe (Cost Keyword)
+underAlternative :: (CandidateCost.CandidateCost -> Bool) -> Face.Face card -> Maybe PermissionCost.PermissionCost -> CandidateCost.CandidateCost -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 underAlternative allowed face alternative candidate = case alternative of
   Nothing -> Just cost
   Just paid -> do
@@ -3705,18 +3700,18 @@ underAlternative allowed face alternative candidate = case alternative of
 
 -- wayCosts at the gate, asked of the board castSpellWith asks: no spell's rider
 -- weighed, since the gate prices a cast and such a rider is no price.
-permissionCostChoices :: PlayerId -> ObjectId -> Face.Face Card.Type.Card -> GameState -> Maybe Keyword -> [([CostComponent.CostComponent Keyword], [AppliedReduction.AppliedReduction], ManaSpending, Maybe PermissionCost.PermissionCost)]
+permissionCostChoices :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe Keyword.Type.Keyword -> [([CostComponent.CostComponent Keyword.Type.Keyword], [AppliedReduction.AppliedReduction], ManaSpending.ManaSpending, Maybe PermissionCost.PermissionCost)]
 permissionCostChoices pid oid face gs = wayCosts . candidateWays (const False) pid oid (Game.zoneOf oid gs) face gs
 
 -- CR 601.2f: `cost` with a permission's additional costs added to it.
-withPermissionCosts :: [CostComponent.CostComponent Keyword] -> Cost Keyword -> Cost Keyword
+withPermissionCosts :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Cost.Type.Cost Keyword.Type.Keyword -> Cost.Type.Cost Keyword.Type.Keyword
 withPermissionCosts extra cost = cost {Cost.Type.components = Cost.Type.components cost <> extra}
 
 -- CR 601.3 / 305.1: which of `options` (PlayerEffect.castPermissionOptions,
 -- PlayerEffect.landPermissionOptions) the play of `oid` is made under, asked
 -- through Game.chooseAmong: two already differ in the budget spent or the
 -- rider given, and a play is always made under something.
-choosePlayPermission :: PlayerId -> ObjectId -> [Maybe (ObjectId, CastFromZone.CastFromZone)] -> Game (Maybe (ObjectId, CastFromZone.CastFromZone))
+choosePlayPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)] -> Game.Type.Game (Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone))
 choosePlayPermission pid oid options =
   Monad.join <$> Game.chooseAmong (\decider asked -> Prompt.ChoosePlayPermission decider asked oid) pid options
 
@@ -3742,7 +3737,7 @@ choosePlayPermission pid oid options =
 -- ability's (CR 603.7c), The Ruinous Powers' "when you cast a spell this way,
 -- its owner loses life equal to its mana value". Proved by the scenario
 -- cr-400-7h-a-delayed-trigger-armed-beside-the-grant-follows-the-spell.
-followIntoSpell :: Maybe ExilePlayPermission.ExilePlayPermission -> ObjectId -> ObjectId -> GameState -> GameState
+followIntoSpell :: Maybe ExilePlayPermission.ExilePlayPermission -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 followIntoSpell permission old new gs = case permission of
   Nothing -> gs
   Just granted ->
@@ -3766,7 +3761,7 @@ followIntoSpell permission old new gs = case permission of
 -- does not hold, so the spell leaving the stack leaves the copy behind. Proved
 -- by the scenario
 -- bombardment-makes-a-card-in-hand-a-missile-that-stays-one-as-it-is-cast.
-followCopyIntoSpell :: ObjectId -> ObjectId -> GameState -> GameState
+followCopyIntoSpell :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 followCopyIntoSpell old new gs =
   let follow row = case ActiveCopy.covers row of
         CopyCoverage.These covered
@@ -3779,7 +3774,7 @@ followCopyIntoSpell old new gs =
 -- the spell `new`, which Object.newIncarnation minted bare. The scenario "CR
 -- 707.2 a graveyard card that is a copy is priced at the copy's mana cost"
 -- proves it: the spell targets and resolves as the copy.
-carryCopyIntoSpell :: GameState -> ObjectId -> ObjectId -> GameState -> GameState
+carryCopyIntoSpell :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 carryCopyIntoSpell before old new gs = case Game.lookupObject old before of
   Nothing -> gs
   Just card ->
@@ -3793,7 +3788,7 @@ carryCopyIntoSpell before old new gs = case Game.lookupObject old before of
 -- The source is the spell and the controller its caster. Keyword.becameSlot
 -- names the spell until Parun.Engine.Stack.armBecame renames it to the
 -- permanent it becomes, and names nothing if it becomes none.
-armCastUnder :: PlayerId -> ObjectId -> AbilityName.AbilityName -> GameState -> GameState
+armCastUnder :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> GameState.GameState
 armCastUnder caster sid name gs = case Projection.declaredDelayedAbility sid name gs of
   Nothing -> gs
   Just ability -> Event.armDelayed DelayedKind.Ordinary ability (Projection.delayedSnapshotOf sid gs) sid (Game.acquisitionOf sid gs) Nothing caster (Map.singleton Keyword.becameSlot (Binding.toObject sid)) (Just TurnWindow.AnyTurn) Nothing gs
@@ -3814,7 +3809,7 @@ armCastUnder caster sid name gs = case Projection.declaredDelayedAbility sid nam
 --
 -- The cast road only: a land play spends a grant (spentByLandPlay) but is no
 -- spell for "that spell" to name.
-bindUser :: [ActivePlayerEffect.ActivePlayerEffect] -> ObjectId -> GameState -> GameState
+bindUser :: [ActivePlayerEffect.ActivePlayerEffect] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 bindUser spent spell gs =
   let binds = [(ActivePlayerEffect.source row, slot) | row <- spent, Expiry.WhenUsed (Just slot) <- [ActivePlayerEffect.expiry row]]
       bindIn named source slots = foldr (\(from, slot) -> if from == source then Map.insertWith (\_ old -> old) slot (Set.singleton named) else id) slots binds
@@ -3841,7 +3836,7 @@ bindUser spent spell gs =
 --
 -- CR 614.3's `uses` is Once and its expiry is Never, armCastFromGraveyard's
 -- reason: a spell resolves once, and the rider states no duration.
-installPermissionEntry :: PlayerId -> Maybe (ObjectId, CastFromZone.CastFromZone) -> ObjectId -> GameState -> GameState
+installPermissionEntry :: PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 installPermissionEntry caster permission spell gs = case permission of
   Just (src, grant)
     | Just counters <- CastFromZone.entersWith grant ->
@@ -3858,7 +3853,7 @@ installPermissionEntry caster permission spell gs = case permission of
 -- cast made under no permission or one stating none.
 -- the-great-work-makes-treasures-then-exiles-each-spell-cast-from-any-graveyard-this-way-and
 -- proves it on a spell that resolves, one countered and one cast from hand.
-installPermissionExile :: PlayerId -> Maybe (ObjectId, CastFromZone.CastFromZone) -> ObjectId -> GameState -> GameState
+installPermissionExile :: PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 installPermissionExile caster permission spell gs = case permission of
   Just (src, grant)
     | CastFromZone.exiledInstead grant ->
@@ -3883,7 +3878,7 @@ installPermissionExile caster permission spell gs = case permission of
 -- no permission or one stating none. Its expiry is Never: the rider states no
 -- duration. The scenarios under data/scenarios/cast-permission naming The Tomb
 -- of Aclazotz prove it.
-installPermissionTypes :: Maybe (ObjectId, CastFromZone.CastFromZone) -> ObjectId -> GameState -> GameState
+installPermissionTypes :: Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 installPermissionTypes permission spell gs = case permission of
   Just (src, grant) -> List.foldl' (install src) gs (Set.toAscList (CastFromZone.creatureTypes grant))
   Nothing -> gs
@@ -3905,7 +3900,7 @@ installPermissionTypes permission spell gs = case permission of
 -- card became. Ice Cauldron's "spend this mana only to cast the last card exiled
 -- with this artifact" is about this very cast, while CR 400.7 has already made
 -- the card a new object by CR 601.2h's payment. Every other unit is untouched.
-followIntoPools :: ObjectId -> ObjectId -> GameState -> GameState
+followIntoPools :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 followIntoPools old new gs =
   let follow unit
         | ManaUnit.sourceLastExiled unit == Just old = unit {ManaUnit.sourceLastExiled = Just new}
@@ -3961,7 +3956,7 @@ isCastAnnouncementCondition condition = case condition of
 -- condition it cannot yet judge safely defaults to the old behaviour rather than
 -- to a guess. A clause with no condition always applies -- Clause.condition's own
 -- unmarked case.
-clauseAppliesAt :: PlayerId -> ObjectId -> GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+clauseAppliesAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseAppliesAt pid sid gs clause = case Clause.condition clause of
   Nothing -> True
   Just condition
@@ -3975,7 +3970,7 @@ clauseAppliesAt pid sid gs clause = case Clause.condition clause of
 -- whole board rather than the wrapped quantity's value, since a text change
 -- (CR 612.1) can reword that quantity before it is read.
 -- Projection.withCastBoard reads it back.
-fileCastBoard :: ObjectId -> GameState -> GameState
+fileCastBoard :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 fileCastBoard sid gs =
   let modal = PC.spell (Projection.project sid gs)
       clauses = foldMap (Foldable.toList . Mode.clauses) (Modal.Type.modes modal) <> Foldable.toList (Modal.Type.shared modal)
@@ -4017,7 +4012,7 @@ fileCastBoard sid gs =
 --   * Condition.During answers True, the conservative "applies" default: with
 --     no board read here, an optional slot it gates stays on offer, and
 --     Cast.castProposed's clauseAppliesAt trims it against the live turn.
-holdsForCandidate :: Maybe Keyword -> Integer -> Condition.Type.Condition -> Bool
+holdsForCandidate :: Maybe Keyword.Type.Keyword -> Integer -> Condition.Type.Condition -> Bool
 holdsForCandidate castFor paid condition = case condition of
   Condition.Type.Compares c -> case (candidateQuantity castFor paid (Compares.measured c), candidateQuantity castFor paid (Compares.threshold c)) of
     (Just n, Just t) -> Filter.compares (Compares.comparison c) n t
@@ -4031,7 +4026,7 @@ holdsForCandidate castFor paid condition = case condition of
 -- isCastAnnouncementQuantity's three shapes -- everything else answers
 -- Nothing, which holdsForCandidate's Compares arm collapses to False exactly
 -- as Condition.holds' own undeterminable-quantity reading does.
-candidateQuantity :: Maybe Keyword -> Integer -> Quantity.Quantity -> Maybe Integer
+candidateQuantity :: Maybe Keyword.Type.Keyword -> Integer -> Quantity.Quantity -> Maybe Integer
 candidateQuantity castFor paid q = case q of
   Quantity.Literal n -> Just n
   Quantity.TimesPaid _ -> Just paid
@@ -4049,7 +4044,7 @@ paidReadings = [0, 1]
 -- its condition either names nothing, or is answerable from that candidate
 -- alone (holdsForCandidate); anything else keeps the conservative "applies"
 -- default clauseAppliesAt documents.
-clauseAppliesForCandidate :: Maybe Keyword -> Integer -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+clauseAppliesForCandidate :: Maybe Keyword.Type.Keyword -> Integer -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseAppliesForCandidate castFor paid clause = case Clause.condition clause of
   Nothing -> True
   Just condition
@@ -4061,7 +4056,7 @@ clauseAppliesForCandidate castFor paid clause = case Clause.condition clause of
 -- whole-mode fold. Its payer, asker and branch chooser are that part too: Risk
 -- Factor's target opponent is named by its asker alone, and dropping it left
 -- the "may" asked of nobody.
-clauseTargetSlotNames :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set SlotName.SlotName
+clauseTargetSlotNames :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 clauseTargetSlotNames = Map.keysSet . Slots.clauseSlots
 
 -- One target slot's OWN read of a SIBLING slot -- its pool's ZoneScope (Dwell on
@@ -4073,7 +4068,7 @@ clauseTargetSlotNames = Map.keysSet . Slots.clauseSlots
 -- Resolve.Effect to Cast. Synthetic Borrowed Exhumation's "card" slot naming
 -- "player" through its pool is the witness: trimming "card" in without
 -- following this read would drop "player" out from under it.
-targetSlotSiblingNames :: TargetSlot.TargetSlot -> Set SlotName.SlotName
+targetSlotSiblingNames :: TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
 targetSlotSiblingNames slot =
   Set.unions
     [ poolSiblingName (TargetSlot.pool slot),
@@ -4088,13 +4083,13 @@ targetSlotSiblingNames slot =
 -- The sibling slot ONE pool names, Card.instancePool's own two arms: only
 -- CardsInGraveyard and CardsInGraveyardAnd carry a ZoneScope, and only
 -- ZoneScope.InSlot/ControllerOfBound name a slot within it.
-poolSiblingName :: Pool.Pool -> Set SlotName.SlotName
+poolSiblingName :: Pool.Pool -> Set.Set SlotName.SlotName
 poolSiblingName pool = case pool of
   Pool.CardsInGraveyard scope -> zoneScopeSlotName scope
   Pool.CardsInGraveyardAnd _ scope -> zoneScopeSlotName scope
   _ -> Set.empty
 
-zoneScopeSlotName :: ZoneScope.ZoneScope -> Set SlotName.SlotName
+zoneScopeSlotName :: ZoneScope.ZoneScope -> Set.Set SlotName.SlotName
 zoneScopeSlotName scope = case scope of
   ZoneScope.Scoped _ -> Set.empty
   ZoneScope.InSlot name -> Set.singleton name
@@ -4105,7 +4100,7 @@ zoneScopeSlotName scope = case scope of
 -- until it stops growing -- a fixpoint over a finite declared set, so it always
 -- terminates. Needed because a slot pulled in by an applying clause may itself
 -- point at a slot no clause's effects mention by name.
-closeTargetSlotNames :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Set SlotName.SlotName -> Set SlotName.SlotName
+closeTargetSlotNames :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Set.Set SlotName.SlotName -> Set.Set SlotName.SlotName
 closeTargetSlotNames declared have =
   let siblings = Set.unions (Maybe.mapMaybe (fmap targetSlotSiblingNames . (`Map.lookup` declared)) (Set.toList have))
       have' = Set.union have (Set.intersection siblings (Map.keysSet declared))
@@ -4159,7 +4154,7 @@ trimModalBy :: (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card
 trimModalBy applies modal = modal {Modal.Type.modes = fmap (trimModeTargetSlotsBy applies (Foldable.toList (Modal.Type.shared modal))) (Modal.Type.modes modal)}
 
 -- Cast.castProposed's CR 601.2c reader: trims against the live board.
-trimModal :: PlayerId -> ObjectId -> GameState -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+trimModal :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 trimModal pid sid gs = trimModalBy (clauseAppliesAt pid sid gs)
 
 -- Cast.targetable's and the CR 700.2a mode gate's own reader: trims by WHICH
@@ -4170,13 +4165,13 @@ trimModal pid sid gs = trimModalBy (clauseAppliesAt pid sid gs)
 -- chosen before its cost is, and a mode illegal under the printed cost may be
 -- legal under an alternative one or vice versa (Cyclonic Rift overloaded,
 -- Part the Waterveil awakened).
-trimModalForCandidate :: Maybe Keyword -> Integer -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+trimModalForCandidate :: Maybe Keyword.Type.Keyword -> Integer -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 trimModalForCandidate castFor paid = trimModalBy (clauseAppliesForCandidate castFor paid)
 
 -- CR 601.2a: the board as the move would leave the card `oid` that `pid`
 -- proposes to cast -- on the stack, under its caster -- so a gate asked before
 -- the move judges the statics that will reach the spell (textChangedSpell).
-asOnStack :: PlayerId -> ObjectId -> GameState -> GameState
+asOnStack :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 asOnStack pid oid gs =
   gs
     { GameState.objects = Map.adjust (\o -> o {Object.zone = Zone.Stack, Object.enteredUnder = Just pid}) oid (GameState.objects gs),
@@ -4187,7 +4182,7 @@ asOnStack pid oid gs =
 -- the text changes reaching `oid` -- after CR 601.2a's move, where a static
 -- text change reaches the spell (Swirl the Mists). The gate (targetable) asks
 -- it of asOnStack's board, before the move.
-textChangedSpell :: ObjectId -> GameState -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
+textChangedSpell :: ObjectId.ObjectId -> GameState.GameState -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
 textChangedSpell oid gs face = case Projection.textChangesAffecting oid gs of
   [] -> face
   changes -> face {Face.spell = Projection.rewriteModal changes (Face.spell face)}
@@ -4219,7 +4214,7 @@ textChangedSpell oid gs face = case Projection.textChangesAffecting oid gs of
 --
 -- `allowed` is candidateAllowed on the proposal board, which a permission's
 -- alternative cost (underAlternative) is judged by once laid over a candidate.
-castProposed :: ManaAbilityPerformer.ManaAbilityPerformer -> ManaSpending -> PlayerId -> ObjectId -> ObjectId -> Face.Face Card.Type.Card -> Maybe Zone.Zone -> Maybe ObjectId -> Set Keyword -> [CandidateCost.CandidateCost] -> (Maybe Keyword -> [ActivePlayerEffect.ActivePlayerEffect]) -> (Maybe Keyword -> Maybe [Maybe (ObjectId, CastFromZone.CastFromZone)]) -> (Maybe (ObjectId, CastFromZone.CastFromZone) -> [ContinuousEffect.ContinuousEffect Card.Type.Card]) -> (CandidateCost.CandidateCost -> Bool) -> (CandidateCost.CandidateCost -> Maybe (ObjectId, CastFromZone.CastFromZone) -> Bool -> Integer -> Bool) -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState -> Game ()
+castProposed :: ManaAbilityPerformer.ManaAbilityPerformer -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> Maybe Zone.Zone -> Maybe ObjectId.ObjectId -> Set.Set Keyword.Type.Keyword -> [CandidateCost.CandidateCost] -> (Maybe Keyword.Type.Keyword -> [ActivePlayerEffect.ActivePlayerEffect]) -> (Maybe Keyword.Type.Keyword -> Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]) -> (Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> [ContinuousEffect.ContinuousEffect Card.Type.Card]) -> (CandidateCost.CandidateCost -> Bool) -> (CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool -> Integer -> Bool) -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState.GameState -> Game.Type.Game ()
 castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor keywordsBefore candidateCosts spent permissions riders allowed refusedAt ownHeld before = do
   -- CR 118.14: until the announcement settles which permission the cast is made
   -- under (permissionUsed below), every question asks about SOME permission.
@@ -4291,7 +4286,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       -- CR 601.2e: an illegal proposal returns the game to the moment before the
       -- casting was proposed, which is the state before CR 601.2a's move. CR
       -- 601.6 says the same for a permission lost after the proposal completes.
-      reject :: Game ()
+      reject :: Game.Type.Game ()
       reject = State.put before >> Game.noteUndoing pid Undoing.IllegalProposal
   -- CR 702.42a: entwine, asked FIRST -- before the mode choice CR 601.2b lists
   -- first -- because that rule states the widened selection and the extra payment
@@ -5311,13 +5306,13 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
 --
 -- CR 614.3's `uses` is Once and its expiry is Never: a spell leaves the stack
 -- exactly once, and the ability has no duration.
-armCastFromGraveyard :: PlayerId -> Set Keyword -> Maybe Keyword -> ObjectId -> Game ()
+armCastFromGraveyard :: PlayerId.PlayerId -> Set.Set Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> Game.Type.Game ()
 armCastFromGraveyard caster keywords castFor spellId = State.modify' (installCastFromGraveyard caster keywords castFor spellId)
 
 -- `armCastFromGraveyard`'s rows, as a pure step: also what
 -- Parun.Engine.Resolve.Common.acquireChoices re-arms when a spell on the stack
 -- becomes a copy and so takes on another keyword set and cast record (CR 707.2).
-installCastFromGraveyard :: PlayerId -> Set Keyword -> Maybe Keyword -> ObjectId -> GameState -> GameState
+installCastFromGraveyard :: PlayerId.PlayerId -> Set.Set Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 installCastFromGraveyard caster keywords castFor spellId gs0 =
   let arm gs re =
         let (ts, gs1) = Game.freshTimestamp gs

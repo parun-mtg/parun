@@ -8,7 +8,7 @@ module Parun.LedgerSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Ledger as Ledger
@@ -46,7 +46,7 @@ setTapped oid status gs = gs {GameState.objects = Map.adjust (\o -> o {Object.ta
 
 -- A counter write that skips its funnel: the kind's count set with nothing
 -- logged.
-setCounters :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Keyword -> Natural -> GameState.GameState -> GameState.GameState
+setCounters :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Keyword -> Natural.Natural -> GameState.GameState -> GameState.GameState
 setCounters oid kind n gs = gs {GameState.objects = Map.adjust (\o -> o {Object.counters = Map.insert kind n (Object.counters o)}) oid (GameState.objects gs)}
 
 -- An attachment write that skips its funnel: the host set with nothing logged.

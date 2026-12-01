@@ -9,11 +9,9 @@
 -- both and the atom is the only difference.
 module Parun.Engine.Requirement where
 
-import Data.Map (Map)
 import qualified Data.Map as Map
-import Data.Set (Set)
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 
 -- CR 508.1d / 509.1c's requirements in force, instantiated against the atoms a
 -- declaration is made of, in the TWO arities the printings use
@@ -37,9 +35,9 @@ import Numeric.Natural (Natural)
 -- declaration can obey it less. Only the blocking side states one, so the
 -- attacking maximization never reads it.
 data Instances key = MkInstances
-  { pairs :: Map key Natural,
-    groups :: Map (Set key) Natural,
-    exactly :: Map (Set key) Natural
+  { pairs :: Map.Map key Natural.Natural,
+    groups :: Map.Map (Set.Set key) Natural.Natural,
+    exactly :: Map.Map (Set.Set key) Natural.Natural
   }
   deriving (Eq, Ord, Show)
 
@@ -52,7 +50,7 @@ data Instances key = MkInstances
 -- entirely, the pruning posture Parun.Engine.BlockRequirement.instances takes
 -- with its `able` predicate. Mutating the drop away leaves the Combat subtree
 -- green, and this states why.
-gather :: (Ord key) => [key] -> [Set key] -> [Set key] -> Instances key
+gather :: (Ord key) => [key] -> [Set.Set key] -> [Set.Set key] -> Instances key
 gather atoms sets exactSets =
   MkInstances
     { pairs = Map.fromListWith (+) (fmap (\atom -> (atom, 1)) atoms),
@@ -67,7 +65,7 @@ gather atoms sets exactSets =
 -- held, plus the old maximum, holds them all and obeys as many as before
 -- (Parun.Engine.Combat's couldAttack, attackCreaturesAllowedGiven and
 -- declarableBlockers).
-boosted :: (Ord key) => [key] -> Instances key -> (Natural, Instances key)
+boosted :: (Ord key) => [key] -> Instances key -> (Natural.Natural, Instances key)
 boosted atoms required =
   let heavier = 1 + sum (pairs required) + sum (groups required) + sum (exactly required)
    in (heavier, required {pairs = Map.unionWith (+) (Map.fromList (fmap (\atom -> (atom, heavier)) atoms)) (pairs required)})
@@ -80,7 +78,7 @@ vacuous instances = Map.null (pairs instances) && Map.null (groups instances) &&
 -- CR 508.1d / 509.1c: how many requirements this declaration obeys. Summing
 -- multiplicities rather than counting keys, because both rules count
 -- REQUIREMENTS: two naming one atom are both obeyed by declaring it.
-met :: (Ord key) => Instances key -> Set key -> Natural
+met :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 met instances declaration =
   sum (Map.filterWithKey (\atom _ -> Set.member atom declaration) (pairs instances))
     + groupsMet instances declaration
@@ -88,32 +86,32 @@ met instances declaration =
 
 -- The group half of 'met' alone, which is what a search that tracks the two
 -- halves separately adds as it pins a witness.
-groupsMet :: (Ord key) => Instances key -> Set key -> Natural
+groupsMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 groupsMet instances declaration =
   sum (Map.filterWithKey (\set _ -> not (Set.disjoint set declaration)) (groups instances))
 
 -- The `exactly` half of 'met': the groups holding exactly one declared atom.
-exactlyMet :: (Ord key) => Instances key -> Set key -> Natural
+exactlyMet :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 exactlyMet instances declaration =
   sum (Map.filterWithKey (\set _ -> Set.size (Set.intersection set declaration) == 1) (exactly instances))
 
 -- The most the `exactly` groups could still add once atoms are only ever added
 -- to this declaration: those holding at most one of its atoms. A group holding
 -- two is lost for good, so this bound is admissible.
-exactlyLive :: (Ord key) => Instances key -> Set key -> Natural
+exactlyLive :: (Ord key) => Instances key -> Set.Set key -> Natural.Natural
 exactlyLive instances declaration =
   sum (Map.filterWithKey (\set _ -> Set.size (Set.intersection set declaration) <= 1) (exactly instances))
 
 -- The most the groups NOT yet obeyed could still add. An admissible bound for a
 -- search that prunes on one, since obeying a group is worth its weight once
 -- however many of its atoms the declaration ends up containing.
-unobeyed :: (Ord key) => Instances key -> Set (Set key) -> Natural
+unobeyed :: (Ord key) => Instances key -> Set.Set (Set.Set key) -> Natural.Natural
 unobeyed instances obeyed =
   sum (Map.filterWithKey (\set _ -> not (Set.member set obeyed)) (groups instances))
 
 -- The groups any of these atoms would newly obey, as the sets themselves so a
 -- caller can accumulate the obeyed ones without an index.
-covering :: (Ord key) => Instances key -> Set (Set key) -> [key] -> [(Set key, Natural)]
+covering :: (Ord key) => Instances key -> Set.Set (Set.Set key) -> [key] -> [(Set.Set key, Natural.Natural)]
 covering instances obeyed atoms =
   Map.toList
     ( Map.filterWithKey

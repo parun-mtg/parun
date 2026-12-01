@@ -8,7 +8,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
@@ -40,7 +40,7 @@ initial = MkConfig {options = MatchOptions.none, files = [], help = False}
 -- files from the positional arguments, checked against the names of those
 -- required and the most allowed ('CommandLine.positionals'); throws at the
 -- first flag whose argument is no good, a missing file or an extra argument.
-fromFlags :: (Catch.MonadThrow m) => [String] -> Maybe Natural -> [Flag.Flag] -> [String] -> m Config
+fromFlags :: (Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [Flag.Flag] -> [String] -> m Config
 fromFlags required most fs positional = do
   config <- Monad.foldM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals required most positional
@@ -78,14 +78,14 @@ applyFlag config flag = case flag of
 
 -- | The budgets with a value set in each seat's, or with a `SEAT=` prefix in
 -- that seat's alone; Nothing for a value that does not parse.
-perSeatOf :: (String -> Maybe a) -> (a -> SearchBudget.SearchBudget -> SearchBudget.SearchBudget) -> String -> Map.Map Natural SearchBudget.SearchBudget -> Maybe (Map.Map Natural SearchBudget.SearchBudget)
+perSeatOf :: (String -> Maybe a) -> (a -> SearchBudget.SearchBudget -> SearchBudget.SearchBudget) -> String -> Map.Map Natural.Natural SearchBudget.SearchBudget -> Maybe (Map.Map Natural.Natural SearchBudget.SearchBudget)
 perSeatOf parse update s budgets = case seated s of
   Just (n, value) | Just x <- parse value -> Just (Map.adjust (update x) n budgets)
   _ -> fmap (\x -> Map.map (update x) budgets) (parse s)
 
 -- | The weighing with weights set for each seat, or with a `SEAT=` prefix for
 -- that seat alone; Nothing for weights that do not parse.
-weighedOf :: (String -> Maybe (Either Persona.Persona FilePath)) -> String -> Map.Map Natural (Either Persona.Persona FilePath) -> Maybe (Map.Map Natural (Either Persona.Persona FilePath))
+weighedOf :: (String -> Maybe (Either Persona.Persona FilePath)) -> String -> Map.Map Natural.Natural (Either Persona.Persona FilePath) -> Maybe (Map.Map Natural.Natural (Either Persona.Persona FilePath))
 weighedOf parse s weighing = case seated s of
   Just (n, value) | Just x <- parse value -> Just (Map.insert n x weighing)
   _ -> fmap (\x -> Map.fromList [(n, x) | n <- seats]) (parse s)
@@ -113,11 +113,11 @@ methodName method = case method of
   SearchMethod.InformationSet -> "tree"
 
 -- | The seats a match has.
-seats :: [Natural]
+seats :: [Natural.Natural]
 seats = [1, 2]
 
 -- | A seat, 1 or 2, and the value it prefixes with `=`.
-seated :: String -> Maybe (Natural, String)
+seated :: String -> Maybe (Natural.Natural, String)
 seated s = case break (== '=') s of
   (seat, '=' : value) | Just n <- Monad.mfilter (`elem` seats) (Read.readMaybe seat) -> Just (n, value)
   _ -> Nothing

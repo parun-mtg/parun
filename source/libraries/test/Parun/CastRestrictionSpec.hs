@@ -14,7 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CastSpec as CastSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -814,7 +814,7 @@ wearTearSpec s registry = Spec.describe s "WearTear" $ do
         (gs, oid) = S.handOne fork withPrison
         fusedFork = CardName.MkCardName (Text.pack "Synthetic Fork Choice//Synthetic Fork Chance")
         pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
-        choosing :: Natural -> Prompt.Prompt r -> r
+        choosing :: Natural.Natural -> Prompt.Prompt r -> r
         choosing mode p = case p of
           Prompt.ChooseModes {} -> Seq.singleton (ModeIndex.MkModeIndex mode)
           _ -> S.identityAnswer p
@@ -903,7 +903,7 @@ boundedBoard mountain plains piker sphere blaze artifacts =
       )
 
 -- Announces this X and answers everything else the ordinary way.
-answerBoundedX :: Natural -> Prompt.Prompt r -> r
+answerBoundedX :: Natural.Natural -> Prompt.Prompt r -> r
 answerBoundedX n p = case p of
   Prompt.ChooseX {} -> XDecision.Announces n
   _ -> S.identityAnswer p
@@ -1646,7 +1646,7 @@ heartsBoards s registry = do
   pure (one_, two, spellId)
 
 -- Every number CR 601.2c's announcement carried while casting this spell.
-announcedCounts :: ObjectId.ObjectId -> GameState.GameState -> [Natural]
+announcedCounts :: ObjectId.ObjectId -> GameState.GameState -> [Natural.Natural]
 announcedCounts spellId gs = do
   Response.AnnouncedTargets counts <- snd (Replay.record S.identityAnswer gs (S.cast S.alice spellId))
   Map.elems counts
@@ -1748,7 +1748,7 @@ soulImmolationBoard mountain piker guard wolves immolation =
 -- Announces this X, and pays the blight onto the Palace Guard -- alice controls
 -- two creatures, so CR 701.68a's choice is a real prompt and pinning it keeps
 -- the counters off the creature the ceiling is read from being an accident.
-answerSoulImmolation :: ObjectId.ObjectId -> Natural -> Prompt.Prompt r -> r
+answerSoulImmolation :: ObjectId.ObjectId -> Natural.Natural -> Prompt.Prompt r -> r
 answerSoulImmolation guardId n p = case p of
   Prompt.ChooseX {} -> XDecision.Announces n
   Prompt.ChooseBlight {} -> guardId

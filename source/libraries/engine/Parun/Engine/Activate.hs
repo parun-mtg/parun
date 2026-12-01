@@ -42,7 +42,7 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.FacedDilemma as FacedDilemma
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -51,15 +51,15 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Payment as Payment
 import qualified Parun.Types.PaymentMoment as PaymentMoment
 import qualified Parun.Types.PaymentSubject as PaymentSubject
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import Parun.Types.Result (Result)
+import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Saddling as Saddling
@@ -96,7 +96,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- Answers whether it revealed, so the caller can stamp CR 701.20a's duration
 -- once the ability's stack object exists: `revealWindowFor`.
-revealIfHidden :: PlayerId -> ObjectId -> Game Bool
+revealIfHidden :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
 revealIfHidden pid srcId = do
   gs <- State.get
   case fmap Object.zone (Game.lookupObject srcId gs) of
@@ -109,7 +109,7 @@ revealIfHidden pid srcId = do
 -- stack, which is CR 702.49b's ninjutsu window too. CR 702.57b: a forecast card
 -- stays revealed while this upkeep lasts, or until it leaves its hand, which
 -- ends the window anyway (CR 400.7).
-revealWindowFor :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> ObjectId -> GameState.GameState -> RevealWindow.RevealWindow
+revealWindowFor :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> ObjectId.ObjectId -> GameState.GameState -> RevealWindow.RevealWindow
 revealWindowFor ability abilId gs = case ActivatedAbility.keyword ability of
   Just Keyword.Type.Forecast -> RevealWindow.DuringUpkeep (TurnRegisters.turnNumber (GameState.turn gs))
   _ -> RevealWindow.WhileOnStack abilId
@@ -117,7 +117,7 @@ revealWindowFor ability abilId gs = case ActivatedAbility.keyword ability of
 -- The no-subgame activation (every test that activates directly): a triggered
 -- mana ability that plays a subgame while the cost is paid would draw. Engine's
 -- live loop uses activateAbilityWith.
-activateAbility :: PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game ()
+activateAbility :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game ()
 activateAbility pid srcId ability = Monad.void (activateAbilityWith (const False) Resolve.noSubgame pid srcId ability)
 
 -- CR 602.2: announce the activation, revealing the card if it is coming from a
@@ -142,7 +142,7 @@ activateAbility pid srcId ability = Monad.void (activateAbilityWith (const False
 -- completions CR 733.3 forbids (Parun.Engine.Fragmented.forbidden). Answers
 -- how a completed activation was announced and paid, and Nothing for one
 -- rejected.
-activateAbilityWith :: (Completion.Completion -> Bool) -> Game Result -> PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game (Maybe Completion.Completion)
+activateAbilityWith :: (Completion.Completion -> Bool) -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game (Maybe Completion.Completion)
 activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Event.activating $ do
   before <- State.get
   -- CR 602.2a's own order: the reveal is part of announcing, and so precedes

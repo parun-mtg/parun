@@ -4,12 +4,10 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Sequence (Seq)
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Natural as Natural
-import Parun.Types.AddPhases (AddPhases)
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -19,24 +17,19 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventGroup as EventGroup
-import Parun.Types.ExtraPhase (ExtraPhase)
 import qualified Parun.Types.ExtraPhase as ExtraPhase
 import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MatchScope as MatchScope
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastActivation as PastActivation
-import Parun.Types.Phase (Phase)
 import qualified Parun.Types.Phase as Phase
-import Parun.Types.PhaseAnchor (PhaseAnchor)
 import qualified Parun.Types.PhaseAnchor as PhaseAnchor
-import Parun.Types.PhaseSelector (PhaseSelector)
 import qualified Parun.Types.PhaseSelector as PhaseSelector
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.StepBegan as StepBegan
@@ -48,7 +41,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 
-allPhases :: [Phase]
+allPhases :: [Phase.Phase]
 allPhases =
   [ Phase.Beginning BeginningStep.Untap,
     Phase.Beginning BeginningStep.Upkeep,
@@ -66,12 +59,12 @@ allPhases =
 
 -- | CR 805.4: do these two players take their turns together -- the same
 -- player, or teammates in a game using the shared team turns option?
-sharesTurn :: GameState -> PlayerId -> PlayerId -> Bool
+sharesTurn :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 sharesTurn gs = sharesTurnUnder (MatchScope.settings (GameState.match gs))
 
 -- | sharesTurn, read off the game's options alone, for a state still being
 -- built.
-sharesTurnUnder :: GameSettings.GameSettings -> PlayerId -> PlayerId -> Bool
+sharesTurnUnder :: GameSettings.GameSettings -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 sharesTurnUnder settings one other =
   one == other
     || (GameSettings.sharedTeamTurns settings && Teams.sameTeam (GameSettings.teams settings) one other)
@@ -90,7 +83,7 @@ sharesTurnUnder settings one other =
 -- team. A reference no reader can answer admits no turn. The game's first
 -- turn is turn number 1 (Parun.Engine.Setup), whoever is active, and in Grand
 -- Melee every opening marker's turn too ('isFirstTurn').
-turnScopeAdmits :: (PlayerRef.PlayerRef -> Maybe [PlayerId]) -> GameState -> TurnScope.TurnScope -> PlayerId -> PlayerId -> Bool
+turnScopeAdmits :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameState.GameState -> TurnScope.TurnScope -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 turnScopeAdmits named gs scope active own = case scope of
   TurnScope.FirstTurnOfGame -> isFirstTurn gs
   TurnScope.PlayersTurn ref -> case ref of
@@ -102,7 +95,7 @@ turnScopeAdmits named gs scope active own = case scope of
 -- numbered 1 up to the marker count (Parun.Engine.Engine.newTurn), which
 -- CR 807.4 never raises. docs/decisions.md, "Which upkeep is the first of a
 -- Grand Melee game".
-isFirstTurn :: GameState -> Bool
+isFirstTurn :: GameState.GameState -> Bool
 isFirstTurn gs =
   let n = TurnRegisters.turnNumber (GameState.turn gs)
    in n >= 1 && n <= max 1 (Natural.length (GameState.turnMarkers gs))
@@ -113,7 +106,7 @@ isFirstTurn gs =
 -- it, and "at the beginning of each upkeep" sees an out-of-range player's
 -- upkeep. Any other reference names the seats `named` answers for it
 -- (Parun.Engine.Count.scopePlayers, from the reader's source).
-scopeNames :: (PlayerRef.PlayerRef -> Maybe [PlayerId]) -> GameState -> TurnScope.TurnScope -> PlayerId -> PlayerId -> Bool
+scopeNames :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameState.GameState -> TurnScope.TurnScope -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 scopeNames named gs scope own player = case scope of
   -- Whoever takes it.
   TurnScope.FirstTurnOfGame -> isFirstTurn gs
@@ -143,13 +136,13 @@ perspectiveFree scope = case scope of
 -- Melee, of GameState.turn, an anchor read
 -- (docs/decisions.md, "Which turn a Grand Melee read of the active player
 -- means"); hasTurnRunning is the relation read.
-isActive :: GameState -> PlayerId -> Bool
+isActive :: GameState.GameState -> PlayerId.PlayerId -> Bool
 isActive gs = sharesTurn gs (TurnRegisters.activePlayer (GameState.turn gs))
 
 -- | CR 807.4b: every running turn's active player and step,
 -- GameState.turn first, then each parked Grand Melee turn by marker
 -- number; that one turn outside Grand Melee.
-runningTurns :: GameState -> [(PlayerId, Phase)]
+runningTurns :: GameState.GameState -> [(PlayerId.PlayerId, Phase.Phase)]
 runningTurns gs =
   [(TurnRegisters.activePlayer (GameState.turn gs), TurnRegisters.phase (GameState.turn gs)) | null (GameState.turnMarkers gs) || Maybe.isJust (workedMarker gs)]
     <> fmap (\r -> (TurnRegisters.activePlayer r, TurnRegisters.phase r)) (Map.elems (GameState.parkedTurns gs))
@@ -157,7 +150,7 @@ runningTurns gs =
 -- | CR 807.4b: the Grand Melee marker whose turn is GameState.turn --
 -- the one under way that is not parked. Nothing outside the variant, and once
 -- that turn has ended and before another is worked.
-workedMarker :: GameState -> Maybe Natural
+workedMarker :: GameState.GameState -> Maybe Natural.Type.Natural
 workedMarker gs = fmap TurnMarker.number (List.find (\m -> TurnMarker.underWay m && Map.notMember (TurnMarker.number m) (GameState.parkedTurns gs)) (GameState.turnMarkers gs))
 
 -- | CR 807.4b: every running turn's registers, GameState.turn first, then
@@ -165,12 +158,12 @@ workedMarker gs = fmap TurnMarker.number (List.find (\m -> TurnMarker.underWay m
 -- reads them all (docs/decisions.md, "What "this turn" and "last turn" read in
 -- Grand Melee"); a positional one (a watermark, a before/after window, a
 -- stack's own record) reads GameState.turn alone.
-runningRegisters :: GameState -> [TurnRegisters.TurnRegisters]
+runningRegisters :: GameState.GameState -> [TurnRegisters.TurnRegisters]
 runningRegisters gs = GameState.turn gs : Map.elems (GameState.parkedTurns gs)
 
 -- | CR 608.2i: what happened this turn, every running turn's log merged in
 -- event order, EventGroup being game-wide (Bookkeeping.nextEventGroup).
-eventsThisTurn :: GameState -> Seq LoggedEvent.LoggedEvent
+eventsThisTurn :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 eventsThisTurn gs
   | Map.null (GameState.parkedTurns gs) = TurnRegisters.events (GameState.turn gs)
   | otherwise = mergedOn LoggedEvent.group (fmap TurnRegisters.events (runningRegisters gs))
@@ -179,7 +172,7 @@ eventsThisTurn gs
 -- of combat step of GameState.turn's own began (CR 807.4b: another running Grand
 -- Melee turn's combat is not this one); empty outside a combat phase, whose end
 -- CR 511.3 marks.
-eventsThisCombat :: GameState -> Seq LoggedEvent.LoggedEvent
+eventsThisCombat :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 eventsThisCombat gs =
   let logged = eventsThisTurn gs
       combatBegan entry = case LoggedEvent.event entry of
@@ -193,7 +186,7 @@ eventsThisCombat gs =
 -- | CR 103.8: whether the game's first turn is yet to begin: the players
 -- mulligan (CR 103.5) and take opening-hand actions (CR 103.6), the turn
 -- registers waiting at its untap step.
-pregame :: GameState -> Bool
+pregame :: GameState.GameState -> Bool
 pregame gs =
   let registers = GameState.turn gs
    in TurnRegisters.turnNumber registers == 1
@@ -207,7 +200,7 @@ pregame gs =
 -- | CR 121.1: the cards each player has drawn this turn, in draw order. Each
 -- running turn's entries take the groups of that log's GameEvent.Drew for the
 -- player, which Event.drawCard writes beside each entry, to merge by.
-drawsThisTurn :: GameState -> Map.Map PlayerId (Seq ObjectId)
+drawsThisTurn :: GameState.GameState -> Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId)
 drawsThisTurn gs
   | Map.null (GameState.parkedTurns gs) = TurnRegisters.drawsThisTurn (GameState.turn gs)
   | otherwise = fmap (fmap snd . mergedOn fst) (Map.unionsWith (<>) (fmap stamped (runningRegisters gs)))
@@ -227,23 +220,23 @@ drawsThisTurn gs
         ]
 
 -- | CR 602.2: every activated ability begun this turn, oldest first.
-activationsThisTurn :: GameState -> Seq PastActivation.PastActivation
+activationsThisTurn :: GameState.GameState -> Seq.Seq PastActivation.PastActivation
 activationsThisTurn gs
   | Map.null (GameState.parkedTurns gs) = TurnRegisters.activationsThisTurn (GameState.turn gs)
   | otherwise = mergedOn PastActivation.loggedAt (fmap TurnRegisters.activationsThisTurn (runningRegisters gs))
 
 -- | A per-turn tally no reader orders, every running turn's together.
-tallyThisTurn :: (Monoid a) => (TurnRegisters.TurnRegisters -> a) -> GameState -> a
+tallyThisTurn :: (Monoid a) => (TurnRegisters.TurnRegisters -> a) -> GameState.GameState -> a
 tallyThisTurn field = foldMap field . runningRegisters
 
 -- | A per-turn tally keyed by object, every running turn's together, the
 -- entries for one object combined by `both`.
-keyedThisTurn :: (v -> v -> v) -> (TurnRegisters.TurnRegisters -> Map.Map ObjectId v) -> GameState -> Map.Map ObjectId v
+keyedThisTurn :: (v -> v -> v) -> (TurnRegisters.TurnRegisters -> Map.Map ObjectId.ObjectId v) -> GameState.GameState -> Map.Map ObjectId.ObjectId v
 keyedThisTurn both field = Map.unionsWith both . fmap field . runningRegisters
 
 -- Sequences each in order merged into one, by key; a tie keeps the earlier
 -- sequence's entry first.
-mergedOn :: (Ord k) => (a -> k) -> [Seq a] -> Seq a
+mergedOn :: (Ord k) => (a -> k) -> [Seq.Seq a] -> Seq.Seq a
 mergedOn key = Seq.fromList . foldr (merge . Foldable.toList) []
   where
     merge xs [] = xs
@@ -255,14 +248,14 @@ mergedOn key = Seq.fromList . foldr (merge . Foldable.toList) []
 -- | CR 102.1 / 807.4: is it this player's turn -- an active player of some
 -- running turn? The relation read (docs/decisions.md, "Which turn a Grand
 -- Melee read of the active player means"); isActive outside Grand Melee.
-hasTurnRunning :: GameState -> PlayerId -> Bool
+hasTurnRunning :: GameState.GameState -> PlayerId.PlayerId -> Bool
 hasTurnRunning gs pid = any (\(active, _) -> sharesTurn gs active pid) (runningTurns gs)
 
 -- | CR 102.1 / 500.1 / 807.4: does some running turn belong to the scope,
 -- and stand in the window when one is named? Both read off the same turn
 -- (docs/decisions.md, "Which turn a Grand Melee read of the active player
 -- means"); `own` is turnScopeAdmits' own.
-duringRunningTurn :: (PlayerRef.PlayerRef -> Maybe [PlayerId]) -> GameState -> Maybe PhaseSelector -> TurnScope.TurnScope -> PlayerId -> Bool
+duringRunningTurn :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameState.GameState -> Maybe PhaseSelector.PhaseSelector -> TurnScope.TurnScope -> PlayerId.PlayerId -> Bool
 duringRunningTurn named gs window scope own =
   any (\(active, phase) -> maybe True (`inWindow` phase) window && turnScopeAdmits named gs scope active own) (runningTurns gs)
 
@@ -274,24 +267,24 @@ duringRunningTurn named gs window scope own =
 -- means"): "it" is the turn the question arises in, as a step paired with its
 -- player is, not any running turn; an end step's trigger is checked and
 -- resolved (CR 603.4) during that step's own turn.
-isFirstTurnOfGame :: GameState -> Bool
+isFirstTurnOfGame :: GameState.GameState -> Bool
 isFirstTurnOfGame gs = TurnRegisters.turnNumber (GameState.turn gs) == 1
 
 -- | CR 500.7: how many turns of this kind this player has begun this game.
-turnsBegun :: TurnKind.TurnKind -> PlayerId -> GameState -> Natural
+turnsBegun :: TurnKind.TurnKind -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 turnsBegun kind pid gs = maybe 0 (Map.findWithDefault 0 pid) (Map.lookup kind (GameState.turnsBegun gs))
 
 -- | CR 500.7 / 805.4: GameState.turnsBegun once a turn begins, counted for
 -- every player who takes it: as TurnKind.AnyTurn, and as `kind` too, the
 -- turn's own kind.
-countTurnBegun :: TurnKind.TurnKind -> [PlayerId] -> Map.Map TurnKind.TurnKind (Map.Map PlayerId Natural) -> Map.Map TurnKind.TurnKind (Map.Map PlayerId Natural)
+countTurnBegun :: TurnKind.TurnKind -> [PlayerId.PlayerId] -> Map.Map TurnKind.TurnKind (Map.Map PlayerId.PlayerId Natural.Type.Natural) -> Map.Map TurnKind.TurnKind (Map.Map PlayerId.PlayerId Natural.Type.Natural)
 countTurnBegun kind takers tallies =
   let count tally = List.foldl' (\counted p -> Map.insertWith (+) p 1 counted) tally takers
    in Foldable.foldl' (flip (Map.alter (Just . count . Maybe.fromMaybe Map.empty))) tallies (Set.fromList [TurnKind.AnyTurn, kind])
 
 -- | CR 103.1 / 805.4: GameState.turnsBegun as a game begins with `starter`'s
 -- turn, each of its takers' first.
-firstTurnBegun :: GameSettings.GameSettings -> [PlayerId] -> PlayerId -> Map.Map TurnKind.TurnKind (Map.Map PlayerId Natural)
+firstTurnBegun :: GameSettings.GameSettings -> [PlayerId.PlayerId] -> PlayerId.PlayerId -> Map.Map TurnKind.TurnKind (Map.Map PlayerId.PlayerId Natural.Type.Natural)
 firstTurnBegun settings order starter = countTurnBegun TurnKind.AnyTurn (filter (sharesTurnUnder settings starter) order) Map.empty
 
 -- | CR 500.7: "that turn", the extra turn `source`'s resolution just created
@@ -300,7 +293,7 @@ firstTurnBegun settings order starter = countTurnBegun TurnKind.AnyTurn (filter 
 -- there is none, as when the controller named by the extra-turn clause was not
 -- the one taking it. Onset.FromThatExtraTurn and Duration.DuringThatExtraTurn
 -- both name their turn through this.
-thatExtraTurn :: ObjectId -> PlayerId -> GameState -> Maybe Timestamp.Timestamp
+thatExtraTurn :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe Timestamp.Timestamp
 thatExtraTurn source controller gs =
   let created turn = ExtraTurn.source turn == source && sharesTurn gs controller (ExtraTurn.taker turn)
    in fmap ExtraTurn.createdAt (List.find created (GameState.extraTurns gs))
@@ -311,7 +304,7 @@ thatExtraTurn source controller gs =
 -- a reversed order restores it. Every player who began the game, departed
 -- seats included. Not rotated: a reversed order does not begin with the
 -- starting player, so who started and who sits where read seating.
-turnOrder :: GameState -> [PlayerId]
+turnOrder :: GameState.GameState -> [PlayerId.PlayerId]
 turnOrder gs =
   let reversed = GameState.turnOrderReversed gs /= Bookkeeping.turnOrderReversedByStatic (GameState.bookkeeping gs)
    in (if reversed then reverse else id) (GameState.seating gs)
@@ -321,7 +314,7 @@ turnOrder gs =
 --
 -- Seat order stands in for CR 805.6's "in whatever order they like"; see
 -- Game.apnapOrder.
-activePlayers :: GameState -> [PlayerId]
+activePlayers :: GameState.GameState -> [PlayerId.PlayerId]
 activePlayers gs =
   let (before, from) = break (== TurnRegisters.activePlayer (GameState.turn gs)) (turnOrder gs)
    in filter (isActive gs) (from <> before)
@@ -329,7 +322,7 @@ activePlayers gs =
 -- | CR 102.1 / 805.4a / 802.2: the players holding a role the turn hands out --
 -- every defending player, CR 811.4's barred ones included (Parun.Types.Combat's
 -- barred), as Yare's controller chooses among them. Not in APNAP order.
-roleHolders :: TurnRole.TurnRole -> GameState -> [PlayerId]
+roleHolders :: TurnRole.TurnRole -> GameState.GameState -> [PlayerId.PlayerId]
 roleHolders role gs = case role of
   TurnRole.Active -> activePlayers gs
   TurnRole.Defending -> let combat = TurnRegisters.combat (GameState.turn gs) in Combat.defenders combat <> Combat.barred combat
@@ -339,7 +332,7 @@ roleHolders role gs = case role of
 -- phase before combat is still the precombat one, being the turn's first (CR
 -- 505.1a), and each phase keeps its steps in order (Topsy Turvy's ruling),
 -- which Phase's Ord gives.
-turnRank :: Bool -> Phase -> (Int, Phase)
+turnRank :: Bool -> Phase.Phase -> (Int, Phase.Phase)
 turnRank reversed phase =
   let group :: Int
       group = case phase of
@@ -352,17 +345,17 @@ turnRank reversed phase =
 
 -- | CR 500.1: a turn's steps in the order it takes them, its phases reversed or
 -- not ('turnRank').
-turnPhases :: Bool -> [Phase]
+turnPhases :: Bool -> [Phase.Phase]
 turnPhases reversed = List.sortOn (turnRank reversed) allPhases
 
 -- | The first step of a fresh turn, its phases reversed or not: the untap step,
 -- or the end step of a reversed turn.
-firstPhase :: Bool -> Phase
+firstPhase :: Bool -> Phase.Phase
 firstPhase reversed = if reversed then Phase.Ending EndingStep.EndStep else Phase.Beginning BeginningStep.Untap
 
 -- The steps of a fresh turn AFTER its first. A new turn's schedule refills to
 -- this; `firstPhase` is its current step.
-laterPhases :: Bool -> Seq Phase
+laterPhases :: Bool -> Seq.Seq Phase.Phase
 laterPhases = Seq.fromList . drop 1 . turnPhases
 
 -- Which steps grant a priority round from the PHASE alone.
@@ -373,7 +366,7 @@ laterPhases = Seq.fromList . drop 1 . turnPhases
 -- step entirely by itself rather than correcting this. The arm stays because a
 -- predicate over Phase that reported True for cleanup would be wrong on its own
 -- terms.
-grantsPriority :: Phase -> Bool
+grantsPriority :: Phase.Phase -> Bool
 grantsPriority phase = case phase of
   Phase.Beginning BeginningStep.Untap -> False
   Phase.Ending EndingStep.Cleanup -> False
@@ -400,13 +393,13 @@ grantsPriority phase = case phase of
 -- prohibition (Rule of Law, Silence) may be consulted here, and CR 305.2's land
 -- allowance is the land caller's business rather than this window's -- a tally
 -- of what has already happened this turn, not a description of the moment.
-sorcerySpeedWindow :: PlayerId -> GameState -> Bool
+sorcerySpeedWindow :: PlayerId.PlayerId -> GameState.GameState -> Bool
 sorcerySpeedWindow pid gs =
   isMainPhase (TurnRegisters.phase (GameState.turn gs))
     && isActive gs pid
     && null (TurnRegisters.stack (GameState.turn gs))
 
-isMainPhase :: Phase -> Bool
+isMainPhase :: Phase.Phase -> Bool
 isMainPhase phase = case phase of
   Phase.PrecombatMain -> True
   Phase.PostcombatMain -> True
@@ -423,7 +416,7 @@ isMainPhase phase = case phase of
 -- Parun.Engine.Cast's cardTimingOk, which disjoins it to widen WHEN the cast may
 -- begin, and windowedCandidates, which substitutes it to narrow WHICH cost may
 -- begin it; priority is implicit in both for sorcerySpeedWindow's reason.
-declareBlockersWindow :: PlayerId -> GameState -> Bool
+declareBlockersWindow :: PlayerId.PlayerId -> GameState.GameState -> Bool
 declareBlockersWindow pid gs =
   TurnRegisters.phase (GameState.turn gs) == Phase.Combat CombatStep.DeclareBlockers
     && isActive gs pid
@@ -432,7 +425,7 @@ declareBlockersWindow pid gs =
 -- ends the phase. CR 511.3 names combat's; CR 501.1 and CR 512.1 list the
 -- beginning and ending phases' steps. A main phase has no steps at all (CR
 -- 505.2), so there is no step whose end ends it, which is what Nothing says.
-lastStepOf :: Phase -> Maybe Phase
+lastStepOf :: Phase.Phase -> Maybe Phase.Phase
 lastStepOf phase = case phase of
   Phase.Beginning _ -> Just (Phase.Beginning BeginningStep.DrawStep)
   Phase.PrecombatMain -> Nothing
@@ -456,7 +449,7 @@ lastStepOf phase = case phase of
 -- An absent final step yields an EMPTY prefix likewise, not the whole schedule:
 -- the phase is then already over as far as `remaining` shows, and "directly
 -- after this phase" (CR 500.8) is the head.
-thisPhase :: Phase -> Seq Phase -> (Seq Phase, Seq Phase)
+thisPhase :: Phase.Phase -> Seq.Seq Phase.Phase -> (Seq.Seq Phase.Phase, Seq.Seq Phase.Phase)
 thisPhase phase remaining = case lastStepOf phase >>= \step -> Seq.elemIndexL step remaining of
   Just i | not (or (Seq.zipWith (\before -> Maybe.isJust . phaseBeginningAt (Just before)) (phase Seq.<| remaining) (Seq.take i remaining))) -> Seq.splitAt (i + 1) remaining
   _ -> (Seq.empty, remaining)
@@ -467,7 +460,7 @@ thisPhase phase remaining = case lastStepOf phase >>= \step -> Seq.elemIndexL st
 -- Effect.EndCombatPhase arm) want. Positional for the same CR 500.8 reason:
 -- dropping THIS combat phase says nothing about a second one added later in the
 -- turn.
-dropRestOfPhase :: Phase -> Seq Phase -> Seq Phase
+dropRestOfPhase :: Phase.Phase -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 dropRestOfPhase phase = snd . thisPhase phase
 
 -- CR 500.1: the whole PHASE that is about to begin, if this step is its first.
@@ -495,13 +488,13 @@ dropRestOfPhase phase = snd . thisPhase phase
 -- seen to begin here and to end at phaseEndingAt. Parun.EffectLintSpec's "CR
 -- 500.10 no card writes the whole beginning phase outside a window" keeps it
 -- out of card data.
-phaseBeginningAt :: Maybe Phase -> Phase -> Maybe PhaseSelector
+phaseBeginningAt :: Maybe Phase.Phase -> Phase.Phase -> Maybe PhaseSelector.PhaseSelector
 phaseBeginningAt previous phase
   | Just before <- previous, Maybe.isJust (wholePhaseOf phase), wholePhaseOf before == wholePhaseOf phase, before <= phase = Nothing
   | otherwise = firstStepOf phase
 
 -- CR 501.1 / 506.1 / 512.1: the stepped phase this step is the first of.
-firstStepOf :: Phase -> Maybe PhaseSelector
+firstStepOf :: Phase.Phase -> Maybe PhaseSelector.PhaseSelector
 firstStepOf phase = case phase of
   Phase.Beginning BeginningStep.Untap -> Just PhaseSelector.BeginningPhase
   Phase.Beginning _ -> Nothing
@@ -515,7 +508,7 @@ firstStepOf phase = case phase of
 -- CR 500.1: the STEPPED phase this schedule entry belongs to, named as a whole.
 -- Nothing for both main phases, because CR 505.2 gives them no steps -- so
 -- PhaseSelector.Step already names the phase and there is no coarser window.
-wholePhaseOf :: Phase -> Maybe PhaseSelector
+wholePhaseOf :: Phase.Phase -> Maybe PhaseSelector.PhaseSelector
 wholePhaseOf phase = case phase of
   Phase.Beginning _ -> Just PhaseSelector.BeginningPhase
   Phase.PrecombatMain -> Nothing
@@ -532,7 +525,7 @@ wholePhaseOf phase = case phase of
 -- selectors by EQUALITY (CR 614.1b) so skipping a phase and skipping a step of
 -- it stay distinct events. This compares a selector against the phase the game
 -- is IN, where containment is what "during" means.
-inWindow :: PhaseSelector -> Phase -> Bool
+inWindow :: PhaseSelector.PhaseSelector -> Phase.Phase -> Bool
 inWindow selector phase = selector == PhaseSelector.Step phase || wholePhaseOf phase == Just selector
 
 -- CR 500.5: the whole PHASE that is ending, if the step that just ended is its
@@ -550,7 +543,7 @@ inWindow selector phase = selector == PhaseSelector.Step phase || wholePhaseOf p
 -- CR 614.1b skip removed, since CR 725.2e ends the phase even though its last
 -- step did not happen; and a phase skipped whole never ends at all (CR 500.11,
 -- at Engine.skipWholePhase), so it never asks.
-phaseEndingAt :: Phase -> Maybe PhaseSelector
+phaseEndingAt :: Phase.Phase -> Maybe PhaseSelector.PhaseSelector
 phaseEndingAt phase = if lastStepOf phase == Just phase then wholePhaseOf phase else Nothing
 
 -- CR 508.8 / 500.11: drop the declare blockers and combat damage steps of the
@@ -563,7 +556,7 @@ phaseEndingAt phase = if lastStepOf phase == Just phase then wholePhaseOf phase 
 -- split it lands on is unobservable. The one caller, Combat.skipEmptyCombat,
 -- runs as the declare attackers step ends, so the phase is always a combat
 -- phase and its end of combat step is always still scheduled.
-dropSkippedCombatSteps :: Phase -> Seq Phase -> Seq Phase
+dropSkippedCombatSteps :: Phase.Phase -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 dropSkippedCombatSteps phase remaining =
   let kept p =
         p /= Phase.Combat CombatStep.DeclareBlockers
@@ -580,7 +573,7 @@ dropSkippedCombatSteps phase remaining =
 -- special case inside Engine.advance. Non-empty `remaining` is handled rather
 -- than assumed -- CR 500.8 lets an effect add a phase after this one, and the
 -- added step belongs to this phase, so it goes in front of that phase's steps.
-spliceStep :: Phase -> Seq Phase -> Seq Phase
+spliceStep :: Phase.Phase -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 spliceStep = (Seq.<|)
 
 -- CR 725.1d: what is left of the turn once an effect ends it -- the cleanup step
@@ -603,7 +596,7 @@ spliceStep = (Seq.<|)
 -- phases after it in its schedule dropped: CR 725.1 calls the process ending
 -- the turn, and CR 725.1f ends it after its cleanup steps. Proved by the
 -- scenario topsy-turvy-turn-ended-by-sundial-of-the-infinite-ends-at-its-cleanup-step.
-jumpToCleanup :: Bool -> Seq Phase -> Seq Phase
+jumpToCleanup :: Bool -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 jumpToCleanup reversed remaining
   | reversed = Seq.singleton (Phase.Ending EndingStep.Cleanup)
   | otherwise = case Seq.elemIndexL (Phase.Ending EndingStep.Cleanup) remaining of
@@ -613,7 +606,7 @@ jumpToCleanup reversed remaining
 -- The steps one added phase expands to. CR 501.1 fixes the beginning phase's
 -- three and CR 506.1 the combat phase's five, each in order; CR 505.2 ("The main
 -- phase has no steps") is why a main phase is one element.
-expandExtraPhase :: ExtraPhase -> Seq Phase
+expandExtraPhase :: ExtraPhase.ExtraPhase -> Seq.Seq Phase.Phase
 expandExtraPhase extra = case extra of
   ExtraPhase.ExtraBeginning ->
     Seq.fromList
@@ -635,7 +628,7 @@ expandExtraPhase extra = case extra of
 
 -- | CR 500.8: how many combat phases this schedule still holds, each counted
 -- at CR 506.1's first step.
-combatPhasesIn :: Seq Phase -> Natural
+combatPhasesIn :: Seq.Seq Phase.Phase -> Natural.Type.Natural
 combatPhasesIn = Natural.length . Seq.filter (== Phase.Combat CombatStep.BeginningOfCombat)
 
 -- | CR 500.8: "that combat phase", the one an effect resolving now added after
@@ -646,7 +639,7 @@ combatPhasesIn = Natural.length . Seq.filter (== Phase.Combat CombatStep.Beginni
 -- under way or after the second main phase, in front of this one, and every
 -- drop (dropRestOfPhase, jumpToCleanup) takes from the front. Nothing when no
 -- combat phase follows, or the anchor names no phase.
-addedCombatPhase :: PhaseAnchor -> GameState -> Maybe Natural
+addedCombatPhase :: PhaseAnchor.PhaseAnchor -> GameState.GameState -> Maybe Natural.Type.Natural
 addedCombatPhase anchor gs =
   let registers = GameState.turn gs
    in case combatPhasesIn . snd <$> afterAnchor anchor (mainPhasesBegun gs) (TurnRegisters.phase registers) (TurnRegisters.remaining registers) of
@@ -655,7 +648,7 @@ addedCombatPhase anchor gs =
 
 -- | CR 505.1b: how many main phases have begun this turn, the one under way
 -- included.
-mainPhasesBegun :: GameState -> Natural
+mainPhasesBegun :: GameState.GameState -> Natural.Type.Natural
 mainPhasesBegun = Natural.length . filter isMainPhase . stepsBegun
 
 -- CR 500.8: `remaining` split directly after the phase `anchor` names, `begun`
@@ -671,7 +664,7 @@ mainPhasesBegun = Natural.length . filter isMainPhase . stepsBegun
 -- have begun, the one under way among them, and a later main phase of the
 -- schedule when fewer have. Past it there is no second main phase to add after
 -- (World at War's 2010-06-15 ruling).
-afterAnchor :: PhaseAnchor -> Natural -> Phase -> Seq Phase -> Maybe (Seq Phase, Seq Phase)
+afterAnchor :: PhaseAnchor.PhaseAnchor -> Natural.Type.Natural -> Phase.Phase -> Seq.Seq Phase.Phase -> Maybe (Seq.Seq Phase.Phase, Seq.Seq Phase.Phase)
 afterAnchor anchor begun phase remaining =
   let (current, rest) = thisPhase phase remaining
    in case anchor of
@@ -693,14 +686,14 @@ afterAnchor anchor begun phase remaining =
 -- the same boundary, which stays true here. Phases within ONE effect's list are
 -- created together, so that clause has nothing to order and they run as
 -- written.
-splicePhases :: AddPhases -> Natural -> Phase -> Seq Phase -> Maybe (Seq Phase)
+splicePhases :: AddPhases.AddPhases -> Natural.Type.Natural -> Phase.Phase -> Seq.Seq Phase.Phase -> Maybe (Seq.Seq Phase.Phase)
 splicePhases added begun phase remaining =
   let extras = foldMap expandExtraPhase (AddPhases.phases added)
    in fmap (\(upTo, later) -> upTo <> extras <> later) (afterAnchor (AddPhases.after added) begun phase remaining)
 
 -- One whole combat phase followed by one whole main phase -- what Aggravated
 -- Assault and Relentless Assault add.
-combatAndMainPhase :: Seq Phase
+combatAndMainPhase :: Seq.Seq Phase.Phase
 combatAndMainPhase = foldMap expandExtraPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain]
 
 -- "only if you've been attacked this step", asked of the player a printed clause
@@ -719,7 +712,7 @@ combatAndMainPhase = foldMap expandExtraPhase [ExtraPhase.ExtraCombat, ExtraPhas
 -- 511.3 scopes the twin to the phase. Parun.CastSpec's "CR 508.6 / 500.1 the
 -- record is empty in the declare blockers step" case is the proof the two are
 -- told apart.
-attackedThisStep :: PlayerId -> GameState -> Bool
+attackedThisStep :: PlayerId.PlayerId -> GameState.GameState -> Bool
 attackedThisStep pid gs =
   Set.member (AttackTarget.OfPlayer pid) (Combat.declaredAttackedThisStep (TurnRegisters.combat (GameState.turn gs)))
 
@@ -733,7 +726,7 @@ attackedThisStep pid gs =
 -- the only clearer, and every road out of a combat phase runs that clearer --
 -- Engine.endPhase for a phase the game leaves with or without its last step, and
 -- Parun.Engine.Resolve's CR 725.2d arm for one an effect ends part-way through.
-afterBlockersDeclared :: GameState -> Bool
+afterBlockersDeclared :: GameState.GameState -> Bool
 afterBlockersDeclared = Combat.blockersDeclared . (TurnRegisters.combat . GameState.turn)
 
 -- CR 506.8c: is the game inside a combat phase and short of `target`? Panic's
@@ -752,7 +745,7 @@ afterBlockersDeclared = Combat.blockersDeclared . (TurnRegisters.combat . GameSt
 -- first-phase-only reading applies. CR 506.8e: with the declare blockers and
 -- combat damage steps skipped (CR 508.8), the end of combat step is past both
 -- points, which CombatStep's CR 506.1 order gives.
-duringCombatBefore :: CombatStep.CombatStep -> Phase -> Bool
+duringCombatBefore :: CombatStep.CombatStep -> Phase.Phase -> Bool
 duringCombatBefore target phase = case phase of
   Phase.Combat step -> step < target
   Phase.Beginning _ -> False
@@ -770,7 +763,7 @@ duringCombatBefore target phase = case phase of
 -- answers CR 506.8e: a skipped step or phase records no beginning (CR 500.11),
 -- but the next one to begin does and is past the point. TurnRegisters.events is
 -- cleared at the turn handoff, so it holds this turn's beginnings and no other.
-beforeStep :: Phase -> GameState -> Bool
+beforeStep :: Phase.Phase -> GameState.GameState -> Bool
 beforeStep target gs =
   let rank = turnRank (TurnRegisters.phasesReversed (GameState.turn gs))
    in all (\step -> rank step < rank target) (TurnRegisters.phase (GameState.turn gs) : stepsBegun gs)
@@ -780,7 +773,7 @@ beforeStep target gs =
 --
 -- A comprehension rather than a case, so there is no fallthrough arm for a new
 -- GameEvent constructor to fall into.
-stepsBegun :: GameState -> [Phase]
+stepsBegun :: GameState.GameState -> [Phase.Phase]
 stepsBegun gs = do
   GameEvent.StepBegan (StepBegan.MkStepBegan phase _) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
   pure phase
@@ -791,7 +784,7 @@ stepsBegun gs = do
 -- steps of one phase.
 --
 -- data/scenarios' raph-and-leo pair is what proves the combat phase's count.
-phasesBegun :: PhaseSelector -> GameState -> Natural
+phasesBegun :: PhaseSelector.PhaseSelector -> GameState.GameState -> Natural.Type.Natural
 phasesBegun selector gs =
   let steps = stepsBegun gs
    in Natural.length (filter (\(before, phase) -> selector == PhaseSelector.Step phase || phaseBeginningAt before phase == Just selector) (zip (Nothing : fmap Just steps) steps))
@@ -799,5 +792,5 @@ phasesBegun selector gs =
 -- CR 500.1: the whole phase the step now under way begins, asked of the step
 -- before it -- the last one begun this turn, since Engine.advance logs none for
 -- the step it has only scheduled.
-phaseBeginningNow :: GameState -> Maybe PhaseSelector
+phaseBeginningNow :: GameState.GameState -> Maybe PhaseSelector.PhaseSelector
 phaseBeginningNow gs = phaseBeginningAt (Maybe.listToMaybe (reverse (stepsBegun gs))) (TurnRegisters.phase (GameState.turn gs))

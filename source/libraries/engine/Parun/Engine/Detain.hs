@@ -23,8 +23,8 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 
 -- CR 701.35a: detain this permanent until `until_`'s next turn. `until_` is the
 -- controller of the detaining spell or ability (CR 109.5's "you"), resolved once
@@ -36,7 +36,7 @@ import Parun.Types.PlayerId (PlayerId)
 --
 -- A no-op for an id naming nothing, which is what an ObjectRef that matched a
 -- permanent already gone delivers.
-detain :: PlayerId -> ObjectId -> GameState.GameState -> GameState.GameState
+detain :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 detain until_ oid gs =
   gs
     { GameState.objects =
@@ -48,5 +48,5 @@ detain until_ oid gs =
 
 -- Is this permanent detained right now? The one question the three gates ask, and
 -- all any of them learns.
-detained :: ObjectId -> GameState.GameState -> Bool
+detained :: ObjectId.ObjectId -> GameState.GameState -> Bool
 detained oid gs = maybe False (not . Set.null . Object.detainedUntil) (Map.lookup oid (GameState.objects gs))

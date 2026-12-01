@@ -14,7 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Keyword as Engine.Keyword
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Subtype as Subtype
@@ -854,7 +854,7 @@ told view =
       _ -> []
 
 -- | "1 +1/+1 counter", "2 stun counters".
-counters :: Natural -> CounterKind.CounterKind Keyword.Keyword -> Text.Text
+counters :: Natural.Natural -> CounterKind.CounterKind Keyword.Keyword -> Text.Text
 counters n kind = Text.pack (show n) <> Text.pack " " <> counterName kind <> Text.pack (if n == 1 then " counter" else " counters")
 
 -- | Names joined as a list: "A", "A and B", "A, B and C".
@@ -953,7 +953,7 @@ phase p = Text.pack $ case p of
     EndingStep.EndStep -> "end step"
     EndingStep.Cleanup -> "cleanup step"
 
-count :: Natural -> String -> Text.Text
+count :: Natural.Natural -> String -> Text.Text
 count n noun = Text.pack (show n <> " " <> noun <> if n == 1 then "" else "s")
 
 -- | "SpellCast" as "spell cast".

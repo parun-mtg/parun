@@ -11,7 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.CastRestrictionSpec as CastSpec
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Departure as Departure
@@ -49,7 +49,6 @@ import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PaymentDecision as PaymentDecision
@@ -57,7 +56,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
-import Parun.Types.Printing (Printing)
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
@@ -107,7 +106,7 @@ crownedIn event = case event of
 -- and its trigger resolved. What the two CR 726.4 eligibility cases below build
 -- their boards out of, Jared Carthalion's ETB being the only way to get a
 -- restricted player.
-entersResolved :: ObjectId -> GameState.GameState -> GameState.GameState
+entersResolved :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 entersResolved oid gs =
   let entered = ZoneChange.MkZoneChange oid oid Zone.Stack Zone.Battlefield
       withEvent = S.withEvents [GameEvent.Moved (Moved.moved entered (Projection.project oid gs))] gs
@@ -132,7 +131,7 @@ beastToken = CardName.MkCardName (Text.pack "Beast Token")
 --
 -- Every library is stocked well past the draws the four turns below take, so
 -- CR 104.3c cannot end the game before the departure under test.
-stolenTowershellBoard :: GameState.GameState -> Printing -> Printing -> Printing -> GameState.GameState
+stolenTowershellBoard :: GameState.GameState -> Printing.Printing -> Printing.Printing -> Printing.Printing -> GameState.GameState
 stolenTowershellBoard base towershell controlMagic island =
   let (turtle, g1) = S.addPermanent towershell S.bob base
       (aura, g2) = S.addPermanent controlMagic S.alice g1
@@ -145,7 +144,7 @@ stolenTowershellBoard base towershell controlMagic island =
 -- by the time the Towershell has been exiled and returned. Both cards the
 -- fixture puts into play are one-of-a-kind, so the printing names them
 -- unambiguously.
-soleObjectOf :: Printing -> GameState.GameState -> Maybe (ObjectId, Object.Object)
+soleObjectOf :: Printing.Printing -> GameState.GameState -> Maybe (ObjectId.ObjectId, Object.Object)
 soleObjectOf printing gs =
   let isIt obj = case Object.source obj of
         Source.OfCard printingId -> Game.printingOf printingId gs == Just printing
@@ -154,13 +153,13 @@ soleObjectOf printing gs =
 
 -- Hand `holder` control of a permanent by CR 110.2a alone, whoever owns it --
 -- the state the Towershell case reaches through the engine, written directly.
-underControlOf :: PlayerId.PlayerId -> ObjectId -> GameState.GameState -> GameState.GameState
+underControlOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 underControlOf holder oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.enteredUnder = Just holder}) oid (GameState.objects gs)}
 
 -- Run `action`, answering each CR 616.1 prompt with the row whose source
 -- `wanted` names for the seat asked -- pinned by source rather than by index --
 -- and keeping the seats asked in order.
-replacementRace :: (PlayerId.PlayerId -> ObjectId) -> GameState.GameState -> Game.Type.Game a -> ([PlayerId.PlayerId], GameState.GameState)
+replacementRace :: (PlayerId.PlayerId -> ObjectId.ObjectId) -> GameState.GameState -> Game.Type.Game a -> ([PlayerId.PlayerId], GameState.GameState)
 replacementRace wanted board action =
   let pick pid entries = maybe 0 Int.toNaturalSaturating (List.findIndex (\entry -> ReplacementEntry.source entry == wanted pid) entries)
       step :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
@@ -176,7 +175,7 @@ replacementRace wanted board action =
 -- that step. Bounded so a bug cannot loop forever; stops on a finished game.
 -- Parun.TriggerSpec and Parun.CombatSpec have the same helper for the same card,
 -- kept local to each group per the suite's convention.
-runToTurnStep :: Natural -> Phase.Phase -> GameState.GameState -> GameState.GameState
+runToTurnStep :: Natural.Natural -> Phase.Phase -> GameState.GameState -> GameState.GameState
 runToTurnStep turn phase gs0 =
   let go n g =
         if n <= (0 :: Int)
@@ -1049,7 +1048,7 @@ withengar = CardName.MkCardName (Text.pack "Withengar Unbound")
 -- either lent to him or not. Returns the Warden's id and the board with bob's
 -- upkeep already stamped into the log, ready for Engine.settleForPriority to
 -- gather the Bitterblossom trigger off it.
-blossomDepartureBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId, GameState.GameState)
+blossomDepartureBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, GameState.GameState)
 blossomDepartureBoard s registry lent = do
   bitterblossom <- S.printingOf s registry "Bitterblossom"
   soulWarden <- S.printingOf s registry "Soul Warden"

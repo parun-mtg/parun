@@ -28,17 +28,15 @@ import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Suspend as Suspend
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
-import Parun.Types.Action (Action)
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Facing as Facing
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PermissionVerb as PermissionVerb
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -99,12 +97,12 @@ import qualified Parun.Types.Zone as Zone
 -- (Filter.HasChosenName for Null Chamber, City in a Bottle's names beside it),
 -- turned up first by CR 406.3a's Cast.turnedUpForPlay: a land exiled face down
 -- is face up by the time it is played.
-playableLands :: PlayerId -> GameState -> [(ObjectId, Maybe CardName.CardName)]
+playableLands :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName)]
 playableLands pid gs = [(oid, mName) | (oid, mName, _) <- landPlays pid gs]
 
 -- playableLands, each play saying whether it is made as a copy (True), whose
 -- timing Cast.playAsCopyCandidates has already asked.
-landPlays :: PlayerId -> GameState -> [(ObjectId, Maybe CardName.CardName, Bool)]
+landPlays :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName, Bool)]
 landPlays pid gs =
   let playable oid = case (Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
         (Just obj, Just card) ->
@@ -178,7 +176,7 @@ landPlays pid gs =
 --
 -- The permission is a CLASSIFICATION and not an identity: this asks whether the
 -- card data grants the operation, never which card it is.
-discardableCards :: PlayerId -> GameState -> [ObjectId]
+discardableCards :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 discardableCards pid gs =
   let grantsIt oid = Maybe.isJust (Game.cardOfHandMember oid gs) && List.elem SpecialAction.DiscardThisAnyTime (Projection.specialActionsOf oid gs)
    in filter grantsIt (Game.zoneMembers Zone.Hand pid gs)
@@ -197,7 +195,7 @@ discardableCards pid gs =
 --
 -- Implementation-defined: offered whether or not its effects would change
 -- anything (Talon Gates with no nonland card in hand); the CR is silent.
-sorcerySpeedGrants :: PlayerId -> GameState -> [ObjectId]
+sorcerySpeedGrants :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 sorcerySpeedGrants pid gs =
   let grantsIt oid = any (\controller -> List.elem pid (Plane.planarYous oid controller gs)) (Planechase.controllerOfFaceUp oid gs) && any isSorcerySpeed (Projection.specialActionsOf oid gs)
       isSorcerySpeed action = case action of
@@ -207,13 +205,13 @@ sorcerySpeedGrants pid gs =
 
 -- The card a play or a cast takes, the only actions a stand-in for a card
 -- outside the game (Event.offerOutside) is offered for.
-playedObject :: Action -> Maybe ObjectId
+playedObject :: Action.Action -> Maybe ObjectId.ObjectId
 playedObject action = case action of
   Action.Play oid _ -> Just oid
   Action.Cast oid _ _ -> Just oid
   _ -> Nothing
 
-legalActions :: PlayerId -> GameState -> [Action]
+legalActions :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action]
 legalActions pid gs =
   let -- CR 305.3: "a player can't play a land, for any reason, if it isn't their
       -- turn." The one conjunct of CR 116.2a's window that CR 702.8a does NOT
@@ -464,7 +462,7 @@ legalActions pid gs =
 --
 -- Implementation-defined: past the turn's last step granting priority,
 -- nothing is said to lapse, the next turn's state being unknown.
-lapsing :: PlayerId -> GameState -> [Action] -> Set.Set Action
+lapsing :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> Set.Set Action.Action
 lapsing pid gs offered =
   let registers = GameState.turn gs
       later = Seq.dropWhileL (not . Turn.grantsPriority) (TurnRegisters.remaining registers)

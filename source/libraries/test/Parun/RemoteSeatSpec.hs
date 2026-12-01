@@ -17,7 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
@@ -587,7 +587,7 @@ nextStored = State.state $ \r -> case stored r of
 -- `exchange` (Game.wired), a seat leaving (Except.throwE) taken back to its
 -- concession question (Command.rewinding), and every request, at every
 -- depth, logged after `start`'s first part as seat, kind and depth.
-shahrazadSubgame :: [Printing.Printing] -> Protocol.Exchange (Except.ExceptT PlayerId.PlayerId (State.State (c, [(PlayerId.PlayerId, String, Natural)]))) -> c -> (Either PlayerId.PlayerId (Either Text.Text GameState.GameState), (c, [(PlayerId.PlayerId, String, Natural)]))
+shahrazadSubgame :: [Printing.Printing] -> Protocol.Exchange (Except.ExceptT PlayerId.PlayerId (State.State (c, [(PlayerId.PlayerId, String, Natural.Natural)]))) -> c -> (Either PlayerId.PlayerId (Either Text.Text GameState.GameState), (c, [(PlayerId.PlayerId, String, Natural.Natural)]))
 shahrazadSubgame printings exchange start =
   let (plains, mountain, shahrazad) = case printings of
         [p, m, sh] -> (p, m, sh)
@@ -610,7 +610,7 @@ shahrazadSubgame printings exchange start =
 -- once, asked its concession question again and nothing after in the
 -- subgame, lost it and half its life (Shahrazad), and the main game resumed
 -- with both seats still in it, each given priority.
-leftTheSubgame :: (Monad m) => Spec.Spec m n -> PlayerId.PlayerId -> GameState.GameState -> [(PlayerId.PlayerId, String, Natural)] -> m ()
+leftTheSubgame :: (Monad m) => Spec.Spec m n -> PlayerId.PlayerId -> GameState.GameState -> [(PlayerId.PlayerId, String, Natural.Natural)] -> m ()
 leftTheSubgame s leaver gs logged = do
   let inSubgame (_, _, depth) = depth > 0
       priorities = [i | (i, (_, "ChooseAction", depth)) <- zip [1 :: Int ..] logged, depth > 0]

@@ -49,26 +49,23 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.CardType as CardType
-import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost.Type
-import Parun.Types.CostAdjustments (CostAdjustments)
+import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
-import Parun.Types.Game (Game)
-import Parun.Types.GameState (GameState)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
-import Parun.Types.Keyword (Keyword)
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RestrictedAction as RestrictedAction
-import Parun.Types.TurnUpProcedure (TurnUpProcedure)
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
 -- CR 702.37e: "what the permanent's morph cost WOULD BE if it were face up",
@@ -76,13 +73,13 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 -- permanent would have no morph ability face up, which is the rule's own
 -- parenthesis -- "if the permanent wouldn't have a morph cost if it were face
 -- up, it can't be turned face up this way". Read off `faceUpKeywords` below.
-morphCostsOf :: ObjectId -> GameState -> [Cost Keyword]
+morphCostsOf :: ObjectId.ObjectId -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 morphCostsOf oid gs = Keyword.morphCosts (faceUpKeywords oid gs)
 
 -- CR 702.168d: "show all players what the permanent's disguise cost WOULD BE if
 -- it were face up" -- morphCostsOf with rule 702.168d's price list in place of
 -- rule 702.37e's, read off the same keywords.
-disguiseCostsOf :: ObjectId -> GameState -> [Cost Keyword]
+disguiseCostsOf :: ObjectId.ObjectId -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 disguiseCostsOf oid gs = Keyword.disguiseCosts (faceUpKeywords oid gs)
 
 -- The keywords rule 702.37e's and rule 702.168d's counterfactual asks about:
@@ -102,12 +99,12 @@ disguiseCostsOf oid gs = Keyword.disguiseCosts (faceUpKeywords oid gs)
 -- cost rather than at the face-down permanent's none (CR 708.2a):
 -- Parun.CommanderSpec's "CR 702.168a Disguise Agent's disguise casts a commander
 -- face down and turns it up for its mana cost".
-faceUpKeywords :: ObjectId -> GameState -> Set.Set Keyword
+faceUpKeywords :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
 faceUpKeywords oid gs = Map.keysSet (Projection.keywordsOf oid (asIfFaceUp oid gs))
 
 -- The board with this permanent face up and nothing else changed: CR 702.37e's
 -- and CR 702.168d's "what the permanent's ... cost WOULD BE IF IT WERE FACE UP".
-asIfFaceUp :: ObjectId -> GameState -> GameState
+asIfFaceUp :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 asIfFaceUp oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.FaceUp}) oid (GameState.objects gs)}
 
 -- CR 118.7 / 116.2b: what an effect changes about turning this permanent face
@@ -119,7 +116,7 @@ asIfFaceUp oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.facing =
 -- CR 118.7e's choice, which the payer makes (Cost.announceReductions).
 -- data/scenarios/fugitive-codebreaker-turned-face-up-for-less-with-instants-and-sorceries-in-your-graveyard
 -- proves it.
-turnUpCost :: TurnUpProcedure -> PlayerId -> ObjectId -> Cost Keyword -> GameState -> (CostAdjustments, Cost Keyword)
+turnUpCost :: TurnUpProcedure.TurnUpProcedure -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Type.Keyword)
 turnUpCost procedure pid oid printed gs =
   let adjustments = PlayerEffect.specialActionCostAdjustments (CostedSpecialAction.TurnFaceUp procedure) pid oid (asIfFaceUp oid gs)
    in (adjustments, Cost.plusComponents adjustments printed)
@@ -137,7 +134,7 @@ turnUpCost procedure pid oid printed gs =
 -- Both guards are about "the CARD representing that permanent", so they read
 -- Event.representingCardOf and never the permanent, which CR 708.2a has left
 -- a 2/2 creature with no mana cost, whatever the card is.
-creatureCardCostOf :: ObjectId -> GameState -> Maybe (Cost Keyword)
+creatureCardCostOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 creatureCardCostOf oid gs = do
   (face, types) <- Event.representingCardOf oid gs
   Monad.guard (Set.member CardType.Creature types)
@@ -147,7 +144,7 @@ creatureCardCostOf oid gs = do
 -- What one of CR 708.7's four procedures may cost on this permanent, empty when
 -- that procedure is closed to it. A classification of the four rules, never of
 -- a card: which procedure is which is CR 701.40c's own distinction.
-costsOf :: TurnUpProcedure -> ObjectId -> GameState -> [Cost Keyword]
+costsOf :: TurnUpProcedure.TurnUpProcedure -> ObjectId.ObjectId -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 costsOf procedure oid gs = case procedure of
   TurnUpProcedure.Morph -> morphCostsOf oid gs
   TurnUpProcedure.Disguise -> disguiseCostsOf oid gs
@@ -184,7 +181,7 @@ costsOf procedure oid gs = case procedure of
 -- 702.37e's and CR 701.40b's shared "any time you have priority" is satisfied by
 -- legalActions being asked only of the priority holder, exactly as CR 116.2a's
 -- land play relies on.
-canTurnFaceUp :: PlayerId -> TurnUpProcedure -> ObjectId -> GameState -> Bool
+canTurnFaceUp :: PlayerId.PlayerId -> TurnUpProcedure.TurnUpProcedure -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canTurnFaceUp pid procedure oid gs =
   let -- CR 701.40b's subject is "a MANIFESTED permanent", so this procedure is
       -- open only to a permanent CR 701.40a turned over; the reason on the status
@@ -225,7 +222,7 @@ canTurnFaceUp pid procedure oid gs =
 -- filter turnFaceUp offers its choice through: payable under some resolution of
 -- the printed cost's changes (turnUpCost). A cost with an X in it is payable
 -- when it is payable with X chosen as zero (CR 107.3d).
-payable :: TurnUpProcedure -> PlayerId -> ObjectId -> GameState -> Cost Keyword -> Bool
+payable :: TurnUpProcedure.TurnUpProcedure -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payable procedure pid oid gs printed =
   let (adjustments, cost) = turnUpCost procedure pid oid printed gs
       payableWith manaCost = Cost.actionPayableAt (PaymentSubject.TurningFaceUp oid) 0 pid oid cost {Cost.Type.mana = manaCost} gs
@@ -242,7 +239,7 @@ payable procedure pid oid gs printed =
 -- "its controller MAY turn that card face up using EITHER ... OR", two prices,
 -- and offering both as legal actions is how the engine declines to choose
 -- (docs/design.md's second invariant).
-turnableFaceUp :: PlayerId -> GameState -> [(ObjectId, TurnUpProcedure)]
+turnableFaceUp :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, TurnUpProcedure.TurnUpProcedure)]
 turnableFaceUp pid gs =
   do
     oid <- Set.toAscList (GameState.battlefield gs)
@@ -275,7 +272,7 @@ turnableFaceUp pid gs =
 --
 -- Everything from the status write on is Event.performTurnFaceUp, which the
 -- effect road shares.
-turnFaceUp :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId -> TurnUpProcedure -> ObjectId -> Game ()
+turnFaceUp :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> TurnUpProcedure.TurnUpProcedure -> ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUp perform pid procedure oid = do
   before <- State.get
   if not (canTurnFaceUp pid procedure oid before)

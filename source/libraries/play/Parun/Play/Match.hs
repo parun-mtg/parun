@@ -16,7 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Extra.Natural as Natural
@@ -74,7 +74,7 @@ main arguments = do
 
 -- | Each searching seat's budget and its weights: its persona's, or those
 -- its file holds (Parun.Weights).
-searchersOf :: MatchOptions.MatchOptions -> IO (Either Text.Text (Map.Map Natural (SearchBudget.SearchBudget, Weights.Type.Weights)))
+searchersOf :: MatchOptions.MatchOptions -> IO (Either Text.Text (Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights)))
 searchersOf options =
   fmap sequence . sequence $
     Map.fromSet
@@ -94,7 +94,7 @@ priorOf registry options = Maybe.fromMaybe (pure Search.known) (Command.inferrin
 
 -- | Plays the games one after another under `format`, saying how each ended
 -- on standard error, then the tally on standard output.
-match :: MatchOptions.MatchOptions -> Map.Map Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> (Deck.Deck, Deck.Deck) -> IO ()
+match :: MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> (Deck.Deck, Deck.Deck) -> IO ()
 match options searchers prior registry format decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)
@@ -130,7 +130,7 @@ match options searchers prior registry format decks = do
 -- searching at PlayOptions.none's budget and weights and Search.known it is
 -- the game `parun play --bot 1 --bot 2 --think-limit 0` plays at that seed
 -- and `--first`.
-game :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Map.Map Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Key.Type.Key -> Natural -> [Observer.Observer (Game.Play (State.StateT Played m))] -> NonEmpty.NonEmpty Deck.Deck -> m (Either Text.Text (Result.Result, GameState.GameState), Played)
+game :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Key.Type.Key -> Natural.Type.Natural -> [Observer.Observer (Game.Play (State.StateT Played m))] -> NonEmpty.NonEmpty Deck.Deck -> m (Either Text.Text (Result.Result, GameState.GameState), Played)
 game registry format searchers prior seed index observers decks =
   let count = Natural.length decks
       seat n = maybe (Game.bot (lifted registry)) (\(budget, weights) -> Game.remembered (pure Nothing) (const (pure ())) (Search.search (lifted registry) budget weights prior (Game.underneath (State.gets plays)) (Game.underneath (State.gets (Map.findWithDefault Search.blank (Command.idOf n) . memories))) (Search.keptBy (State.gets aims) (\f -> State.modify' (\played -> played {aims = f (aims played)})) (Command.idOf n)) (pure ()) Search.unhurried)) (Map.lookup n searchers)
@@ -190,13 +190,13 @@ unplayed = MkPlayed {timeline = Seq.empty, plays = [], memories = Map.empty, aim
 
 -- | Game `index`'s key, derived from the match's (Generator.derive), the
 -- index wrapping at 2^64.
-seedAt :: Key.Type.Key -> Natural -> Key.Type.Key
-seedAt seed index = Generator.derive seed (Maybe.fromMaybe 0 (Natural.toWord64 (mod index (2 ^ (64 :: Natural)))))
+seedAt :: Key.Type.Key -> Natural.Type.Natural -> Key.Type.Key
+seedAt seed index = Generator.derive seed (Maybe.fromMaybe 0 (Natural.toWord64 (mod index (2 ^ (64 :: Natural.Type.Natural)))))
 
 -- | The seat playing first in game `index`: seat 1 at an even index, seat 2
 -- at an odd one, so each deck plays first in half the games. Each game is a
 -- match of its own (CR 103.1), so no loser of a previous game chooses.
-firstAt :: Natural -> Natural
+firstAt :: Natural.Type.Natural -> Natural.Type.Natural
 firstAt index = if even index then 1 else 2
 
 -- | The tally with one more game counted, a game with a result at the turn it
@@ -214,7 +214,7 @@ ended outcome = case outcome of
 
 -- | The tally of `count` games: each seat's wins, any team's, the draws and
 -- stops, and the mean turns of a game with a result, to a tenth.
-summary :: Natural -> Tally.Tally -> [Text.Text]
+summary :: Natural.Type.Natural -> Tally.Tally -> [Text.Text]
 summary count tally =
   [Text.pack ("Seat " <> show n <> " won " <> show (won (Result.Won (Command.idOf n))) <> " of " <> show count <> " games.") | n <- [1, 2]]
     <> [Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games.") | (Result.TeamWon team, k) <- Map.toList (Tally.results tally)]

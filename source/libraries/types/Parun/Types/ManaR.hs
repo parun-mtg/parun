@@ -1,6 +1,6 @@
 module Parun.Types.ManaR where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaInstead as ManaInstead
@@ -19,6 +19,6 @@ data ManaR = MkManaR
   { matching :: Filter.Filter Keyword.Keyword,
     produces :: Maybe ManaInstead.ManaInstead,
     amount :: ManaScale.ManaScale,
-    atLeast :: Maybe Natural
+    atLeast :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)

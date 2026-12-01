@@ -10,7 +10,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.Face as Face
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
@@ -69,7 +69,7 @@ ownershipChanges gs =
 -- "Who on a winning team takes the ante"). The scenario
 -- "CR 407.2 / 104.2c the winning team's primary player shares out the ante"
 -- proves it.
-payOut :: Game ()
+payOut :: Game.Type.Game ()
 payOut = do
   gs <- State.get
   let ante = Set.toList (GameState.ante gs)

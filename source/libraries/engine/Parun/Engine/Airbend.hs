@@ -25,8 +25,7 @@ module Parun.Engine.Airbend where
 
 import qualified Data.Map.Strict as Map
 import qualified Parun.Engine.Binding as Binding
-import Parun.Types.Card (Card)
-import Parun.Types.Effect (Effect)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
@@ -37,11 +36,11 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Zone as Zone
 
@@ -57,7 +56,7 @@ import qualified Parun.Types.Zone as Zone
 -- a question about what the funnel actually minted, not about what the reference
 -- named, so a member a replacement effect diverted or CR 608.2b dropped is not
 -- among them.
-exile :: ObjectRef.ObjectRef -> Effect Card (GrantedAbility.GrantedAbility Card)
+exile :: ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 exile ref =
   Effect.MoveToZone
     MoveToZone.MkMoveToZone
@@ -87,7 +86,7 @@ exile ref =
 --
 -- No CR 118.14 rider: rule 701.65a says nothing about what mana may be spent, so
 -- the {2} is paid with mana as produced.
-permission :: ObjectId -> PlayerId -> ExilePlayPermission.ExilePlayPermission
+permission :: ObjectId.ObjectId -> PlayerId.PlayerId -> ExilePlayPermission.ExilePlayPermission
 permission source owner =
   (ExilePlayPermission.defaultValue owner source)
     { ExilePlayPermission.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost [ManaSymbol.Generic 2])),
@@ -107,7 +106,7 @@ permission source owner =
 -- GATED on the object being in exile besides, which is rule 701.65a's "for as
 -- long as it REMAINS exiled" read where the permission is written: a replacement
 -- effect that redirected the move leaves nothing for the permission to be about.
-grant :: ObjectId -> ObjectId -> GameState.GameState -> GameState.GameState
+grant :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 grant source oid gs =
   let stamp obj =
         if Object.zone obj == Zone.Exile && isCard (Object.source obj)

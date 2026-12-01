@@ -14,7 +14,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.CompanionSpec as CompanionSpec
@@ -348,14 +348,14 @@ recorded seats matchup = fmap fst (watched Nothing 1 GameSettings.plain seats Ma
 
 -- recorded's game at a seed under these options and format, each seat at its graveyard order
 -- in `orders`.
-watched :: Maybe Natural -> Word.Word32 -> GameSettings.GameSettings -> Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Base)) -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (Either Text.Text (Result.Result, GameState.GameState), (Seq.Seq Timed.Timed, Maybe GameState.GameState))
+watched :: Maybe Natural.Type.Natural -> Word.Word32 -> GameSettings.GameSettings -> Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Base)) -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (Either Text.Text (Result.Result, GameState.GameState), (Seq.Seq Timed.Timed, Maybe GameState.GameState))
 watched curfew seed settings seats orders matchup =
   let played = Game.run Program.foldProgramM (S.fixtureRegistry []) settings Limits.standard ([Record.recording labels sink, lastAsked] <> foldMap (pure . after) curfew) seats (S.seeded seed) orders matchup
    in State.runState played (Seq.empty, Nothing)
 
 -- Stops play, as a seat out of input does, at the first question of a turn
 -- after `turn`.
-after :: Natural -> Observer.Observer (Game.Play Base)
+after :: Natural.Type.Natural -> Observer.Observer (Game.Play Base)
 after turn =
   Observer.MkObserver
     { Observer.before = \asked -> Monad.when (TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) > turn) (Game.stop (Text.pack "curfew")),

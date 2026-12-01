@@ -9,7 +9,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -49,7 +49,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Facing as Facing
-import Parun.Types.Game (Game)
+import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
@@ -59,15 +59,15 @@ import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import Parun.Types.Result (Result)
+import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
@@ -81,7 +81,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- The runner-aware resolve-the-top-of-stack: resolve one object, then let go of
 -- the control its resolution held (CR 724.2).
-resolveTopWith :: Game Result -> Game ()
+resolveTopWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
 resolveTopWith runSubgame = do
   top <- State.gets (TurnRegisters.stack . GameState.turn)
   Foldable.for_ (take 1 top) (State.modify' . beginResolutionControl)
@@ -95,7 +95,7 @@ resolveTopWith runSubgame = do
 -- CR 724.2: "you control the player while that spell is resolving" -- the rows
 -- waiting on `oid` take hold as it begins to resolve, in place, so CR 724.1a's
 -- creation order is kept, and lapse with the rest of its resolution's rows.
-beginResolutionControl :: ObjectId -> GameState.GameState -> GameState.GameState
+beginResolutionControl :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 beginResolutionControl oid gs =
   let wake row
         | PlayerControl.duration row == ControlDuration.WhileResolving oid = row {PlayerControl.duration = ControlDuration.UntilResolutionEnds}
@@ -127,7 +127,7 @@ endResolutionControl gs = gs {GameState.control = Map.mapMaybe (outlivesResoluti
 
 -- The rows of one player's control stack that a resolution ending leaves in
 -- place, or Nothing where none is left -- a player under no control has no key.
-outlivesResolution :: [ObjectId] -> NonEmpty.NonEmpty PlayerControl.PlayerControl -> Maybe (NonEmpty.NonEmpty PlayerControl.PlayerControl)
+outlivesResolution :: [ObjectId.ObjectId] -> NonEmpty.NonEmpty PlayerControl.PlayerControl -> Maybe (NonEmpty.NonEmpty PlayerControl.PlayerControl)
 outlivesResolution stack =
   let survives row = case PlayerControl.duration row of
         ControlDuration.UntilTurnEnds -> True
@@ -152,7 +152,7 @@ outlivesResolution stack =
 -- off the type line -- and never on the card's identity. There must never be a
 -- `case card of ...` here; that is the fusion of the closed and open halves
 -- that sinks the project.
-resolveOneWith :: Game Result -> Game ()
+resolveOneWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
 resolveOneWith runSubgame = do
   gs <- State.get
   case TurnRegisters.stack (GameState.turn gs) of
@@ -307,7 +307,7 @@ resolveOneWith runSubgame = do
 -- card still there as it began (`before`), the trigger's own move: see "What
 -- moved a madness card" in docs/decisions.md. Both zone conditions are the rule's
 -- and fences: a move stating its origin already misses such an arrival.
-afterMadness :: TriggerCondition.TriggerCondition -> ObjectId -> GameState.GameState -> Game ()
+afterMadness :: TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Game.Type.Game ()
 afterMadness condition exiled before = case condition of
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.ExiledForMadness _ _)
     | Maybe.isJust (Game.lookupObject exiled before) -> do
@@ -347,7 +347,7 @@ afterMadness condition exiled before = case condition of
 -- Parun.SpecialActionSpec's Rift Bolt pair is the caller that needs it, CR
 -- 702.62a's "if it's exiled" being a clause whose two readings agree on today's
 -- board (see Parun.Engine.Keyword.stillExiled).
-interveningStillHolds :: GameState.GameState -> Object.Object -> ObjectId -> TriggerCondition.TriggerCondition -> Condition.Type.Condition -> Bool
+interveningStillHolds :: GameState.GameState -> Object.Object -> ObjectId.ObjectId -> TriggerCondition.TriggerCondition -> Condition.Type.Condition -> Bool
 interveningStillHolds gs obj srcId trigger =
   Condition.holds
     (Projection.viewWithLastKnownAnywhere gs)
@@ -360,7 +360,7 @@ interveningStillHolds gs obj srcId trigger =
 -- The no-subgame resolve-top (every existing caller and test): a resolving spell
 -- or ability with a PlaySubgame effect would draw. Engine's live loop uses
 -- resolveTopWith.
-resolveTop :: Game ()
+resolveTop :: Game.Type.Game ()
 resolveTop = resolveTopWith Resolve.noSubgame
 
 -- The object or player an Aura spell's enchant slot names (CR 303.4 / 303.4a).
@@ -374,7 +374,7 @@ resolveTop = resolveTopWith Resolve.noSubgame
 -- the same tag a different way, off Attach.attachmentFor, because there is no cast
 -- target for it to hand on; routing this one through attachmentFor too would let a
 -- legally targeted Aura whose admission answer differs cancel its own resolution.
-enchantedBy :: ObjectId -> GameState.GameState -> Maybe Recipient.Recipient
+enchantedBy :: ObjectId.ObjectId -> GameState.GameState -> Maybe Recipient.Recipient
 enchantedBy oid gs = case Game.lookupObject oid gs of
   Nothing -> Nothing
   Just obj -> Map.lookup Card.enchantSlot (Binding.oneBySlot (Binding.targetsOf (Object.bindings obj)))
@@ -383,7 +383,7 @@ enchantedBy oid gs = case Game.lookupObject oid gs of
 -- added -- `enchantedBy` above's shape one keyword over. Nothing where the slot
 -- was never filled, and nothing where the target is not an object, which CR
 -- 702.140a's Pool.Creatures already excludes.
-mutatingTarget :: ObjectId -> GameState.GameState -> Maybe ObjectId
+mutatingTarget :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 mutatingTarget oid gs = do
   obj <- Game.lookupObject oid gs
   Map.lookup Card.mutateSlot (Binding.objectSlots (Object.bindings obj))
@@ -400,7 +400,7 @@ mutatingTarget oid gs = do
 -- Unreachable `_`: a PrintingId is minted only by Game.intern, which inserts, and
 -- the caller looked the object up. Drops the id rather than wedging the loop,
 -- which is what resolveTopWith's arms do for a source with no card behind it.
-resolveCardBacked :: Game Result -> ObjectId -> [ObjectId] -> PrintingId.PrintingId -> Game ()
+resolveCardBacked :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> PrintingId.PrintingId -> Game.Type.Game ()
 resolveCardBacked runSubgame oid rest printingId = do
   gs <- State.get
   case (Game.lookupObject oid gs, Game.cardOfPrinting printingId gs) of
@@ -668,7 +668,7 @@ resolveCardBacked runSubgame oid rest printingId = do
 -- blitz ability" is the instance paid for, so a permanent that becomes a copy
 -- of something else keeps Henzie "Toolbox" Torre's blitz as paid. Parun.CastSpec's
 -- "Henzie" group proves it with a Clone.
-carryGrants :: ObjectId -> GameState.GameState -> GameState.GameState
+carryGrants :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 carryGrants oid gs =
   let subtypes = Projection.subtypesOf oid gs
       priced modification = case modification of
@@ -701,7 +701,7 @@ carryGrants oid gs =
 -- cr-607-5-scrapshooter-entering-as-essence-of-the-wild-gives-the-host-s-gift-to-bob-and-not-its
 -- and cr-607-5-a-clone-of-scrapshooter-whose-paid-host-gift-was-lost-gives-no-gift
 -- prove.
-settlePromises :: ObjectId -> GameState.GameState -> GameState.GameState
+settlePromises :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 settlePromises oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
   Just obj ->
@@ -713,7 +713,7 @@ settlePromises oid gs = case Game.lookupObject oid gs of
               live = Projection.keywordInstances keyword oid gs
               promisedTo which = Map.lookup (PlayerChoice.Promised something which) promises
               promised = [(which, opponent) | which <- live, Just opponent <- [promisedTo which]]
-              settled = Map.fromList [(which, 1 :: Natural) | (which, _) <- promised]
+              settled = Map.fromList [(which, 1 :: Natural.Natural) | (which, _) <- promised]
               unpromised = Map.filterWithKey (\key _ -> not (isPromiseOf something key)) kept
               rekeyed = Map.fromList [(PlayerChoice.Promised something (KeywordInstance.Own i), opponent) | (i, (_, opponent)) <- zip [1 ..] promised]
               settledPaid = if any (> 0) settled then Map.insert keyword settled paid else Map.delete keyword paid
@@ -775,7 +775,7 @@ functionsOnBattlefield subtypes modification = case modification of
 -- static ability's, so a copy of a spell whose blitz an effect granted the
 -- original (CR 707.2) and a spell that lost its granted blitz before resolving
 -- arm nothing. Parun.PlanechaseSpec's Double Major case proves it.
-armBecame :: ObjectId -> Object.Object -> GameState.GameState -> Seq.Seq ObjectId -> Game ()
+armBecame :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 armBecame oid obj gs1 arrivals = do
   gs <- State.get
   let permanents = filter (\arrival -> fmap Object.zone (Game.lookupObject arrival gs) == Just Zone.Battlefield) (Foldable.toList arrivals)
@@ -830,7 +830,7 @@ armBecame oid obj gs1 arrivals = do
 -- over: it is the object the grant is about, and the duration's clause counts it
 -- through Filter.IsSource. No bindings: this is a resolution's aftermath rather
 -- than a clause of one, so the duration can name no slot.
-grantHaste :: Duration.Duration -> PlayerId -> ObjectId -> Game ()
+grantHaste :: Duration.Duration -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 grantHaste duration controller permanent =
   State.modify' $ \g ->
     case Expiry.arm Nothing Map.empty controller permanent duration g of

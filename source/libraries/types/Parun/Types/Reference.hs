@@ -1,6 +1,6 @@
 module Parun.Types.Reference where
 
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Label as Label
@@ -12,7 +12,7 @@ data Reference
     Labelled Label.Label
   | -- | The object of this existence with this card name, 1-based in creation
     -- order across every zone among the objects of that existence (CR 400.7).
-    Printed Existence.Existence CardName.CardName Natural
+    Printed Existence.Existence CardName.CardName Natural.Natural
   | -- | CR 603.3: the topmost triggered ability on the stack from this source.
     TriggerOf Reference
   | -- | CR 602.2: the topmost activated ability on the stack from this source.
@@ -22,5 +22,5 @@ data Reference
     SpellOf Reference
   | -- | CR 405.2: the object this many places from the top of the stack,
     -- 1-based.
-    OnStack Natural
+    OnStack Natural.Natural
   deriving (Eq, Ord, Show)

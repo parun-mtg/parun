@@ -30,14 +30,13 @@
 -- its Saga's rule 715.3c counter to the end step.
 module Parun.Engine.Saga where
 
-import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
-import Numeric.Natural (Natural)
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.AbilityKind as AbilityKind
-import Parun.Types.Card (Card)
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
@@ -48,24 +47,20 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter
-import Parun.Types.GameEvent (GameEvent)
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Quantity as Quantity
-import Parun.Types.ReplacementEffect (ReplacementEffect)
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
-import Parun.Types.TriggeredAbility (TriggeredAbility)
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -85,7 +80,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- ahead (CR 702.155a) narrows this to an equality, and only on the turn the Saga
 -- entered the battlefield -- that narrowing is `chapterTriggers` below, and this
 -- function stays rule 715.2b's own sentence.
-crossed :: Natural -> Natural -> Natural -> Bool
+crossed :: Natural.Natural -> Natural.Natural -> Natural.Natural -> Bool
 crossed before after n = before < n && n <= after
 
 -- | CR 702.155a: is this permanent's chapter triggering restricted right now?
@@ -107,7 +102,7 @@ crossed before after n = before < n && n <= after
 --
 -- Takes the projection rather than looking one up, for this module's
 -- no-Parun.Engine.Projection reason.
-readAheadRestricted :: PC.ProjectedCharacteristics -> GameState -> ObjectId -> Bool
+readAheadRestricted :: PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> Bool
 readAheadRestricted pc gs oid =
   Map.member Keyword.ReadAhead (PC.keywords pc)
     && Game.enteredThisTurn oid gs
@@ -127,7 +122,7 @@ readAheadRestricted pc gs oid =
 --
 -- `after == n` is asked BEFORE `restricted`, so a caller passing an expensive
 -- projection pays for it only where the two readings differ.
-chapterTriggers :: Bool -> Natural -> Natural -> Natural -> Bool
+chapterTriggers :: Bool -> Natural.Natural -> Natural.Natural -> Natural.Natural -> Bool
 chapterTriggers restricted before after n = crossed before after n && (after == n || not restricted)
 
 -- | CR 715.2 / 715.2a: is this a chapter ability, and if so which chapter?
@@ -139,7 +134,7 @@ chapterTriggers restricted before after n = crossed before after n && (after == 
 -- is the one rule 715.2b writes. CR 715.2c's "{rN1}, {rN2}--[Effect]" needs no
 -- representation at all: that rule says the shorthand MEANS two abilities, so a
 -- card prints two entries sharing one modal.
-chapterOf :: TriggeredAbility card ability -> Maybe Natural
+chapterOf :: TriggeredAbility.TriggeredAbility card ability -> Maybe Natural.Natural
 chapterOf ability = case TriggeredAbility.condition ability of
   TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (WhichCounters.OfKind CounterKind.Lore) (CounterMotion.Put _) CounterHolder.Self (Just n) _ _) -> Just n
   _ -> Nothing
@@ -158,7 +153,7 @@ chapterOf ability = case TriggeredAbility.condition ability of
 -- Not gated on the Saga subtype. CR 715.1 puts chapter symbols on Saga cards, and each
 -- caller below applies that gate where its own rule states it -- CR 715.3c and CR
 -- 704.5s both say "Saga" in so many words.
-chaptersOf :: PC.ProjectedCharacteristics -> [Natural]
+chaptersOf :: PC.ProjectedCharacteristics -> [Natural.Natural]
 chaptersOf = Maybe.mapMaybe chapterOf . PC.triggeredAbilities
 
 -- | CR 715.2d: "A Saga's final chapter number is the greatest value among chapter
@@ -167,7 +162,7 @@ chaptersOf = Maybe.mapMaybe chapterOf . PC.triggeredAbilities
 --
 -- The same 0 CR 107.2 gives Parun.Engine.Count's Aggregation.Greatest over an
 -- empty set, stated here for this one maximum.
-finalChapterOf :: PC.ProjectedCharacteristics -> Natural
+finalChapterOf :: PC.ProjectedCharacteristics -> Natural.Natural
 finalChapterOf pc = case chaptersOf pc of
   [] -> 0
   ns -> maximum ns
@@ -221,7 +216,7 @@ tracksLore pc = isSaga pc && not (null (chaptersOf pc))
 -- modifying one entry compete for a CR 616.1e order chosen by the applying
 -- player, so the counter-placing row could be applied before the number was
 -- chosen.
-entryReplacementsOf :: PC.ProjectedCharacteristics -> [ReplacementEffect Card (GrantedAbility.GrantedAbility Card) (Effect.Effect Card (GrantedAbility.GrantedAbility Card))]
+entryReplacementsOf :: PC.ProjectedCharacteristics -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 entryReplacementsOf pc
   | not (isSaga pc) || Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc) = []
   -- CR 614.1c on both branches: the entering object is the ability's own source.
@@ -233,7 +228,7 @@ entryReplacementsOf pc
 -- | The lore counters on a permanent (CR 715.3). Zero for an object the game does
 -- not hold, which is the same answer Parun.Engine.Projection.loyaltyOn gives for
 -- rule 306.5c's reading.
-loreOn :: ObjectId -> GameState -> Natural
+loreOn :: ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
 loreOn oid gs = case Game.lookupObject oid gs of
   Nothing -> 0
   Just obj -> Map.findWithDefault 0 CounterKind.Lore (Object.counters obj)
@@ -258,7 +253,7 @@ loreStepOf pc
 -- action -- but the chapter abilities it fires are gathered as one batch and
 -- ordered by their controller under CR 603.3b, so nothing here is deciding for
 -- them.
-advancing :: Phase.Phase -> (ObjectId -> Maybe PlayerId) -> PlayerId -> Map ObjectId PC.ProjectedCharacteristics -> GameState -> [ObjectId]
+advancing :: Phase.Phase -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 advancing phase controllerOf pid pcs gs =
   let mine oid = case Map.lookup oid pcs of
         Nothing -> False
@@ -286,7 +281,7 @@ advancing phase controllerOf pid pcs gs =
 -- TurnRegisters.scannedThrough here, because Parun.Engine.Event owns that watermark and
 -- this module sits below it in the import graph. Parun.Engine.Sba, which has both,
 -- is what joins them.
-awaitingChapter :: Map ObjectId PC.ProjectedCharacteristics -> [GameEvent] -> GameState -> ObjectId -> Bool
+awaitingChapter :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [GameEvent.GameEvent] -> GameState.GameState -> ObjectId.ObjectId -> Bool
 awaitingChapter pcs events gs oid =
   let chapters = foldMap chaptersOf (Map.lookup oid pcs)
       -- On the stack: an ability object whose source is this permanent and whose
@@ -334,7 +329,7 @@ awaitingChapter pcs events gs oid =
 -- than it has chapters is sacrificed rather than stranded.
 --
 -- Ascending, for `advancing`'s reason.
-sacrificing :: (ObjectId -> Maybe PlayerId) -> Map ObjectId PC.ProjectedCharacteristics -> [GameEvent] -> GameState -> [(PlayerId, ObjectId)]
+sacrificing :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [GameEvent.GameEvent] -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)]
 sacrificing controllerOf pcs events gs =
   let done oid = case Map.lookup oid pcs of
         Nothing -> Nothing

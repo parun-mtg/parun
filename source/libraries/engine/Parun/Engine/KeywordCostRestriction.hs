@@ -18,16 +18,14 @@
 -- 118.3's payability gate and the payment prompt read.
 module Parun.Engine.KeywordCostRestriction where
 
-import Data.Set (Set)
 import qualified Data.Set as Set
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
-import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 702.122d / 702.196b with CR 101.2: which of `candidates` an effect in force
@@ -41,7 +39,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- 613.1f ability losses are asked of the SOURCE, the same CR 612.1 word swap is
 -- applied to its affected set, and CR 613.11 is why the set is read against the
 -- FULL projection rather than a layer-bounded one.
-prohibited :: KeywordCostPart.KeywordCostPart -> [ObjectId] -> GameState -> Set ObjectId
+prohibited :: KeywordCostPart.KeywordCostPart -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 prohibited part candidates gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs

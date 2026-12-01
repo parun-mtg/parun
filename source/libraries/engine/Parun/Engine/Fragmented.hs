@@ -31,7 +31,6 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Acquisition as Acquisition
-import Parun.Types.Action (Action)
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActiveCopy as ActiveCopy
@@ -46,16 +45,13 @@ import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLink as ExileLink
-import Parun.Types.GameEvent (GameEvent)
 import qualified Parun.Types.GameEvent as GameEvent
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HistoryRead as HistoryRead
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LoggedEvent as LoggedEvent
-import Parun.Types.LoopTrail (LoopTrail)
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.Mana as Mana
@@ -71,11 +67,10 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import Parun.Types.PlayerId (PlayerId)
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Snapshots as Snapshots
-import Parun.Types.StateDigest (StateDigest)
 import qualified Parun.Types.StateDigest as StateDigest
 import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -136,7 +131,7 @@ import qualified Text.Read as Read
 -- dies trigger, an ability on the stack -- holds its id. Parun.FragmentedSpec's
 -- Animate Dead loop proves the entry and fixed rows, and its departed-link
 -- and departed-note cases the others.
-digest :: GameState -> StateDigest
+digest :: GameState.GameState -> StateDigest.StateDigest
 digest gs =
   let (effects, objects, reacquire) = canonicalStamps gs
       unlinked =
@@ -272,7 +267,7 @@ renumber ids stamps rendered = case rendered of
 -- | A game choice made in the state `here` digests, as CR 733.3 compares it:
 -- its object ids renumbered as `here`'s are (`digest`). So the same choice of a
 -- re-created object, made in a recurrence of `here`, is the same choice.
-choiceKey :: (Show choice) => StateDigest -> choice -> String
+choiceKey :: (Show choice) => StateDigest.StateDigest -> choice -> String
 choiceKey here = renumber (StateDigest.objectRanks here) Map.empty . show
 
 -- | CR 733.3 over the stamps an action leaves behind -- the stored continuous
@@ -289,7 +284,7 @@ choiceKey here = renumber (StateDigest.objectRanks here) Map.empty . show
 -- Arcanum Wings case the floor, and its Grim Poppet case both for the
 -- counters. Also answers the restamping of an acquisition, for the links
 -- keyed by one (GameState.exiledWith, GameState.enteredWith).
-canonicalStamps :: GameState -> ([ContinuousEffect.ContinuousEffect Card.Card], Map.Map ObjectId.ObjectId Object.Object, Acquisition.Acquisition -> Acquisition.Acquisition)
+canonicalStamps :: GameState.GameState -> ([ContinuousEffect.ContinuousEffect Card.Card], Map.Map ObjectId.ObjectId Object.Object, Acquisition.Acquisition -> Acquisition.Acquisition)
 canonicalStamps gs =
   let rows = StoredEffects.continuousEffects (GameState.stored gs)
       live obj = obj {Object.counterTimestamps = Map.filterWithKey (\kind _ -> Map.findWithDefault 0 kind (Object.counters obj) > 0) (Object.counterTimestamps obj)}
@@ -385,7 +380,7 @@ takes removal keyword = case removal of
 -- against, bar those two kinds themselves: each object's own (CR 613.7a,
 -- 613.7d), its stickers' (613.7k) and the moments it was turned over or became
 -- a world, and each stored copy effect's.
-layeredStamps :: GameState -> [Timestamp.Timestamp]
+layeredStamps :: GameState.GameState -> [Timestamp.Timestamp]
 layeredStamps gs =
   concatMap
     ( \obj ->
@@ -405,7 +400,7 @@ layeredStamps gs =
 -- Ghoul's deaths -- leaves the loop detectable. History that is not an
 -- extension of `there`'s counts as read. Every running Grand Melee turn's
 -- log is asked (CR 807.4b), each a turn's own.
-lapIsRead :: StateDigest -> GameState -> Bool
+lapIsRead :: StateDigest.StateDigest -> GameState.GameState -> Bool
 lapIsRead there gs =
   case sequence (lap (StateDigest.events there, StateDigest.activations there) (GameState.turn gs) : Map.elems (Map.intersectionWith lap (StateDigest.parkedLogs there) (GameState.parkedTurns gs))) of
     Just laps
@@ -440,7 +435,7 @@ lapIsRead there gs =
 -- Parun.Engine.Engine.beginTurnOf's fold of the casts, damage and attacks
 -- feeds readers classified here, and CR 732.2a's day and night, the rules'
 -- own reader of the casts.
-readers :: GameState -> Set.Set HistoryRead.HistoryRead
+readers :: GameState.GameState -> Set.Set HistoryRead.HistoryRead
 readers gs =
   -- The rules' own readers: Parun.Engine.Planechase.rollCost (CR 901.9),
   -- Parun.Engine.Speed's once-each-turn trigger (CR 702.179d), minted for any
@@ -467,7 +462,7 @@ historyReads =
 -- site's own projection wherever it has one. TurnRegisters.activationsThisTurn
 -- records the activations that read reads, mana abilities included, so
 -- GameEvent.AbilityActivated does not.
-records :: HistoryRead.HistoryRead -> GameEvent -> Bool
+records :: HistoryRead.HistoryRead -> GameEvent.GameEvent -> Bool
 records reading event = case reading of
   HistoryRead.Activations -> False
   HistoryRead.Attacks -> attackerDeclared event
@@ -508,116 +503,116 @@ records reading event = case reading of
 
 -- The zone changes, and a player leaving the game: what a Scope.InHistory
 -- fold can answer for, bar the casts.
-moved :: GameEvent -> Bool
+moved :: GameEvent.GameEvent -> Bool
 moved event = case event of
   GameEvent.Moved {} -> True
   GameEvent.CardArrived {} -> True
   GameEvent.LeftTheGame {} -> True
   _ -> False
 
-landPlayed :: GameEvent -> Bool
+landPlayed :: GameEvent.GameEvent -> Bool
 landPlayed event = case event of
   GameEvent.LandPlayed {} -> True
   _ -> False
 
-becameMonarch :: GameEvent -> Bool
+becameMonarch :: GameEvent.GameEvent -> Bool
 becameMonarch event = case event of
   GameEvent.BecameMonarch {} -> True
   _ -> False
 
-attackerDeclared :: GameEvent -> Bool
+attackerDeclared :: GameEvent.GameEvent -> Bool
 attackerDeclared event = case event of
   GameEvent.AttackerDeclared {} -> True
   _ -> False
 
-blocked :: GameEvent -> Bool
+blocked :: GameEvent.GameEvent -> Bool
 blocked event = case event of
   GameEvent.BlocksDeclared {} -> True
   _ -> False
 
-becameBlocking :: GameEvent -> Bool
+becameBlocking :: GameEvent.GameEvent -> Bool
 becameBlocking event = case event of
   GameEvent.BecameBlocking {} -> True
   _ -> False
 
-dealtDamage :: GameEvent -> Bool
+dealtDamage :: GameEvent.GameEvent -> Bool
 dealtDamage event = case event of
   GameEvent.DamageDealt {} -> True
   _ -> False
 
-actedAmong :: Set.Set PlayerAction.PlayerAction -> GameEvent -> Bool
+actedAmong :: Set.Set PlayerAction.PlayerAction -> GameEvent.GameEvent -> Bool
 actedAmong acts event = any (\acted -> Set.member (PlayerActed.action acted) acts) (Game.actOf event)
 
-permanentActed :: PermanentAction.PermanentAction -> GameEvent -> Bool
+permanentActed :: PermanentAction.PermanentAction -> GameEvent.GameEvent -> Bool
 permanentActed action event = case event of
   GameEvent.PermanentActed acted -> PermanentActed.action acted == action
   _ -> False
 
-countersMoved :: GameEvent -> Bool
+countersMoved :: GameEvent.GameEvent -> Bool
 countersMoved event = case event of
   GameEvent.CountersPut {} -> True
   GameEvent.PlayerCountersPut {} -> True
   GameEvent.CountersRemoved {} -> True
   _ -> False
 
-milled :: GameEvent -> Bool
+milled :: GameEvent.GameEvent -> Bool
 milled event = case event of
   GameEvent.Milled {} -> True
   _ -> False
 
 -- A creature crewing a vehicle, and a vehicle becoming crewed.
-becameTarget :: GameEvent -> Bool
+becameTarget :: GameEvent.GameEvent -> Bool
 becameTarget event = case event of
   GameEvent.BecameTarget {} -> True
   _ -> False
 
-crewed :: GameEvent -> Bool
+crewed :: GameEvent.GameEvent -> Bool
 crewed event = case event of
   GameEvent.Crewed {} -> True
   GameEvent.BecameCrewed {} -> True
   _ -> False
 
-convoked :: GameEvent -> Bool
+convoked :: GameEvent.GameEvent -> Bool
 convoked event = case event of
   GameEvent.Convoked {} -> True
   _ -> False
 
-turnedFaceUp :: GameEvent -> Bool
+turnedFaceUp :: GameEvent.GameEvent -> Bool
 turnedFaceUp event = case event of
   GameEvent.TurnedFaceUp {} -> True
   _ -> False
 
-sacrificed :: GameEvent -> Bool
+sacrificed :: GameEvent.GameEvent -> Bool
 sacrificed event = case event of
   GameEvent.PermanentSacrificed {} -> True
   _ -> False
 
-saddled :: GameEvent -> Bool
+saddled :: GameEvent.GameEvent -> Bool
 saddled event = case event of
   GameEvent.Saddled {} -> True
   _ -> False
 
-loyaltyActivated :: GameEvent -> Bool
+loyaltyActivated :: GameEvent.GameEvent -> Bool
 loyaltyActivated event = case event of
   GameEvent.AbilityActivated a -> AbilityFacts.loyalty (AbilityWasActivated.facts a) == LoyaltyKind.LoyaltyAbility
   _ -> False
 
-stepBegan :: GameEvent -> Bool
+stepBegan :: GameEvent.GameEvent -> Bool
 stepBegan event = case event of
   GameEvent.StepBegan {} -> True
   _ -> False
 
-abilityTriggered :: GameEvent -> Bool
+abilityTriggered :: GameEvent.GameEvent -> Bool
 abilityTriggered event = case event of
   GameEvent.AbilityTriggered {} -> True
   _ -> False
 
-coinFlipped :: GameEvent -> Bool
+coinFlipped :: GameEvent.GameEvent -> Bool
 coinFlipped event = case event of
   GameEvent.CoinFlipped {} -> True
   _ -> False
 
-planarDieRolled :: GameEvent -> Bool
+planarDieRolled :: GameEvent.GameEvent -> Bool
 planarDieRolled event = case event of
   GameEvent.PlanarDieRolled {} -> True
   _ -> False
@@ -648,7 +643,7 @@ planarDieRolled event = case event of
 -- ability, its Fatestitcher case a choice at resolution, and its Blinking
 -- Spirit case a cast of a re-created object (CR 400.7).
 -- docs/decisions.md, "What a fragmented loop forbids, and who is involved".
-forbidden :: StateDigest -> GameState -> PlayerId -> LoopTrail -> (Set.Set String, Set.Set (String, (Maybe String, StateDigest)))
+forbidden :: StateDigest.StateDigest -> GameState.GameState -> PlayerId.PlayerId -> LoopTrail.LoopTrail -> (Set.Set String, Set.Set (String, (Maybe String, StateDigest.StateDigest)))
 forbidden here gs pid loopTrail =
   case Map.findWithDefault [] here (LoopTrail.seen loopTrail) of
     [] -> (Set.empty, Set.empty)
@@ -669,7 +664,7 @@ forbidden here gs pid loopTrail =
 -- | What an activation or a cast made in the state `here` digests was
 -- completed with, as CR 733.3 compares it: the announcement renumbered as
 -- `here`'s ids are (`choiceKey`), and the payment, digested already.
-completionKey :: StateDigest -> Completion.Completion -> (Maybe String, StateDigest)
+completionKey :: StateDigest.StateDigest -> Completion.Completion -> (Maybe String, StateDigest.StateDigest)
 completionKey here completion = (fmap (choiceKey here) (Completion.announcement completion), Completion.paid completion)
 
 -- | Is `action` the whole of the game choice (CR 733.1), so refusing it
@@ -677,7 +672,7 @@ completionKey here completion = (fmap (choiceKey here) (Completion.announcement 
 -- target, a single mode, no X and no cost but nothing to pay; never Pass (CR
 -- 733.5). Refused from the menu, where an activation with more to announce or
 -- pay is refused by how it was completed instead (`forbidden`).
-choiceless :: Action -> Bool
+choiceless :: Action.Action -> Bool
 choiceless action = case action of
   Action.Activate _ ability ->
     let modal = ActivatedAbility.modal ability
@@ -697,7 +692,7 @@ choiceless action = case action of
 -- it paid for, whose id is new every lap. The same choices leave the same
 -- state; different ones leaving it too are indistinguishable. A difference only
 -- the history shows is one `lapIsRead` finds no reader of.
-paid :: Maybe ObjectId.ObjectId -> GameState -> StateDigest
+paid :: Maybe ObjectId.ObjectId -> GameState.GameState -> StateDigest.StateDigest
 paid paidFor gs = case paidFor of
   Nothing -> digest gs
   Just oid ->
@@ -716,17 +711,17 @@ paid paidFor gs = case paidFor of
 -- never happened. A REGRESSION FENCE: the Grim Poppet case reverses one, but
 -- counting it changes nothing that case refuses, so no test observes the
 -- hold; it keeps a reversed attempt from counting its player as involved.
-record :: StateDigest -> PlayerId -> Action -> LoopTrail -> LoopTrail
+record :: StateDigest.StateDigest -> PlayerId.PlayerId -> Action.Action -> LoopTrail.LoopTrail -> LoopTrail.LoopTrail
 record here pid action loopTrail = loopTrail {LoopTrail.pending = Just (here, pid, action, Nothing)}
 
 -- | Note what the pending activation was completed with, once it has been.
-complete :: Maybe Completion.Completion -> LoopTrail -> LoopTrail
+complete :: Maybe Completion.Completion -> LoopTrail.LoopTrail -> LoopTrail.LoopTrail
 complete completed loopTrail =
   loopTrail {LoopTrail.pending = fmap (\(there, pid, action, _) -> (there, pid, action, completed)) (LoopTrail.pending loopTrail)}
 
 -- | Commit the pending choice, unless the game is still in the state it was
 -- made in. Both functions above take a trail settled against `here`.
-settle :: StateDigest -> LoopTrail -> LoopTrail
+settle :: StateDigest.StateDigest -> LoopTrail.LoopTrail -> LoopTrail.LoopTrail
 settle here loopTrail = case LoopTrail.pending loopTrail of
   Nothing -> loopTrail
   Just (there, pid, action, completed)

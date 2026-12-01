@@ -1,6 +1,6 @@
 module Parun.Types.GameEvent where
 
-import Data.Sequence (Seq)
+import qualified Data.Sequence as Sequence
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -257,7 +257,7 @@ data GameEvent
     Voted Voted.Voted
   | -- | Every ballot of a secret vote, revealed at once in voting order: secret
     -- council's card text; the ability word has no rules meaning (CR 207.2c).
-    VotesRevealed (Seq Ballot.Ballot)
+    VotesRevealed (Sequence.Seq Ballot.Ballot)
   | -- | A secret choice was made, shown to its audience alone: A Killer Among
     -- Us's ruling (2024-02-02).
     ChoseSecretly ChoseSecretly.ChoseSecretly

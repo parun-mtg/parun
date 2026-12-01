@@ -11,18 +11,17 @@
 -- ability, and never learns which card stopped it.
 module Parun.Engine.TargetRestriction where
 
-import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Strict
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Filter as Filter.Type
-import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
-import Parun.Types.ObjectId (ObjectId)
-import Parun.Types.ProjectedCharacteristics (ProjectedCharacteristics)
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TargetRestriction as TargetRestriction
@@ -31,7 +30,7 @@ import qualified Parun.Types.TargetRestriction as TargetRestriction
 -- spell or ability it stops, and its affected set and aimers after CR 612.1's
 -- word swap.
 data Row = MkRow
-  { source :: ObjectId,
+  { source :: ObjectId.ObjectId,
     kind :: StackObjectKind.StackObjectKind,
     affected :: Affected.Affected,
     aimers :: Filter.Type.Filter Keyword.Keyword
@@ -43,7 +42,7 @@ data Row = MkRow
 -- applied to its affected set, and a stored grant's rows (CR 613.1f) taken as
 -- given. Empty on almost every board, which is what makes it cheap to ask per
 -- candidate: Parun.Engine.Target.Pools holds it as a thunk.
-rows :: GameState -> [Row]
+rows :: GameState.GameState -> [Row]
 rows gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs
@@ -72,7 +71,7 @@ rows gs =
 -- is `aimerView`, NOT target the candidate? Asked against the caller's
 -- whole-board projection and control grants, for CR 613.11's reason: the
 -- affected set is read after every layer.
-stops :: Map ObjectId ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> ObjectId -> GameState -> Bool
+stops :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Bool
 stops pcs grants rowsInForce aimer aimerView candidate gs =
   any
     ( \r ->
