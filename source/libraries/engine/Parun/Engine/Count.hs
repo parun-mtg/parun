@@ -1504,15 +1504,16 @@ declaredThisTurn oid gs =
 -- CR 509.3b / 509.3d / 608.2i: each block this object was part of this turn,
 -- by its role in it, with the partner as it stood at the block
 -- (snapshotOverLive), so a partner that has since died or stopped matching
--- answers as it was (Time to Reflect's rulings of 2017-04-18). CR 509.4's road
--- is left out: a creature put onto the battlefield blocking never "blocked".
+-- answers as it was (Time to Reflect's rulings of 2017-04-18). On CR 509.4's
+-- road only the blocker's entry is left out: a creature put onto the
+-- battlefield blocking never "blocked", but the attacker was blocked by it (CR
+-- 509.3d).
 blocksThisTurn :: ViewOf -> ObjectId -> GameState -> [(BlockRole.BlockRole, Filter.View)]
 blocksThisTurn viewOf oid gs =
   let partnered event = case event of
-        GameEvent.BecameBlocking b
-          | BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield ->
-              [(BlockRole.Blocker, snapshotOverLive viewOf gs (BecameBlocking.attackerSnapshot b)) | BecameBlocking.blocker b == oid]
-                <> [(BlockRole.Attacker, snapshotOverLive viewOf gs (BecameBlocking.blockerSnapshot b)) | BecameBlocking.attacker b == oid]
+        GameEvent.BecameBlocking b ->
+          [(BlockRole.Blocker, snapshotOverLive viewOf gs (BecameBlocking.attackerSnapshot b)) | BecameBlocking.blocker b == oid, BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield]
+            <> [(BlockRole.Attacker, snapshotOverLive viewOf gs (BecameBlocking.blockerSnapshot b)) | BecameBlocking.attacker b == oid]
         _ -> []
    in foldMap (partnered . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
