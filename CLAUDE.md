@@ -55,7 +55,7 @@ Read `docs/` by section, on demand, never a whole doc "for context".
 to agents as written. What it doesn't say:
 
 - The gitignored `cabal.project.local`, which the cloud environment writes
-  (`docs/agents/cloud-environment.md`), turns on `pedantic` and `-Werror`; a
+  (`script/cloud-setup.sh`), turns on `pedantic` and `-Werror`; a
   checkout without it builds without them.
 
 - Run tests through `cabal run -v0 parun -- test -p PATTERN`, never the built

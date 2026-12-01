@@ -43,8 +43,8 @@ run, whose census finds the type's cards already in the pool. Its doc is
 
 ## Session setup
 
-A cloud session's machine is set up by `docs/agents/cloud-environment.md`,
-which fetches MTGJSON and mtgish into `_scratch/` (gitignored) up to a week
+A cloud session's machine is set up by `script/cloud-setup.sh`, which
+fetches MTGJSON and mtgish into `_scratch/` (gitignored) up to a week
 before the session. Fetch any other input when a step needs it, and re-fetch
 one that is missing or too old; a missing file is a fetch, not a blocker.
 
