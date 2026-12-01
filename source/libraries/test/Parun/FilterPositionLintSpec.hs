@@ -2310,6 +2310,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Sorcerous Spyglass", 1), -- its activation prohibition's affected set
         ("Stain the Mind", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
+        ("Dispossess", 1), -- its own search
         ("Necromentia", 1), -- its own search
         ("Unmoored Ego", 1), -- its own search
         ("Sphinx Ambassador", 1), -- its move clause's gate
