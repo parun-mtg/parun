@@ -438,6 +438,13 @@ spec s registry = Spec.describe s "Search" $ do
       taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
       Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
 
+  Spec.it s "CR 117.3d the search bot holding Counterspell passes rather than counter its own Boomerang aimed at Bob's Grizzly Bears, making a mistake at no decision or at every one, flat or by an information-set tree" $ do
+    asked <- ownSpellOnStack s registry
+    Monad.forM_ [(m, method) | m <- [0, 100], method <- [SearchMethod.Flat, SearchMethod.InformationSet]] $ \(mistakes, method) -> do
+      let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Polar, SearchBudget.mistakes = mistakes, SearchBudget.method = method}
+      taken <- traverse (searchedAt s budget Weights.neutral asked) [1 .. 8]
+      Spec.assertEqWith s ("a pass in every seed, " <> show (mistakes, method)) taken (Action.Pass <$ taken)
+
   Spec.it s "the search bot making a mistake at every decision takes the option scored next below the best: no attack on an opponent at 1 life who has nothing untapped" $ do
     (_, asked) <- openAttack s registry
     declared <- traverse (searchedMaking s 100 asked) [1 .. 4]
@@ -873,6 +880,34 @@ atEndWith s registry permanents = do
               pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
         _ -> Spec.assertFailure s "Alice is asked to act, an activation offered"
   first (State.runStateT Engine.resumePriority gs)
+
+-- Alice's priority decision with her own Boomerang on the stack, aimed at
+-- Bob's Grizzly Bears, Counterspell in hand and two Islands untapped: the
+-- one cast offered counters her own spell.
+ownSpellOnStack :: forall m n. (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
+ownSpellOnStack s registry = do
+  gs <- castingAtLife s registry ["Boomerang", "Counterspell"] (replicate 4 "Island") 20
+  let named name g oid = Set.member (CardName.MkCardName (Text.pack name)) (ProjectedCharacteristics.names (Projection.project oid g))
+      go :: Int -> Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
+      go left program = case program of
+        Program.Then asked k
+          | left <= 0 -> Spec.assertFailure s "Alice is never asked to act with Boomerang on the stack"
+          | otherwise -> case Asked.prompt asked of
+              Prompt.Concede _ -> go (left - 1) (k Concession.Continues)
+              Prompt.ChooseAction decider pid menu
+                | pid == S.alice,
+                  any (named "Boomerang" (Asked.game asked)) (TurnRegisters.stack (GameState.turn (Asked.game asked))),
+                  any isCast menu ->
+                    pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
+                | pid == S.alice,
+                  cast : _ <- [action | action@(Action.Cast oid _ _) <- menu, named "Boomerang" (Asked.game asked) oid] ->
+                    go (left - 1) (k cast)
+              Prompt.ChooseTargets _ _ _ slots ->
+                let bobs = Set.filter (maybe False (\oid -> Projection.View.controllerOf oid (Asked.game asked) == Just S.bob) . Recipient.objectOf)
+                 in go (left - 1) (k (fmap (\(count, legal) -> Set.fromList (List.genericTake count (Set.toList (bobs legal)))) slots))
+              prompt -> go (left - 1) (k (Replay.defaultAnswer prompt))
+        _ -> Spec.assertFailure s "the game ended before Alice was asked to act"
+  go 100 (State.runStateT Engine.resumePriority gs)
 
 -- The rest of Alice's turn played on from `gs`'s priority decision
 -- (Engine.resumePriority), Alice the search bot at `budget`, Bob the random
