@@ -2445,9 +2445,9 @@ nthCast pid source criterion oid gs (TurnOrdinal.MkTurnOrdinal scope n) =
    in Turn.turnScopeAdmits (Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) context gs) gs scope (TurnRegisters.activePlayer (GameState.turn gs)) pid
         && countIs n (castMatching pid source criterion gs) earlier
 
--- CR 118.9 through CR 602.2b: the costs `pid` may pay RATHER THAN the
--- activation cost of an ability stamped `stamp` -- Kíli the Resourceful's {0}
--- for "the equip cost of the first equip ability you activate each turn".
+-- CR 118.9 through CR 602.2b: the costs `pid` may pay RATHER THAN the stated
+-- cost of an ability stamped `stamp` -- Kíli the Resourceful's {0} for "the
+-- equip cost of the first equip ability you activate each turn".
 -- Offered at CR 601.2b by Parun.Engine.Activatable.costsFor; CR 118.9d's
 -- increases and reductions then apply to whichever is chosen. `effects` is
 -- `applying pid gs`, which an enumeration takes once for every ability (#6483).
