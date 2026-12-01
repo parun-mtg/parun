@@ -5,7 +5,12 @@
       {
         "graveyard": [
           {
-            "card": "Grizzly Bears"
+            "card": "Nicol Bolas, God-Pharaoh",
+            "label": "pharaoh"
+          },
+          {
+            "card": "Nicol Bolas, the Deceiver",
+            "label": "deceiver"
           }
         ],
         "hand": [
@@ -48,8 +53,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Visage of Bolas: when it enters, you may search your library and/or graveyard for a card named Nicol Bolas, the Deceiver",
-  "note": "Nicol Bolas, the Deceiver is not in the pool, so nothing can be found: alice searches only her graveyard, finds nothing, and so shuffles nothing (CR 701.23).",
+  "description": "Visage of Bolas: searching only its graveyard finds Nicol Bolas, the Deceiver, not another Nicol Bolas",
+  "note": "Nicol Bolas, God-Pharaoh beside it is a decoy the name filter rejects (CR 701.23a); alice searches only her graveyard, so nothing is shuffled.",
   "timeline": [
     {
       "do": {
@@ -95,10 +100,25 @@
       "turn": 1
     },
     {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$pharaoh"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "Search",
-          "with": []
+          "with": [
+            "$deceiver"
+          ]
         }
       },
       "player": "alice",
@@ -108,10 +128,36 @@
     {
       "check": {
         "Count": {
-          "card": "Grizzly Bears",
-          "count": 0,
+          "card": "Nicol Bolas, the Deceiver",
+          "count": 1,
           "player": "alice",
           "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Nicol Bolas, the Deceiver",
+          "count": 0,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Nicol Bolas, God-Pharaoh",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
       },
       "player": "alice",
