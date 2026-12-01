@@ -347,7 +347,7 @@ pausesKept = 4
 -- jump within a long step replays at most this many entries from the
 -- nearest one, not the whole step from its start.
 markEvery :: Natural
-markEvery = 32
+markEvery = 16
 
 -- | The marks with the run paused after `taken` entries, unless one is
 -- kept in its span of markEvery entries already.
@@ -426,9 +426,9 @@ goOn kept at = do
     then Just (kept {keptPauses = remember from (MkPausedAt reached here rest)}, Right reached)
     else walk (keptMarks kept) (rest here {reference = Just (keptNames kept), catalogue = keptWhole kept, stepsKept = keptSteps kept})
 
--- | `replay` from the latest step start kept, else from the start, a run
--- kept pausing on the way at the first multiple of markEvery entries and at
--- each entry after, to mark them (keptMarks).
+-- | `replay` from the latest step start kept, else from the start. A kept
+-- run pauses on the way at the first multiple of markEvery entries and at
+-- each entry after, and marks them (keptMarks).
 fresh :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
 fresh registry kept stop scenario = do
   staging <- case Scenario.start scenario of

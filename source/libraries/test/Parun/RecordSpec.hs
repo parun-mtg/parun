@@ -186,8 +186,8 @@ spec s registry = Spec.describe s "Record" $ do
     -- A fresh run marks the way to its stop, and one going on from a pause
     -- marks the way past it.
     (halfway, _) <- Scenario.replay registry Scenario.keeping (Just half) scenario
-    (held, _) <- Scenario.replay registry halfway (Just count) scenario
-    Spec.assertBool s (any (> half) (Map.keys (Scenario.keptMarks held))) "a mark past the pause gone on from"
+    (held, _) <- Scenario.replay registry halfway {Scenario.keptSteps = Map.empty} (Just count) scenario
+    Spec.assertEqWith s "the span of markEvery entries each mark is in" (fmap (`div` Scenario.markEvery) (Map.keys (Scenario.keptMarks held))) [0 .. (count - 1) `div` Scenario.markEvery]
     -- With no step start or recent pause kept and no timeline to read, every
     -- position is reached only by going on from a mark.
     let marksOnly = held {Scenario.keptSteps = Map.empty, Scenario.keptPauses = []}
