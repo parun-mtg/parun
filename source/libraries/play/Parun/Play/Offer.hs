@@ -307,9 +307,9 @@ onlyPass offer = do
 -- targets goes last among those (aimedAt), then a tie goes to the source
 -- tapping gives up least (forgone): a noncreature, which could not attack or
 -- block, then a land, then the fewest activated abilities other than mana
--- abilities. Nothing when
--- the cost holds a symbol other than generic or one type of mana, when the
--- pool already covers it, or when no source makes what is still owed.
+-- abilities. Nothing when the cost holds a symbol other than generic or one
+-- type of mana, when the pool already covers it, or when no source makes what
+-- is still owed.
 autoSource :: PlayerView.PlayerView -> R.Reply -> Maybe (R.Reply, Set.Set ManaType.ManaType)
 autoSource view offer = do
   (colored, generic) <- owing view offer
