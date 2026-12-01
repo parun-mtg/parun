@@ -148,8 +148,11 @@ jobs:
             --flags=pedantic \
             --project-file=cabal.wasm.project)" artifact/parun.wasm
       # The Wasm GHC uses the native big-integer backend (flake.nix), so
-      # neither module carries GMP (LGPL).
-      - run: "! grep --quiet --fixed-strings 'GNU MP' artifact/parun.wasm artifact/web/parun.wasm"
+      # neither module carries GMP (LGPL). grep exits 1 only when it read
+      # every file and matched none.
+      - run: |
+          grep --files-with-matches --fixed-strings 'GNU MP' artifact/parun.wasm artifact/web/parun-*.wasm || status=$?
+          test "${status:-0}" -eq 1
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
