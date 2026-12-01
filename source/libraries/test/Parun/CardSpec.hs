@@ -5189,8 +5189,9 @@ blockPermissionFilters permission =
 --     Resolve.Slots.effectContext: CR 119.3's, which the Effect.LoseLife arm
 --     reads per recipient, so Filter.Context.slotNames is filled and CR
 --     709.4a's Filter.Shares Name Bound answers in its Count filter (Grim
---     Reminder), and CR 121.1's, which the Effect.Draw arm reads per drawer
---     (Curse of Surveillance); and the quantities an Effect.ModifyTarget's modification
+--     Reminder), CR 121.1's, which the Effect.Draw arm reads per drawer
+--     (Curse of Surveillance), and CR 701.17a's, which the Effect.Mill arm
+--     reads per miller (Fraying Sanity); and the quantities an Effect.ModifyTarget's modification
 --     carries, which CR 608.2h locks as it resolves
 --     (Parun.Engine.Projection.freezeQuantities), so CR 205.3m's
 --     Filter.Shares CreatureType Bound answers there (Shared Animosity).
@@ -5506,8 +5507,8 @@ sweptForSingularSlots framing = case framing of
   SlotPoolFramed -> True
   -- SWEPT for MillTallyFramed's reason: repeatIf's context carries the slots.
   RepeatGateFramed -> True
-  -- SWEPT for MillTallyFramed's reason: the LoseLife and ModifyTarget arms read
-  -- effectContext.
+  -- SWEPT for MillTallyFramed's reason: the LoseLife, Draw, Mill and
+  -- ModifyTarget arms read effectContext.
   ResolutionAmountFramed -> True
   -- SWEPT, as all three were while they were Unframed: the split is about CR
   -- 607.2d's chosen values, not about slots.
@@ -5835,7 +5836,7 @@ effectFilters effect = case effect of
   -- The tally's Filter is a position a card author writes, so the lint reaches
   -- it: rule 729.1's "nonland card" is one of these, and Predict's chosen name
   -- another -- which is why the tally carries a framing of its own.
-  Effect.Mill (Mill.MkMill _ quantity mTally _) -> frame Unframed (quantityFilters quantity) <> millTallyFramed (fmap MillTally.filter (Maybe.maybeToList mTally))
+  Effect.Mill (Mill.MkMill _ quantity mTally _) -> frame ResolutionAmountFramed (quantityFilters quantity) <> millTallyFramed (fmap MillTally.filter (Maybe.maybeToList mTally))
   -- The ObjectRef's Filter is a position a card author writes, so the lint
   -- reaches it, as Explore's does. Both halves of CR 701.20 answer alike.
   Effect.Reveal (Reveal.MkReveal ref _ _) -> frame SourceHostFramed (objectRefFilters ref)
