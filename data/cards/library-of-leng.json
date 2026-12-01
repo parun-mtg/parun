@@ -27,7 +27,10 @@
               "destination": "Library",
               "matching": {
                 "whenDestination": "Graveyard",
-                "whenDiscarded": "ByEffect",
+                "whenDiscarded": {
+                  "type": "Only",
+                  "value": "ByEffect"
+                },
                 "whoseObject": {
                   "type": "You"
                 }

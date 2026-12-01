@@ -105,6 +105,8 @@ import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.DieRollR as DieRollR
 import qualified Parun.Types.DieRollRewrite as DieRollRewrite
+import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DiscardMatch as DiscardMatch
 import qualified Parun.Types.DrawCountR as DrawCountR
 import qualified Parun.Types.DrawCountRewrite as DrawCountRewrite
 import qualified Parun.Types.DrawKind as DrawKind
@@ -914,6 +916,13 @@ cardComponentsOnly asOf gs event candidate = case (ReplacementCandidate.effect c
      in not (matchesFiltered viewOf sources candidate filter_ oid) && reachesCardComponents viewOf sources candidate filter_ oid
   _ -> False
 
+-- CR 701.9a: does a move carrying this discard cause -- Nothing for a move
+-- that is no discard -- pass the pattern's discard test?
+admitsDiscard :: Maybe DiscardCause.DiscardCause -> DiscardMatch.DiscardMatch -> Bool
+admitsDiscard discarded match = case match of
+  DiscardMatch.Only cause -> discarded == Just cause
+  DiscardMatch.Except cause -> discarded /= Just cause
+
 -- CR 614.1: does this replacement's printed pattern match this event?
 matchesPrinted :: (ObjectId -> Filter.View) -> GameState -> ProposedEvent -> ReplacementCandidate -> Bool
 matchesPrinted viewOf gs event candidate =
@@ -926,8 +935,9 @@ matchesPrinted viewOf gs event candidate =
         -- A pattern naming NO destination admits every one, which is CR 702.34a's
         -- "instead of putting it anywhere else"; the destinations are not
         -- enumerated, so this is a Maybe rather than a set of zones. A pattern
-        -- naming a DISCARD cause admits only a CR 701.9a discard of that cause
-        -- (Library of Leng's "if an effect causes you to discard"). A pattern
+        -- naming a DISCARD cause admits only, or every move but, a CR 701.9a
+        -- discard of that cause (Library of Leng's "if an effect causes you to
+        -- discard", Abandoned Sarcophagus's "it wasn't cycled"). A pattern
         -- naming a CAUSE admits only a move made as CR 609.1's effect of a
         -- spell or ability, its controller read live (Scratch.causing) since the
         -- move has not happened yet -- the one Moved.causedBy will record.
@@ -951,7 +961,7 @@ matchesPrinted viewOf gs event candidate =
               judgedView o = if entering && o == oid then (viewOf o) {Filter.zone = Just (ZoneChange.from zc)} else viewOf o
            in namesBattlefield == entering
                 && maybe True (== ZoneChange.to zc) (ZoneChangePattern.whenDestination pat)
-                && maybe True ((== discarded) . Just) (ZoneChangePattern.whenDiscarded pat)
+                && all (admitsDiscard discarded) (ZoneChangePattern.whenDiscarded pat)
                 && all (\relation -> maybe False (PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) . Just . Cause.controller) (Scratch.causing (GameState.scratch gs))) (ZoneChangePattern.causedBy pat)
                 && (resolving || not (ZoneChangePattern.duringResolution pat))
                 && matchesZoneOwner gs candidate (ZoneChangePattern.whoseObject pat) oid

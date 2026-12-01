@@ -1,0 +1,24 @@
+module Parun.Codec.DiscardMatchSpec where
+
+import qualified Parun.Codec.DiscardMatch as DiscardMatch
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Spec as Spec
+import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DiscardMatch as DiscardMatch
+
+spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec s = Spec.describe s "Parun.Codec.DiscardMatch" $ do
+  Spec.it s "Only" $
+    Common.assertCodec
+      s
+      DiscardMatch.codec
+      (DiscardMatch.Only DiscardCause.ByEffect)
+      " {\"type\":\"Only\",\"value\":\"ByEffect\"} "
+  Spec.it s "Except" $
+    Common.assertCodec
+      s
+      DiscardMatch.codec
+      (DiscardMatch.Except DiscardCause.ToPayCyclingCost)
+      " {\"type\":\"Except\",\"value\":\"ToPayCyclingCost\"} "
+  Spec.it s "has a schema" $
+    Common.assertHasSchema s DiscardMatch.codec

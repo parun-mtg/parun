@@ -6,6 +6,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DiscardMatch as DiscardMatch
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
@@ -98,9 +99,9 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
         { ZoneChangePattern.whenDestination = Just Zone.Graveyard,
           ZoneChangePattern.whatObject = Filter.And [],
           ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.You,
-          ZoneChangePattern.whenDiscarded = Just DiscardCause.ByEffect,
+          ZoneChangePattern.whenDiscarded = Just (DiscardMatch.Only DiscardCause.ByEffect),
           ZoneChangePattern.causedBy = Nothing,
           ZoneChangePattern.duringResolution = False
         }
-      " {\"whenDestination\":\"Graveyard\",\"whenDiscarded\":\"ByEffect\",\"whoseObject\":{\"type\":\"You\"}} "
+      " {\"whenDestination\":\"Graveyard\",\"whenDiscarded\":{\"type\":\"Only\",\"value\":\"ByEffect\"},\"whoseObject\":{\"type\":\"You\"}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ZoneChangePattern.codec

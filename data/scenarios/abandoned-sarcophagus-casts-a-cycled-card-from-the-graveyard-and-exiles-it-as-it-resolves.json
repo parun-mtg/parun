@@ -1,0 +1,31 @@
+{
+  "description": "CR 601.3, 614.1a, 702.29c: Abandoned Sarcophagus leaves a cycled card in the graveyard, lets its owner cast it from there, and exiles it as it resolves",
+  "note": "Alice cycles Boon of the Wish-Giver: it was cycled, so it stays in her graveyard. She then casts it from there and it resolves, drawing four; going to the graveyard from the stack uncycled, it is exiled.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "UUUUUUU",
+        "battlefield": [{ "card": "Abandoned Sarcophagus" }],
+        "hand": [{ "card": "Boon of the Wish-Giver", "label": "boon" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Forest" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$boon" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Boon of the Wish-Giver", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "Boon of the Wish-Giver" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Island", "count": 5 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Boon of the Wish-Giver", "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Exile", "card": "Boon of the Wish-Giver", "count": 1 } } }
+  ]
+}

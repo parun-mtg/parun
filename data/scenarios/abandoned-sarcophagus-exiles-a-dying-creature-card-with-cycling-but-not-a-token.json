@@ -1,0 +1,38 @@
+{
+  "description": "CR 108.2b, 614.1a, 700.4: Abandoned Sarcophagus exiles a creature card with cycling that would die, but a token with cycling still dies",
+  "note": "Alice's Decree of Pain destroys Zulaport Cutthroat, a Rooting Moloch card and a Rooting Moloch token. The card is exiled instead of dying; the token is no card, so it dies. Zulaport triggers for itself and the token: two triggers and bob loses two, where exiling the token too would make it one and exiling neither three. Decree of Pain has cycling and is exiled as it resolves.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "BBBBBBBB",
+        "battlefield": [
+          { "card": "Abandoned Sarcophagus" },
+          { "card": "Zulaport Cutthroat", "label": "zulaport" },
+          { "card": "Rooting Moloch" },
+          { "card": "Rooting Moloch", "token": true }
+        ],
+        "hand": [{ "card": "Decree of Pain", "label": "decree" }],
+        "library": [{ "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$decree" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "is": ["trigger of $zulaport", "trigger of $zulaport"], "of": "Stack" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 18 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Exile", "card": "Rooting Moloch", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Zulaport Cutthroat", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Exile", "card": "Decree of Pain", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Island", "count": 3 } } }
+  ]
+}

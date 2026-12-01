@@ -3,7 +3,7 @@
 module Parun.Codec.ZoneChangePattern where
 
 import qualified Parun.Codec.ControllerRelation as ControllerRelation
-import qualified Parun.Codec.DiscardCause as DiscardCause
+import qualified Parun.Codec.DiscardMatch as DiscardMatch
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
@@ -12,7 +12,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ControllerRelation as ControllerRelation
-import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DiscardMatch as DiscardMatch
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -39,7 +39,7 @@ defaultWhoseObject = ControllerRelation.Related PlayerRelation.AnyPlayer
 
 -- | Every move is admitted unless the card says it watches a discard, so no
 -- cause is what a pattern that says nothing means.
-defaultWhenDiscarded :: Maybe DiscardCause.DiscardCause
+defaultWhenDiscarded :: Maybe DiscardMatch.DiscardMatch
 defaultWhenDiscarded = Nothing
 
 codec :: Codec.Codec ZoneChangePattern.ZoneChangePattern
@@ -47,7 +47,7 @@ codec = Fields.object $ do
   whenDestination <- Fields.defaulted "whenDestination" defaultWhenDestination (Common.maybe Zone.codec) ZoneChangePattern.whenDestination
   whoseObject <- Fields.defaulted "whoseObject" defaultWhoseObject ControllerRelation.codec ZoneChangePattern.whoseObject
   whatObject <- Fields.defaulted "whatObject" defaultWhatObject (Filter.codec Keyword.codec) ZoneChangePattern.whatObject
-  whenDiscarded <- Fields.defaulted "whenDiscarded" defaultWhenDiscarded (Common.maybe DiscardCause.codec) ZoneChangePattern.whenDiscarded
+  whenDiscarded <- Fields.defaulted "whenDiscarded" defaultWhenDiscarded (Common.maybe DiscardMatch.codec) ZoneChangePattern.whenDiscarded
   causedBy <- Fields.defaulted "causedBy" Nothing (Common.maybe PlayerRelation.codec) ZoneChangePattern.causedBy
   duringResolution <- Fields.defaulted "duringResolution" False Common.boolean ZoneChangePattern.duringResolution
   pure
