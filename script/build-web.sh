@@ -7,9 +7,8 @@
 # its manifest and icons and the service worker is named by a hash of its
 # contents, so a browser caches each until it changes, and the service
 # worker (sw.js) keeps them for later visits. Runs in the wasm dev shell;
-# serve the result with script/serve-web.sh:
+# serve the result from localhost (a secure context) with any static server:
 #   nix develop .#wasm --command script/build-web.sh
-#   script/serve-web.sh
 set -euo pipefail
 out=${1:-dist-web}
 cabal=(wasm32-wasi-cabal --project-file=cabal.wasm.project --builddir=dist-wasm --flags=pedantic)
