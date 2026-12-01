@@ -4823,7 +4823,8 @@ filterReads f = case f of
   -- Reads nothing, for IsAttacking's reason and off the same record.
   Filter.Type.IsBlocking g -> foldMap filterReads g
   Filter.Type.HasBlockStatus _ -> Set.empty
-  -- Reads nothing: no Modification writes TurnRegisters.events.
+  -- Reads nothing: no Modification writes TurnRegisters.events, and a block
+  -- partner is a snapshot filed with it, TappedForManaThisTurn's reason.
   Filter.Type.DeclaredThisTurn _ -> Set.empty
   -- Reads nothing: no Modification writes TurnRegisters.couldAttackThisTurn.
   Filter.Type.CouldAttackThisTurn -> Set.empty
@@ -5025,10 +5026,11 @@ filterReads f = case f of
   Filter.Type.Not g -> filterReads g
   Filter.Type.Unwritten g -> filterReads g
 
--- Whether a Filter's answer can turn on ANOTHER object's projection: the six
+-- Whether a Filter's answer can turn on ANOTHER object's projection: the seven
 -- Filter.View fields viewOfCharacteristics fills through `peers` --
--- attachedToView, attachedViews, blockedViews, attackingPlaneswalkerController,
--- attackingBattleProtector and activatedAbilityKinds -- and the
+-- attachedToView, attachedViews, blockedViews, blocksThisTurn,
+-- attackingPlaneswalkerController, attackingBattleProtector and
+-- activatedAbilityKinds -- and the
 -- OfEachOtherCandidate operand's Filter.Context.candidateMeasures, since
 -- Filter.matches reads no other channel into a second object and every other
 -- field of that view comes from the candidate's own partial or from the
@@ -5172,7 +5174,9 @@ filterReadsPeers f = case f of
   -- CR 509.1g: the attackers a blocker blocks come through `peers`.
   Filter.Type.IsBlocking g -> Maybe.isJust g
   Filter.Type.HasBlockStatus _ -> False
-  Filter.Type.DeclaredThisTurn _ -> False
+  -- CR 509.3f: a block partner's view rests on its view through `peers`
+  -- (Count.blocksThisTurn), under its snapshot.
+  Filter.Type.DeclaredThisTurn role -> Maybe.isJust (Filter.blockPartner role)
   Filter.Type.CouldAttackThisTurn -> False
   Filter.Type.DeclaredAttackerThisCombat -> False
   Filter.Type.DeclaredBlockerThisCombat -> False

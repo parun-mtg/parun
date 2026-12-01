@@ -185,7 +185,8 @@ objects pcs gs a b =
       -- TurnRegisters.couldAttackThisTurn (CR 508.1).
       -- Hand-kept: a new look-back field owes a line here.
       lookBack view =
-        ( Filter.Engine.declaredThisTurn view,
+        ( -- Paired, and each block by its partner's id.
+          (Filter.Engine.declaredThisTurn view, fmap (fmap Filter.Engine.identity) (Filter.Engine.blocksThisTurn view)),
           Filter.Engine.couldAttackThisTurn view,
           Filter.Engine.leftLibraryThisTurn view,
           -- Less each event's recipient, which is the viewed object itself.

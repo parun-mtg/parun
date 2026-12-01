@@ -1,12 +1,17 @@
 module Parun.Codec.BecameBlockingSpec where
 
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.BecameBlocking as BecameBlocking
+import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BecameBlocking as BecameBlocking
 import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Zone as Zone
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
@@ -22,10 +27,12 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
             BecameBlocking.attacker = ObjectId.MkObjectId 2,
             BecameBlocking.producer = BlockProducer.Declared,
             BecameBlocking.attackerWasBlocked = False,
-            BecameBlocking.blockersBefore = Set.empty
+            BecameBlocking.blockersBefore = Set.empty,
+            BecameBlocking.blockerSnapshot = snapshot 1,
+            BecameBlocking.attackerSnapshot = snapshot 2
           }
       )
-      " {\"blocker\":1,\"attacker\":2} "
+      (" {\"blocker\":1,\"attacker\":2,\"blockerSnapshot\":" <> snapshotJson 1 <> ",\"attackerSnapshot\":" <> snapshotJson 2 <> "} ")
   -- CR 509.4's producer, the one that writes the key.
   Spec.it s "MkBecameBlocking, put onto the battlefield blocking" $
     Common.assertCodec
@@ -36,10 +43,12 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
             BecameBlocking.attacker = ObjectId.MkObjectId 2,
             BecameBlocking.producer = BlockProducer.PutOntoBattlefield,
             BecameBlocking.attackerWasBlocked = False,
-            BecameBlocking.blockersBefore = Set.empty
+            BecameBlocking.blockersBefore = Set.empty,
+            BecameBlocking.blockerSnapshot = snapshot 1,
+            BecameBlocking.attackerSnapshot = snapshot 2
           }
       )
-      " {\"blocker\":1,\"attacker\":2,\"producer\":{\"type\":\"PutOntoBattlefield\"}} "
+      (" {\"blocker\":1,\"attacker\":2,\"producer\":{\"type\":\"PutOntoBattlefield\"},\"blockerSnapshot\":" <> snapshotJson 1 <> ",\"attackerSnapshot\":" <> snapshotJson 2 <> "} ")
   -- CR 509.1h's flag and CR 509.3e's set, and the one producer that can carry
   -- either: an arrival at an attacker that was ALREADY blocked. The case above
   -- holds both clear while the other flag is set, which is what tells the three
@@ -55,10 +64,12 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
             BecameBlocking.attacker = ObjectId.MkObjectId 2,
             BecameBlocking.producer = BlockProducer.PutOntoBattlefield,
             BecameBlocking.attackerWasBlocked = True,
-            BecameBlocking.blockersBefore = Set.singleton (ObjectId.MkObjectId 3)
+            BecameBlocking.blockersBefore = Set.singleton (ObjectId.MkObjectId 3),
+            BecameBlocking.blockerSnapshot = snapshot 1,
+            BecameBlocking.attackerSnapshot = snapshot 2
           }
       )
-      " {\"blocker\":1,\"attacker\":2,\"producer\":{\"type\":\"PutOntoBattlefield\"},\"attackerWasBlocked\":true,\"blockersBefore\":[3]} "
+      (" {\"blocker\":1,\"attacker\":2,\"producer\":{\"type\":\"PutOntoBattlefield\"},\"attackerWasBlocked\":true,\"blockersBefore\":[3],\"blockerSnapshot\":" <> snapshotJson 1 <> ",\"attackerSnapshot\":" <> snapshotJson 2 <> "} ")
   -- The effect road, whose producer carries the attacker's blockers after the
   -- effect: a fourth id, so a codec reading it into blockersBefore disagrees.
   Spec.it s "MkBecameBlocking, made to block by an effect" $
@@ -70,8 +81,17 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
             BecameBlocking.attacker = ObjectId.MkObjectId 2,
             BecameBlocking.producer = BlockProducer.ByEffect (Set.singleton (ObjectId.MkObjectId 4)),
             BecameBlocking.attackerWasBlocked = True,
-            BecameBlocking.blockersBefore = Set.singleton (ObjectId.MkObjectId 3)
+            BecameBlocking.blockersBefore = Set.singleton (ObjectId.MkObjectId 3),
+            BecameBlocking.blockerSnapshot = snapshot 1,
+            BecameBlocking.attackerSnapshot = snapshot 2
           }
       )
-      " {\"blocker\":1,\"attacker\":2,\"producer\":{\"type\":\"ByEffect\",\"value\":[4]},\"attackerWasBlocked\":true,\"blockersBefore\":[3]} "
+      (" {\"blocker\":1,\"attacker\":2,\"producer\":{\"type\":\"ByEffect\",\"value\":[4]},\"attackerWasBlocked\":true,\"blockersBefore\":[3],\"blockerSnapshot\":" <> snapshotJson 1 <> ",\"attackerSnapshot\":" <> snapshotJson 2 <> "} ")
   Spec.it s "has a schema" $ Common.assertHasSchema s BecameBlocking.codec
+
+-- CR 509.3f: each creature as it stood at the block.
+snapshot :: Natural.Natural -> ObjectSnapshot.ObjectSnapshot
+snapshot n = ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId n) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty
+
+snapshotJson :: Natural.Natural -> String
+snapshotJson n = "{\"object\":" <> show n <> ",\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"}"

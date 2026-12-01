@@ -72,6 +72,7 @@ import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
 import Parun.Types.ObjectId (ObjectId)
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
@@ -2129,19 +2130,20 @@ exchangeBlocks first second gs =
 recordEffectBlocks :: GameState -> Map ObjectId (Set ObjectId) -> [(ObjectId, ObjectId)] -> GameState -> GameState
 recordEffectBlocks before after pairs gs =
   let record h (blocker, attacker) =
-        Event.recordEvent
-          ( GameEvent.BecameBlocking
-              ( BecameBlocking.MkBecameBlocking
-                  { BecameBlocking.blocker = blocker,
-                    BecameBlocking.attacker = attacker,
-                    BecameBlocking.producer = BlockProducer.ByEffect (Map.findWithDefault Set.empty attacker after),
-                    BecameBlocking.attackerWasBlocked = isBlocked attacker before,
-                    BecameBlocking.blockersBefore = blockersOf attacker before
-                  }
-              )
-          )
+        recordBecameBlocking
+          (BecameBlocking.MkBecameBlocking blocker attacker (BlockProducer.ByEffect (Map.findWithDefault Set.empty attacker after)) (isBlocked attacker before) (blockersOf attacker before))
+          blocker
+          attacker
           h
    in List.foldl' record gs pairs
+
+-- CR 509.3f: records a BecameBlocking, stamping the blocker and the attacker as
+-- they stand on the board it is recorded on. Both are on the battlefield on
+-- every road, so the snapshots always exist; AttackerDeclared's posture skips
+-- the event where one would not.
+recordBecameBlocking :: (ObjectSnapshot.ObjectSnapshot -> ObjectSnapshot.ObjectSnapshot -> BecameBlocking.BecameBlocking) -> ObjectId -> ObjectId -> GameState -> GameState
+recordBecameBlocking build blocker attacker gs =
+  maybe gs (\event -> Event.recordEvent (GameEvent.BecameBlocking event) gs) (build <$> Projection.objectSnapshot blocker gs <*> Projection.objectSnapshot attacker gs)
 
 -- CR 506.4 with CR 509.1h's unblocking (False Orders): remove the creature from
 -- combat, and each attacker it was blocking that had become blocked by only it
@@ -3632,7 +3634,7 @@ enterBlocking controller oid attacker = do
   -- before any trigger is scanned, so the entry read at the scan holds
   -- the arrivals that came AFTER this one too. Both of rule 509.3e's
   -- forms read it.
-  State.modify' (Event.recordEvent (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = oid, BecameBlocking.attacker = attacker, BecameBlocking.producer = BlockProducer.PutOntoBattlefield, BecameBlocking.attackerWasBlocked = wasBlocked, BecameBlocking.blockersBefore = before})))
+  State.modify' (recordBecameBlocking (BecameBlocking.MkBecameBlocking oid attacker BlockProducer.PutOntoBattlefield wasBlocked before) oid attacker)
   -- CR 509.3c: the attacker became a blocked creature. The defending
   -- player rides the event as it does off the declaration; the guard
   -- above has already settled that it is this creature's controller.
@@ -4024,7 +4026,7 @@ attemptBlockDeclaration perform pid asked attacking rejected = do
               -- and Aetherplasm has to be blocking already -- and read rather
               -- than written as Set.empty because the event is the record. No
               -- reader looks: both refuse BlockProducer.Declared.
-              State.modify' $ \g -> List.foldl' (\h (blocker, attacker) -> Event.recordEvent (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = blocker, BecameBlocking.attacker = attacker, BecameBlocking.producer = BlockProducer.Declared, BecameBlocking.attackerWasBlocked = Set.member attacker wasBlocked, BecameBlocking.blockersBefore = Map.findWithDefault Set.empty attacker (Combat.blockers (TurnRegisters.combat (GameState.turn gs2)))})) h) g live
+              State.modify' $ \g -> List.foldl' (\h (blocker, attacker) -> recordBecameBlocking (BecameBlocking.MkBecameBlocking blocker attacker BlockProducer.Declared (Set.member attacker wasBlocked) (Map.findWithDefault Set.empty attacker (Combat.blockers (TurnRegisters.combat (GameState.turn gs2))))) blocker attacker h) g live
               State.modify' $ \g -> List.foldl' (\h (blocker, attackers) -> Event.recordEvent (GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker attackers)) h) g (filter (\(b, named) -> not (Set.null named) && Set.notMember b gone) (Map.toList declaration))
               -- CR 509.1h: the same declaration makes each attacker it named a BLOCKED
               -- creature. One event per attacker rather than per pair, which is CR

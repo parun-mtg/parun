@@ -3,6 +3,7 @@ module Parun.Types.BecameBlocking where
 import qualified Data.Set as Set
 import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 
 -- | CR 509.1g: a creature became a blocking creature, and which attacking
 -- creature it is blocking.
@@ -60,6 +61,11 @@ data BecameBlocking = MkBecameBlocking
     -- The SET rather than a count, because that form counts only the ids its
     -- Filter admits (through CR 608.2h last known information, a blocker that
     -- has since left keeping its id here).
-    blockersBefore :: Set.Set ObjectId.ObjectId
+    blockersBefore :: Set.Set ObjectId.ObjectId,
+    -- | CR 509.3f / 608.2i: the blocker and the attacker as they stood when
+    -- this event was recorded, which Filter.DeclaredThisTurn's partner is
+    -- asked of later in the turn (Parun.Engine.Count.blocksThisTurn).
+    blockerSnapshot :: ObjectSnapshot.ObjectSnapshot,
+    attackerSnapshot :: ObjectSnapshot.ObjectSnapshot
   }
   deriving (Eq, Ord, Show)

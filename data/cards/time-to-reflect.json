@@ -1,0 +1,76 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Time to Reflect",
+      "oracleText": "Exile target creature that blocked or was blocked by a Zombie this turn.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "target"
+                      },
+                      "zone": "Exile"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "target": {
+                "filter": {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "DeclaredThisTurn",
+                      "value": {
+                        "type": "Blocked",
+                        "value": {
+                          "type": "HasSubtype",
+                          "value": "Zombie"
+                        }
+                      }
+                    },
+                    {
+                      "type": "DeclaredThisTurn",
+                      "value": {
+                        "type": "BlockedBy",
+                        "value": {
+                          "type": "HasSubtype",
+                          "value": "Zombie"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}

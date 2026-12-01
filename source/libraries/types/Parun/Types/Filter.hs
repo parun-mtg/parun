@@ -417,7 +417,8 @@ data Filter keyword
     -- onto the battlefield attacking or blocking (CR 508.4, 509.3a) never did.
     -- An attack's announced kind is read off the declaration (CR 508.1b), so CR
     -- 506.4's removal, or the battle's leaving under CR 704.5v, leaves it standing.
-    DeclaredThisTurn DeclaredRole.DeclaredRole
+    -- A block partner is likewise asked as it was at the block (CR 509.3f).
+    DeclaredThisTurn (DeclaredRole.DeclaredRole (Filter keyword))
   | -- | CR 508.1a-d: the candidate could have been declared as an attacker in
     -- one of this turn's declare attackers steps -- Season of the Witch's
     -- "creatures that couldn't attack", negated. Read off

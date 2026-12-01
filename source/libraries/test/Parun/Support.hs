@@ -2026,6 +2026,7 @@ stubView table oid =
                 Filter.blocked = Set.empty,
                 Filter.blockedViews = [],
                 Filter.declaredThisTurn = Set.empty,
+                Filter.blocksThisTurn = [],
                 Filter.couldAttackThisTurn = False,
                 Filter.declaredAttackerThisCombat = False,
                 Filter.declaredBlockerThisCombat = False,

@@ -474,6 +474,7 @@ records reading event = case reading of
   HistoryRead.Acts acts -> actedAmong acts event
   HistoryRead.Blockers -> blocked event
   HistoryRead.Blocks -> Maybe.isJust (Game.blockedAttacker event)
+  HistoryRead.BlockPairs -> becameBlocking event
   HistoryRead.Casts -> Maybe.isJust (Game.castOf event)
   HistoryRead.CoinFlips -> coinFlipped event
   HistoryRead.Convokes -> convoked event
@@ -532,6 +533,11 @@ attackerDeclared event = case event of
 blocked :: GameEvent -> Bool
 blocked event = case event of
   GameEvent.BlocksDeclared {} -> True
+  _ -> False
+
+becameBlocking :: GameEvent -> Bool
+becameBlocking event = case event of
+  GameEvent.BecameBlocking {} -> True
   _ -> False
 
 dealtDamage :: GameEvent -> Bool

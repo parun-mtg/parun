@@ -5,6 +5,7 @@ module Parun.Codec.BecameBlocking where
 import qualified Data.Set as Set
 import qualified Parun.Codec.BlockProducer as BlockProducer
 import qualified Parun.Codec.ObjectId as ObjectId
+import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -30,11 +31,15 @@ codec = Fields.object $ do
   -- declaration finds every attacker it names unblocked, so the key rides only
   -- on CR 509.4's entry at an attacker something was already blocking.
   blockersBefore <- Fields.defaulted "blockersBefore" Set.empty (Common.set ObjectId.codec) BecameBlocking.blockersBefore
+  blockerSnapshot <- Fields.required "blockerSnapshot" ObjectSnapshot.codec BecameBlocking.blockerSnapshot
+  attackerSnapshot <- Fields.required "attackerSnapshot" ObjectSnapshot.codec BecameBlocking.attackerSnapshot
   pure
     BecameBlocking.MkBecameBlocking
       { BecameBlocking.blocker = blocker,
         BecameBlocking.attacker = attacker,
         BecameBlocking.producer = producer,
         BecameBlocking.attackerWasBlocked = attackerWasBlocked,
-        BecameBlocking.blockersBefore = blockersBefore
+        BecameBlocking.blockersBefore = blockersBefore,
+        BecameBlocking.blockerSnapshot = blockerSnapshot,
+        BecameBlocking.attackerSnapshot = attackerSnapshot
       }

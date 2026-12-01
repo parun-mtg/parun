@@ -19,6 +19,9 @@ data HistoryRead
     Blockers
   | -- | Attackers that became blocked (CR 509.1h).
     Blocks
+  | -- | Blocking creatures paired with the attackers they block (CR 509.3b,
+    -- 509.3d).
+    BlockPairs
   | -- | Spells cast (CR 601.2i).
     Casts
   | -- | Coins flipped (CR 705.1).
