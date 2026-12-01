@@ -5,6 +5,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Writer as Writer
 import qualified Data.Foldable as Foldable
 import qualified Data.IORef as IORef
+import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
@@ -131,7 +132,7 @@ spec s = Spec.describe s "Parun.Test.Runner" $ do
       Spec.assertEq s writes $ fmap Text.pack ["\r1/2 run, 0 failed, 0:00", "\r" <> fmap (const ' ') "1/2 run, 0 failed, 0:00" <> "\r", "FAIL g.b: boom\n", "\r2/2 run, 1 failed, 0:00"]
     Spec.it s "at a terminal, draws the last case however soon it lands" $ do
       writes <- written terminal [passed, passed, passed]
-      Spec.assertEq s (last writes) (Text.pack "\r3/3 run, 0 failed, 0:00")
+      Spec.assertEq s (fmap snd (List.unsnoc writes)) (Just (Text.pack "\r3/3 run, 0 failed, 0:00"))
     Spec.it s "under GitHub Actions, annotates a failure after its line" $ do
       writes <- written plain {Display.annotated = True} [passed, failed]
       Spec.assertEq s writes $ fmap Text.pack ["FAIL g.b: boom\n", "::error title=g.b::boom\n"]

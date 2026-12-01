@@ -30,6 +30,7 @@
 -- Spikeshell Harrier, and its own header carries what is particular to it.
 module Parun.SpeedSpec where
 
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -105,7 +106,7 @@ pooledBy answer oid gs = case Game.poolOf S.alice (S.runPure answer gs (S.tapFor
 -- would pass whether or not the grant happened.
 biggestYield :: Prompt.Prompt r -> r
 biggestYield p = case p of
-  Prompt.ChooseManaYield _ _ _ candidates -> last (foldr (:) [] candidates)
+  Prompt.ChooseManaYield _ _ _ candidates -> NonEmpty.last candidates
   _ -> S.identityAnswer p
 
 -- Alice at speed `n`, with three untapped Swamps, one Loxodon Surveyor in her

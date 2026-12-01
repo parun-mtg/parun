@@ -54,13 +54,10 @@ common warnings
     -Wno-prepositive-qualified-module
 
   -- GHC 10, the Wasm build's, warns at every call that defaults to an empty
-  -- call stack, such as each assertion in the specs, and its base calls last
-  -- and init partial. The native build still checks the partial functions it
-  -- knows; older GHCs reject the first flag.
+  -- call stack, such as each assertion in the specs; older GHCs reject the
+  -- flag.
   if impl(ghc >=10)
-    ghc-options:
-      -Wno-defaulted-callstack
-      -Wno-x-partial
+    ghc-options: -Wno-defaulted-callstack
 
   if flag(pedantic)
     ghc-options: -Werror

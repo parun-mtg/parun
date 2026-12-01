@@ -51,7 +51,7 @@ selfReferences name text =
         let (before, after) = Text.breakOn (Text.pack separator) full
          in if Text.null after || Text.any (== ' ') before then Text.empty else before
       titled = case Text.words short of
-        title : _ : rest@(_ : _) -> Text.unwords [title, last rest]
+        title : _ : rest | Just (_, final) <- List.unsnoc rest -> Text.unwords [title, final]
         _ -> Text.empty
       regnal = case List.unsnoc (Text.words short) of
         Just (rest@(_ : _ : _), numeral) | Text.all (`elem` "ivxlc") numeral -> Text.unwords rest

@@ -768,7 +768,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     let logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack "ChooseX") card))) chance) 10000 (pure . (>= 2) . (TurnRegisters.turnNumber . GameState.turn)) board) []
         withdrawnAt = [Question.offer (Request.question request) | (_, line) <- linesWithState logged, Just request <- [requestOf line], Maybe.isJust (Question.withdraw (Request.question request))]
     Spec.assertEqWith s "the withdrawal is offered at the count" (take 1 withdrawnAt >>= Maybe.maybeToList . field "variable") [R.Text (Text.pack "exiledCount")]
-    Spec.assertEqWith s "and the black card stays in hand" (Game.zoneMembers Zone.Hand S.alice (fst (last (linesWithState logged))) `List.intersect` [exilable]) [exilable]
+    Spec.assertEqWith s "and the black card stays in hand" (fmap (\(_, (final, _)) -> Game.zoneMembers Zone.Hand S.alice final `List.intersect` [exilable]) (List.unsnoc (linesWithState logged))) (Just [exilable])
   Spec.it s "CR 734.1 no withdrawal is offered at a mana ability's X its payment asks" $ do
     gs <- started s registry
     rockets <- S.printingOf s registry "Wizard's Rockets"

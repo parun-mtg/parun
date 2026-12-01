@@ -7,6 +7,7 @@
 module Parun.Oracle.Prose where
 
 import qualified Data.Char as Char
+import qualified Data.List as List
 import qualified Data.Text as Text
 
 -- | A number spelled out, as Oracle text spells a count of cards or objects:
@@ -71,8 +72,8 @@ sentence text = case Text.unsnoc text of
 -- | Items joined as English joins a list with the given conjunction: "a",
 -- "a or b", "a, b, or c".
 listing :: String -> [Text.Text] -> Text.Text
-listing conjunction items = case items of
-  [] -> Text.empty
-  [one] -> one
-  [one, two] -> one <> Text.pack (" " <> conjunction <> " ") <> two
-  _ -> Text.intercalate (Text.pack ", ") (init items) <> Text.pack (", " <> conjunction <> " ") <> last items
+listing conjunction items = case List.unsnoc items of
+  Nothing -> Text.empty
+  Just ([], one) -> one
+  Just ([one], two) -> one <> Text.pack (" " <> conjunction <> " ") <> two
+  Just (rest, final) -> Text.intercalate (Text.pack ", ") rest <> Text.pack (", " <> conjunction <> " ") <> final

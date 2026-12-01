@@ -1595,8 +1595,8 @@ zadaSpec s registry =
                       )
                       Engine.settleForPriority
                   )
-              growthSpell = last (TurnRegisters.stack (GameState.turn placed))
-              cancelled =
+          growthSpell <- lastOnStack s placed
+          let cancelled =
                 snd
                   ( Engine.runGamePure
                       (atZada growthSpell)
@@ -1664,8 +1664,8 @@ ivySpec s registry =
                       (S.cast S.bob growthId)
                   )
               triggered = snd (Engine.runGamePure (aimed [spiderId]) cast Engine.settleForPriority)
-              growthSpell = last (TurnRegisters.stack (GameState.turn triggered))
-              answer :: Prompt.Prompt r -> r
+          growthSpell <- lastOnStack s triggered
+          let answer :: Prompt.Prompt r -> r
               answer = aimed [spiderId, growthSpell]
               cancelled =
                 snd
@@ -1686,6 +1686,10 @@ ivySpec s registry =
           Spec.assertEqWith s "CR 608.2h the copy of the countered Growth pumped Ivy" (S.powerToughnessOf ivyId after) (Just (5, 4))
           Spec.assertEqWith s "CR 707.10e the copy alone was on the stack, naming Ivy" (fmap (Maybe.mapMaybe Recipient.objectOf) (stackTargets afterTrigger)) [[ivyId]]
           Spec.assertEqWith s "CR 701.6a the countered Growth pumped nothing, and the Spider stays 2/4" (S.powerToughnessOf spiderId after) (Just (2, 4))
+
+-- The stack's last object, failing the test on an empty stack.
+lastOnStack :: (Monad m) => Spec.Spec m n -> GameState.GameState -> m ObjectId
+lastOnStack s g = maybe (Spec.assertFailure s "the stack is empty") (pure . snd) (List.unsnoc (TurnRegisters.stack (GameState.turn g)))
 
 -- CR 115.1's "targets only a single ..." NARROWED by a description of the one
 -- target, end to end: Leyline of Resonance {2}{R}{R} Enchantment, "If this card
