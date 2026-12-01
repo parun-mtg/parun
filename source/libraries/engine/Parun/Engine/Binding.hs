@@ -400,7 +400,8 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 -- Read out of Parun.Types.Scratch.ambientAmounts too, and written there by
 -- Parun.Engine.Resolve.Effect.runPreventionRider, which is CR 615.5's own channel: a
 -- rider whose shielded recipient is a player has no object at all to be bound
--- on. Nothing writes THIS name onto a battlefield permanent any more: the
+-- on. Parun.Engine.Resolve.Effect.runDamageRewriteEffect writes it there likewise,
+-- for one queued DamageRewrite.RunEffects entry's replaced damage. Nothing writes THIS name onto a battlefield permanent any more: the
 -- prevention stamp was the one such writer and it is gone, and
 -- Resolve.bindAmountSlot -- the writer that can reach a permanent -- only ever
 -- writes a slot the CARD authored, which the reserved-name sweeps forbid being
