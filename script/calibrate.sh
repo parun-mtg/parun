@@ -14,8 +14,8 @@
 #     when absent), then prints a table of real against simulated game win
 #     rates, over games won (a draw or a stop counts in neither), each with a
 #     95% Wilson interval, and each deck's mean signed gap.
-#     PARUN names the command to run (`script/with-build-lock.sh cabal run -v0
-#     parun --` when unset), so an optimized build can play the games.
+#     PARUN names the command to run (`cabal run -v0 parun --` when
+#     unset), so an optimized build can play the games.
 set -euo pipefail
 default=data/calibration/pauper.tsv
 usage() { sed -n '2,18p' "$0" >&2; exit 2; }
@@ -55,7 +55,7 @@ case $mode in
       esac
     done
     shift $((OPTIND - 1))
-    read -r -a parun <<< "${PARUN:-script/with-build-lock.sh cabal run -v0 parun --}"
+    read -r -a parun <<< "${PARUN:-cabal run -v0 parun --}"
     mkdir -p "$dir"
     n=0
     while IFS=$'\t' read -r one two _; do

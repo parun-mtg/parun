@@ -45,12 +45,9 @@ Check which issue, and which half of a split one ("the other half stays on
 one function every path to the behaviour goes through --- and read what it
 already gates or orders.
 
-On a local checkout, seed from the warm worktree (`CLAUDE.md`); if it is
-missing, say so in the PR. Never build in the warm worktree.
-
 ### Running the suite
 
-    script/with-build-lock.sh cabal run -v0 parun -- test -p PATTERN
+    cabal run -v0 parun -- test -p PATTERN
 
 `PATTERN` is a case-sensitive substring of a test's path, its `Spec.describe`
 group names and its own joined by dots, passed unsplit (`--test-options` splits
@@ -152,8 +149,7 @@ around the funnel (`Daytime.turnDue` reaching `Game.turnFaceOver` around
 
 ### Mutation testing
 
-`script/mutate.sh FILE SED_EXPR PATTERN [CABAL_ARG...]`, under the build lock,
-backs the file up outside the tree, applies the mutation, runs the subtree
+`script/mutate.sh FILE SED_EXPR PATTERN [CABAL_ARG...]` backs the file up outside the tree, applies the mutation, runs the subtree
 `PATTERN` selects in the ordinary `-O0` build, prints the first failing
 assertion, and restores the file; its exit status is the outcome (`--help`).
 Keep the pattern narrow. Whether the assertion it names is the gameplay-level

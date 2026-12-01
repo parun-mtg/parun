@@ -7,8 +7,8 @@
 # project something, so none of them is a style preference:
 #
 # - The backup lives outside the tree and comes back from a `trap`, because
-#   `git checkout` has lost real edits and a stray `Foo.hs.bak` shows up in a
-#   concurrent session's `git status`.
+#   `git checkout` has lost real edits and a stray `Foo.hs.bak` shows up in
+#   `git status`.
 # - `--test-show-details=direct` is passed rather than relied on. Measured
 #   2026-08-24 on cabal 3.16.1.0, the default (`failures`) does print the
 #   failing case's message, so this is not what makes the parser work -- it
@@ -17,12 +17,6 @@
 #   leave the caller with a summary and no assertion.
 # - PATTERN is required rather than defaulting to the whole suite, so that a
 #   mutation run stays a minute instead of twenty.
-# - A corrupt shared GHC job semaphore (`semWait: invalid argument`) is retried
-#   once with `--no-semaphore -j4`, and can also be worked around by passing
-#   those flags in, because cabal has been seen to HANG on the corrupt semaphore
-#   rather than exit, which no retry can reach. They are not passed
-#   unconditionally: the semaphore is what keeps concurrent worktrees off each
-#   other's cores.
 # - The heap is capped because a mutation that loops the engine otherwise grows
 #   until the machine runs out of memory. The cap holds the run there and does
 #   not end it.
@@ -33,8 +27,6 @@
 #   (#4122). It is the ordinary build in `dist-newstyle/`, so a checkout that
 #   has run its tests is already warm. Unoptimized tests are slower, which a
 #   narrow PATTERN keeps invisible.
-# - Nothing is killed and nothing runs in the background. `pkill` reaches other
-#   agents' worktrees.
 # - `sed -i` is spelled differently by GNU and BSD sed, and both are reachable
 #   here (the dev shell supplies GNU, macOS supplies BSD), so the mutation is
 #   written through a temporary file instead.
@@ -53,14 +45,11 @@ first failing assertion, and restores FILE.
 
   FILE       the file to mutate
   SED_EXPR   a sed script; it must actually change FILE. `@PATH` reads the
-             script from PATH instead, for an expression the worktree guard
-             refuses on the command line (parentheses, pipes, quotes, `;`)
+             script from PATH instead, for an expression awkward to quote on
+             the command line
   PATTERN    a substring of the test path, passed as -p; required, and keep
              it narrow
-  CABAL_ARG  extra arguments for `cabal run`, ahead of `--`;
-             `--no-semaphore -j4` when the shared GHC semaphore is corrupt and
-             cabal hangs on it instead of failing, which the built-in retry
-             cannot reach
+  CABAL_ARG  extra arguments for `cabal run`, ahead of `--`
 
 This reports WHICH assertion went red. It does NOT judge whether that assertion
 is the gameplay-level one. A cheap proxy ordered ahead of the behavioural
@@ -135,16 +124,8 @@ fi
 
 log=$work/output
 
-run() {
-  cabal run -v0 ${1:+"$@"} parun -- test -p "$pattern" +RTS -M8G -RTS \
-    >"$log" 2>&1 || true
-}
-
-run "$@"
-if grep -q 'semWait: invalid argument' "$log"; then
-  echo 'shared GHC semaphore is corrupt; retrying with --no-semaphore -j4'
-  run --no-semaphore -j4
-fi
+cabal run -v0 "$@" parun -- test -p "$pattern" +RTS -M8G -RTS \
+  >"$log" 2>&1 || true
 
 echo "MUTATION: $sed_expr"
 echo "FILE:     $file"

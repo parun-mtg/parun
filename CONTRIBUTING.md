@@ -16,23 +16,13 @@ builds optimized and runs the whole suite, so locally run the tests a change
 touches. Pass `--enable-optimization` when timing something, a benchmark above
 all.
 
-For a fast edit-test loop, prefer the REPL over relinking. `cabal repl
-parun:test` takes about twenty seconds to load, after which a subset runs in
-well under a second and `:r` reloads only what changed:
-
-``` sh
-ghci> System.Environment.withArgs ["-p", "Engine.Trigger"] Parun.Test.main
-```
-
-`ghcid --command 'cabal repl parun:test'` does the same on every save.
-
-When you do want a binary, `cabal build parun` links one executable instead of
-three, and it reaches the other two: `cabal run parun -- test -p Engine.Trigger`
-(`-p SUBSTRING` selects tests and repeats, `--list` prints what it selects
-without running it, `--seed KEY` replays the order a run's summary names,
-`--fail-fast` stops at the first failure, `--json FILE` writes each case's
-name, failure, site and nanoseconds, and `--help` lists the rest) and `cabal run parun -- bench` (`-p SUBSTRING` selects benchmarks and repeats, `--json
-FILE` writes the results).
+`cabal build parun` links one executable instead of three, and it reaches the
+other two: `cabal run parun -- test -p Engine.Trigger` (`-p SUBSTRING` selects
+tests and repeats, `--list` prints what it selects without running it, `--seed
+KEY` replays the order a run's summary names, `--fail-fast` stops at the first
+failure, `--json FILE` writes each case's name, failure, site and nanoseconds,
+and `--help` lists the rest) and `cabal run parun -- bench` (`-p SUBSTRING`
+selects benchmarks and repeats, `--json FILE` writes the results).
 
 `parun completion SHELL` prints tab completion for `bash`, `zsh` or `fish`,
 answered by the binary itself: `eval "$(parun completion bash)"` in
