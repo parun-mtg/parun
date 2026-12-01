@@ -51,8 +51,9 @@ import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Dice as Dice
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
-import Parun.Engine.Event.Match (matchesAt)
-import Parun.Engine.Event.Trigger (Standing, asTriggered, battlefieldCandidates, delayedArmed, delayedPending, eventTriggers, eventTriggersGiven, interveningHolds, isReflexive, participants, reflexiveFiring, standingOf, stateTriggers)
+import qualified Parun.Engine.Event.Match as Match
+import Parun.Engine.Event.Trigger (Standing)
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -412,7 +413,7 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- every event in its body shares the one the bracket froze. Only advanced at
 -- depth 0, which is what freezes it.
 recordEvent :: GameEvent -> GameState -> GameState
-recordEvent event gs = recordEventOver (battlefieldCandidates gs) event gs
+recordEvent event gs = recordEventOver (Trigger.battlefieldCandidates gs) event gs
 
 -- CR 603.10a / 603.10b / 603.10d: file `before` as the board the next event's
 -- group looks back to.
@@ -601,7 +602,7 @@ recordEventOver sample event gs =
 involveActedOn :: GameEvent -> GameState -> GameState
 involveActedOn event gs
   | GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs)) == RangeOfInfluence.unlimited = gs
-  | otherwise = foldr Game.involve gs (Maybe.mapMaybe (`Projection.controllerWithLastKnown` gs) (fst (participants event)))
+  | otherwise = foldr Game.involve gs (Maybe.mapMaybe (`Projection.controllerWithLastKnown` gs) (fst (Trigger.participants event)))
 
 -- CR 704.3 / CR 608.2f: run `body` as ONE event, so every event it records
 -- shares an EventGroup and CR 603.10a's look-back can tell "at the same time"
@@ -986,7 +987,7 @@ resampleTransformed oid gs
             group = LoggedEvent.group (Seq.index logged at)
             resampled = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = GameEvent.Transformed (transformedAt oid gs)}
          in (Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.update at resampled logged}) gs)
-              { GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.adjust (const (battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}
+              { GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.adjust (const (Trigger.battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}
               }
   where
     logged = TurnRegisters.events (GameState.turn gs)
@@ -7183,7 +7184,7 @@ runEntry settle diverting origin given oid = do
   let abandon :: Game ()
       abandon = do
         Monad.void (takeEnteringCounters oid)
-        State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter (\entry -> not (DelayedTrigger.source entry == oid && isReflexive entry)) (StoredEffects.delayedTriggers (GameState.stored gs))}})
+        State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter (\entry -> not (DelayedTrigger.source entry == oid && Trigger.isReflexive entry)) (StoredEffects.delayedTriggers (GameState.stored gs))}})
         State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects}})
       -- CR 614.17d: which entry prohibitions apply is read off the permanent as
       -- it would exist on the battlefield, which is where it is materialized;
@@ -11420,7 +11421,7 @@ counterOne settle before destination counterer source controller oid = do
 -- proved by its scenario's Twisted Fealty naming one creature in both slots.
 becameTarget :: GameState -> ObjectId -> StackObjectKind.StackObjectKind -> PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game ()
 becameTarget announced source kind controller chosen =
-  let sample = battlefieldCandidates announced
+  let sample = Trigger.battlefieldCandidates announced
    in simultaneously . Foldable.for_ (ListUtils.nubOrdOn (\r -> (Recipient.playerOf r, Recipient.objectOf r)) (concatMap Set.toAscList (Map.elems chosen))) $ \targeted ->
         State.modify' $
           recordEventOver
@@ -13859,7 +13860,7 @@ revealedObjects revealed gs =
 -- Event.Match.matchesTriggerGiven is the same act with CR 603.7c's captured
 -- environment and the event's group in hand.
 matchesTrigger :: GameState -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> Bool
-matchesTrigger gs = matchesAt Map.empty Nothing (battlefieldCandidates gs) gs Nothing [] gs
+matchesTrigger gs = Match.matchesAt Map.empty Nothing (Trigger.battlefieldCandidates gs) gs Nothing [] gs
 
 -- CR 603.2b / 109.5: does this condition restrict the turn its event may occur
 -- on to the ABILITY'S CONTROLLER's turn? True for "at the beginning of YOUR
@@ -14244,8 +14245,8 @@ gatherTriggers grouped boards gs = do
   -- In Game rather than pure because CR 603.7b's second sentence is a QUESTION
   -- for the entry's controller, and every prompt goes through Game.ask. The
   -- other two gatherers stay pure and are merged in here.
-  (fromDelayed, surviving) <- delayedPending grouped gs
-  pure (Maybe.mapMaybe (asTriggered gs) (eventTriggers grouped gs) <> stateTriggers boards gs <> fromDelayed, surviving)
+  (fromDelayed, surviving) <- Trigger.delayedPending grouped gs
+  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers boards gs <> fromDelayed, surviving)
 
 -- | CR 603.3b: the abilities a round of GameEvent.AbilityTriggered records fires,
 -- for Parun.Engine.Engine.reactions to fold into the same batch.
@@ -14255,11 +14256,11 @@ gatherTriggers grouped boards gs = do
 -- at all, so a second call would duplicate every one of them. The CR 603.7
 -- delayed store is re-run by Engine.reactions itself, which writes it back.
 reactionTriggers :: [LoggedEvent.LoggedEvent] -> GameState -> [PendingTrigger]
-reactionTriggers events gs = reactionTriggersGiven Nothing (standingOf gs) events gs
+reactionTriggers events gs = reactionTriggersGiven Nothing (Trigger.standingOf gs) events gs
 
 -- `reactionTriggers` over Trigger.eventTriggersGiven's `scope` and `standing`.
 reactionTriggersGiven :: Maybe (Set.Set ObjectId) -> Standing -> [LoggedEvent.LoggedEvent] -> GameState -> [PendingTrigger]
-reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (asTriggered gs) (eventTriggersGiven scope standing events gs)
+reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggersGiven scope standing events gs)
 
 -- CR 704.5v's "the source of an ability that has triggered": the objects an
 -- ability has triggered from since the last scan, before any of it is placed.
@@ -14284,8 +14285,8 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (asTriggered gs)
 -- (2026-09-26).
 triggeredSources :: [GameState] -> GameState -> Set ObjectId
 triggeredSources boards gs =
-  let reflexive = [reflexiveFiring entry | entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs)), isReflexive entry, delayedArmed gs entry]
-      pending = filter (interveningHolds gs) (eventTriggers (unscannedGrouped gs) gs <> reflexive) <> stateTriggers boards gs
+  let reflexive = [Trigger.reflexiveFiring entry | entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs)), Trigger.isReflexive entry, Trigger.delayedArmed gs entry]
+      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers boards gs
    in Set.fromList [oid | TriggerSource.OfObject oid <- fmap PendingTrigger.source (withinTriggerLimit gs pending)]
 
 -- The printed riders "This ability triggers only once each turn" and "This

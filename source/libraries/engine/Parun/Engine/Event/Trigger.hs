@@ -21,8 +21,8 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.EffectZone as EffectZone
-import Parun.Engine.Event.Binding (attackCausers, batchBindings, batchPartition, countersMovedOn, eventBindingsOver)
-import Parun.Engine.Event.Match (additionalAttackTriggers, additionalLifeGainTriggers, additionalMoveTriggers, additionalTriggers, bearerTriggers, gameAfter, leavesZoneLooksBack, matchesTriggerGiven, putIntoZoneLooksBack, stepPlayers)
+import qualified Parun.Engine.Event.Binding as Event.Binding
+import qualified Parun.Engine.Event.Match as Match
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -996,7 +996,7 @@ looksBack condition = case condition of
   -- family without counting its members. A Self subject is load-bearing here:
   -- by CR 113.6k the bearer IS the departing card, so only the look-back finds
   -- it at all.
-  TriggerCondition.LeavesZone t -> leavesZoneLooksBack t
+  TriggerCondition.LeavesZone t -> Match.leavesZoneLooksBack t
   -- CR 603.10a's fourth family, "put into a hand or library", which are CR
   -- 400.2's two hidden zones, and its first where the trigger names the
   -- battlefield as an origin (CR 603.6c). The rule narrows the fourth to an
@@ -1009,7 +1009,7 @@ looksBack condition = case condition of
   -- entered a library in the same group, `leftBattlefield` already offering a
   -- bearer its own move. Parun.LeavesTriggerSpec's "CR 603.10a an exiled Seeker
   -- looks back at" cases are the proof.
-  TriggerCondition.PutIntoZone t -> putIntoZoneLooksBack t
+  TriggerCondition.PutIntoZone t -> Match.putIntoZoneLooksBack t
   -- Not on CR 603.10a's list at all: that rule names leaves-the-battlefield
   -- abilities, sacrifices, cards leaving a graveyard and objects put into a hand
   -- or library, and a permanent becoming tapped is none of them. It stays on the
@@ -1440,7 +1440,7 @@ arrivalsIfRead ability
 stepTriggerPlayers :: GameState -> ObjectId -> PlayerId -> TriggerCondition -> GameEvent -> TriggeredAbility.TriggeredAbility Card (GrantedAbility.GrantedAbility Card) -> Maybe [PlayerId]
 stepTriggerPlayers gs bearer you cond event ability = case (cond, event) of
   (TriggerCondition.StepBegins (StepBegins.MkStepBegins wanted _ scope), GameEvent.StepBegan (StepBegan.MkStepBegan began _))
-    | began == wanted && Map.member Binding.triggerPlayer (Slots.triggeredAbilitySlots ability) -> Just (filter (\player -> Game.wasInRangeOf you player gs) (stepPlayers gs bearer scope you))
+    | began == wanted && Map.member Binding.triggerPlayer (Slots.triggeredAbilitySlots ability) -> Just (filter (\player -> Game.wasInRangeOf you player gs) (Match.stepPlayers gs bearer scope you))
   (TriggerCondition.AnyOf conditions, _) -> Maybe.listToMaybe (Maybe.mapMaybe (\c -> stepTriggerPlayers gs bearer you c event ability) conditions)
   (TriggerCondition.CausedBy narrowed, _) -> stepTriggerPlayers gs bearer you (CausedBy.condition narrowed) event ability
   _ -> Nothing
@@ -1462,7 +1462,7 @@ stepCopies gs bearer you cond event ability one =
 counterOccurrences :: (TriggerCondition -> Bool) -> TriggerCondition -> GameEvent -> Maybe Natural
 counterOccurrences matches cond event = case cond of
   TriggerCondition.CountersChange counterTrigger
-    | CounterTrigger.grouping counterTrigger == CounterGrouping.EachCounter && matches cond -> fmap snd (countersMovedOn event)
+    | CounterTrigger.grouping counterTrigger == CounterGrouping.EachCounter && matches cond -> fmap snd (Event.Binding.countersMovedOn event)
   TriggerCondition.AnyOf conditions -> Maybe.listToMaybe (Maybe.mapMaybe (\c -> counterOccurrences matches c event) conditions)
   TriggerCondition.CausedBy narrowed -> counterOccurrences matches (CausedBy.condition narrowed) event
   _ -> Nothing
@@ -2493,13 +2493,13 @@ eventTriggersGiven scope standing events gs =
             -- triggers once, controlled by the planar controller (CR 311.7,
             -- 901.6; Plane.planarYous).
             fires (cond, ab) =
-              any (\you -> matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you cond event) (Plane.planarYous oid (controllerFor cond) gs)
+              any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you cond event) (Plane.planarYous oid (controllerFor cond) gs)
                 && eventWithinRange board gs (Plane.rangePerspective oid (controllerFor cond) gs) event
-                && bearerTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
+                && Match.bearerTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers (Binding.triggeredCostRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.union (Binding.triggeredCostRecord bindings) (arrivalsIfRead ab (eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event))) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.union (Binding.triggeredCostRecord bindings) (arrivalsIfRead ab (Event.Binding.eventBindingsOver board gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event))) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names (docs/decisions.md,
@@ -2525,17 +2525,17 @@ eventTriggersGiven scope standing events gs =
             -- Ascension's reading). So may the controller gaining life (Dr.
             -- Beverly Crusher), the gain being the event.
             additional (cond, ab) =
-              additionalTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
-                + additionalAttackTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (attackCausers board gs oid (controllerFor cond) cond event)
-                + additionalLifeGainTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) event
+              Match.additionalTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
+                + Match.additionalAttackTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (Event.Binding.attackCausers board gs oid (controllerFor cond) cond event)
+                + Match.additionalLifeGainTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) event
                 + case Game.enteredBattlefieldChange event of
-                  Just zc -> additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) zc
-                  _ -> maybe 0 (additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond)) (Monad.mfilter Game.dies (movedOf event))
+                  Just zc -> Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) zc
+                  _ -> maybe 0 (Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond)) (Monad.mfilter Game.dies (movedOf event))
             -- CR 805.4d: one trigger per player whose step this is (stepCopies).
             -- Each paired with which of CR 603.2d's instances it is.
             pends (cond, ab) =
               let perPlayer = stepCopies gs oid (controllerFor cond) cond event ab (pend (cond, ab))
-                  occurrences = maybe perPlayer (\n -> concat (List.genericReplicate n perPlayer)) (counterOccurrences (\c -> matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor cond) c event) cond event)
+                  occurrences = maybe perPlayer (\n -> concat (List.genericReplicate n perPlayer)) (counterOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor cond) c event) cond event)
                in [(extra, trigger) | extra <- [0 .. additional (cond, ab)], trigger <- occurrences]
             -- CR 603.2c's key, for `oncePerBatch` below: which ability of which
             -- bearer this pending trigger came from, or Nothing when the condition
@@ -2555,7 +2555,7 @@ eventTriggersGiven scope standing events gs =
             -- the batch's bindings without it.
             key (index, (cond, _)) (extra, trigger) =
               if batchScoped cond
-                then Just ((oid, index :: Natural, batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural)
+                then Just ((oid, index :: Natural, Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural)
                 else Nothing
             keyed indexed = fmap (\pair -> (key indexed pair, snd pair)) (pends (snd indexed))
          in concatMap keyed (filter (fires . snd) (zip [0 ..] abilities))
@@ -2634,7 +2634,7 @@ oncePerBatch joinOn entries =
   let canonical = Map.fromListWith min [(joinOn batch, batch) | (Just batch, _) <- entries]
       joined = Map.fromListWith (flip (<>)) [(joinOn batch, [PendingTrigger.bindings trigger]) | (Just batch, trigger) <- entries, Map.lookup (joinOn batch) canonical == Just batch]
       joinedFor batch trigger = case Map.lookup (joinOn batch) joined of
-        Just (first : rest) -> trigger {PendingTrigger.bindings = batchBindings (first NonEmpty.:| rest)}
+        Just (first : rest) -> trigger {PendingTrigger.bindings = Event.Binding.batchBindings (first NonEmpty.:| rest)}
         _ -> trigger
       go seen remaining = case remaining of
         [] -> []
@@ -2690,20 +2690,20 @@ inherentTriggers held events gs =
             perspective = case source of
               TriggerSource.OfObject oid -> Plane.rangePerspective oid you gs
               TriggerSource.Sourceless -> Just you
-            fires event = matchesTriggerGiven Map.empty Nothing board (LoggedEvent.group (NonEmpty.head block)) gs bearer you cond event && eventWithinRange board gs perspective event
+            fires event = Match.matchesTriggerGiven Map.empty Nothing board (LoggedEvent.group (NonEmpty.head block)) gs bearer you cond event && eventWithinRange board gs perspective event
             frozen = case source of
               TriggerSource.OfObject oid -> delayedAsTriggered board oid gs
               TriggerSource.Sourceless -> Map.empty
-            pend logged = PendingTrigger.MkPendingTrigger source you ability (eventBindingsOver board gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing
+            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just logged) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing
             -- CR 603.2d: a room ability triggers additional times (Hama
             -- Pashar, Ruin Seeker), its dungeon card read as the bearer off the
             -- game after the event; a sourceless ability has no object to name.
             additional = case source of
-              TriggerSource.OfObject oid -> PlayerEffect.additionalTriggers you oid ability (gameAfter (LoggedEvent.group (NonEmpty.head block)) gs)
+              TriggerSource.OfObject oid -> PlayerEffect.additionalTriggers you oid ability (Match.gameAfter (LoggedEvent.group (NonEmpty.head block)) gs)
               TriggerSource.Sourceless -> 0
             -- Keyed by the instance too, as eventTriggers keys it, so a batch
             -- trigger's additional instances survive the join.
-            key extra trigger = if batchScoped cond then Just (batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural) else Nothing
+            key extra trigger = if batchScoped cond then Just (Event.Binding.batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural) else Nothing
          in oncePerBatch fst [(key extra trigger, trigger) | logged <- NonEmpty.toList block, let event = LoggedEvent.event logged, fires event, extra <- [0 .. additional], trigger <- stepCopies gs bearer you cond event ability (pend logged)]
    in concatMap (Maybe.mapMaybe (asTriggered gs) . forHeld) held
 
@@ -3704,7 +3704,7 @@ delayedMatches grouped gs =
                             -- CR 901.12c, as eventTriggers asks it: a planar source's
                             -- "you" is any member of the planar team (Selesnya Loft
                             -- Gardens' "whenever you tap a land for mana").
-                            && any (\you -> matchesTriggerGiven (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) board (LoggedEvent.group logged) gs (DelayedTrigger.source entry) you cond (LoggedEvent.event logged)) (Plane.planarYous (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs)
+                            && any (\you -> Match.matchesTriggerGiven (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) board (LoggedEvent.group logged) gs (DelayedTrigger.source entry) you cond (LoggedEvent.event logged)) (Plane.planarYous (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs)
                             -- CR 801.7, as eventTriggers asks it.
                             && eventWithinRange board gs (Plane.rangePerspective (DelayedTrigger.source entry) (DelayedTrigger.controller entry) gs) (LoggedEvent.event logged)
                   )
@@ -3736,8 +3736,8 @@ delayedMatches grouped gs =
       occurrences entry
         | batchScoped (TriggeredAbility.condition (DelayedTrigger.ability entry)) = concatMap (ListUtils.nubOrdOn (partitionOf entry) . NonEmpty.toList) (eventGroups (matching entry))
         | otherwise = matching entry
-      memberSlots entry logged = eventBindingsOver (battlefieldAt (LoggedEvent.group logged) gs) gs Nothing Map.empty (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (TriggeredAbility.condition (DelayedTrigger.ability entry)) (LoggedEvent.event logged)
-      partitionOf entry = batchPartition (TriggeredAbility.condition (DelayedTrigger.ability entry)) . memberSlots entry
+      memberSlots entry logged = Event.Binding.eventBindingsOver (battlefieldAt (LoggedEvent.group logged) gs) gs Nothing Map.empty (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (TriggeredAbility.condition (DelayedTrigger.ability entry)) (LoggedEvent.event logged)
+      partitionOf entry = Event.Binding.batchPartition (TriggeredAbility.condition (DelayedTrigger.ability entry)) . memberSlots entry
       -- CR 603.2c's first sentence on this path, `oncePerBatch`'s join: a
       -- batch-scoped condition's bindings are every matching member's of the
       -- group that fired it, a per-occurrence one's are its own event's.
@@ -3746,7 +3746,7 @@ delayedMatches grouped gs =
             one = memberSlots entry
             sameOccurrence other = LoggedEvent.group other == LoggedEvent.group logged && partitionOf entry other == partitionOf entry logged
          in case filter sameOccurrence (matching entry) of
-              first : rest | batchScoped cond -> batchBindings (fmap one (first NonEmpty.:| rest))
+              first : rest | batchScoped cond -> Event.Binding.batchBindings (fmap one (first NonEmpty.:| rest))
               _ -> one logged
       pend entry logged =
         PendingTrigger.MkPendingTrigger
@@ -4074,7 +4074,7 @@ damageFloor cond = case cond of
 -- one) is answered by `live`.
 boardWhenTriggered :: GameState -> PendingTrigger -> GameState
 boardWhenTriggered live pending = case PendingTrigger.firedBy pending of
-  Just logged -> gameAfter (LoggedEvent.group logged) live
+  Just logged -> Match.gameAfter (LoggedEvent.group logged) live
   Nothing -> live
 
 -- CR 801.16: the players a triggered ability's placement names as in a loop

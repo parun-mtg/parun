@@ -48,7 +48,7 @@ import qualified Parun.Engine.Resolve.Arms.Damage as Damage
 import qualified Parun.Engine.Resolve.Arms.Objects as Objects
 import qualified Parun.Engine.Resolve.Arms.Zones as Zones
 import qualified Parun.Engine.Resolve.Common as Common
-import Parun.Engine.Resolve.Slots (boundSlots, resolvingAbilityName, slotBindings)
+import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -583,7 +583,7 @@ applyEffectWith runSubgame resolving source controller legal chosen effect = cau
   logged <- State.gets (Seq.length . (TurnRegisters.events . GameState.turn))
   -- Read BEFORE the effect runs, while the resolving ability is surely still an
   -- object to read.
-  ability <- State.gets (resolvingAbilityName resolving)
+  ability <- State.gets (Slots.resolvingAbilityName resolving)
   acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
   applyOneEffect runSubgame resolving source controller legal chosen effect
   State.modify' (Common.recordExiledWith ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty} before)
@@ -2014,7 +2014,7 @@ runCarrying runSubgame holder controller fixed =
         Just obj -> Object.bindings obj
         Nothing -> Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)
       run bound effect = do
-        let defined = boundSlots effect
+        let defined = Slots.boundSlots effect
             env = Map.union bound fixed
         State.modify' $ \gs ->
           (Common.overHolderBindings holder (`Map.withoutKeys` defined) gs)
@@ -2173,7 +2173,7 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
 applyLoopBody :: Game Result -> ObjectId -> ObjectId -> PlayerId -> Map.Map SlotName (Set Recipient) -> Map.Map SlotName (Set Recipient) -> Set SlotName -> Seq.Seq (Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game ()
 applyLoopBody runSubgame resolving source controller legal chosen bodyDefined body =
   let applyOne effect = do
-        defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (slotBindings resolving gs)) bodyDefined)
+        defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (Slots.slotBindings resolving gs)) bodyDefined)
         applyEffectWith runSubgame resolving source controller (Map.union legal defined) (Map.union chosen defined) effect
    in Common.applyClauseEffects resolving source applyOne (Foldable.toList body)
 

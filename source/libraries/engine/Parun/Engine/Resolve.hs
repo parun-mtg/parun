@@ -30,8 +30,8 @@ import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
-import Parun.Engine.Resolve.Effect (applyEffectWith, payGatePaid, settleWith)
-import Parun.Engine.Resolve.Slots (boundSlots, effectContext, resolvingAbilityName, resolvingKind, slotsAreExhaustive, slotsOf, targetSlotsOf)
+import qualified Parun.Engine.Resolve.Effect as Resolve.Effect
+import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Natural as Natural
@@ -143,7 +143,7 @@ namesOwnTurn onset = case onset of
 
 -- boundSlots over a whole effect list: the write half of the dataflow lint.
 definedSlots :: [Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Set SlotName
-definedSlots = foldMap boundSlots
+definedSlots = foldMap Slots.boundSlots
 
 -- definedSlots' other half, one MODE at a time: the slot a CR 118.12 gate binds
 -- as it is answered (Binding.gatePlayers, stamped by payGateAdmits). A mode
@@ -302,12 +302,12 @@ targetsAllIllegal oid gs = case Game.lookupObject oid gs of
   Just obj -> case Projection.spellFaceOf oid gs of
     Nothing -> False
     Just face ->
-      let slots = targetSlotsOf obj oid gs face
+      let slots = Slots.targetSlotsOf obj oid gs face
           chosen = Binding.targetsOf (Object.bindings obj)
           legalSlot slot recipients = case Map.lookup slot slots of
             Nothing -> recipients
             -- CR 608.2b's perspective is the SPELL's controller (CR 405.4).
-            Just targetSlot -> Target.stillLegalAmong (resolvingKind oid gs) Nothing (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
+            Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
           legal = Map.mapWithKey legalSlot chosen
           unaimed = if Object.unannounced obj then Map.withoutKeys (Set.empty <$ Map.mapMaybe Target.fixedCount slots) (Map.keysSet chosen) else Map.empty
           targeted = Map.union (Map.restrictKeys legal (Map.keysSet slots)) unaimed
@@ -333,7 +333,7 @@ resolveSpellWith runSubgame oid = do
       Just face ->
         -- CR 608.2b/700.2c: re-validate only the CHOSEN modes' slots.
         let chosenSelection = Binding.modesOf (Object.bindings obj)
-            slots = targetSlotsOf obj oid gs face
+            slots = Slots.targetSlotsOf obj oid gs face
             -- CR 700.2d: the slots the MODES own, the spliced text's among them
             -- (CR 702.47d) -- `slots` minus CR 303.4a's enchant slot. The spliced
             -- half is a REGRESSION FENCE: no effect names a slot under its
@@ -347,9 +347,9 @@ resolveSpellWith runSubgame oid = do
               Nothing -> Phasing.existing gs recipients
               -- Per RECIPIENT and not per slot (CR 608.2b): the slot's surviving
               -- targets are still affected.
-              Just targetSlot -> Target.stillLegalAmong (resolvingKind oid gs) Nothing (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
+              Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind oid gs) Nothing (Just (spellController obj oid gs)) (Object.bindings obj) (Game.acquisitionOf oid gs) oid targetSlot recipients gs
          in if targetsAllIllegal oid gs
-              then Event.changeZone (settleWith runSubgame) oid Zone.Graveyard
+              then Event.changeZone (Resolve.Effect.settleWith runSubgame) oid Zone.Graveyard
               else do
                 let effectController = spellController obj oid gs
                 -- CR 702.174j's spell ability, ahead of everything else the card
@@ -375,7 +375,7 @@ resolveSpellWith runSubgame oid = do
                         bindingsNow <- State.gets (liveBindings obj oid)
                         let chosenNow = Binding.targetsOf bindingsNow
                             legalNow = Map.mapWithKey legalSlot chosenNow
-                        applyEffectWith
+                        Resolve.Effect.applyEffectWith
                           runSubgame
                           oid
                           oid
@@ -503,9 +503,9 @@ resolveSpellWith runSubgame oid = do
                     indexedClauses
                 firstOfName <- noteResolved oid effectController
                 applyEpic oid effectController
-                exiled <- applyParadigm (settleWith runSubgame) oid effectController firstOfName
-                encoded <- if exiled then pure True else applyCipher (settleWith runSubgame) oid effectController
-                Monad.unless encoded (finishSpell (settleWith runSubgame) oid face effectController)
+                exiled <- applyParadigm (Resolve.Effect.settleWith runSubgame) oid effectController firstOfName
+                encoded <- if exiled then pure True else applyCipher (Resolve.Effect.settleWith runSubgame) oid effectController
+                Monad.unless encoded (finishSpell (Resolve.Effect.settleWith runSubgame) oid face effectController)
 
 -- CR 702.174b's instant-and-sorcery half: "If this spell's gift cost was paid,
 -- [effect]". A SPELL ability, where rule 702.174b's permanent half is a triggered
@@ -567,10 +567,10 @@ giftOnSpellResolution runSubgame oid controller = do
       promised = Maybe.fromMaybe Map.empty (Game.currentChoice Chosen.Players oid gs)
       slots = maybe Map.empty (Binding.targetsOf . Object.bindings) object
       gifts = [(something, which) | Keyword.Gift something <- Map.keys (Projection.keywordsOf oid gs), which <- Projection.keywordInstances (Keyword.Gift something) oid gs, Map.member (PlayerChoice.Promised (Keyword.Engine.printedGift something) which) promised]
-      give (something, which) = applyEffectWith runSubgame oid oid controller slots slots (Keyword.Engine.giftEffect something which)
+      give (something, which) = Resolve.Effect.applyEffectWith runSubgame oid oid controller slots slots (Keyword.Engine.giftEffect something which)
   Monad.when (Keyword.Engine.isSpellCard (Projection.cardTypesOf oid gs) && not (null gifts)) $ do
     Monad.forM_ gifts give
-    applyEffectWith runSubgame oid oid controller slots slots Effect.GiveGift
+    Resolve.Effect.applyEffectWith runSubgame oid oid controller slots slots Effect.GiveGift
 
 -- CR 702.50a's two SPELL abilities, performed as the last part of the spell's
 -- resolution and ahead of finishSpell's move: "for the rest of the game, you
@@ -878,7 +878,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
             -- CR 608.2b: the perspective is the ABILITY's controller. `srcId`
             -- stays the source (CR 113.7) and may well be gone -- exactly the
             -- case this rule is about. Judged per RECIPIENT.
-            Just targetSlot -> Target.stillLegalAmong (resolvingKind stackId gs) (resolvingAbilityName stackId gs) (Just effectController) (Object.bindings obj) (Game.readingAcquisition stackId srcId gs srcId) srcId targetSlot recipients gs
+            Just targetSlot -> Target.stillLegalAmong (Slots.resolvingKind stackId gs) (Slots.resolvingAbilityName stackId gs) (Just effectController) (Object.bindings obj) (Game.readingAcquisition stackId srcId gs srcId) srcId targetSlot recipients gs
           legal = Map.mapWithKey legalSlot chosen
           -- CR 608.2b's fizzle asks about the TARGETED slots only, measured on
           -- the slots FILLED rather than declared (CR 115.6).
@@ -906,7 +906,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                     bindingsNow <- State.gets (liveBindings obj stackId)
                     let chosenNow = Binding.targetsOf bindingsNow
                         legalNow = Map.mapWithKey legalSlot chosenNow
-                    applyEffectWith runSubgame stackId srcId effectController (instanceView legalNow) (instanceView chosenNow) eff
+                    Resolve.Effect.applyEffectWith runSubgame stackId srcId effectController (instanceView legalNow) (instanceView chosenNow) eff
                   -- CR 701.55d's per-player limb, the spell loop's twin: the
                   -- callback villainousPass drives, re-reading the live bindings
                   -- so a later chooser's limb runs against the board an earlier
@@ -1174,7 +1174,7 @@ gateHolds controller resolving source chosen bindings clause = case Clause.condi
   Nothing -> pure True
   Just condition -> do
     gs <- State.get
-    pure (Condition.holds (Projection.viewWithLastKnownAnywhere gs) (effectContext gs resolving controller source chosen bindings) gs source condition)
+    pure (Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Slots.effectContext gs resolving controller source chosen bindings) gs source condition)
 
 -- CR 608.2d: which branch of an either-or clause pair happens -- Twiddle's "you
 -- may tap or untap target artifact, creature, or land", or Shifting Ceratops's
@@ -1637,8 +1637,8 @@ clauseIsInert bound legal clause =
         Just recipients -> Set.null recipients
         Nothing -> not (Set.member name bound)
       inert effect =
-        let names = Map.keysSet (slotsOf effect)
-         in slotsAreExhaustive effect && not (Set.null names) && all dead names
+        let names = Map.keysSet (Slots.slotsOf effect)
+         in Slots.slotsAreExhaustive effect && not (Set.null names) && all dead names
    in not (null effects) && all inert effects
 
 -- CR 118.12: does this clause's instruction list happen, given the cost paid on
@@ -1702,7 +1702,7 @@ payGateAdmits runSubgame resolving source controller idx cIdx legal announced co
     (asked, answers2) <- case Map.lookup offerAt answers of
       Just recorded -> pure (recorded, answers)
       Nothing -> do
-        recorded <- payGatePaid runSubgame resolving source controller (PayOffer.AtClause idx cIdx) legal announced committed gate
+        recorded <- Resolve.Effect.payGatePaid runSubgame resolving source controller (PayOffer.AtClause idx cIdx) legal announced committed gate
         pure (recorded, Map.insert offerAt recorded answers)
     let selected = Common.branchSelects (PayGate.branch gate) asked
     State.modify' (bindPlayersSlot resolving Binding.gatePlayers selected)
