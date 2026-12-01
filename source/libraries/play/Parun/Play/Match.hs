@@ -34,6 +34,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
@@ -58,14 +59,15 @@ import qualified System.IO as IO
 
 main :: [String] -> IO ()
 main arguments = do
-  config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry (Config.fromFlags ["DECK", "DECK"] (Just 2)))
+  config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry (Config.fromFlags ["DECK", "DECK"] (Just 2)) >>= CommandLine.withData Config.help Config.dataRoot)
   Foldable.for_ (pair (Config.files config)) $ \(one, two) -> do
     let options = Config.options config
-    registry <- Registry.defaultRoot >>= Registry.loadRoot >>= Registry.defaultRegistry
+        dataRoot = Config.dataRoot config
+    registry <- Registry.loadDefault dataRoot
     lists <- (,) <$> Command.orExit (Command.load registry one) <*> Command.orExit (Command.load registry two)
-    format <- Command.orExit (Command.settle GameSettings.plain Nothing [(one, fst lists), (two, snd lists)])
+    format <- Command.orExit (Command.settle dataRoot GameSettings.plain Nothing [(one, fst lists), (two, snd lists)])
     searchers <- Command.orExit (fmap (Bifunctor.first pure) (searchersOf options))
-    prior <- priorOf registry options
+    prior <- priorOf dataRoot registry options
     match options searchers prior registry format (Bifunctor.bimap DeckList.deck DeckList.deck lists)
   where
     pair files = case files of
@@ -89,8 +91,8 @@ searchersOf options =
 
 -- | How the search bot deals what it cannot see: as Command.inferring says,
 -- else from the known lists (Search.known).
-priorOf :: Registry.Registry Identity.Identity -> MatchOptions.MatchOptions -> IO Search.Prior
-priorOf registry options = Maybe.fromMaybe (pure Search.known) (Command.inferring registry (MatchOptions.meta options) (MatchOptions.pool options))
+priorOf :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> MatchOptions.MatchOptions -> IO Search.Prior
+priorOf dataRoot registry options = Maybe.fromMaybe (pure Search.known) (Command.inferring dataRoot registry (MatchOptions.meta options) (MatchOptions.pool options))
 
 -- | Plays the games one after another under `format`, saying how each ended
 -- on standard error, then the tally on standard output.

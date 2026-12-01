@@ -9,7 +9,7 @@ spec :: (Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.CommandLine.Scenario.Flag" $ do
   Spec.describe s "fromArguments" $ do
     Spec.it s "reads each flag, in order, anywhere among the files" $
-      Spec.assertEq s (parsed ["a.json", "--perturb", "b.json", "--no-perturb", "--help", "--no-help"]) (Right ([Flag.Perturb True, Flag.Perturb False, Flag.Help True, Flag.Help False], ["a.json", "b.json"]))
+      Spec.assertEq s (parsed ["a.json", "--perturb", "b.json", "--no-perturb", "--data=dir", "--help", "--no-help"]) (Right ([Flag.Perturb True, Flag.Perturb False, Flag.Data "dir", Flag.Help True, Flag.Help False], ["a.json", "b.json"]))
     Spec.it s "reads nothing from nothing" $
       Spec.assertEq s (parsed []) (Right ([], []))
     Spec.it s "names an unknown option" $

@@ -39,14 +39,15 @@ import qualified System.IO as IO
 
 main :: [String] -> IO ()
 main arguments = do
-  config <- CommandLine.configured usage Config.help (fromArguments arguments)
+  config <- CommandLine.configured usage Config.help (fromArguments arguments >>= CommandLine.withData Config.help Config.dataRoot)
   Monad.forM_ (metaAndDecks (Config.files config)) $ \(metaPath, paths) -> do
     let options = Config.options config
-    registry <- Registry.defaultRoot >>= Registry.loadRoot >>= Registry.defaultRegistry
+        dataRoot = Config.dataRoot config
+    registry <- Registry.loadDefault dataRoot
     versions <- traverse (\path -> (,) path <$> Command.orExit (Command.load registry path)) paths
     opponents <- Command.loadMeta registry metaPath
-    prior <- Match.priorOf registry options
-    format <- Command.orExit (Command.settle GameSettings.plain Nothing (NonEmpty.toList versions <> NonEmpty.toList (fmap (\(_, (name, list)) -> (Text.unpack name, list)) opponents)))
+    prior <- Match.priorOf dataRoot registry options
+    format <- Command.orExit (Command.settle dataRoot GameSettings.plain Nothing (NonEmpty.toList versions <> NonEmpty.toList (fmap (\(_, (name, list)) -> (Text.unpack name, list)) opponents)))
     searchers <- Command.orExit (fmap (Bifunctor.first pure) (Match.searchersOf options))
     run options searchers prior registry format (fmap (Bifunctor.bimap Text.pack DeckList.deck) versions) (fmap (\(share, (name, list)) -> (share, (name, DeckList.deck list))) opponents)
 

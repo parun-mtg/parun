@@ -21,7 +21,7 @@ optimized build), so it belongs on a quiet machine:
 
 ```
 cabal build -O1 --builddir=_scratch/dist-opt exe:parun
-PARUN="env parun_datadir=data $(cabal list-bin -O1 --builddir=_scratch/dist-opt exe:parun)" \
+PARUN="$(cabal list-bin -O1 --builddir=_scratch/dist-opt exe:parun)" \
   script/calibrate.sh run -j 3 -- --games 200 --search 1 --search 2 \
   --seed 9346000000000000000000000000000000000000000000000000000000000000
 ```

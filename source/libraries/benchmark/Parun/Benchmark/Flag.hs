@@ -8,7 +8,8 @@ import qualified System.Console.GetOpt as GetOpt
 
 -- | One flag on the command line, its argument as given.
 data Flag
-  = Help Bool
+  = Data FilePath
+  | Help Bool
   | Json FilePath
   | Pattern String
   deriving (Eq, Show)
@@ -17,6 +18,7 @@ flags :: [GetOpt.OptDescr Flag]
 flags =
   [ GetOpt.Option "h" ["help"] (GetOpt.NoArg $ Help True) "print this usage and exit",
     GetOpt.Option [] ["no-help"] (GetOpt.NoArg $ Help False) "",
+    CommandLine.dataOption Data,
     GetOpt.Option "p" ["pattern"] (GetOpt.ReqArg Pattern "SUBSTRING") "run the benchmarks whose name holds this; repeated, those matching any",
     GetOpt.Option [] ["json"] (GetOpt.ReqArg Json "FILE") "write every benchmark's result to this file as JSON"
   ]

@@ -42,10 +42,10 @@ import qualified Text.Read as Read
 -- decode, once the scenarios have arrived.
 listing :: IO (Either Text.Text (Map.Map Text.Text [Text.Text]), Map.Map Text.Text Text.Text, [Text.Text])
 listing = do
-  root <- Load.defaultRoot
+  let root = Load.rootIn Browser.dataRoot
   paths <- Load.listRoot root
-  themes <- Load.manifestPath >>= fmap Load.parseManifest . ByteString.readFile
-  titles <- Load.titlesPath >>= Exception.try . ByteString.readFile
+  themes <- Load.parseManifest <$> ByteString.readFile (Load.manifestPath Browser.dataRoot)
+  titles <- Exception.try (ByteString.readFile (Load.titlesPath Browser.dataRoot))
   let described = either (const Map.empty) (Either.fromRight Map.empty . Load.parseTitles) (titles :: Either Exception.IOException ByteString.ByteString)
   pure (themes, described, fmap (Web.Scenario.nameOf root) paths)
 
@@ -53,7 +53,7 @@ listing = do
 -- extension), or why it does not decode.
 decode :: Text.Text -> IO (Either String Scenario.Type.Scenario)
 decode name = do
-  root <- Load.defaultRoot
+  let root = Load.rootIn Browser.dataRoot
   (_, decoded) <- Load.loadFile (root <> "/" <> Text.unpack name <> ".json")
   pure (either (Left . Text.unpack) Right decoded)
 

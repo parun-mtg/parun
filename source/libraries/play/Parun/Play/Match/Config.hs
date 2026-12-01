@@ -15,6 +15,7 @@ import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Match.Flag as Flag
 import qualified Parun.Play.Opponent as Opponent
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.MatchOptions as MatchOptions
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.Playout as Playout
@@ -23,18 +24,19 @@ import qualified Parun.Types.SearchMethod as SearchMethod
 import qualified Text.Read as Read
 
 -- | What the match is played under, the files its positional arguments name
--- (none only when the usage is asked for), and whether to print the usage
--- instead.
+-- (none only when the usage is asked for), the data directory, and whether
+-- to print the usage instead.
 data Config = MkConfig
   { options :: MatchOptions.MatchOptions,
     files :: [FilePath],
+    dataRoot :: DataRoot.DataRoot,
     help :: Bool
   }
   deriving (Eq, Show)
 
 -- | The config of a command line with no flags and no file.
 initial :: Config
-initial = MkConfig {options = MatchOptions.none, files = [], help = False}
+initial = MkConfig {options = MatchOptions.none, files = [], dataRoot = CommandLine.defaultData, help = False}
 
 -- | The config the flags ask for, each in turn over 'initial', reading the
 -- files from the positional arguments, checked against the names of those
@@ -50,6 +52,7 @@ applyFlag :: (Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag = case flag of
   Flag.Candidates s -> perSeat "a number of candidate worlds" Read.readMaybe (\n b -> b {SearchBudget.candidates = n}) s
   Flag.Cutoff s -> perSeat "a number of prompts" Read.readMaybe (\n b -> b {SearchBudget.prompts = n}) s
+  Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
   Flag.Games s -> CommandLine.orInvalid ("not a number of games: " <> s) (Read.readMaybe s) >>= \n -> set o {MatchOptions.games = n}
   Flag.Help b -> pure config {help = b}
   Flag.Level s -> perSeat "a level, easy, medium or hard" (Opponent.named Opponent.difficultyName) Opponent.budgetAt s
@@ -127,7 +130,8 @@ command :: Command.Command
 command =
   (Command.new "match" Flag.flags)
     { Command.values =
-        [ ("save", Value.MkFiles),
+        [ ("data", Value.MkFiles),
+          ("save", Value.MkFiles),
           ("positions", Value.MkFiles),
           ("search", Value.MkChoices (fmap show seats)),
           ("playout", perSeat (fmap playoutName [minBound .. maxBound])),

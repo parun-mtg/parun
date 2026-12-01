@@ -7,12 +7,13 @@ import qualified Parun.Play.Key as Key
 import qualified Parun.Spec as Spec
 import qualified Parun.Test.Config as Config
 import qualified Parun.Test.Flag as Flag
+import qualified Parun.Types.DataRoot as DataRoot
 
 spec :: (Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Test.Config" $ do
   Spec.describe s "fromFlags" $ do
     Spec.it s "is initial when given nothing" $
-      Spec.assertEq s (configured []) (Right Config.MkConfig {Config.patterns = [], Config.timeout = Nothing, Config.seed = Nothing, Config.json = Nothing, Config.list = False, Config.failFast = False, Config.help = False})
+      Spec.assertEq s (configured []) (Right Config.MkConfig {Config.patterns = [], Config.timeout = Nothing, Config.seed = Nothing, Config.json = Nothing, Config.list = False, Config.failFast = False, Config.dataRoot = DataRoot.MkDataRoot "data", Config.help = False})
     Spec.it s "collects every pattern, in order" $
       Spec.assertEq s (fmap Config.patterns $ configured [Flag.Pattern "a", Flag.Pattern "b c"]) (Right [Text.pack "a", Text.pack "b c"])
     Spec.it s "reads the CI's timeout" $
@@ -21,6 +22,8 @@ spec s = Spec.describe s "Parun.Test.Config" $ do
       Spec.assertEq s (fmap Config.seed $ configured [Flag.Seed (replicate 63 '0' <> "7")]) (Right (Key.fromHex . Text.pack $ replicate 63 '0' <> "7"))
     Spec.it s "reads where to write the report" $
       Spec.assertEq s (fmap Config.json $ configured [Flag.Json "report.json"]) (Right (Just "report.json"))
+    Spec.it s "reads the data directory" $
+      Spec.assertEq s (fmap Config.dataRoot $ configured [Flag.Data "elsewhere"]) (Right (DataRoot.MkDataRoot "elsewhere"))
     Spec.it s "sets each switch" $
       Spec.assertEq s (fmap switches $ configured [Flag.List True, Flag.FailFast True, Flag.Help True]) (Right (True, True, True))
     Spec.it s "lets a later flag undo an earlier one" $

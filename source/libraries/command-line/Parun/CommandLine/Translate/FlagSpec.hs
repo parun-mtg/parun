@@ -9,7 +9,7 @@ spec :: (Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.CommandLine.Translate.Flag" $ do
   Spec.describe s "fromArguments" $ do
     Spec.it s "reads each flag, in order, its argument as given, anywhere among the positionals" $
-      Spec.assertEq s (parsed ["m.json", "c.json", "--set", "LEA", "Shock", "--out=dir", "-h", "--no-help", "@names.txt"]) (Right ([Flag.Set "LEA", Flag.Out "dir", Flag.Help True, Flag.Help False], ["m.json", "c.json", "Shock", "@names.txt"]))
+      Spec.assertEq s (parsed ["m.json", "c.json", "--set", "LEA", "Shock", "--out=dir", "--data", "d", "-h", "--no-help", "@names.txt"]) (Right ([Flag.Set "LEA", Flag.Out "dir", Flag.Data "d", Flag.Help True, Flag.Help False], ["m.json", "c.json", "Shock", "@names.txt"]))
     Spec.it s "reads a name beginning with - after a --" $
       Spec.assertEq s (parsed ["m.json", "c.json", "--", "-Odd Name"]) (Right ([], ["m.json", "c.json", "-Odd Name"]))
     Spec.it s "reads nothing from nothing" $

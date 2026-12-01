@@ -50,6 +50,7 @@ import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
@@ -78,13 +79,14 @@ import qualified Text.Read as Read
 
 main :: [String] -> IO ()
 main arguments = do
-  config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry Config.fromFlags)
+  config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry Config.fromFlags >>= CommandLine.withData Config.help Config.dataRoot)
   Monad.forM_ (NonEmpty.nonEmpty (Config.decks config)) $ \paths -> do
     let options = Config.options config
-    registry <- Registry.defaultRoot >>= Registry.loadRoot >>= Registry.defaultRegistry
+        dataRoot = Config.dataRoot config
+    registry <- Registry.loadDefault dataRoot
     lists <- traverse (orExit . load registry) paths
-    format <- orExit (settle GameSettings.plain (PlayOptions.format options) (NonEmpty.toList (NonEmpty.zip paths lists)))
-    prior <- priorOf registry options format
+    format <- orExit (settle dataRoot GameSettings.plain (PlayOptions.format options) (NonEmpty.toList (NonEmpty.zip paths lists)))
+    prior <- priorOf dataRoot registry options format
     play (Protocol.overLines exchange) options prior registry GameSettings.plain {GameSettings.format = format} (fmap DeckList.deck lists)
 
 -- | A deck list file with no bad line, as `parun deck` reads it; or every
@@ -110,12 +112,13 @@ loadText registry label contents = case Identity.runIdentity (DeckList.parse reg
 
 -- | Every problem with a deck list's text, unlabelled, as a panel it is
 -- pasted into shows them: a bad line, or a breach of the format its header
--- names ('settle'); none for a deck that can start a game.
-check :: Registry.Registry Identity.Identity -> Text.Text -> IO [Text.Text]
-check registry contents =
+-- names ('settle'), among the data directory's formats; none for a deck that
+-- can start a game.
+check :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Text.Text -> IO [Text.Text]
+check dataRoot registry contents =
   fmap (unlabelled label) <$> case loadText registry label contents of
     Left problems -> pure problems
-    Right listed -> Either.fromLeft [] <$> settle GameSettings.plain Nothing [(label, listed)]
+    Right listed -> Either.fromLeft [] <$> settle dataRoot GameSettings.plain Nothing [(label, listed)]
   where
     label = "deck"
 
@@ -128,14 +131,15 @@ unlabelled label problem = Maybe.fromMaybe problem (Text.stripPrefix (Text.pack 
 -- why the game can't start, which it can't when two headers name different
 -- formats and none is asked for (see docs/decisions.md, "The format of a game
 -- whose lists' headers disagree"). The decks are judged for a game with
--- `settings`' options (CR 800.2); its format is the one found.
-settle :: GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO (Either [Text.Text] (Maybe Format.Format))
-settle settings asked lists = case gameFormat asked lists of
+-- `settings`' options (CR 800.2); its format is the one found among the data
+-- directory's.
+settle :: DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO (Either [Text.Text] (Maybe Format.Format))
+settle dataRoot settings asked lists = case gameFormat asked lists of
   Left problem -> pure (Left [problem])
   Right name -> do
-    violations <- refusals settings name lists
+    violations <- refusals dataRoot settings name lists
     if null violations
-      then fmap (maybe (Right Nothing) (Bifunctor.bimap pure Just)) (traverse Legality.shipped name)
+      then fmap (maybe (Right Nothing) (Bifunctor.bimap pure Just)) (traverse (Legality.shipped dataRoot) name)
       else pure (Left violations)
 
 -- | The name of the format a game between these lists is under: the one asked
@@ -156,34 +160,34 @@ gameFormat asked lists = case (asked, headers) of
 -- violation of every deck as `parun deck` does; and, under a format, every
 -- violation of the rules a game states of its decks together
 -- (Parun.Legality.checkGame).
-refusals :: GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO [Text.Text]
-refusals settings format lists = do
-  reports <- traverse (\(path, listed) -> fmap (fmap (Text.pack (path <> ": ") <>) . snd) (Legality.report settings format Nothing listed)) lists
+refusals :: DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text -> [(FilePath, DeckList.Listed)] -> IO [Text.Text]
+refusals dataRoot settings format lists = do
+  reports <- traverse (\(path, listed) -> fmap (fmap (Text.pack (path <> ": ") <>) . snd) (Legality.report dataRoot settings format Nothing listed)) lists
   let together = if Maybe.isJust format then fmap Legality.explain (Legality.checkGame settings (fmap (DeckList.deck . snd) lists)) else []
   pure (concat reports <> together)
 
 -- | How `parun play`'s search bot deals what it cannot see: as 'inferring'
 -- says, else from the game's `format`'s pool (Search.pooled), since outside
 -- tournament play an opponent's list is not known.
-priorOf :: Registry.Registry Identity.Identity -> PlayOptions.PlayOptions -> Maybe Format.Format -> IO Search.Prior
-priorOf registry options format = Maybe.fromMaybe (poolIn registry format) (inferring registry (PlayOptions.meta options) (PlayOptions.pool options))
+priorOf :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> PlayOptions.PlayOptions -> Maybe Format.Format -> IO Search.Prior
+priorOf dataRoot registry options format = Maybe.fromMaybe (poolIn dataRoot registry format) (inferring dataRoot registry (PlayOptions.meta options) (PlayOptions.pool options))
 
 -- | The search bot dealing from the decks of the meta file at `meta`
 -- (Search.inferred), else from the pool of the format named `pool`
--- (Search.pooled); Nothing when neither is given.
-inferring :: Registry.Registry Identity.Identity -> Maybe FilePath -> Maybe Text.Text -> Maybe (IO Search.Prior)
-inferring registry meta pool = case (meta, pool) of
+-- (Search.pooled), the data directory's; Nothing when neither is given.
+inferring :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Maybe FilePath -> Maybe Text.Text -> Maybe (IO Search.Prior)
+inferring dataRoot registry meta pool = case (meta, pool) of
   (Just path, _) -> Just (Search.inferred . fmap (fmap (DeckList.deck . snd)) <$> loadMeta registry path)
-  (Nothing, Just name) -> Just (poolIn registry . Just =<< orExit (fmap (Bifunctor.first pure) (Legality.shipped name)))
+  (Nothing, Just name) -> Just (poolIn dataRoot registry . Just =<< orExit (fmap (Bifunctor.first pure) (Legality.shipped dataRoot name)))
   (Nothing, Nothing) -> Nothing
 
 -- | The search bot dealing from `format`'s pool among the registry's cards,
--- by the shipped legality table ('pooled'); or the problem on standard error
--- and a failed exit.
-poolIn :: Registry.Registry Identity.Identity -> Maybe Format.Format -> IO Search.Prior
-poolIn registry format = do
+-- by the data directory's legality table ('pooled'); or the problem on
+-- standard error and a failed exit.
+poolIn :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Maybe Format.Format -> IO Search.Prior
+poolIn dataRoot registry format = do
   cards <- orExit (pure (Bifunctor.bimap (pure . Text.pack . Exception.displayException) (fmap Right) (Identity.runIdentity (Registry.cards registry))))
-  orExit (pooled (Legality.tablePath >>= Legality.loadTable) format cards)
+  orExit (pooled (Legality.loadTable (Legality.tablePath dataRoot)) format cards)
 
 -- | The search bot dealing from `format`'s pool among `cards` ('poolOf'), or
 -- why it can't: the table unread, or no card in the pool.

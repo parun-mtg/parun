@@ -11,6 +11,7 @@ import qualified System.Console.GetOpt as GetOpt
 data Flag
   = Candidates String
   | Cutoff String
+  | Data FilePath
   | Games String
   | Help Bool
   | Level String
@@ -33,6 +34,7 @@ flags :: [GetOpt.OptDescr Flag]
 flags =
   [ GetOpt.Option "h" ["help"] (GetOpt.NoArg $ Help True) "print this usage and exit",
     GetOpt.Option [] ["no-help"] (GetOpt.NoArg $ Help False) "",
+    CommandLine.dataOption Data,
     GetOpt.Option [] ["seed"] (GetOpt.ReqArg Seed "KEY") "the key each game's is derived from, 64 hexadecimal digits, said when the match ends; drawn from the operating system when absent",
     GetOpt.Option [] ["games"] (GetOpt.ReqArg Games "N") "how many games to play; 100 when absent",
     GetOpt.Option [] ["save"] (GetOpt.ReqArg Save "DIR") "save each game in this directory as a scenario",

@@ -87,6 +87,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
@@ -496,37 +497,36 @@ withCorpusDir label files action = do
 -- The committed Goblin Piker file, used as a known-good card in a throwaway
 -- corpus. Read rather than inlined so no spec becomes a second source of truth
 -- for a card's contents.
-pikerJson :: IO Text.Text
-pikerJson = committedJson "goblin-piker.json"
+pikerJson :: DataRoot.DataRoot -> IO Text.Text
+pikerJson dataRoot = committedJson dataRoot "goblin-piker.json"
 
 -- The committed Wax // Wane file, pikerJson's two-faced counterpart: the only
 -- card in the pool whose faces have names of their own (CR 709.4a), and so the
 -- one a throwaway corpus needs to exercise a by-either-name lookup.
-waxWaneJson :: IO Text.Text
-waxWaneJson = committedJson "wax-wane.json"
+waxWaneJson :: DataRoot.DataRoot -> IO Text.Text
+waxWaneJson dataRoot = committedJson dataRoot "wax-wane.json"
 
 -- The committed Nightmare file: "Nightmare's power and toughness are each equal
 -- to the number of Swamps you control", written as CR 400.1's shared
 -- battlefield paired with PlayerRef.Relative AnyPlayer and a Filter.HeldBy Holder.Controller
 -- conjunct. Read for the same reason the two above are, and used where a case
 -- needs a card whose scope it can divide by hand.
-nightmareJson :: IO Text.Text
-nightmareJson = committedJson "nightmare.json"
+nightmareJson :: DataRoot.DataRoot -> IO Text.Text
+nightmareJson dataRoot = committedJson dataRoot "nightmare.json"
 
 -- The committed Encouraging Aviator // Jump file, whose prepare spell is named
 -- for a real card (CR 723.4), and that card's own file: the pair a throwaway
 -- corpus needs to set an own name against an alternative one.
-aviatorJson :: IO Text.Text
-aviatorJson = committedJson "encouraging-aviator-jump.json"
+aviatorJson :: DataRoot.DataRoot -> IO Text.Text
+aviatorJson dataRoot = committedJson dataRoot "encouraging-aviator-jump.json"
 
-jumpJson :: IO Text.Text
-jumpJson = committedJson "jump.json"
+jumpJson :: DataRoot.DataRoot -> IO Text.Text
+jumpJson dataRoot = committedJson dataRoot "jump.json"
 
--- A committed card file's text, by its file name under data/cards.
-committedJson :: FilePath -> IO Text.Text
-committedJson file = do
-  root <- Registry.defaultRoot
-  TextIO.readFile (root <> "/" <> file)
+-- A committed card file's text, by its file name under the data directory's
+-- cards.
+committedJson :: DataRoot.DataRoot -> FilePath -> IO Text.Text
+committedJson dataRoot file = TextIO.readFile (Registry.rootIn dataRoot <> "/" <> file)
 
 printingOf :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m Printing.Printing
 printingOf s registry = fmap Printing.ofCard . cardOf s registry

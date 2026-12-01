@@ -41,6 +41,7 @@ import qualified Parun.Test.Config as Config
 import qualified Parun.Test.Context as Context
 import qualified Parun.Test.Display as Display
 import qualified Parun.Test.Flag as Flag
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Key as Key.Type
 import qualified System.Environment as Environment
 import qualified System.Exit as Exit
@@ -132,16 +133,16 @@ runner =
       Spec.it = \s a -> Writer.tell . Seq.singleton $ MkCase {path = [Text.pack s], action = a}
     }
 
--- | Parses the command line, collects the cases, runs the selected ones and
--- exits with the outcome.
-main :: IO (Seq.Seq Case) -> IO ()
+-- | Parses the command line, collects the cases from the data directory it
+-- names, runs the selected ones and exits with the outcome.
+main :: (DataRoot.DataRoot -> IO (Seq.Seq Case)) -> IO ()
 main collect = do
   arguments <- Environment.getArgs
-  context <- Exception.catches (Flag.fromArguments arguments >>= Config.fromFlags >>= Context.fromConfig) (CommandLine.refusals Flag.usage)
+  context <- Exception.catches (Flag.fromArguments arguments >>= Config.fromFlags >>= CommandLine.withData Config.help Config.dataRoot >>= Context.fromConfig) (CommandLine.refusals Flag.usage)
   IO.hSetBuffering IO.stdout IO.LineBuffering
   let options = Context.config context
       s = Context.key context
-  cases <- collect
+  cases <- collect (Config.dataRoot options)
   Monad.when (Config.list options) $ do
     Foldable.traverse_ (TextIO.putStrLn . name) . filter (selected options) $ Foldable.toList cases
     Exit.exitSuccess

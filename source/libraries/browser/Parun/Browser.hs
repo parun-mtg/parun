@@ -16,12 +16,19 @@ import qualified GHC.Clock as Clock
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Wasm as Prim
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Patch as Patch
 import qualified Parun.Web.Route as Route
 import qualified Parun.Web.Wire as Wire
+
+-- | The data directory, which source/web/engine.js mounts at /data: a
+-- reactor has no command line to name another. Absolute, so nothing hangs on
+-- how WASI resolves a relative path.
+dataRoot :: DataRoot.DataRoot
+dataRoot = DataRoot.MkDataRoot "/data"
 
 -- | The view the page shows, the events its handlers took that no one
 -- has waited for yet, each with the value of the element it came from, the

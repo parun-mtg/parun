@@ -270,7 +270,7 @@ fetchAll();
 // file, which script/build-web.sh names by its hash, is the build another
 // page must share to play with this one (Parun.Web.Link).
 const passed = ["level", "query", "offer"].filter((key) => query.has(key)).map((key) => `parun_${key}=${query.get(key)}`);
-const wasi = new WASI([], ["parun_datadir=/data", `parun_build=${engineFile.slice(2)}`, ...passed], [
+const wasi = new WASI([], [`parun_build=${engineFile.slice(2)}`, ...passed], [
   new OpenFile(new File([])),
   ConsoleStdout.lineBuffered((line) => console.log(line)),
   ConsoleStdout.lineBuffered((line) => console.warn(line)),

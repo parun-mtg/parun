@@ -23,16 +23,17 @@ import qualified Parun.RecordSpec as RecordSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 
-spec :: (MonadIO.MonadIO n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-spec s registry = do
+spec :: (MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
+spec s dataRoot registry = do
   -- Listed, not read: each case reads its own file.
-  root <- MonadIO.liftIO Decks.defaultRoot
+  let root = Decks.rootIn dataRoot
   decks <- MonadIO.liftIO (Decks.listRoot root)
   Spec.describe s "Decks" $ do
     Spec.it s "the listing reaches a set's own directory" $
@@ -40,7 +41,7 @@ spec s registry = do
 
     -- The web client's deck browser names a precon's set from it.
     Spec.it s "sets.json names and dates every set a directory holds decks for, and no other" $ do
-      table <- Decks.setsPath >>= Decks.loadFile
+      table <- Decks.loadFile (Decks.setsPath dataRoot)
       let held = Set.fromList (Maybe.mapMaybe (fst . DeckBrowser.describe Map.empty . Text.pack . drop (length root + 1)) decks)
       Spec.assertEq s (fmap (Set.fromList . Map.keys) (table >>= DeckBrowser.releasesOf)) (Right held)
 
@@ -54,7 +55,7 @@ spec s registry = do
     Monad.forM_ decks $ \path -> Spec.it s (drop (length root + 1) path <> " is legal under the format its header names") $ do
       listed <- readListed path
       case listed of
-        Right one | Just _ <- DeckList.format one -> Command.settle GameSettings.plain Nothing [(path, one)] >>= \settled -> Spec.assertEqWith s (path <> ": refusals") (Either.fromLeft [] settled) []
+        Right one | Just _ <- DeckList.format one -> Command.settle dataRoot GameSettings.plain Nothing [(path, one)] >>= \settled -> Spec.assertEqWith s (path <> ": refusals") (Either.fromLeft [] settled) []
         Right _ -> pure ()
         Left problem -> Spec.assertFailure s problem
 
@@ -65,7 +66,7 @@ spec s registry = do
       lists <- (,) <$> readListed (path "calling-all-angels") <*> readListed (path "wretched-ranks")
       case lists of
         (Right one, Right two) -> do
-          settled <- Command.settle GameSettings.plain Nothing [(path "calling-all-angels", one), (path "wretched-ranks", two)]
+          settled <- Command.settle dataRoot GameSettings.plain Nothing [(path "calling-all-angels", one), (path "wretched-ranks", two)]
           case settled of
             Right format -> do
               let matchup = (S.alice, DeckList.deck one) NonEmpty.:| [(S.bob, DeckList.deck two)]

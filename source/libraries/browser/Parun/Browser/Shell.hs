@@ -424,7 +424,7 @@ importDeck shell showing current = case DeckBrowser.importing current of
               Left problem -> pure [problem]
               Right reg
                 | Maybe.isNothing (deckFiles listed) -> pure [Text.pack "The decks did not load: reload to try again."]
-                | null named -> Command.check reg contents
+                | null named -> Command.check Browser.dataRoot reg contents
                 | otherwise -> pure named
             case problems of
               _ : _ -> pure (refuse problems)
@@ -441,7 +441,7 @@ importDeck shell showing current = case DeckBrowser.importing current of
 rememberSaved :: Shell -> Text.Text -> Text.Text -> Text.Text -> IO ()
 rememberSaved shell name typed listed = do
   let contents = DeckList.withName typed listed
-  deckRoot <- Decks.defaultRoot
+  let deckRoot = Decks.rootIn Browser.dataRoot
   let path = deckRoot <> "/" <> Text.unpack name <> ".txt"
   Browser.saveDeck (Text.drop (Text.length DeckBrowser.savedPrefix) name) contents
   IORef.modifyIORef' (loaded shell) $ \l ->
@@ -491,7 +491,7 @@ catalogued shell wanted browsed = do
   games <- IORef.readIORef (finished shell)
   read' <- case (cards now, deckFiles now) of
     (Just byFile, Just files) -> do
-      root <- Registry.defaultRoot
+      let root = Registry.rootIn Browser.dataRoot
       Monad.forM [name | name <- wanted, Map.notMember name (DeckBrowser.previews browsed)] $ \name -> do
         contents <- maybe (pure Text.empty) (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)
         pure (name, [if section == DeckList.Main then line else line {DeckBrowser.kind = DeckBrowser.MkBeside section} | (section, n, card) <- Lobby.sectioned contents, let line = Lobby.lineOf root byFile n card])
@@ -512,7 +512,7 @@ catalogued shell wanted browsed = do
 listColours :: Shell -> IO (Text.Text -> Set.Set Color.Color)
 listColours shell = do
   now <- IORef.readIORef (loaded shell)
-  root <- Registry.defaultRoot
+  let root = Registry.rootIn Browser.dataRoot
   pure (maybe (const Set.empty) (Lobby.deckColours . Lobby.colourIn root) (cards now))
 
 -- | A deck's colours by its name in this browser, and a deck list's own
@@ -615,8 +615,8 @@ builder shell deck back = do
     -- leads.
     go shown lastChecked leaving = do
       now <- IORef.readIORef (loaded shell)
-      named <- if null (Builder.formats shown) then Legality.builtFormats else pure (Builder.formats shown)
-      least <- maybe (Legality.minimumFor (Builder.format shown)) (pure . Just) (Builder.least shown)
+      named <- if null (Builder.formats shown) then Legality.builtFormats Browser.dataRoot else pure (Builder.formats shown)
+      least <- maybe (Legality.minimumFor Browser.dataRoot (Builder.format shown)) (pure . Just) (Builder.least shown)
       let indexed = if Maybe.isNothing (Builder.index shown) then maybe id Builder.withIndex (cardIndex now) shown else shown
           filled = indexed {Builder.formats = named, Builder.least = least, Builder.sets = Builder.setsNamed (releases now) (Map.keys (setLists now)), Builder.loadProblem = Loading.problem (loading now)}
           -- Checked again whenever the list it saves would change.
@@ -687,7 +687,7 @@ deckProblems shell reg contents = case Command.loadText reg "deck" contents of
   Left problems -> pure (fmap (Command.unlabelled "deck") problems, Set.empty)
   Right listed -> do
     table <- tableOf shell
-    let lookUp = either (const . pure . Left) Legality.namedIn table
+    let lookUp = either (const . pure . Left) (Legality.namedIn Browser.dataRoot) table
     (_, lines', violations) <- Legality.assess lookUp GameSettings.plain Nothing Nothing listed
     pure (lines' <> fmap Legality.explain violations, Set.fromList (Maybe.mapMaybe Legality.namedCard violations))
 
@@ -698,7 +698,7 @@ tableOf shell = do
   case kept of
     Just t -> pure t
     Nothing -> do
-      t <- Legality.tablePath >>= Legality.loadTable
+      t <- Legality.loadTable (Legality.tablePath Browser.dataRoot)
       IORef.modifyIORef' (loaded shell) $ \l -> l {legalityTable = Just t}
       pure t
 
@@ -1332,12 +1332,12 @@ work shell = do
         Just byFile
           | ready Loading.MkRules,
             Maybe.isNothing (registry now) -> Just $ do
-              built <- Registry.defaultRegistry (LazyMap.toList byFile)
+              built <- Registry.defaultRegistry Browser.dataRoot (LazyMap.toList byFile)
               IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just built}
         _ -> Nothing
       readColours = case (cards now, unread now) of
         (Just byFile, _ : _) -> Just $ do
-          root <- Registry.defaultRoot
+          let root = Registry.rootIn Browser.dataRoot
           let (batch, rest) = splitAt 8 (unread now)
               colours = Lobby.colourIn root byFile
           read' <- Monad.forM batch $ \(name, path) -> do
@@ -1387,17 +1387,17 @@ work shell = do
     [] -> pure False
   where
     readDecks = do
-      deckRoot <- Decks.defaultRoot
+      let deckRoot = Decks.rootIn Browser.dataRoot
       paths <- Decks.listRoot deckRoot
       let files = Map.fromList [(name, path) | path <- paths, let name = Lobby.deckName deckRoot path, Lobby.playable name]
       texts <- traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) files
       let lists = Map.fromList [(code, path) | path <- paths, Just code <- [Text.stripPrefix (Text.pack "sets/") (Lobby.deckName deckRoot path) >>= Text.stripSuffix (Text.pack "/all")]]
-      sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> (Decks.setsPath >>= ByteString.readFile)
+      sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
       Monad.forM_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
       IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = filter (DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
     readCards = do
-      root <- Registry.defaultRoot
-      bundles <- Registry.bundlePaths >>= traverse ByteString.readFile
+      let root = Registry.rootIn Browser.dataRoot
+      bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
       let byFile = LazyMap.fromList (Registry.loadBundles root bundles)
       _ <- Exception.evaluate (LazyMap.size byFile)
       IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile}
