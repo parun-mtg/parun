@@ -1135,6 +1135,9 @@ placesFor named listed i lobby
 -- table is shown it: each seat by its number, its deck chosen, uncoloured;
 -- whether the host and each player invited is ready; and each seat a bot or
 -- the goldfish plays marked a bot's.
+--
+-- Seat names (Parun.Web.Name) are not implemented in a game played on
+-- (#10729).
 playOnPlaces :: Int -> Lobby -> PlayOn -> [Link.Place]
 playOnPlaces i lobby table =
   [ Link.MkPlace Nothing (place == i) Nothing Link.MkChosen readiness botted Set.empty

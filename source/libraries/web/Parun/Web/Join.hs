@@ -117,6 +117,8 @@ isReady screen = Maybe.fromMaybe False (List.find Link.yours (places screen) >>=
 -- | Whether the host should be told your name again: you are in a lobby
 -- gathering a new game, and your seat there carries another name than the
 -- one you would send, as after a Rematch, whose lobby the host builds anew.
+--
+-- Retelling in a game played on's lobby is not implemented (#10729).
 retell :: Join -> Bool
 retell screen = stage screen == Route.MkGathering && any (\p -> Link.yours p && Link.who p /= (yourName screen >>= Name.onWire)) (places screen)
 
