@@ -863,6 +863,21 @@ remember shell seats played = do
     IORef.writeIORef (finished shell) kept
     pure (History.key game)
 
+-- | Keeps a replay or scenario file imported (#10658) as a game kept here
+-- (Web.Scenario.importedOf), dropping the oldest kept past the cap: the
+-- games kept then, or why the file does not decode.
+importFile :: Shell -> Text.Text -> IO (Either Text.Text (History.Game, [History.Game]))
+importFile shell file = case History.scenarioOf file of
+  Left problem -> pure (Left (Text.pack "That file is not a replay or a scenario: " <> problem))
+  Right scenario -> do
+    (at, ahead) <- Browser.clock
+    let game = Web.Scenario.importedOf at ahead (build shell) scenario
+    (kept, dropped) <- History.adding game <$> IORef.readIORef (finished shell)
+    Browser.keepPlayed (History.key game) (History.encode game) file
+    mapM_ (Browser.forgetPlayed . History.key) dropped
+    IORef.writeIORef (finished shell) kept
+    pure (Right (game, kept))
+
 -- | The seats of a game played from other browsers (Parun.Web.Link): each
 -- asked over its channel (remotes), heard while another seat decides
 -- over the channel numbered so (heeds, Browser.hearing), told whose decision the game waits on (decides) and how the
@@ -1108,12 +1123,18 @@ replays shell = do
                 IORef.modifyIORef' (loaded shell) $ \l -> l {scenarioList = Just known}
                 pure (Just known)
             | otherwise -> pure Nothing
-        let watching source = do
+        let watching = watchingFrom shown
+            watchingFrom back source = do
               located (Navigate.MkToReplay source 0)
               next <- replay shell source 0
               case next of
-                Navigate.MkToReplays -> located next >> go shown
+                Navigate.MkToReplays -> located next >> go back
                 _ -> pure next
+            imported file = do
+              result <- importFile shell file
+              case result of
+                Left problem -> go shown {Web.Replay.refused = Just problem}
+                Right (game, kept) -> watchingFrom (Web.Replay.importing kept shown) (Web.Replay.MkPlayed (History.key game))
         case listed of
           Just (Left problem, _, []) | Web.Replay.shelf shown == Web.Replay.MkScenarios -> notice shell [problem]
           Just (Left problem, _, _) | Web.Replay.shelf shown == Web.Replay.MkScenarios -> notice shell [Text.pack "The scenario manifest does not decode:", problem]
@@ -1125,6 +1146,8 @@ replays shell = do
                 | section /= Bar.MkReplays -> pure (Navigate.sectionNext section)
               MkTapped (Screen.MkReplay (Web.Replay.MkOpen name)) _ -> watching (Web.Replay.MkScenario name)
               MkTapped (Screen.MkReplay (Web.Replay.MkWatch k)) _ -> watching (Web.Replay.MkPlayed k)
+              MkTapped (Screen.MkReplay Web.Replay.MkImport) _ -> imported (Web.Replay.pasted shown)
+              MkTapped (Screen.MkReplay Web.Replay.MkImportFile) file -> imported file
               MkTapped (Screen.MkReplay (Web.Replay.MkPlayAgain k)) _
                 | Just decks <- List.find ((== k) . History.key) (Web.Replay.games shown) >>= traverse History.deckName . History.seats >>= NonEmpty.nonEmpty -> pure (Navigate.MkToMatchup decks)
               MkTapped (Screen.MkReplay (Web.Replay.MkDownload k)) _ -> mapM_ (Replay.downloadPlayed k) (List.find ((== k) . History.key) (Web.Replay.games shown)) >> go shown
@@ -1210,7 +1233,8 @@ playOnFrom shell game invited resuming = opened shell (Link.replayed game) $ \re
 -- description and described by its rules citation (Web.Replay.titled); a
 -- game finished here waits on no scenarios, and is described by a note
 -- where another build played it (History.drift); how it ended waits for
--- the replay's end (Replay.viewer).
+-- the replay's end (Replay.viewer); one imported keeps its file's
+-- description.
 opened :: Shell -> Web.Replay.Source -> (Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> IO Navigate.Next) -> IO Navigate.Next
 opened shell source continue = do
   Browser.display (page shell) (message ["Loading the cards\x2026"])
@@ -1230,7 +1254,9 @@ opened shell source continue = do
         case (game, History.scenarioOf file) of
           (Nothing, _) -> notice shell [Text.pack "That game is no longer kept here."]
           (_, Left problem) -> notice shell [Text.pack "The game kept does not decode:", problem]
-          (Just g, Right scenario) -> continue reg (History.matchup g) (Just g) scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (build shell) g)}
+          (Just g, Right scenario)
+            | History.imported g -> continue reg (History.matchup g) (Just g) scenario
+            | otherwise -> continue reg (History.matchup g) (Just g) scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (build shell) g)}
 
 -- | Why a game could not be played, until the player goes home.
 notice :: Shell -> [Text.Text] -> IO Navigate.Next

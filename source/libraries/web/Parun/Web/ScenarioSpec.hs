@@ -2,6 +2,7 @@ module Parun.Web.ScenarioSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -53,6 +54,21 @@ spec s = Spec.describe s "Parun.Web.Scenario" $ do
     Spec.it s "names a game finished here's decks as its match-up did, a seat each" $ do
       Spec.assertEqWith s "matched" (Web.Scenario.placesOf (Just HistorySpec.game) dealt) (fmap History.deck (History.seats HistorySpec.game))
       Spec.assertEqWith s "a seat short" (Web.Scenario.placesOf (Just HistorySpec.game {History.seats = take 1 (History.seats HistorySpec.game)}) dealt) [Text.pack "Elves", Text.pack "player2"]
+
+  Spec.describe s "importedOf" $ do
+    Spec.it s "keeps a downloaded game's file as a game imported: each seat a person's, in its last entry's turn, with no result" $ do
+      let imported = either (error . Text.unpack) (Web.Scenario.importedOf 5 60 (Text.pack "build")) (History.scenarioOf HistorySpec.scenario)
+      Spec.assertEqWith s "imported" (History.imported imported) True
+      Spec.assertEqWith s "when" (History.key imported, History.offset imported, History.build imported) (Text.pack "5", 60, Text.pack "build")
+      Spec.assertEqWith s "turn" (History.turns imported) 7
+      Spec.assertEqWith s "said" (History.said imported) []
+      Spec.assertEqWith s "seats" (History.seats imported) [History.MkSeat History.MkPerson (Text.pack deck) Nothing Set.empty | deck <- ["player1", "player2"]]
+      Spec.assertEqWith s "views the first seat" (History.viewerLabel imported) Nothing
+
+    Spec.it s "keeps a board's scenario with each seat as the board stands" $ do
+      let imported = Web.Scenario.importedOf 5 0 (Text.pack "build") board
+      Spec.assertEqWith s "decks" (fmap History.deck (History.seats imported)) (Web.Scenario.placesOf Nothing board)
+      Spec.assertEqWith s "turn" (History.turns imported) 1
 
   Spec.describe s "frameOf" $ do
     let lookUp :: CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)

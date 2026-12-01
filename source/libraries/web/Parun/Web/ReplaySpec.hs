@@ -227,6 +227,33 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       let invited = HistorySpec.game {History.seats = fmap (\seat -> seat {History.deckName = Nothing}) (History.seats HistorySpec.game)}
       Spec.assertEqWith s "invited" (tapping "Play again" (Replay.listing [invited])) Nothing
 
+  Spec.describe s "import" $ do
+    let view listing = Replay.picker listing Nothing
+        -- What this event sends from the control of this id.
+        handled event control listing =
+          let byId html = case html of
+                Html.MkElement n -> Html.propertyOf (Text.pack "id") n == Just (Text.pack control)
+                Html.MkText _ -> False
+           in Html.search byId (view listing) >>= \path -> Html.handler (Text.pack event) path (view listing)
+        importButton = Html.labelled (Text.pack "button") (Text.pack "Import")
+        pasting = Replay.listed Replay.MkImportText (Text.pack "{}") ((Replay.listing [HistorySpec.game]) {Replay.refused = Just (Text.pack "Not a scenario.")})
+    Spec.it s "offers a file to choose and text to paste, with or without games kept" $ do
+      Spec.assertEqWith s "file, none kept" (handled "change" "import-file" (Replay.listing []) {Replay.shelf = Replay.MkYourGames}) (Just Replay.MkImportFile)
+      Spec.assertEqWith s "file" (handled "change" "import-file" (Replay.listing [HistorySpec.game])) (Just Replay.MkImportFile)
+      Spec.assertEqWith s "text" (handled "input" "import-text" (Replay.listing [HistorySpec.game])) (Just Replay.MkImportText)
+
+    Spec.it s "imports the text pasted, once there is some, saying why the last was refused" $ do
+      Spec.assertEqWith s "kept" (Replay.pasted pasting) (Text.pack "{}")
+      Spec.assertEqWith s "import" (importButton (view pasting) >>= \path -> Html.handler (Text.pack "click") path (view pasting)) (Just Replay.MkImport)
+      Spec.assertBool s (Text.isInfixOf (Text.pack "Not a scenario.") (Html.toText (view pasting))) "refused"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "disabled") (Html.toText (Replay.importView (Replay.listing [])))) "nothing pasted"
+
+    Spec.it s "lists the game imported, the panel cleared" $ do
+      let imported = HistorySpec.game {History.ended = 9, History.imported = True}
+          after = Replay.importing [imported, HistorySpec.game] pasting {Replay.shelf = Replay.MkScenarios}
+      Spec.assertEqWith s "listed" (Replay.shelf after, Replay.games after) (Replay.MkYourGames, [imported, HistorySpec.game])
+      Spec.assertEqWith s "cleared" (Replay.pasted after, Replay.refused after) (Text.empty, Nothing)
+
   Spec.describe s "ended" $ do
     Spec.it s "goes back to the position and plays on from it again" $ do
       let view = Replay.ended [Text.pack "Alice wins."]

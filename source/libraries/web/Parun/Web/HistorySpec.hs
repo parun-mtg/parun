@@ -26,6 +26,10 @@ spec s = Spec.describe s "Parun.Web.History" $ do
       -- As summaries kept before the shared screen's verdict hold them.
       Spec.assertBool s (Text.isInfixOf (Text.pack "\"verdict\":\"MkLost\"") (History.encode game)) "a bare tag"
 
+    Spec.it s "reads back a game imported, and a summary kept before imports as one played here" $ do
+      Spec.assertEqWith s "imported" (History.decode (History.encode game {History.imported = True})) (Right game {History.imported = True})
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack "imported") (History.encode game))) "unwritten when played here"
+
     Spec.it s "refuses a summary missing its verdict" $ do
       Spec.assertBool s (either (const True) (const False) (History.decode (Text.pack "{\"ended\":1}"))) "refused"
 
@@ -56,6 +60,7 @@ spec s = Spec.describe s "Parun.Web.History" $ do
     Spec.it s "notes a game another build played, and only one" $ do
       Spec.assertEqWith s "this build" (History.drift (Text.pack "build") game) Nothing
       Spec.assertEqWith s "another" (History.drift (Text.pack "newer") game) (Just (Text.pack "Recorded on an older version; it may not replay exactly."))
+      Spec.assertEqWith s "imported, its build unknown" (History.drift (Text.pack "newer") game {History.imported = True}) Nothing
 
   Spec.describe s "recordOf" $ do
     let finished verdict = Ending.MkFinished (Ending.MkEnding verdict [Text.pack "Player 1 wins."] scenario Seq.empty (PlayerId.MkPlayerId 0) False [(1, []), (6, []), (7, [])])
@@ -103,6 +108,10 @@ spec s = Spec.describe s "Parun.Web.History" $ do
       has "Liliana (M19)"
       has "You vs Bot \x00b7 Turn 9 \x00b7 21 Nov 2026, 14:05"
 
+    Spec.it s "says a game imported is one, not how it ended" $ do
+      let page = Html.toText (History.row game {History.imported = True} [])
+      Spec.assertBool s (Text.isInfixOf (Text.pack ">Imported</span>") page) (Text.unpack page)
+
     Spec.it s "names a shared screen's winner and players without taking a seat's side" $ do
       let page = Html.toText (History.row game {History.verdict = Ending.MkWonBy (PlayerId.MkPlayerId 1), History.seats = History.seats game <> [History.MkSeat History.MkHere (Text.pack "Vivien (M19)") Nothing Set.empty]} [])
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"result drawn\">Player 2 won</span>") page) (Text.unpack page)
@@ -120,7 +129,8 @@ game =
       History.seats =
         [ History.MkSeat History.MkYou (Text.pack "Ajani (M19)") (Just (Text.pack "sets/m19/ajani")) (Set.singleton Color.White),
           History.MkSeat History.MkBot (Text.pack "Liliana (M19)") (Just (Text.pack "sets/m19/liliana")) (Set.singleton Color.Black)
-        ]
+        ],
+      History.imported = False
     }
 
 -- A scenario file whose last entry is on turn 7.
