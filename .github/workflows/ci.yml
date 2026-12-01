@@ -56,8 +56,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: dist-wasm
-          key: wasm-${{ hashFiles('flake.lock') }}-${{ github.sha }}
-          restore-keys: wasm-${{ hashFiles('flake.lock') }}-
+          key: wasm-${{ hashFiles('flake.lock', 'flake.nix') }}-${{ github.sha }}
+          restore-keys: wasm-${{ hashFiles('flake.lock', 'flake.nix') }}-
       - run: |
           nix develop .#wasm --command script/retry-package-db-race.sh wasm32-wasi-cabal build all \
             --builddir=dist-wasm \

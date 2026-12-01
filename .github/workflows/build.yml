@@ -133,8 +133,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: dist-wasm
-          key: wasm-optimized-${{ hashFiles('flake.lock') }}-${{ inputs.ref }}
-          restore-keys: wasm-optimized-${{ hashFiles('flake.lock') }}-
+          key: wasm-optimized-${{ hashFiles('flake.lock', 'flake.nix') }}-${{ inputs.ref }}
+          restore-keys: wasm-optimized-${{ hashFiles('flake.lock', 'flake.nix') }}-
       - run: nix develop .#wasm --command script/build-web.sh artifact/web
       - run: |
           nix develop .#wasm --command script/retry-package-db-race.sh wasm32-wasi-cabal build exe:parun \
@@ -147,6 +147,12 @@ jobs:
             --enable-optimization \
             --flags=pedantic \
             --project-file=cabal.wasm.project)" artifact/parun.wasm
+      # The Wasm GHC uses the native big-integer backend (flake.nix), so
+      # neither module carries GMP (LGPL). grep exits 1 only when it read
+      # every file and matched none.
+      - run: |
+          grep --files-with-matches --fixed-strings 'GNU MP' artifact/parun.wasm artifact/web/parun-*.wasm || status=$?
+          test "${status:-0}" -eq 1
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
