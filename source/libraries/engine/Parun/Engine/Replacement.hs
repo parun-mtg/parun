@@ -25,7 +25,6 @@
 -- behaviour.
 module Parun.Engine.Replacement where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
@@ -2212,7 +2211,7 @@ enteringCountersOf gs oid = Map.findWithDefault Map.empty oid (Scratch.enteringC
 -- CR 122.6a: the player putting one share of them -- the one the effect named,
 -- else the object's controller.
 enteringPutter :: GameState.GameState -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId
-enteringPutter gs oid named = named Applicative.<|> Projection.controllerOf oid gs
+enteringPutter gs oid named = Foldable.asum [named, Projection.controllerOf oid gs]
 
 -- Those of them a row's pattern admits: the shares whose putter its subject
 -- admits, each cut to the kind it names. CR 614.16's rows name no kind (Doubling
@@ -4219,7 +4218,7 @@ preventsInRange gs controller pat rewrite de = case controller of
             || Maybe.isJust (DamagePattern.whichRecipient pat)
             || Maybe.isJust (DamagePattern.boundRecipient pat)
             || rewrite == DamageRewrite.PreventRemovingShieldCounter
-        sourceWithin = case DamageEvent.dealtByController de Applicative.<|> Projection.controllerOf (DamageEvent.source de) gs of
+        sourceWithin = case Foldable.asum [DamageEvent.dealtByController de, Projection.controllerOf (DamageEvent.source de) gs] of
           Nothing -> True
           Just pid -> Game.inRangeOf you pid gs
         recipientWithin = recipientInRange gs you (DamageEvent.target de)

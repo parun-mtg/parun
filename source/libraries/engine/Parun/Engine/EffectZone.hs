@@ -17,7 +17,7 @@
 -- type.
 module Parun.Engine.EffectZone where
 
-import Control.Applicative ((<|>))
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Engine.Game as Game
@@ -328,7 +328,7 @@ zonesFunctionedAgainst itself delayed effect = case effect of
   Effect.ArmDelayedTrigger arm ->
     case delayed of
       Nothing -> Set.empty
-      Just named -> case Game.carriedDelayedAbility arm <|> Map.lookup (ArmDelayedTrigger.name arm) named of
+      Just named -> case Foldable.asum [Game.carriedDelayedAbility arm, Map.lookup (ArmDelayedTrigger.name arm) named] of
         Nothing -> Set.empty
         Just ability -> foldMap (zonesFunctionedAgainst itself Nothing) (Modal.allEffects (TriggeredAbility.modal ability))
   Effect.AffectPlayers {} -> Set.empty

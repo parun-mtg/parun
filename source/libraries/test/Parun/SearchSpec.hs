@@ -7,7 +7,6 @@
 -- priority decision or combat declaration, and playouts of one decision.
 module Parun.SearchSpec where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.Except as Except
@@ -592,7 +591,7 @@ aiming s registry spell related = do
   mountain <- S.printingOf s registry "Mountain"
   forest <- S.printingOf s registry "Forest"
   let deck = Deck.fromCards (Map.fromList [(bear, 16), (cast, 4), (mountain, 4), (forest, 8)])
-      side gs recipient = Recipient.playerOf recipient <|> ((`Projection.View.controllerOf` gs) =<< Recipient.objectOf recipient)
+      side gs recipient = Foldable.asum [Recipient.playerOf recipient, (`Projection.View.controllerOf` gs) =<< Recipient.objectOf recipient]
       both gs chooser legal = any (\r -> side gs r == Just chooser) legal && any (maybe False (/= chooser) . side gs) legal
       named gs oid = Set.member (CardName.MkCardName (Text.pack spell)) (ProjectedCharacteristics.names (Projection.project oid gs))
   (gs, (chooser, asked :: Asked.Asked GameState.GameState (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)))) <- capturingIn s (deck NonEmpty.:| [deck]) 3 ("targets for " <> spell <> " on both sides") $ \asked -> case Asked.prompt asked of

@@ -2,7 +2,6 @@
 -- handler in it sends. Pure, so a view is built and tested natively.
 module Parun.Web.Html where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
@@ -115,7 +114,7 @@ along event path html = case html of
             n <- Natural.toInt i
             child <- Seq.lookup n . childList $ children node
             below <- along event rest child
-            Just $ below <|> own
+            Just $ Foldable.asum [below, own]
 
 -- | The view as HTML source, escaped; event handlers are left out, since the
 -- page dispatches events itself.

@@ -8,10 +8,10 @@
 -- being guessed at.
 module Parun.Ingest where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -169,7 +169,7 @@ stamp :: (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text)
 stamp (exact, byFace) card =
   card {Card.faces = fmap (\face -> maybe face (\text -> face {Face.oracleText = Just text}) (lookupFace (CardName.unwrap (Face.name face)))) (Card.faces card)}
   where
-    lookupFace name = Map.lookup (cardKey card, name) exact Applicative.<|> Map.lookup name byFace
+    lookupFace name = Foldable.asum [Map.lookup (cardKey card, name) exact, Map.lookup name byFace]
 
 -- | A line of normalised Oracle text as the keyword it names: a bare one, or
 -- one whose payload is a number, a mana cost (CR 107.4) or both, read by

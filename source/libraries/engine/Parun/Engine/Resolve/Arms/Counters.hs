@@ -5,7 +5,6 @@
 -- constructor's fields.
 module Parun.Engine.Resolve.Arms.Counters where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
@@ -1188,7 +1187,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                                         | otherwise -> filtered
                                       MoveSpread.Exactly -> topUp (Map.filter (> 0) unplaced) filtered
                                       MoveSpread.OneKind n ->
-                                        case Map.lookupMin (Map.unionsWith (+) (Map.elems filtered)) <|> Map.lookupMin offered of
+                                        case Foldable.asum [Map.lookupMin (Map.unionsWith (+) (Map.elems filtered)), Map.lookupMin offered] of
                                           Nothing -> Map.empty
                                           Just (kind, _) ->
                                             let owed = min n (Map.findWithDefault 0 kind offered)

@@ -21,7 +21,6 @@
 -- an import cycle.
 module Parun.Engine.Event where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
@@ -2459,7 +2458,7 @@ playFromOutside settle pid oid shown = do
       let owner = Object.owner obj
           start = Bookkeeping.nextTimestamp (GameState.bookkeeping gs)
           spend = spendOutside owner card
-          kept o = o {Object.face = shown, Object.identity = Object.identity obj <|> Object.identity o, Object.duplicate = Object.duplicate obj <|> Object.duplicate o}
+          kept o = o {Object.face = shown, Object.identity = Foldable.asum [Object.identity obj, Object.identity o], Object.duplicate = Foldable.asum [Object.duplicate obj, Object.duplicate o]}
       land <- State.state (mintCard owner (Just pid) printingId Zone.Battlefield LibraryPosition.defaultValue TapState.Untapped)
       State.modify' (\g -> g {GameState.objects = Map.adjust kept land (GameState.objects g)})
       refusal <- runEntry settle (Just Zone.Battlefield) Nothing Set.empty land
@@ -2627,7 +2626,7 @@ bringInFrom (zone, position) pid outerId gs = case Map.lookup outerId (GameState
   Just entry ->
     let -- CR 108.3: each card keeps the identity it had out there, and the
         -- fresh one stands only where it had none.
-        kept card obj = (Game.representComponent (MergeComponent.OfCard card) obj) {Object.identity = ComponentCard.identity card <|> Object.identity obj}
+        kept card obj = (Game.representComponent (MergeComponent.OfCard card) obj) {Object.identity = Foldable.asum [ComponentCard.identity card, Object.identity obj]}
         mint card (oids, g) =
           let (oid, g1) = mintCard pid Nothing (ComponentCard.printing card) zone position TapState.Untapped g
            in (oids <> [oid], g1 {GameState.objects = Map.adjust (kept card) oid (GameState.objects g1)})
@@ -3361,7 +3360,7 @@ arrivingAfter gs candidate before after arriving =
   case (Replacement.asZoneChange before, fmap ZoneChange.to (Replacement.asZoneChange after)) of
     (Just zc, Just new) | new /= ZoneChange.to zc -> Maybe.fromMaybe [] $ do
       let oid = ZoneChange.departed zc
-      putter <- ReplacementCandidate.controller candidate <|> fmap Object.owner (Game.lookupObject oid gs)
+      putter <- Foldable.asum [ReplacementCandidate.controller candidate, fmap Object.owner (Game.lookupObject oid gs)]
       WithCounters.MkWithCounters counters <- arrivalCounters candidate
       pure
         [ (CounterCause.ByEffect putter, kind, Integer.toNaturalSaturating n)
@@ -9317,7 +9316,7 @@ contestedKept oids = do
   let contest oid = do
         source <- Monad.join (Map.lookup oid (Scratch.contested (GameState.scratch gs)))
         obj <- Game.lookupObject oid gs
-        chooser <- Game.ruleChooser gs =<< (Projection.controllerOf oid gs <|> Just (Object.owner obj))
+        chooser <- Game.ruleChooser gs =<< Foldable.asum [Projection.controllerOf oid gs, Just (Object.owner obj)]
         pure (List.elemIndex chooser (Game.apnapOrder gs), (chooser, source, oid))
       asked = fmap snd (List.sortOn fst (Maybe.mapMaybe contest (ListUtils.nubOrd oids)))
   Monad.forM_ asked $ \(chooser, source, oid) -> do
@@ -10256,7 +10255,7 @@ changeZoneWithCause settle discarded asOf batch oid requestedDest requestedPosit
               -- ceases by CR 111.7 and holds no timestamp anyone reads.
               Monad.when (dest == Zone.Exile) $ do
                 placed <- State.get
-                let exiler = Maybe.fromMaybe lastController ((exiledBy >>= \replacer -> Projection.controllerOf replacer placed) <|> under)
+                let exiler = Maybe.fromMaybe lastController (Foldable.asum [exiledBy >>= \replacer -> Projection.controllerOf replacer placed, under])
                     cards = [arrival | (arrival, Just component) <- zip (newId : Foldable.toList trailingIds0) (leading : fmap Just (Foldable.toList trailing)), not (Game.componentIsToken component)]
                 Restamp.orderFor exiler start cards
               -- CR 400.1's command zone is one shared area rather than one per
@@ -11696,7 +11695,7 @@ sacrificeIn settle cause asOf victims = simultaneously $ do
   -- A sacrifice among what replaced a destruction is part of that event
   -- (asPartOf): Crackling Emergence's.
   replaced <- State.gets (Snapshots.replacedDestruction . GameState.snapshots)
-  let gs = Maybe.fromMaybe began (asOf <|> fmap ReplacedDestruction.board replaced)
+  let gs = Maybe.fromMaybe began (Foldable.asum [asOf, fmap ReplacedDestruction.board replaced])
   Monad.forM_ victims $ \(pid, oid) -> do
     live <- State.get
     case Game.lookupObject oid live of
@@ -12784,7 +12783,7 @@ turnFaceDownToBottom kind holder oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
   Just obj ->
     let (fresh, minted) = Game.freshObjectId gs
-     in (Game.overSideDecks kind (Map.insertWith (flip (Seq.><)) holder (Seq.singleton fresh)) minted)
+     in (Game.overSideDecks kind (Map.insertWith (flip (<>)) holder (Seq.singleton fresh)) minted)
           { GameState.command = Set.delete oid (GameState.command minted),
             GameState.objects = Map.insert fresh (Object.newIncarnation obj) (Map.delete oid (GameState.objects minted)),
             GameState.snapshots = (GameState.snapshots minted) {Snapshots.lastKnown = maybe id (Map.insert oid) (lastKnownRecord gs oid) (Snapshots.lastKnown (GameState.snapshots minted))}
@@ -13432,7 +13431,7 @@ candidateCause candidate = fmap (\controller -> Cause.MkCause controller (Replac
 -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
 -- replacement substitutes".
 substitutedCause :: ReplacementCandidate.ReplacementCandidate -> Maybe Cause.Cause -> Maybe Cause.Cause
-substitutedCause candidate replaced = replaced <|> candidateCause candidate
+substitutedCause candidate replaced = Foldable.asum [replaced, candidateCause candidate]
 
 -- causedBy for what a replacement row does in an event's place
 -- (candidateCause), `body` handed the replaced event's cause.

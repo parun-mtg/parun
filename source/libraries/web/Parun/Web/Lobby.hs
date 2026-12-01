@@ -7,7 +7,6 @@
 -- and the clock.
 module Parun.Web.Lobby where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
@@ -340,7 +339,7 @@ membersOf lobby team = filter ((== team) . teamAt lobby) [0 .. Natural.toIntSatu
 emperorOf :: Lobby -> Natural.Type.Natural -> Maybe Int
 emperorOf lobby team =
   let members = membersOf lobby team
-   in Monad.mfilter (`elem` members) (Map.lookup team (emperors lobby)) Applicative.<|> Maybe.listToMaybe (drop (length members `div` 2) members)
+   in Foldable.asum [Monad.mfilter (`elem` members) (Map.lookup team (emperors lobby)), Maybe.listToMaybe (drop (length members `div` 2) members)]
 
 -- | The teams some seat is on, in order.
 teamsSeated :: Lobby -> [Natural.Type.Natural]

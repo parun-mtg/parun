@@ -4,7 +4,6 @@
 -- with it.
 module Parun.Web.Card where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
@@ -424,7 +423,7 @@ oracle lookUp o = do
       faces = shown <> others
       -- The characteristics the names came from (Wording.cardNames), and
       -- ownEffects is beside whichever they are.
-      now = ObjectView.face o Applicative.<|> ObjectView.characteristics o
+      now = Foldable.asum [ObjectView.face o, ObjectView.characteristics o]
       -- The faces it shows whose characteristics it has, by their names: a
       -- split card's halves off the stack (CR 709.4), the half cast (CR
       -- 709.3b), a Room's unlocked doors (CR 709.5); and those together.

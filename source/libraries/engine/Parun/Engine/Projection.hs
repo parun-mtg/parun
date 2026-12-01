@@ -5,7 +5,6 @@
 -- the same Projection alias.
 module Parun.Engine.Projection where
 
-import qualified Control.Applicative as Applicative
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -1028,7 +1027,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- player. CR 701.15d's second goad by the same player is Set.insert
         -- doing nothing.
         Modification.Goaded goader ->
-          pc {PC.goadedBy = foldr Set.insert (PC.goadedBy pc) (goader Applicative.<|> View.controllerOf src gs)}
+          pc {PC.goadedBy = foldr Set.insert (PC.goadedBy pc) (Foldable.asum [goader, View.controllerOf src gs])}
 
 -- CR 201.5a: the granter's id (Binding.grantingPermanent) baked into the
 -- effects of an ability it grants, as Filter.bakeCost bakes it into the cost:
@@ -1257,7 +1256,7 @@ fullTextFrom :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC
 fullTextFrom from pc =
   (exchangeTextBoxFrom from pc)
     { PC.names = PC.names from,
-      PC.manaCost = PC.manaCost from Applicative.<|> PC.manaCost pc,
+      PC.manaCost = Foldable.asum [PC.manaCost from, PC.manaCost pc],
       PC.manaValue = maybe (PC.manaValue pc) (const (PC.manaValue from)) (PC.manaCost from),
       PC.colors = PC.colors from,
       PC.supertypes = PC.supertypes from,
@@ -1886,7 +1885,7 @@ projectWithLastKnown pcs oid gs = case Game.lastKnownOf oid gs of
 -- component as well.
 declaredDelayedAbility :: ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 declaredDelayedAbility source name gs =
-  Map.lookup name (PC.delayedAbilities (projectWithLastKnown Map.empty source gs)) Applicative.<|> Game.declaredDelayedAbility source name gs
+  Foldable.asum [Map.lookup name (PC.delayedAbilities (projectWithLastKnown Map.empty source gs)), Game.declaredDelayedAbility source name gs]
 
 -- CR 113.7a: the declarations an ability freezes as it is activated or
 -- triggers -- its source's projected ones (CR 707.2), with the source's last
@@ -1909,7 +1908,7 @@ armedDelayedAbility resolving source arm gs =
       -- no object to name it (CR 605.3b), so its arms carry theirs
       -- (carryingDelayed).
       frozen = frozenDelayed resolving gs >>= \(reader, delayed) -> Map.lookup name (Binding.delayedAsRead reader delayed)
-   in Game.carriedDelayedAbility arm Applicative.<|> frozen Applicative.<|> declaredDelayedAbility source name gs
+   in Foldable.asum [Game.carriedDelayedAbility arm, frozen, declaredDelayedAbility source name gs]
 
 -- CR 113.7a / 613.1f: `effect` with each delayed ability it arms by name
 -- carried instead (Game.carriedDelayedAbility): the one the name means to
@@ -2205,7 +2204,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- outliving its source keeps it.
         -- data/scenarios/goad/balefang-the-unslayable-token-stays-goaded-by-bob-after-balefang-dies.json
         -- proves it.
-        Modification.Goaded goader -> Just (Modification.Goaded (goader Applicative.<|> Filter.perspective context))
+        Modification.Goaded goader -> Just (Modification.Goaded (Foldable.asum [goader, Filter.perspective context]))
 
 -- Every Quantity a modification carries, in order. A new Quantity field goes here
 -- as well as in freezeQuantities -- the compiler forces the arm, not its content.

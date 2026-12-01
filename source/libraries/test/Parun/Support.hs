@@ -1057,7 +1057,7 @@ addLibraryCard printing pid gs =
    in ( oid,
         gs2
           { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.library = Map.insertWith (Seq.><) pid (Seq.singleton oid) (GameState.library gs2)
+            GameState.library = Map.insertWith (<>) pid (Seq.singleton oid) (GameState.library gs2)
           }
       )
 
@@ -1077,7 +1077,7 @@ addGraveyardCard printing pid gs =
    in ( oid,
         gs2
           { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.graveyard = Map.insertWith (flip (Seq.><)) pid (Seq.singleton oid) (GameState.graveyard gs2)
+            GameState.graveyard = Map.insertWith (flip (<>)) pid (Seq.singleton oid) (GameState.graveyard gs2)
           }
       )
 
@@ -1132,7 +1132,7 @@ addHandCard printing pid gs =
    in ( oid,
         gs2
           { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.hand = Map.insertWith (Seq.><) pid (Seq.singleton oid) (GameState.hand gs2)
+            GameState.hand = Map.insertWith (<>) pid (Seq.singleton oid) (GameState.hand gs2)
           }
       )
 

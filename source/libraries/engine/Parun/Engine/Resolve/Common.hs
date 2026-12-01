@@ -3,7 +3,6 @@
 -- against them in parallel.
 module Parun.Engine.Resolve.Common where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
@@ -644,7 +643,7 @@ armsReflexive resolving source effect gs = case effect of
     maybe
       False
       ((== TriggerCondition.Reflexive) . TriggeredAbility.condition)
-      (Projection.armedDelayedAbility resolving source arm gs <|> Keyword.mintedDelayedAbility (ArmDelayedTrigger.name arm))
+      (Foldable.asum [Projection.armedDelayedAbility resolving source arm gs, Keyword.mintedDelayedAbility (ArmDelayedTrigger.name arm)])
   _ -> False
 
 -- The players a PlayerRef names, in CR 101.4's APNAP order -- playerRefPlayers
@@ -2660,7 +2659,7 @@ causeOf resolving source controller gs =
     { Cause.controller = controller,
       Cause.source = source,
       Cause.keyword = Event.keywordOf resolving gs,
-      Cause.kind = onStackKind resolving gs <|> riding
+      Cause.kind = Foldable.asum [onStackKind resolving gs, riding]
     }
   where
     riding = case Scratch.causing (GameState.scratch gs) of

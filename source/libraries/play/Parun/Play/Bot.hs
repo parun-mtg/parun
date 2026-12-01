@@ -79,7 +79,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
       fmap (fmap (\attacker -> (blocker, Set.singleton attacker))) (Generator.pick (Nothing NonEmpty.:| fmap Just blockable))
   Prompt.ChooseTargets _ _ _ slots -> traverse (\(count, legal) -> fmap (Set.fromList . List.genericTake count) (Generator.shuffle (Set.toList legal))) slots
   Prompt.ChooseManaSource _ _ _ sources _ -> fmap Just (Generator.pick sources)
-  Prompt.ChooseExtraManaSource _ _ sources -> Generator.pick (Nothing NonEmpty.<| fmap Just sources)
+  Prompt.ChooseExtraManaSource _ _ sources -> Generator.pick (NonEmpty.cons Nothing (fmap Just sources))
   Prompt.ChooseManaToSpend _ _ units -> Generator.pick units
   Prompt.ChooseManaSpentOnX _ _ _ shares -> Generator.pick shares
   Prompt.ChooseX _ _ _ _ least greatest -> fmap XDecision.Announces (Generator.between least greatest)
@@ -229,7 +229,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseDistributedMovedCounters _ _ _ spread offered recipients -> spreadMoved spread offered (NonEmpty.toList recipients)
   -- CR 608.2d: any branch left to choose, or neither where each branch
   -- carries its own decline.
-  Prompt.ChooseClause _ _ _ _ branches neither _ -> Generator.pick ((if neither then (Nothing NonEmpty.<|) else id) (fmap Just branches))
+  Prompt.ChooseClause _ _ _ _ branches neither _ -> Generator.pick ((if neither then NonEmpty.cons Nothing else id) (fmap Just branches))
   Prompt.ChooseGuess {} -> Generator.pick (GuessAnswer.Holds NonEmpty.:| [GuessAnswer.DoesNotHold])
   -- CR 107.1c: an unbounded number, a bid's included, reaches one past its
   -- floor, so a bid tops the high bid by one or declines.
@@ -272,7 +272,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseRingBearer _ _ candidates -> Generator.pick candidates
   Prompt.ChooseRoom _ _ _ rooms -> Generator.pick rooms
   Prompt.ChooseSticker _ _ _ stickers -> Generator.pick stickers
-  Prompt.ChooseVote _ _ _ choices abstain -> Generator.pick ((if abstain then (Nothing NonEmpty.<|) else id) (fmap Just choices))
+  Prompt.ChooseVote _ _ _ choices abstain -> Generator.pick ((if abstain then NonEmpty.cons Nothing else id) (fmap Just choices))
   -- Any index into the offer.
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (Asked.prompt asked) (NonEmpty.toList events)
   Prompt.ChooseDieResult _ _ _ results -> indexInto (Asked.prompt asked) (NonEmpty.toList results)
@@ -423,7 +423,7 @@ reachCounts values = case values of
         count total
           | total <= least = 2 ^ List.length values
           | otherwise = Map.findWithDefault 0 total table
-     in count NonEmpty.<| later
+     in NonEmpty.cons count later
 
 -- | Any of the items in any order, each such sequence equally likely: its
 -- length drawn by how many sequences have it, then its members.

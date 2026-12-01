@@ -298,7 +298,7 @@ handCards printing pid k gs =
                 }
          in g1
               { GameState.objects = Map.insert oid obj (GameState.objects g1),
-                GameState.hand = Map.insertWith (Seq.><) pid (Seq.singleton oid) (GameState.hand g1)
+                GameState.hand = Map.insertWith (<>) pid (Seq.singleton oid) (GameState.hand g1)
               }
    in List.foldl' (\g _ -> addOne g) gs [1 .. k]
 

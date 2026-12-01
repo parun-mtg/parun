@@ -2,7 +2,6 @@
 
 module Parun.Engine.Game where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
@@ -1443,11 +1442,11 @@ insertIntoZone :: Zone.Zone -> LibraryPosition.LibraryPosition -> PlayerId.Playe
 insertIntoZone zone position pid oid gs = case zone of
   Zone.Library ->
     let onto = case position of
-          LibraryPosition.Top -> (Seq.><)
-          LibraryPosition.Bottom -> flip (Seq.><)
+          LibraryPosition.Top -> (<>)
+          LibraryPosition.Bottom -> flip (<>)
      in gs {GameState.library = Map.insertWith onto pid (Seq.singleton oid) (GameState.library gs)}
-  Zone.Hand -> gs {GameState.hand = Map.insertWith (flip (Seq.><)) pid (Seq.singleton oid) (GameState.hand gs)}
-  Zone.Graveyard -> gs {GameState.graveyard = Map.insertWith (flip (Seq.><)) pid (Seq.singleton oid) (GameState.graveyard gs)}
+  Zone.Hand -> gs {GameState.hand = Map.insertWith (flip (<>)) pid (Seq.singleton oid) (GameState.hand gs)}
+  Zone.Graveyard -> gs {GameState.graveyard = Map.insertWith (flip (<>)) pid (Seq.singleton oid) (GameState.graveyard gs)}
   Zone.Battlefield -> gs {GameState.battlefield = Set.insert oid (GameState.battlefield gs)}
   Zone.Exile -> gs {GameState.exile = Set.insert oid (GameState.exile gs)}
   Zone.Command -> gs {GameState.command = Set.insert oid (GameState.command gs)}
@@ -1866,7 +1865,7 @@ faceUpCopiable value oid gs = do
 -- (Object.duplicate), which outlive CR 400.7 where a stamp does not. Every read
 -- of an object's stamp goes through here, so the two cannot drift.
 copyStampOf :: Object.Object -> Maybe PC.ProjectedCharacteristics
-copyStampOf obj = Binding.copyOf (Object.bindings obj) Applicative.<|> Object.duplicate obj
+copyStampOf obj = Foldable.asum [Binding.copyOf (Object.bindings obj), Object.duplicate obj]
 
 -- CR 707.2 / 601.2a-f / 601.3: `face` with the cast-time values its copy stamp
 -- carries laid over it -- mana cost, additional and alternative costs, its own
@@ -1958,8 +1957,10 @@ castingFaceNamed obj card name = case copyStampOf obj >>= stampHalfNamed name of
 -- names.
 stampHalfNamed :: CardName.CardName -> PC.ProjectedCharacteristics -> Maybe (Face.Face Card.Type.Card)
 stampHalfNamed name stamp =
-  (PC.halves stamp >>= Card.faceNamed name)
-    Applicative.<|> List.find ((== name) . Face.name) (Maybe.maybeToList (PC.alternativeSpell stamp))
+  Foldable.asum
+    [ PC.halves stamp >>= Card.faceNamed name,
+      List.find ((== name) . Face.name) (Maybe.maybeToList (PC.alternativeSpell stamp))
+    ]
 
 -- CR 709.3b / 716.3b / 721.3b: the stamp's half this object's chosen name
 -- (Object.face) singles out, the one a spell cast off castableFacesOf above has.
@@ -2322,7 +2323,7 @@ declaredDelayedAbility source name gs =
               (Maybe.mapMaybe (Map.lookup name . Face.delayedAbilities) . NonEmpty.toList . Card.Type.faces)
               (cardsOfWithLastKnown source gs)
           )
-   in onFace Applicative.<|> onCard
+   in Foldable.asum [onFace, onCard]
 
 -- CR 603.7a: the delayed ability an arm CARRIES (ArmDelayedTrigger.ability),
 -- which a quoted ability's arm does so the text travels with every grant and
@@ -3752,7 +3753,7 @@ castsBefore spell gs =
 -- log this is. castsBefore above shares the scope for that reason.
 casterOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 casterOf spell gs =
-  (Object.castBy =<< lookupObject spell gs) Applicative.<|> logged
+  Foldable.asum [Object.castBy =<< lookupObject spell gs, logged]
   where
     logged =
       fmap SpellWasCast.player
@@ -4864,7 +4865,7 @@ manaExpendedThisTurn gs pid =
   let reached event = case event of
         GameEvent.Expended expended | Expended.player expended == pid -> Just (Expended.after expended)
         _ -> Nothing
-   in Maybe.fromMaybe 0 (Foldable.foldl' (\latest logged -> reached (LoggedEvent.event logged) Applicative.<|> latest) Nothing (Turn.eventsThisTurn gs))
+   in Maybe.fromMaybe 0 (Foldable.foldl' (\latest logged -> Foldable.asum [reached (LoggedEvent.event logged), latest]) Nothing (Turn.eventsThisTurn gs))
 
 -- CR 508.1a / 608.2i: how many distinct creatures this player declared as
 -- attackers this turn, one declared in two combat phases once (Windbrisk

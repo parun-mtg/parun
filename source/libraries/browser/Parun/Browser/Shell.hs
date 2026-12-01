@@ -3,12 +3,12 @@
 -- batch at a time while no tap waits.
 module Parun.Browser.Shell where
 
-import Control.Applicative ((<|>))
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.IORef as IORef
 import qualified Data.List as List
@@ -216,7 +216,7 @@ follow shell next =
 lobbyHolding :: Shell -> Maybe Text.Text -> IO Lobby.Lobby
 lobbyHolding shell deck = do
   last' <- IORef.readIORef (yourDeck shell)
-  pure (maybe Lobby.new Lobby.holding (deck <|> last'))
+  pure (maybe Lobby.new Lobby.holding (Foldable.asum [deck, last']))
 
 -- | A screen under the top bar, in this section.
 framed :: Bar.Section -> Html.Html Screen.Event -> Html.Html Screen.Event

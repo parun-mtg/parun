@@ -6,7 +6,6 @@
 -- the test suite's gameplay harness.
 module Parun.Scenario where
 
-import Control.Applicative ((<|>))
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Class as Trans
@@ -601,7 +600,7 @@ rehearse timeline board game = do
 
 rehearsalOf :: Seq.Seq Timed.Timed -> Staged.Staged -> Rehearsal
 rehearsalOf timeline board =
-  let add queue timed = Map.insertWith (flip (Seq.><)) (Timed.when timed) (Seq.singleton timed) queue
+  let add queue timed = Map.insertWith (flip (<>)) (Timed.when timed) (Seq.singleton timed) queue
    in MkRehearsal
         { queues = Foldable.foldl' add Map.empty timeline,
           staged = board,
@@ -2156,7 +2155,7 @@ takeForSource gs key source = do
   qualifiers <- mapM (\(index, timed) -> fmap (\oid -> (index, timed, oid)) (traverse (\ref -> resolveObject ref gs) (Timed.source timed))) moves
   let qualified = List.find (\(_, _, oid) -> oid == Just source) qualifiers
       unqualified = List.find (\(_, _, oid) -> Maybe.isNothing oid) qualifiers
-  pure (fmap (\(index, timed, _) -> (index, timed)) (qualified <|> unqualified))
+  pure (fmap (\(index, timed, _) -> (index, timed)) (Foldable.asum [qualified, unqualified]))
 
 -- | Takes the entry at `index` of the moment's queue, pausing a replay that
 -- has taken as many as it asked for first, at each entry from there on.

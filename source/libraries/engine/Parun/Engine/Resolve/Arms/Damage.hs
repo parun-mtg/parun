@@ -5,7 +5,6 @@
 -- constructor's fields.
 module Parun.Engine.Resolve.Arms.Damage where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
@@ -1517,7 +1516,7 @@ choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePer
             [seat] -> Just seat
             _ -> Nothing
           record seat loop = loop Seq.|> (seat, Set.fromList picked)
-      Monad.forM_ (asked <|> named) $ \seat ->
+      Monad.forM_ (Foldable.asum [asked, named]) $ \seat ->
         Monad.unless (null picked) (State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.loopPicks = fmap (record seat) (Scratch.loopPicks (GameState.scratch g))}}))
       pure picked
     Just chooserRef -> do

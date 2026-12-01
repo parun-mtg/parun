@@ -4,7 +4,6 @@
 -- which layers the continuous effects on top. Split out of it for size.
 module Parun.Engine.Projection.View where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -2569,7 +2568,7 @@ withMergedAbilities donor base =
       -- One box, so at most one side may carry one: the mutating spell's
       -- never does (MTGJSON of 2026-08-23, cards with mutate and a * in
       -- either box, no hit). Base first is arbitrary.
-      PC.characteristicPT = PC.characteristicPT base <|> PC.characteristicPT donor,
+      PC.characteristicPT = Foldable.asum [PC.characteristicPT base, PC.characteristicPT donor],
       -- CR 604.3 / 607.2p: a component's colour-defining ability, its choice
       -- read off the commander card among them (Commander.chosenColorOf).
       PC.definesChosenColor = PC.definesChosenColor base || PC.definesChosenColor donor,
@@ -2948,7 +2947,7 @@ layerTwo grants gs =
       outcome table e =
         let ctrl = controllerIn table
             named = if holdsIn ctrl e then controlNames ctrl gs (ceSource e) (ceAffected e) else Set.empty
-         in (named, cePlayer e <|> ctrl (ceSource e))
+         in (named, Foldable.asum [cePlayer e, ctrl (ceSource e)])
       apply table e = case outcome table e of
         (named, Just pid) -> Set.foldr (`Map.insert` pid) table named
         (_, Nothing) -> table

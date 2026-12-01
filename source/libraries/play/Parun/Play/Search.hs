@@ -8,7 +8,6 @@
 -- every seat.
 module Parun.Play.Search where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
@@ -232,7 +231,7 @@ posterior meta shown =
         let total = sum (fmap fst weights)
          in if total == 0 then Nothing else Just (fmap (Bifunctor.first (/ total)) weights)
       evenly = fmap (\(_, deck) -> (1 / toRational (length meta), deck)) meta
-   in Maybe.fromMaybe evenly (normalised (fmap (\(share, deck) -> (toRational share * likelihood deck, deck)) meta) <|> normalised (fmap (Bifunctor.first toRational) meta))
+   in Maybe.fromMaybe evenly (Foldable.asum [normalised (fmap (\(share, deck) -> (toRational share * likelihood deck, deck)) meta), normalised (fmap (Bifunctor.first toRational) meta)])
 
 -- | CR 400.2: the objects in `owner`'s hand and library `viewer` may not see,
 -- in hand-then-library order.
@@ -542,7 +541,7 @@ deepest oneStep enumerate =
         found | length found <= widest -> Just found
         _ -> Nothing
       shallower = Maybe.catMaybes (takeWhile Maybe.isJust (fmap (within . Just) [1 ..]))
-   in Maybe.fromMaybe (if oneStep then Maybe.mapMaybe NonEmpty.nonEmpty (enumerate (Just 1)) else []) (within Nothing <|> Maybe.listToMaybe (reverse shallower))
+   in Maybe.fromMaybe (if oneStep then Maybe.mapMaybe NonEmpty.nonEmpty (enumerate (Just 1)) else []) (Foldable.asum [within Nothing, Maybe.listToMaybe (reverse shallower)])
 
 -- | Every line of answers `pid` gives once taking `action` at the priority
 -- decision restarted in `world` (Engine.resumePriority), a spell's or an
@@ -1446,9 +1445,9 @@ favouredBy chooser gs polarity recipient = case polarity of
 -- controller, else its owner (CR 108.4a: a card with no controller is its
 -- owner's).
 recipientSide :: GameState.GameState -> Recipient.Recipient -> Maybe PlayerId.PlayerId
-recipientSide gs recipient = Recipient.playerOf recipient <|> (owned =<< Recipient.objectOf recipient)
+recipientSide gs recipient = Foldable.asum [Recipient.playerOf recipient, owned =<< Recipient.objectOf recipient]
   where
-    owned target = Projection.View.controllerOf target gs <|> fmap Object.owner (Engine.Game.lookupObject target gs)
+    owned target = Foldable.asum [Projection.View.controllerOf target gs, fmap Object.owner (Engine.Game.lookupObject target gs)]
 
 -- | The effects the stack object `oid` may carry out: an ability's every
 -- mode's, a spell's face's every mode's (Engine.Modal.allEffects).

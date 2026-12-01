@@ -3,8 +3,8 @@
 
 module Parun.Engine.Replay where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -1584,7 +1584,7 @@ replay responses gs game =
   let step :: Prompt.Prompt r -> State.State (Natural.Type.Natural, [Response.Response], Maybe Desync.Desync) r
       step p = do
         (asked, remaining, desync) <- State.get
-        let stall d = State.put (succ asked, remaining, desync <|> Just d)
+        let stall d = State.put (succ asked, remaining, Foldable.asum [desync, Just d])
         case remaining of
           [] -> do
             stall (Desync.Exhausted asked)

@@ -1,6 +1,5 @@
 module Parun.Engine.Setup where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
@@ -556,7 +555,7 @@ intoSideDeck kind pid oid gs =
       holder = Plane.deckHolder kind pid gs
    in Game.overSideDecks
         kind
-        (Map.insertWith (flip (Seq.><)) holder (Seq.singleton oid))
+        (Map.insertWith (flip (<>)) holder (Seq.singleton oid))
         moved
           { GameState.objects = Map.adjust (\o -> o {Object.zone = Zone.Command}) oid (GameState.objects moved)
           }
@@ -1736,7 +1735,7 @@ funnelBack finalSub parent =
       planarDecksBack
         | GameSettings.singlePlanarDeck (MatchScope.settings (GameState.match parent)) = fmap (const (Seq.fromList (Map.keys planarBack))) (Game.sideDecksOf SideDeck.Planar parent)
         | otherwise = Map.mapWithKey (\pid _ -> ownedIn planarBack pid) (Game.sideDecksOf SideDeck.Planar parent)
-      backKind oid = Game.sideDeckBack oid finalSub Applicative.<|> Game.sideDeckBack oid parent
+      backKind oid = Foldable.asum [Game.sideDeckBack oid finalSub, Game.sideDeckBack oid parent]
       backedDecks kind = Map.filter (not . Seq.null) (Map.fromList [(pid, ownedIn (Map.filterWithKey (\oid _ -> backKind oid == Just kind) backedBack) pid) | pid <- GameState.seating parent])
       -- A commander whose owner departed INSIDE the subgame is recovered to the
       -- zone it left the parent from, not to a library: CR 730.1b keeps the

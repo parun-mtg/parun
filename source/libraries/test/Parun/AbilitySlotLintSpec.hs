@@ -584,7 +584,7 @@ manaYieldSlotOffends :: ActivatedAbility.ActivatedAbility Card.Type.Card (Grante
 manaYieldSlotOffends ability =
   let readOf addition = QuantitySlot.slots (ManaAddition.count addition) <> Map.keysSet (Resolve.productionSlots (ManaAddition.production addition))
       yieldReads = foldMap readOf (Maybe.mapMaybe ManaAbility.manaProduced (Modal.allEffects (ActivatedAbility.modal ability)))
-   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection yieldReads manaPaymentSlots Set.\\ Mana.pricedCostSlots (ActivatedAbility.cost ability)))
+   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection yieldReads manaPaymentSlots `Set.difference` Mana.pricedCostSlots (ActivatedAbility.cost ability)))
 
 -- The slots Parun.Engine.Cost.payComponent's arms bind.
 manaPaymentSlots :: Set.Set SlotName.SlotName
@@ -629,9 +629,9 @@ manaEffectSlotOffends ability =
       unyielded clause = clause {Clause.effects = Seq.filter (Maybe.isNothing . ManaAbility.manaProduced) (Clause.effects clause)}
       otherReads mode =
         let stripped = mode {Mode.clauses = fmap unyielded (Mode.clauses mode)}
-         in Map.keysSet (Resolve.modeSlots stripped) Set.\\ Resolve.definedSlots (Foldable.toList (Mode.allEffects stripped))
+         in Map.keysSet (Resolve.modeSlots stripped) `Set.difference` Resolve.definedSlots (Foldable.toList (Mode.allEffects stripped))
       everyRead = foldMap otherReads (Foldable.toList (Modal.modes modal) <> [Modal.sharedMode modal])
-   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection everyRead (manaPaymentSlots Set.\\ manaPaymentAmountSlots)))
+   in ManaAbility.isManaAbility ability && not (Set.null (Set.intersection everyRead (manaPaymentSlots `Set.difference` manaPaymentAmountSlots)))
 
 -- CR 603.7 / 109.5: does this card arm a delayed ability "on your next turn"
 -- whose condition is not scoped to its controller's turn?

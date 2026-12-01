@@ -1,6 +1,5 @@
 module Parun.Engine.Quantity where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
@@ -265,8 +264,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- its Drizzt Do'Urden pair.
         Quantity.Measure measure ->
           mView >>= \view ->
-            Filter.measureOf measure view
-              <|> if Filter.zeroMissingPowerToughness context && Maybe.isNothing (Filter.playerIdentity view) && elem measure [Measure.Power, Measure.Toughness, Measure.TotalPowerAndToughness] then Just 0 else Nothing
+            Foldable.asum
+              [ Filter.measureOf measure view,
+                if Filter.zeroMissingPowerToughness context && Maybe.isNothing (Filter.playerIdentity view) && elem measure [Measure.Power, Measure.Toughness, Measure.TotalPowerAndToughness] then Just 0 else Nothing
+              ]
         -- Alchemy's intensity, read off the same view in every zone: Static
         -- Discharge reads its own on the stack.
         Quantity.Intensity -> mView >>= Filter.intensity
@@ -351,7 +352,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Parun.OutsideTheGameSpec's Synthetic Subgame Tithe case proves it.
         Quantity.InSlot slot ->
           let boundOn holder = Binding.amountOf slot (maybe (Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)) Object.bindings (Game.lookupObject holder gs))
-           in fmap toInteger ((mOid >>= boundOn) <|> boundOn announcedOn <|> Map.lookup slot (Filter.boundAmounts context) <|> Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs)))
+           in fmap toInteger (Foldable.asum [mOid >>= boundOn, boundOn announcedOn, Map.lookup slot (Filter.boundAmounts context), Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs))])
         -- CR 601.2d: the recipient's part of the slot's announced division, which
         -- the caller applying the effect to that recipient hands over.
         Quantity.Share slot -> fmap toInteger (Map.lookup slot (Filter.shares context))
@@ -513,7 +514,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- PlayerRef.Candidate does there: Jace's Archivist's "the greatest number
         -- of cards a player discarded this way" (data/scenarios'
         -- jaces-archivist-draws-the-most-any-player-discarded-this-way).
-        Quantity.Count c -> Count.evaluate viewOf (\mOid2 view -> evaluateAgainst viewOf context gs announcedOn mOid2 (Just view)) talliesWhatHappened candidateCounters context {Filter.evaluated = mOid, Filter.evaluatedView = mView, Filter.recipient = (mView >>= Filter.playerIdentity) <|> Filter.recipient context} gs c
+        Quantity.Count c -> Count.evaluate viewOf (\mOid2 view -> evaluateAgainst viewOf context gs announcedOn mOid2 (Just view)) talliesWhatHappened candidateCounters context {Filter.evaluated = mOid, Filter.evaluatedView = mView, Filter.recipient = Foldable.asum [mView >>= Filter.playerIdentity, Filter.recipient context]} gs c
         -- CR 106.4: the mana-pool fold (Parun.Engine.ManaCount). Takes the ViewOf but
         -- not the second injection the Count arm above does: a mana unit has no
         -- characteristics for a projection to describe, so the view is there only to
@@ -914,7 +915,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           let judged = context {Filter.evaluated = mOid, Filter.evaluatedView = mView}
               dealtTo ev = all (\pids -> any (`elem` pids) (Recipient.playerOf (DamageEvent.target ev))) recipients
               admits ev = all (== DamageEvent.kind ev) kind && all (Filter.matches judged (Filter.dealtByView ev)) by && dealtTo ev
-          fmap (toInteger . Game.damageDealtThisTurn direction admits gs) (mOid <|> (mView >>= Filter.identity))
+          fmap (toInteger . Game.damageDealtThisTurn direction admits gs) (Foldable.asum [mOid, mView >>= Filter.identity])
         -- CR 508.3b: how many of that player's opponents they declared attacked this
         -- combat phase. LifeTotal's arm in shape -- live, one player only, resolved
         -- through the same playersOf, and Nothing for a reference naming
@@ -1137,7 +1138,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- tally window nothing prints" keeps it out of card data.
         Quantity.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility act) which) -> do
           oid <- mOid
-          obj <- Game.lookupObject oid gs <|> Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))
+          obj <- Foldable.asum [Game.lookupObject oid gs, Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))]
           pure . toInteger $ case act of
             AbilityAct.Resolved ->
               length (filter (== Object.source obj) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Game.turnLog which (Filter.perspective context) gs))))
@@ -1173,7 +1174,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- data/scenarios' free-range-chicken scenarios prove it.
         Quantity.RollTotalsThisTurn tally -> do
           oid <- mOid
-          obj <- Game.lookupObject oid gs <|> Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))
+          obj <- Foldable.asum [Game.lookupObject oid gs, Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))]
           pids <- historyPlayersOf (RollTotalsThisTurn.roller tally)
           total <- recur (RollTotalsThisTurn.total tally)
           let earlier past =

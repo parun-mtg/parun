@@ -5,7 +5,6 @@
 -- (Parun.Browser.Shell) lists them and moves between these.
 module Parun.Browser.Replay where
 
-import Control.Applicative ((<|>))
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
@@ -157,8 +156,8 @@ viewer page moved registry name played scenario given = do
             Web.Replay.MkScrub -> maybe (go playing at stop viewing reading) (moveTo . min count) (Read.readMaybe (Text.unpack value))
             Web.Replay.MkPlay on -> go (on && at < count) at stop viewing reading
             Web.Replay.MkSeat pid -> go playing at stop pid reading
-            Web.Replay.MkTable (Web.Question.MkRead object) -> go playing at stop viewing (readingOf object True <|> reading)
-            Web.Replay.MkTable (Web.Question.MkPeek object) | not held -> go playing at stop viewing (readingOf object False <|> reading)
+            Web.Replay.MkTable (Web.Question.MkRead object) -> go playing at stop viewing (Foldable.asum [readingOf object True, reading])
+            Web.Replay.MkTable (Web.Question.MkPeek object) | not held -> go playing at stop viewing (Foldable.asum [readingOf object False, reading])
             Web.Replay.MkTable Web.Question.MkUnpeek | not held -> go playing at stop viewing Nothing
             Web.Replay.MkTable Web.Question.MkClose -> go playing at stop viewing Nothing
             Web.Replay.MkDownload k -> mapM_ (downloadPlayed k) played >> go playing at stop viewing reading

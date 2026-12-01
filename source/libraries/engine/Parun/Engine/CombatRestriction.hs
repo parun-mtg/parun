@@ -24,7 +24,7 @@
 -- second are both resolved here, so neither crosses into Parun.Engine.Combat.
 module Parun.Engine.CombatRestriction where
 
-import qualified Control.Applicative as Applicative
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -425,7 +425,7 @@ attackLimit gs =
         _ -> Nothing
       atSource row@(source, _, restriction) = case attackingMoreThan restriction of
         Just (n, Just AttackLimitScope.Source)
-          | not (lifted (Battle.protectorOf source gs Applicative.<|> Projection.controllerOf source gs) gs row) -> Just (AttackedPermanent source, n)
+          | not (lifted (Foldable.asum [Battle.protectorOf source gs, Projection.controllerOf source gs]) gs row) -> Just (AttackedPermanent source, n)
         _ -> Nothing
       tightest select = List.foldl' tighter Nothing . Maybe.mapMaybe select
       forSeat player = tightest (scopedAt player) (filter (not . lifted (Just player) gs) rows)

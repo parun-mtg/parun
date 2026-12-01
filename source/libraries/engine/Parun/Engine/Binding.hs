@@ -1,6 +1,5 @@
 module Parun.Engine.Binding where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
@@ -1879,7 +1878,7 @@ mergePaid =
   let recipientsOf b = Maybe.fromMaybe Set.empty (Binding.targets b)
       merge a b =
         (paidRecipients (Set.union (recipientsOf a) (recipientsOf b)))
-          { Binding.amount = ((+) <$> Binding.amount a <*> Binding.amount b) <|> Binding.amount a <|> Binding.amount b
+          { Binding.amount = Foldable.asum [(+) <$> Binding.amount a <*> Binding.amount b, Binding.amount a, Binding.amount b]
           }
    in Map.unionWith merge
 
@@ -2037,7 +2036,7 @@ objectsOfSlots = Map.filter (not . Set.null) . fmap (Set.fromList . Maybe.mapMay
 -- The copy snapshot stored on an object, if any (CR 707.2): a copy effect's
 -- stamp, over the object's own (`ownCopySource`).
 copyOf :: Map.Map SlotName.SlotName Binding.Binding -> Maybe ProjectedCharacteristics.ProjectedCharacteristics
-copyOf m = Binding.copy =<< (Map.lookup copySource m <|> Map.lookup ownCopySource m)
+copyOf m = Binding.copy =<< Foldable.asum [Map.lookup copySource m, Map.lookup ownCopySource m]
 
 -- A copy effect's stamp alone, without the object's own values beneath it
 -- (CR 707.2, 613.2a).
@@ -2175,15 +2174,15 @@ fromAnnounced = fmap (\n -> Binding.empty {Binding.amount = Just n})
 mergeBinding :: Binding.Binding -> Binding.Binding -> Binding.Binding
 mergeBinding a b =
   Binding.MkBinding
-    { Binding.targets = Binding.targets a <|> Binding.targets b,
-      Binding.amount = Binding.amount a <|> Binding.amount b,
-      Binding.modes = Binding.modes a <|> Binding.modes b,
-      Binding.copy = Binding.copy a <|> Binding.copy b,
-      Binding.objects = Binding.objects a <|> Binding.objects b,
-      Binding.sticker = Binding.sticker a <|> Binding.sticker b,
-      Binding.votes = Binding.votes a <|> Binding.votes b,
-      Binding.division = Binding.division a <|> Binding.division b,
-      Binding.perMember = Binding.perMember a <|> Binding.perMember b
+    { Binding.targets = Foldable.asum [Binding.targets a, Binding.targets b],
+      Binding.amount = Foldable.asum [Binding.amount a, Binding.amount b],
+      Binding.modes = Foldable.asum [Binding.modes a, Binding.modes b],
+      Binding.copy = Foldable.asum [Binding.copy a, Binding.copy b],
+      Binding.objects = Foldable.asum [Binding.objects a, Binding.objects b],
+      Binding.sticker = Foldable.asum [Binding.sticker a, Binding.sticker b],
+      Binding.votes = Foldable.asum [Binding.votes a, Binding.votes b],
+      Binding.division = Foldable.asum [Binding.division a, Binding.division b],
+      Binding.perMember = Foldable.asum [Binding.perMember a, Binding.perMember b]
     }
 
 -- CR 400.7h: `recipient` with a naming of `old` renamed to `new`, keeping its

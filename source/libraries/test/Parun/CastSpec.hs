@@ -523,7 +523,7 @@ handInPlay printing board =
           }
    in ( g2
           { GameState.objects = Map.insert oid obj (GameState.objects g2),
-            GameState.hand = Map.insertWith (Seq.><) S.alice (Seq.singleton oid) (GameState.hand g2),
+            GameState.hand = Map.insertWith (<>) S.alice (Seq.singleton oid) (GameState.hand g2),
             GameState.turn =
               (GameState.turn g2)
                 { TurnRegisters.phase = Phase.PrecombatMain,

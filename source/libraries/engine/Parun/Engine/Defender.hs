@@ -9,7 +9,7 @@
 -- of them.
 module Parun.Engine.Defender where
 
-import qualified Control.Applicative as Applicative
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Engine.Battle as Battle
@@ -167,8 +167,10 @@ playerOfAttacker viewOf attacker gs =
 -- creature still attacking.
 defendingPlayerOf :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 defendingPlayerOf viewOf attacker gs =
-  playerOfAttacker viewOf attacker gs
-    Applicative.<|> Map.lookup attacker (Combat.removedDefending (TurnRegisters.combat (GameState.turn gs)))
+  Foldable.asum
+    [ playerOfAttacker viewOf attacker gs,
+      Map.lookup attacker (Combat.removedDefending (TurnRegisters.combat (GameState.turn gs)))
+    ]
 
 -- playerOfAttacker with the target already in hand, for a caller walking
 -- Combat.attackers' own entries (Parun.Engine.Damage).
@@ -182,8 +184,12 @@ defenderOfAttack viewOf attacker target gs = case target of
   -- fallback is a regression fence: no test makes it a battle after the attack.
   AttackTarget.OfPlaneswalker pw
     | onlyBattle viewOf pw gs ->
-        Map.lookup attacker (Combat.attackedProtectedBy (TurnRegisters.combat (GameState.turn gs)))
-          Applicative.<|> playerOf viewOf (AttackTarget.OfBattle pw) gs
+        Foldable.asum
+          [ Map.lookup attacker (Combat.attackedProtectedBy (TurnRegisters.combat (GameState.turn gs))),
+            playerOf viewOf (AttackTarget.OfBattle pw) gs
+          ]
   _ ->
-    Map.lookup attacker (Combat.attackedUnder (TurnRegisters.combat (GameState.turn gs)))
-      Applicative.<|> playerOf viewOf target gs
+    Foldable.asum
+      [ Map.lookup attacker (Combat.attackedUnder (TurnRegisters.combat (GameState.turn gs))),
+        playerOf viewOf target gs
+      ]

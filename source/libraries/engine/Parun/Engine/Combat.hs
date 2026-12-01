@@ -1,10 +1,10 @@
 module Parun.Engine.Combat where
 
-import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -1938,7 +1938,7 @@ becomeBlockedAlone oid gs =
            in -- The status is conferred either way: with no defending player
               -- there is nobody for a CR 509.3c trigger to bind, and CR 509.1h
               -- still says the creature is blocked.
-              case Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid gs Applicative.<|> Maybe.listToMaybe (Defender.defendingPlayers gs) of
+              case Foldable.asum [Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid gs, Maybe.listToMaybe (Defender.defendingPlayers gs)] of
                 Nothing -> blocked
                 -- Blocked by NO creature, which is this road's whole point:
                 -- CR 509.3e's count triggers ask how many creatures block it,
@@ -2750,7 +2750,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
                       own = announceableFor oid
                       -- One announcement is asked nothing either way, so not searched.
                       kept = if null (drop 1 own) then own else filter completes own
-                      options = Maybe.fromMaybe targets (NonEmpty.nonEmpty kept Applicative.<|> NonEmpty.nonEmpty own)
+                      options = Maybe.fromMaybe targets (Foldable.asum [NonEmpty.nonEmpty kept, NonEmpty.nonEmpty own])
                   target <- announceAttackTarget pid oid options
                   announceFrom ((oid, target) : earlier) later
           announceFrom [] offered
@@ -3724,7 +3724,7 @@ declareBlockers perform = do
     State.modify' $ \g ->
       let c = TurnRegisters.combat (GameState.turn g)
           unblocked = filter (\oid -> not (Map.member oid (Combat.blockers c))) (Map.keys (Combat.attackers c))
-          defendingFor oid = Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid g Applicative.<|> Maybe.listToMaybe (Defender.defendingPlayers g)
+          defendingFor oid = Foldable.asum [Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid g, Maybe.listToMaybe (Defender.defendingPlayers g)]
           record h oid = case defendingFor oid of
             Nothing -> h
             Just defending -> Event.recordEvent (GameEvent.AttackerUnblocked (AttackerUnblocked.MkAttackerUnblocked oid defending)) h

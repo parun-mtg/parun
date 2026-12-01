@@ -8,7 +8,6 @@
 -- and never about which card it is.
 module Parun.Engine.Card where
 
-import Control.Applicative ((<|>))
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -505,7 +504,7 @@ merge2 l r =
           -- Unreachable for the same reason and settled the same way: a dungeon card
           -- has no halves, so at most one side carries this. The LEFT half wins where
           -- both somehow do, which is what a record update would have done silently.
-          Face.dungeonEntryQuality = Face.dungeonEntryQuality l <|> Face.dungeonEntryQuality r,
+          Face.dungeonEntryQuality = Foldable.asum [Face.dungeonEntryQuality l, Face.dungeonEntryQuality r],
           Face.castingPermissions = Face.castingPermissions l <> Face.castingPermissions r,
           Face.castingRestrictions = Face.castingRestrictions l <> Face.castingRestrictions r,
           Face.additionalCosts = Face.additionalCosts l <> Face.additionalCosts r,
@@ -753,7 +752,7 @@ unionTypeLines l r =
 -- Maybe's Alternative instance, read left to right: the left half's value if
 -- it has one, the right half's (Just or Nothing) otherwise.
 firstJust :: Maybe a -> Maybe a -> Maybe a
-firstJust l r = l <|> r
+firstJust l r = Foldable.asum [l, r]
 
 -- CR 709.3a: the faces a player may propose to cast. Under Normal the sole
 -- face; under Split every half, because CR 709.3 says "A player chooses which

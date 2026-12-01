@@ -960,7 +960,7 @@ handAppend printing pid gs =
    in ( oid,
         gs2
           { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.hand = Map.insertWith (Seq.><) pid (Seq.singleton oid) (GameState.hand gs2)
+            GameState.hand = Map.insertWith (<>) pid (Seq.singleton oid) (GameState.hand gs2)
           }
       )
 

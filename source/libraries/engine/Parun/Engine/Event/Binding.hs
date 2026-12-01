@@ -4,7 +4,6 @@
 -- sits below Parun.Engine.Event.Match and Parun.Engine.Event.Trigger.
 module Parun.Engine.Event.Binding where
 
-import Control.Applicative ((<|>))
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -1061,7 +1060,7 @@ batchBindings (first NonEmpty.:| rest) = List.foldl' (Map.unionWith join) first 
   where
     join a b =
       (Binding.mergeBinding a b)
-        { Binding.Type.amount = (+) <$> Binding.Type.amount a <*> Binding.Type.amount b <|> Binding.Type.amount a <|> Binding.Type.amount b,
+        { Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
           Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b
         }
 

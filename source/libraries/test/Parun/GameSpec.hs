@@ -1885,7 +1885,7 @@ libraryCard printing pid gs =
         gs1
           { GameState.objects = Map.adjust onLibrary oid (GameState.objects gs1),
             GameState.hand = Map.adjust (Seq.filter (/= oid)) pid (GameState.hand gs1),
-            GameState.library = Map.insertWith (flip (Seq.><)) pid (Seq.singleton oid) (GameState.library gs1)
+            GameState.library = Map.insertWith (flip (<>)) pid (Seq.singleton oid) (GameState.library gs1)
           }
       )
 
