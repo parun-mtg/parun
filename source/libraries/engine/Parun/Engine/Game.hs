@@ -47,6 +47,7 @@ import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
@@ -4139,6 +4140,25 @@ enteredUnderThisTurn oid current gs
   | enteredThisTurn oid gs = firstControllerThisTurn oid current gs
   | otherwise = Nothing
 
+-- CR 701.9a / 608.2i: whether a discard this turn, by any player
+-- (discardedThisTurnBy), made this object the object it is now, or, CR 400.7k,
+-- exiled the madness card whose declined trigger moved it here. That move is
+-- the trigger's own, its cause's source the exiled card (see "What moved a
+-- madness card" in docs/decisions.md). Filter.EnteredThisTurn's `discarded`
+-- reads it.
+discardedThisTurn :: ObjectId -> GameState -> Bool
+discardedThisTurn oid gs =
+  let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+      discards = [d | GameEvent.Discarded d <- events]
+      exiledForMadness = Set.fromList [Discarded.card d | d <- discards, Maybe.isJust (Discarded.madness d)]
+      declined moved =
+        let change = Moved.change moved
+         in ZoneChange.object change == oid
+              && ZoneChange.from change == Zone.Exile
+              && Set.member (ZoneChange.departed change) exiledForMadness
+              && fmap Cause.source (Moved.causedBy moved) == Just (ZoneChange.departed change)
+   in discardedThisTurnBy Nothing oid gs || any declined [m | GameEvent.Moved m <- events]
+
 -- CR 400.7 / 608.2i: the zone change this turn that made this object the object
 -- it is now, keyed on the ARRIVAL's id. Every arrival counts: a move's leading
 -- one, and each further card a melded permanent's departure put into a zone (CR
@@ -4495,12 +4515,12 @@ damagedPlayer event = damageRecipient event >>= Recipient.playerOf
 damagedObject :: GameEvent -> Maybe ObjectId
 damagedObject event = damageRecipient event >>= Recipient.objectOf
 
--- CR 702.187b / 608.2i: did this player discard THIS card this turn?
--- wasDealtDamage's shape below over the discard log, and the reader is
--- Parun.Engine.Cost.candidateCostsGiven's mayhem offer, and
--- Parun.Engine.PlayerEffect.mayPlayByMayhem's CR 702.187c play. The turn scope is
--- TurnRegisters.events itself, which Parun.Engine.Engine.beginTurnOf clears at the
--- handoff.
+-- CR 702.187b / 608.2i: did this player (Nothing: any player) discard THIS card
+-- this turn? wasDealtDamage's shape below over the discard log, and the readers
+-- are Parun.Engine.Cost.candidateCostsGiven's mayhem offer,
+-- Parun.Engine.PlayerEffect.mayPlayByMayhem's CR 702.187c play, and
+-- discardedThisTurn. The turn scope is TurnRegisters.events itself, which
+-- Parun.Engine.Engine.beginTurnOf clears at the handoff.
 --
 -- The id compared is the one the CR 400.7 funnel minted, which is what
 -- Parun.Engine.Event.discardReturning records: the hand incarnation ceased as the
@@ -4510,10 +4530,10 @@ damagedObject event = damageRecipient event >>= Recipient.objectOf
 -- incarnation, which no discard this turn names.
 --
 -- The CAUSE is not consulted, discardOf's reason above.
-discardedThisTurnBy :: PlayerId -> ObjectId -> GameState -> Bool
-discardedThisTurnBy pid oid gs =
+discardedThisTurnBy :: Maybe PlayerId -> ObjectId -> GameState -> Bool
+discardedThisTurnBy discarder oid gs =
   let discardedIt event = case event of
-        GameEvent.Discarded discarded -> Discarded.player discarded == pid && Discarded.card discarded == oid
+        GameEvent.Discarded discarded -> all (== Discarded.player discarded) discarder && Discarded.card discarded == oid
         _ -> False
    in any (discardedIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
 

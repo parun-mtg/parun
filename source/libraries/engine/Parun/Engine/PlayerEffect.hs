@@ -2539,7 +2539,7 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
       -- reduces by the mana cost it copied (CR 707.2); CR 107.3g's {X} is 0.
       -- Parun.ActivateSpec's "Power-up (CR 702.193)" group proves it.
       ruleReduction
-        | any Keyword.reducesByManaCostOnEntry stamp && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing}) srcId gs =
+        | any Keyword.reducesByManaCostOnEntry stamp && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
             [ AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing
             | manaCost <- Maybe.maybeToList (PC.manaCost (Projection.project srcId gs))
             ]
@@ -3307,7 +3307,7 @@ mayPlayByMayhem pid oid gs = case Game.lookupObject oid gs of
       && Object.owner obj == pid
       -- The turn's log before the projection, which gathers the whole board
       -- for every card in the graveyard (#4698).
-      && Game.discardedThisTurnBy pid oid gs
+      && Game.discardedThisTurnBy (Just pid) oid gs
       && Keyword.hasCostlessMayhem (Map.keysSet (Projection.keywordsOf oid gs))
 
 -- CR 601.3 / 305.1: may `pid` `verb` `oid` out of their own graveyard under a
