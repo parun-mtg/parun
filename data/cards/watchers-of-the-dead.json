@@ -1,0 +1,135 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "MoveThisFrom",
+                "value": {
+                  "zone": "Battlefield"
+                }
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "MoveToZone",
+                              "value": {
+                                "ref": {
+                                  "type": "ChosenCardInGraveyard",
+                                  "value": {
+                                    "chooser": {
+                                      "type": "BoundInSlot",
+                                      "value": "player"
+                                    },
+                                    "count": {
+                                      "type": "Exactly",
+                                      "value": {
+                                        "type": "NonNegative",
+                                        "value": {
+                                          "type": "Plus",
+                                          "value": {
+                                            "left": {
+                                              "type": "Count",
+                                              "value": {
+                                                "aggregation": {
+                                                  "type": "Members"
+                                                },
+                                                "filter": {
+                                                  "type": "And",
+                                                  "value": []
+                                                },
+                                                "scope": {
+                                                  "type": "InZone",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "InSlot",
+                                                      "value": "player"
+                                                    },
+                                                    "zone": "Graveyard"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "right": {
+                                              "type": "Literal",
+                                              "value": -2
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": []
+                                    },
+                                    "players": {
+                                      "type": "InSlot",
+                                      "value": "player"
+                                    }
+                                  }
+                                },
+                                "zone": "Exile"
+                              }
+                            }
+                          ],
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "Opponent"
+                              }
+                            }
+                          },
+                          "slot": "player"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        }
+      ],
+      "name": "Watchers of the Dead",
+      "oracleText": "Exile this creature: Each opponent chooses two cards in their graveyard and exiles the rest.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Cat"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
