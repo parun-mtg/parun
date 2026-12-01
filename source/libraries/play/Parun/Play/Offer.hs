@@ -58,6 +58,7 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Question as Question
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.SeatView as SeatView
@@ -302,9 +303,11 @@ onlyPass offer = do
 -- (none for generic mana). The payer's pool goes first against the cost; then
 -- each colored symbol still owed is paid from the source that makes the
 -- fewest of the colors still owed, then generic mana from the source that
--- makes the fewest types. A tie goes to the source tapping gives up least
--- (forgone): a noncreature, which could not attack or block, then a land,
--- then the fewest activated abilities other than mana abilities. Nothing when
+-- makes the fewest types. A source the spell or ability being paid for
+-- targets goes last among those (aimedAt), then a tie goes to the source
+-- tapping gives up least (forgone): a noncreature, which could not attack or
+-- block, then a land, then the fewest activated abilities other than mana
+-- abilities. Nothing when
 -- the cost holds a symbol other than generic or one type of mana, when the
 -- pool already covers it, or when no source makes what is still owed.
 autoSource :: PlayerView.PlayerView -> R.Reply -> Maybe (R.Reply, Set.Set ManaType.ManaType)
@@ -314,14 +317,21 @@ autoSource view offer = do
   let wanted = Set.fromList colored
       makes (_, yields) = Set.fromList (concat yields)
       fewest by = Maybe.listToMaybe . List.sortOn by
+      aimed (source, _) = maybe False (`Set.member` aimedAt view) (objectOf source)
   source <-
     if not (Set.null wanted)
-      then fewest (\s -> (Set.size (Set.intersection wanted (makes s)), Set.size (makes s), forgone view (fst s))) (filter (not . Set.disjoint wanted . makes) sources)
+      then fewest (\s -> (Set.size (Set.intersection wanted (makes s)), Set.size (makes s), aimed s, forgone view (fst s))) (filter (not . Set.disjoint wanted . makes) sources)
       else
         if generic > 0
-          then fewest (\s -> (Set.size (makes s), forgone view (fst s))) (filter (not . Set.null . makes) sources)
+          then fewest (\s -> (Set.size (makes s), aimed s, forgone view (fst s))) (filter (not . Set.null . makes) sources)
           else Nothing
   pure (fst source, Set.intersection wanted (makes source))
+
+-- | CR 601.2c / 602.2b: the objects the top of the stack targets, which is
+-- what a payment pays for as it is cast or activated (CR 601.2a). Tapping
+-- one of them may spend what the spell is about to give it (Overgrowth).
+aimedAt :: PlayerView.PlayerView -> Set.Set ObjectId.ObjectId
+aimedAt view = Set.fromList (foldMap (Maybe.mapMaybe Recipient.objectOf . ObjectView.targets) (Maybe.listToMaybe (PlayerView.stack view)))
 
 -- | What tapping a mana source gives up, least first: whether it is a
 -- creature, which could otherwise attack or block, whether it is not a land,

@@ -123,6 +123,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextWord as TextWord
@@ -1099,6 +1100,24 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s ring "Wastes over Sol Ring"
     vault <- tapsLast ["Mutavault", "Wastes"] generic
     Spec.assertBool s vault "Wastes over Mutavault, which can become a creature"
+
+  Spec.it s "CR 601.2c paying automatically leaves the land Overgrowth targets untapped" $ do
+    forest <- S.printingOf s registry "Forest"
+    overgrowth <- S.printingOf s registry "Overgrowth"
+    let (aimed, g0) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
+        (others, g1) = List.foldl' (\(acc, g) _ -> let (o, g') = S.addPermanent forest S.alice g in (acc <> [o], g')) ([], g0) [1 :: Int .. 3]
+        (board, card) = S.handOne overgrowth g1
+        answer :: Asked.Asked GameState.GameState r -> r
+        answer question = case Asked.prompt question of
+          Prompt.ChooseTargets _ _ _ offer -> S.preferring ((==) (Just aimed) . Recipient.objectOf) offer
+          prompt@(Prompt.ChooseManaSource _ _ _ candidates _) ->
+            let auto = Question.Web.paying Nothing (requestFor (Asked.game question) prompt)
+             in Just (Maybe.fromMaybe (NonEmpty.head candidates) (List.find ((== auto) . Just . PromptOffer.object Protocol.namer) (NonEmpty.toList candidates)))
+          prompt -> S.identityAnswer prompt
+        paid = snd (Engine.runGameAskedPure answer board (S.cast S.alice card))
+        tapped oid = fmap Object.tapped (Game.lookupObject oid paid) == Just TapState.Tapped
+    Spec.assertBool s (all tapped others) "auto taps the three other Forests"
+    Spec.assertBool s (not (tapped aimed)) "and not the Forest Overgrowth will enchant"
 
   Spec.it s "CR 601.2g a payment's heading names what the pool leaves owed once some is paid" $ do
     mountain <- S.printingOf s registry "Mountain"
