@@ -4719,6 +4719,8 @@ filterReads f = case f of
   Filter.Type.HeldByBound holder _ -> holderReads holder
   Filter.Type.HeldByPlayer holder _ -> holderReads holder
   Filter.Type.HeldByRecipient holder -> holderReads holder
+  -- The holder only: the player's own view arrives on the Context.
+  Filter.Type.HeldByMatching holder _ -> holderReads holder
   Filter.Type.IsSource -> Set.empty
   Filter.Type.BecameSource -> Set.empty
   Filter.Type.PaidWithManaFromSource -> Set.empty
@@ -5122,6 +5124,7 @@ filterReadsPeers f = case f of
   Filter.Type.HeldByBound _ _ -> False
   Filter.Type.HeldByPlayer _ _ -> False
   Filter.Type.HeldByRecipient _ -> False
+  Filter.Type.HeldByMatching _ _ -> False
   Filter.Type.IsSource -> False
   Filter.Type.BecameSource -> False
   Filter.Type.PaidWithManaFromSource -> False

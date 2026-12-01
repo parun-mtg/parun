@@ -635,6 +635,7 @@ filterChildren children predicate = case predicate of
   Filter.HeldByBound holder name -> fmap (Filter.HeldByBound holder) (slot children SlotArity.One name)
   Filter.HeldByPlayer _ _ -> pure predicate
   Filter.HeldByRecipient _ -> pure predicate
+  Filter.HeldByMatching holder f -> fmap (Filter.HeldByMatching holder) (nest children f)
   Filter.IsSource -> pure predicate
   Filter.BecameSource -> pure predicate
   Filter.PaidWithManaFromSource -> pure predicate
@@ -696,7 +697,7 @@ filterChildren children predicate = case predicate of
   Filter.CrewedThisTurn crewer -> fmap Filter.CrewedThisTurn (actorChildren children crewer)
   Filter.ConvokedSourceThisTurn -> pure predicate
   Filter.SaddledSourceThisTurn -> pure predicate
-  Filter.DealtDamageThisTurn kind by excess -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess) (traverse (nest children) by)
+  Filter.DealtDamageThisTurn kind by excess n -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n) (traverse (nest children) by)
   Filter.LostLifeThisTurn -> pure predicate
   Filter.ActivatedThisTurn -> pure predicate
   Filter.ActedThisTurn _ -> pure predicate

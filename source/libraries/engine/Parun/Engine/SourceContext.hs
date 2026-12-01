@@ -95,7 +95,9 @@ framedWith viewOf choices source gs context =
       -- planeswalker-combat's "swathcutter-giant" scenario proves it for an
       -- ability's own resolution, and its "gaeas-liege" one inside the layer
       -- fold.
-      Filter.defendingPlayers = Maybe.maybeToList (Defender.defendingPlayerOf (const viewOf) source gs)
+      Filter.defendingPlayers = Maybe.maybeToList (Defender.defendingPlayerOf (const viewOf) source gs),
+      -- Each player's view, for Filter.HeldByMatching.
+      Filter.playerViews = Map.fromSet (Count.playerView gs) (Map.keysSet (GameState.players gs))
     }
 
 -- | The choices `source`'s abilities acquired as `acquisition` have made so

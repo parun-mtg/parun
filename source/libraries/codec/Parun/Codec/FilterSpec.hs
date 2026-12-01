@@ -190,6 +190,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HeldByRecipient Holder.Controller)
       " {\"type\":\"HeldByRecipient\",\"value\":\"Controller\"} "
+  Spec.it s "HeldByMatching" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.HeldByMatching Holder.Controller Filter.LostLifeThisTurn)
+      " {\"type\":\"HeldByMatching\",\"value\":{\"holder\":\"Controller\",\"player\":{\"type\":\"LostLifeThisTurn\"}}} "
   Spec.it s "ControllerIsOwner" $
     Common.assertCodec
       s
@@ -571,26 +577,32 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn Nothing Nothing False)
+      (Filter.DealtDamageThisTurn Nothing Nothing False 1)
       " {\"type\":\"DealtDamageThisTurn\"} "
   Spec.it s "DealtDamageThisTurn, by a source" $
     Common.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn Nothing (Just (Filter.IsInZone Zone.Stack)) False)
+      (Filter.DealtDamageThisTurn Nothing (Just (Filter.IsInZone Zone.Stack)) False 1)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"by\":{\"type\":\"IsInZone\",\"value\":\"Stack\"}}} "
   Spec.it s "DealtDamageThisTurn, combat damage by a source" $
     Common.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.HasSupertype Supertype.Legendary)) False)
+      (Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.HasSupertype Supertype.Legendary)) False 1)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"kind\":\"Combat\",\"by\":{\"type\":\"HasSupertype\",\"value\":\"Legendary\"}}} "
   Spec.it s "DealtDamageThisTurn, excess damage" $
     Common.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn Nothing Nothing True)
+      (Filter.DealtDamageThisTurn Nothing Nothing True 1)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"excess\":true}} "
+  Spec.it s "DealtDamageThisTurn, by at least three sources" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.DealtDamageThisTurn Nothing Nothing False 3)
+      " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"sourcesAtLeast\":3}} "
   Spec.it s "LostLifeThisTurn" $
     Common.assertCodec
       s

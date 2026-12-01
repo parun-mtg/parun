@@ -172,6 +172,11 @@ data Filter keyword
     -- of a fold over players it is that member, PlayerRef.Candidate's reading
     -- (Jace's Archivist's "a player discarded this way").
     HeldByRecipient Holder.Holder
+  | -- | CR 108.3 / 110.2: the candidate's holder is a player the nested
+    -- player Filter admits -- Admiral Beckett Brass's "controlled by a player
+    -- who was dealt combat damage by three or more Pirates this turn". False
+    -- where it has none (CR 108.4).
+    HeldByMatching Holder.Holder (Filter keyword)
   | -- | The candidate IS the evaluation's source object. @Not IsSource@ is how
     -- a printed "another" and a continuous effect's own "each other" card text
     -- are both written -- one relation, one spelling (#163).
@@ -463,9 +468,11 @@ data Filter keyword
     -- (GameEvent.DamageDealt), and not Object.damage being positive: a wither or
     -- infect source marks nothing at all (CR 120.3d). Just a kind admits only
     -- that damage (CR 510.2's combat damage, Blitzball), Just a filter only
-    -- damage from a source it matched as it dealt the damage, and True only
-    -- damage with a CR 120.10 excess (Maarika, Brutal Gladiator).
-    DealtDamageThisTurn (Maybe DamageKind.DamageKind) (Maybe (Filter keyword)) Bool
+    -- damage from a source it matched as it dealt the damage, True only
+    -- damage with a CR 120.10 excess (Maarika, Brutal Gladiator), and the
+    -- count is how many distinct sources dealt it at least (Admiral Beckett
+    -- Brass's "by three or more Pirates"; CR 120.1, one source counts once).
+    DealtDamageThisTurn (Maybe DamageKind.DamageKind) (Maybe (Filter keyword)) Bool Natural.Natural
   | -- | CR 119.3 / 608.2i: the candidate PLAYER lost life earlier this turn --
     -- Rix Maadi Guildmage's "target player who lost life this turn".
     LostLifeThisTurn

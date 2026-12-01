@@ -2090,16 +2090,16 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
   Spec.describe s "DealtDamageThisTurn" $ do
     Spec.it s "matches a view whose history says so" $ do
-      Spec.assertBool s (Filter.matches self (blackCreature {Filter.dealtDamageThisTurn = [aDamage]}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False)) "damaged"
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.dealtDamageThisTurn = [aDamage]}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1)) "damaged"
 
     Spec.it s "does not match a creature nothing has damaged" $ do
-      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.DealtDamageThisTurn Nothing Nothing False))) "not damaged"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1))) "not damaged"
 
     -- Independent of the two other look-back atoms, which read the same log for
     -- different entries: CR 510.1a has an attacker deal combat damage, but being
     -- declared as one is not being dealt any.
     Spec.it s "is not implied by having attacked" $ do
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False))) "attacked does not imply damaged"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1))) "attacked does not imply damaged"
 
     -- CR 120.1 lets a player be dealt damage, so this atom is not vacuous for a
     -- player the way the two above are: the fold reads the same field for either
@@ -2110,8 +2110,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- each source as it dealt the damage, off the event's riders, and "you"
     -- the perspective's.
     Spec.it s "a source filter reads the source as it dealt the damage" $ do
-      let byYourSpell = Filter.Type.DealtDamageThisTurn Nothing (Just (Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])) False
-          byWizard = Filter.Type.DealtDamageThisTurn Nothing (Just (Filter.Type.HasSubtype Subtype.Wizard)) False
+      let byYourSpell = Filter.Type.DealtDamageThisTurn Nothing (Just (Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])) False 1
+          byWizard = Filter.Type.DealtDamageThisTurn Nothing (Just (Filter.Type.HasSubtype Subtype.Wizard)) False 1
           dealt ev = blackCreature {Filter.dealtDamageThisTurn = [ev]}
       Spec.assertBool s (Filter.matches self (dealt aDamage {DamageEvent.dealtFromZone = Just Zone.Stack}) byYourSpell) "your spell"
       Spec.assertBool s (not (Filter.matches other (dealt aDamage {DamageEvent.dealtFromZone = Just Zone.Stack}) byYourSpell)) "someone else's spell"
@@ -2121,13 +2121,31 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
     -- CR 120.10: Maarika, Brutal Gladiator's "was dealt excess damage this turn".
     Spec.it s "an excess flag admits only damage with an excess" $ do
-      let excess = Filter.Type.DealtDamageThisTurn Nothing Nothing True
+      let excess = Filter.Type.DealtDamageThisTurn Nothing Nothing True 1
       Spec.assertBool s (Filter.matches self (blackCreature {Filter.dealtDamageThisTurn = [aDamage {DamageEvent.excess = 1}]}) excess) "excess"
       Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.dealtDamageThisTurn = [aDamage]}) excess)) "no excess"
 
     Spec.it s "reads the same field for a player candidate" $ do
-      Spec.assertBool s (Filter.matches self (aPlayer {Filter.dealtDamageThisTurn = [aDamage]}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False)) "a damaged player"
-      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.DealtDamageThisTurn Nothing Nothing False))) "and an undamaged one"
+      Spec.assertBool s (Filter.matches self (aPlayer {Filter.dealtDamageThisTurn = [aDamage]}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1)) "a damaged player"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1))) "and an undamaged one"
+
+    -- CR 120.1: Admiral Beckett Brass's "by three or more Pirates" counts
+    -- sources, each once however many events it dealt (a double striker).
+    Spec.it s "a source count counts distinct sources" $ do
+      let from n = aDamage {DamageEvent.source = ObjectId.MkObjectId n}
+          dealt = aPlayer {Filter.dealtDamageThisTurn = [from 31, from 31, from 33]}
+      Spec.assertBool s (Filter.matches self dealt (Filter.Type.DealtDamageThisTurn Nothing Nothing False 2)) "two sources"
+      Spec.assertBool s (not (Filter.matches self dealt (Filter.Type.DealtDamageThisTurn Nothing Nothing False 3))) "not three"
+
+  -- CR 110.2: the controller's own view, off the Context's playerViews.
+  Spec.describe s "HeldByMatching" $ do
+    Spec.it s "matches the holder's player view" $ do
+      let lost = Filter.Type.HeldByMatching Holder.Controller Filter.Type.LostLifeThisTurn
+          withViews v = self {Filter.playerViews = Map.singleton (PlayerId.MkPlayerId 0) v}
+          mine = blackCreature {Filter.controller = Just (PlayerId.MkPlayerId 0)}
+      Spec.assertBool s (Filter.matches (withViews aPlayer {Filter.lostLifeThisTurn = True}) mine lost) "a controller who lost life"
+      Spec.assertBool s (not (Filter.matches (withViews aPlayer) mine lost)) "one who did not"
+      Spec.assertBool s (not (Filter.matches self mine lost)) "no view of the controller"
 
   -- CR 119.3: the field Parun.Engine.Count.playerView fills; the Rix Maadi
   -- Guildmage and Papalymo Totolymo scenarios are where a real board fills it.
