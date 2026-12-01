@@ -11,6 +11,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Void as Void
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
@@ -390,7 +391,14 @@ data View = MkView
     -- folds the whole turn's event log, and nothing forces it unless a Filter
     -- actually contains DeclaredThisTurn. That is a cost argument rather than
     -- the recursion hazard that field records.
-    declaredThisTurn :: Set.Set DeclaredRole.DeclaredRole,
+    --
+    -- The roles that carry no partner; `blocksThisTurn` answers those that do.
+    declaredThisTurn :: Set.Set (DeclaredRole.DeclaredRole Void.Void),
+    -- CR 509.3b / 509.3d / 608.2i: each block this candidate was part of this
+    -- turn, by its role in it, with the partner as it stood at the block
+    -- (Parun.Engine.Count.blocksThisTurn). LAZY for `declaredThisTurn`'s
+    -- reason, and in its spine for `attachedViews`'.
+    blocksThisTurn :: [(BlockRole.BlockRole, View)],
     -- CR 508.1a-d: could this candidate have been declared as an attacker in
     -- one of this turn's declare attackers steps? Membership of
     -- TurnRegisters.couldAttackThisTurn.
@@ -1184,6 +1192,7 @@ nobodyView =
       blockedViews = [],
       -- CR 506.3 again: a player never attacked or blocked either.
       declaredThisTurn = Set.empty,
+      blocksThisTurn = [],
       couldAttackThisTurn = False,
       -- CR 506.3 once more, for the two combat-phase-scoped questions: only a
       -- creature is ever declared as an attacker or a blocker.
@@ -3120,7 +3129,12 @@ matches context view predicate = case predicate of
   -- cannot stop being true within a turn -- nothing removes a GameEvent -- so a
   -- creature removed from combat (CR 506.4) still attacked, which is what
   -- Relentless Assault's "creatures that attacked this turn" means.
-  Filter.DeclaredThisTurn role -> Set.member role (declaredThisTurn view)
+  Filter.DeclaredThisTurn role -> case role of
+    DeclaredRole.Attacked kind -> Set.member (DeclaredRole.Attacked kind) (declaredThisTurn view)
+    DeclaredRole.Blocked Nothing -> Set.member (DeclaredRole.Blocked Nothing) (declaredThisTurn view)
+    -- The partner under the unchanged context, DealtDamageThisTurn's posture.
+    DeclaredRole.Blocked (Just partner) -> any (\(r, v) -> r == BlockRole.Blocker && matches context v partner) (blocksThisTurn view)
+    DeclaredRole.BlockedBy partner -> any (\(r, v) -> r == BlockRole.Attacker && matches context v partner) (blocksThisTurn view)
   -- CR 508.1a-d: the record each declare attackers step wrote as it began, so
   -- a creature that arrived later, or a turn with no combat, answers False.
   Filter.CouldAttackThisTurn -> couldAttackThisTurn view
@@ -3909,7 +3923,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsAttackingBattle _ -> []
   Filter.IsBlocking f -> foldMap manaValueThresholds f
   Filter.HasBlockStatus _ -> []
-  Filter.DeclaredThisTurn _ -> []
+  Filter.DeclaredThisTurn role -> foldMap manaValueThresholds (blockPartner role)
   Filter.CouldAttackThisTurn -> []
   Filter.DeclaredAttackerThisCombat -> []
   Filter.DeclaredAttackedThisCombat _ -> []
@@ -4310,7 +4324,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsAttackingBattle _ -> False
   Filter.IsBlocking f -> any readsSourceValues f
   Filter.HasBlockStatus _ -> False
-  Filter.DeclaredThisTurn _ -> False
+  Filter.DeclaredThisTurn role -> any readsSourceValues (blockPartner role)
   Filter.CouldAttackThisTurn -> False
   Filter.DeclaredAttackerThisCombat -> False
   Filter.DeclaredAttackedThisCombat _ -> False
@@ -4668,3 +4682,10 @@ manaCostKey cost =
         ManaSymbol.Generic n -> Just n
         _ -> Nothing
    in (sum (Maybe.mapMaybe generic symbols), List.sort (filter (Maybe.isNothing . generic) symbols))
+
+-- CR 509.3f: the filter a DeclaredThisTurn role asks of a block partner, if any.
+blockPartner :: DeclaredRole.DeclaredRole partner -> Maybe partner
+blockPartner role = case role of
+  DeclaredRole.Attacked _ -> Nothing
+  DeclaredRole.Blocked partner -> partner
+  DeclaredRole.BlockedBy partner -> Just partner

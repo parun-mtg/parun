@@ -135,6 +135,7 @@ blackCreature =
       Filter.blocked = Set.empty,
       Filter.blockedViews = [],
       Filter.declaredThisTurn = Set.empty,
+      Filter.blocksThisTurn = [],
       Filter.couldAttackThisTurn = False,
       Filter.declaredAttackerThisCombat = False,
       Filter.declaredBlockerThisCombat = False,
@@ -253,6 +254,7 @@ devoidBigCreature =
       Filter.blocked = Set.empty,
       Filter.blockedViews = [],
       Filter.declaredThisTurn = Set.empty,
+      Filter.blocksThisTurn = [],
       Filter.couldAttackThisTurn = False,
       Filter.declaredAttackerThisCombat = False,
       Filter.declaredBlockerThisCombat = False,
@@ -1629,9 +1631,9 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing))) "attacked"
 
     Spec.it s "asks one role, not the other" $ do
-      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton DeclaredRole.Blocked}) (Filter.Type.DeclaredThisTurn DeclaredRole.Blocked)) "blocked"
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton DeclaredRole.Blocked}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing)))) "blocked does not imply attacked"
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn DeclaredRole.Blocked))) "attacked does not imply blocked"
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Blocked Nothing)}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Blocked Nothing))) "blocked"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Blocked Nothing)}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing)))) "blocked does not imply attacked"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Blocked Nothing)))) "attacked does not imply blocked"
 
     Spec.it s "does not match a creature that never attacked" $ do
       Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing)))) "did not attack"

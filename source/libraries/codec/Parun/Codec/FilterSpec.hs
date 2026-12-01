@@ -498,7 +498,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.DeclaredThisTurn DeclaredRole.Blocked)
+      (Filter.DeclaredThisTurn (DeclaredRole.Blocked Nothing))
       " {\"type\":\"DeclaredThisTurn\",\"value\":{\"type\":\"Blocked\"}} "
   Spec.it s "CouldAttackThisTurn" $
     Common.assertCodec

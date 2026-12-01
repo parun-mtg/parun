@@ -18,6 +18,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Void as Void
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Binding as Binding
@@ -42,6 +43,9 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
+import qualified Parun.Types.BecameBlocking as BecameBlocking
+import qualified Parun.Types.BlockProducer as BlockProducer
+import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
@@ -563,14 +567,18 @@ bakePerspective viewOf context gs candidate predicate =
 -- Proved by the scenarios in data/scenarios/desolation.
 tappedForManaThisTurn :: ViewOf -> Filter.Context -> GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId -> Bool
 tappedForManaThisTurn viewOf context gs inner candidate =
-  let admits tapped =
-        let snapshot = TappedForMana.snapshot tapped
-            -- The snapshot's own view where no object or record answers for the
-            -- id: a fence, since a permanent that left files a record.
-            alone = viewOfSnapshot (deployIn gs (ObjectSnapshot.zone snapshot)) (ObjectSnapshot.controller snapshot) (Just (ObjectSnapshot.owner snapshot)) False Map.empty (ObjectSnapshot.zone snapshot) (ObjectSnapshot.home snapshot) (ObjectSnapshot.lapsedGrants snapshot) (ObjectSnapshot.characteristics snapshot)
-            live = Maybe.fromMaybe alone (orLastKnown viewOf gs (ObjectSnapshot.object snapshot))
-         in TappedForMana.player tapped == candidate && Filter.matches context (asSnapshotted gs snapshot live) inner
+  let admits tapped = TappedForMana.player tapped == candidate && Filter.matches context (snapshotOverLive viewOf gs (TappedForMana.snapshot tapped)) inner
    in any admits (Maybe.mapMaybe (Game.tappedForManaOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+
+-- CR 608.2i: an object as a log entry's snapshot shows it (asSnapshotted), over
+-- its view now or as it last was.
+snapshotOverLive :: ViewOf -> GameState -> ObjectSnapshot.ObjectSnapshot -> Filter.View
+snapshotOverLive viewOf gs snapshot =
+  let -- The snapshot's own view where no object or record answers for the
+      -- id: a fence, since a permanent that left files a record.
+      alone = viewOfSnapshot (deployIn gs (ObjectSnapshot.zone snapshot)) (ObjectSnapshot.controller snapshot) (Just (ObjectSnapshot.owner snapshot)) False Map.empty (ObjectSnapshot.zone snapshot) (ObjectSnapshot.home snapshot) (ObjectSnapshot.lapsedGrants snapshot) (ObjectSnapshot.characteristics snapshot)
+      live = Maybe.fromMaybe alone (orLastKnown viewOf gs (ObjectSnapshot.object snapshot))
+   in asSnapshotted gs snapshot live
 
 -- A baked answer as a Filter. `And []` is the trivial predicate by
 -- Parun.Types.Filter's own note, so its negation is the trivially false one --
@@ -1438,6 +1446,7 @@ lastKnownView peers oid gs lastKnown =
           -- disjunction. A regression fence: no card asks it of a departed object.
           Filter.prototyped = PC.prototyped (LastKnown.characteristics lastKnown) || LastKnown.prototyped lastKnown,
           Filter.declaredThisTurn = declaredThisTurn oid gs,
+          Filter.blocksThisTurn = blocksThisTurn peers oid gs,
           Filter.couldAttackThisTurn = couldAttackThisTurn oid gs,
           Filter.declaredAttackerThisCombat = declaredAttackerThisCombat oid gs,
           Filter.declaredAttackedBy = declaredAttackedBy oid gs,
@@ -1484,13 +1493,28 @@ lastKnownView peers oid gs lastKnown =
 -- arrival attacking nor its blocking twin counts. An attack answers its CR
 -- 508.1b announcement's kind as declared, whatever became of the thing attacked
 -- (War Historian's ruling of 2023-04-14).
-declaredThisTurn :: ObjectId -> GameState -> Set.Set DeclaredRole.DeclaredRole
+declaredThisTurn :: ObjectId -> GameState -> Set.Set (DeclaredRole.DeclaredRole Void.Void)
 declaredThisTurn oid gs =
   let rolesOf event = case event of
         GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared declared _ target _ _ _) | declared == oid -> [DeclaredRole.Attacked Nothing, DeclaredRole.Attacked (Just (Game.attackTargetKind target))]
-        GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | blocker == oid -> [DeclaredRole.Blocked]
+        GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | blocker == oid -> [DeclaredRole.Blocked Nothing]
         _ -> []
    in Set.fromList (foldMap (rolesOf . LoggedEvent.event) (Turn.eventsThisTurn gs))
+
+-- CR 509.3b / 509.3d / 608.2i: each block this object was part of this turn,
+-- by its role in it, with the partner as it stood at the block
+-- (snapshotOverLive), so a partner that has since died or stopped matching
+-- answers as it was (Time to Reflect's rulings of 2017-04-18). CR 509.4's road
+-- is left out: a creature put onto the battlefield blocking never "blocked".
+blocksThisTurn :: ViewOf -> ObjectId -> GameState -> [(BlockRole.BlockRole, Filter.View)]
+blocksThisTurn viewOf oid gs =
+  let partnered event = case event of
+        GameEvent.BecameBlocking b
+          | BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield ->
+              [(BlockRole.Blocker, snapshotOverLive viewOf gs (BecameBlocking.attackerSnapshot b)) | BecameBlocking.blocker b == oid]
+                <> [(BlockRole.Attacker, snapshotOverLive viewOf gs (BecameBlocking.blockerSnapshot b)) | BecameBlocking.attacker b == oid]
+        _ -> []
+   in foldMap (partnered . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- CR 508.1a / 511.3: each of Combat.declaredAttackers' creatures at its LAST
 -- AttackerDeclared this turn, which is this combat's, in log order: one declared
@@ -1862,6 +1886,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.blocked = Set.empty,
       Filter.blockedViews = [],
       Filter.declaredThisTurn = Set.empty,
+      Filter.blocksThisTurn = [],
       Filter.couldAttackThisTurn = False,
       -- CR 508.1a / 509.1a: a snapshot holds characteristics alone, and combat
       -- status is no characteristic (CR 109.3), so it has nothing

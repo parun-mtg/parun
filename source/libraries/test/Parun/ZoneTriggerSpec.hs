@@ -1834,13 +1834,13 @@ representativeEvents cond =
           -- BLOCKER, and the attacker beside it is what this one binds. The
           -- blocker is the departed id, since eventBindings binds only where the
           -- named end has a view.
-          (BlockRole.Blocker, BlockCount.EachCreature _) -> one (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = departed, BecameBlocking.attacker = ObjectId.MkObjectId 41, BecameBlocking.producer = BlockProducer.Declared, BecameBlocking.attackerWasBlocked = False, BecameBlocking.blockersBefore = Set.empty}))
+          (BlockRole.Blocker, BlockCount.EachCreature _) -> one (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = departed, BecameBlocking.attacker = ObjectId.MkObjectId 41, BecameBlocking.producer = BlockProducer.Declared, BecameBlocking.attackerWasBlocked = False, BecameBlocking.blockersBefore = Set.empty, BecameBlocking.blockerSnapshot = S.permanentSnapshot departed S.alice 0, BecameBlocking.attackerSnapshot = S.permanentSnapshot (ObjectId.MkObjectId 41) S.alice 0}))
           -- CR 508.5's defending player, and carol for the Attacker arm's reason above:
           -- eventBindings binds this field under `thatPlayer`.
           (BlockRole.Attacker, BlockCount.Once) -> one (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked departed S.carol (Set.singleton (ObjectId.MkObjectId 41))))
           -- The pairwise event with the ids the other way round: the ATTACKER is
           -- the named end here, and the blocker is what it binds.
-          (BlockRole.Attacker, BlockCount.EachCreature _) -> one (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = ObjectId.MkObjectId 41, BecameBlocking.attacker = departed, BecameBlocking.producer = BlockProducer.Declared, BecameBlocking.attackerWasBlocked = False, BecameBlocking.blockersBefore = Set.empty}))
+          (BlockRole.Attacker, BlockCount.EachCreature _) -> one (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = ObjectId.MkObjectId 41, BecameBlocking.attacker = departed, BecameBlocking.producer = BlockProducer.Declared, BecameBlocking.attackerWasBlocked = False, BecameBlocking.blockersBefore = Set.empty, BecameBlocking.blockerSnapshot = S.permanentSnapshot (ObjectId.MkObjectId 41) S.alice 0, BecameBlocking.attackerSnapshot = S.permanentSnapshot departed S.alice 0}))
           -- BOTH of rule 509.3e's attacking-side producers: the becoming, and the
           -- arrival of a creature put onto the battlefield blocking an attacker
           -- that was already blocked, under a different event constructor. An
@@ -1849,7 +1849,7 @@ representativeEvents cond =
           -- intersection is the fence for exactly that.
           (BlockRole.Attacker, BlockCount.AtLeast {}) ->
             noTable (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked departed S.carol (Set.singleton (ObjectId.MkObjectId 41))))
-              NonEmpty.:| [noTable (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = ObjectId.MkObjectId 42, BecameBlocking.attacker = departed, BecameBlocking.producer = BlockProducer.PutOntoBattlefield, BecameBlocking.attackerWasBlocked = True, BecameBlocking.blockersBefore = Set.singleton (ObjectId.MkObjectId 43)}))]
+              NonEmpty.:| [noTable (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = ObjectId.MkObjectId 42, BecameBlocking.attacker = departed, BecameBlocking.producer = BlockProducer.PutOntoBattlefield, BecameBlocking.attackerWasBlocked = True, BecameBlocking.blockersBefore = Set.singleton (ObjectId.MkObjectId 43), BecameBlocking.blockerSnapshot = S.permanentSnapshot (ObjectId.MkObjectId 42) S.alice 0, BecameBlocking.attackerSnapshot = S.permanentSnapshot departed S.alice 0}))]
         -- CR 603.6: one move into the zone the trigger names, from the first
         -- origin it admits, and CR 713.8's second card, which a CardArrived
         -- event announces rather than a Moved one: the floor has to hold for

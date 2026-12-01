@@ -316,8 +316,13 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = ObjectId.MkObjectId 6, BecameBlocking.attacker = ObjectId.MkObjectId 7, BecameBlocking.producer = BlockProducer.Declared, BecameBlocking.attackerWasBlocked = False, BecameBlocking.blockersBefore = Set.empty}))
-      " {\"type\":\"BecameBlocking\",\"value\":{\"blocker\":6,\"attacker\":7}} "
+      (GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.blocker = ObjectId.MkObjectId 6, BecameBlocking.attacker = ObjectId.MkObjectId 7, BecameBlocking.producer = BlockProducer.Declared, BecameBlocking.attackerWasBlocked = False, BecameBlocking.blockersBefore = Set.empty, BecameBlocking.blockerSnapshot = ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId 6) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty, BecameBlocking.attackerSnapshot = ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId 7) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty}))
+      ( " {\"type\":\"BecameBlocking\",\"value\":{\"blocker\":6,\"attacker\":7,\"blockerSnapshot\":{\"object\":6,\"characteristics\":"
+          <> ProjectedCharacteristicsSpec.testCharacteristicsJson
+          <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"},\"attackerSnapshot\":{\"object\":7,\"characteristics\":"
+          <> ProjectedCharacteristicsSpec.testCharacteristicsJson
+          <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"}}} "
+      )
   -- An object and a SET: CR 509.3a's event is per blocking creature, and the
   -- set beside it is the attackers it took (CR 509.3e). Distinct numbers again,
   -- so a codec that swapped them would fail.

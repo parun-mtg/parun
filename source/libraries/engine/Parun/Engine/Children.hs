@@ -196,6 +196,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
+import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Designate as Designate
@@ -690,7 +691,10 @@ filterChildren children predicate = case predicate of
   Filter.DeclaredBlockerThisCombat -> pure predicate
   Filter.HadToAttackThisCombat -> pure predicate
   Filter.IsGoaded -> pure predicate
-  Filter.DeclaredThisTurn _ -> pure predicate
+  Filter.DeclaredThisTurn role -> fmap Filter.DeclaredThisTurn $ case role of
+    DeclaredRole.Attacked kind -> pure (DeclaredRole.Attacked kind)
+    DeclaredRole.Blocked partner -> fmap DeclaredRole.Blocked (traverse (nest children) partner)
+    DeclaredRole.BlockedBy partner -> fmap DeclaredRole.BlockedBy (nest children partner)
   Filter.CouldAttackThisTurn -> pure predicate
   Filter.LeftLibraryThisTurn _ -> pure predicate
   Filter.CantPayKeywordCost _ -> pure predicate

@@ -4259,7 +4259,10 @@ resnapshot gs without event =
         GameEvent.AttackerDeclared d -> fmap (\resampled -> GameEvent.AttackerDeclared d {AttackerDeclared.snapshot = resampled}) (resampleObject (AttackerDeclared.snapshot d))
         GameEvent.BecameAttacked {} -> Just event
         GameEvent.AttackersDeclared {} -> Just event
-        GameEvent.BecameBlocking {} -> Just event
+        GameEvent.BecameBlocking b -> do
+          blocker <- resampleObject (BecameBlocking.blockerSnapshot b)
+          attacker <- resampleObject (BecameBlocking.attackerSnapshot b)
+          Just (GameEvent.BecameBlocking b {BecameBlocking.blockerSnapshot = blocker, BecameBlocking.attackerSnapshot = attacker})
         GameEvent.AttackerBlocked {} -> Just event
         GameEvent.AttackerUnblocked {} -> Just event
         GameEvent.BlocksDeclared {} -> Just event
