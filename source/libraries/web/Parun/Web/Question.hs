@@ -874,11 +874,13 @@ picker request = do
           (Text.pack "Block")
     "ChooseTargets" -> do
       (source, slots) <- Offer.slotsOf question
+      -- CR 603.5: a slot only a "may" reads is acted on, or not, later.
+      let optional = Maybe.fromMaybe [] (Protocol.field "optional" offer >>= Protocol.arrayOf)
       pure $
         MkPicker
           [ let legal = Offer.bySeat shown offered
                 n = min wanted (Natural.length legal)
-             in MkGroup (Text.pack "Choose " <> Wording.count n "target" <> Text.pack " for " <> Offer.objectName shown source <> foldMap (\t -> Text.pack " (" <> Wording.spaced t <> Text.pack ")") (Monad.mfilter (/= Text.pack "target") (Offer.textOf slot))) [(option, asSeat shown (Offer.recipientPlayer option) (Offer.targetName shown legal option)) | option <- legal] n n False Nothing
+             in MkGroup (Text.pack "Choose " <> Wording.count n "target" <> Text.pack " for " <> Offer.objectName shown source <> foldMap (\t -> Text.pack " (" <> Wording.spaced t <> Text.pack ")") (Monad.mfilter (/= Text.pack "target") (Offer.textOf slot)) <> (if elem slot optional then Text.pack ", whether to do it chosen as it resolves" else Text.empty)) [(option, asSeat shown (Offer.recipientPlayer option) (Offer.targetName shown legal option)) | option <- legal] n n False Nothing
           | (slot, wanted, offered) <- slots
           ]
           (\chosen -> Right $ R.Array [R.Array [slot, R.Array picks] | ((slot, _, _), picks) <- zip slots chosen])

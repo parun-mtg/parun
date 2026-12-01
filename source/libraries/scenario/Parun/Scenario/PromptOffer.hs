@@ -107,6 +107,7 @@ import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.Parity as Parity
@@ -123,6 +124,7 @@ import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
@@ -163,9 +165,12 @@ offerOf namer gs prompt = case prompt of
   Prompt.DividePiles _ _ creatures count -> fields [("from", objects namer creatures), ("count", natural count)]
   Prompt.ChooseTargets _ _ source slots ->
     fields
-      [ ("source", object namer source),
-        ("slots", Reply.encode (Reply.mapOf (Reply.viaCodec Codec.SlotName.codec) (Reply.pairOf Reply.natural (Reply.setOf Reply.recipient))) namer slots)
-      ]
+      ( [ ("source", object namer source),
+          ("slots", Reply.encode (Reply.mapOf (Reply.viaCodec Codec.SlotName.codec) (Reply.pairOf Reply.natural (Reply.setOf Reply.recipient))) namer slots)
+        ]
+          -- The slots whose "may" is asked as the object resolves.
+          <> [("optional", Reply.encode (Reply.list (Reply.viaCodec Codec.SlotName.codec)) namer optional) | let optional = optionalSlots gs source (Map.keys slots), not (null optional)]
+      )
   Prompt.ChooseManaSource _ payer cost sources _ ->
     fields
       ( [("payer", Reply.encode Reply.player namer payer), ("cost", Reply.encode (Reply.viaCodec Codec.ManaCost.codec) namer cost), ("sources", manaSources namer gs sources)]
@@ -632,12 +637,39 @@ modeName gs source idx = maybe R.Null R.Text (List.find (not . Text.null) texts)
     self = snapshotName (Projection.project source gs)
     face = Projection.View.spellFaceOf source gs
     printed = face >>= Modal.modeAtIndex idx . Face.spell
-    texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Foldable.asum [Resolve.resolvingMode source idx gs, printed]) <> Foldable.toList (printedBullet gs idx =<< modalOf)
-    modalOf = case fmap Object.source (Game.lookupObject source gs) of
-      Just (Source.OfAbility src) -> Just (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
-      Just (Source.OfTrigger src) -> Just (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
-      Just (Source.OfInherentTrigger src) -> Just (TriggeredAbility.modal (InherentTriggerSource.ability src))
-      _ -> fmap Face.spell face
+    texts = foldMap (Oracle.Effect.mode (Oracle.contextOf self [])) (Foldable.asum [Resolve.resolvingMode source idx gs, printed]) <> Foldable.toList (printedBullet gs idx =<< stackModal gs source)
+
+-- | The modal a stack object carries out: an ability's own, a spell's face's.
+stackModal :: GameState.GameState -> ObjectId.ObjectId -> Maybe (Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card))
+stackModal gs source = case fmap Object.source (Game.lookupObject source gs) of
+  Just (Source.OfAbility src) -> Just (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
+  Just (Source.OfTrigger src) -> Just (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
+  Just (Source.OfInherentTrigger src) -> Just (TriggeredAbility.modal (InherentTriggerSource.ability src))
+  _ -> fmap Face.spell (Projection.View.spellFaceOf source gs)
+
+-- | CR 603.5 / 608.2d: the offered target slots whose every reading clause is
+-- optional, so whether to act on the target is decided as the object
+-- resolves, not now (Seasoned Marshal's "you may tap target creature"). A
+-- per-player copy or a repeated mode's slot answers as its printed slot; a
+-- spliced card's slot is never listed.
+optionalSlots :: GameState.GameState -> ObjectId.ObjectId -> [SlotName.SlotName] -> [SlotName.SlotName]
+optionalSlots gs source = filter optional
+  where
+    modal = stackModal gs source
+    optional slot = case Modal.instanceOf (maybe slot fst (Modal.perPlayerOf slot)) of
+      (printed, 0, _) ->
+        let readers =
+              [ clause
+              | mode <- foldMap (Foldable.toList . Modal.Type.modes) modal,
+                Map.member printed (Mode.targetSlots mode),
+                clause <- Foldable.toList (Mode.clauses mode) <> foldMap (Foldable.toList . Modal.Type.shared) modal,
+                any (Map.member printed . Resolve.slotsOf) (Clause.effects clause)
+              ]
+         in not (null readers) && all (isOptional . Clause.optionality) readers
+      _ -> False
+    isOptional optionality = case optionality of
+      Optionality.Optional {} -> True
+      Optionality.Mandatory -> False
 
 -- | A mode as the Oracle text of a card in the game prints it: the bullet at
 -- its index, on the face holding that very modal and no other of several
