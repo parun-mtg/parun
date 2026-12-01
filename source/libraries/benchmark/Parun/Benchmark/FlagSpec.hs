@@ -10,7 +10,7 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Benchmark.Flag" $ do
   Spec.describe s "fromArguments" $ do
     Spec.it s "reads each flag, in order, its argument as given" $
-      Spec.assertEq s (parsed ["--json", "bench.json", "-p", "legal", "--pattern=goldfish 2p", "-h", "--no-help"]) (Right [Flag.Json "bench.json", Flag.Pattern "legal", Flag.Pattern "goldfish 2p", Flag.Help True, Flag.Help False])
+      Spec.assertEq s (parsed ["--json", "bench.json", "-p", "legal", "--pattern=goldfish 2p", "--data=dir", "-h", "--no-help"]) (Right [Flag.Json "bench.json", Flag.Pattern "legal", Flag.Pattern "goldfish 2p", Flag.Data "dir", Flag.Help True, Flag.Help False])
     Spec.it s "reads nothing from nothing" $
       Spec.assertEq s (parsed []) (Right [])
     Spec.it s "refuses a positional argument" $

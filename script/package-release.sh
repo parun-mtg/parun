@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Turns a release's build artifacts (.github/workflows/build.yml), downloaded
 # into ARTIFACTS one directory each, into its assets in OUT: an archive per
-# platform holding the binary and the data directory it reads through
-# parun_datadir, the sdist, the Wasm build with the web client, and the
+# platform holding the binary and the data directory it reads (`--data`, by
+# default `data` in the working directory), the sdist, the Wasm build with the web client, and the
 # schemas. GitHub publishes each asset's digest, so no checksum file.
 #   script/package-release.sh VERSION ARTIFACTS OUT
 set -euo pipefail

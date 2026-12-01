@@ -66,6 +66,7 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Departure as Departure.Type
@@ -1380,9 +1381,9 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 -- answers itself: each kind's first scenario, replayed to the stops about its
 -- first answer to the kind (a stop counts entries, not prompts, so a few
 -- either side).
-corpusSpec :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-corpusSpec s registry = Spec.describe s "WebQuestion" . Spec.it s "every kind of question the scenarios answer has a form" $ do
-  root <- Load.defaultRoot
+corpusSpec :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "every kind of question the scenarios answer has a form" $ do
+  let root = Load.rootIn dataRoot
   paths <- Load.listRoot root
   firsts <-
     Monad.foldM
@@ -1412,9 +1413,9 @@ corpusSpec s registry = Spec.describe s "WebQuestion" . Spec.it s "every kind of
 
 -- | CR 730.1a: a question a subgame raises says so, in its request and on
 -- the turn bar; the main game's does not.
-subgameSpec :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-subgameSpec s registry = Spec.describe s "WebQuestion" . Spec.it s "CR 730.1a a subgame's question is marked as one" $ do
-  root <- Load.defaultRoot
+subgameSpec :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+subgameSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "CR 730.1a a subgame's question is marked as one" $ do
+  let root = Load.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/game/cr-730-1b-730-3-gameplay-alice-casts-a-subgame-spell-bob-decks-bob-loses-3.json")
   case Load.parse bytes of
     Left problem -> Spec.assertFailure s (Text.unpack problem)
@@ -1434,13 +1435,13 @@ subgameSpec s registry = Spec.describe s "WebQuestion" . Spec.it s "CR 730.1a a 
 -- | The replay page (Parun.Web.Replay) at scenario positions: a subgame's
 -- (CR 730.1a), a turn's extra phase (CR 500.8) and a skipped one (CR
 -- 500.11) on the turn bar, and a card on an adventure in exile (CR 716.3d).
-replaySpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay" $ do
+replaySpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay" $ do
   Spec.it s "the log holds every turn before the position, as the live game's does" $ do
     let named = "lavaborn-muse-burns-an-opponent-with-two-or-fewer-cards"
     -- Entries 0 and 1 open turns 2 and 3; entry 3 is turn 4's.
-    starts <- traverse (replayed s registry named) [0, 1]
-    at <- replayed s registry named 3
+    starts <- traverse (replayed dataRoot s registry named) [0, 1]
+    at <- replayed dataRoot s registry named 3
     let seen stop = PlayerView.viewFor S.bob (Stop.state stop)
         frame = (frameAt at) {Replay.viewer = S.bob, Replay.board = Just (seen at), Replay.earlier = Replay.readOn Replay.unread (fmap seen starts)}
         page = Html.toText (Replay.view frame)
@@ -1452,7 +1453,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
   Spec.it s "CR 605.1a the log tells the seat's own mana abilities, each tapped in a decision of its own, as one line" $ do
     let named = "vernal-bloom-adds-an-extra-green-for-each-forest-tapped"
     -- Entry 0 taps the Forest, entry 2 the Mountain.
-    views <- traverse (fmap (PlayerView.viewFor S.alice . Stop.state) . replayed s registry named) [1, 3]
+    views <- traverse (fmap (PlayerView.viewFor S.alice . Stop.state) . replayed dataRoot s registry named) [1, 3]
     let told = [Text.pack "You get mana from Forest and Mountain."]
     Spec.assertEqWith s "the replay's log" (Log.events S.alice (Replay.logOf views)) told
     Spec.assertEqWith s "the ending's log" (Log.events S.alice (Ending.loggedFor S.alice (Foldable.foldl' (flip Ending.see) Ending.unseen views))) told
@@ -1460,7 +1461,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
   Spec.it s "CR 603.3 the log tells a trigger, what it says and its targets" $ do
     let named = "cavalry-drillmaster-gives-plus-two-and-first-strike-as-it-enters"
     -- Entry 2 asks for the trigger's target; entry 4 follows its resolution.
-    views <- traverse (fmap (PlayerView.viewFor S.alice . Stop.state) . replayed s registry named) [2, 4]
+    views <- traverse (fmap (PlayerView.viewFor S.alice . Stop.state) . replayed dataRoot s registry named) [2, 4]
     Spec.assertEqWith
       s
       "the events"
@@ -1477,7 +1478,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
   Spec.it s "CR 601.2c / 602.2b the log tells a spell's and an activated ability's targets after the cast or activation" $ do
     let logOf named = do
           -- Entry 1 follows the cast or activation, before it resolves.
-          views <- traverse (fmap (PlayerView.viewFor S.alice . Stop.state) . replayed s registry named) [1]
+          views <- traverse (fmap (PlayerView.viewFor S.alice . Stop.state) . replayed dataRoot s registry named) [1]
           pure (Log.events S.alice (Replay.logOf views))
     shocked <- logOf "cr-120-3-everlasting-torment-deals-damage-to-a-creature-as-minus-one-counters"
     Spec.assertEqWith s "the spell" shocked (fmap Text.pack ["You cast Shock.", "Shock targets Hill Giant."])
@@ -1486,16 +1487,16 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 730.1a a replayed subgame position is marked as one" $ do
     let named = "game/cr-730-1b-730-3-gameplay-alice-casts-a-subgame-spell-bob-decks-bob-loses-3"
-    before <- replayed s registry named 0
+    before <- replayed dataRoot s registry named 0
     -- Entry 5 keeps a hand in the subgame (CR 730.2).
-    inside <- replayed s registry named 5
+    inside <- replayed dataRoot s registry named 5
     let marked stop = Text.isInfixOf (Text.pack "class=\"subgame\"") (Html.toText (Replay.view (frameAt stop)))
     Spec.assertBool s (not (marked before)) "the main game is not"
     Spec.assertBool s (marked inside) "the subgame is"
 
   Spec.it s "CR 405.1 every stack entry says its rules text, then its targets, a spell's keywords among it" $ do
     -- Entry 3 has Civic Wayfinder's trigger on the stack.
-    stop <- replayed s registry "civic-wayfinder-may-fetch-a-basic-land-card" 2
+    stop <- replayed dataRoot s registry "civic-wayfinder-may-fetch-a-basic-land-card" 2
     commune <- S.printingOf s registry "Commune with Nature"
     spider <- S.printingOf s registry "Canopy Spider"
     let gs = snd (S.spellOnStack spider S.alice (snd (S.spellOnStack commune S.alice (Stop.state stop))))
@@ -1526,8 +1527,8 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
         tiles request = amongTiles (Question.Web.view request Question.Web.blank)
         choosable = filter (Text.isInfixOf (Text.pack " choosable\"") . Html.toText)
     -- Entry 2 answers whether to reveal a creature, entry 4 which.
-    optional <- maybe (Spec.assertFailure s "no question") pure . asked =<< replayed s registry named 2
-    among <- maybe (Spec.assertFailure s "no question") pure . asked =<< replayed s registry named 4
+    optional <- maybe (Spec.assertFailure s "no question") pure . asked =<< replayed dataRoot s registry named 2
+    among <- maybe (Spec.assertFailure s "no question") pure . asked =<< replayed dataRoot s registry named 4
     Spec.assertEqWith s "kinds" (fmap (Question.kind . Request.question) [optional, among]) (fmap Text.pack ["ChooseOptional", "ChooseCardFromAmong"])
     Spec.assertEqWith s "the five, asked whether" (length (tiles optional)) 5
     Spec.assertEqWith s "none answers whether" (length (choosable (tiles optional))) 0
@@ -1539,7 +1540,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
     -- the first of the turn's two postcombat main phases, Relentless
     -- Assault's added combat and main phase having run; the turn's own combat
     -- and postcombat main phase are still to come.
-    stop <- replayed s registry "sphinx-of-the-second-sun-adds-a-beginning-phase-that-neither-settles-nor-grants-a-land" 10
+    stop <- replayed dataRoot s registry "sphinx-of-the-second-sun-adds-a-beginning-phase-that-neither-settles-nor-grants-a-land" 10
     let bar = turnBarOf stop
     Spec.assertEqWith s "the step" (PlayerView.Type.phase (boardOf stop)) (Phase.Beginning BeginningStep.Upkeep)
     Spec.assertEqWith s "lit as extra" (phaseOf stop "Beginning phase") (Just (Text.pack "<li class=\"now extra\" title=\"An extra phase or step this turn (CR 500.8, 500.9, 514.3a)\" aria-current=\"step\">", Text.pack "ui-beginning"))
@@ -1556,7 +1557,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 500.11 a skipped combat phase shows as passed and nothing as extra" $ do
     -- Entry 3 is checked in bob's postcombat main phase, his combat skipped.
-    stop <- replayed s registry "blinding-angel-makes-the-player-it-hits-skip-their-next-combat" 2
+    stop <- replayed dataRoot s registry "blinding-angel-makes-the-player-it-hits-skip-their-next-combat" 2
     let bar = turnBarOf stop
     Spec.assertEqWith s "the step" (PlayerView.Type.phase (boardOf stop)) Phase.PostcombatMain
     Spec.assertEqWith s "combat passed" (phaseOf stop "Combat phase") (Just (Text.pack "<li class=\"past\" title=\"Combat phase\">", Text.pack "ui-combat"))
@@ -1564,7 +1565,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "extra") bar)) "nothing extra"
 
   Spec.it s "CR 205.3a a tile and sheet list subtypes as printed, a gained one after" $ do
-    stop <- replayed s registry "annihilating-glare-sacrifices-a-creature-to-destroy-a-planeswalker" 0
+    stop <- replayed dataRoot s registry "annihilating-glare-sacrifices-a-creature-to-destroy-a-planeswalker" 0
     let board = boardOf stop
     case [o | o <- PlayerView.Type.battlefield board, Wording.nameOf board o == Text.pack "Llanowar Elves"] of
       o : _ -> do
@@ -1589,7 +1590,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 205.4d a legendary tile wears a crown, and Shore Leave Planet's nonlegendary copy of one does not" $ do
     -- Entry 5 follows the copy ability's resolution.
-    stop <- replayed s registry "shore-leave-planet-enters-tapped-and-becomes-a-nonlegendary-robot-artifact-copy-until-end-of" 5
+    stop <- replayed dataRoot s registry "shore-leave-planet-enters-tapped-and-becomes-a-nonlegendary-robot-artifact-copy-until-end-of" 5
     let board = boardOf stop
         hounds = [o | o <- PlayerView.Type.battlefield board, Wording.nameOf board o == Text.pack "Isamaru, Hound of Konda"]
         cue = Card.MkCue [] () Nothing
@@ -1601,9 +1602,9 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 716.3d a card exiled as its Adventure resolved is marked on its tile and sheet" $ do
     -- Entry 10 follows Can't Wake Up's resolution.
-    after <- replayed s registry "chancellor-of-tales-copies-an-adventure-onto-a-new-target" 9
+    after <- replayed dataRoot s registry "chancellor-of-tales-copies-an-adventure-onto-a-new-target" 9
     -- Flaxen Intruder put into exile by the scenario, never cast.
-    placed <- replayed s registry "howling-galefang-has-haste-while-you-own-an-exiled-adventure-card--control" 0
+    placed <- replayed dataRoot s registry "howling-galefang-has-haste-while-you-own-an-exiled-adventure-card--control" 0
     let exiled name stop = [(o, b) | let b = boardOf stop, seat <- PlayerView.Type.seats b, o <- SeatView.exile seat, Wording.nameOf b o == Text.pack name]
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
         said = Text.isInfixOf (Text.pack "On an adventure")
@@ -1617,8 +1618,8 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
   Spec.it s "CR 612.2 a Sleight of Mind's swap shows on the Paladin's sheet, and the Clone of it reads as printed" $ do
     -- Entry 4 casts the Clone after the swap resolves; entry 9 follows the
     -- Terror's resolution, the Paladin in the graveyard and the Clone left.
-    swapped <- replayed s registry "text-change/cr-612-2-a-sleight-of-mind-turns-protection-from-black-into-green-but-a-clone-keeps-it" 3
-    copied <- replayed s registry "text-change/cr-612-2-a-sleight-of-mind-turns-protection-from-black-into-green-but-a-clone-keeps-it" 8
+    swapped <- replayed dataRoot s registry "text-change/cr-612-2-a-sleight-of-mind-turns-protection-from-black-into-green-but-a-clone-keeps-it" 3
+    copied <- replayed dataRoot s registry "text-change/cr-612-2-a-sleight-of-mind-turns-protection-from-black-into-green-but-a-clone-keeps-it" 8
     paladin <- sheetText s registry swapped "Paladin en-Vec"
     clone <- sheetText s registry copied "Paladin en-Vec"
     Spec.assertEqWith s "the Paladin's abilities now" paladin [Text.pack "First strike", Text.pack "Protection from red and from green"]
@@ -1626,7 +1627,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 613.1f Humility's wipe shows as no abilities, on itself and on History of Benalia under Opalescence" $ do
     -- Entry 3 follows History of Benalia's entry.
-    stop <- replayed s registry "saga/cr-613-1f-history-of-benalia-under-opalescence-and-humility-enters-with-no-lore" 2
+    stop <- replayed dataRoot s registry "saga/cr-613-1f-history-of-benalia-under-opalescence-and-humility-enters-with-no-lore" 2
     humility <- sheetText s registry stop "Humility"
     history <- sheetText s registry stop "History of Benalia"
     plains <- sheetText s registry stop "Plains"
@@ -1637,8 +1638,8 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
     Spec.assertBool s (not (null opalescence) && notElem (Text.pack "It has no abilities.") opalescence) ("Opalescence, as printed: " <> show opalescence)
 
   Spec.it s "CR 305.7 a Palace Guard stripped by Blood Moon reads as the Mountain's intrinsic mana ability, its block permission gone" $ do
-    stripped <- replayed s registry "combat-cost/cr-305-7-an-animated-palace-guard-set-to-mountain-blocks-stripped" 0
-    control <- replayed s registry "combat-cost/cr-305-7-an-animated-palace-guard-set-to-mountain-blocks-control" 0
+    stripped <- replayed dataRoot s registry "combat-cost/cr-305-7-an-animated-palace-guard-set-to-mountain-blocks-stripped" 0
+    control <- replayed dataRoot s registry "combat-cost/cr-305-7-an-animated-palace-guard-set-to-mountain-blocks-control" 0
     guard <- sheetText s registry stripped "Palace Guard"
     unchanged <- sheetText s registry control "Palace Guard"
     Spec.assertEqWith s "stripped" guard [Text.pack "({T}: Add {R}.)"]
@@ -1646,7 +1647,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 702.140e a mutated permanent's sheet reads its top card as printed and then the card merged under it" $ do
     -- Entry 9 follows Cubwarden's mutate over Silent Arbiter.
-    stop <- replayed s registry "mutate/cr-702-140e-a-silent-arbiter-under-a-cubwarden-still-holds-alice-to-one-attacker" 8
+    stop <- replayed dataRoot s registry "mutate/cr-702-140e-a-silent-arbiter-under-a-cubwarden-still-holds-alice-to-one-attacker" 8
     cubwarden <- S.printingOf s registry "Cubwarden"
     arbiter <- S.printingOf s registry "Silent Arbiter"
     sheet <- sheetText s registry stop "Cubwarden"
@@ -1655,7 +1656,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 731.2e / 708.5 a face-down card merged under a face-up one is named to its controller alone" $ do
     -- Entry 7 follows Cubwarden's mutate over a face-down Misthoof Kirin.
-    stop <- replayed s registry "mutate/cr-731-2e-a-merge-over-a-face-down-permanent-leaves-the-topmost-component-s-face" 6
+    stop <- replayed dataRoot s registry "mutate/cr-731-2e-a-merge-over-a-face-down-permanent-leaves-the-topmost-component-s-face" 6
     let mergedFor seat = [ObjectView.merged o | o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop)), not (null (ObjectView.merged o))]
     Spec.assertEqWith s "alice" (mergedFor S.alice) [Seq.singleton (Just (CardName.MkCardName (Text.pack "Misthoof Kirin")))]
     Spec.assertEqWith s "bob" (mergedFor S.bob) [Seq.singleton Nothing]
@@ -1664,7 +1665,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 707.2 Shore Leave Planet copying Isamaru is marked a copy to every seat, naming the Planet beneath" $ do
     -- Entry 5 follows the Planet's copy ability resolving.
-    stop <- replayed s registry "shore-leave-planet-enters-tapped-and-becomes-a-nonlegendary-robot-artifact-copy-until-end-of" 5
+    stop <- replayed dataRoot s registry "shore-leave-planet-enters-tapped-and-becomes-a-nonlegendary-robot-artifact-copy-until-end-of" 5
     let copies seat = [(n, fmap fst (Card.marked o)) | o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop)), Just n <- [ObjectView.beneathCopy o]]
         planet = CardName.MkCardName (Text.pack "Shore Leave Planet")
     Spec.assertEqWith s "alice" (copies S.alice) [(planet, ["Copy"])]
@@ -1683,7 +1684,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
           ]
         badge = Text.pack "class=\"badge state chosen-value\""
     Monad.forM_ cases $ \(scenario, at, name, label, tip) -> do
-      stop <- replayed s registry scenario at
+      stop <- replayed dataRoot s registry scenario at
       Monad.forM_ [S.alice, S.bob] $ \seat -> do
         let board = PlayerView.viewFor seat (Stop.state stop)
             cue = Card.MkCue [] () Nothing
@@ -1699,7 +1700,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 709.3b a Room spell's sheet checks the half cast" $ do
     -- Entry 1 has Bottomless Pool cast, its half alone on the stack.
-    stop <- replayed s registry "bottomless-pool-returns-up-to-one-creature-to-its-owners-hand-and-locker-room-draws-on-combat" 1
+    stop <- replayed dataRoot s registry "bottomless-pool-returns-up-to-one-creature-to-its-owners-hand-and-locker-room-draws-on-combat" 1
     room <- S.printingOf s registry "Bottomless Pool"
     let card = Printing.card room
         lookUp n = Right (if any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
@@ -1709,7 +1710,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
   Spec.it s "CR 731.2f a face-down merged permanent's controller reads its top card as printed and the card under it" $ do
     -- Entry 9 follows Cyber Conversion turning Cubwarden over a manifested
     -- Thragtusk face down.
-    stop <- replayed s registry "mutate/cr-731-2g-a-face-down-merged-permanent-with-a-sorcery-card-in-it-stays-face-down--control" 8
+    stop <- replayed dataRoot s registry "mutate/cr-731-2g-a-face-down-merged-permanent-with-a-sorcery-card-in-it-stays-face-down--control" 8
     cubwarden <- S.printingOf s registry "Cubwarden"
     thragtusk <- S.printingOf s registry "Thragtusk"
     sheet <- sheetWhere s registry stop "the face-down pile" (\_ o -> not (null (ObjectView.merged o)))
@@ -1720,7 +1721,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
 
   Spec.it s "CR 903.10a every seat sees the combat damage a commander dealt, beside the seat's life" $ do
     -- Entry 3 is checked after Kalakscion's second 7-point swing.
-    stop <- replayed s registry "commander/cr-903-10a-fourteen-does-not" 2
+    stop <- replayed dataRoot s registry "commander/cr-903-10a-fourteen-does-not" 2
     let dealt seat = fmap SeatView.commanderDamage (List.find ((== S.bob) . SeatView.player) (PlayerView.Type.seats (PlayerView.viewFor seat (Stop.state stop))))
         tally = Map.singleton S.alice (Map.singleton (CardName.MkCardName (Text.pack "Kalakscion, Hunger Tyrant")) (14 :: Natural))
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
@@ -1732,7 +1733,7 @@ replaySpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay"
   Spec.it s "CR 903.8 every seat sees a commander's tax on it in the command zone" $ do
     -- Entry 5 follows the first cast's return to the command zone, entry 12
     -- the second's.
-    stops <- traverse (replayed s registry "commander/cr-903-8-the-second-cast-from-the-command-zone-costs-2-more") [0, 4, 11]
+    stops <- traverse (replayed dataRoot s registry "commander/cr-903-8-the-second-cast-from-the-command-zone-costs-2-more") [0, 4, 11]
     let taxes seat stop = fmap ObjectView.commanderTax (PlayerView.Type.command (PlayerView.viewFor seat (Stop.state stop)))
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing) (const Nothing)
         drawn stop = Text.isInfixOf (Text.pack ">Tax +4<") (Html.toText (Board.view marks Map.empty (boardOf stop)))
@@ -1803,9 +1804,9 @@ sheetWhere s registry stop name picks = do
 
 -- | The scenario named (beneath data/scenarios, less its extension) replayed
 -- to a position.
-replayed :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> IO Stop.Stop
-replayed s registry name at = do
-  root <- Load.defaultRoot
+replayed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> IO Stop.Stop
+replayed dataRoot s registry name at = do
+  let root = Load.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/" <> name <> ".json")
   case Load.parse bytes of
     Left problem -> Spec.assertFailure s (Text.unpack problem)
@@ -1885,20 +1886,20 @@ picking request = Foldable.foldl' (\picked event -> case Question.Web.step reque
 
 -- | The questions only a game of three or more seats asks, each answered
 -- through its form in a scenario played on from a stop (Scenario.branch).
-multiplayerSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-multiplayerSpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "multiplayer" $ do
+multiplayerSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+multiplayerSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s "multiplayer" $ do
   Spec.it s "CR 506.2a / 508.1b / 802.1 an attacker picks a planeswalker or a player among several defenders" $ do
     let named = "shark-shredders-creature-attacks-the-damaged-player-not-their-planeswalker"
         attacked gs = Map.elems (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))
-    (asked, walker) <- playedThrough s registry named 1 "ChooseAttackTarget" [["Player 3's Jace Beleren (3 loyalty counters)"]]
+    (asked, walker) <- playedThrough dataRoot s registry named 1 "ChooseAttackTarget" [["Player 3's Jace Beleren (3 loyalty counters)"]]
     Spec.assertEqWith s "every defender a button" (fmap (\request -> fmap (\label -> Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack label) (Question.Web.view request Question.Web.blank))) ["Player 2", "Player 3"]) asked) [[True, True]]
     Spec.assertBool s (all (\a -> case a of AttackTarget.OfPlaneswalker _ -> True; _ -> False) (attacked walker) && not (null (attacked walker))) "the planeswalker"
-    (_, player) <- playedThrough s registry named 1 "ChooseAttackTarget" [["Player 2"]]
+    (_, player) <- playedThrough dataRoot s registry named 1 "ChooseAttackTarget" [["Player 2"]]
     Spec.assertEqWith s "a player" (attacked player) [AttackTarget.OfPlayer S.bob]
 
   Spec.it s "CR 701.38a three voters each vote on their own form among the other players, handed the screen in turn" $ do
     -- Mob Verdict: each player votes for another player.
-    (asked, gs) <- playedThrough s registry "vote/cr-701-38b-player-vote-mob-verdict-damages-each-opponent-by-their-own-votes" 1 "ChooseVote" [["Player 2"], ["Player 3"], ["Player 2"]]
+    (asked, gs) <- playedThrough dataRoot s registry "vote/cr-701-38b-player-vote-mob-verdict-damages-each-opponent-by-their-own-votes" 1 "ChooseVote" [["Player 2"], ["Player 3"], ["Player 2"]]
     Spec.assertEqWith s "each seat asked" (fmap (Question.seat . Request.question) asked) [S.alice, S.bob, S.carol]
     Spec.assertEqWith s "the others offered" (fmap (\request -> filter (\label -> Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack label) (Question.Web.view request Question.Web.blank))) ["Player 1", "Player 2", "Player 3"]) asked) [["Player 2", "Player 3"], ["Player 1", "Player 3"], ["Player 1", "Player 2"]]
     Spec.assertEqWith s "handed" (fmap (Html.content . Question.Web.handOff) asked) (fmap (\n -> Text.pack ("Pass the screen to Player " <> show (n :: Int) <> " to vote.Ready")) [1, 2, 3])
@@ -1907,7 +1908,7 @@ multiplayerSpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "mu
 
   Spec.it s "CR 101.4 / 118.12a each opponent decides on their own form in turn order, the hand-off naming them" $ do
     -- Acererak the Archlich: for each opponent, a Zombie unless that player sacrifices a creature.
-    (asked, gs) <- playedThrough s registry "acererak-the-archlich-makes-a-zombie-for-each-of-two-opponents-who-do-not-sacrifice" 2 "ChooseToPay" [["Don't pay"], ["Don't pay"]]
+    (asked, gs) <- playedThrough dataRoot s registry "acererak-the-archlich-makes-a-zombie-for-each-of-two-opponents-who-do-not-sacrifice" 2 "ChooseToPay" [["Don't pay"], ["Don't pay"]]
     Spec.assertEqWith s "each opponent asked" (fmap (Question.seat . Request.question) asked) [S.bob, S.carol]
     Spec.assertEqWith s "handed" (fmap (Html.content . Question.Web.handOff) asked) [Text.pack "Pass the screen to Player 2 to decide whether to pay.Ready", Text.pack "Pass the screen to Player 3 to decide whether to pay.Ready"]
     Spec.assertBool s (all (Text.isInfixOf (Text.pack "Acererak the Archlich's ability: pay Sacrifice a creature?") . Html.content . (`Question.Web.view` Question.Web.blank)) asked) "the cost, on each form"
@@ -1916,7 +1917,7 @@ multiplayerSpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "mu
   Spec.it s "CR 724.1 a controlled seat's defender is chosen by its controller among three seats, the hand-off naming both" $ do
     -- Seated alice, carol, bob: carol, Player 2, controls bob's turn with Mindslaver.
     -- carol, the seat asked, is "You" among the candidates as at the table.
-    (asked, gs) <- playedThrough s registry "combat/cr-724-1-a-controlled-active-player-s-choice-of-defender-routes-to-their-controller" 6 "ChooseDefender" [["Player 1"]]
+    (asked, gs) <- playedThrough dataRoot s registry "combat/cr-724-1-a-controlled-active-player-s-choice-of-defender-routes-to-their-controller" 6 "ChooseDefender" [["Player 1"]]
     Spec.assertEqWith s "for" (fmap (Question.for . Request.question) asked) [Just S.carol]
     Spec.assertEqWith s "handed" (fmap (Html.content . Question.Web.handOff) asked) [Text.pack "Pass the screen to Player 2 to choose defender, deciding for Player 3.Ready"]
     Spec.assertBool s (all (Text.isInfixOf (Text.pack "You're deciding for Player 3, whom you control.Choose defender.Player 1You") . Html.content . (`Question.Web.view` Question.Web.blank)) asked) "the banner and both candidates"
@@ -1927,9 +1928,9 @@ multiplayerSpec s registry = Spec.describe s "WebQuestion" . Spec.describe s "mu
 -- its seat would, the reply read as the engine reads it; every other question
 -- declined (S.identityAnswer). The requests the page answered, and the game
 -- at the first other question after the last of them.
-playedThrough :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> String -> [[String]] -> IO ([Request.Request], GameState.GameState)
-playedThrough s registry name at kind taps = do
-  root <- Load.defaultRoot
+playedThrough :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> String -> [[String]] -> IO ([Request.Request], GameState.GameState)
+playedThrough dataRoot s registry name at kind taps = do
+  let root = Load.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/" <> name <> ".json")
   scenario <- either (Spec.assertFailure s . Text.unpack) pure (Load.parse bytes)
   pending <- IORef.newIORef taps

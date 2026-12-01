@@ -77,7 +77,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         picked = pick one (Lobby.withDecks (Seq.fromList [one, two]) Map.empty Map.empty Lobby.new)
         invited = Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty picked
         connected = Lobby.linked 0 (\invite -> invite {Lobby.connected = True}) invited
-        chosen = Lobby.heard 0 (Link.MkHello two (Text.pack "20 Forest\n")) connected
+        chosen = Lobby.heard 0 (Link.MkHello Nothing (Just (Text.pack "20 Forest\n"))) connected
         hostReady = Lobby.update Lobby.MkReady Text.empty chosen
         guestReady = Lobby.heard 0 (Link.MkReady True) chosen
         bothReady = Lobby.heard 0 (Link.MkReady True) hostReady
@@ -92,7 +92,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         two = Text.pack "sets/a/two"
         picked = Lobby.update (Lobby.MkPick one) Text.empty (Lobby.withDecks (Seq.fromList [one, two]) Map.empty Map.empty Lobby.new)
         invited = Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty picked)
-        joined i = Lobby.heard i (Link.MkHello two (Text.pack "20 Forest\n")) . Lobby.linked i (\invite -> invite {Lobby.connected = True})
+        joined i = Lobby.heard i (Link.MkHello Nothing (Just (Text.pack "20 Forest\n"))) . Lobby.linked i (\invite -> invite {Lobby.connected = True})
         chosen = joined 1 (joined 0 invited)
         hostReady = Lobby.update Lobby.MkReady Text.empty chosen
         firstReady = Lobby.heard 0 (Link.MkReady True) hostReady
@@ -102,7 +102,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         shown = Html.toText (Lobby.view offered)
     Spec.assertBool s (all (\i -> Text.isInfixOf (Text.pack ("id=\"invite-reply-" <> show i <> "\"")) shown && Text.isInfixOf (Text.pack ("#offer=" <> show i)) shown) [0 :: Int, 1]) "each invited seat has its own link and its own reply box"
     Spec.assertEqWith s "starts" (fmap Lobby.starts [invited, chosen, hostReady, firstReady, allReady, dropped]) [False, False, False, False, True, False]
-    Spec.assertEqWith s "each guest is shown itself as You and the other as a player" (fmap (fmap Link.who . (\i -> Lobby.placesFor uncoloured uncoloured i allReady)) [0, 1]) [[Text.pack "Player 1", Text.pack "You", Text.pack "Player 3"], [Text.pack "Player 1", Text.pack "Player 2", Text.pack "You"]]
+    Spec.assertEqWith s "each guest is shown itself as You and the other as a player" (fmap (Link.placeLabels . (\i -> Lobby.placesFor uncoloured uncoloured i allReady)) [0, 1]) [[Text.pack "Player 1", Text.pack "You", Text.pack "Player 3"], [Text.pack "Player 1", Text.pack "Player 2", Text.pack "You"]]
     Spec.assertEqWith s "a guest dropping clears every ready flag" (Lobby.ready dropped, fmap Lobby.guestReady (Lobby.invites dropped)) (False, Map.fromList [(0, False), (1, False)])
 
   Spec.it s "a whole game in which the guest's seat is answered only through the remote exchange, and the guest sees only its own view" $ do
@@ -325,7 +325,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         Spec.assertEqWith s "the guest's log opens before the first turn" (Seq.lookup 0 (Ending.witnessed ending)) (Just Log.MkPregame)
       other -> Spec.assertBool s False ("the guest is told no ending: " <> show other)
 
-  Spec.it s "the match-up a game's guests are told again names every seat and every bot's deck drawn, each deck coloured" $ do
+  Spec.it s "the match-up a game's guests are told again names every seat and none of its decks, each deck chosen, the bot's drawn, and coloured" $ do
     let seat name = (Text.pack name, Text.pack "20 Forest\n")
         seats = seat "sets/a/one" NonEmpty.:| [(Text.pack "sets/a/two", Text.pack "Name: Kamahl's Temper\n20 Forest\n"), seat "sets/a/three"]
         rematched = Lobby.rematch seats (Map.singleton 1 1) Map.empty
@@ -333,8 +333,8 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         named name = Map.findWithDefault Set.empty name (Map.fromList [(Text.pack "sets/a/one", Set.singleton Color.White), (Text.pack "sets/a/two", Set.singleton Color.Blue), (Text.pack "sets/a/three", Set.singleton Color.Black)])
         listed contents = if contents == Text.pack "20 Forest\n" then Set.singleton Color.Green else Set.empty
         told = Lobby.placesFor named listed 1 rematched
-    Spec.assertEqWith s "every seat named" (fmap (\p -> (Link.who p, Link.bot p)) told) [(Text.pack "Player 1", False), (Text.pack "Player 2", True), (Text.pack "You", False)]
-    Spec.assertEqWith s "every deck named, the bot's among them" (fmap Link.deck told) [Text.pack "One (A)", Text.pack "Kamahl's Temper (A)", Text.pack "Three (A)"]
+    Spec.assertEqWith s "every seat named" (zip (Link.placeLabels told) (fmap Link.bot told)) [(Text.pack "Player 1", False), (Text.pack "Player 2", True), (Text.pack "You", False)]
+    Spec.assertEqWith s "every deck chosen, the bot's among them" (fmap Link.deck told) [Link.MkChosen, Link.MkChosen, Link.MkChosen]
     Spec.assertEqWith s "every deck coloured, the guest's by its list" (fmap Link.colours told) (fmap Set.singleton [Color.White, Color.Blue, Color.Green])
 
   Spec.it s "a game picked up from its seed and the replies so far asks what the game played through asked, and ends the same" $ do
@@ -466,7 +466,7 @@ uncoloured = const Set.empty
 
 -- The match-up a rejoining guest is told.
 played :: [Link.Place]
-played = [Link.MkPlace (Text.pack "Player 1") (Text.pack "Bears") (Just True) False Set.empty, Link.MkPlace (Text.pack "You") (Text.pack "Bears") (Just True) False Set.empty]
+played = [Link.MkPlace Nothing False Nothing Link.MkChosen (Just True) False Set.empty, Link.MkPlace Nothing True Nothing Link.MkChosen (Just True) False Set.empty]
 
 -- A guest rejoining, which connects the first time and not again, its page
 -- reloaded.

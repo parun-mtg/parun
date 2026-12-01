@@ -90,7 +90,7 @@ jobs:
             generated=$(echo "$generated" | grep '^\*\*Full Changelog\*\*')
           fi
           {
-            echo "Each platform's archive holds the \`parun\` binary and the \`data\` directory it reads; set the \`parun_datadir\` environment variable to that directory's path."
+            echo "Each platform's archive holds the \`parun\` binary and the \`data\` directory it reads: run \`parun\` from the archive's directory, or pass \`--data\` that directory's path."
             echo
             echo "$generated"
           } > notes.md

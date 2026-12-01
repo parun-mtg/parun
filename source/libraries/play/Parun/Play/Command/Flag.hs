@@ -12,6 +12,7 @@ import qualified System.Console.GetOpt as GetOpt
 data Flag
   = ArrangeGraveyard String
   | Bot String
+  | Data FilePath
   | First String
   | Format String
   | Help Bool
@@ -30,6 +31,7 @@ flags :: [GetOpt.OptDescr Flag]
 flags =
   [ GetOpt.Option "h" ["help"] (GetOpt.NoArg $ Help True) "print this usage and exit",
     GetOpt.Option [] ["no-help"] (GetOpt.NoArg $ Help False) "",
+    CommandLine.dataOption Data,
     GetOpt.Option [] ["seed"] (GetOpt.ReqArg Seed "KEY") "the generator's key, 64 hexadecimal digits, said when the game ends; drawn from the operating system when absent",
     GetOpt.Option [] ["first"] (GetOpt.ReqArg First "SEAT") "which seat plays first; a seat picked at random chooses when absent",
     GetOpt.Option [] ["bot"] (GetOpt.ReqArg Bot "SEAT") "a seat the search bot plays",

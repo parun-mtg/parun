@@ -48,10 +48,10 @@ import qualified Parun.StickerSheets as StickerSheets
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.StickerSheet as StickerSheet
-import qualified Paths_parun as Paths
 
 -- Nothing says only that no card has that name, and the caller supplied the
 -- name (#649). A lookup that reaches a file the registry cannot use answers
@@ -83,23 +83,22 @@ hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards =
 named :: Registry m -> String -> m (Either InvalidCorpus.InvalidCorpus (Maybe Card.Card))
 named registry = fetchCard registry . CardName.MkCardName . Text.pack
 
--- The card corpus's default root: data/cards declared as cabal data-files,
--- resolved through the cabal-generated Paths_parun so an installed parun finds
--- its cards. A default, not a hidden global -- 'fileRegistry' still takes an
--- explicit FilePath.
-defaultRoot :: IO FilePath
-defaultRoot = Paths.getDataFileName "cards"
+-- The card corpus's root beneath a data directory, its cards directory.
+-- 'fileRegistry' takes any root; this is the shipped one's.
+rootIn :: DataRoot.DataRoot -> FilePath
+rootIn dataRoot = DataRoot.unwrap dataRoot <> "/cards"
 
 -- The registry parun ships: 'registryOver' the cards 'loadRoot' read from
--- 'defaultRoot', knowing the printings data/printings.json holds and the sheets
--- data/sticker-sheets does. Taking the cards loaded lets a caller that also
--- reads them, the test suite's lints, share each file's one parse with it.
-defaultRegistry :: (Applicative m) => [(FilePath, Either Text.Text Card.Card)] -> IO (Registry m)
-defaultRegistry loaded = do
-  root <- defaultRoot
-  path <- printingsPath
+-- 'rootIn' the data directory, knowing the printings its printings.json holds
+-- and the sheets its sticker-sheets does. Taking the cards loaded lets a
+-- caller that also reads them, the test suite's lints, share each file's one
+-- parse with it.
+defaultRegistry :: (Applicative m) => DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> IO (Registry m)
+defaultRegistry dataRoot loaded = do
+  let root = rootIn dataRoot
+      path = printingsPath dataRoot
   table <- loadPrintings path
-  sheets <- StickerSheets.defaultRoot >>= StickerSheets.loadRoot
+  sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
   let failing (file, problem) = ioError (userError (file <> ": " <> Text.unpack problem))
   known <- either (curry failing path) pure table
   bySlug <- either failing pure (sheetsBySlug sheets)
@@ -111,8 +110,13 @@ sheetsBySlug :: [(FilePath, Either Text.Text StickerSheet.StickerSheet)] -> Eith
 sheetsBySlug = fmap Map.fromList . traverse (\(file, parsed) -> either (Left . (,) file) (\sheet -> Right (Slug.fromText (StickerSheet.name sheet), sheet)) parsed)
 
 -- Where the shipped printing table is, script/ingest/printings.jq's output.
-printingsPath :: IO FilePath
-printingsPath = Paths.getDataFileName "printings.json"
+printingsPath :: DataRoot.DataRoot -> FilePath
+printingsPath dataRoot = DataRoot.unwrap dataRoot <> "/printings.json"
+
+-- The registry parun ships, its cards read from the data directory
+-- ('defaultRegistry' over 'loadRoot').
+loadDefault :: (Applicative m) => DataRoot.DataRoot -> IO (Registry m)
+loadDefault dataRoot = loadRoot (rootIn dataRoot) >>= defaultRegistry dataRoot
 
 -- The printing table a file holds.
 loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
@@ -341,8 +345,8 @@ loadBundles root = List.sortOn fst . concatMap (loadBundle root)
 
 -- Where the web client's bundles of the shipped cards are, 'loadBundles''s
 -- input, in order.
-bundlePaths :: IO [FilePath]
-bundlePaths = traverse (\k -> Paths.getDataFileName ("cards-" <> show k <> ".bundle")) [0 :: Int .. 3]
+bundlePaths :: DataRoot.DataRoot -> [FilePath]
+bundlePaths dataRoot = fmap (\k -> DataRoot.unwrap dataRoot <> "/cards-" <> show k <> ".bundle") [0 :: Int .. 3]
 
 -- Every card file in a root, ascending by path, read no further: the
 -- enumeration half of 'loadRoot', for a caller that parses each file later.

@@ -11,19 +11,18 @@ category: Game
 license: 0BSD
 maintainer: Taylor Fausak
 license-file: LICENSE.txt
-data-dir: data
-data-files:
-  cards/*.json
-  comprehensive-rules.txt
-  decks/**/*.txt
-  decks/sets.json
-  formats/*.json
-  legalities.json
-  oracle-unrendered/*.txt
-  printings.json
-  scenario-manifest.json
-  scenarios/**/*.json
-  sticker-sheets/*.json
+extra-source-files:
+  data/cards/*.json
+  data/comprehensive-rules.txt
+  data/decks/**/*.txt
+  data/decks/sets.json
+  data/formats/*.json
+  data/legalities.json
+  data/oracle-unrendered/*.txt
+  data/printings.json
+  data/scenario-manifest.json
+  data/scenarios/**/*.json
+  data/sticker-sheets/*.json
 
 extra-doc-files:
   CHANGELOG.md
@@ -2147,6 +2146,8 @@ library command-line
     exceptions ^>=0.10.9,
     parun:exceptions,
     parun:spec,
+    parun:trustworthy,
+    parun:types,
     text ^>=2.1.3,
 
   hs-source-dirs: source/libraries/command-line
@@ -2754,8 +2755,6 @@ library registry
     text ^>=2.1.3,
 
   hs-source-dirs: source/libraries/registry
-  autogen-modules: Paths_parun
-  other-modules: Paths_parun
   -- cabal-gild: discover source/libraries/registry
   exposed-modules:
     Parun.DeckList
@@ -2787,8 +2786,6 @@ library scenario
     transformers ^>=0.6.1,
 
   hs-source-dirs: source/libraries/scenario
-  autogen-modules: Paths_parun
-  other-modules: Paths_parun
   -- cabal-gild: discover source/libraries/scenario
   exposed-modules:
     Parun.Scenario
@@ -3439,6 +3436,7 @@ library types
     Parun.Types.DamageSources
     Parun.Types.DamageTally
     Parun.Types.DamageTrigger
+    Parun.Types.DataRoot
     Parun.Types.Daytime
     Parun.Types.DealDamage
     Parun.Types.DealtDamage
@@ -4346,6 +4344,8 @@ library web
     Parun.Web.Log
     Parun.Web.Mana
     Parun.Web.ManaSpec
+    Parun.Web.Name
+    Parun.Web.NameSpec
     Parun.Web.Navigate
     Parun.Web.NavigateSpec
     Parun.Web.Patch

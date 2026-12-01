@@ -59,7 +59,8 @@ data Game = MkGame
 -- | A seat of a finished game.
 data Seat = MkSeat
   { who :: Who,
-    -- | Its deck as the match-up names it (DeckBrowser.label).
+    -- | Its deck as the match-up names it (DeckBrowser.label); another
+    -- browser's by its seat (Link.seatDeck).
     deck :: Text.Text,
     -- | Its deck's name (Lobby.deckName), where this browser held it, to
     -- play it again.

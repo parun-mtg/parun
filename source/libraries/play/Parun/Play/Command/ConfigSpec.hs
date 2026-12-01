@@ -12,6 +12,7 @@ import qualified Parun.Play.Command.Flag as Flag
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.Persona as Persona
@@ -21,7 +22,9 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Play.Command.Config" $ do
   Spec.describe s "fromFlags" $ do
     Spec.it s "reads the decks, each seat the bot's" $
-      Spec.assertEq s (configured [Flag.Bot "1", Flag.Bot "2"] ["a.txt", "b.txt"]) (Right Config.MkConfig {Config.options = PlayOptions.none {PlayOptions.bots = Map.fromList [(1, PlayOptions.bot), (2, PlayOptions.bot)]}, Config.decks = ["a.txt", "b.txt"], Config.help = False})
+      Spec.assertEq s (configured [Flag.Bot "1", Flag.Bot "2"] ["a.txt", "b.txt"]) (Right Config.MkConfig {Config.options = PlayOptions.none {PlayOptions.bots = Map.fromList [(1, PlayOptions.bot), (2, PlayOptions.bot)]}, Config.decks = ["a.txt", "b.txt"], Config.dataRoot = DataRoot.MkDataRoot "data", Config.help = False})
+    Spec.it s "reads the data directory, data when absent" $
+      Spec.assertEq s (fmap (fmap Config.dataRoot) [configured [Flag.Bot "1", Flag.Bot "2"] ["a.txt", "b.txt"], configured [Flag.Bot "1", Flag.Bot "2", Flag.Data "elsewhere"] ["a.txt", "b.txt"]]) [Right (DataRoot.MkDataRoot "data"), Right (DataRoot.MkDataRoot "elsewhere")]
     Spec.it s "reads every flag" $
       Spec.assertEq
         s

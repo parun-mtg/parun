@@ -20,33 +20,34 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityWord as AbilityWord
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
-spec s = Spec.describe s "Parun.Engine.Subtype" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> n ()
+spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
   Spec.it s "CR 205.2a the card types are exactly CardType" $
-    agrees s "205.2a" ["The card types are "] (named (enumerate :: [CardType.CardType]))
+    agrees dataRoot s "205.2a" ["The card types are "] (named (enumerate :: [CardType.CardType]))
   Spec.it s "CR 205.4a the supertypes are exactly Supertype" $
-    agrees s "205.4a" ["The supertypes are "] (named (enumerate :: [Supertype.Supertype]))
+    agrees dataRoot s "205.4a" ["The supertypes are "] (named (enumerate :: [Supertype.Supertype]))
   Spec.it s "CR 207.2c the ability words are exactly AbilityWord" $
-    agrees s "207.2c" ["The ability words are "] (named (enumerate :: [AbilityWord.AbilityWord]))
+    agrees dataRoot s "207.2c" ["The ability words are "] (named (enumerate :: [AbilityWord.AbilityWord]))
   Spec.it s "CR 205.2a each card type's word is the one the CR prints" $
-    printed s "205.2a" ["The card types are "] (fmap (Text.toLower . Oracle.Filter.cardTypeWord) enumerate)
+    printed dataRoot s "205.2a" ["The card types are "] (fmap (Text.toLower . Oracle.Filter.cardTypeWord) enumerate)
   Spec.it s "CR 205.4a each supertype's word is the one the CR prints" $
-    printed s "205.4a" ["The supertypes are "] (fmap (Text.toLower . Oracle.Filter.supertypeWord) enumerate)
+    printed dataRoot s "205.4a" ["The supertypes are "] (fmap (Text.toLower . Oracle.Filter.supertypeWord) enumerate)
   Spec.it s "CR 105.1 each colour's word is the one the CR prints" $
-    printed s "105.1." ["There are five colors in the Magic game: "] (fmap (Text.toLower . Oracle.Filter.colorWord) enumerate)
+    printed dataRoot s "105.1." ["There are five colors in the Magic game: "] (fmap (Text.toLower . Oracle.Filter.colorWord) enumerate)
   mapM_
     ( \(rule, markers, cardTypes) ->
         Spec.it s ("CR " <> rule <> " the subtypes it lists are exactly those correlatedCardTypes files under " <> show cardTypes) $
-          agrees s rule markers (named (filter (inFamily cardTypes) enumerate))
+          agrees dataRoot s rule markers (named (filter (inFamily cardTypes) enumerate))
     )
     families
   mapM_
     ( \(rule, markers, cardTypes) ->
         Spec.it s ("CR " <> rule <> " each subtype's word is the one the list prints") $
-          printed s rule markers (fmap Subtype.subtypeWord (filter (inFamily cardTypes) enumerate))
+          printed dataRoot s rule markers (fmap Subtype.subtypeWord (filter (inFamily cardTypes) enumerate))
     )
     families
   Spec.it s "a subtype in no CR 205.3 list has its printed word" $
@@ -90,9 +91,9 @@ named = Set.fromList . fmap (normalise . Text.pack . show)
 normalise :: Text.Text -> Text.Text
 normalise = Text.toLower . Text.filter Char.isAlphaNum
 
-agrees :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> [String] -> Set.Set Text.Text -> IO ()
-agrees s rule markers enum = do
-  rules <- rulesText
+agrees :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> String -> [String] -> Set.Set Text.Text -> IO ()
+agrees dataRoot s rule markers enum = do
+  rules <- rulesText dataRoot
   let listed = Set.map normalise (listedBy rules rule markers)
   Spec.assertBool s (not (Set.null listed)) ("no list found in CR " <> rule)
   Spec.assertEqWith s "listed by the CR, but no constructor" (Set.toList (Set.difference listed enum)) []
@@ -100,9 +101,9 @@ agrees s rule markers enum = do
 
 -- The words exactly as the CR prints them, Oracle's straight apostrophe for
 -- its curly one: "Urza's", "Power-Plant", "Time Lord".
-printed :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> [String] -> [Text.Text] -> IO ()
-printed s rule markers words' = do
-  rules <- rulesText
+printed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> String -> [String] -> [Text.Text] -> IO ()
+printed dataRoot s rule markers words' = do
+  rules <- rulesText dataRoot
   let listed :: Set.Set Text.Text
       listed = Set.map (Text.replace (Text.pack "\x2019") (Text.pack "'")) (listedBy rules rule markers)
       enum = Set.fromList words'
@@ -131,8 +132,8 @@ listedBy rules rule markers = Set.fromList (concatMap items markers)
         | Text.null rest -> before
         | otherwise -> before <> dropAsides (Text.drop 1 (Text.dropWhile (/= ')') rest))
 
-rulesText :: (Stack.HasCallStack) => IO Text.Text
-rulesText = do
-  root <- Registry.defaultRoot
+rulesText :: (Stack.HasCallStack) => DataRoot.DataRoot -> IO Text.Text
+rulesText dataRoot = do
+  let root = Registry.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/../comprehensive-rules.txt")
   either (Stack.withFrozenCallStack (fail . show)) pure (Encoding.decodeUtf8' bytes)

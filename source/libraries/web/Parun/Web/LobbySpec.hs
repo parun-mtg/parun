@@ -41,6 +41,7 @@ import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
+import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Patch as Patch
 import qualified Parun.Web.Replay as Replay
 import qualified Parun.Web.Route as Route
@@ -322,7 +323,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "no emperor menu in another variant" (handled "<select class=\"deck-menu\" id=\"emperor-0\"" (set Lobby.MkVariant "team-vs-team" six)) Nothing
       Spec.assertEqWith s "CR 809.3c: no attack option" (handled "<select class=\"deck-menu\" id=\"option-attack\"" six) Nothing
       Spec.assertEqWith s "told the variant" (take 1 (pairs (Lobby.told six))) [("Variant", "Emperor")]
-      Spec.assertEqWith s "told who is emperor" (fmap Link.who (take 2 (Lobby.placesFor (const Set.empty) (const Set.empty) 0 six))) (fmap Text.pack ["Player 1, Team 1", "Player 2, Team 1, emperor"])
+      Spec.assertEqWith s "told who is emperor" (take 2 (Link.placeLabels (Lobby.placesFor (const Set.empty) (const Set.empty) 0 six))) (fmap Text.pack ["Player 1, Team 1", "Player 2, Team 1, emperor"])
       Spec.assertEqWith s "the emperor chosen moves up as a seat before it is unseated" (Lobby.emperors (Lobby.update (Lobby.MkDrop 0) Text.empty (set (Lobby.MkEmperorSeat 1) "5" (set (Lobby.MkEmperorSeat 0) "1" six)))) (Map.fromList [(1, 4)])
       Spec.assertEqWith s "a new variant forgets the emperors" (Lobby.emperors (set Lobby.MkVariant "emperor" (set (Lobby.MkEmperorSeat 1) "5" six))) Map.empty
       Spec.assertEqWith s "an emperor change clears ready" (Lobby.ready (set (Lobby.MkEmperorSeat 1) "5" (Lobby.update Lobby.MkReady Text.empty six))) False
@@ -410,7 +411,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertBool s (Text.isInfixOf (Text.pack "<option value=\"1\" selected=\"\">Team 2</option>") (Html.toText (Lobby.view giant))) "the team in its menu"
       Spec.assertEqWith s "CR 805.10: no attack option in Two-Headed Giant" (handled "<select class=\"deck-menu\" id=\"option-attack\"" giant) Nothing
       Spec.assertEqWith s "told the variant" (take 1 (pairs (Lobby.told giant))) [("Variant", "Two-Headed Giant")]
-      Spec.assertEqWith s "told who is on whose team" (fmap Link.who (Lobby.placesFor (const Set.empty) (const Set.empty) 2 giant)) (fmap Text.pack ["Player 1, Team 1", "Player 2, Team 1", "Player 3, Team 2", "You, Team 2"])
+      Spec.assertEqWith s "told who is on whose team" (Link.placeLabels (Lobby.placesFor (const Set.empty) (const Set.empty) 2 giant)) (fmap Text.pack ["Player 1, Team 1", "Player 2, Team 1", "Player 3, Team 2", "You, Team 2"])
 
     Spec.it s "tells an invited player the game's options, CR 806.2's at three seats or more only" $ do
       let set event value = Lobby.update event (Text.pack value)
@@ -440,10 +441,10 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "precons" (Lobby.shown holding) [a]
       Spec.assertEqWith s "my decks" (Lobby.shown (Lobby.update (Lobby.MkBrowse (DeckBrowser.MkShelf DeckBrowser.MkSaved)) Text.empty holding)) [saved]
 
-    Spec.it s "names the deck chosen as its header does, on its seat and in the match-up" $ do
+    Spec.it s "names the deck chosen as its header does on its seat, and the match-up only that it is chosen" $ do
       let named = Lobby.update (Lobby.MkPick saved) Text.empty (Lobby.withDecks (Seq.fromList [a, saved]) Map.empty (Map.singleton saved (Text.pack "Tiny <b>Bolt</b>")) Lobby.new)
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"seat-deck-name\">Tiny &lt;b&gt;Bolt&lt;/b&gt;</span>") (Html.toText (Lobby.view named))) "the seat card"
-      Spec.assertEqWith s "the match-up" (fmap Link.deck (take 1 (Lobby.placesFor (const Set.empty) (const Set.empty) 0 named))) [Text.pack "Tiny <b>Bolt</b>"]
+      Spec.assertEqWith s "the match-up" (fmap Link.deck (take 1 (Lobby.placesFor (const Set.empty) (const Set.empty) 0 named))) [Link.MkChosen]
 
     Spec.it s "seats a player on this screen, their deck chosen there" $ do
       let here = Lobby.update (Lobby.MkAdd (Lobby.MkHere Link.MkHandedOver)) Text.empty (Lobby.update (Lobby.MkPick a) Text.empty alone)
@@ -451,7 +452,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "seated" (Lobby.locals here, Lobby.seatName (Lobby.MkTheirs 0)) (Map.singleton 0 Link.MkHandedOver, "Player 2")
       Spec.assertEqWith s "their deck chosen" (Lobby.theirs chosen) [Just b]
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "bot-settings") (Html.toText (Lobby.view chosen)))) "no bot to set"
-      Spec.assertEqWith s "the guest is shown them as a player" (fmap Link.who (Lobby.placesFor (const Set.empty) (const Set.empty) 1 (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty chosen))) [Text.pack "Player 1", Text.pack "Player 2", Text.pack "You"]
+      Spec.assertEqWith s "the guest is shown them as a player" (Link.placeLabels (Lobby.placesFor (const Set.empty) (const Set.empty) 1 (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty chosen))) [Text.pack "Player 1", Text.pack "Player 2", Text.pack "You"]
       Spec.assertEqWith s "a change clears ready" (Lobby.ready (Lobby.update (Lobby.MkAdd (Lobby.MkHere Link.MkHandedOver)) Text.empty (Lobby.update Lobby.MkReady Text.empty lobby))) False
 
     Spec.it s "unseats any seat, with it its invite or its place here, an invite after it keeping its link" $ do
@@ -467,6 +468,44 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "the seat you play too" (Lobby.locals once, Map.keys (Lobby.invites once)) (Map.empty, [1])
       Spec.assertEqWith s "the invite" (Lobby.theirs twice, Map.keys (Lobby.invites twice), Lobby.seatOfLink 0 twice) ([Nothing], [], Nothing)
       Spec.assertEqWith s "an invite added after takes a link number no invite took" (fmap Lobby.linkNumber (Lobby.invites (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty twice))) (Map.singleton 1 1)
+
+  Spec.describe s "names" $ do
+    let add occupant = Lobby.update (Lobby.MkAdd occupant) Text.empty
+        name place typed = Lobby.update (Lobby.MkName place) (Text.pack typed)
+        -- Your seat, a bot's, one played here and an invited player's.
+        table = add Lobby.MkInvited (add (Lobby.MkHere Link.MkHandedOver) (add Lobby.MkBot Lobby.new))
+        listed = Just . Name.MkListed . Text.pack
+    Spec.it s "names yours and each seat played here, from the list or typed, never a bot's or an invited player's" $ do
+      let named = name 3 "Zoe" (name 2 "Jo" (name 1 "Ben" (name 0 "Maya" table)))
+      Spec.assertEqWith s "named" (Lobby.seatNames named) [listed "Maya", Nothing, Just (Name.MkTyped (Text.pack "Jo")), Nothing]
+      Spec.assertEqWith s "unnamed by a reserved name" (Lobby.seatNames (name 0 "you" named)) [Nothing, Nothing, Just (Name.MkTyped (Text.pack "Jo")), Nothing]
+      Spec.assertEqWith s "labelled, an unnamed seat by its number" (Lobby.seatLabels named) (fmap Text.pack ["Maya", "Player 2", "Jo", "Player 4"])
+    Spec.it s "draws each bot a listed name no other seat holds, once" $ do
+      let named = name 0 "Aaron" table
+          drawn = Identity.runIdentity (Lobby.botsNamed (const (Identity.Identity 0)) named)
+      Spec.assertEqWith s "the bot's" (Lobby.seatNames drawn) [listed "Aaron", listed "Ben", Nothing, Nothing]
+      Spec.assertEqWith s "kept" (Lobby.seatNames (Identity.runIdentity (Lobby.botsNamed (const (Identity.Identity 5)) drawn))) (Lobby.seatNames drawn)
+      Spec.assertEqWith s "not in a game played on" (Lobby.naming (Identity.runIdentity (Lobby.botsNamed (const (Identity.Identity 0)) (Lobby.playingOnFrom (Link.playedOn (Replay.MkScenario (Text.pack "rules/601 cast")) 0 (PlayerId.MkPlayerId 0)) [a, b])))) Map.empty
+    Spec.it s "tells an invited player listed names only, their own seat marked" $ do
+      let named = Lobby.heard 2 (Link.MkHello (Just (Text.pack "Zoe")) Nothing) (name 2 "Jo" (name 0 "Maya" (Identity.runIdentity (Lobby.botsNamed (const (Identity.Identity 0)) table))))
+          told = Lobby.placesFor (const Set.empty) (const Set.empty) 2 named
+      Spec.assertEqWith s "names sent" (fmap Link.who told) [Just (Text.pack "Maya"), Just (Text.pack "Aaron"), Nothing, Just (Text.pack "Zoe")]
+      Spec.assertEqWith s "their own" (fmap Link.yours told) [False, False, False, True]
+      Spec.assertEqWith s "as they are shown it" (Link.placeLabels told) (fmap Text.pack ["Maya", "Aaron", "Player 3", "You"])
+      Spec.assertEqWith s "as the host is" (Lobby.seatLabels named) (fmap Text.pack ["Maya", "Aaron", "Jo", "Zoe"])
+    Spec.it s "keeps an invited player's name only if it is on the list" $ do
+      let hello who = Lobby.seatNames (Lobby.heard 2 (Link.MkHello (Just (Text.pack who)) Nothing) table)
+      Spec.assertEqWith s "listed" (hello "Zoe") [Nothing, Nothing, Nothing, listed "Zoe"]
+      Spec.assertEqWith s "not" (hello "Mallory") [Nothing, Nothing, Nothing, Nothing]
+    Spec.it s "tells two seats of one name apart by their seats" $ do
+      Spec.assertEqWith s "labels" (Lobby.seatLabels (name 2 "maya" (name 0 "Maya" table))) (fmap Text.pack ["Maya (seat 1)", "Player 2", "maya (seat 3)", "Player 4"])
+    Spec.it s "moves each name with its seat as one before it is unseated" $ do
+      Spec.assertEqWith s "moved" (Lobby.seatNames (Lobby.update (Lobby.MkDrop 0) Text.empty (name 2 "Jo" table))) [Nothing, Just (Name.MkTyped (Text.pack "Jo")), Nothing]
+    Spec.it s "shows a named seat's initial and an unnamed seat's number as its avatar" $ do
+      let shown = Html.toText (Lobby.view (name 2 "jo" (name 0 "Maya" table)))
+          avatars = fmap (Text.takeWhile (/= '<')) (drop 1 (Text.splitOn (Text.pack "<span class=\"avatar\">") shown))
+      Spec.assertEqWith s "avatars" (take 4 avatars) (fmap Text.pack ["M", "", "J", "4"])
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<datalist id=\"seat-names\">") shown) "the list offered"
 
   Spec.describe s "pairing" $ do
     Spec.it s "offers a Limited deck the decks naming no format that a Limited game takes" $ do
@@ -700,6 +739,16 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "each link naming the decks fixed" (Lobby.inviteStage invited, Lobby.inviteStage lobby) (Route.MkSeated, Route.MkGathering)
       Spec.assertEqWith s "kept by a game played on again" (Map.keys . Lobby.invites <$> (Lobby.playingOnFrom <$> at invited <*> pure [Text.pack "Elves", Text.pack "Goblins", Text.pack "Merfolk"])) (Just [1, 2])
 
+    Spec.it s "keeps no name a guest's hello or list sends, and deals their deck by their seat" $ do
+      let line = Text.pack "{\"type\":\"hello\",\"build\":\"b\",\"name\":\"Secret Brew\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
+          connected = Lobby.linked 0 (\invite -> invite {Lobby.connected = True}) (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty (Lobby.update (Lobby.MkPick a) Text.empty (Lobby.withDecks (Seq.fromList [a]) Map.empty Map.empty Lobby.new)))
+          heard = either (const connected) (\told -> Lobby.heard 0 told connected) (Link.decode (Text.pack "b") line)
+          secret = Text.isInfixOf (Text.pack "Secret")
+      Spec.assertEqWith s "the list heard" (Lobby.guestDeck =<< Map.lookup 0 (Lobby.invites heard)) (Just (Text.pack "20 Forest\n"))
+      Spec.assertBool s (not (any secret [Text.pack (show heard), Html.toText (Lobby.view heard), Text.pack (show (Lobby.placesFor (const Set.empty) (const Set.empty) 0 heard))])) "the name nowhere"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"seat-deck-name\">Player 2's deck</span>") (Html.toText (Lobby.view heard))) "the seat card naming it by the seat"
+      Spec.assertEqWith s "dealt by the seat" (Lobby.guestSeat 0 (Text.pack "20 Forest\n")) (Text.pack "Player 2's deck", Text.pack "Name: Player 2's deck\n20 Forest\n")
+
     Spec.it s "starts once every player invited is connected and ready, waiting on no deck of theirs" $ do
       let invited = set (Lobby.MkFill 1) "invited" three
           joined = Lobby.linked 1 (\invite -> invite {Lobby.connected = True}) invited
@@ -708,13 +757,13 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "waits on the connection, then the player being ready" (Lobby.waiting invited, Lobby.waiting joined) (Just "Player 2 is still to connect.", Just "Player 2 is not ready yet.")
       Spec.assertEqWith s "the players invited ready, with no deck sent" (Lobby.guestsReady readied, Lobby.starts readied) (True, False)
       Spec.assertEqWith s "starts once you are ready too" (Lobby.starts (set Lobby.MkReady "" readied)) True
-      Spec.assertEqWith s "a deck sent is ignored" (Lobby.heard 1 (Link.MkHello (Text.pack "mine") (Text.pack "20 Forest")) readied) readied
+      Spec.assertEqWith s "a deck sent is ignored" (Lobby.heard 1 (Link.MkHello Nothing (Just (Text.pack "20 Forest"))) readied) readied
 
     Spec.it s "shows a player invited the seats, their own as You, and the clock alone" $ do
       let invited = set (Lobby.MkFill 2) "invited" (set (Lobby.MkFill 1) "here" (set Lobby.MkClock "10" three))
           joined = Lobby.heard 2 (Link.MkReady True) (Lobby.linked 2 (\invite -> invite {Lobby.connected = True}) invited)
           seats = Lobby.placesFor (const Set.empty) (const Set.empty) 2 joined
-      Spec.assertEqWith s "each seat" (fmap (\p -> (Link.who p, Link.deck p, Link.ready p, Link.bot p)) seats) [(Text.pack "Player 1", Text.pack "Elves", Just False, False), (Text.pack "Player 2", Text.pack "Goblins", Nothing, False), (Text.pack "You", Text.pack "Merfolk", Just True, False)]
+      Spec.assertEqWith s "each seat" (zipWith (\label p -> (label, Link.deck p, Link.ready p, Link.bot p)) (Link.placeLabels seats) seats) [(Text.pack "Player 1", Link.MkChosen, Just False, False), (Text.pack "Player 2", Link.MkChosen, Nothing, False), (Text.pack "You", Link.MkChosen, Just True, False)]
       Spec.assertEqWith s "a bot's seat" (fmap Link.bot (Lobby.placesFor (const Set.empty) (const Set.empty) 2 (set (Lobby.MkFill 1) "goldfish" joined))) [False, True, False]
       Spec.assertEqWith s "the clock alone" (Lobby.told joined) [(Text.pack "Clock", Text.pack "10 minutes")]
 
@@ -789,7 +838,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
     Spec.it s "returns to the decks played, the invited slot still connected, and nobody ready" $ do
       let back = Lobby.rematch ((a, Text.pack "list a") NonEmpty.:| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 5) Map.empty
       Spec.assertEq s (Lobby.mine back, Lobby.theirs back) (Just a, [Just b, Nothing])
-      Spec.assertEq s (Map.toList (fmap (\i -> (Lobby.linkNumber i, Lobby.connected i, Lobby.guestDeck i, Lobby.guestReady i)) (Lobby.invites back))) [(1, (5, True, Just (c, Text.pack "list c"), False))]
+      Spec.assertEq s (Map.toList (fmap (\i -> (Lobby.linkNumber i, Lobby.connected i, Lobby.guestDeck i, Lobby.guestReady i)) (Lobby.invites back))) [(1, (5, True, Just (Text.pack "list c"), False))]
       Spec.assertEqWith s "a new invite takes a link number of its own" (fmap Lobby.linkNumber (Map.lookup 2 (Lobby.invites (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty back)))) (Just 6)
       Spec.assertBool s (not (Lobby.ready back) && not (Lobby.starts back)) "nobody ready"
       Spec.assertBool s (Lobby.starts (Lobby.heard 1 (Link.MkReady True) (Lobby.update Lobby.MkReady Text.empty back))) "starts once both are ready"
@@ -848,7 +897,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
 
     Spec.it s "calls Ready Start game once every player invited is ready, since it starts the game" $ do
       let invited = Lobby.browsed (\b' -> b' {DeckBrowser.illegal = Map.empty}) (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty flaggedMine)
-          guest ready' = Lobby.heard 0 (Link.MkReady ready') (Lobby.linked 0 (\invite -> invite {Lobby.connected = True, Lobby.guestDeck = Just (c, Text.pack "list c")}) invited)
+          guest ready' = Lobby.heard 0 (Link.MkReady ready') (Lobby.linked 0 (\invite -> invite {Lobby.connected = True, Lobby.guestDeck = Just (Text.pack "list c")}) invited)
           label lobby' = [Html.content button | button <- Html.elements (Text.pack "button") (Lobby.view lobby'), propertyOf "class" button == Just (Text.pack "primary start ready")]
       Spec.assertEqWith s "the guest not ready" (label (guest False)) [Text.pack "Ready"]
       Spec.assertEqWith s "the guest ready" (label (guest True)) [Text.pack "Start game"]
@@ -874,7 +923,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
           bot = Text.pack "<span class=\"chip bot\">Bot</span>"
       Spec.assertEqWith s "by seat" (fmap ((`Text.isInfixOf` page) . name) ["You", "Player 2", "Player 3", "Player 4"]) [True, True, True, True]
       Spec.assertEqWith s "the bots alone marked" (Text.count bot page, Text.isInfixOf (name "Player 2" <> bot) page, Text.isInfixOf (name "Player 3" <> bot) page) (2, True, True)
-      Spec.assertEqWith s "the guest is shown the same" (fmap (\p -> (Link.who p, Link.bot p)) (Lobby.placesFor (const Set.empty) (const Set.empty) 2 (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty (Lobby.update (Lobby.MkAdd (Lobby.MkHere Link.MkHandedOver)) Text.empty lobby)))) [(Text.pack "Player 1", False), (Text.pack "Player 2", True), (Text.pack "Player 3", False), (Text.pack "You", False)]
+      Spec.assertEqWith s "the guest is shown the same" ((\ps -> zip (Link.placeLabels ps) (fmap Link.bot ps)) (Lobby.placesFor (const Set.empty) (const Set.empty) 2 (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty (Lobby.update (Lobby.MkAdd (Lobby.MkHere Link.MkHandedOver)) Text.empty lobby)))) [(Text.pack "Player 1", False), (Text.pack "Player 2", True), (Text.pack "Player 3", False), (Text.pack "You", False)]
 
     Spec.it s "says the decks are being read until they are" $ do
       let page = Html.toText (Lobby.view Lobby.new)

@@ -51,6 +51,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Concession as Concession
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.EndingStep as EndingStep
@@ -1062,16 +1063,16 @@ bearsOrCoursers s registry = do
 
 -- The search bot's priors read off a format's pool: the legality table is
 -- read from disk.
-poolSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-poolSpec s registry = Spec.describe s "Search pool" $ do
+poolSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+poolSpec dataRoot s registry = Spec.describe s "Search pool" $ do
   Spec.it s "CR 400.2 parun play's search bot deals an opponent's unseen cards from the game's format's pool, or the pool named, their list not known" $ do
     (gs, _) <- decision s registry
     courser <- S.printingOf s registry "Centaur Courser"
     shahrazad <- S.printingOf s registry "Shahrazad"
-    vintage <- either (Spec.assertFailure s . Text.unpack) pure =<< Legality.shipped (Text.pack "vintage")
+    vintage <- either (Spec.assertFailure s . Text.unpack) pure =<< Legality.shipped dataRoot (Text.pack "vintage")
     let pool = S.fixtureRegistry (fmap Printing.card [courser, shahrazad])
         dealtBy options format = do
-          prior <- Command.priorOf pool options format
+          prior <- Command.priorOf dataRoot pool options format
           traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.sample prior Search.blank viewer gs) (S.seeded n))) [1 .. 8 :: Word.Word32]
         theirs world = printingsOf world (Search.unseen Search.blank viewer gs S.bob)
     casual <- dealtBy PlayOptions.none Nothing

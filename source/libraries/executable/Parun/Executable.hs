@@ -63,6 +63,7 @@ import qualified Parun.Test.Config
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameSettings as GameSettings
@@ -108,8 +109,8 @@ subcommands :: (Stack.HasCallStack) => [Subcommand]
 subcommands =
   [ MkSubcommand ((Command.new "schema" Bare.Flag.flags) {Command.positionals = [Completion.Value.MkChoices schemaArguments]}) schemaCommand,
     MkSubcommand Deck.Config.command deckCommand,
-    MkSubcommand ((Command.new "ingest" Bare.Flag.flags) {Command.positionals = [Completion.Value.MkFiles]}) ingestCommand,
-    MkSubcommand (Command.new "oracle" Bare.Flag.flags) oracleCommand,
+    MkSubcommand ((Command.new "ingest" Bare.Flag.reading) {Command.values = [("data", Completion.Value.MkFiles)], Command.positionals = [Completion.Value.MkFiles]}) ingestCommand,
+    MkSubcommand ((Command.new "oracle" Bare.Flag.reading) {Command.values = [("data", Completion.Value.MkFiles)]}) oracleCommand,
     MkSubcommand Translate.Config.command translateCommand,
     MkSubcommand Scenario.Config.command scenarioCommand,
     MkSubcommand Parun.Play.Command.Config.command Parun.Play.Command.main,
@@ -138,27 +139,27 @@ overview name =
 completionCommand :: [String] -> IO ()
 completionCommand arguments = do
   config <- CommandLine.configured Shim.usage Bare.Config.help $ do
-    config <- Bare.Flag.fromArguments arguments >>= uncurry (Bare.Config.fromFlags ["SHELL"] (Just 1))
+    config <- Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags ["SHELL"] (Just 1))
     Monad.unless (Bare.Config.help config) . mapM_ (Exception.throwIO . InvalidOption.MkInvalidOption . ("not a shell, bash, zsh or fish: " <>)) $ filter (`notElem` fmap fst Shim.shells) (Bare.Config.arguments config)
     pure config
   mapM_ putStr (Maybe.listToMaybe (Bare.Config.arguments config) >>= (`lookup` Shim.shells))
 
 -- | `parun __complete INDEX WORD...`: the reply for the word at INDEX
 -- (Parun.CommandLine.Completion), or a failed exit for an INDEX that is not
--- a number.
+-- a number. The formats offered are those of the default data directory.
 completeCommand :: (Stack.HasCallStack) => String -> [String] -> IO ()
 completeCommand index typed = case Read.readMaybe index of
   Nothing -> Exit.exitFailure
   Just at -> do
-    formats <- Legality.shippedFormats
+    formats <- Legality.shippedFormats CommandLine.defaultData
     putStr . Reply.render $ Completion.complete (fmap Text.unpack formats) (fmap command subcommands) at typed
 
 -- | `parun deck`: its command line read (Parun.CommandLine.Deck.Config), then
 -- 'deck'.
 deckCommand :: [String] -> IO ()
 deckCommand arguments = do
-  config <- CommandLine.configured Deck.Flag.usage Deck.Config.help (Deck.Flag.fromArguments arguments >>= uncurry Deck.Config.fromFlags)
-  Foldable.for_ (Deck.Config.file config) $ deck (Deck.Config.format config) (Deck.Config.pool config)
+  config <- CommandLine.configured Deck.Flag.usage Deck.Config.help (Deck.Flag.fromArguments arguments >>= uncurry Deck.Config.fromFlags >>= CommandLine.withData Deck.Config.help Deck.Config.dataRoot)
+  Foldable.for_ (Deck.Config.file config) $ deck (Deck.Config.dataRoot config) (Deck.Config.format config) (Deck.Config.pool config)
 
 -- | Reads a deck list and writes back the deck it means, which is what makes a
 -- deck expressible as the text a player types rather than only as Haskell.
@@ -174,13 +175,13 @@ deckCommand arguments = do
 -- every bad line, and not written back. A limited deck is checked against the
 -- card pool a second list holds (Parun.Legality.fromPool), whose bad lines are
 -- reported too.
-deck :: Maybe Text.Text -> Maybe FilePath -> FilePath -> IO ()
-deck format poolPath path = do
-  registry <- Registry.defaultRoot >>= Registry.loadRoot >>= Registry.defaultRegistry
+deck :: DataRoot.DataRoot -> Maybe Text.Text -> Maybe FilePath -> FilePath -> IO ()
+deck dataRoot format poolPath path = do
+  registry <- Registry.loadDefault dataRoot
   listed <- readDeckList registry path
   pool <- traverse (readDeckList registry) poolPath
   let poolProblems = [Text.pack (file <> ": ") <> DeckList.explain (const Nothing) problem | (file, held) <- Maybe.maybeToList ((,) <$> poolPath <*> pool), problem <- DeckList.problems held]
-  (checked, problems) <- Legality.report GameSettings.plain format (fmap (Legality.poolOf . DeckList.deck) pool) listed
+  (checked, problems) <- Legality.report dataRoot GameSettings.plain format (fmap (Legality.poolOf . DeckList.deck) pool) listed
   case poolProblems <> fmap (Text.pack (path <> ": ") <>) problems of
     [] -> TextIO.putStr (DeckList.render (Registry.printings registry) checked (DeckList.deck listed))
     reported -> do
@@ -208,18 +209,19 @@ readDeckList registry path = do
 ingestCommand :: [String] -> IO ()
 ingestCommand arguments = do
   config <- bare "ingest" "FILE" ["FILE"] (Just 1) arguments
-  Foldable.traverse_ ingest . Maybe.listToMaybe $ Bare.Config.arguments config
+  Foldable.traverse_ (ingest (Bare.Config.dataRoot config)) . Maybe.listToMaybe $ Bare.Config.arguments config
 
 -- | `parun oracle`: its command line read (Parun.CommandLine.Bare.Config),
 -- then 'oracle'.
 oracleCommand :: [String] -> IO ()
-oracleCommand arguments = bare "oracle" "" [] (Just 0) arguments >> oracle
+oracleCommand arguments = bare "oracle" "" [] (Just 0) arguments >>= oracle . Bare.Config.dataRoot
 
--- | The config of a command taking no option but the usage's, under the usage
--- of its name and positional arguments ('Bare.Flag.usage'), those checked
--- against the names required and the most allowed; or the exit refusing it.
+-- | The config of a command taking no option but the usage's and `--data`
+-- ('Bare.Flag.reading'), under the usage of its name and positional arguments
+-- ('Bare.Flag.usage'), those checked against the names required and the most
+-- allowed; or the exit refusing it.
 bare :: String -> String -> [String] -> Maybe Natural -> [String] -> IO Bare.Config.Config
-bare name positional required most arguments = CommandLine.configured (Bare.Flag.usage name positional) Bare.Config.help (Bare.Flag.fromArguments arguments >>= uncurry (Bare.Config.fromFlags required most))
+bare name positional required most arguments = CommandLine.configured (Bare.Flag.usage Bare.Flag.reading name positional) Bare.Config.help (Bare.Flag.fromArguments Bare.Flag.reading arguments >>= uncurry (Bare.Config.fromFlags required most) >>= CommandLine.withData Bare.Config.help Bare.Config.dataRoot)
 
 -- | Reads script/ingest/candidates.jq's reduction of MTGJSON's AtomicCards and
 -- writes a card file for every keyword-only card it holds, Oracle text included
@@ -233,8 +235,8 @@ bare name positional required most arguments = CommandLine.configured (Bare.Flag
 --
 -- Prints what it did, and why the cards it did not write were left out, by the
 -- kind of word that disqualified them.
-ingest :: FilePath -> IO ()
-ingest path = do
+ingest :: DataRoot.DataRoot -> FilePath -> IO ()
+ingest dataRoot path = do
   bytes <- ByteString.readFile path
   let parsed = do
         contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
@@ -249,18 +251,17 @@ ingest path = do
       TextIO.hPutStrLn IO.stderr (Text.pack (path <> ": ") <> problem)
       Exit.exitFailure
     Right (records, known, everyCard) -> do
-      root <- Registry.defaultRoot
+      let root = Registry.rootIn dataRoot
       outcomes <- mapM (ingestOne root) records
       loaded <- Registry.loadRoot root
       let pool = Maybe.mapMaybe (\entry@(file, _) -> fmap ((,) file) (Registry.referenceCard entry)) loaded
       stamped <- fmap length . Monad.filterM (stampOne known) $ pool
-      tableFile <- Legality.tablePath
-      let table = everyCard {LegalityTable.cards = Map.restrictKeys (LegalityTable.cards everyCard) (Set.fromList (fmap (Ingest.cardKey . snd) pool))}
+      let tableFile = Legality.tablePath dataRoot
+          table = everyCard {LegalityTable.cards = Map.restrictKeys (LegalityTable.cards everyCard) (Set.fromList (fmap (Ingest.cardKey . snd) pool))}
       ByteString.writeFile tableFile (Encoding.encodeUtf8 (Legality.renderTable table))
-      sheetRoot <- StickerSheets.defaultRoot
-      sheets <- StickerSheets.loadRoot sheetRoot
+      sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
       sheetsStamped <- fmap length (Monad.filterM (stampSheet known) [(file, sheet) | (file, Right sheet) <- sheets])
-      markers <- syncUnrendered root (fmap snd pool)
+      markers <- syncUnrendered dataRoot (fmap snd pool)
       let reasons = Map.fromListWith (+) [(Text.takeWhile (/= ':') reason, 1 :: Int) | Left reason <- outcomes]
       putStrLn $ "written: " <> show (length (filter (== Right True) outcomes))
       putStrLn $ "already in the pool: " <> show (length (filter (== Right False) outcomes))
@@ -275,15 +276,15 @@ ingest path = do
 -- the coverage the Oracle check measures (#5477). Parun.IngestSpec checks the
 -- cards it renders in full; an ability rendered on any other card is counted
 -- but not checked. Also syncs data/oracle-unrendered ('syncUnrendered').
-oracle :: IO ()
-oracle = do
-  root <- Registry.defaultRoot
+oracle :: DataRoot.DataRoot -> IO ()
+oracle dataRoot = do
+  let root = Registry.rootIn dataRoot
   loaded <- Registry.loadRoot root
   let cards = Maybe.mapMaybe Registry.referenceCard loaded
       rendered = filter (Maybe.isJust . Oracle.render) cards
       abilities = concatMap Oracle.abilities cards
       whole = concatMap Oracle.abilities rendered
-  syncUnrendered root cards >>= reportMarkers
+  syncUnrendered dataRoot cards >>= reportMarkers
   putStrLn $ "rendered: " <> show (length rendered) <> " of " <> show (length cards)
   putStrLn $ "abilities rendered: " <> show (length (filter (not . null) abilities)) <> " of " <> show (length abilities) <> ", " <> show (length whole) <> " of them on cards rendered in full"
   -- Every face, whatever its layout: what the web client words (#9868).
@@ -300,9 +301,9 @@ oracle = do
 -- (Parun.CommandLine.Translate.Config), then 'translate'.
 translateCommand :: [String] -> IO ()
 translateCommand arguments = do
-  config <- CommandLine.configured Translate.Flag.usage Translate.Config.help (Translate.Flag.fromArguments arguments >>= uncurry Translate.Config.fromFlags)
+  config <- CommandLine.configured Translate.Flag.usage Translate.Config.help (Translate.Flag.fromArguments arguments >>= uncurry Translate.Config.fromFlags >>= CommandLine.withData Translate.Config.help Translate.Config.dataRoot)
   Foldable.for_ (Translate.Config.sources config) $ \(mtgish, candidates) ->
-    translate mtgish candidates (Translate.Config.out config) (Translate.Config.set config) (Translate.Config.names config)
+    translate (Translate.Config.dataRoot config) mtgish candidates (Translate.Config.out config) (Translate.Config.set config) (Translate.Config.names config)
 
 -- | Translates the named cards, or a set's, from mtgish's AST file (one card
 -- per line) and writes a card file for each that renders back to its Oracle
@@ -316,8 +317,8 @@ translateCommand arguments = do
 -- mtgish's ('Ingest.reprint'). Each card accepted is listed with its
 -- abilities, each marked new or named with a pool card that shares its
 -- wording.
-translate :: FilePath -> FilePath -> Maybe FilePath -> Maybe Text.Text -> [Text.Text] -> IO ()
-translate mtgishPath candidatesPath out set requested = do
+translate :: DataRoot.DataRoot -> FilePath -> FilePath -> Maybe FilePath -> Maybe Text.Text -> [Text.Text] -> IO ()
+translate dataRoot mtgishPath candidatesPath out set requested = do
   bytes <- ByteString.readFile candidatesPath
   let parsed = do
         contents <- either (Left . Text.pack . show) Right (Encoding.decodeUtf8' bytes)
@@ -338,7 +339,7 @@ translate mtgishPath candidatesPath out set requested = do
       let wanted = Set.fromList (concat listed <> printed)
       contents <- readUtf8 mtgishPath
       let asts = Map.fromListWith (<>) [(name, [line]) | line <- Text.lines contents, Just name <- [lineName line], Set.member name wanted]
-      root <- Registry.defaultRoot
+      let root = Registry.rootIn dataRoot
       pool <- fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
       outcomes <- mapM (translateOne root out known records asts) (Set.toList wanted)
       -- A node kind is its own reason; anything else, the words before its colon.
@@ -465,9 +466,9 @@ stampSheet (exact, _) (file, sheet) =
 -- Parun.Oracle does not render, the list Parun.IngestSpec checks: a card that
 -- stops rendering gains its marker and one that starts loses it. Returns the
 -- slugs added and removed.
-syncUnrendered :: FilePath -> [Card.Type.Card] -> IO ([String], [String])
-syncUnrendered root cards = do
-  let directory = root <> "/../oracle-unrendered"
+syncUnrendered :: DataRoot.DataRoot -> [Card.Type.Card] -> IO ([String], [String])
+syncUnrendered dataRoot cards = do
+  let directory = DataRoot.unwrap dataRoot <> "/oracle-unrendered"
   files <- Directory.listDirectory directory
   let listed = Map.fromList [(maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file)), file) | file <- files]
       unrendered = Set.fromList [Text.unpack (Slug.unwrap (Registry.filedAs card)) | card <- cards, Maybe.isNothing (Oracle.render card)]
@@ -490,9 +491,9 @@ writeCard file = ByteString.writeFile file . Encoding.encodeUtf8 . Common.render
 -- then 'scenarioSchema' for a `scenario` argument and 'schema' for none.
 schemaCommand :: [String] -> IO ()
 schemaCommand arguments = do
-  let usage = Bare.Flag.usage "schema" "[scenario]"
+  let usage = Bare.Flag.usage Bare.Flag.flags "schema" "[scenario]"
   config <- CommandLine.configured usage Bare.Config.help $ do
-    config <- Bare.Flag.fromArguments arguments >>= uncurry (Bare.Config.fromFlags [] (Just 1))
+    config <- Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags [] (Just 1))
     Monad.unless (Bare.Config.help config) $ mapM_ (Exception.throwIO . UnexpectedArgument.MkUnexpectedArgument) (filter (`notElem` schemaArguments) (Bare.Config.arguments config))
     pure config
   if null (Bare.Config.arguments config) then schema else scenarioSchema
@@ -526,16 +527,16 @@ scenarioSchema =
 -- `--perturb`.
 scenarioCommand :: [String] -> IO ()
 scenarioCommand arguments = do
-  config <- CommandLine.configured Scenario.Flag.usage Scenario.Config.help (Scenario.Flag.fromArguments arguments >>= uncurry Scenario.Config.fromFlags)
-  scenario (if Scenario.Config.perturb config then perturbed else plainly) (Scenario.Config.files config)
+  config <- CommandLine.configured Scenario.Flag.usage Scenario.Config.help (Scenario.Flag.fromArguments arguments >>= uncurry Scenario.Config.fromFlags >>= CommandLine.withData Scenario.Config.help Scenario.Config.dataRoot)
+  scenario (Scenario.Config.dataRoot config) (if Scenario.Config.perturb config then perturbed else plainly) (Scenario.Config.files config)
 
 -- | Runs each scenario file against the bundled cards and says how it went,
 -- one line each: the first way to drive the engine that is not the test suite.
 -- `after` says what else to report of a file that ran clean. Exits 1 if any
 -- did not decode, did not run clean, or `after` reported a failure.
-scenario :: (Registry.Registry IO -> Scenario.Type.Scenario -> IO [(Text.Text, Bool)]) -> [FilePath] -> IO ()
-scenario after paths = do
-  registry <- Registry.defaultRoot >>= Registry.loadRoot >>= Registry.defaultRegistry
+scenario :: DataRoot.DataRoot -> (Registry.Registry IO -> Scenario.Type.Scenario -> IO [(Text.Text, Bool)]) -> [FilePath] -> IO ()
+scenario dataRoot after paths = do
+  registry <- Registry.loadDefault dataRoot
   outcomes <- mapM (runOne after registry) paths
   Monad.unless (and outcomes) Exit.exitFailure
 

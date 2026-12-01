@@ -58,8 +58,8 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
   tarball, not a clone: re-fetch it the way the script does.
 - Prior art, optional: clone `https://github.com/phase-rs/phase` and
   `https://github.com/wingedsheep/argentum-engine` into `_scratch/`.
-- A binary run outside `cabal run` (`cabal list-bin parun`) needs
-  `parun_datadir` pointing at the checkout's `data/`.
+- Every command reads `data` in the working directory; run from elsewhere,
+  pass `--data` the checkout's `data/`.
 
 ## The procedure
 

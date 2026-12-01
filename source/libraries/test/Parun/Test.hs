@@ -1186,6 +1186,7 @@ import qualified Parun.TransformSpec
 import qualified Parun.TriggerSpec
 import qualified Parun.TurnSpec
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.UntapRestrictionSpec
 import qualified Parun.Uri.FragmentSpec
 import qualified Parun.Uri.PercentSpec
@@ -1212,6 +1213,7 @@ import qualified Parun.Web.LinkSpec
 import qualified Parun.Web.LoadingSpec
 import qualified Parun.Web.LobbySpec
 import qualified Parun.Web.ManaSpec
+import qualified Parun.Web.NameSpec
 import qualified Parun.Web.NavigateSpec
 import qualified Parun.Web.RejoinSpec
 import qualified Parun.Web.ReplaySpec
@@ -1226,20 +1228,20 @@ import qualified Parun.ZoneReplacementSpec
 import qualified Parun.ZoneTriggerSpec
 
 main :: (Stack.HasCallStack) => IO ()
-main = Runner.main $ do
-  root <- Registry.defaultRoot
-  corpus <- Registry.loadRoot root
-  reference <- Registry.defaultRegistry corpus
-  Writer.execWriterT $ spec Runner.runner reference corpus
+main = Runner.main $ \dataRoot -> do
+  corpus <- Registry.loadRoot (Registry.rootIn dataRoot)
+  reference <- Registry.defaultRegistry dataRoot corpus
+  Writer.execWriterT $ spec Runner.runner dataRoot reference corpus
 
 -- Specs that reach for card data take a registry over the same monad they
 -- assert in, and lints of the corpus parun ships take it loaded: every file's
 -- path and parse, read once and parsed only as a lint reaches it, so a run
 -- whose pattern skips the lints pays for the reads alone. The rest need none at
 -- all. One registry serves both monads, so every spec shares its index of the
--- whole corpus.
-spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> Registry.Registry Identity.Identity -> [(FilePath, Either Text.Text Card.Card)] -> n ()
-spec s reference corpus = do
+-- whole corpus. A spec reading another of parun's files takes the data
+-- directory the command line names.
+spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry Identity.Identity -> [(FilePath, Either Text.Text Card.Card)] -> n ()
+spec s dataRoot reference corpus = do
   let registry :: Registry.Registry IO
       registry = Registry.hoist (pure . Identity.runIdentity) reference
   Parun.AbilitySlotLintSpec.spec s registry corpus
@@ -1259,8 +1261,8 @@ spec s reference corpus = do
   Parun.Benchmark.HarnessSpec.spec s
   Parun.BindingSpec.spec s
   Parun.BoardEffectSpec.spec s registry
-  Parun.CardSpec.spec s registry corpus
-  Parun.CardsSpec.spec s
+  Parun.CardSpec.spec s dataRoot registry corpus
+  Parun.CardsSpec.spec s dataRoot
   Parun.CardTriggerSpec.spec s registry
   Parun.CaseSpec.spec s registry
   Parun.CastPermissionSpec.spec s registry
@@ -2276,7 +2278,7 @@ spec s reference corpus = do
   Parun.DaytimeSpec.spec s registry
   Parun.DecideSpec.spec s
   Parun.DecimalSpec.spec s
-  Parun.DeckListSpec.spec s
+  Parun.DeckListSpec.spec s dataRoot
   Parun.DepartureSpec.spec s registry
   Parun.DetainSpec.spec s registry
   Parun.DevotionSpec.spec s registry
@@ -2323,7 +2325,7 @@ spec s reference corpus = do
   Parun.GoadSpec.spec s registry
   Parun.GrandMeleeSpec.spec s registry
   Parun.HealSpec.spec s registry
-  Parun.IngestSpec.spec s corpus
+  Parun.IngestSpec.spec s dataRoot corpus
   Parun.InitiativeSpec.spec s registry
   Parun.InvestigateSpec.spec s registry
   Parun.Json.ArraySpec.spec s
@@ -2389,7 +2391,7 @@ spec s reference corpus = do
   Parun.RangeOfInfluenceSpec.spec s registry
   Parun.RecruitSpec.spec s registry
   Parun.LimitSpec.spec s registry
-  Parun.RegistrySpec.spec s
+  Parun.RegistrySpec.spec s dataRoot
   Parun.RemoveCounterSpec.spec s registry
   Parun.ReplacementSpec.spec s registry
   Parun.ReplaySpec.spec s registry
@@ -2409,16 +2411,16 @@ spec s reference corpus = do
   Parun.RecordSpec.spec s registry
   Parun.MatchSpec.spec s registry
   Parun.MetaSpec.spec s registry
-  Parun.DecksSpec.spec s registry
-  Parun.LegalitySpec.spec s registry reference
+  Parun.DecksSpec.spec s dataRoot registry
+  Parun.LegalitySpec.spec s dataRoot registry reference
   Parun.ReplySpec.spec s registry
-  Parun.ScenarioSpec.corpusSpec s registry
-  Parun.ScenarioSpec.loadSpec s
+  Parun.ScenarioSpec.corpusSpec dataRoot s registry
+  Parun.ScenarioSpec.loadSpec dataRoot s
   Parun.ScenarioSpec.perturbSpec s registry
-  Parun.ScenarioSpec.referenceSpec s
+  Parun.ScenarioSpec.referenceSpec dataRoot s
   Parun.ScenarioSpec.spec s registry
   Parun.SearchSpec.spec s registry
-  Parun.SearchSpec.poolSpec s registry
+  Parun.SearchSpec.poolSpec dataRoot s registry
   Parun.SeatingSpec.spec s registry
   Parun.SetupSpec.spec s registry
   Parun.ShieldCounterSpec.spec s registry
@@ -2428,8 +2430,8 @@ spec s reference corpus = do
   Parun.SpeedSpec.spec s registry
   Parun.SplitSecondSpec.spec s registry
   Parun.StationSpec.spec s registry
-  Parun.StickerSpec.spec s registry
-  Parun.SubtypeSpec.spec s
+  Parun.StickerSpec.spec s dataRoot registry
+  Parun.SubtypeSpec.spec s dataRoot
   Parun.TargetPerPlayerSpec.spec s registry
   Parun.TargetSpec.spec s registry
   Parun.TeamSpec.spec s registry
@@ -2466,6 +2468,7 @@ spec s reference corpus = do
   Parun.Web.LinkSpec.spec s
   Parun.Web.IconSpec.spec s
   Parun.Web.ManaSpec.spec s
+  Parun.Web.NameSpec.spec s
   Parun.Web.RejoinSpec.spec s
   Parun.Web.ReplaySpec.spec s
   Parun.Web.RouteSpec.spec s
@@ -2474,10 +2477,10 @@ spec s reference corpus = do
   Parun.Web.SeatSpec.spec s
   Parun.Web.WireSpec.spec s
   Parun.WebQuestionSpec.spec s registry
-  Parun.WebQuestionSpec.corpusSpec s registry
-  Parun.WebQuestionSpec.subgameSpec s registry
-  Parun.WebQuestionSpec.replaySpec s registry
-  Parun.WebQuestionSpec.multiplayerSpec s registry
+  Parun.WebQuestionSpec.corpusSpec dataRoot s registry
+  Parun.WebQuestionSpec.subgameSpec dataRoot s registry
+  Parun.WebQuestionSpec.replaySpec dataRoot s registry
+  Parun.WebQuestionSpec.multiplayerSpec dataRoot s registry
   Parun.ZeptoSpec.spec s
   Parun.ZoneChangeSpec.spec s registry
   Parun.ZoneReplacementSpec.spec s registry

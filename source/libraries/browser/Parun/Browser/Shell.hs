@@ -66,6 +66,7 @@ import qualified Parun.Web.Join as Join
 import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Loading as Loading
 import qualified Parun.Web.Lobby as Lobby
+import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Navigate as Navigate
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Rejoin as Rejoin
@@ -93,7 +94,10 @@ data Shell = MkShell
     -- holds.
     yourDeck :: IORef.IORef (Maybe Text.Text),
     -- | The game's options as the lobby last left them (Lobby.Options).
-    gameOptions :: IORef.IORef Lobby.Options
+    gameOptions :: IORef.IORef Lobby.Options,
+    -- | Your name as the lobby or the join screen last left it, which the
+    -- page keeps for later visits (Browser.keepName).
+    yourName :: IORef.IORef (Maybe Name.Name)
   }
 
 -- | The data so far: which chunks arrived, and what has been built from
@@ -154,10 +158,11 @@ start :: IO ()
 start = do
   chosen <- maybe Web.Question.MkStandard (Maybe.fromMaybe Web.Question.MkStandard . Web.Question.levelNamed) <$> Environment.lookupEnv "parun_level"
   built <- maybe (Text.pack "unknown") Text.pack <$> Environment.lookupEnv "parun_build"
+  named <- (>>= Name.chosen . Text.pack) <$> Environment.lookupEnv "parun_name"
   -- A summary that does not read, or a game past the cap, is forgotten.
   (games, gone) <- History.loaded <$> Browser.playedGames
   mapM_ Browser.forgetPlayed gone
-  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing Map.empty [] Nothing Nothing Nothing False Nothing Map.empty [] Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new)
+  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing Map.empty [] Nothing Nothing Nothing False Nothing Map.empty [] Nothing Map.empty Map.empty Map.empty Map.empty) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named
   Exception.catch (opening built >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -260,14 +265,16 @@ lobby shell initial said pending = do
   need shell Loading.MkCards
   styles <- IORef.readIORef (opponent shell)
   chosenOptions <- IORef.readIORef (gameOptions shell)
-  heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions} said
+  saved <- IORef.readIORef (yourName shell)
+  heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions, Lobby.naming = Map.alter (<|> saved) 0 (Lobby.naming initial)} said
   go'' heard' Map.empty pending
   where
     -- A game played on is reached from the replays.
     section = if Maybe.isJust (Lobby.playingOn initial) then Bar.MkReplays else Bar.MkPlay
     go' shown told = go'' shown told Nothing
     go'' shown told first = do
-      current <- refreshed shell shown
+      current <- refreshed shell shown >>= Lobby.botsNamed randomBelow
+      keepName shell (Map.lookup 0 (Lobby.naming current))
       IORef.writeIORef (opponent shell) (Lobby.bots current)
       IORef.writeIORef (gameOptions shell) (Lobby.options current)
       -- A game played on holds no deck of yours.
@@ -365,7 +372,7 @@ lobby shell initial said pending = do
           files <- Maybe.fromMaybe Map.empty <$> decksRead shell
           let invited = Lobby.invites current
               slot (i, name) = case Map.lookup i invited >>= Lobby.guestDeck of
-                Just (theirs, contents) -> pure (Just (theirs, contents))
+                Just contents -> pure (Just (Lobby.guestSeat i contents))
                 Nothing -> traverse (\(held, path) -> (,) held . Encoding.decodeUtf8Lenient <$> ByteString.readFile path) (name >>= \held -> (,) held <$> Map.lookup held files)
           mineFile <- traverse (\name -> traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)) (Lobby.mine current)
           seated <- traverse slot (zip [0 ..] others)
@@ -424,7 +431,7 @@ importDeck shell showing current = case DeckBrowser.importing current of
               Left problem -> pure [problem]
               Right reg
                 | Maybe.isNothing (deckFiles listed) -> pure [Text.pack "The decks did not load: reload to try again."]
-                | null named -> Command.check reg contents
+                | null named -> Command.check Browser.dataRoot reg contents
                 | otherwise -> pure named
             case problems of
               _ : _ -> pure (refuse problems)
@@ -441,7 +448,7 @@ importDeck shell showing current = case DeckBrowser.importing current of
 rememberSaved :: Shell -> Text.Text -> Text.Text -> Text.Text -> IO ()
 rememberSaved shell name typed listed = do
   let contents = DeckList.withName typed listed
-  deckRoot <- Decks.defaultRoot
+  let deckRoot = Decks.rootIn Browser.dataRoot
   let path = deckRoot <> "/" <> Text.unpack name <> ".txt"
   Browser.saveDeck (Text.drop (Text.length DeckBrowser.savedPrefix) name) contents
   IORef.modifyIORef' (loaded shell) $ \l ->
@@ -491,7 +498,7 @@ catalogued shell wanted browsed = do
   games <- IORef.readIORef (finished shell)
   read' <- case (cards now, deckFiles now) of
     (Just byFile, Just files) -> do
-      root <- Registry.defaultRoot
+      let root = Registry.rootIn Browser.dataRoot
       Monad.forM [name | name <- wanted, Map.notMember name (DeckBrowser.previews browsed)] $ \name -> do
         contents <- maybe (pure Text.empty) (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)
         pure (name, [if section == DeckList.Main then line else line {DeckBrowser.kind = DeckBrowser.MkBeside section} | (section, n, card) <- Lobby.sectioned contents, let line = Lobby.lineOf root byFile n card])
@@ -512,7 +519,7 @@ catalogued shell wanted browsed = do
 listColours :: Shell -> IO (Text.Text -> Set.Set Color.Color)
 listColours shell = do
   now <- IORef.readIORef (loaded shell)
-  root <- Registry.defaultRoot
+  let root = Registry.rootIn Browser.dataRoot
   pure (maybe (const Set.empty) (Lobby.deckColours . Lobby.colourIn root) (cards now))
 
 -- | A deck's colours by its name in this browser, and a deck list's own
@@ -615,8 +622,8 @@ builder shell deck back = do
     -- leads.
     go shown lastChecked leaving = do
       now <- IORef.readIORef (loaded shell)
-      named <- if null (Builder.formats shown) then Legality.builtFormats else pure (Builder.formats shown)
-      least <- maybe (Legality.minimumFor (Builder.format shown)) (pure . Just) (Builder.least shown)
+      named <- if null (Builder.formats shown) then Legality.builtFormats Browser.dataRoot else pure (Builder.formats shown)
+      least <- maybe (Legality.minimumFor Browser.dataRoot (Builder.format shown)) (pure . Just) (Builder.least shown)
       let indexed = if Maybe.isNothing (Builder.index shown) then maybe id Builder.withIndex (cardIndex now) shown else shown
           filled = indexed {Builder.formats = named, Builder.least = least, Builder.sets = Builder.setsNamed (releases now) (Map.keys (setLists now)), Builder.loadProblem = Loading.problem (loading now)}
           -- Checked again whenever the list it saves would change.
@@ -687,7 +694,7 @@ deckProblems shell reg contents = case Command.loadText reg "deck" contents of
   Left problems -> pure (fmap (Command.unlabelled "deck") problems, Set.empty)
   Right listed -> do
     table <- tableOf shell
-    let lookUp = either (const . pure . Left) Legality.namedIn table
+    let lookUp = either (const . pure . Left) (Legality.namedIn Browser.dataRoot) table
     (_, lines', violations) <- Legality.assess lookUp GameSettings.plain Nothing Nothing listed
     pure (lines' <> fmap Legality.explain violations, Set.fromList (Maybe.mapMaybe Legality.namedCard violations))
 
@@ -698,9 +705,17 @@ tableOf shell = do
   case kept of
     Just t -> pure t
     Nothing -> do
-      t <- Legality.tablePath >>= Legality.loadTable
+      t <- Legality.loadTable (Legality.tablePath Browser.dataRoot)
       IORef.modifyIORef' (loaded shell) $ \l -> l {legalityTable = Just t}
       pure t
+
+-- | Your name kept, and the page told it for later visits where it changed.
+keepName :: Shell -> Maybe Name.Name -> IO ()
+keepName shell name = do
+  kept <- IORef.readIORef (yourName shell)
+  Monad.unless (kept == name) $ do
+    IORef.writeIORef (yourName shell) name
+    Browser.keepName (maybe Text.empty Name.text name)
 
 -- | One of these decks at random.
 randomOf :: Seq.Seq Text.Text -> IO (Maybe Text.Text)
@@ -993,7 +1008,8 @@ joinGame shell stage offer = do
   need shell Loading.MkDecks
   need shell Loading.MkCards
   need shell Loading.MkRules
-  go (Join.new stage)
+  saved <- IORef.readIORef (yourName shell)
+  go (Join.new stage) {Join.yourName = saved}
   where
     n :: Int
     n = 0
@@ -1015,7 +1031,7 @@ joinGame shell stage offer = do
           "open" -> hello current >> go current {Join.connected = True, Join.problem = Nothing}
           "message" -> case Link.decode (build shell) (Browser.said heard') of
             Left problem -> Browser.linkClose n >> go (lost (Lobby.capitalised problem <> Text.pack ".") current)
-            Right (Link.MkMatchup places options) -> go current {Join.places = places, Join.options = options}
+            Right (Link.MkMatchup places options) -> matched current {Join.places = places, Join.options = options}
             Right (Link.MkStart seat seen) -> guestGame current seat seen
             Right _ -> go current
           "closed" -> go (lost hostClosed current)
@@ -1025,17 +1041,21 @@ joinGame shell stage offer = do
           Join.MkReady | Join.connected current -> Link.send hostChannel (Link.MkReady (not (Join.isReady current))) >> go current
           _ -> do
             let next = Join.update event value current
-            Monad.when (Join.connected next && Join.picked next /= Join.picked current) (hello next)
+            keepName shell (Join.yourName next)
+            Monad.when (Join.connected next && (Join.picked next, Join.yourName next) /= (Join.picked current, Join.yourName current)) (hello next)
             go next
         _ -> go current
     hostClosed = Text.pack "The connection to the host closed: ask them for a new link."
     lost problem current = current {Join.connected = False, Join.reply = Nothing, Join.places = [], Join.options = [], Join.problem = Just problem}
-    -- The deck chosen, sent to the host.
+    -- The match-up the host told, your name told it again where its lobby
+    -- lost it (Join.retell).
+    matched current = Monad.when (Join.retell current) (hello current) >> go current
+    -- Your name, where it is on the list, and the deck chosen, sent to the
+    -- host.
     hello current = do
       files <- Maybe.fromMaybe Map.empty . deckFiles <$> IORef.readIORef (loaded shell)
-      Monad.forM_ (Join.picked current >>= \name -> (,) name <$> Map.lookup name files) $ \(name, path) -> do
-        contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-        Link.send hostChannel (Link.MkHello name contents)
+      contents <- traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Join.picked current >>= flip Map.lookup files)
+      Link.send hostChannel (Link.MkHello (Join.yourName current >>= Name.onWire) contents)
     -- The game as this seat, its log starting from what the host says it
     -- has seen, once the registry is built for the cards' text; then its
     -- ending, the channel kept open, until the host's
@@ -1050,16 +1070,16 @@ joinGame shell stage offer = do
         Left problem -> Browser.linkClose n >> notice shell [problem]
         Right reg -> do
           chosen <- IORef.newIORef Navigate.MkToHome
-          played <- Guest.play (page shell) (Identity.runIdentity . Interpreter.chosenCard reg) (level shell) hostChannel n (rejoin shell n Rejoin.guest) seat seen (leaveFor shell chosen (fmap Link.deck (Join.places current)))
+          played <- Guest.play (page shell) (Identity.runIdentity . Interpreter.chosenCard reg) (level shell) hostChannel n (rejoin shell n Rejoin.guest) seat seen (leaveFor shell chosen (Join.labels current))
           case played of
             Ending.MkAbandoned -> Browser.linkClose n >> IORef.readIORef chosen
             Ending.MkFinished ending -> do
               palette' <- palette <$> IORef.readIORef (loaded shell)
-              let placed place
-                    | Link.who place == Text.pack "You" = History.MkSeat History.MkYou (Link.deck place) (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current))
-                    | Link.bot place = History.MkSeat History.MkBot (Link.deck place) Nothing (Link.colours place)
-                    | otherwise = History.MkSeat History.MkPerson (Link.deck place) Nothing (Link.colours place)
-              kept <- remember shell (fmap placed (Join.places current)) played
+              let placed (place, deck)
+                    | Link.yours place = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current))
+                    | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place)
+                    | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place)
+              kept <- remember shell (fmap placed (zip (Join.places current) (Join.labels current))) played
               let back = Join.rematched current
                   ended closed = do
                     Browser.display (page shell) (endingScreen kept ending)
@@ -1067,7 +1087,7 @@ joinGame shell stage offer = do
                     case woke of
                       MkTapped (Screen.MkNav section) _ -> Browser.linkClose n >> pure (Navigate.sectionNext section)
                       MkHeard heard' | Browser.link heard' == n -> case Text.unpack (Browser.kind heard') of
-                        "message" | Right (Link.MkMatchup places options) <- Link.decode (build shell) (Browser.said heard') -> go back {Join.places = places, Join.options = options}
+                        "message" | Right (Link.MkMatchup places options) <- Link.decode (build shell) (Browser.said heard') -> matched back {Join.places = places, Join.options = options}
                         "closed" -> ended True
                         _ -> ended closed
                       MkTapped (Screen.MkEnding Ending.MkRematch) _
@@ -1332,12 +1352,12 @@ work shell = do
         Just byFile
           | ready Loading.MkRules,
             Maybe.isNothing (registry now) -> Just $ do
-              built <- Registry.defaultRegistry (LazyMap.toList byFile)
+              built <- Registry.defaultRegistry Browser.dataRoot (LazyMap.toList byFile)
               IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just built}
         _ -> Nothing
       readColours = case (cards now, unread now) of
         (Just byFile, _ : _) -> Just $ do
-          root <- Registry.defaultRoot
+          let root = Registry.rootIn Browser.dataRoot
           let (batch, rest) = splitAt 8 (unread now)
               colours = Lobby.colourIn root byFile
           read' <- Monad.forM batch $ \(name, path) -> do
@@ -1387,17 +1407,17 @@ work shell = do
     [] -> pure False
   where
     readDecks = do
-      deckRoot <- Decks.defaultRoot
+      let deckRoot = Decks.rootIn Browser.dataRoot
       paths <- Decks.listRoot deckRoot
       let files = Map.fromList [(name, path) | path <- paths, let name = Lobby.deckName deckRoot path, Lobby.playable name]
       texts <- traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) files
       let lists = Map.fromList [(code, path) | path <- paths, Just code <- [Text.stripPrefix (Text.pack "sets/") (Lobby.deckName deckRoot path) >>= Text.stripSuffix (Text.pack "/all")]]
-      sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> (Decks.setsPath >>= ByteString.readFile)
+      sets <- DeckBrowser.releasesOf . Encoding.decodeUtf8Lenient <$> ByteString.readFile (Decks.setsPath Browser.dataRoot)
       Monad.forM_ (Either.lefts [sets]) $ \problem -> Browser.logLine (Text.pack "The sets did not decode: " <> problem)
       IORef.modifyIORef' (loaded shell) $ \l -> l {deckFiles = Just files, formats = Map.mapMaybe DeckList.formatOf texts, titles = Map.mapMaybe DeckList.nameOf texts, unread = Map.toList files, unchecked = filter (DeckBrowser.isSaved . fst) (Map.toList files), setLists = lists, releases = Either.fromRight Map.empty sets}
     readCards = do
-      root <- Registry.defaultRoot
-      bundles <- Registry.bundlePaths >>= traverse ByteString.readFile
+      let root = Registry.rootIn Browser.dataRoot
+      bundles <- traverse ByteString.readFile (Registry.bundlePaths Browser.dataRoot)
       let byFile = LazyMap.fromList (Registry.loadBundles root bundles)
       _ <- Exception.evaluate (LazyMap.size byFile)
       IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile}

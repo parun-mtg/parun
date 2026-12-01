@@ -10,6 +10,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -20,10 +21,12 @@ import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.Request as Codec.Request
+import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Json.Value as Value
+import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Command as Command
@@ -31,6 +34,7 @@ import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.GameSettings as GameSettings
@@ -43,18 +47,22 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
+import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Web.BotSettings as BotSettings
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Log as Log
+import qualified Parun.Web.Name as Name
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Parun.Web.Route as Route
 
 -- | What one page tells the other.
 data Message
-  = -- | The guest's deck, by its name and its list's text; sent again on a
-    -- change of deck.
-    MkHello Text.Text Text.Text
+  = -- | The guest's name, if it is on the list (Parun.Web.Name.onList), and
+    -- their deck's list, once chosen, its "Name:" header dropped both
+    -- sending and receiving, so the host sees no text naming it; sent again
+    -- on a change of either.
+    MkHello (Maybe Text.Text) (Maybe Text.Text)
   | -- | The match-up as it stands and the game's options, each a label and
     -- its value as the host's lobby shows them (Lobby.told), sent to the
     -- guest at every change.
@@ -97,11 +105,16 @@ banksCodec = Common.keyedList (Common.tuple Codec.PlayerId.codec millis)
 
 -- | A seat of the match-up as the guest is shown it.
 data Place = MkPlace
-  { -- | Its name, as the game calls it to the guest: "Player 1", "You".
-    who :: Text.Text,
-    -- | Its deck as the match-up names it (DeckBrowser.label), or what stands for
-    -- one not chosen yet.
-    deck :: Text.Text,
+  { -- | Its name, if it is on the list (Parun.Web.Name.onList): nothing
+    -- else crosses the wire, so a seat without one is called by its number.
+    who :: Maybe Text.Text,
+    -- | Whether it is the guest's own seat, which the guest calls "You".
+    yours :: Bool,
+    -- | Its team where the game has teams (CR 808.1), from zero, and whether
+    -- it is its team's emperor (CR 809.2).
+    team :: Maybe (Natural, Bool),
+    -- | Whether its deck is chosen: never its name, which its player wrote.
+    deck :: Deck,
     -- | Whether the person playing it is ready; Nothing for a bot or a
     -- seat played on the host's screen.
     ready :: Maybe Bool,
@@ -113,15 +126,48 @@ data Place = MkPlace
   }
   deriving (Eq, Show)
 
--- | What a place's deck says while its player is still to choose one.
-unchosen :: Text.Text
-unchosen = Text.pack "Choosing a deck"
+-- | Where a place's deck stands, as the guest is told it.
+data Deck
+  = -- | Its player is still to choose one.
+    MkChoosing
+  | -- | A bot's, drawn at random when the game starts.
+    MkRandom
+  | -- | Chosen.
+    MkChosen
+  deriving (Bounded, Enum, Eq, Show)
+
+-- | Each place's name as the guest is shown it, in seat order: its own
+-- "You", every other its name on the list (Parun.Web.Name.labels) or its
+-- seat (Wording.player), and each its team where the game has teams.
+placeLabels :: [Place] -> [Text.Text]
+placeLabels places =
+  zipWith
+    onTeam
+    places
+    (Name.labels [if yours p then (Text.pack "You", Nothing) else (Wording.player pid, who p >>= Name.listed) | (n, p) <- zip [0 :: Natural ..] places, let pid = PlayerId.MkPlayerId n])
+  where
+    onTeam p label = case team p of
+      Nothing -> label
+      Just (n, crowned) -> label <> Text.pack ", " <> Wording.team (TeamId.MkTeamId n) <> Text.pack (if crowned then ", emperor" else "")
+
+-- | Another browser's deck as this one names it: by its seat, never by
+-- what its player wrote.
+seatDeck :: PlayerId.PlayerId -> Text.Text
+seatDeck pid = Wording.player pid <> Text.pack "'s deck"
+
+-- | A place's deck as the guest is shown it, the place seating `pid`:
+-- another's by its seat ('seatDeck').
+deckLabel :: PlayerId.PlayerId -> Deck -> Text.Text
+deckLabel pid d = case d of
+  MkChoosing -> Text.pack "Choosing a deck"
+  MkRandom -> Text.pack "Random deck"
+  MkChosen -> seatDeck pid
 
 -- | A message as a line, stamped with the build that sends it.
 encode :: Text.Text -> Message -> Text.Text
 encode build message =
   let (tag, fields) = case message of
-        MkHello name contents -> ("hello", [Value.pair "name" (Value.text name), Value.pair "list" (Value.text contents)])
+        MkHello name contents -> ("hello", [Value.pair "name" (Value.text t) | t <- Maybe.maybeToList (name >>= Name.onList)] <> [Value.pair "list" (Value.text (DeckList.unnamed c)) | c <- Maybe.maybeToList contents])
         MkMatchup places options -> ("matchup", [Value.pair "seats" (Value.array (fmap place places)), Value.pair "options" (Codec.encode (Common.list (Common.tuple Common.text Common.text)) options)])
         MkReady on -> ("ready", [Value.pair "ready" (Value.boolean on)])
         MkStart seat seen' -> ("start", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "seen" (seenValue seen')])
@@ -140,7 +186,7 @@ encode build message =
               Value.pair "trail" (Codec.encode trail (Ending.trail ending'))
             ]
           )
-      place p = Value.object [Value.pair "who" (Value.text (who p)), Value.pair "deck" (Value.text (deck p)), Value.pair "ready" (maybe Value.null Value.boolean (ready p)), Value.pair "bot" (Value.boolean (bot p)), Value.pair "colours" (Codec.encode (Common.set Codec.Color.codec) (colours p))]
+      place p = Value.object [Value.pair "who" (maybe Value.null Value.text (who p >>= Name.onList)), Value.pair "yours" (Value.boolean (yours p)), Value.pair "team" (maybe Value.null (\(n, crowned) -> Value.array [Codec.encode Common.natural n, Value.boolean crowned]) (team p)), Value.pair "deck" (Codec.encode Arm.enum (deck p)), Value.pair "ready" (maybe Value.null Value.boolean (ready p)), Value.pair "bot" (Value.boolean (bot p)), Value.pair "colours" (Codec.encode (Common.set Codec.Color.codec) (colours p))]
    in Common.render (Value.object (Value.pair "type" (Value.string tag) : Value.pair "build" (Value.text build) : fields))
 
 -- | A line's message, or why it does not read: one from another build is
@@ -154,7 +200,7 @@ decode build line = do
   let text key = Common.field key pairs >>= Common.asText
       clocks = Common.field "clocks" pairs >>= Codec.decode banksCodec
   case Text.unpack tag of
-    "hello" -> MkHello <$> text "name" <*> text "list"
+    "hello" -> MkHello (named (Common.optionalField "name" pairs)) <$> traverse (fmap DeckList.unnamed . Common.asText) (Common.optionalField "list" pairs)
     "matchup" -> MkMatchup <$> (Common.field "seats" pairs >>= Common.asArray >>= traverse place) <*> (Common.field "options" pairs >>= Codec.decode (Common.list (Common.tuple Common.text Common.text)))
     "ready" -> MkReady <$> (Common.field "ready" pairs >>= Common.asBoolean)
     "start" -> MkStart <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "seen" pairs >>= seenOf)
@@ -176,12 +222,23 @@ decode build line = do
   where
     place value = do
       fields <- Common.asObject value
-      MkPlace
-        <$> (Common.field "who" fields >>= Common.asText)
-        <*> (Common.field "deck" fields >>= Common.asText)
+      MkPlace (named (Common.optionalField "who" fields))
+        <$> (Common.field "yours" fields >>= Common.asBoolean)
+        <*> maybe (Right Nothing) teamOf (Common.optionalField "team" fields)
+        <*> (Common.field "deck" fields >>= Codec.decode Arm.enum)
         <*> maybe (Right Nothing) (\v -> if v == Value.null then Right Nothing else Just <$> Common.asBoolean v) (Common.optionalField "ready" fields)
         <*> (Common.field "bot" fields >>= Common.asBoolean)
         <*> (Common.field "colours" fields >>= Codec.decode (Common.set Codec.Color.codec))
+    -- A name only where it is exactly one on this browser's list; anything
+    -- else, a string or not, is no name.
+    named :: Maybe Value.Value -> Maybe Text.Text
+    named = (>>= either (const Nothing) Name.onList . Common.asText)
+    teamOf v
+      | v == Value.null = Right Nothing
+      | otherwise =
+          Common.asArray v >>= \items -> case items of
+            [n, crowned] -> curry Just <$> Codec.decode Common.natural n <*> Common.asBoolean crowned
+            _ -> Left (Text.pack "not a team")
     natural :: Integer -> Either Text.Text PlayerId.PlayerId
     natural = maybe (Left (Text.pack "not a seat")) (Right . PlayerId.MkPlayerId) . Integer.toNatural
 
@@ -556,7 +613,7 @@ unsaved build kept = case Text.lines kept of
       let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger Monad.>=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
       slots <- slotsAt "invited"
       handed <- slotsAt "locals"
-      yours <- slotsAt "yours"
+      played <- slotsAt "yours"
       options <- Common.field "settings" header >>= Codec.decode Codec.GameSettings.codec
       timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
-      pure (MkLobby (MkDealt decks slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) yours)) options timed))
+      pure (MkLobby (MkDealt decks slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))

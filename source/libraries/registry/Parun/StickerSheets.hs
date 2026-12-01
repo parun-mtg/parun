@@ -11,12 +11,13 @@ import qualified Parun.Codec.StickerSheet as StickerSheet
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Directory as Directory
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.StickerSheet as StickerSheet.Type
-import qualified Paths_parun as Paths
 
--- | The sheet corpus's default root, Parun.Registry.defaultRoot's posture.
-defaultRoot :: IO FilePath
-defaultRoot = Paths.getDataFileName "sticker-sheets"
+-- | The sheet corpus's root beneath a data directory, Parun.Registry.rootIn's
+-- posture.
+rootIn :: DataRoot.DataRoot -> FilePath
+rootIn dataRoot = DataRoot.unwrap dataRoot <> "/sticker-sheets"
 
 -- | What a sheet file's bytes mean, Parun.Registry.parseCard's posture.
 parse :: ByteString.ByteString -> Either Text.Text StickerSheet.Type.StickerSheet

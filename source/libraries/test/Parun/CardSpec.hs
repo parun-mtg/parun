@@ -227,6 +227,7 @@ import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DamageSources as DamageSources
 import qualified Parun.Types.DamageTrigger as DamageTrigger
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
@@ -6597,8 +6598,8 @@ overFaces f = concatMap f . NonEmpty.toList . Card.Type.faces
 -- the whole corpus. A sweep alone proves nothing about the lint it runs -- a
 -- correctly authored pool passes a lint that never fires -- so most cases here
 -- pair their sweep with a hand-built offender proving the REJECTING direction.
-lintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-lintSpec s registry corpus = Spec.describe s "Lint" $ do
+lintSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
   -- The SPELL half of the D4 dataflow lint: every slot an effect reads is
   -- declared, and every declared slot is read. Equality, not subset: a slot no
   -- effect reads is a card announcing a target it ignores -- representable in
@@ -7685,7 +7686,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- every stem -- read the listing directly, because Registry.loadRoot yields
   -- paths rather than the raw stems this needs.
   Spec.it s "every file name in data/cards is already a slug" $ do
-    root <- Registry.defaultRoot
+    let root = Registry.rootIn dataRoot
     entries <- Directory.listDirectory root
     let stems = fmap (reverse . drop (length ".json") . reverse) (filter (List.isSuffixOf ".json") entries)
     Spec.assertBool s (not (null stems)) "the corpus is not empty"
@@ -8527,7 +8528,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- trigger read CR 102.1's active player instead. Built from the committed
   -- file, so the graft is the one renamed slot and nothing else.
   Spec.it s "the lint itself catches a choice that binds a reserved slot" $ do
-    json <- S.committedJson "sirens-call.json"
+    json <- S.committedJson dataRoot "sirens-call.json"
     let misnamed :: Text.Text
         misnamed = Text.replace (Text.pack "\"namedPlayer\"") (Text.pack "\"thatPlayer\"") json
         faceOf text = either (Left . Text.unpack) (Right . Card.combined) (Registry.parseCard (TextEncoding.encodeUtf8 text))
@@ -8540,7 +8541,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- Event.eventBindings writes, so naming it `thatMuch` would overwrite the
   -- event's amount outright. Imminent Doom's own slot, renamed.
   Spec.it s "the lint itself catches a fixed amount bound to a reserved slot" $ do
-    json <- S.committedJson "imminent-doom.json"
+    json <- S.committedJson dataRoot "imminent-doom.json"
     let misnamed :: Text.Text
         misnamed = Text.replace (Text.pack "\"doomCounters\"") (Text.pack "\"thatMuch\"") json
         faceOf text = either (Left . Text.unpack) (Right . Card.combined) (Registry.parseCard (TextEncoding.encodeUtf8 text))
@@ -8749,12 +8750,12 @@ basicLandSpec s = Spec.describe s "BasicLand" $ do
       (SubtypeEngine.subtypeMana Subtype.Forest)
       (Just (ManaType.Colored Color.Green))
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+spec s dataRoot registry corpus = Spec.describe s "Parun.Engine.Card" $ do
   cardSpec s
   realSplitCardSpec s registry
   splitBoxSpec s registry
-  lintSpec s registry corpus
+  lintSpec dataRoot s registry corpus
 
 -- CR 709.4 again, on a PRINTED split card rather than the invented `splitCard`
 -- fixture above.

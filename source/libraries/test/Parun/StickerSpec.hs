@@ -64,6 +64,7 @@ import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -136,9 +137,9 @@ mainPhaseForAlice gs =
 
 -- `card` in alice's graveyard on her main phase, beside `lands` copies of `land`,
 -- carrying Eldrazi Guacamole Tightrope's permission sticker.
-tightropeBoard :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> String -> Int -> String -> IO (ObjectId.ObjectId, GameState.GameState)
-tightropeBoard s registry land lands card = do
-  root <- StickerSheets.defaultRoot
+tightropeBoard :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Int -> String -> IO (ObjectId.ObjectId, GameState.GameState)
+tightropeBoard dataRoot s registry land lands card = do
+  let root = StickerSheets.rootIn dataRoot
   loaded <- StickerSheets.loadRoot root
   landPrinting <- S.printingOf s registry land
   cardPrinting <- S.printingOf s registry card
@@ -166,9 +167,9 @@ secondMode p = case p of
 
 -- The four committed sheets, in this order; fewer if one is missing, which
 -- each case's first assertion catches.
-committedSheets :: IO [StickerSheet.StickerSheet]
-committedSheets = do
-  root <- StickerSheets.defaultRoot
+committedSheets :: DataRoot.DataRoot -> IO [StickerSheet.StickerSheet]
+committedSheets dataRoot = do
+  let root = StickerSheets.rootIn dataRoot
   loaded <- StickerSheets.loadRoot root
   let byName = Map.fromList [(StickerSheet.name sheet, sheet) | (_, Right sheet) <- loaded]
   pure (Maybe.mapMaybe (\n -> Map.lookup (Text.pack n) byName) ["Night Brushwagg Ringmaster", "Slimy Burrito Illusion", "Contortionist Otter Storm", "Ancestral Hot Dog Minotaur"])
@@ -258,10 +259,10 @@ minotaurOneFour :: StickerRef.StickerRef
 minotaurOneFour = aliceSticker 3 StickerKind.PowerToughness 0
 
 -- committedSheets, then Unsanctioned Ancient Juggler at position 4.
-withJuggler :: IO [StickerSheet.StickerSheet]
-withJuggler = do
-  sheets <- committedSheets
-  root <- StickerSheets.defaultRoot
+withJuggler :: DataRoot.DataRoot -> IO [StickerSheet.StickerSheet]
+withJuggler dataRoot = do
+  sheets <- committedSheets dataRoot
+  let root = StickerSheets.rootIn dataRoot
   loaded <- StickerSheets.loadRoot root
   pure (sheets <> [sheet | (_, Right sheet) <- loaded, StickerSheet.name sheet == Text.pack "Unsanctioned Ancient Juggler"])
 
@@ -497,8 +498,8 @@ mutateKicked candidates =
         Nothing -> 0
    in Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((== 2) . whites) candidates)
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-spec s registry = Spec.describe s "Sticker" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
+spec s dataRoot registry = Spec.describe s "Sticker" $ do
   Spec.it s "CR 107.17 Blorbian Buddy's {G}, {T} gets alice a ticket counter" $ do
     buddy <- S.printingOf s registry "Blorbian Buddy"
     forest <- S.printingOf s registry "Forest"
@@ -527,7 +528,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- CR 123.2: a sheet is three name, three art, two ability and two P/T
   -- stickers, and each structured field says what MTGJSON's text says.
   Spec.it s "CR 123.2 every sticker sheet says what its Oracle text says" $ do
-    root <- StickerSheets.defaultRoot
+    let root = StickerSheets.rootIn dataRoot
     loaded <- StickerSheets.loadRoot root
     Spec.assertBool s (length loaded >= 4) "at least four sheets are committed"
     let offends (path, result) = case result of
@@ -557,7 +558,7 @@ spec s registry = Spec.describe s "Sticker" $ do
                   failed -> Just (path <> ": " <> show failed)
     Spec.assertEqWith s "every sheet agrees with its text" (Maybe.mapMaybe offends loaded) []
   Spec.it s "CR 103.2d four sheets: three are drawn at random, one at a time" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     mountain <- S.printingOf s registry "Mountain"
     let plain = Deck.fromCards (Map.singleton mountain 10)
         (gs, asked) = startedWith ((S.alice, withSheetsDeck sheets plain) NonEmpty.:| [(S.bob, plain)])
@@ -566,7 +567,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "each drawn from those not yet drawn" asked [[0, 1, 2, 3], [0, 1, 2], [0, 1]]
     Spec.assertEqWith s "and bob, who brought none, plays without stickers" (chosenOf S.bob gs) Set.empty
   Spec.it s "CR 103.2d/123.2b three sheets are all kept, unasked" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     mountain <- S.printingOf s registry "Mountain"
     let plain = Deck.fromCards (Map.singleton mountain 10)
         (gs, asked) = startedWith ((S.alice, withSheetsDeck (take 3 sheets) plain) NonEmpty.:| [(S.bob, plain)])
@@ -588,7 +589,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 3. One board, two bob spells: a Bolt kills the Piker (public
   -- to public) and an Unsummon bounces it (public to hidden).
   Spec.it s "CR 123.5/613.7k an art sticker stays through a death, restamped, and comes off in a bounce" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     piker <- S.printingOf s registry "Goblin Piker"
     bolt <- S.printingOf s registry "Lightning Bolt"
     unsummon <- S.printingOf s registry "Unsummon"
@@ -617,7 +618,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.5 the card bounced to hand has none" (fmap fst (stickersIn Zone.Hand bounced)) [Seq.empty]
   -- Review Focus 2. Twenty cards a deck so nobody is decked.
   Spec.it s "CR 728.2/103.2d a restart draws the sheets again and every sticker comes off" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
     let plain = Deck.fromCards (Map.singleton mountain 20)
@@ -630,14 +631,14 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 728.2 no object is stickered after it" (stickeredObjects restarted) []
     Spec.assertEqWith s "CR 103.2d the restart drew three sheets again" (reverse asked) [[0, 1, 2, 3], [0, 1, 2], [0, 1]]
   Spec.it s "CR 730.2/103.2d a subgame draws the sheets again" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     mountain <- S.printingOf s registry "Mountain"
     let plain = Deck.fromCards (Map.singleton mountain 20)
         (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) NonEmpty.:| [(S.bob, plain)])
         (_, asked) = State.runState (Engine.runGame sheetDraws (Setup.subgameStateFrom S.alice started) (Setup.startGameFromCards S.performer Set.empty)) []
     Spec.assertEqWith s "CR 103.2d the subgame drew three sheets" (reverse asked) [[0, 1, 2, 3], [0, 1, 2], [0, 1]]
   Spec.it s "CR 730.4 a sticker on a main-game object is free in the subgame" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
     let (pikerId, parent) = S.addPermanent piker S.alice (withSheets (take 1 sheets) (S.landsFor mountain S.alice 10 (Setup.gameWith GameSettings.plain S.bothPlayers)))
@@ -648,7 +649,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "the main game has one sticker on the Piker, used up" (fmap (`List.elem` Sticker.available S.alice art stickered) placed) [False]
     Spec.assertEqWith s "CR 730.4 the subgame offers it again" (fmap (`List.elem` Sticker.available S.alice art sub) placed) [True]
   Spec.it s "CR 123.3 a stickered card changing owners frees its sticker for its first owner" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     piker <- S.printingOf s registry "Goblin Piker"
     let (pikerId, board) = S.addPermanent piker S.alice (withSheets (take 1 sheets) (Setup.gameWith GameSettings.plain S.bothPlayers))
         art = Set.singleton StickerKind.Art
@@ -662,7 +663,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- stickers from it" going in, and "No counters, stickers, or other effects
   -- from the subgame move back into the main game".
   Spec.it s "CR 730.2c/730.5c a commander loses its stickers into a subgame and brings none back, nor through a restart" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     mountain <- S.printingOf s registry "Mountain"
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
     let deck = (withSheetsDeck (take 3 sheets) (Deck.fromCards (Map.singleton mountain 10))) {Deck.commander = Map.singleton shimatsu 1}
@@ -691,7 +692,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- casts Shahrazad. bob's library is empty, so he loses the subgame at its first
   -- upkeep (CR 730.3).
   Spec.it s "CR 730.5c gameplay: after a Shahrazad subgame, a commander has its printed power and toughness, its sticker free" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     mountain <- S.printingOf s registry "Mountain"
     plains <- S.printingOf s registry "Plains"
     shahrazad <- S.printingOf s registry "Shahrazad"
@@ -725,7 +726,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Sheet 0 is drawn out by sheetDraws' answers and sheet 2 drawn back in, so one
   -- board shows both halves of the decision.
   Spec.it s "CR 728.5/123.2c a card left in exile keeps its stickers, one off an undrawn sheet still applying and one off a drawn sheet still used" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
     let plain = Deck.fromCards (Map.singleton mountain 20)
@@ -742,7 +743,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Three readings of one board: no sticker, a sticker, and the stickered
   -- Piker bounced (CR 123.4: not sticky).
   Spec.it s "CR 123.4 Croakid Amphibonaut flies beside a stickered permanent and stops when the sticker leaves" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     croakid <- S.printingOf s registry "Croakid Amphibonaut"
     piker <- S.printingOf s registry "Goblin Piker"
     unsummon <- S.printingOf s registry "Unsummon"
@@ -768,7 +769,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 5. The Clone copies the stickered Piker; then the Piker
   -- leaves. A Clone that copied the sticker would keep Croakid flying.
   Spec.it s "CR 123.1 a Clone of a stickered permanent is not stickered" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     croakid <- S.printingOf s registry "Croakid Amphibonaut"
     piker <- S.printingOf s registry "Goblin Piker"
     clone <- S.printingOf s registry "Clone"
@@ -796,7 +797,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- The spec's retention bullet as the whole card: Pyrodancer stickers itself
   -- (the only nonland permanent alice owns) and dies to a Bolt.
   Spec.it s "CR 123.9 whole card: Pyrodancer's art sticker is on it, and stays through its death" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pyrodancer <- S.printingOf s registry "Proficient Pyrodancer"
     bolt <- S.printingOf s registry "Lightning Bolt"
     mountain <- S.printingOf s registry "Mountain"
@@ -821,7 +822,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 4. Two copies of one sheet: six art stickers, all distinct.
   -- Two placements on the Piker, then a bounce frees both.
   Spec.it s "CR 123.3/123.3a a used sticker is not offered again until its card reaches a hidden zone" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pyrodancer <- S.printingOf s registry "Proficient Pyrodancer"
     piker <- S.printingOf s registry "Goblin Piker"
     unsummon <- S.printingOf s registry "Unsummon"
@@ -850,7 +851,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- CR 123.3b through the card's "you own": alice controls bob's Piker, and
   -- only her own nonland permanents are offered.
   Spec.it s "CR 123.3b Pyrodancer offers only a permanent alice owns" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pyrodancer <- S.printingOf s registry "Proficient Pyrodancer"
     piker <- S.printingOf s registry "Goblin Piker"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -869,7 +870,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- unasked (CR 601.2c) though the answerer would name the other, and it gets
   -- +2/+0 and menace.
   Spec.it s "CR 123.9 Pyrodancer's ability targets only a creature with an art sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pyrodancer <- S.printingOf s registry "Proficient Pyrodancer"
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
@@ -892,7 +893,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Divergence 6: an art placement triggers the art ability alone, so one
   -- counter and no pump; both firing would read power 2.
   Spec.it s "CR 123.9 an art sticker puts one +1/+1 counter on Wee Champion and no pump" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pyrodancer <- S.printingOf s registry "Proficient Pyrodancer"
     wee <- S.printingOf s registry "Wee Champion"
     let (weeId, g1) = S.addPermanent wee S.alice (withSheets (take 1 sheets) (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -916,7 +917,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.6e Slimy, Otter, Ringmaster" (fmap (NameWords.uniqueVowels . Text.pack) ["Slimy", "Otter", "Ringmaster"]) [2, 2, 3]
     Spec.assertEqWith s "CR 123.6d the o's in Otter Storm" (NameWords.letterCount (Text.pack "o") (Text.pack "Otter Storm")) 2
   Spec.it s "CR 123.6 a name sticker's words come off its owner's sheet" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     let gs = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
         art = StickerRef.MkStickerRef S.alice 2 StickerKind.Art 0
     Spec.assertEqWith s "Night, Slimy, Otter" (fmap (\ref -> Game.stickerContent ref gs) [night, slimy, otter]) (fmap (Just . StickerContent.Name . Text.pack) ["Night", "Slimy", "Otter"])
@@ -924,7 +925,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- CR 123.6c's first example, with a committed word: Otter after Fae of
   -- Wishes' second word. Exile to stack to exile is public to public (CR 123.5).
   Spec.it s "CR 123.6c Fae of Otter Wishes is cast as Granted Otter and exiled as Fae of Otter Wishes again" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     fae <- S.printingOf s registry "Fae of Wishes"
     island <- S.printingOf s registry "Island"
     let base = mainPhaseForAlice (S.landsFor island S.alice 4 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
@@ -943,7 +944,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.6c/716.3d exiled again it is Fae of Otter Wishes" (shown resolved (Game.zoneMembers Zone.Exile S.alice resolved)) [Text.pack "Fae of Otter Wishes"]
   -- Review Focus 2.
   Spec.it s "CR 123.1/707.2 a Clone of Grizzly Otter Bears is named Grizzly Bears" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     clone <- S.printingOf s registry "Clone"
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -956,7 +957,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- The positions run to the longest name, and a shorter one takes the word at
   -- its end. Wall of Stone is in the game, so its name is in the reference.
   Spec.it s "CR 123.6b/612.7 positions run to the longest name and a shorter name takes the word at its end" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     wall <- S.printingOf s registry "Wall of Stone"
     kit <- S.printingOf s registry "Spy Kit"
@@ -978,7 +979,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- The sticker is later than Spy Kit, so it reaches every name Spy Kit gave.
   -- Goblin Piker is in the game, so its name is in the reference.
   Spec.it s "CR 123.6c/612.7 a sticker placed after Spy Kit goes into every name its host has" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     piker <- S.printingOf s registry "Goblin Piker"
     kit <- S.printingOf s registry "Spy Kit"
@@ -993,7 +994,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 1, two boards differing in the order of one Aura and one
   -- sticker: CR 613.7 orders the two layer-3 effects by timestamp.
   Spec.it s "CR 123.6c/613.7 a later Witness Protection hides the word, and a sticker placed after it shows" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     protection <- S.printingOf s registry "Witness Protection"
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1006,7 +1007,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 1's copy half, CR 123.6c's second example: Mirrorweave makes
   -- every other creature a copy of bob's Seeker.
   Spec.it s "CR 123.6c It That Betrays Otter, as a copy of Seeker of the Way, is Seeker of the Otter Way" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     betrays <- S.printingOf s registry "It That Betrays"
     seeker <- S.printingOf s registry "Seeker of the Way"
     mirrorweave <- S.printingOf s registry "Mirrorweave"
@@ -1020,7 +1021,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "before, It That Betrays Otter" (nameTexts betraysId stickered) [Text.pack "It That Betrays Otter"]
   -- Review Focus 3. alice owns the Bears and bob controls them.
   Spec.it s "CR 123.6b the controller, not the placer, chooses where the word goes" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     baaallerina <- S.printingOf s registry "Baaallerina"
     bears <- S.printingOf s registry "Grizzly Bears"
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1030,7 +1031,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 3's other half. CR 708.2's face-down state written straight
   -- on, FaceDownSpec's posture; bob turns it up with Break Open.
   Spec.it s "CR 708.2/123.6b a face-down permanent is named Night, and face up Night Ainok Tracker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     baaallerina <- S.printingOf s registry "Baaallerina"
     tracker <- S.printingOf s registry "Ainok Tracker"
     breakOpen <- S.printingOf s registry "Break Open"
@@ -1054,7 +1055,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.6c face up it is Night Ainok Tracker" (nameTexts trackerId revealed) [Text.pack "Night Ainok Tracker"]
     Spec.assertEqWith s "CR 123.6b a nameless object has one position, so nobody was asked" asked []
   Spec.it s "CR 123.6 Baaallerina's ability targets only a creature with a name sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     baaallerina <- S.printingOf s registry "Baaallerina"
     piker <- S.printingOf s registry "Goblin Piker"
     island <- S.printingOf s registry "Island"
@@ -1074,7 +1075,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 115.1 only the Piker with a name sticker is a target, so nobody was asked" offered []
     Spec.assertEqWith s "it gains flying, the other Piker does not" (Projection.hasKeyword Keyword.Flying marked after, Projection.hasKeyword Keyword.Flying plainPiker after) (True, False)
   Spec.it s "CR 123.6 whole card: Sword-Swallowing Seraph names a Piker and puts a +1/+1 counter on it" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     seraph <- S.printingOf s registry "Sword-Swallowing Seraph"
     piker <- S.printingOf s registry "Goblin Piker"
     plains <- S.printingOf s registry "Plains"
@@ -1088,7 +1089,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "it is Night Goblin Piker" (nameTexts pikerId g2) [Text.pack "Night Goblin Piker"]
   -- Review Focus 5: case. Three Islands to look at.
   Spec.it s "CR 123.6e Otter has two unique vowels, its O capital: Wizards of the _____ looks at two cards" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     wizards <- S.printingOf s registry "Wizards of the _____"
     island <- S.printingOf s registry "Island"
     let (_, l1) = S.addLibraryCard island S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1100,7 +1101,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 5: Y, and the binding read by a "when you do" ability's
   -- target count (CR 603.12). Pikers are 2/1, so -1/-1 kills.
   Spec.it s "CR 123.6e Slimy has two unique vowels, Y one of them: Wolf in _____ Clothing kills two of bob's Pikers" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     wolf <- S.printingOf s registry "Wolf in _____ Clothing"
     piker <- S.printingOf s registry "Goblin Piker"
     let (p1, g1) = S.addPermanent piker S.bob (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1113,7 +1114,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.6e two of bob's Pikers died" (length (Game.zoneMembers Zone.Graveyard S.bob after)) 2
   -- Review Focus 4. Two boards differing in the position alone.
   Spec.it s "CR 123.6a Wolf in _____ Clothing offers four positions, and the word goes before a following blank" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     wolf <- S.printingOf s registry "Wolf in _____ Clothing"
     let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
         (twoId, afterTwo, asked) = entersNaming wolf (placingAt Nothing otter 2) base
@@ -1121,14 +1122,14 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.6a after two words it is Wolf in Otter _____ Clothing; after three, Wolf in _____ Clothing Otter" (nameTexts twoId afterTwo, nameTexts threeId afterThree) ([Text.pack "Wolf in Otter _____ Clothing"], [Text.pack "Wolf in _____ Clothing Otter"])
     Spec.assertEqWith s "CR 123.6a the blank is not a word: four positions" asked [Positioned S.alice [0, 1, 2, 3]]
   Spec.it s "CR 123.6a _____-o-saurus is one word: two positions, and Otter puts two counters on it" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     saurus <- S.printingOf s registry "_____-o-saurus"
     let (saurusId, after, asked) = entersNaming saurus (placingAt Nothing otter 1) (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
     Spec.assertEqWith s "CR 123.6e two +1/+1 counters for Otter" (S.counterOf CounterKind.PlusOnePlusOne saurusId after) 2
     Spec.assertEqWith s "CR 123.6a it is _____-o-saurus Otter" (nameTexts saurusId after) [Text.pack "_____-o-saurus Otter"]
     Spec.assertEqWith s "CR 123.6a one word, two positions" asked [Positioned S.alice [0, 1]]
   Spec.it s "CR 123.6 Trespasser gets +1/+0 for its one name sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     trespasser <- S.printingOf s registry "_____ _____ _____ Trespasser"
     island <- S.printingOf s registry "Island"
     let (tId, g1, asked) = entersNaming trespasser (placingAt Nothing otter 1) (S.landsFor island S.alice 4 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
@@ -1141,7 +1142,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Two boards differing in the sticker alone. The Bears carry no sticker, so
   -- a count read off the enchanted creature would kill them on both.
   Spec.it s "CR 123.6d Fight the _____ Fight: Illusion, eight letters, saves the Bears from bob's Piker; Burrito, seven, does not" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     aura <- S.printingOf s registry "Fight the _____ Fight"
     bears <- S.printingOf s registry "Grizzly Bears"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1160,7 +1161,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Slimy and Storm share a first letter; both hold an m, which a
   -- "contains" reading would count.
   Spec.it s "CR 123.6d _____ _____ Rocketship attacks: S grows it for Slimy and Storm, M for neither, O for Otter alone" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     rocket <- S.printingOf s registry "_____ _____ Rocketship"
     bears <- S.printingOf s registry "Grizzly Bears"
     let attacked letter refs =
@@ -1178,7 +1179,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.6d O: Otter alone, 3/4" (attacked (Text.pack "O") [slimy, otter]) (Just 3, Just 4)
   -- Wee Champion sees each of the two placements.
   Spec.it s "CR 123.3 _____ _____ Rocketship enters and takes two name stickers, each one a placement" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     rocket <- S.printingOf s registry "_____ _____ Rocketship"
     champion <- S.printingOf s registry "Wee Champion"
     let (championId, g1) = S.addPermanent champion S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1189,7 +1190,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Two boards: Balls of Fire's own sticker triggers it; a sticker on the
   -- Bears does not, though Balls of Fire carries an Otter of its own.
   Spec.it s "CR 123.6d Otter's capital O counts: _____ Balls of Fire deals bob 1, and only for its own sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     balls <- S.printingOf s registry "_____ Balls of Fire"
     baaallerina <- S.printingOf s registry "Baaallerina"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1204,7 +1205,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- The card's ruling of 2022-10-07: gone as the trigger resolves, it counts
   -- the o's its name stickers had when it left.
   Spec.it s "CR 608.2h _____ Balls of Fire destroyed in response still deals bob 1 for Otter" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     balls <- S.printingOf s registry "_____ Balls of Fire"
     let (ballsId, entered) = S.entersWithTrigger balls S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
         how = (placingAt Nothing otter 0) {namingPrefers = (== Recipient.ToPlayer S.bob)}
@@ -1219,7 +1220,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 608.2h bob takes 1 for the O Otter had" (S.lifeOf S.bob after) (Just 19)
   -- Trespasser, four tokens and one word, is the blank's negative.
   Spec.it s "CR 123.6a Angelic Harold pumps Grizzly Otter Bears, three words, and not Trespasser, whose blanks are not words" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     harold <- S.printingOf s registry "Angelic Harold"
     bears <- S.printingOf s registry "Grizzly Bears"
     trespasser <- S.printingOf s registry "_____ _____ _____ Trespasser"
@@ -1248,7 +1249,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- CR 613.7f gives the turned-up Tracker a new timestamp and CR 613.7k gives
   -- its sticker one right after it, now later than the Aura: the word shows.
   Spec.it s "CR 613.7k a turned-up permanent's name sticker restamps after an earlier Witness Protection" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     baaallerina <- S.printingOf s registry "Baaallerina"
     tracker <- S.printingOf s registry "Ainok Tracker"
     protection <- S.printingOf s registry "Witness Protection"
@@ -1274,18 +1275,18 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 613.7k face up, the restamped sticker follows the Aura: Night Legitimate Businessperson" (nameTexts trackerId revealed) [Text.pack "Night Legitimate Businessperson"]
     Spec.assertEqWith s "CR 613.7 face down, the later Aura hides the word" (nameTexts trackerId enchanted) [Text.pack "Legitimate Businessperson"]
   Spec.it s "CR 123.6e Otter has two unique vowels: _____ Bird Gets the Worm gains alice 2 life" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bird <- S.printingOf s registry "_____ Bird Gets the Worm"
     let (_, after, _) = entersNaming bird (placingAt Nothing otter 0) (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
     Spec.assertEqWith s "CR 123.6e alice gains 2" (S.lifeOf S.alice after) (Just 22)
   Spec.it s "CR 123.6e Slimy has two unique vowels: _____ Goblin adds two red mana" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     goblin <- S.printingOf s registry "_____ Goblin"
     let (_, after, _) = entersNaming goblin (placingAt Nothing slimy 0) (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
     Spec.assertEqWith s "CR 123.6e alice's pool holds two mana" (maybe 0 (length . Mana.unwrap) (Map.lookup S.alice (GameState.manaPool after))) 2
   -- Brushwagg has one u, so one of bob's two Pikers is tapped.
   Spec.it s "CR 123.6d Brushwagg's one u: Make a _____ Splash taps one of bob's two Pikers" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     splash <- S.printingOf s registry "Make a _____ Splash"
     piker <- S.printingOf s registry "Goblin Piker"
     let (p1, g1) = S.addPermanent piker S.bob (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1308,7 +1309,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- bars bob's Shock from targeting it while his Lightning Bolt still may;
   -- declined, the Shock may too.
   Spec.it s "CR 702.16b Knight in _____ Armor takes Slimy as it enters: Shock can't target it, Lightning Bolt can, and declining bars neither" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     knight <- S.printingOf s registry "Knight in _____ Armor"
     plains <- S.printingOf s registry "Plains"
     shock <- S.printingOf s registry "Shock"
@@ -1328,7 +1329,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Inferno's I against Illusion's and Night's, both sharing the board's
   -- other damage, which shows it resolved.
   Spec.it s "CR 702.16e Inferno's damage to a Knight in _____ Armor named Illusion is prevented, and to one named Night it is not" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     knight <- S.printingOf s registry "Knight in _____ Armor"
     mountain <- S.printingOf s registry "Mountain"
     inferno <- S.printingOf s registry "Inferno"
@@ -1340,7 +1341,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 702.16e Illusion: the Knight lives" (burned (nameSticker 1 2)) (True, Just 14)
     Spec.assertEqWith s "CR 702.16e Night: the 2/1 Knight died" (burned night) (False, Just 14)
   Spec.it s "CR 702.16f a Knight in _____ Armor named Otter attacks: bob's Ornithopter can't block it, his Grizzly Bears can" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     knight <- S.printingOf s registry "Knight in _____ Armor"
     ornithopter <- S.printingOf s registry "Ornithopter"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1357,7 +1358,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- CR 113.6m pins the ability there. _____ Goblin naming itself is the name
   -- sticker on a creature; its own "may" is the one every board below asks.
   Spec.it s "CR 113.6m A Good Day to Pie returns from alice's graveyard when _____ Goblin takes a name sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pie <- S.printingOf s registry "A Good Day to Pie"
     goblin <- S.printingOf s registry "_____ Goblin"
     let (pieId, board) = S.addGraveyardCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1365,7 +1366,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 113.6m the Pie left alice's graveyard for her hand" (List.elem pieId (Game.zoneMembers Zone.Graveyard S.alice after), length (Game.zoneMembers Zone.Hand S.alice after)) (False, 1)
     Spec.assertEqWith s "after the Goblin's may and the Pie's" (mays offers) 2
   Spec.it s "CR 113.6m A Good Day to Pie in alice's hand does not trigger" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pie <- S.printingOf s registry "A Good Day to Pie"
     goblin <- S.printingOf s registry "_____ Goblin"
     let (pieId, board) = S.addHandCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1373,7 +1374,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 113.6m only the Goblin's may is asked" (mays offers) 1
     Spec.assertEqWith s "and the Pie is still in alice's hand" (Game.zoneMembers Zone.Hand S.alice after) [pieId]
   Spec.it s "CR 123.9 A Good Day to Pie stays in the graveyard for Pyrodancer's art sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pie <- S.printingOf s registry "A Good Day to Pie"
     pyrodancer <- S.printingOf s registry "Proficient Pyrodancer"
     let (pieId, board) = S.addGraveyardCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1383,7 +1384,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Tusk and Whiskers' pair below, one board each, differing only in where the
   -- Bears is.
   Spec.it s "CR 109.2 A Good Day to Pie triggers for a name sticker on a creature permanent, not a creature card in a graveyard" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pie <- S.printingOf s registry "A Good Day to Pie"
     bears <- S.printingOf s registry "Grizzly Bears"
     let (_, base) = S.addGraveyardCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1394,7 +1395,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 109.2 nothing triggers for the card in the graveyard" (triggered S.addGraveyardCard) 0
     Spec.assertEqWith s "and the Pie triggers for the permanent" (triggered S.addPermanent) 1
   Spec.it s "A Good Day to Pie stays in the graveyard for a name sticker on an enchantment" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pie <- S.printingOf s registry "A Good Day to Pie"
     splash <- S.printingOf s registry "Make a _____ Splash"
     let (pieId, board) = S.addGraveyardCard pie S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1402,7 +1403,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "the Pie is still in alice's graveyard" (Game.zoneMembers Zone.Graveyard S.alice after) [pieId]
     Spec.assertEqWith s "with the name sticker on the Splash" (stickerKindsOn splashId after) [StickerKind.Name]
   Spec.it s "CR 123.3c/107.17a a sticker's ticket cost is printed on its sheet, and name and art stickers cost nothing" $ do
-    sheets <- withJuggler
+    sheets <- withJuggler dataRoot
     let gs = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
     Spec.assertEqWith s "the five sheets load" (length sheets) 5
     Spec.assertEqWith s "CR 123.3c four, two, none and none" (fmap (\ref -> Sticker.ticketCost ref gs) [jugglerIndestructible, otterFiveOne, night, aliceSticker 2 StickerKind.Art 0]) [4, 2, 0, 0]
@@ -1413,7 +1414,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- gates in front of them ask no sticker, and no sheet prints one.
   -- Exhaustive, so a new kind of ability is decided here.
   Spec.it s "CR 123.7 no committed ability sticker carries an ability stickerGathered cannot grant" $ do
-    root <- StickerSheets.defaultRoot
+    let root = StickerSheets.rootIn dataRoot
     loaded <- StickerSheets.loadRoot root
     let selfOnly g = case g of
           GrantedAbility.Static _ -> False
@@ -1431,7 +1432,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Bears, against bob's untapped Goblin Piker; the unstickered Bears is the
   -- control.
   Spec.it s "CR 123.7/509.1c Mystic Doom Sandwich's sticker makes alice's Bears be blocked, and it grows for its blocker" $ do
-    root <- StickerSheets.defaultRoot
+    let root = StickerSheets.rootIn dataRoot
     loaded <- StickerSheets.loadRoot root
     bears <- S.printingOf s registry "Grizzly Bears"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1453,7 +1454,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Trained Blessed Mind's second ability sticker on Grizzly Bears: the Bears'
   -- own graveyard count gates it, and a card in the graveyard is not pumped.
   Spec.it s "CR 123.7 Trained Blessed Mind's threshold sticker pumps a stickered Grizzly Bears at seven cards" $ do
-    root <- StickerSheets.defaultRoot
+    let root = StickerSheets.rootIn dataRoot
     loaded <- StickerSheets.loadRoot root
     bears <- S.printingOf s registry "Grizzly Bears"
     let sheets = [sheet | (_, Right sheet) <- loaded, StickerSheet.name sheet == Text.pack "Trained Blessed Mind"]
@@ -1472,7 +1473,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- the Bears' activated abilities. Juggler's bolster trigger joins its
   -- triggered abilities.
   Spec.it s "CR 123.7/613.1f each ability sticker grants what it prints, Contortionist's {T} ability included" $ do
-    sheets <- withJuggler
+    sheets <- withJuggler dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
         stickered ref = let (oid, gs) = S.addPermanent bears S.alice base in (oid, Sticker.put S.alice oid ref Nothing gs)
@@ -1486,7 +1487,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- graveyard: the sticker is the only permission on the board, and 2 life the
   -- only cost it adds.
   Spec.it s "CR 113.6f/118.8 Eldrazi Guacamole Tightrope's ability sticker casts its card from a graveyard for 2 life more" $ do
-    root <- StickerSheets.defaultRoot
+    let root = StickerSheets.rootIn dataRoot
     loaded <- StickerSheets.loadRoot root
     forest <- S.printingOf s registry "Forest"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1506,7 +1507,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- 1 life pays escape's three exiled cards and not the printed cost's 2 life, and
   -- a pair of boards short of the exile turns on the life alone.
   Spec.it s "CR 702.138a Eldrazi Guacamole Tightrope's 2 life is not owed by a stickered Chimera's escape" $ do
-    (chimera, bare) <- tightropeBoard s registry "Forest" 5 "Loathsome Chimera"
+    (chimera, bare) <- tightropeBoard dataRoot s registry "Forest" 5 "Loathsome Chimera"
     bears <- S.printingOf s registry "Grizzly Bears"
     let fodder n gs = List.foldl' (\g _ -> snd (S.addGraveyardCard bears S.alice g)) gs [1 .. n :: Int]
         escaped = S.runPure (castingFor NonEmpty.head) (S.runPure (castingFor NonEmpty.head) (atLife 1 (fodder 3 bare)) (S.cast S.alice chimera)) Stack.resolveTop
@@ -1526,9 +1527,9 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- its own permission from a cast under the sticker; the Underdog's pays life,
   -- so what it paid tells which way it was made under.
   Spec.it s "CR 601.3 a blitz under the card's own named permission owes the sticker nothing, and the player may still choose the sticker" $ do
-    (sabin, bare) <- tightropeBoard s registry "Mountain" 5 "Sabin, Master Monk"
+    (sabin, bare) <- tightropeBoard dataRoot s registry "Mountain" 5 "Sabin, Master Monk"
     mountain <- S.printingOf s registry "Mountain"
-    (underdog, swamps) <- tightropeBoard s registry "Swamp" 4 "Tenacious Underdog"
+    (underdog, swamps) <- tightropeBoard dataRoot s registry "Swamp" 4 "Tenacious Underdog"
     let holding = snd (S.addHandCard mountain S.alice bare)
         made :: (forall a. NonEmpty.NonEmpty a -> a) -> Maybe Integer
         made way = S.lifeOf S.alice (S.runPure (castingFor way) swamps (S.cast S.alice underdog))
@@ -1539,7 +1540,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 601.3 the blitz under its own permission pays its own 2 life" (made NonEmpty.head) (Just 18)
     Spec.assertEqWith s "CR 118.8 the blitz under the sticker pays 2 more" (made NonEmpty.last) (Just 16)
   Spec.it s "CR 702.146a a stickered card's disturb owes the sticker nothing, its printed cost does" $ do
-    (angler, bare) <- tightropeBoard s registry "Island" 2 "Baithook Angler"
+    (angler, bare) <- tightropeBoard dataRoot s registry "Island" 2 "Baithook Angler"
     let front = CardName.MkCardName (Text.pack "Baithook Angler")
         back = CardName.MkCardName (Text.pack "Hook-Haunt Drifter")
         castableAs name life = Cast.castable S.alice angler name Facing.FaceUp (atLife life bare)
@@ -1551,14 +1552,14 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- reaches this creature for its printed {R} and not for its {4}{R} flashback,
   -- which would be offered first.
   Spec.it s "CR 702.34a a stickered creature with flashback is not offered its flashback cost" $ do
-    (creature, board) <- tightropeBoard s registry "Mountain" 5 "Synthetic Flashback Creature"
+    (creature, board) <- tightropeBoard dataRoot s registry "Mountain" 5 "Synthetic Flashback Creature"
     let cast = S.runPure (castingFor NonEmpty.head) board (S.cast S.alice creature)
     Spec.assertEqWith s "CR 118.8 alice paid {R} and the sticker's 2 life" (S.tappedCount S.alice cast, S.lifeOf S.alice cast) (1, Just 18)
   -- Demonic Embrace's second ruling, on the sticker: an effect's offer is the
   -- permission the cast is made under, so nothing asks about the sticker's way, and
   -- an answerer that would take it pays nothing.
   Spec.it s "CR 608.2g a stickered card offered by Chandra, Acolyte of Flame owes the sticker nothing" $ do
-    (divination, bare) <- tightropeBoard s registry "Island" 3 "Divination"
+    (divination, bare) <- tightropeBoard dataRoot s registry "Island" 3 "Divination"
     chandra <- S.printingOf s registry "Chandra, Acolyte of Flame"
     island <- S.printingOf s registry "Island"
     let (chandraId, placed) = S.addPermanent chandra S.alice bare
@@ -1575,7 +1576,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Replay.defaultAnswer takes the head, which PlayerEffect.permissionOptions keeps
   -- free wherever a free way exists.
   Spec.it s "CR 601.3 the default answer beside Yawgmoth's Will owes the sticker nothing" $ do
-    (bears, bare) <- tightropeBoard s registry "Forest" 5 "Grizzly Bears"
+    (bears, bare) <- tightropeBoard dataRoot s registry "Forest" 5 "Grizzly Bears"
     swamp <- S.printingOf s registry "Swamp"
     will <- S.printingOf s registry "Yawgmoth's Will"
     let (willId, board) = S.addHandCard will S.alice (S.landsFor swamp S.alice 5 bare)
@@ -1585,7 +1586,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Minotaur's flying, Yixlid Jailer entering before the sticker on one board
   -- and after it on the other: CR 613.7 orders the two layer-6 effects.
   Spec.it s "CR 123.7/613.7 an ability sticker applies in the graveyard, before or after Yixlid Jailer" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     jailer <- S.printingOf s registry "Yixlid Jailer"
     let (card, base) = S.addGraveyardCard bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1599,13 +1600,13 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 1. The counter goes on first, so a 7c counter landing after
   -- the 7b set is the only reading that gives 6/2.
   Spec.it s "CR 613.4b-c Grizzly Bears with a +1/+1 counter under Otter's 5/1 sticker is a 6/2" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
         after = Sticker.put S.alice bearsId otterFiveOne Nothing (S.addCounter CounterKind.PlusOnePlusOne 1 bearsId g1)
     Spec.assertEqWith s "CR 613.4b-c a 6/2" (Projection.powerOf bearsId after, Projection.toughnessOf bearsId after) (Just 6, Just 2)
   Spec.it s "CR 123.8/613.7 of two P/T stickers the later one wins, either way round" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
         both first second = Sticker.put S.alice bearsId second Nothing (Sticker.put S.alice bearsId first Nothing g1)
@@ -1615,7 +1616,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 2. Consulate Dreadnought is a 7/11 Vehicle; Bonesplitter has
   -- no P/T.
   Spec.it s "CR 123.8/208.3a a P/T sticker sets a Vehicle card's P/T off the battlefield and none on Bonesplitter" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
     bonesplitter <- S.printingOf s registry "Bonesplitter"
     let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
@@ -1628,7 +1629,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- 2 or less". Hill Giant is a 2/3 by Night's sticker; the Bears a 5/1 by
   -- Otter's. The Giant alone is a target, so it is taken unasked (CR 601.2c).
   Spec.it s "CR 123.8 Graceful Restoration offers the Hill Giant its sticker makes a 2/3, not the Bears it makes a 5/1" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     restoration <- S.printingOf s registry "Graceful Restoration"
     bears <- S.printingOf s registry "Grizzly Bears"
     giant <- S.printingOf s registry "Hill Giant"
@@ -1652,7 +1653,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.8 the Giant left the graveyard and the Bears did not" (giantCard `elem` graveyard, bearsCard `elem` graveyard) (False, True)
   -- Review Focus 5's second half; CLAUDE.md's Clone tripwire for both grants.
   Spec.it s "CR 123.1/707.2 a Clone of a stickered Grizzly Bears is a 2/2 that does not fly" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     clone <- S.printingOf s registry "Clone"
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1666,7 +1667,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Review Focus 3, and Review Focus 1 through the card. Alice has no tickets
   -- until Lineprancers gives her two.
   Spec.it s "CR 123.3c Lineprancers offers only the four P/T stickers its two tickets pay for, and spends both" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     lineprancers <- S.printingOf s registry "Lineprancers"
     bears <- S.printingOf s registry "Grizzly Bears"
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1678,7 +1679,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Lineprancers carries a sticker too, and Hill Giant none: only the Bears is
   -- an attacker the ability can name.
   Spec.it s "CR 509.1c Lineprancers makes bob's Piker block alice's P/T-stickered Bears, never Lineprancers itself" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     lineprancers <- S.printingOf s registry "Lineprancers"
     bears <- S.printingOf s registry "Grizzly Bears"
     giant <- S.printingOf s registry "Hill Giant"
@@ -1708,7 +1709,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertBool s (not (required (Expiry.dropAtCleanup after))) "CR 514.2 and is not once the turn's cleanup has run"
   -- Review Focus 3's waiver and cap: five tickets would pay for any of them.
   Spec.it s "CR 123.3c Pin Collection with X=3 offers seven ability stickers, spends no ticket, and its Bears flies" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pin <- S.printingOf s registry "Pin Collection"
     bears <- S.printingOf s registry "Grizzly Bears"
     plains <- S.printingOf s registry "Plains"
@@ -1719,7 +1720,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.3c alice still has five tickets" (S.playerCounterOf PlayerCounterKind.Ticket S.alice after) 5
     Spec.assertEqWith s "CR 123.3c every ability sticker costing three or less is offered, deathtouch and lifelink's four is not" (concat (take 1 (stickers offers))) [nightMenace, aliceSticker 0 StickerKind.Ability 1, aliceSticker 1 StickerKind.Ability 0, aliceSticker 1 StickerKind.Ability 1, aliceSticker 2 StickerKind.Ability 0, aliceSticker 3 StickerKind.Ability 0, hotDogFlying]
   Spec.it s "CR 608.2d Pin Collection with X=1 asks no may" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     pin <- S.printingOf s registry "Pin Collection"
     plains <- S.printingOf s registry "Plains"
     let (pinId, after, offers) = castPin pin 1 hotDogFlying (S.landsFor plains S.alice 4 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
@@ -1729,7 +1730,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- 611.2c); the Bears enters after it, so only Pin's grant can make it
   -- indestructible, and Pin itself is not.
   Spec.it s "CR 123.7a Shadowspear strips Pin Collection's indestructible, and a Bears it equips afterwards survives Murder" $ do
-    sheets <- withJuggler
+    sheets <- withJuggler dataRoot
     pin <- S.printingOf s registry "Pin Collection"
     spear <- S.printingOf s registry "Shadowspear"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1757,7 +1758,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 613.1f Shadowspear took Pin Collection's indestructible" (Projection.hasKeyword Keyword.Indestructible pinId murdered) False
   -- Its two tickets pay for Night's menace (two), which goes on the Bears.
   Spec.it s "CR 123.7 Clandestine Chameleon enters, gets two tickets, stickers the Bears, and has its menace" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     chameleon <- S.printingOf s registry "Clandestine Chameleon"
     bears <- S.printingOf s registry "Grizzly Bears"
     let (bearsId, g1) = S.addPermanent bears S.alice (mainPhaseForAlice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
@@ -1770,7 +1771,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- graveyard, persist once from its own sticker; bob's permanent and graveyard
   -- card lend nothing.
   Spec.it s "CR 123.7 Clandestine Chameleon has the ability stickers of other permanents and graveyard cards alice owns" $ do
-    sheets <- withJuggler
+    sheets <- withJuggler dataRoot
     chameleon <- S.printingOf s registry "Clandestine Chameleon"
     bears <- S.printingOf s registry "Grizzly Bears"
     let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
@@ -1795,7 +1796,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Pin Collection's Shadowspear case on another object: the Chameleon enters
   -- after the loss, so only the sticker can make it indestructible.
   Spec.it s "CR 123.7a Clandestine Chameleon has the indestructible of a sticker whose Bears Shadowspear stripped" $ do
-    sheets <- withJuggler
+    sheets <- withJuggler dataRoot
     chameleon <- S.printingOf s registry "Clandestine Chameleon"
     spear <- S.printingOf s registry "Shadowspear"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1820,7 +1821,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.7a the Chameleon has it anyway" (Projection.hasKeyword Keyword.Indestructible chameleonId after) True
   -- A death keeps the sticker on the card (CR 123.5); a bounce takes it off.
   Spec.it s "CR 123.5 Clandestine Chameleon keeps flying when the stickered Bears dies and loses it when the Bears is bounced" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     chameleon <- S.printingOf s registry "Clandestine Chameleon"
     bears <- S.printingOf s registry "Grizzly Bears"
     bolt <- S.printingOf s registry "Lightning Bolt"
@@ -1842,7 +1843,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- One board, two answers: Night's menace (ability) or Otter's 5/1 (P/T) on
   -- the Bears. Alice's one ticket and Tusk's make two.
   Spec.it s "CR 123.7 Tusk and Whiskers puts a +1/+1 counter on a creature that takes an ability sticker, and none for a P/T sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     tusk <- S.printingOf s registry "Tusk and Whiskers"
     bears <- S.printingOf s registry "Grizzly Bears"
     forest <- S.printingOf s registry "Forest"
@@ -1860,7 +1861,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "the Bears that took a P/T sticker has none" (S.counterOf CounterKind.PlusOnePlusOne bearsId sized) 0
   -- The "on a creature" half: Pin Collection is an artifact.
   Spec.it s "CR 123.7 Tusk and Whiskers puts no counter on Pin Collection when Pin stickers itself" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     tusk <- S.printingOf s registry "Tusk and Whiskers"
     pin <- S.printingOf s registry "Pin Collection"
     plains <- S.printingOf s registry "Plains"
@@ -1873,7 +1874,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- 208.3 blanks, and Night's 2-ticket menace on the Bears. 5+1 and 1+4: the
   -- menace sticker's cost is no part of it, and Bonesplitter's sticker is.
   Spec.it s "CR 123.8a Ambassador Blorpityblorpboop becomes a 6/5 from the P/T stickers on alice's permanents" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     ambassador <- S.printingOf s registry "Ambassador Blorpityblorpboop"
     bears <- S.printingOf s registry "Grizzly Bears"
     bonesplitter <- S.printingOf s registry "Bonesplitter"
@@ -1898,7 +1899,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- creature card in a graveyard (Scampire's road) triggers nothing. One board
   -- each, differing only in where the Bears is.
   Spec.it s "CR 109.2 Tusk and Whiskers triggers on a creature permanent, not a creature card in a graveyard" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     tusk <- S.printingOf s registry "Tusk and Whiskers"
     bears <- S.printingOf s registry "Grizzly Bears"
     let (_, base) = S.addPermanent tusk S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
@@ -1911,7 +1912,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- The battlefield half of CR 123.8 / 208.3: crewed, Consulate Dreadnought is
   -- a creature, so Otter's sticker sets it to 5/1 in layer 7b.
   Spec.it s "CR 123.8/208.3 a crewed Consulate Dreadnought takes its P/T sticker's 5/1" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
     hillGiant <- S.printingOf s registry "Hill Giant"
     blindSpot <- S.printingOf s registry "Blind-Spot Giant"
@@ -1928,7 +1929,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- sticker, and each ability or P/T sticker costing at most 2, across the four
   -- kinds. The committed sheets hold 3- and 4-ticket ability stickers.
   Spec.it s "CR 123.3 Ticketomaton offers stickers of every kind its ticket pays for" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     robot <- S.printingOf s registry "Ticketomaton"
     let (_, entered) = S.entersWithTrigger robot S.alice (S.addPlayerCounter PlayerCounterKind.Ticket 1 S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)))
         ((_, board), offers) = State.runState (Engine.runGame (placing Nothing) entered drain) (MkOffers [] [] 0)
@@ -1939,7 +1940,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- takes the art sticker and only it is a legal target for the {3}{B}, so it
   -- is taken unasked (CR 601.2c) though the answerer would name the Giant.
   Spec.it s "CR 123.3/123.5 Scampire stickers a creature card in alice's graveyard, and returns only that card" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     scampire <- S.printingOf s registry "Scampire"
     bears <- S.printingOf s registry "Grizzly Bears"
     giant <- S.printingOf s registry "Hill Giant"
@@ -1964,14 +1965,14 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 123.4 only the stickered Bears is a legal target, so nobody was asked" targets []
     Spec.assertEqWith s "CR 123.5 the returned Bears keeps its sticker and has haste" (fmap (\oid -> (stickerKindsOn oid returned, Projection.hasKeyword Keyword.Haste oid returned)) arrived) [([StickerKind.Art], True)]
   Spec.it s "CR 608.2d Scampire with no creature card in alice's graveyard asks nothing" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     scampire <- S.printingOf s registry "Scampire"
     let (_, entered) = S.entersWithTrigger scampire S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
         ((_, after), askedPrompts) = State.runState (Engine.runGame (stickeringCard (ObjectId.MkObjectId 0) night) entered drain) 0
     Spec.assertEqWith s "CR 608.2d alice was not asked" askedPrompts 0
     Spec.assertEqWith s "and she got her ticket" (S.playerCounterOf PlayerCounterKind.Ticket S.alice after) 1
   Spec.it s "CR 702.33h sticker kicker gives alice a ticket and puts a sticker on the spell" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     bears <- S.printingOf s registry "Grizzly Bears"
     forest <- S.printingOf s registry "Forest"
@@ -1984,7 +1985,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- separately. Five Forests pay the Bears and three kicks alike, so the third
   -- is refused by the limit and not the mana.
   Spec.it s "CR 702.33h two Wicker Pickers' sticker kickers are paid twice for two tickets, not three times" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     bears <- S.printingOf s registry "Grizzly Bears"
     forest <- S.printingOf s registry "Forest"
@@ -1999,7 +2000,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "a third payment rejects the cast: no ticket, the Bears still in hand" (S.playerCounterOf PlayerCounterKind.Ticket S.alice thrice, namedIn Zone.Hand bears thrice) (0, [card])
   -- Otter's 5/1 costs two tickets: alice's one and the kicker's.
   Spec.it s "CR 702.33h the sticker is on the spell when it becomes cast, and on the Bears it becomes" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     bears <- S.printingOf s registry "Grizzly Bears"
     forest <- S.printingOf s registry "Forest"
@@ -2009,7 +2010,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 601.2i the cast snapshot shows the sticker's power" (fmap PC.power (castSnapshots cast)) [stickerPower]
     Spec.assertEqWith s "CR 123.5 the Bears on the battlefield keeps it" (fmap (\oid -> Projection.powerOf oid resolved) (filter (/= card) (arrivals board resolved))) [stickerPower]
   Spec.it s "CR 702.33d declining sticker kicker gives no ticket and asks no sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     bears <- S.printingOf s registry "Grizzly Bears"
     forest <- S.printingOf s registry "Forest"
@@ -2019,7 +2020,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Two boards with the same six Islands: sticker kicker alone, then the
   -- Squadron's own kicker alone.
   Spec.it s "CR 702.33e sticker kicker does not satisfy Faerie Squadron's if kicked" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     squadron <- S.printingOf s registry "Faerie Squadron"
     island <- S.printingOf s registry "Island"
@@ -2030,7 +2031,7 @@ spec s registry = Spec.describe s "Sticker" $ do
     Spec.assertEqWith s "CR 702.33e the Squadron enters with no counters and no flying" (shape g) [(0, False)]
     Spec.assertEqWith s "CR 702.33d its own kicker still does" (shape g2) [(2, True)]
   Spec.it s "CR 702.33h/603.2 Hallar triggers on a sticker-kicked creature spell" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     hallar <- S.printingOf s registry "Hallar, the Firefletcher"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -2044,7 +2045,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- alice's Hostage Taker exiles bob's Bears, the only other creature; Wicker
   -- Picker comes after, so the Taker cannot target it.
   Spec.it s "CR 123.3b a sticker-kicked Hostage Taker card alice doesn't own gives her a ticket and takes no sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     taker <- S.printingOf s registry "Hostage Taker"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -2067,7 +2068,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Through the card: Graf Rats takes Otter's 5/1 and Midnight Scavengers
   -- Minotaur's 1/4, and they meld at combat.
   Spec.it s "CR 123.5a Chittering Host takes both cards' P/T stickers, the later one winning, either way round" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     rats <- S.printingOf s registry "Graf Rats"
     scavengers <- S.printingOf s registry "Midnight Scavengers"
     giant <- S.printingOf s registry "Hill Giant"
@@ -2120,7 +2121,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Wicker Picker; alice casts Cubwarden for its mutate cost onto her Grizzly
   -- Bears, sticker-kicking it with Otter's 5/1.
   Spec.it s "CR 123.5b the mutating Cubwarden spell's P/T sticker is on the merged permanent" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     cubwarden <- S.printingOf s registry "Cubwarden"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -2139,7 +2140,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- The spell's 5/1 goes on before the host's 2/3; the merge restamps only the
   -- spell's, so it ends up later.
   Spec.it s "CR 613.7k a merging spell's stickers restamp at the merge, after the host's" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     cubwarden <- S.printingOf s registry "Cubwarden"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -2159,7 +2160,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- The Bears takes Otter's 5/1; Turn to Frog makes it 1/1 later; then
   -- Cubwarden mutates onto it.
   Spec.it s "CR 613.7k/731.2c a host's P/T sticker keeps its timestamp at the merge under Turn to Frog" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     cubwarden <- S.printingOf s registry "Cubwarden"
     frog <- S.printingOf s registry "Turn to Frog"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -2178,7 +2179,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- Chittering Host takes an art sticker and is destroyed; two boards differing
   -- in the owner's answer alone.
   Spec.it s "CR 123.5c Chittering Host's owner chooses which card keeps its stickers in the graveyard, either way" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     rats <- S.printingOf s registry "Graf Rats"
     scavengers <- S.printingOf s registry "Midnight Scavengers"
     case chitteringHost rats scavengers (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)) of
@@ -2193,7 +2194,7 @@ spec s registry = Spec.describe s "Sticker" $ do
         Spec.assertEqWith s "and Midnight Scavengers when she picks it" (kindsOf rats g', kindsOf scavengers g') ([], [StickerKind.Art])
       (Nothing, _) -> Spec.assertFailure s "expected Chittering Host"
   Spec.it s "CR 123.5 a melded permanent bounced to hand asks nothing and keeps no sticker" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     rats <- S.printingOf s registry "Graf Rats"
     scavengers <- S.printingOf s registry "Midnight Scavengers"
     unsummon <- S.printingOf s registry "Unsummon"
@@ -2223,7 +2224,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- The merged Bears of the 123.5b case dies: alice picks the Bears card, which
   -- is not the first offered (Cubwarden, on top), so the default cannot pass.
   Spec.it s "CR 123.5c a mutated permanent's owner chooses which card keeps its stickers" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     picker <- S.printingOf s registry "Wicker Picker"
     cubwarden <- S.printingOf s registry "Cubwarden"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -2245,7 +2246,7 @@ spec s registry = Spec.describe s "Sticker" $ do
   -- her library and CR 903.9b's offer splits the Garrison card off to the
   -- command zone, the one public object, so it keeps the sticker unasked.
   Spec.it s "CR 123.5c/903.9c a melded commander's card split off to the command zone keeps the stickers" $ do
-    sheets <- committedSheets
+    sheets <- committedSheets dataRoot
     battlements <- S.printingOf s registry "Hanweir Battlements"
     garrison <- S.printingOf s registry "Hanweir Garrison"
     mountain <- S.printingOf s registry "Mountain"
