@@ -1,5 +1,6 @@
 module Parun.Codec.ActiveObjectProhibitionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.UntapScope as UntapScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveObjectProhibition" $ do
   -- CR 602.5. `source` and the named id are both ObjectIds and differ, so a
   -- swap cannot pass.

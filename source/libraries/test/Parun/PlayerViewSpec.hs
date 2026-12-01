@@ -19,6 +19,7 @@ import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Cards as Cards
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
@@ -123,7 +124,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Board as Web.Board
 import qualified Parun.Web.Card as Web.Card
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "PlayerView" $ do
   Spec.it s "CR 726.1 / 727.1 / 732.1 / 702.26b every seat sees the game's designations, phased-out permanents and its designations" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -910,7 +911,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
 -- seats: the CR 708.2a values to each, the card to alice alone, no name of it
 -- in bob's encoded view or drawing, and nothing in bob's view as it becomes
 -- `other`.
-faceDownViews :: (Monad m) => Spec.Spec m n -> Printing.Printing -> Printing.Printing -> GameState.GameState -> (PlayerView.Type.PlayerView -> [ObjectView.ObjectView]) -> m ()
+faceDownViews :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Printing.Printing -> Printing.Printing -> GameState.GameState -> (PlayerView.Type.PlayerView -> [ObjectView.ObjectView]) -> m ()
 faceDownViews s tracker other gs zoneOf = do
   let viewOf pid = zoneOf (PlayerView.viewFor pid gs)
       shown pid = fmap (\c -> (ProjectedCharacteristics.names c, ProjectedCharacteristics.power c, ProjectedCharacteristics.toughness c)) . ObjectView.characteristics <$> viewOf pid
@@ -957,7 +958,7 @@ perturbed other pid gs =
    in interned {GameState.objects = Map.mapWithKey swap (GameState.objects interned)}
 
 -- A game after setup: alice red, bob green, hands drawn.
-started :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+started :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 started s registry = do
   red <- Cards.redDeck (S.printingOf s registry)
   green <- Cards.greenDeck (S.printingOf s registry)

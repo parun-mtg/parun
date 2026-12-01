@@ -1,6 +1,7 @@
 module Parun.Codec.ControlSidesSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ControlSides as ControlSides
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ControlSides" $ do
   Spec.it s "WithinSlot" $
     Common.assertCodec

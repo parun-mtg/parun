@@ -1,11 +1,12 @@
 module Parun.Codec.EntryWindowSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryWindow as EntryWindow
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EntryWindow as EntryWindow
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryWindow" $ do
   Spec.it s "ThisTurn" $
     Common.assertCodec

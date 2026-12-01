@@ -1,6 +1,7 @@
 module Parun.Codec.DraftNoteSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DraftNote as DraftNote
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Subtype as Subtype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DraftNote" $ do
   Spec.it s "Number" $
     Common.assertCodec s DraftNote.codec (DraftNote.Number 4) " {\"type\":\"Number\",\"value\":4} "

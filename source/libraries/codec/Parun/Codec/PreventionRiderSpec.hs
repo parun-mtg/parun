@@ -4,6 +4,7 @@ import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PreventionRider as PreventionRider
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -15,7 +16,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PreventionRider" $ do
   -- CR 615.5: the rider's program plus the environment it must resolve in. The
   -- snapshotted target map is what makes "that creature" nameable turns later,

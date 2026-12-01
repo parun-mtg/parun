@@ -37,6 +37,7 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Replay as Replay
@@ -57,7 +58,7 @@ import qualified Parun.Types.Response as Response
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = do
   Spec.describe s "Grafdigger's Cage" $ do
     exhumeCase s registry
@@ -86,7 +87,7 @@ whereIs oid gs =
 -- "puts", so nothing enters -- but the sorcery still instructs each player to
 -- CHOOSE, and CR 400.4a leaves each chosen card in the graveyard as the same
 -- object.
-exhumeCase :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+exhumeCase :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exhumeCase s registry = do
   let -- alice has four Swamps -- twice Exhume's cost, so a payment that taps one
       -- source at a time cannot fail for reasons of its own -- and Exhume in hand.
@@ -174,7 +175,7 @@ exhumeCase s registry = do
 -- Willow, Harmony" group and adds nothing here, no land creature being tapped
 -- for mana. Worms of the Earth's each-upkeep offer is
 -- Parun.ResolveSpec's "an either-or announced by each player" group.
-tokenCase :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tokenCase :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tokenCase s registry = do
   let -- The Willow enters WITH its CR 603.6a event, so settleForPriority finds
       -- the trigger pending; the prohibition, where one is named, is arranged
@@ -227,7 +228,7 @@ tokenCase s registry = do
 -- Involuntary Employment's Treasure brings Chatterfang's Squirrel, which
 -- Maskwood Nexus makes every creature type and Life and Limb then makes a
 -- Forest land, while the Treasure is no land.
-replacedTokenCase :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+replacedTokenCase :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 replacedTokenCase s registry = do
   let named = CardName.MkCardName . Text.pack
       onBoard pid name = S.countOnBattlefieldByName (named name) pid

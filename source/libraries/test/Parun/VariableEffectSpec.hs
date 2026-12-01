@@ -15,6 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -109,7 +110,7 @@ plusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne .
 -- two target creatures." The same count on a TRIGGERED ability, where
 -- Resolve.resolveModes rather than Resolve.targetsAllIllegal asks CR 608.2b's
 -- question.
-multiTargetSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+multiTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 multiTargetSpec s registry = Spec.describe s "MultiTarget" $ do
   -- CR 601.2c's minimum, which is castability's question: one legal creature is
   -- enough for "one or two", and none is not. Both boards hold the same two
@@ -149,7 +150,7 @@ multiTargetSpec s registry = Spec.describe s "MultiTarget" $ do
 -- Agent Bishop on alice's battlefield with the same three creatures, at the
 -- beginning of her combat, where its ability triggers.
 bishopBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -176,9 +177,10 @@ bishopBoard s registry = do
   pure (bishopId, pikerId, ratsId, wallId, gs)
 
 -- Cast a spell from alice's hand and resolve it.
-resolveOne :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+resolveOne :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 resolveOne answer gs spellId =
-  let cast = snd (Engine.runGamePure answer gs (S.cast S.alice spellId))
+  let cast :: GameState.GameState
+      cast = snd (Engine.runGamePure answer gs (S.cast S.alice spellId))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
 -- CR 701.47 amass, which is an opcode: Effect.Amass over a subtype, a Quantity and
@@ -198,7 +200,7 @@ resolveOne answer gs spellId =
 -- Three and one are distinct from each other and from their sum, so a counter
 -- assertion cannot be satisfied by a coincidence: 3, 1 and 4 each name exactly
 -- one history of amasses.
-amassSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+amassSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 amassSpec s registry = Spec.describe s "Amass" $ do
   -- Rule 701.47a's first instruction taken the other way, and its last, on one
   -- board: the second amass finds an Army and so creates nothing, and its subtype
@@ -232,7 +234,7 @@ amassSpec s registry = Spec.describe s "Amass" $ do
 -- Twelve lands rather than the six the two spells cost, so that whichever lands the
 -- first payment takes, the second is still payable.
 amassBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
@@ -251,7 +253,7 @@ amassBoard s registry = do
 -- lands and his own library card, so the two spells are cast from two seats. The
 -- same printings, the same counts and the same phase -- only the seat differs.
 opposedAmassBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
@@ -267,9 +269,10 @@ opposedAmassBoard s registry = do
   pure (g4, advanceId, musterId)
 
 -- resolveOne for a seat other than alice's: bob casts and the spell resolves.
-resolveFor :: PlayerId.PlayerId -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+resolveFor :: (Stack.HasCallStack) => PlayerId.PlayerId -> (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 resolveFor pid answer gs spellId =
-  let cast = snd (Engine.runGamePure answer gs (S.cast pid spellId))
+  let cast :: GameState.GameState
+      cast = snd (Engine.runGamePure answer gs (S.cast pid spellId))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
 -- CR 701.68 blight, which is an opcode: Effect.Blight over a PlayerRef, a Quantity
@@ -294,7 +297,7 @@ resolveFor pid answer gs spellId =
 -- Every assertion below reads counters on ONE named creature and reads the other
 -- three back as zero, so no case can be satisfied by counters that landed
 -- somewhere else.
-blightSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blightSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightSpec s registry = Spec.describe s "Blight" $ do
   Spec.it s "CR 701.68a blight 1 counters the creature its controller chose" $ do
     (pikerId, ratsId, wallId, gnarlbarkId, gs) <- blightBoard s registry S.alice
@@ -372,7 +375,7 @@ blightSpec s registry = Spec.describe s "Blight" $ do
 -- The seat is the ONLY parameter, so the pool board and its negative are the same
 -- four printings, the same library and the same step.
 blightBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   PlayerId.PlayerId ->
@@ -436,7 +439,7 @@ minusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOn
 -- The pinned answer is each seat's SECOND creature, which is never
 -- Parun.Engine.Blight.candidates' ascending head -- so an answerer that ignored the
 -- seat, or a prompt raised for the wrong seat, cannot land on it by accident.
-blightPlayerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blightPlayerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightPlayerSpec s registry = Spec.describe s "BlightPlayer" $ do
   -- The blighters are the CONTROLLER'S opponents, and the controller is not among
   -- them: both of alice's creatures and the Morcant itself end at zero, on a board
@@ -502,7 +505,7 @@ blightPlayerSpec s registry = Spec.describe s "BlightPlayer" $ do
 -- Each pair is added lowest-toughness first, so Parun.Engine.Blight.candidates'
 -- ascending head is the 1-toughness creature and the pinned 0/8 is the other one.
 morcantBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   PlayerId.PlayerId ->
@@ -558,7 +561,7 @@ blightingFor pins p = case p of
 --
 -- The COUNTERS are the same either way, which is why the card drawn is what the
 -- cases read: one card for the batch, where a seat-at-a-time placement draws two.
-blightSimultaneitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blightSimultaneitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightSimultaneitySpec s registry =
   let -- The distinct EventGroups the log's -1/-1 placements carry. The
       -- precondition the batch case rests on, asserted rather than assumed: were
@@ -674,7 +677,7 @@ blightSimultaneitySpec s registry =
 -- The -1/-1 COUNTERS are the same under either reading of the trigger, which is
 -- why what the cases read is the count on the Tools: two for a two-creature
 -- batch, where the batch reading gives one.
-perCreatureCountersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+perCreatureCountersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 perCreatureCountersSpec s registry =
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
       -- The distinct EventGroups the log's -1/-1 placements carry, blightSimultaneitySpec's
@@ -775,7 +778,7 @@ perCreatureCountersSpec s registry =
 -- The SWEEPER needs no synthetic, which is why Soul Snuffers is the proving
 -- board's card: Scryfall oracle:/put a -1\/-1 counter on each creature/, same
 -- date, matches eight printings.
-sweptCountersSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+sweptCountersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sweptCountersSpec s registry =
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
       -- The distinct EventGroups the log's -1/-1 placements carry,
@@ -866,7 +869,7 @@ sweptCountersSpec s registry =
 -- same printings, same lands, same stock, same trigger, and bob's Typhoid Rats
 -- sitting on the battlefield either way, so "controls no creature" is what differs
 -- and not "no creature exists".
-blightCostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blightCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightCostSpec s registry = Spec.describe s "BlightCost" $ do
   let mischiefBoard pid = do
         swamp <- S.printingOf s registry "Swamp"
@@ -922,6 +925,7 @@ blightCostSpec s registry = Spec.describe s "BlightCost" $ do
 -- 1 and 8, so which creature took a counter is readable off the board rather than
 -- inferred.
 mischiefEnters ::
+  (Stack.HasCallStack) =>
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
@@ -934,6 +938,7 @@ mischiefEnters swamp mischief piker wall rats pid =
       (wallId, g2) = S.addPermanent wall pid g1
       (ratsId, g3) = S.addPermanent rats S.bob g2
       (g4, spellId) = S.handOne mischief g3
+      cast :: GameState.GameState
       cast = S.runPure S.identityAnswer g4 (S.cast S.alice spellId)
    in (pikerId, wallId, ratsId, S.runPure S.identityAnswer cast (Stack.resolveTop >> Engine.settleForPriority))
 
@@ -974,7 +979,7 @@ dissidentOnBoard swamp dissident piker wall pid =
 -- board where the ability could not legally have been activated at all would still
 -- show the counters, since Activate.activateAbility trusts its caller.
 activateBlighting ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   ObjectId.ObjectId ->
   ObjectId.ObjectId ->
@@ -1019,7 +1024,7 @@ paysBlighting oid p = case p of
 -- The two boards differ in the mana costs of alice's two other creatures --
 -- Typhoid Rats ({B}) or Goblin Piker ({1}{R}) -- so both offer the same six
 -- candidates and only the devotion moves.
-computedCountSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+computedCountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 computedCountSpec s registry = Spec.describe s "ComputedCount" $ do
   Spec.it s "CR 601.2c a trigger's target count reads alice's devotion to black" $ do
     (named, spared, gs) <- marauderBoard s registry True
@@ -1038,7 +1043,7 @@ computedCountSpec s registry = Spec.describe s "ComputedCount" $ do
 -- alice's own -- Typhoid Rats when `black`, Goblin Pikers otherwise. Answers the
 -- three ids the trigger should reach and the two it should not.
 marauderBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Bool ->
@@ -1099,7 +1104,7 @@ hasty gs oid = Projection.hasKeyword Keyword.Haste oid gs
 -- One of the two named is alice's own, which is what makes the second sentence
 -- legible: the stun counter goes to the one she does not control and to nothing
 -- else.
-inheritedXSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+inheritedXSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 inheritedXSpec s registry = Spec.describe s "InheritedX" $ do
   Spec.it s "CR 107.3m a trigger's target count reads the X announced for the spell that became the permanent" $ do
     (hers, his, spared, gs, spellId) <- mazeBoard s registry
@@ -1118,7 +1123,7 @@ inheritedXSpec s registry = Spec.describe s "InheritedX" $ do
 -- Typhoid Rats of his own. Answers alice's creature, one of bob's, and the two
 -- the trigger should not reach.
 mazeBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState, ObjectId.ObjectId)
@@ -1138,12 +1143,13 @@ mazeBoard s registry = do
 -- Cast the enchantment for the stated X and resolve it, let the CR 603.3d
 -- placement choose the trigger's targets -- which is where the inherited count is
 -- read -- and resolve the trigger.
-mazeTrigger :: Natural.Natural -> [ObjectId.ObjectId] -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+mazeTrigger :: (Stack.HasCallStack) => Natural.Natural -> [ObjectId.ObjectId] -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 mazeTrigger x wanted gs spellId =
   let answer :: Prompt.Prompt r -> r
       answer p = case p of
         Prompt.ChooseX {} -> XDecision.Announces x
         _ -> takingTargets x wanted p
+      cast :: GameState.GameState
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice spellId))
       entered = snd (Engine.runGamePure answer cast Stack.resolveTop)
       placed = snd (Engine.runGamePure answer entered Engine.settleForPriority)
@@ -1175,7 +1181,7 @@ stunCountersOn gs oid = fmap (Map.findWithDefault 0 CounterKind.Stun . Object.co
 -- The per-victim loop itself (a body and a fresh top card per victim, in APNAP
 -- order, each card granted) is data/scenarios/variable-effect/'s CR 608.2f
 -- scenario; the cases below are the secondary determination's.
-soulfireEruptionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+soulfireEruptionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 soulfireEruptionSpec s registry =
   let -- Soulfire Eruption off nine Mountains, and the victims are
       -- PERMANENTS: bob controls Wall of Stone (0/8) and Nessian Asp (4/5), carol
@@ -1256,7 +1262,7 @@ soulfireOrdering wanted order p = case p of
   Prompt.OrderForEach {} -> order
   _ -> S.identityAnswer p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   multiTargetSpec s registry
   computedCountSpec s registry

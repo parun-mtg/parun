@@ -1,5 +1,6 @@
 module Parun.Codec.AffectPlayersSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AffectPlayers as AffectPlayers
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AffectPlayers" $ do
   -- A player effect installed over the players named, for a duration. The
   -- AffectedPlayers here is the SLOT instantiation, which is the only one with a

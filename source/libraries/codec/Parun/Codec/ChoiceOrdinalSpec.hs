@@ -1,11 +1,12 @@
 module Parun.Codec.ChoiceOrdinalSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChoiceOrdinal" $ do
   Spec.it s "First" $
     Common.assertCodec

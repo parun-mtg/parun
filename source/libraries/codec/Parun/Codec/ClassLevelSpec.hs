@@ -2,13 +2,14 @@ module Parun.Codec.ClassLevelSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ClassLevel as ClassLevel
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ClassLevel as ClassLevel
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ClassLevel" $ do
   -- CR 717.2b: the level designation, as a class level bar prints its number.
   Spec.it s "MkClassLevel" $

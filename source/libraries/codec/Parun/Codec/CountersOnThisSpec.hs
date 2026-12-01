@@ -1,6 +1,7 @@
 module Parun.Codec.CountersOnThisSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CountersOnThis as CountersOnThis
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -18,7 +19,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (CountersOnThis.CountersOnThis Keyword.Keyword)
 codec = CountersOnThis.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CountersOnThis" $ do
   -- Hickory Woodlot's one depletion counter.
   Spec.it s "MkCountersOnThis" $

@@ -1,6 +1,7 @@
 module Parun.Codec.CountedDiscardSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CountedDiscard as CountedDiscard
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CountedDiscard" $ do
   -- The bound slot is ELIDED when absent, so this is byte-identical to what the
   -- two-field record wrote before the slot existed.

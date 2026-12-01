@@ -17,23 +17,25 @@ import qualified Parun.Exceptions.InvalidOption as InvalidOption
 import qualified Parun.Play.Command.Flag as Flag
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Opponent as Opponent
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Text.Read as Read
 
 -- | What the game is played under, the deck lists' files, a seat each (none
--- only when the usage is asked for), and whether to print the usage
--- instead.
+-- only when the usage is asked for), the data directory, and whether to print
+-- the usage instead.
 data Config = MkConfig
   { options :: PlayOptions.PlayOptions,
     decks :: [FilePath],
+    dataRoot :: DataRoot.DataRoot,
     help :: Bool
   }
   deriving (Eq, Show)
 
 -- | The config of a command line with no flags and no deck.
 initial :: Config
-initial = MkConfig {options = PlayOptions.none, decks = [], help = False}
+initial = MkConfig {options = PlayOptions.none, decks = [], dataRoot = CommandLine.defaultData, help = False}
 
 -- | The config the flags ask for, each in turn over 'initial', reading the
 -- decks from the positional arguments; throws at the first flag whose
@@ -58,6 +60,7 @@ applyFlag :: (Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag = case flag of
   Flag.ArrangeGraveyard s -> seatNamed s >>= \n -> set o {PlayOptions.arrangesGraveyard = Set.insert n (PlayOptions.arrangesGraveyard o)}
   Flag.Bot s -> seatNamed s >>= \n -> set o {PlayOptions.bots = Map.insert n PlayOptions.bot (PlayOptions.bots o)}
+  Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
   Flag.First s -> seatNamed s >>= \n -> set o {PlayOptions.first = Just n}
   Flag.Format s -> set o {PlayOptions.format = Just (Text.pack s)}
   Flag.Help b -> pure config {help = b}
@@ -107,7 +110,8 @@ command :: Command.Command
 command =
   (Command.new "play" Flag.flags)
     { Command.values =
-        [ ("save", Value.MkFiles),
+        [ ("data", Value.MkFiles),
+          ("save", Value.MkFiles),
           ("format", Value.MkFormats),
           ("level", Value.MkSeated seats (Value.MkChoices (Opponent.names Opponent.difficultyName))),
           ("persona", Value.MkSeated seats (Value.MkChoices (Opponent.names Opponent.personaName))),

@@ -1,6 +1,7 @@
 module Parun.Codec.FaceDownStateSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FaceDownState as FaceDownState
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.FaceDownState" $ do
   -- Morph lists nothing, so CR 708.2a's defaults write no keys and the reason is
   -- the whole of the payload.

@@ -2,10 +2,11 @@ module Parun.JsonSchema.NameSpec where
 
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
+import qualified GHC.Stack as Stack
 import qualified Parun.JsonSchema.Name as Name
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonSchema.Name" $ do
   let name :: (Typeable.Typeable a) => Typeable.Proxy a -> Text.Text
       name = Name.unwrap . Name.typeName

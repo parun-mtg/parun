@@ -4,6 +4,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
 import qualified Parun.Codec.StaticAbility as StaticAbility
 import qualified Parun.Json.Value as Value
@@ -39,7 +40,7 @@ import qualified Parun.Types.Zone as Zone
 codec :: Codec.Codec (StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Text.Text))
 codec = StaticAbility.codec (GrantedAbility.Codec.codec Common.text)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StaticAbility" $ do
   -- A single-part static ability, e.g. a keyword granter.
   Spec.it s "one part" $

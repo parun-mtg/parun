@@ -24,6 +24,7 @@ import qualified Data.Maybe as Maybe
 import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
@@ -66,7 +67,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-turnSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+turnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 turnSpec s = Spec.describe s "Turn" $ do
   Spec.it s "firstPhase is the untap step" $
     Spec.assertEqWith s "firstPhase" (Turn.firstPhase False) (Phase.Beginning BeginningStep.Untap)
@@ -123,7 +124,7 @@ turnSpec s = Spec.describe s "Turn" $ do
   Spec.it s "a turn never revisits a phase" $
     Spec.assertEqWith s "no repeats" (ListUtils.nubOrd Turn.allPhases) Turn.allPhases
 
-turnDataSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+turnDataSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 turnDataSpec s = Spec.describe s "TurnData" $ do
   Spec.it s "advance pops the schedule head into the current phase" $
     let gs0 = Setup.emptyGame S.bothPlayers
@@ -288,7 +289,7 @@ turnDataSpec s = Spec.describe s "TurnData" $ do
               ]
           )
 
-skipSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+skipSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 skipSpec s registry = Spec.describe s "Skip" $ do
   Spec.it s "CR 511.3 thisPhase inside a combat phase ends at ITS end of combat" $
     -- Two whole combat phases back to back -- the arrangement CR 500.8
@@ -500,12 +501,13 @@ throttleBoard mountain throttle piker =
 
 -- Cast a spell from alice's hand through the real path -- Cast.castSpell pays
 -- its cost off the board -- and let it resolve.
-castAndResolve :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castAndResolve :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castAndResolve = castAndResolveWith S.identityAnswer
 
-castAndResolveWith :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castAndResolveWith :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castAndResolveWith answer spell gs =
-  let cast = snd (Engine.runGamePure answer gs (S.cast S.alice spell))
+  let cast :: GameState.GameState
+      cast = snd (Engine.runGamePure answer gs (S.cast S.alice spell))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
 -- CR 500.8's added phases, end to end, through the cards in the pool that add
@@ -518,7 +520,7 @@ castAndResolveWith answer spell gs =
 spliceHere :: Phase.Phase -> [ExtraPhase.ExtraPhase] -> Seq.Seq Phase.Phase -> Seq.Seq Phase.Phase
 spliceHere phase extras = Foldable.fold . Turn.splicePhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase extras PhaseGrant.ThereIs) 0 phase
 
-extraPhaseSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+extraPhaseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 extraPhaseSpec s registry = Spec.describe s "ExtraPhase" $ do
   Spec.it s "CR 500.8 splicePhases from a MAIN phase goes at the head" $
     -- CR 505.2: a main phase has no steps, so nothing of it is left in the
@@ -740,7 +742,7 @@ turnTakers n gs =
 -- ANOTHER player: Time Warp ({3}{U}{U} Sorcery, "Target player takes an extra
 -- turn after this one."). Savor the Moment creates one too, and what it adds --
 -- a skip scoped to that turn -- is data/scenarios/turn's.
-extraTurnSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+extraTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 extraTurnSpec s registry = Spec.describe s "ExtraTurn" $ do
   let boardOf n = do
         island <- S.printingOf s registry "Island"
@@ -844,7 +846,7 @@ fortuneBoard island mountain fortune warp piker =
 -- the same spell created, through Final Fortune ({R}{R} Instant, "Take an extra
 -- turn after this one. At the beginning of that turn's end step, you lose the
 -- game.") and Chance for Glory, which adds indestructible to the same text.
-thatTurnSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+thatTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 thatTurnSpec s registry = Spec.describe s "ThatExtraTurn" $ do
   let boardOf = do
         island <- S.printingOf s registry "Island"
@@ -925,6 +927,7 @@ namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zo
 -- and alice's hand stays under seven so CR 514.1's discard moves nothing the
 -- assertions read.
 timeStopBoard ::
+  (Stack.HasCallStack) =>
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
@@ -951,6 +954,7 @@ timeStopBoard island mountain gnarlbark timeStop divination burst brothers =
                 }
           }
       cast = snd (Engine.runGamePure (aimPlayer S.alice) staged (S.cast S.bob bolt))
+      activated :: GameState.GameState
       activated = case assaultAbility brothers of
         Nothing -> error "Parun.TurnSpec: Brothers of Fire should have an activated ability"
         Just ability -> snd (Engine.runGamePure (aimPlayer S.alice) cast (Activate.activateAbility S.bob shaman ability))
@@ -967,7 +971,7 @@ timeStopBoard island mountain gnarlbark timeStop divination burst brothers =
 
 -- CR 725.1, end to end, through the pool's simplest producer: Time Stop
 -- ({4}{U}{U} Instant, "End the turn.").
-endTurnSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+endTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 endTurnSpec s registry = Spec.describe s "EndTheTurn" $ do
   let board = do
         island <- S.printingOf s registry "Island"
@@ -1049,6 +1053,7 @@ endTurnSpec s registry = Spec.describe s "EndTheTurn" $ do
 -- Mountain each pays for a Burst Lightning. Both libraries are stocked so no
 -- draw decks anyone out (CR 704.5b).
 mandateBoard ::
+  (Stack.HasCallStack) =>
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
@@ -1058,6 +1063,7 @@ mandateBoard ::
   (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 mandateBoard plains mountain piker statue mandate burst =
   let (base, ours, _) = S.combatBoardOf [piker] [piker]
+      attacker :: ObjectId.ObjectId
       attacker = case ours of
         a : _ -> a
         [] -> error "Parun.TurnSpec: combatBoardOf should return one creature"
@@ -1071,6 +1077,7 @@ mandateBoard plains mountain piker statue mandate burst =
       -- stays out of combat and CR 725.2d's expiry is observable on a permanent
       -- its removal-from-combat clause never touches.
       attacking = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer (stock (stock gs5 S.alice) S.bob)
+      animated :: GameState.GameState
       animated = case Face.activatedAbilities (S.combinedFace statue) of
         [] -> error "Parun.TurnSpec: Jade Statue should have an activated ability"
         ability : _ ->
@@ -1099,7 +1106,7 @@ atPostcombatMain = S.runToStep Phase.PostcombatMain
 
 -- CR 725.2, end to end, through the one card rule 725.2 says ends a combat
 -- phase: Mandate of Peace.
-endCombatPhaseSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+endCombatPhaseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 endCombatPhaseSpec s registry = Spec.describe s "EndTheCombatPhase" $ do
   let board = do
         plains <- S.printingOf s registry "Plains"
@@ -1173,6 +1180,7 @@ endCombatPhaseSpec s registry = Spec.describe s "EndTheCombatPhase" $ do
 -- Four Islands pay the Statue's {2} and then the spell's {1}{U}. Both libraries
 -- are stocked so no draw decks anyone out (CR 704.5b).
 truncateBoard ::
+  (Stack.HasCallStack) =>
   Printing.Printing ->
   Printing.Printing ->
   Printing.Printing ->
@@ -1181,9 +1189,11 @@ truncateBoard ::
   (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 truncateBoard island piker wall statue fray =
   let (base, ours, theirs) = S.combatBoardOf [piker] [wall]
+      attacker :: ObjectId.ObjectId
       attacker = case ours of
         a : _ -> a
         [] -> error "Parun.TurnSpec: combatBoardOf should return one creature"
+      blocker :: ObjectId.ObjectId
       blocker = case theirs of
         b : _ -> b
         [] -> error "Parun.TurnSpec: combatBoardOf should return one blocker"
@@ -1192,6 +1202,7 @@ truncateBoard island piker wall statue fray =
       (spell, gs3) = S.addHandCard fray S.alice gs2
       stock g pid = List.foldl' (\g1 _ -> snd (S.addLibraryCard piker pid g1)) g [1 .. (10 :: Int)]
       attacking = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer (stock (stock gs3 S.alice) S.bob)
+      animated :: GameState.GameState
       animated = case Face.activatedAbilities (S.combinedFace statue) of
         [] -> error "Parun.TurnSpec: Jade Statue should have an activated ability"
         ability : _ ->
@@ -1218,7 +1229,7 @@ truncateBoard island piker wall statue fray =
 -- The skip itself is the case below; CR 511.3's removal from combat and CR
 -- 500.5a's "until end of combat" expiry on the same board, and its control, are
 -- data/scenarios/turn's.
-skippedEndOfCombatSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+skippedEndOfCombatSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 skippedEndOfCombatSpec s registry = Spec.describe s "SkippedEndOfCombat" $ do
   let board = do
         island <- S.printingOf s registry "Island"
@@ -1240,7 +1251,7 @@ skippedEndOfCombatSpec s registry = Spec.describe s "SkippedEndOfCombat" $ do
     Spec.assertEqWith s "CR 511.3 the combat phase is over regardless" (TurnRegisters.phase (GameState.turn after)) Phase.PostcombatMain
     Spec.assertEqWith s "having consumed exactly the steps of this turn" (TurnRegisters.remaining (GameState.turn after)) (Seq.fromList [Phase.Ending EndingStep.EndStep, Phase.Ending EndingStep.Cleanup])
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Turn" $ do
   turnSpec s
   turnDataSpec s

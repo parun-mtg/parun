@@ -3,6 +3,7 @@ module Parun.Codec.PlayerRefSpec where
 import qualified Data.Either as Either
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -26,7 +27,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TurnRole as TurnRole
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
   -- CR 102.1's whole table has one spelling, the relation every reader judges.
   Spec.it s "Relative AnyPlayer is the whole table" $

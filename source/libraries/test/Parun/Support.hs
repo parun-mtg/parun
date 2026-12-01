@@ -24,6 +24,7 @@ import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
 import qualified Data.Unique as Unique
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Cards as Cards
 import qualified Parun.Engine.Card as Card
@@ -89,6 +90,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
@@ -275,7 +277,7 @@ hand pid objects =
 -- Seats in fixture order, which is the order Parun.Scenario.stage numbers them
 -- in: a board seating bob before alice would give bob alice's PlayerId, and
 -- every S.alice assertion after it would read the wrong player.
-board :: NonEmpty.NonEmpty Seat.Seat -> PlayerId.PlayerId -> Phase.Phase -> Board.Board
+board :: (Stack.HasCallStack) => NonEmpty.NonEmpty Seat.Seat -> PlayerId.PlayerId -> Phase.Phase -> Board.Board
 board seats active step =
   let expected = fmap (seatLabel . PlayerId.MkPlayerId) [0 ..]
    in if and (zipWith (==) (fmap Seat.name (NonEmpty.toList seats)) expected)
@@ -301,7 +303,7 @@ board seats active step =
 -- CR 100.1a's two-player game, defaulted: alice active with the first
 -- battlefield, bob with the second, everything else as playerSetup leaves it.
 -- The shape nearly every combat script wants, written in one line.
-duel :: Phase.Phase -> [Placement.Placement] -> [Placement.Placement] -> Board.Board
+duel :: (Stack.HasCallStack) => Phase.Phase -> [Placement.Placement] -> [Placement.Placement] -> Board.Board
 duel step mine theirs =
   board (battlefield alice mine :| [battlefield bob theirs]) alice step
 
@@ -498,39 +500,38 @@ withCorpusDir label files action = do
 -- The committed Goblin Piker file, used as a known-good card in a throwaway
 -- corpus. Read rather than inlined so no spec becomes a second source of truth
 -- for a card's contents.
-pikerJson :: IO Text.Text
-pikerJson = committedJson "goblin-piker.json"
+pikerJson :: DataRoot.DataRoot -> IO Text.Text
+pikerJson dataRoot = committedJson dataRoot "goblin-piker.json"
 
 -- The committed Wax // Wane file, pikerJson's two-faced counterpart: the only
 -- card in the pool whose faces have names of their own (CR 709.4a), and so the
 -- one a throwaway corpus needs to exercise a by-either-name lookup.
-waxWaneJson :: IO Text.Text
-waxWaneJson = committedJson "wax-wane.json"
+waxWaneJson :: DataRoot.DataRoot -> IO Text.Text
+waxWaneJson dataRoot = committedJson dataRoot "wax-wane.json"
 
 -- The committed Nightmare file: "Nightmare's power and toughness are each equal
 -- to the number of Swamps you control", written as CR 400.1's shared
 -- battlefield paired with PlayerRef.Relative AnyPlayer and a Filter.HeldBy Holder.Controller
 -- conjunct. Read for the same reason the two above are, and used where a case
 -- needs a card whose scope it can divide by hand.
-nightmareJson :: IO Text.Text
-nightmareJson = committedJson "nightmare.json"
+nightmareJson :: DataRoot.DataRoot -> IO Text.Text
+nightmareJson dataRoot = committedJson dataRoot "nightmare.json"
 
 -- The committed Encouraging Aviator // Jump file, whose prepare spell is named
 -- for a real card (CR 723.4), and that card's own file: the pair a throwaway
 -- corpus needs to set an own name against an alternative one.
-aviatorJson :: IO Text.Text
-aviatorJson = committedJson "encouraging-aviator-jump.json"
+aviatorJson :: DataRoot.DataRoot -> IO Text.Text
+aviatorJson dataRoot = committedJson dataRoot "encouraging-aviator-jump.json"
 
-jumpJson :: IO Text.Text
-jumpJson = committedJson "jump.json"
+jumpJson :: DataRoot.DataRoot -> IO Text.Text
+jumpJson dataRoot = committedJson dataRoot "jump.json"
 
--- A committed card file's text, by its file name under data/cards.
-committedJson :: FilePath -> IO Text.Text
-committedJson file = do
-  root <- Registry.defaultRoot
-  TextIO.readFile (root <> "/" <> file)
+-- A committed card file's text, by its file name under the data directory's
+-- cards.
+committedJson :: DataRoot.DataRoot -> FilePath -> IO Text.Text
+committedJson dataRoot file = TextIO.readFile (Registry.rootIn dataRoot <> "/" <> file)
 
-printingOf :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m Printing.Printing
+printingOf :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m Printing.Printing
 printingOf s registry = fmap Printing.ofCard . cardOf s registry
 
 -- How a spec case fetches a card: a Nothing becomes an assertion failure naming
@@ -538,7 +539,7 @@ printingOf s registry = fmap Printing.ofCard . cardOf s registry
 -- escaping as an exception, and so does a card file the registry cannot use.
 -- This is the adapter for everything inside a Spec.it, and the reason those
 -- modules need no IO.
-cardOf :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m Card.Type.Card
+cardOf :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m Card.Type.Card
 cardOf s registry name = do
   result <- Registry.named registry name
   case result of
@@ -548,7 +549,7 @@ cardOf s registry name = do
 
 -- The test suite's answer to a registry that reached a card file it cannot
 -- use: the case fails, naming the files.
-brokenCorpus :: Spec.Spec m n -> InvalidCorpus.InvalidCorpus -> m r
+brokenCorpus :: (Stack.HasCallStack) => Spec.Spec m n -> InvalidCorpus.InvalidCorpus -> m r
 brokenCorpus s = Spec.assertFailure s . Exception.displayException
 
 -- A generator at the start of the keystream of the key whose first word is
@@ -568,10 +569,10 @@ fixtureRegistry reference =
 
 -- The answer to a broken corpus where a case has no Spec to fail through: a
 -- fixtureRegistry never gives one, so reaching it is a broken test.
-unreachableCorpus :: InvalidCorpus.InvalidCorpus -> m r
+unreachableCorpus :: (Stack.HasCallStack) => InvalidCorpus.InvalidCorpus -> m r
 unreachableCorpus = error . Exception.displayException
 
-buildBoardOrFail :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Board.Board -> m Staged.Staged
+buildBoardOrFail :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Board.Board -> m Staged.Staged
 buildBoardOrFail s registry setup = do
   result <- Scenario.stage registry setup
   case result of
@@ -1319,12 +1320,12 @@ fightWith answer gs =
 -- on either error: the whole of the common case in one call. A case that wants
 -- the entry point's own RESULT, or the board before the script, calls
 -- buildBoardOrFail and runScriptOrFail itself.
-play :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Board.Board -> Seq.Seq Timed.Timed -> Game.Type.Game a -> m GameState.GameState
+play :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Board.Board -> Seq.Seq Timed.Timed -> Game.Type.Game a -> m GameState.GameState
 play s registry setup script game = do
   built <- buildBoardOrFail s registry setup
   fmap snd (runScriptOrFail s script built game)
 
-runScriptOrFail :: (Monad m) => Spec.Spec m n -> Seq.Seq Timed.Timed -> Staged.Staged -> Game.Type.Game a -> m (a, GameState.GameState)
+runScriptOrFail :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Seq.Seq Timed.Timed -> Staged.Staged -> Game.Type.Game a -> m (a, GameState.GameState)
 runScriptOrFail s script built game = case Scenario.rehearse script built game of
   Left failure -> Spec.assertFailure s (renderFailure failure)
   Right result -> pure result
@@ -1848,7 +1849,7 @@ drawStep = Engine.runTurnBasedActions (Phase.Beginning BeginningStep.DrawStep)
 -- LOUDLY, naming the card. A helper that quietly did nothing is how a future
 -- multi-face test would pass while exercising nothing. Such a test names the
 -- half and calls Parun.Engine.Cast directly.
-soleFaceName :: ObjectId.ObjectId -> GameState.GameState -> CardName.CardName
+soleFaceName :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> CardName.CardName
 soleFaceName oid gs = case Game.castableFacesOfId oid gs of
   [face] -> Face.name face
   _ ->
@@ -1862,13 +1863,13 @@ soleFaceName oid gs = case Game.castableFacesOfId oid gs of
 -- face-down cast is a second cast of the same card, so a test that wants it
 -- names it (Parun.FaceDownSpec) rather than getting it from a helper that cannot
 -- know which was meant.
-cast :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+cast :: (Stack.HasCallStack) => PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 cast pid oid = do
   gs <- State.get
   Cast.castSpell manaPerformer pid oid (soleFaceName oid gs) Facing.FaceUp
 
 -- `cast`'s predicate half: Parun.Engine.Cast.castable asked of that same half.
-castable :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+castable :: (Stack.HasCallStack) => PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 castable pid oid gs = Cast.castable pid oid (soleFaceName oid gs) Facing.FaceUp gs
 
 -- The name a single-face printing carries -- what a test naming the half of an
@@ -1906,7 +1907,7 @@ isCastOf oid action = case action of
 -- bob's Piker on the battlefield; alice casts a Bolt at it under identityAnswer
 -- (lookupMin prefers ToCreature over ToPlayer, and the Piker is the only
 -- creature). Returns (pre-cast state, post-cast state, Bolt's hand id).
-boltAtBobsPiker :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, GameState.GameState, ObjectId.ObjectId)
+boltAtBobsPiker :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, GameState.GameState, ObjectId.ObjectId)
 boltAtBobsPiker piker land bolt =
   let (_, withPiker) = addPermanent piker bob (landsInPlay land 1)
       (gs, oid) = handOne bolt withPiker
@@ -2127,7 +2128,7 @@ stubView table oid =
 -- Every card of a loaded corpus, or a failure naming every file that would not
 -- load. Parun.Test.main loads the corpus parun ships once and hands it to every
 -- lint, so the pool is parsed once rather than once per lint.
-allPrintings :: Spec.Spec IO n -> [(FilePath, Either Text.Text Card.Type.Card)] -> IO [Printing.Printing]
+allPrintings :: (Stack.HasCallStack) => Spec.Spec IO n -> [(FilePath, Either Text.Text Card.Type.Card)] -> IO [Printing.Printing]
 allPrintings s loaded =
   case Maybe.mapMaybe (\(path, result) -> case result of Left reason -> Just (path <> ": " <> Text.unpack reason); Right _ -> Nothing) loaded of
     [] -> pure (Maybe.mapMaybe (\(_, result) -> case result of Right card -> Just (Printing.ofCard card); Left _ -> Nothing) loaded)

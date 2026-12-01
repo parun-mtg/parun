@@ -33,6 +33,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
@@ -99,9 +100,10 @@ lessonBoard forest lesson extras others =
         _ -> (S.noSource, S.noSource, spell, otherIds, gs)
 
 -- Cast one spell from alice's hand at one victim and resolve it.
-castAt :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castAt :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castAt victim spell gs =
-  let cast = S.runPure (aimedAt victim) gs (S.cast S.alice spell)
+  let cast :: GameState.GameState
+      cast = S.runPure (aimedAt victim) gs (S.cast S.alice spell)
    in S.runPure (aimedAt victim) cast Stack.resolveTop
 
 -- The delayed ability placed and resolved without anything having killed
@@ -120,13 +122,13 @@ arrivals before after =
         )
     )
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Earthbend" $ do
   returnSpec s registry
   producerSpec s registry
 
 -- CR 701.66a's third sentence, and CR 603.7's delayed ability behind it.
-returnSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+returnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 returnSpec s registry = Spec.describe s "Return" $ do
   Spec.it s "CR 701.66a the land that is exiled comes back too" $ do
     forest <- S.printingOf s registry "Forest"
@@ -182,7 +184,7 @@ atBeginningOfCombat target gs =
    in S.runPure (aimedAt target) began (Engine.placePendingTriggers [] *> Stack.resolveTop)
 
 -- The two printings that write the opcode, and the one thing that separates them.
-producerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+producerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 producerSpec s registry = Spec.describe s "Producers" $ do
   -- Aang's back face carries earthbend 2 rather than the Lesson's 4: the count
   -- comes off the card, so a resolver that had baked one in would put four

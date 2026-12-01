@@ -2,6 +2,7 @@ module Parun.Codec.ExileCardsTotallingSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -22,7 +23,7 @@ import qualified Parun.Types.Zone as Zone
 codec :: Codec.Codec (ExileCardsTotalling.ExileCardsTotalling Keyword.Keyword)
 codec = ExileCardsTotalling.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExileCardsTotalling" $ do
   -- Baron Helmut Zemo's boast: black cards with fifteen or more black mana
   -- symbols, every defaulted field omitted.

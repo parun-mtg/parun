@@ -1,5 +1,6 @@
 module Parun.Codec.SpliceSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Splice as Splice
 import qualified Parun.JsonCodec.Codec as Codec
@@ -20,7 +21,7 @@ import qualified Parun.Types.Subtype as Subtype
 codec :: Codec.Codec (Splice.Splice Keyword.Keyword)
 codec = Splice.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Splice" $ do
   -- CR 702.47a: Desperate Ritual's "Splice onto Arcane {1}{R}".
   Spec.it s "MkSplice" $

@@ -105,6 +105,7 @@ import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -257,9 +258,10 @@ tokensOnBattlefield gs = List.sortOn Ord.Down (filter (`Game.isToken` gs) (Set.t
 -- alice casts `spell` (paying from lands already in play) and the stack top
 -- resolves, then the board settles. Cast and resolution run under the same
 -- answerer, so a prompt either side of the boundary is answered alike.
-castAndResolve :: (forall r. Prompt.Prompt r -> r) -> Printing.Printing -> GameState.GameState -> GameState.GameState
+castAndResolve :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> Printing.Printing -> GameState.GameState -> GameState.GameState
 castAndResolve answer spell board =
   let (staged, oid) = S.handOne spell board
+      afterCast :: GameState.GameState
       afterCast = S.runPure answer staged (S.cast S.alice oid)
    in resolveAndSettle answer afterCast
 
@@ -321,7 +323,7 @@ upkeepForAlice answer gs =
           )
    in resolveAll answer (settle answer began)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   Spec.it s "Clone copies a creature and projects its P/T (CR 707.2)" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1003,7 +1005,7 @@ aimMimicry subjectId originalId p = case p of
       asked
   _ -> S.identityAnswer p
 
-copySpellSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+copySpellSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 copySpellSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   -- CR 707.2 with CR 702.174a: the opponent a gift was promised to is a choice
   -- made when casting, so a Divination that becomes a copy of Crumb and Get It
@@ -1184,7 +1186,7 @@ cardNamed = CardName.MkCardName . Text.pack
 -- Readers that asked that question off the COPIER's printed face rather than the
 -- copied one, each behind a whole-board short-circuit that a copy could take out
 -- entirely.
-copiedAbilitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+copiedAbilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 copiedAbilitySpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   -- Site one: the KEYWORD disjunct of Projection.replacementsAffecting's
   -- baseHas. Protection is the only keyword in Keyword.mintsReplacement's set
@@ -1412,7 +1414,7 @@ engineAbilityCopyingAbilities engineId gs =
 -- data/scenarios/copy, which is also where CR 602.2a's thisAbility slot is shown
 -- naming the copy, and where its two CR 707.10b Stifle cases show the count
 -- still answering once the original has left the stack.
-copyAbilityOnStackSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+copyAbilityOnStackSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 copyAbilityOnStackSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   -- CR 707.10b's THIRD sentence, which needs a counter of resolutions to be
   -- observable at all: Ashling the Pilgrim's "if this is the third time this
@@ -1542,7 +1544,7 @@ copyAbilityOnStackSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
 -- only Zada, copy that spell for each other creature you control that the spell
 -- could target. Each copy targets a different one of those creatures."
 -- (data/cards/zada-hedron-grinder.json, Oracle text verified 2026-09-03.)
-zadaSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+zadaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 zadaSpec s registry =
   let boardOf = do
         forest <- S.printingOf s registry "Forest"
@@ -1594,8 +1596,8 @@ zadaSpec s registry =
                       )
                       Engine.settleForPriority
                   )
-              growthSpell = last (TurnRegisters.stack (GameState.turn placed))
-              cancelled =
+          growthSpell <- lastOnStack s placed
+          let cancelled =
                 snd
                   ( Engine.runGamePure
                       (atZada growthSpell)
@@ -1616,7 +1618,7 @@ zadaSpec s registry =
 -- single creature other than Ivy, you may copy that spell. The copy targets
 -- Ivy." (data/cards/ivy-gleeful-spellthief.json, Oracle text verified
 -- 2026-09-05.)
-ivySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+ivySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ivySpec s registry =
   let growthBoard = do
         forest <- S.printingOf s registry "Forest"
@@ -1663,8 +1665,8 @@ ivySpec s registry =
                       (S.cast S.bob growthId)
                   )
               triggered = snd (Engine.runGamePure (aimed [spiderId]) cast Engine.settleForPriority)
-              growthSpell = last (TurnRegisters.stack (GameState.turn triggered))
-              answer :: Prompt.Prompt r -> r
+          growthSpell <- lastOnStack s triggered
+          let answer :: Prompt.Prompt r -> r
               answer = aimed [spiderId, growthSpell]
               cancelled =
                 snd
@@ -1686,6 +1688,10 @@ ivySpec s registry =
           Spec.assertEqWith s "CR 707.10e the copy alone was on the stack, naming Ivy" (fmap (Maybe.mapMaybe Recipient.objectOf) (stackTargets afterTrigger)) [[ivyId]]
           Spec.assertEqWith s "CR 701.6a the countered Growth pumped nothing, and the Spider stays 2/4" (S.powerToughnessOf spiderId after) (Just (2, 4))
 
+-- The stack's last object, failing the test on an empty stack.
+lastOnStack :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> m ObjectId.ObjectId
+lastOnStack s g = maybe (Spec.assertFailure s "the stack is empty") (pure . snd) (List.unsnoc (TurnRegisters.stack (GameState.turn g)))
+
 -- CR 115.1's "targets only a single ..." NARROWED by a description of the one
 -- target, end to end: Leyline of Resonance {2}{R}{R} Enchantment, "If this card
 -- is in your opening hand, you may begin the game with it on the battlefield.
@@ -1704,7 +1710,7 @@ ivySpec s registry =
 -- Two boards differing in ONE thing -- which creature the Edict names -- carry
 -- the "you control" half: alice's own Spider on one, bob's Piker on the other,
 -- with carol sitting out so the three roles stay apart.
-leylineOfResonanceSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+leylineOfResonanceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 leylineOfResonanceSpec s registry =
   let boardOf = do
         plains <- S.printingOf s registry "Plains"
@@ -1801,7 +1807,7 @@ doomBladeOffered bladeId gs =
 -- is exiled as a cost and a token copy of it is created with CR 707.9b's
 -- exceptions. Embalm's and eternalize's own cases are
 -- data/scenarios/copy/cr-702-128a-* and cr-702-129a-*.
-graveyardTokenCopySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+graveyardTokenCopySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardTokenCopySpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   -- CR 202.3b asks whether a copy copies a BACK FACE, which is the copiable
   -- values' question and not the printed card's: a transformed Blightreaper
@@ -1880,7 +1886,7 @@ graveyardTokenCopySpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
 --
 -- alice attacks bob with the 3/3 Rider and a 2/1 Goblin Piker; the trigger's one
 -- legal target is the Piker, so the token is a second 2/1 Piker.
-flamerushRiderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+flamerushRiderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 flamerushRiderSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   Spec.it s "CR 508.4 Flamerush Rider's copy of the Piker enters tapped and attacking, deals damage, and is exiled at end of combat" $ do
     rider <- S.printingOf s registry "Flamerush Rider"
@@ -1904,7 +1910,7 @@ flamerushRiderSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
 -- on Scryfall, 2026-09-23). The cast, declined and spent-name cases are
 -- data/scenarios/copy/cr-707-13-*; this one answers CR 108.1's lookup from a
 -- reference lacking the name, which no scenario's card data does.
-garthSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+garthSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 garthSpec s registry = Spec.describe s "GarthOneEye" $ do
   Spec.it s "CR 707.13 a name the reference does not know makes no copy" $ do
     garth <- S.printingOf s registry "Garth One-Eye"
@@ -1971,7 +1977,7 @@ targetingCard card p = case p of
 -- Islands, four of them left for a Mirrorweave. The Aura is cast on the Piker
 -- choosing the Mammoth, the second of three candidates, so the fallback first
 -- candidate cannot stand in for it.
-metamorphicAlterationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+metamorphicAlterationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 metamorphicAlterationSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   let enchantedBoard = do
         island <- S.printingOf s registry "Island"

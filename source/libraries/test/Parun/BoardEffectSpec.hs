@@ -17,6 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -132,7 +133,7 @@ import qualified Parun.Types.Zone as Zone
 --   * A CREATURE CARD versus the whole zone. Each graveyard also holds a
 --     noncreature card, and each must stay buried.
 --   * ONE EACH versus a sweep. Two match per graveyard and one comes back.
-exhumeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+exhumeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exhumeSpec s registry =
   let -- alice controls four Swamps -- twice what the spell costs, so a payment
       -- that taps one source at a time cannot fail for reasons of its own -- and
@@ -348,7 +349,7 @@ exhumeSpec s registry =
 -- which by then holds the hand they discarded (CR 608.2c), and knows what the
 -- earlier players took (CR 101.4b). Three seats, so the third is told two
 -- earlier picks.
-illGottenGainsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+illGottenGainsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 illGottenGainsSpec s registry =
   let named = Just . CardName.MkCardName . Text.pack
       run :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -468,7 +469,7 @@ illGottenGainsSpec s registry =
 -- The additional cost is load-bearing beside that: the sacrificed creature is in
 -- the graveyard by the time the spell resolves, so it is a candidate for both
 -- returns.
-bloodForBonesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bloodForBonesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bloodForBonesSpec s registry =
   let -- alice controls six Swamps -- slack over the spell's four, for
       -- portOfKarfellSpec's reason -- and ONE creature, so the additional cost's
@@ -622,7 +623,7 @@ bloodForBonesSpec s registry =
 --     different hand, than the third of carol's own.
 --   * A GRAVEYARD RETURN at all versus a battlefield sweep: bob's graveyard must
 --     be untouched in every leg.
-skullwinderSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+skullwinderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 skullwinderSpec s registry =
   let -- alice controls four Forests -- slack over the creature's {2}{G}, so no
       -- payment order can fail for reasons of its own -- and holds a
@@ -829,7 +830,7 @@ skullwinderSpec s registry =
 --     must stay in his hand -- and carol is the third seat, so "an opponent" is
 --     not collapsed onto the only other player.
 --   * A HAND at all versus a graveyard or a library. Nothing is in either.
-elvishPiperSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+elvishPiperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 elvishPiperSpec s registry =
   let -- alice controls three Forests and one untapped Elvish Piper, and holds
       -- `mine`; bob holds `theirs`. Returns the Piper's id and each of alice's
@@ -994,7 +995,7 @@ elvishPiperSpec s registry =
 -- The permission the second sentence grants is asserted only as far as CR 400.7's
 -- binding goes: the exiled card carries one, which is what proves the MoveToZone's
 -- slot bound the incarnation this arm minted rather than some other object.
-countOnLuckSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+countOnLuckSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 countOnLuckSpec s registry =
   let -- alice controls Count on Luck and her library holds `stock`, DEEPEST
       -- FIRST -- S.addLibraryCard puts each card on top, so the last name given
@@ -1066,7 +1067,7 @@ countOnLuckSpec s registry =
 --
 -- EIGHT Mountains, so the exiled Goblin Piker's {2}{R} is payable on every turn
 -- asked about, the turn the Relay itself was cast included (cast-gate vacuity).
-galvanicRelaySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+galvanicRelaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 galvanicRelaySpec s registry =
   let -- alice's turn 3 and turn 5, reached through Engine.handoffTurn so CR
       -- 514.2's sweep runs ahead of each handoff: the row must survive the
@@ -1115,7 +1116,7 @@ galvanicRelaySpec s registry =
 -- id the exile MINTED (CR 400.7) rather than the library card's, and the board
 -- with the stack resolved down to empty -- which is what settles Galvanic
 -- Relay's storm trigger along with the spell.
-relayBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, GameState.GameState)
+relayBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, GameState.GameState)
 relayBoard s registry name = do
   mountain <- S.printingOf s registry "Mountain"
   spell <- S.printingOf s registry name
@@ -1167,7 +1168,7 @@ relayBoard s registry name = do
 --   * YOUR library versus each player's. bob's library holds a printing alice
 --     never has, and it must be untouched.
 --   * CR 609.3: X = 3 against a two-card library exiles two rather than failing.
-communeWithLavaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+communeWithLavaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 communeWithLavaSpec s registry =
   let -- alice holds Commune with Lava over six Mountains, her library stocked with
       -- `stock` DEEPEST FIRST -- S.addLibraryCard puts each card on top, so the
@@ -1400,7 +1401,7 @@ attackerIds = Map.keys . Combat.Type.attackers . (TurnRegisters.combat . GameSta
 -- controls that the printed "non-Angel" excludes; bob's Hill Giant is a non-Angel
 -- creature that "you control" excludes; and the Protector itself is an Angel, so
 -- the card never sweeps itself up without needing a printed "other".
-gloriousProtectorSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+gloriousProtectorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 gloriousProtectorSpec s registry =
   let named = CardName.MkCardName . Text.pack
       -- The names a seat CONTROLS, which is the question CR 110.2a answers for an
@@ -1505,7 +1506,7 @@ gloriousProtectorSpec s registry =
 -- "returns to whoever exiled it", which is what the OUTBOUND move does (Resolve's
 -- MoveToZone arm hands the funnel `Just controller`): an engine reusing that on
 -- the way back puts the Giant on alice's battlefield.
-banisherPriestSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+banisherPriestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 banisherPriestSpec s registry =
   let named = CardName.MkCardName . Text.pack
       -- The names a seat CONTROLS (CR 110.2a), which Game.zoneMembers -- indexed
@@ -1598,7 +1599,7 @@ banisherPriestSpec s registry =
 -- hidden zone would show if the arm reached the wrong one. CR 704.5b is the
 -- consequence Leveler is printed for, and the last pair below is the same draw
 -- on two boards differing only in whether the Leveler was cast.
-levelerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+levelerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 levelerSpec s registry =
   let named = CardName.MkCardName . Text.pack
       sortedNames zone pid gs = List.sort (MassEffectSpec.namesIn zone pid gs)
@@ -1720,7 +1721,7 @@ calderaBreakerAnswer angel giant p = case p of
 -- "That much" is CR 400.7j: exile is a public zone (CR 400.2), so a later part of
 -- the same effect can find the cards it put there, and the count is read off the
 -- slot the move bound rather than off the library that no longer holds them.
-calderaBreakerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+calderaBreakerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 calderaBreakerSpec s registry =
   let named = CardName.MkCardName . Text.pack
       sortedNames zone pid gs = List.sort (MassEffectSpec.namesIn zone pid gs)
@@ -1830,7 +1831,7 @@ calderaBreakerSpec s registry =
 -- The modification is layer 7c (CR 613.4c: "effects and counters that modify
 -- power and/or toughness"), the same layer Giant Growth's already lands in --
 -- what is new here is the affected set, not the modification.
-trumpetBlastSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+trumpetBlastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 trumpetBlastSpec s registry = Spec.describe s "TrumpetBlast" $ do
   -- The structural half of CR 611.2c, read off the stored effect rather than
   -- through the projection: what is stored is an ID SET, not the Filter that
@@ -1881,7 +1882,7 @@ trumpetBlastSpec s registry = Spec.describe s "TrumpetBlast" $ do
 -- The printed reminder "(You don't get to move Auras.)" is not a rule this
 -- opcode has to implement: nothing in GainControl moves an attachment, and CR
 -- 701.3 is the only thing that does.
-auraThiefSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+auraThiefSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraThiefSpec s registry =
   let -- alice: one Mountain (the Bolt's {R}), an Aura Thief, and a Greed of her
       -- own; bob: a Bad Moon and a Hardened Scales. All four enchantments are
@@ -1955,7 +1956,7 @@ auraThiefSpec s registry =
 -- the loop and the tokens are on the board when it settles. Answers the
 -- finished board and the TRANSCRIPT, since what CR 608.2f did or did not ask
 -- alice is half of what these cases claim.
-castRampage :: Printing.Printing -> Printing.Printing -> GameState.GameState -> (GameState.GameState, [Response.Response])
+castRampage :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> GameState.GameState -> (GameState.GameState, [Response.Response])
 castRampage forest rampage board =
   let (withSpell, spell) = S.handOne rampage (S.landsFor forest S.alice 4 board)
       ((_, resolved), transcript) = Replay.record S.identityAnswer withSpell (S.cast S.alice spell >> Engine.priorityLoop)
@@ -1988,7 +1989,7 @@ graveyardNames pid gs =
   List.sort
     (Maybe.mapMaybe (\oid -> fmap (Text.unpack . CardName.unwrap . Face.name) (Game.faceOf oid gs)) (Game.zoneMembers Zone.Graveyard pid gs))
 
-rampageOfTheClansSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+rampageOfTheClansSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rampageOfTheClansSpec s registry = Spec.describe s "RampageOfTheClans" $ do
   -- The proving case for #463: a mass destruction whose rider acts on EACH
   -- permanent it destroyed rather than on how many there were.
@@ -2098,7 +2099,7 @@ rampageOfTheClansSpec s registry = Spec.describe s "RampageOfTheClans" $ do
 -- printed box. CR 111.3 makes the value the creating effect defines part of the
 -- token's TEXT, which is why Resolve.bakeTokenCharacteristics stamps it as a
 -- literal at the mint rather than leaving a board-reading box on a permanent.
-phyrexianRebirthSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+phyrexianRebirthSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianRebirthSpec s registry = Spec.describe s "PhyrexianRebirth" $ do
   -- The STATIC-ANALYSIS half. The gameplay cases above pass whatever the walkers
   -- answer, because Parun.Engine.Resolve.Common.bakeTokenCharacteristics evaluates
@@ -2142,7 +2143,7 @@ phyrexianRebirthSpec s registry = Spec.describe s "PhyrexianRebirth" $ do
 --
 -- The negative half of every pair here is the one that carries the claim: a
 -- Filter that admitted everything would pass the positive assertions unchanged.
-plummetSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+plummetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 plummetSpec s registry = Spec.describe s "Plummet" $ do
   -- CR 702.9b: "A creature with flying can't be blocked except by creatures with
   -- flying and/or reach" -- the ability Bird Maiden prints and Goblin Piker does
@@ -2185,7 +2186,7 @@ plummetSpec s registry = Spec.describe s "Plummet" $ do
 -- Three seats, so "that player" is not merely "an opponent": alice controls the
 -- Archfiend, it is bob's end step, and carol's three creatures are neither
 -- offered nor sacrificed. Bob has three, one more than the ceiling.
-archfiendOfDepravitySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+archfiendOfDepravitySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 archfiendOfDepravitySpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       -- Records every ChooseAnyNumber over permanents as (decider, candidates,
@@ -2232,7 +2233,7 @@ archfiendOfDepravitySpec s registry =
 --
 -- Three seats, each answering with every candidate but the second: alice's lone
 -- creature is kept, bob and carol each lose their second of three.
-covetousElegySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+covetousElegySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 covetousElegySpec s registry =
   let -- Records each seat's candidates and what its prompt says the earlier
       -- seats picked, and answers with every candidate but the second.
@@ -2292,7 +2293,7 @@ covetousElegySpec s registry =
 -- bob's Air Elemental is his lone greatest over a Grizzly Bears, so he is not
 -- asked; carol's Air Elemental and Serra Angel tie at mana value 5, so she is,
 -- and answers with the second offered.
-summonValeforSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+summonValeforSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 summonValeforSpec s registry =
   let told :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, [ObjectId.ObjectId], [(PlayerId.PlayerId, Set.Set ObjectId.ObjectId)])] r
       told p = case p of
@@ -2337,7 +2338,7 @@ summonValeforSpec s registry =
 --
 -- alice puts each defending player's first creature in one pile, and each takes
 -- the other.
-standOrFallSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+standOrFallSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 standOrFallSpec s registry =
   let told :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, Set.Set ObjectId.ObjectId, [(PlayerId.PlayerId, Set.Set ObjectId.ObjectId)])] r
       told p = case p of
@@ -2389,7 +2390,7 @@ standOrFallSpec s registry =
 -- placement removes the trigger as though no legal choice existed. bob's
 -- Typhoid Rats keep the `theirs` choice a real one. The two runs differ in
 -- exactly one thing, which creature fills `yours`.
-spawnbrokerRun :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
+spawnbrokerRun :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 spawnbrokerRun s registry measuredByWraith = do
   spawnbroker <- S.printingOf s registry "Spawnbroker"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -2410,7 +2411,7 @@ spawnbrokerRun s registry measuredByWraith = do
       placed = S.runPure answer entered (Engine.placePendingTriggers [])
   pure (alicePiker, aliceWraith, bobWraith, placed, S.runPure answer placed Stack.resolveTop)
 
-spawnbrokerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+spawnbrokerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spawnbrokerSpec s registry = Spec.describe s "Spawnbroker" $ do
   Spec.it s "CR 601.2c a bound read off one sibling target is offered against each candidate alone" $ do
     (alicePiker, aliceWraith, bobWraith, measuredPlaced, measured) <- spawnbrokerRun s registry True
@@ -2437,7 +2438,7 @@ spawnbrokerSpec s registry = Spec.describe s "Spawnbroker" $ do
 -- alice turns the second pile (Hill Giants) face up; bob, asked which pile,
 -- sees those three and not the face-down Grizzly Bears (CR 406.3), while
 -- alice, who looked, sees all six. bob takes the face-down pile.
-hostileNegotiationsSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+hostileNegotiationsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hostileNegotiationsSpec s registry =
   Spec.describe s "HostileNegotiations"
     . Spec.it s "CR 406.3 / 700.3 the opponent picks between a face-up and a face-down exiled pile"
@@ -2488,7 +2489,7 @@ hostileNegotiationsSpec s registry =
       Spec.assertEqWith s "the other goes to her graveyard" (names Zone.Graveyard) (replicate 3 (named "Hill Giant") <> [named "Hostile Negotiations"])
       Spec.assertEqWith s "and she loses 3 life" (S.lifeOf S.alice final) (Just 17)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   spawnbrokerSpec s registry
   plummetSpec s registry

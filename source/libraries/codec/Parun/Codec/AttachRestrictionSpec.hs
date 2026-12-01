@@ -1,5 +1,6 @@
 module Parun.Codec.AttachRestrictionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttachRestriction as AttachRestriction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.AttachRestriction as AttachRestriction
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Subtype as Subtype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttachRestriction" $ do
   -- Consecrate Land's second clause (CR 303.4 / CR 101.2), which is also the one
   -- shape in the pool that pairs Affected.Attached with a filter naming the

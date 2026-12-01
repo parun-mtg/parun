@@ -1,11 +1,12 @@
 module Parun.Codec.LoopMembersSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LoopMembers as LoopMembers
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.LoopMembers as LoopMembers
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LoopMembers" $ do
   Spec.it s "Every" $
     Common.assertCodec

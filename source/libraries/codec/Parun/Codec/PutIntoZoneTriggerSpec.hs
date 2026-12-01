@@ -1,6 +1,7 @@
 module Parun.Codec.PutIntoZoneTriggerSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -13,7 +14,7 @@ import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PutIntoZoneTrigger" $ do
   -- Serra Avatar: "put into a graveyard from anywhere".
   Spec.it s "writes only the destination for the defaults" $

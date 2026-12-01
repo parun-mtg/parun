@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers Parun.Engine.Resolve's Effect.MoveCounters arm -- CR 122.5's move of
 -- counters from one object onto a second, and the atomicity that makes it one
@@ -13,6 +14,7 @@ import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -53,7 +55,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- exists: it names no kind, so the player chooses which counter moves, and it
 -- names one object on each side, which is what CR 122.5's impossibilities are
 -- stated about. Its entry line is Parun.ReplacementSpec's (CR 614.1c / 614.5).
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   namedAnyNumberSpec s registry
   absentKindSpec s registry
@@ -141,7 +143,7 @@ bandarAnswer taker wanted p = case p of
     pure wanted
   _ -> pure (S.identityAnswer p)
 
-namedAnyNumberSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+namedAnyNumberSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of counters of the kind the card names" $ do
   let -- alice: a Forest, her Scrounging Bandar and a Wall of Stone for the trigger
       -- to aim at; bob a second Wall, so the one target slot is offered more
@@ -283,7 +285,7 @@ goldberryOffered giver p = case p of
     pure (Map.map (Set.filter ((==) (Just giver) . Recipient.objectOf) . snd) asked)
   _ -> pure (S.identityAnswer p)
 
-absentKindSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+absentKindSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 absentKindSpec s registry = Spec.describe s "CR 122.5 moving a counter of each kind the second permanent lacks" $ do
   let -- alice: Goldberry, two Islands and a Goblin Piker. The Piker bears THREE
       -- kinds in three different counts, so "one of each kind" and "the whole
@@ -422,7 +424,7 @@ cannibalAnswer p = case p of
     pure (S.identityAnswer p)
   _ -> pure (S.identityAnswer p)
 
-groupSourceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+groupSourceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 groupSourceSpec s registry = Spec.describe s "CR 122.5 moving counters off a group of permanents" $ do
   let -- FOUR permanents bearing +1/+1 counters in four different counts, so
       -- "took from all of them" is a different number from "took from any one of
@@ -562,7 +564,7 @@ takesiesAnswer destination picks p = case p of
       )
   _ -> pure (S.identityAnswer p)
 
-upToOneSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+upToOneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 upToOneSpec s registry = Spec.describe s "CR 122.5 moving up to one counter off each permanent" $ do
   let -- FOUR permanents bearing counters in counts nothing else on the board
       -- repeats, spread over all three seats, since "each permanent" says
@@ -702,7 +704,7 @@ goldberryFloorAnswer taker wanted p = case p of
     pure wanted
   _ -> pure (S.identityAnswer p)
 
-atLeastOneSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+atLeastOneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 atLeastOneSpec s registry = Spec.describe s "CR 122.5 moving one or more counters" $ do
   let -- alice: Goldberry, two Islands (the {U} has to come from somewhere), a
       -- Goblin Piker to move counters onto and a library to draw from. bob's own
@@ -798,7 +800,7 @@ forgottenAnswer wanted p = case p of
     pure wanted
   _ -> pure (S.identityAnswer p)
 
-groupDestinationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+groupDestinationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto a group of permanents" $ do
   let -- alice: her Forgotten Ancient and two other creatures; bob a third, since
       -- "other creatures" names his as well. Wall of Stone at two of the three
@@ -936,7 +938,7 @@ redistributorAnswer wanted p = case p of
     pure wanted
   _ -> pure (S.identityAnswer p)
 
-settledBatchSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+settledBatchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 settledBatchSpec s registry = Spec.describe s "CR 122.5 moving a settled batch, or one or more, onto a group of permanents" $ do
   let -- alice: the Redistributor, three Forests for its costs, and `others` of
       -- her creatures to receive -- a Wall of Stone and, where `others` is two,
@@ -1071,7 +1073,7 @@ settledBatchSpec s registry = Spec.describe s "CR 122.5 moving a settled batch, 
 -- Three +1/+1 counters and one shield counter by hand, so "two of one kind" can
 -- be met by one kind and not the other, and Redistributor's answerer records
 -- what was asked.
-scattererSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+scattererSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 scattererSpec s registry = Spec.describe s "CR 122.5 moving counters of a kind the player picks onto a group of permanents" $ do
   let -- alice: the Scatterer, two Forests, a Wall of Stone and a Goblin Piker;
       -- bob's Wall is a creature the printed "you control" keeps off the list.
@@ -1105,6 +1107,7 @@ scattererSpec s registry = Spec.describe s "CR 122.5 moving counters of a kind t
       twoOfOneKind = 0 :: Int
       upToOne = 1 :: Int
       tallies after = fmap (`pairOn` after)
+      missing :: m x
       missing = Spec.assertFailure s "expected the Scatterer to offer its printed activated abilities"
   -- "Two counters of one kind": the player picks +1/+1 and spreads the two.
   Spec.it s "the player picks one kind and spreads two of it over the other creatures" $ do

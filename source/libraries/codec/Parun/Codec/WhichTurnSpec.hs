@@ -1,11 +1,12 @@
 module Parun.Codec.WhichTurnSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.WhichTurn as WhichTurn
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.WhichTurn as WhichTurn
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.WhichTurn" $ do
   Spec.it s "ThisTurn" $
     Common.assertCodec

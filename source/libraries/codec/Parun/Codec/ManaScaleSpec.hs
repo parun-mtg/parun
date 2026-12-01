@@ -1,11 +1,12 @@
 module Parun.Codec.ManaScaleSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaScale as ManaScale
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ManaScale as ManaScale
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaScale" $ do
   Spec.it s "Keeps" $
     Common.assertCodec s ManaScale.codec ManaScale.Keeps " {\"type\":\"Keeps\"} "

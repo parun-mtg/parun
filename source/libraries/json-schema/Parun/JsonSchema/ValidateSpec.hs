@@ -1,6 +1,9 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 module Parun.JsonSchema.ValidateSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.JsonSchema.Name as Name
@@ -9,16 +12,18 @@ import qualified Parun.JsonSchema.Schema as Schema
 import qualified Parun.JsonSchema.Validate as Validate
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: forall m n. (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonSchema.Validate" $ do
   let name = Name.MkName . Text.pack
       text = Value.text . Text.pack
       -- The two assertions every case below is built from. Both go through
       -- Define.run, so what is validated is a whole document rather than a
       -- bare schema, which is the only shape a codec ever produces.
+      accepts :: (Stack.HasCallStack) => String -> Schema.Schema -> Value.Value -> n ()
       accepts label schema value =
         Spec.it s (label <> " accepts") $
           Spec.assertEq s (Validate.validate (Define.run (pure schema)) value) []
+      rejects :: (Stack.HasCallStack) => String -> Schema.Schema -> Value.Value -> n ()
       rejects label schema value =
         Spec.it s (label <> " rejects") $
           Spec.assertNe s (Validate.validate (Define.run (pure schema)) value) []

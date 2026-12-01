@@ -4,6 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryRiders as EntryRiders
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -31,7 +32,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TypeLine as TypeLine
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
   Spec.it s "MkEntryRiders, tapped and attacking" $
     Common.assertCodec

@@ -1,6 +1,7 @@
 module Parun.Codec.GameLossRSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GameLossR as GameLossR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.GameLossR" $ do
   -- CR 614.1a / 104.3: Lich's Mirror's shape, with a natural standing in for
   -- the effect.

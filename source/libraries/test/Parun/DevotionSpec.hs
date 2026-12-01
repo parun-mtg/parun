@@ -31,6 +31,7 @@
 --     makes mana cost copiable and CR 700.5 counts the cost the permanent HAS.
 module Parun.DevotionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
@@ -57,7 +58,7 @@ copyNamed wanted p = case p of
   Prompt.OrderDamage _ _ events -> zipWith const [0 ..] events
   _ -> S.identityAnswer p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Devotion" $ do
   Spec.it s "CR 700.5: Fanatic of Mogis counts only the symbols alice controls" $ do
     fanatic <- S.printingOf s registry "Fanatic of Mogis"

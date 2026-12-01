@@ -2,6 +2,7 @@ module Parun.Codec.ConjureSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Conjure as Conjure
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -27,7 +28,7 @@ codec = Conjure.codec Common.text
 you :: PlayerRef.PlayerRef
 you = PlayerRef.Relative PlayerRelation.You
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Conjure" $ do
   -- The count elided at one, which is what "conjure a card named Ornithopter"
   -- prints.

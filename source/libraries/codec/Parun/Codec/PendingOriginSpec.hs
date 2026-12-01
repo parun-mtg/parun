@@ -1,11 +1,12 @@
 module Parun.Codec.PendingOriginSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PendingOrigin as PendingOrigin
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PendingOrigin as PendingOrigin
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PendingOrigin" $ do
   Spec.it s "AsTransforms" $
     Common.assertCodec s PendingOrigin.codec PendingOrigin.AsTransforms " \"AsTransforms\" "

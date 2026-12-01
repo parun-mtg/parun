@@ -2,6 +2,7 @@ module Parun.Codec.ChangeTextSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChangeText as ChangeText
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.WordFamily as WordFamily
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChangeText" $ do
   -- CR 612's text change, within one family. The forbidden set is what the
   -- chooser may NOT pick, and it is written even when empty is the common case,

@@ -1,5 +1,6 @@
 module Parun.Codec.SpellCastSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SpellCast as SpellCast
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -19,7 +20,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
   -- Prowess's shape (Monastery Swiftspear): every turn.
   Spec.it s "MkSpellCast, an unscoped window" $

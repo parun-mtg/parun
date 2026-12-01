@@ -1,5 +1,6 @@
 module Parun.Codec.RollTotalsThisTurnSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.JsonCodec.Codec as Codec
@@ -14,7 +15,7 @@ import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 codec :: Codec.Codec (RollTotalsThisTurn.RollTotalsThisTurn Quantity.Quantity)
 codec = RollTotalsThisTurn.codec Quantity.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollTotalsThisTurn" $ do
   Spec.it s "MkRollTotalsThisTurn" $
     Common.assertCodec

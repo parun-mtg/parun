@@ -2,6 +2,7 @@ module Parun.Codec.CounterPatternSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterPattern as CounterPattern
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -14,7 +15,7 @@ import qualified Parun.Types.CounterSubject as CounterSubject
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterPattern" $ do
   -- A fixed kind, a real filter, and CR 614.1's passive subject -- the clause
   -- names neither an effect nor a player.

@@ -56,6 +56,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
@@ -124,7 +125,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Mutate" $ do
   -- CR 708.9's first sentence over CR 731.2e's mix: Cubwarden merges OVER the
   -- face-down Kirin, so the pile is face up and the Kirin component face down,
@@ -1005,13 +1006,14 @@ faceDownOn gs =
 -- Cast Cubwarden for its mutate cost at `host`, put it on `side`, and drain the
 -- stack: the spell first, then CR 702.140d's trigger, which CR 603.3 puts on the
 -- stack at the next time a player would receive priority.
-merging :: MutateSide.MutateSide -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+merging :: (Stack.HasCallStack) => MutateSide.MutateSide -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 merging side host = mergingWith (mutatingAt side host)
 
 -- `merging` under this answerer.
-mergingWith :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+mergingWith :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 mergingWith answer board spellId =
-  let cast = S.runPure answer board (S.cast S.alice spellId)
+  let cast :: GameState.GameState
+      cast = S.runPure answer board (S.cast S.alice spellId)
    in -- SIX passes over a stack of two, so every assertion reads a DRAINED
       -- stack: capping the resolutions at the expected count would let a
       -- trigger a wrong implementation added sit there unresolved, and the

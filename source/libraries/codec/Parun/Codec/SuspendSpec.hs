@@ -1,5 +1,6 @@
 module Parun.Codec.SuspendSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Suspend as Suspend
 import qualified Parun.JsonCodec.Codec as Codec
@@ -19,7 +20,7 @@ import qualified Parun.Types.SuspendCounters as SuspendCounters
 codec :: Codec.Codec (Suspend.Suspend Keyword.Keyword)
 codec = Suspend.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Suspend" $ do
   -- CR 702.62a: Rift Bolt's "Suspend 1--{R}".
   Spec.it s "MkSuspend" $

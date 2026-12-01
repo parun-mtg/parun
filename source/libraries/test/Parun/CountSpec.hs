@@ -15,6 +15,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Count as Count
@@ -88,7 +89,7 @@ swampsYouControl =
     (Filter.Type.And [Filter.Type.HasSubtype Subtype.Swamp, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])
     Aggregation.Members
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Count" $ do
   Spec.it s "Members counts the matching members of a zone" $ do
     -- Two Swamps Alice controls, one Bob controls; HeldBy Controller You keeps
@@ -458,7 +459,7 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
 -- THREE seats, so "you controlled" and "anyone controlled" are different
 -- sentences, and alice's deaths outnumber bob's so the two readings cannot
 -- coincide: 3 against 4 in the first case, 2 against 1 in the third.
-tobiasSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tobiasSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tobiasSpec s registry =
   let zombie = CardName.MkCardName (Text.pack "Zombie Token")
       board tobias =
@@ -549,7 +550,7 @@ tobiasSpec s registry =
 -- THREE seats, and the biggest tally is on BOB's creature, so "creatures" and
 -- "creatures you control" are different sentences. Every reading of the fold is
 -- a different number: greatest 4, greatest among alice's 1, sum 5, members 3.
-charnelTallySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+charnelTallySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 charnelTallySpec s registry =
   let withCounters n oid gs =
         gs
@@ -646,7 +647,7 @@ findsWhatItCan p = case p of
 -- X is OBSERVED as the Forests alice controls afterwards: her library holds three
 -- Forests and an Evolving Wilds, so the cap is never the library's, and the
 -- nonbasic Wilds staying behind proves the basic filter still ran.
-surveyorsScopeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+surveyorsScopeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 surveyorsScopeSpec s registry =
   let forestName = CardName.MkCardName (Text.pack "Forest")
       board carolLands = do
@@ -720,7 +721,7 @@ surveyorsScopeSpec s registry =
 -- Both milled libraries are stocked past the deepest of those readings, so the
 -- library assertion measures the mill rather than CR 701.17b's floor at "as many
 -- as possible".
-keeningStoneSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+keeningStoneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 keeningStoneSpec s registry =
   let inZone zone pid gs = length (Game.zoneMembers zone pid gs)
       stock add printing pid n gs = List.foldl' (\g _ -> snd (add printing pid g)) gs [1 .. (n :: Int)]
@@ -798,7 +799,7 @@ aimedAtPlayer pid p = case p of
 --
 -- Every library is stocked, since the upkeep runs through the priority loop and a
 -- CR 104.3c decking would end the game before the assertion.
-priceOfKnowledgeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+priceOfKnowledgeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 priceOfKnowledgeSpec s registry =
   let stock printing pid n gs = List.foldl' (\g _ -> snd (S.addHandCard printing pid g)) gs [1 .. (n :: Int)]
       library printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
@@ -860,7 +861,7 @@ priceOfKnowledgeSpec s registry =
 -- the first board that excludes it.
 --
 -- Every library is stocked, priceOfKnowledgeSpec's CR 104.3c reason.
-ebonyOwlNetsukeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+ebonyOwlNetsukeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ebonyOwlNetsukeSpec s registry =
   let stock printing pid n gs = List.foldl' (\g _ -> snd (S.addHandCard printing pid g)) gs [1 .. (n :: Int)]
       library printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]
@@ -916,7 +917,7 @@ ebonyOwlNetsukeSpec s registry =
 -- beginning of your end step, if a permanent you controlled left the battlefield
 -- this turn, you get an experience counter." Its pair differs in who CONTROLS
 -- bob's Hill Giant as it is bounced, so an owner read answers neither case.
-leftBattlefieldSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+leftBattlefieldSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 leftBattlefieldSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       library printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 .. (n :: Int)]

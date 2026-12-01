@@ -2,6 +2,7 @@ module Parun.Codec.NamedCopySourceSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.NamedCopySource as NamedCopySource
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -13,7 +14,7 @@ import qualified Parun.Types.NamedCopySource as NamedCopySource
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.NamedCopySource" $ do
   Spec.it s "Unchosen" $
     Common.assertCodec

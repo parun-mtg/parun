@@ -17,6 +17,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
@@ -143,7 +144,7 @@ import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "chance shuffles each library from its seed" $ do
     matchup <- bears s registry
@@ -739,7 +740,7 @@ setUp answerer matchup =
 -- Four Grizzly Bears and three Forests apiece: the opening hands empty both
 -- libraries, so the game ends at the second turn's draw (CR 704.5b). For a
 -- case that needs a result and nothing of the play before it.
-sevens :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
+sevens :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 sevens s registry = do
   bear <- S.printingOf s registry "Grizzly Bears"
   forest <- S.printingOf s registry "Forest"
@@ -747,7 +748,7 @@ sevens s registry = do
   pure ((S.alice, deck) :| [(S.bob, deck)])
 
 -- Twelve Grizzly Bears and eight Forests apiece: short enough to deck out.
-bears :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
+bears :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 bears s registry = do
   bear <- S.printingOf s registry "Grizzly Bears"
   forest <- S.printingOf s registry "Forest"

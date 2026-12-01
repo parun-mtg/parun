@@ -1,11 +1,12 @@
 module Parun.Codec.CrewSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Crew as Crew
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Crew as Crew
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Crew" $ do
   -- CR 702.122a: plain crew, so the rider is elided.
   Spec.it s "MkCrew" $

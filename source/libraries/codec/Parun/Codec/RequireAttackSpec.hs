@@ -1,6 +1,7 @@
 module Parun.Codec.RequireAttackSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RequireAttack as RequireAttack
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -13,7 +14,7 @@ import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RequireAttack" $ do
   -- CR 508.1d, Alluring Siren's sentence.
   Spec.it s "MkRequireAttack, all three keys" $

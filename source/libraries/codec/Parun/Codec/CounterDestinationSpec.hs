@@ -1,5 +1,6 @@
 module Parun.Codec.CounterDestinationSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterDestination as CounterDestination
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterDestination" $ do
   -- Remand's "put it into its owner's hand instead": every default elided.
   Spec.it s "MkCounterDestination, a bare zone" $

@@ -1,6 +1,7 @@
 module Parun.Codec.PlayerScopeSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerScope as PlayerScope
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TurnRole as TurnRole
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerScope" $ do
   Spec.it s "You" $
     Common.assertCodec

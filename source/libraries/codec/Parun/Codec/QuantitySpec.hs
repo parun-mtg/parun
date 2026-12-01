@@ -3,6 +3,7 @@ module Parun.Codec.QuantitySpec where
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -88,7 +89,7 @@ import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Quantity" $ do
   Spec.it s "Literal" $
     Common.assertCodec

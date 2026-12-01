@@ -1,11 +1,12 @@
 module Parun.Codec.VanguardSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Vanguard as Vanguard
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Vanguard as Vanguard
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Vanguard" $ do
   -- CR 313.6 / 313.7: Gerrard's pair, whose life modifier is a printed zero.
   Spec.it s "a negative hand modifier and a zero life modifier" $

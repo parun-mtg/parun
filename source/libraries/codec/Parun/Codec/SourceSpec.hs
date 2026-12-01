@@ -2,6 +2,7 @@ module Parun.Codec.SourceSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivatedAbilitySourceSpec as ActivatedAbilitySourceSpec
 import qualified Parun.Codec.Source as Source
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
@@ -24,7 +25,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 -- | Every constructor, and each printing id DISTINCT: the card-shaped
 -- arms carry the same payload type, so equal ids would round trip whichever tag
 -- the encoder wrote.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Source" $ do
   -- CR 108.
   Spec.it s "OfCard" $

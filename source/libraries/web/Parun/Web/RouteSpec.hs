@@ -1,11 +1,12 @@
 module Parun.Web.RouteSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Parun.Web.Route as Route
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Route" $ do
   let routes =
         [ Route.MkHome,

@@ -4,6 +4,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivatedAbility as ActivatedAbility
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -72,7 +73,7 @@ fromJson = Codec.decode codec
 -- whose key is elided, Kongming's Contraptions' TWO clauses, which is what
 -- the key being an array is for, the same equip ability carrying the stamp
 -- its minter put on it, a cost choice (CR 602.2b), a defined X and an announced player.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivatedAbility" $ do
   Spec.it s "MkActivatedAbility, rule 702.6a's equip ability" $
     Common.assertJsonCodec

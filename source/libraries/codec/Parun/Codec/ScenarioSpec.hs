@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Scenario as Scenario
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -23,7 +24,7 @@ import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Seat as Seat.Type
 import qualified Parun.Types.Start as Start.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Scenario" $ do
   Spec.it s "an empty timeline and no final checks are left out" $
     Common.assertCodec

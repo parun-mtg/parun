@@ -53,6 +53,7 @@ module Parun.CrewSpec where
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -132,7 +133,7 @@ tap :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 tap oid gs =
   gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Crew" $ do
   printedPowerSpec s registry
   carriedPowerSpec s registry
@@ -142,7 +143,7 @@ spec s registry = Spec.describe s "Crew" $ do
 
 -- CR 208.3 and CR 301.7a: the printed numbers are on the card and are not the
 -- permanent's characteristics until it is a creature.
-printedPowerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+printedPowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedPowerSpec s registry = Spec.describe s "PrintedPower" $ do
   Spec.it s "CR 208.3 an uncrewed Vehicle on the battlefield has no power or toughness" $ do
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
@@ -176,7 +177,7 @@ printedPowerSpec s registry = Spec.describe s "PrintedPower" $ do
 
 -- CR 702.122a's cost: which creatures are candidates, and when the threshold is
 -- out of reach.
-crewCostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+crewCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 crewCostSpec s registry = Spec.describe s "CrewCost" $ do
   Spec.it s "CR 702.122a crew 6 is out of reach at total power 4 and payable at 7" $ do
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
@@ -218,7 +219,7 @@ crewCostSpec s registry = Spec.describe s "CrewCost" $ do
 -- CR 702.122a: the prompt carries each candidate's power, so an answer picking
 -- the candidates of power 3 or more taps the two Giants (4 and 3, reaching
 -- crew 6) and leaves Grizzly Bears (2) untapped.
-carriedPowerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+carriedPowerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 carriedPowerSpec s registry = Spec.it s "CR 702.122a the crew prompt carries each candidate's power" $ do
   dreadnought <- S.printingOf s registry "Consulate Dreadnought"
   hillGiant <- S.printingOf s registry "Hill Giant"
@@ -237,7 +238,7 @@ strongest p = case p of
 
 -- CR 702.122a's effect, and what CR 301.7b and CR 302.6 then say about the
 -- permanent it lands on.
-crewedVehicleSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+crewedVehicleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 crewedVehicleSpec s registry = Spec.describe s "CrewedVehicle" $ do
   Spec.it s "CR 514.2 the Vehicle stops being a creature at cleanup" $ do
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
@@ -271,7 +272,7 @@ crewedVehicleSpec s registry = Spec.describe s "CrewedVehicle" $ do
 -- falls short -- and where three creatures are wanted the enchanted one is a
 -- SECOND Blind-Spot Giant, so the two power-4 creatures differ in the Aura and in
 -- nothing else.
-cantCrewSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cantCrewSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cantCrewSpec s registry = Spec.describe s "CantCrew" $ do
   -- The gate (CR 118.3): with the only power-4 creature enchanted, 3 untapped
   -- power is left and crew 6 is out of reach. Both boards carry the same two

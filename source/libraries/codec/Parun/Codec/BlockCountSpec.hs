@@ -1,5 +1,6 @@
 module Parun.Codec.BlockCountSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BlockCount as BlockCount
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BlockCount" $ do
   Spec.it s "Once" $
     Common.assertCodec s BlockCount.codec BlockCount.Once " {\"type\":\"Once\"} "

@@ -3,6 +3,7 @@ module Parun.Codec.ModeSelectionSpec where
 import qualified Data.Either as Either
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ModeSelection as ModeSelection
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -17,7 +18,7 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
   Spec.it s "ChooseExactly" $
     Common.assertCodec

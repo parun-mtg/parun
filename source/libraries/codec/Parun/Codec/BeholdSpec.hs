@@ -1,5 +1,6 @@
 module Parun.Codec.BeholdSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Behold as Behold
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -19,7 +20,7 @@ import qualified Parun.Types.Zone as Zone
 codec :: Codec.Codec (Behold.Behold Keyword.Keyword)
 codec = Behold.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Behold" $ do
   -- Kindle the Inner Flame's three Elementals.
   Spec.it s "MkBehold" $

@@ -4,13 +4,14 @@ import qualified Control.Applicative as Applicative
 import qualified Data.ByteString.Builder as Builder
 import qualified Data.Char as Char
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Builder as Builder
 import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
 import qualified Parun.Spec as Spec
 import qualified Parun.Zepto as Zepto
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Json.Pair" $ do
   let pair :: String -> a -> Pair.Pair a
       pair = Pair.MkPair . String.MkString . Text.pack

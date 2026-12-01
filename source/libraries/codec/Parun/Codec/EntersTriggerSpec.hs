@@ -1,5 +1,6 @@
 module Parun.Codec.EntersTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntersTrigger as EntersTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntersTrigger" $ do
   Spec.it s "writes no key for the defaults" $
     Common.assertCodec s EntersTrigger.codec EntersTrigger.defaultValue " {} "

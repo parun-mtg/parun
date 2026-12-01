@@ -3,6 +3,7 @@ module Parun.Codec.CostChoiceSpec where
 import qualified Data.Either as Either
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostChoice as CostChoice
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -17,7 +18,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostChoice" $ do
   -- Caustic Exhale's "behold a Dragon or pay {1}", one option of each half: a
   -- component and no mana, then mana and no component.

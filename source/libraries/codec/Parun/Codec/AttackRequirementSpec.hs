@@ -1,5 +1,6 @@
 module Parun.Codec.AttackRequirementSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackRequirement as AttackRequirement
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -23,7 +24,7 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
   -- Curse of the Nightly Hunt's shape (CR 303.4m read through the enchanted
   -- player): AttachedPlayerControls, unlike BlockRequirement's Attached/Matching

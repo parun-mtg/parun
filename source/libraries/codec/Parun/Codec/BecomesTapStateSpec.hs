@@ -2,6 +2,7 @@ module Parun.Codec.BecomesTapStateSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BecomesTapState as BecomesTapState
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -24,7 +25,7 @@ import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnScope as TurnScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BecomesTapState" $ do
   Spec.it s "MkBecomesTapState, both keys" $
     Common.assertCodec

@@ -2,6 +2,7 @@ module Parun.Codec.CostComponentSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostComponent as CostComponent
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -56,7 +57,7 @@ import qualified Parun.Types.Zone as Zone
 codec :: Codec.Codec (CostComponent.CostComponent Keyword.Keyword)
 codec = CostComponent.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
   Spec.it s "TapThis" $
     Common.assertCodec

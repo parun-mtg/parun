@@ -50,6 +50,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -103,7 +104,7 @@ tovolarBoard tovolar wolf wolves =
   let (tovolarId, gs) = S.addPermanent tovolar S.alice (Setup.emptyGame S.bothPlayers)
    in (tovolarId, foldr (\_ g -> snd (S.addPermanent wolf S.alice g)) gs [1 .. wolves])
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Daytime" $ do
   untapCheckSpec s registry
   entrySpec s registry
@@ -150,14 +151,15 @@ expertBoard tovolar forest expert spells =
 -- alice casts Infestation Expert and it resolves. Answered in two steps because
 -- the assertion between them is the point: the permanent is on the battlefield
 -- and its enters-the-battlefield trigger has not resolved yet.
-castExpert :: ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, GameState.GameState)
+castExpert :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, GameState.GameState)
 castExpert spellId gs =
-  let cast = S.runPure S.castAnswer gs (S.cast S.alice spellId)
+  let cast :: GameState.GameState
+      cast = S.runPure S.castAnswer gs (S.cast S.alice spellId)
       entered = S.runPure S.castAnswer cast Stack.resolveTop
       triggered = S.runPure S.castAnswer (settle entered) Stack.resolveTop
    in (entered, triggered)
 
-entrySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+entrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 entrySpec s registry = Spec.describe s "EntersTransformed" $ do
   -- CR 701.27j through CR 702.145b's FIRST static ability: "if it is night and
   -- this permanent is represented by a double-faced card, it enters transformed."
@@ -270,7 +272,7 @@ pinTarget recipient p = case p of
   Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter (== recipient) offered) asked
   _ -> S.identityAnswer p
 
-untapCheckSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+untapCheckSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 untapCheckSpec s registry = Spec.describe s "UntapCheck" $ do
   -- CR 502.2's first sentence: day, and the previous turn's active player cast
   -- no spells during it, so it becomes night -- and CR 702.145c turns Tovolar

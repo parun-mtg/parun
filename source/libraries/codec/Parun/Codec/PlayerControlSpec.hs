@@ -1,5 +1,6 @@
 module Parun.Codec.PlayerControlSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerControl as PlayerControl
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerControl" $ do
   -- CR 724.1's control, which is what Mindslaver installs: no rule 724.7
   -- restriction, so the key is elided.

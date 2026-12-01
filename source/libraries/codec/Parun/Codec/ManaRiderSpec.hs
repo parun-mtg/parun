@@ -1,5 +1,6 @@
 module Parun.Codec.ManaRiderSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaRider as ManaRider
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaRider" $ do
   -- Boseiju, Who Shelters All: the condition written out, because the printing
   -- narrows which spells the rider is about.

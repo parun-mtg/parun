@@ -3,6 +3,7 @@ module Parun.Codec.TurnRegistersSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CombatSpec as CombatSpec
 import qualified Parun.Codec.TurnRegisters as TurnRegisters
 import qualified Parun.JsonCodec.Common as Common
@@ -16,7 +17,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnResume as TurnResume
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnRegisters" $ do
   -- CR 807.5: the second marker's turn parked in its upkeep with a spell on
   -- its own stack and its window open, every defaulted field at its default.

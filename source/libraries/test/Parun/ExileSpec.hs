@@ -47,6 +47,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -99,7 +100,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Face-down exile" $ do
   foretold s registry
   extractPower s registry
@@ -328,7 +329,7 @@ spec s registry = Spec.describe s "Face-down exile" $ do
 -- ONE board: alice foretells Augury Raven and bob has an Ogre Sentry exiled face
 -- up, so exile holds two cards under either reading and a pool that had simply
 -- lost its exile candidates could not pass.
-foretold :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+foretold :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 foretold s registry = Spec.describe s "Augury Raven" $ do
   -- CR 702.143f: a departing player reveals every face-down foretold card they
   -- own. alice foretells Augury Raven in a three-player game and concedes; the
@@ -392,7 +393,7 @@ foretold s registry = Spec.describe s "Augury Raven" $ do
 --
 -- Returns the face-down foretold card, the face-up one, and each player's spell.
 foretoldBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -444,7 +445,7 @@ foretoldBoard s registry = do
 -- card's Thalia scenario in data/scenarios/exile is what proves the turn. CR
 -- 110.5d keeps that apart from Object.facing, which `proposedFace` branches on
 -- and no exile rider writes.
-extractPower :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+extractPower :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 extractPower s registry = Spec.describe s "Extract Power" $ do
   -- CR 118.9's other clause of the same sentence: "You may play them WITHOUT
   -- PAYING THEIR MANA COSTS for as long as they remain exiled". The permission
@@ -487,7 +488,7 @@ extractPower s registry = Spec.describe s "Extract Power" $ do
 -- (CR 707.10c, CR 115.7a), so the spell keeps its old target, a face-up card of
 -- bob's, and resolves: the Glimpse's draw is what tells that from a spell
 -- recording the illegal card and being countered (CR 608.2b).
-glimpseRefusedDraws :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+glimpseRefusedDraws :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 glimpseRefusedDraws s registry = Spec.describe s "Ledger Glimpse" $ do
   Spec.it s "CR 707.10c a copy whose re-choice draws a card it refuses keeps its old target, so both spells resolve" $ do
     (board, faceUp, pikerId, glimpseId, twincastId, _) <- glimpseBoard s registry
@@ -509,7 +510,7 @@ libraryDrop before after = length (Game.zoneMembers Zone.Library S.bob before) -
 
 -- Anti-vacuity for the Ledger Glimpse pair: bob is offered his face-up card by
 -- name and the two-owner pile in place of his own hidden card.
-glimpseOffersPile :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> ObjectId.ObjectId -> m ()
+glimpseOffersPile :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> ObjectId.ObjectId -> m ()
 glimpseOffersPile s registry board faceUp = do
   glimpse <- S.printingOf s registry "Synthetic Ledger Glimpse"
   case S.spellTargetSlot glimpse of
@@ -526,7 +527,7 @@ glimpseOffersPile s registry board faceUp = do
 -- Synthetic Ledger Glimpse, Twincast and Deflection in hand. Returns the board,
 -- the Riftsweeper, alice's hidden Goblin Piker and the three spells.
 glimpseBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
@@ -558,7 +559,7 @@ glimpseBoard s registry = do
 -- alice casts Extract Power off six Islands. Each library's top card is a
 -- DIFFERENT one, so a failure names which seat's card came out where, and each
 -- holds a second card beneath it so neither library empties (CR 104.3c).
-castExtractPower :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+castExtractPower :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 castExtractPower s registry = do
   power <- S.printingOf s registry "Extract Power"
   island <- S.printingOf s registry "Island"
@@ -589,7 +590,7 @@ castExtractPower s registry = do
 --
 -- The hideaway's look and the ability's link and threshold are scenarios in
 -- data/scenarios/exile; this group keeps Null Chamber's prohibition.
-windbriskHeights :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+windbriskHeights :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 windbriskHeights s registry = Spec.describe s "Windbrisk Heights" $ do
   -- CR 406.3a / 305.1: the hidden card is turned face up just before it is
   -- played, so Null Chamber's name reaches it. A pair differing only in the name
@@ -627,7 +628,7 @@ battlefieldNamed name gs =
 -- activates (CR 305.2a), how many attackers she declares, which land she then
 -- activates in her postcombat main phase, and the board that comes back.
 attackedHeightsHiding ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Maybe String ->
@@ -787,7 +788,7 @@ facesShown pid gs =
 -- card and not of the other card of its pile. The reveal lasts CR 701.20a's
 -- brief time, so with the spell or ability still on the stack neither seat is
 -- shown a face.
-revealedOncePaid :: (Monad m) => Spec.Spec m n -> CardName.CardName -> CardName.CardName -> GameState.GameState -> GameState.GameState -> Maybe Sightings -> m ()
+revealedOncePaid :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> CardName.CardName -> CardName.CardName -> GameState.GameState -> GameState.GameState -> Maybe Sightings -> m ()
 revealedOncePaid s drawn other before after seen = do
   let named name = List.find (\oid -> namesOf [oid] after == Set.singleton name) (faceDownExiled after)
       sightings = Maybe.fromMaybe [] seen
@@ -825,7 +826,7 @@ timestampOf oid gs = maybe (Timestamp.MkTimestamp 0) Object.timestamp (Game.look
 -- in. Returns the name of the pile's last card, which throughPile's draw names,
 -- the name of its other card, the spell, and the board she has priority on.
 pileBoardUncast ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (CardName.CardName, CardName.CardName, ObjectId.ObjectId, GameState.GameState)
@@ -912,7 +913,7 @@ faceDownExiled gs = filter (\oid -> any Object.exiledFaceDown (Game.lookupObject
 -- Bolt in hand, and one Ogre Sentry already exiled face up under bob. Her
 -- library is stocked so the delayed ability's draw has a card and CR 104.3c
 -- never fires.
-castBliss :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+castBliss :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 castBliss s registry = do
   bliss <- S.printingOf s registry "Ignorant Bliss"
   mountain <- S.printingOf s registry "Mountain"

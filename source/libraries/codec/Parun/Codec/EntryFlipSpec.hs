@@ -1,6 +1,7 @@
 module Parun.Codec.EntryFlipSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryFlip as EntryFlip
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- CR 614.1c with CR 705.2: the two options a winnerless coin flip picks between.
 -- Molten Sentry's own pair, and DISTINCT on both axes -- a codec that read one
 -- key for both faces round-trips a symmetric pair by accident.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryFlip" $ do
   Spec.it s "MkEntryFlip round-trips Molten Sentry's two faces" $
     Common.assertCodec

@@ -78,6 +78,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Engine as Engine
@@ -87,6 +88,7 @@ import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
@@ -109,13 +111,14 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   resultsTableSpec s registry
   costedRerollSpec s registry
@@ -131,7 +134,7 @@ knight = CardName.MkCardName (Text.pack "Knight Token")
 -- other; the returned ids are the library reading top-first.
 --
 -- addLibraryCard puts its card ON TOP, so the deck is dealt deepest-first.
-tableBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m ([ObjectId.ObjectId], GameState.GameState)
+tableBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m ([ObjectId.ObjectId], GameState.GameState)
 tableBoard s registry = do
   djinni <- S.printingOf s registry "Djinni Windseer"
   deck <- traverse (S.printingOf s registry) ["Goblin Piker", "Bird Maiden", "Mountain", "Forest", "Island", "Plains"]
@@ -164,7 +167,7 @@ runTable n board = S.runPure (tableAnswer n) (placeTable n board) Stack.resolveT
 tableLibrary :: GameState.GameState -> [ObjectId.ObjectId]
 tableLibrary = Game.zoneMembers Zone.Library S.alice
 
-resultsTableSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+resultsTableSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 resultsTableSpec s registry = Spec.describe s "ResultsTable" $ do
   -- CR 706.3a's three striation forms on one card, read through the one thing
   -- that separates them: how many cards a scry took off the top. Card 1 on top
@@ -229,7 +232,7 @@ resultsTableSpec s registry = Spec.describe s "ResultsTable" $ do
 -- Under bob so that the Knight tokens, which arrive under alice (CR 111.2), are
 -- the only things she owns on the battlefield -- S.countOnBattlefieldByName
 -- indexes by owner, so a victim of hers would be counted while it lived.
-endeavorBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+endeavorBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 endeavorBoard s registry = do
   endeavor <- S.printingOf s registry "Valiant Endeavor"
   plains <- S.printingOf s registry "Plains"
@@ -298,7 +301,7 @@ rerollAnswer index p = case p of
 -- controller, so bob is asked and bob's Wall taps, and the die alice rolled is
 -- the one thrown again. All four, and the reroll as alice's own roll, are in
 -- data/scenarios/dice.
-costedRerollSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+costedRerollSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 costedRerollSpec s registry = Spec.describe s "Costed reroll" $ do
   Spec.it s "CR 706.2b the player who rolled picks which modifier applies" $ do
     (spell, _, _, board) <- endeavorBoard s registry
@@ -336,7 +339,7 @@ costedRerollSpec s registry = Spec.describe s "Costed reroll" $ do
 
 -- The Endeavor cast under rerollAnswer, except that the roller's CR 706.2b
 -- pick takes the modifier `wanted` states, pinned by index.
-pickRun :: [Natural.Natural] -> [OptionalDecision.OptionalDecision] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+pickRun :: (Stack.HasCallStack) => [Natural.Natural] -> [OptionalDecision.OptionalDecision] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 pickRun rolls decisions wanted spell board =
   let answering :: Prompt.Prompt r -> State.State ([Natural.Natural], [OptionalDecision.OptionalDecision]) r
       answering p = case p of
@@ -349,7 +352,7 @@ pickRun rolls decisions wanted spell board =
 -- step where the ability is activated and resolves at once. The reroll itself
 -- is the scenarios dice/cr-706-2b-goblin-bookie-*, the coin half
 -- coin/cr-705-1-goblin-bookie-*.
-activatedRerollSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+activatedRerollSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 activatedRerollSpec s registry = Spec.describe s "Activated reroll" $ do
   Spec.it s "CR 117.1b the Bookie cannot be activated at priority" $ do
     (_, _, _, board, bookie, _) <- bookieBoard s registry
@@ -362,7 +365,7 @@ activatedRerollSpec s registry = Spec.describe s "Activated reroll" $ do
     Spec.assertBool s (not (null (Activatable.abilitiesFor bookie board))) "and the Bookie has the ability"
 
 -- The Endeavor board plus bob's Goblin Bookie and a Mountain to pay its {R}.
-bookieBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
+bookieBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 bookieBoard s registry = do
   (spell, weak, strong, board) <- endeavorBoard s registry
   bookiePrinting <- S.printingOf s registry "Goblin Bookie"
@@ -388,7 +391,7 @@ bookieBoard s registry = do
 -- CR 603.3 is why nightShiftRun drains the stack after the Endeavor resolves:
 -- "whenever you roll a 6" triggers during that resolution and reaches the stack
 -- only at the next placement.
-nightShiftSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nightShiftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nightShiftSpec s registry = Spec.describe s "IncreaseOrDecrease" $ do
   -- CR 706.6: Berserker's Frenzy's "roll two d20 and ignore the lower roll".
   -- The ignored 6 never happened, so "whenever you roll a 6" does not see it and
@@ -489,18 +492,19 @@ nightShiftAnswer index p = case p of
       [] -> State.put (rolls, rerolls, [], NonEmpty.toList results : shown) >> pure Nothing
   Prompt.ChooseDieResult {} -> pure index
   -- CR 701.67a's offer, ascending: the last entry taps the most.
-  Prompt.ChooseCost _ _ _ offered@(_ : _) _ _ -> pure (last offered)
+  Prompt.ChooseCost _ _ _ offered _ _ | Just (_, final) <- List.unsnoc offered -> pure final
   _ -> pure (S.identityAnswer p)
 
 -- Cast the Endeavor, resolve it, then place and drain whatever triggered (CR
 -- 603.3) under the same script. Returns the board and the results each shift
 -- offer showed, in order.
-nightShiftRun :: [Natural.Natural] -> [OptionalDecision.OptionalDecision] -> [Maybe (Natural.Natural, RollAdjustment.RollAdjustment)] -> Natural.Natural -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, [[Integer]])
+nightShiftRun :: (Stack.HasCallStack) => [Natural.Natural] -> [OptionalDecision.OptionalDecision] -> [Maybe (Natural.Natural, RollAdjustment.RollAdjustment)] -> Natural.Natural -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, [[Integer]])
 nightShiftRun rolls rerolls shifts index spell board =
   let drain :: Int -> Game.Type.Game ()
       drain n = do
         gs <- State.get
         Monad.unless (n <= 0 || null (TurnRegisters.stack (GameState.turn gs))) (Stack.resolveTop >> drain (n - 1))
+      script :: State.StateT GameState.GameState (Program.Program (Asked.Asked GameState.GameState)) ()
       script = S.cast S.alice spell >> Stack.resolveTop >> Engine.placePendingTriggers [] >> drain 8
       ((_, after), (_, _, _, shown)) = State.runState (Engine.runGame (nightShiftAnswer index) board script) (rolls, rerolls, shifts, [])
    in (after, reverse shown)
@@ -540,7 +544,7 @@ delinaRun rolls again board =
       (after, (_, asked)) = State.runState (go (const False) 24 board) (rolls, 0)
    in (atBlockers, after, asked)
 
-delinaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+delinaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 delinaSpec s registry = Spec.describe s "Delina" $ do
   let delinaCase rolls again = do
         delina <- S.printingOf s registry "Delina, Wild Mage"

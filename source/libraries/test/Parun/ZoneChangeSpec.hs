@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Parun.Engine.Resolve over the effects that move an object between zones or
 -- change a life total: library position, drawing, losing life, the life-total
@@ -14,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -94,7 +96,7 @@ arrangedBy reversing pid oids
 -- top. Two cards are his whole hand, so CR 609.3 takes both unasked, in hand
 -- order: handCards adds at the front, so the Island goes first and the Forest
 -- lands on it. Returns the resolved state.
-lengMindRotBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+lengMindRotBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
 lengMindRotBoard s registry reversing = do
   swamp <- S.printingOf s registry "Swamp"
   forest <- S.printingOf s registry "Forest"
@@ -118,7 +120,7 @@ lengMindRotBoard s registry reversing = do
 -- and an Ogre Sentry over a library of one Typhoid Rats; alice casts Day of
 -- Judgment, and both creatures go to the bottom of bob's library. Returns the
 -- resolved state.
-wheelJudgmentBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+wheelJudgmentBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
 wheelJudgmentBoard s registry reversing = do
   plains <- S.printingOf s registry "Plains"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -144,7 +146,7 @@ wheelJudgmentBoard s registry reversing = do
 -- Island, Swamp, Mountain and Forest from the top, then a Goblin Piker; alice
 -- casts Tome Scour at bob, and the five milled cards go to the bottom of that
 -- same library one by one. Returns the resolved state.
-wheelScourBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+wheelScourBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
 wheelScourBoard s registry reversing = do
   island <- S.printingOf s registry "Island"
   wheel <- S.printingOf s registry "Wheel of Sun and Moon"
@@ -168,7 +170,7 @@ wheelScourBoard s registry reversing = do
 -- draws the Piker, and Curate itself follows them under (CR 608.2n). She
 -- reverses the arrangement she is offered when
 -- `reversing`. Returns the resolved state.
-wheelCurateBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+wheelCurateBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
 wheelCurateBoard s registry reversing = do
   island <- S.printingOf s registry "Island"
   wheel <- S.printingOf s registry "Wheel of Sun and Moon"
@@ -206,7 +208,7 @@ reversedBatch oids = GraveyardArrangement.InOrder (reverse (zipWith const [0 ..]
 -- graveyard order set to `order`, or left at the game's default; alice casts Tome Scour at him, so the Sentry
 -- is milled first and the Mountain last, and bob gives `answer` any
 -- arrangement he is offered. Returns the resolved state and the Shapeshifter.
-shapeshifterScourBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe GraveyardOrder.GraveyardOrder -> ([ObjectId.ObjectId] -> GraveyardArrangement.GraveyardArrangement) -> m (GameState.GameState, ObjectId.ObjectId)
+shapeshifterScourBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe GraveyardOrder.GraveyardOrder -> ([ObjectId.ObjectId] -> GraveyardArrangement.GraveyardArrangement) -> m (GameState.GameState, ObjectId.ObjectId)
 shapeshifterScourBoard s registry order arrange = do
   island <- S.printingOf s registry "Island"
   shapeshifter <- S.printingOf s registry "Volrath's Shapeshifter"
@@ -226,7 +228,7 @@ shapeshifterScourBoard s registry order arrange = do
 -- bob controls a Goblin Piker and an Ogre Sentry, and arranges what he is
 -- offered with `answer`, his graveyard order Matters; alice casts Day of
 -- Judgment. Returns the resolved state.
-judgmentBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> ([ObjectId.ObjectId] -> GraveyardArrangement.GraveyardArrangement) -> m GameState.GameState
+judgmentBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> ([ObjectId.ObjectId] -> GraveyardArrangement.GraveyardArrangement) -> m GameState.GameState
 judgmentBoard s registry arrange = do
   plains <- S.printingOf s registry "Plains"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -247,7 +249,7 @@ judgmentBoard s registry arrange = do
 -- Island and Goblin Piker from the top and surveils both top cards into her
 -- graveyard, Plains first. Any graveyard arrangement she is offered she
 -- reverses. Returns the resolved state.
-curateBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+curateBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 curateBoard s registry = do
   island <- S.printingOf s registry "Island"
   curate <- S.printingOf s registry "Curate"
@@ -268,7 +270,7 @@ curateBoard s registry = do
 -- Lymph Sliver is destroyed; bob answers the redirect as given and any other
 -- seat asked answers the opposite. Returns the state and the two printings the
 -- assertions name.
-pulmonicBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> OptionalDecision.OptionalDecision -> m (GameState.GameState, Printing.Printing, Printing.Printing)
+pulmonicBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> OptionalDecision.OptionalDecision -> m (GameState.GameState, Printing.Printing, Printing.Printing)
 pulmonicBoard s registry decision = do
   pulmonic <- S.printingOf s registry "Pulmonic Sliver"
   lymph <- S.printingOf s registry "Lymph Sliver"
@@ -362,14 +364,14 @@ sindbadBoard sindbad top filler handLand handSpell =
 -- rather than quiet when the card offers a different number of them: a helper
 -- that silently did nothing is how this test would stay green while activating
 -- no ability at all.
-activateSole :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+activateSole :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 activateSole oid gs = case Activatable.abilitiesFor oid gs of
   [ability] ->
     let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability)
      in S.runPure S.identityAnswer activated Stack.resolveTop
   other -> error ("Parun.ZoneChangeSpec: expected exactly one activated ability, got " <> show (length other))
 
-zoneChangeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+zoneChangeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 zoneChangeSpec s registry = Spec.describe s "ZoneChange" $ do
   -- CR 121.2c: "If more than one player is instructed to draw cards, the
   -- active player performs all of their draws first, then each other player
@@ -750,7 +752,7 @@ zoneChangeSpec s registry = Spec.describe s "ZoneChange" $ do
     Spec.assertEqWith s "carol's graveyard holds her own rats" (namesIn Zone.Graveyard S.carol after) [Just (S.printingName rats)]
     Spec.assertEqWith s "CR 101.4: asked in turn order from the active player, not the controller" asked [S.alice, S.carol]
 
-drawCardSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+drawCardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 drawCardSpec s registry = Spec.describe s "DrawCard" $ do
   Spec.it s "CR 121.2 drawCard moves the top library card to hand" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -760,7 +762,7 @@ drawCardSpec s registry = Spec.describe s "DrawCard" $ do
     Spec.assertEqWith s "one card in hand" (S.handSize S.alice after) 1
     Spec.assertEqWith s "library empty" (Game.zoneMembers Zone.Library S.alice after) []
 
-loseLifeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+loseLifeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 loseLifeSpec s registry = Spec.describe s "LoseLife" $ do
   -- Both cases are Sign in Blood, the card that proves the opcode (#273): its
   -- two clauses share one target slot, so the player who draws is the player
@@ -799,7 +801,7 @@ lifeLosses gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeLost (LifeChange
 -- CR 701.12g. The life-for-power and life-for-toughness exchanges are the
 -- scenarios under data/scenarios/zone-change/cr-701-12g-*.json and
 -- cr-119-7-*.json.
-exchangeValuesSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+exchangeValuesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 exchangeValuesSpec s registry = Spec.describe s "ExchangeValues" $ do
   -- Serene Master, a 0/2, blocks alice's Hill Giant, a 3/3, and its trigger
   -- targets the Giant (CR 509.1g's BlockPartnerOfSource): the powers swap until
@@ -845,7 +847,7 @@ exchangeValuesSpec s registry = Spec.describe s "ExchangeValues" $ do
 -- opponent loses life, that player mills that many cards") for the loss side, so
 -- every case asserts which of the two fired -- and a set that wrote Player.life
 -- directly would leave both silent while every life total still came out right.
-setLifeTotalSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+setLifeTotalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 setLifeTotalSpec s registry =
   let -- Cast, then settle-and-resolve until the stack runs dry: the spell, then
       -- CR 603.6a's entry trigger, then whatever the life change itself
@@ -942,7 +944,7 @@ setLifeTotalSpec s registry =
 -- permutations a game can answer are data/scenarios/zone-change/; what stays
 -- here is an answer the scenario runner refuses before the engine sees it, and
 -- the offer and the elision, driven through Resolve.applyEffect directly.
-redistributeLifeTotalsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+redistributeLifeTotalsSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 redistributeLifeTotalsSpec s registry =
   let -- setLifeTotalSpec's driver: cast, then settle-and-resolve until the stack
       -- runs dry, so the spell and everything its life changes triggered all
@@ -981,6 +983,7 @@ redistributeLifeTotalsSpec s registry =
         pure (spellId, gs)
       -- The board a refused answer is checked against: nothing moved, and
       -- nothing was logged.
+      assertUntouched :: (Stack.HasCallStack) => GameState.GameState -> m ()
       assertUntouched after = do
         Spec.assertEqWith s "alice keeps her 27" (S.lifeOf S.alice after) (Just 27)
         Spec.assertEqWith s "bob keeps his 4" (S.lifeOf S.bob after) (Just 4)
@@ -1061,7 +1064,7 @@ redistributeLifeTotalsSpec s registry =
 -- the two legs differ in the index the interpreter answered with and in nothing
 -- else. Exiling the head of the hand unasked passes the second and fails the
 -- first.
-elkinLairSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+elkinLairSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 elkinLairSpec s registry =
   let -- S.addHandCard puts its card at the FRONT of the hand, so the list is
       -- stocked in reverse and index 0 is the first card named.
@@ -1149,7 +1152,7 @@ elkinLairSpec s registry =
 --
 -- The answerer casts the exiled Lightning Bolt the moment alice is offered it,
 -- so what the permission allows is read off bob's life.
-nextUpkeepSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+nextUpkeepSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 nextUpkeepSpec s registry =
   let -- alice in her main phase with priority, the rest of her turn scheduled.
       mainPhase gs =
@@ -1211,7 +1214,7 @@ nextUpkeepSpec s registry =
 -- player or planeswalker." (checked against api.scryfall.com, 2026-09-28).
 -- Aether Rift's cases are data/scenarios/zone-change/cr-701-9*-aether-rift-*.json
 -- and cr-118-12a-carol-pays-*.json.
-discardedThisWaySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+discardedThisWaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 discardedThisWaySpec s registry = Spec.describe s "CR 701.9a discarded this way" $ do
   let named = Just . CardName.MkCardName . Text.pack
   -- Cragganwick Cremator: two boards differing in the one card alice holds once
@@ -1245,7 +1248,7 @@ discardedThisWaySpec s registry = Spec.describe s "CR 701.9a discarded this way"
 -- A test-local answerer rather than the Board harness, whose vocabulary has no
 -- resolution-time subset choice: each leg pins the subset by position in the
 -- offer, so a fallback that happened to agree cannot answer for the engine.
-anyNumberDiscardSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+anyNumberDiscardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 anyNumberDiscardSpec s registry =
   let -- Cast the card and run the priority loop out under one answerer, keeping
       -- every response so "never asked" and "asked, answered nothing" differ.
@@ -1417,7 +1420,7 @@ anyNumberDiscardSpec s registry =
 -- Kindle the Carnage {1}{R}{R} Sorcery -- "Discard a card at random. If you do,
 -- Kindle the Carnage deals damage equal to that card's mana value to each
 -- creature. You may repeat this process any number of times."
-randomDiscardProcessSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+randomDiscardProcessSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards that share, announce or repeat" $ do
   -- Rites of Initiation off one Mountain. alice holds three other cards and
   -- controls a Goblin Piker (2/1); bob controls a Llanowar Elves (1/1), which
@@ -1509,7 +1512,7 @@ randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards
 -- Trade Secrets {1}{U}{U} Sorcery -- "Target opponent draws two cards, then you
 -- draw up to four cards. That opponent may repeat this process as many times as
 -- they choose."
-repeatProcessSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+repeatProcessSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 repeatProcessSpec s registry = Spec.describe s "CR 608.2d processes a player may repeat" $ do
   -- Trade Secrets off three Islands, aimed at carol rather than bob, so "that
   -- opponent" is not the one APNAP order reaches first. Whoever is asked to
@@ -1538,7 +1541,7 @@ repeatProcessSpec s registry = Spec.describe s "CR 608.2d processes a player may
     Spec.assertEqWith s "bob drew nothing" (S.handSize S.bob after) 0
     Spec.assertEqWith s "CR 608.2d alice named each run's number" numbers [Response.ChoseNumber 6, Response.ChoseNumber 6]
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   zoneChangeSpec s registry
   discardedThisWaySpec s registry

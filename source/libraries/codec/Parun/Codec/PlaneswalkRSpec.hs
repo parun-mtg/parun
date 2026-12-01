@@ -1,6 +1,7 @@
 module Parun.Codec.PlaneswalkRSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlaneswalkR as PlaneswalkR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlaneswalkR" $ do
   -- Susan Foreman's shape: any cause, so the key is elided.
   Spec.it s "any cause" $

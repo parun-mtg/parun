@@ -1,6 +1,7 @@
 module Parun.Codec.ManaSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Mana as Mana
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -31,7 +32,7 @@ plainJson :: String -> String
 plainJson manaType =
   "{\"manaType\":" <> manaType <> ",\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Mana" $ do
   -- CR 106.4: an empty pool, which is what every player has at the end of every
   -- step and phase -- that rule's own "each player's mana pool empties".

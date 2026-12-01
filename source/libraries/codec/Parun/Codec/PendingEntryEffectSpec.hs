@@ -1,6 +1,7 @@
 module Parun.Codec.PendingEntryEffectSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PendingEntryEffect" $ do
   -- CR 614.1c: the program, plus the environment read at APPLICATION. The
   -- controller is not the permanent's owner and cannot be re-derived at drain

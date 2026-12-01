@@ -2,12 +2,15 @@ module Parun.CommandLineSpec where
 
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Spec as Spec
+import qualified Parun.Trustworthy.Directory as Directory
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified System.Console.GetOpt as GetOpt
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.CommandLine" $ do
   Spec.describe s "options" $ do
     Spec.it s "reads each option, in order, and the positional arguments among them" $
@@ -26,9 +29,25 @@ spec s = Spec.describe s "Parun.CommandLine" $ do
       Spec.assertEq s (checked [] (Just 1) ["a", "b", "c"]) (Left "unexpected argument: b")
     Spec.it s "takes any number of arguments when no most is given" $
       Spec.assertEq s (checked [] Nothing ["a", "b", "c"]) (Right ())
+
+  Spec.describe s "withData" $ do
+    Spec.it s "takes a config whose data directory is one" $ do
+      present <- Directory.getTemporaryDirectory
+      result <- found (False, DataRoot.MkDataRoot present)
+      Spec.assertEq s result (Right (False, DataRoot.MkDataRoot present))
+    Spec.it s "refuses a config whose data directory is missing, naming it" $ do
+      missing <- fmap (<> "/parun-no-such-data") Directory.getTemporaryDirectory
+      result <- found (False, DataRoot.MkDataRoot missing)
+      Spec.assertEq s result (Left ("not a data directory: " <> missing))
+    Spec.it s "takes a missing directory when the usage is asked for" $ do
+      missing <- fmap (<> "/parun-no-such-data") Directory.getTemporaryDirectory
+      result <- found (True, DataRoot.MkDataRoot missing)
+      Spec.assertEq s result (Right (True, DataRoot.MkDataRoot missing))
   where
     parsed :: [String] -> Either String ([String], [String])
     parsed = Bifunctor.first shown . CommandLine.options [GetOpt.Option "x" [] (GetOpt.ReqArg id "N") "", GetOpt.Option [] ["why"] (GetOpt.ReqArg id "N") ""]
     checked :: [String] -> Maybe Natural.Natural -> [String] -> Either String ()
     checked required most = Bifunctor.first shown . CommandLine.positionals required most
+    found :: (Bool, DataRoot.DataRoot) -> IO (Either String (Bool, DataRoot.DataRoot))
+    found = fmap (Bifunctor.first shown) . Exception.try . CommandLine.withData fst snd
     shown (Exception.SomeException e) = Exception.displayException e

@@ -23,6 +23,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
@@ -112,7 +113,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Web.Question
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Play" $ do
   Spec.it s "CR 122.1 a counter is told by the name the card prints" $
     Spec.assertEq
@@ -450,7 +451,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "over the line protocol" (Config.unplayed PlayOptions.none {PlayOptions.json = True} 2) Nothing
 
 -- A game after setup: alice red, bob green, hands drawn.
-started :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+started :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 started s registry = do
   matchup <- BotSpec.bears s registry
   pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
@@ -501,7 +502,7 @@ pickedIn :: Heard -> [Natural.Natural]
 pickedIn heard = [n | n <- [1, 2, 3], Text.pack ("Seat " <> show n <> " was picked at random to choose who plays first.") `elem` said heard]
 
 -- | Command.game, which runs in IO.
-gameSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
+gameSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
 gameSpec s registry = Spec.describe s "Play.Command" $ do
   Spec.it s "a game's saved scenario names what it was played with" $ do
     let seed = Generator.key (S.seeded 7)
@@ -596,7 +597,8 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     let seed = Generator.key (S.seeded 7)
         options = PlayOptions.none {PlayOptions.first = Just 1, PlayOptions.goldfish = Set.fromList [1, 2]}
     (_, recorded) <- Command.game (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) options Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
-    let exchange request = Exception.throwIO (Command.MkConceded (Question.seat (Request.question request)))
+    let exchange :: (Stack.HasCallStack) => Request.Request -> IO a
+        exchange request = Exception.throwIO (Command.MkConceded (Question.seat (Request.question request)))
     branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) PlayOptions.none {PlayOptions.goldfish = Set.singleton 1} Search.known reference recorded 0 seed
     Spec.assertEqWith s "the game stops" (fmap fst branched) (Left (Text.pack "conceded"))
 

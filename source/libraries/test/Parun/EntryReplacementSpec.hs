@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Damage as Damage
@@ -66,7 +67,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
-riotSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+riotSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 riotSpec s registry = Spec.describe s "Riot (CR 702.136)" $ do
   -- THE CHOICE IS THE ANSWERER'S. Both outcomes above are reachable only through
   -- a prompt, and the prompt is never elided: CR 702.136a's two halves are
@@ -192,7 +193,7 @@ sunburstBoard lands card =
 -- colours are 3 counters where three Plains are 1 (mana spent is not colours
 -- spent), and the Goblet's five lands carry four colours (its charge counters
 -- are 4, not 5 and not 0).
-sunburstSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+sunburstSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sunburstSpec s registry =
   let enters = PreventionSpec.castAndResolve S.aggressiveAnswer
       myrIn = PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Suntouched Myr")
@@ -233,7 +234,7 @@ sunburstSpec s registry =
 -- event, exactly as Parun.TriggerSpec's Furious Spinesplitter group does -- and
 -- everything downstream of the record is the card's own, driven through a real
 -- cast and a real resolution.
-bloodthirstSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bloodthirstSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bloodthirstSpec s registry =
   let hit src target amount gs =
         S.runPure
@@ -375,7 +376,7 @@ bloodthirstSpec s registry =
 -- The amount is 3, which is neither the Doll's power (0) nor its toughness (1)
 -- nor the {T} ability's 1, so a payload reading a characteristic instead of CR
 -- 603.2's captured binding fails rather than passing by luck.
-stuffyDollSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+stuffyDollSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 stuffyDollSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       settleAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
@@ -493,7 +494,7 @@ stuffyDollSpec s registry =
 -- Every count is chosen so the three readings differ: three energy is six
 -- doubled, one halved and three unreplaced, and one poison counter is two, zero
 -- and one.
-vorinclexSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+vorinclexSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 vorinclexSpec s registry = Spec.describe s "Vorinclex, Monstrous Raider (CR 122.1)" $ do
   let -- THREE seats: at two, "an opponent" and "the other player" are the same
       -- seat, and carol is what tells CR 122.6a's putter apart from a reading
@@ -603,7 +604,7 @@ vorinclexSpec s registry = Spec.describe s "Vorinclex, Monstrous Raider (CR 122.
 --
 -- Three seats, so the praetor's controller can be a third party to the placement
 -- rather than always one of its two ends.
-damageCountersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+damageCountersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.3b, CR 120.3d)" $ do
   let -- alice attacks bob with one Ichor Rats; `watcher` seats that card under that
       -- player, Nothing being the control board. bob gets one creature per printing
@@ -737,7 +738,7 @@ damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.
 --
 -- Every assertion reads a permanent on the BATTLEFIELD: a token that left it
 -- would cease to exist (CR 111.7) and take the assertion with it.
-entryCountersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+entryCountersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 entryCountersSpec s registry = Spec.describe s "The counters a Create says its token enters with (CR 122.6)" $ do
   let incubatorName = CardName.MkCardName (Text.pack "Incubator Token")
       -- BOTH seats hold five untapped Islands, so `caster` moves who is paying and
@@ -807,7 +808,7 @@ entryCountersSpec s registry = Spec.describe s "The counters a Create says its t
 --
 -- The returned card is read by NAME: CR 400.7 mints a new object as it leaves
 -- the graveyard, so the id the fixture buried names nothing on the battlefield.
-perennationSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+perennationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 perennationSpec s registry = Spec.describe s "Perennation (CR 614.5)" $ do
   let pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
       hexproofs = PreventionSpec.countersOn (CounterKind.Keyword (Keyword.Hexproof Nothing))
@@ -877,7 +878,7 @@ perennationSpec s registry = Spec.describe s "Perennation (CR 614.5)" $ do
 -- so a second opportunity would move the kinds apart. What differs is where the
 -- counters come from: here the entering permanent's own text (CR 614.1c), which
 -- is the half the multi-kind row is for.
-toolkitSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+toolkitSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 toolkitSpec s registry = Spec.describe s "Agent's Toolkit (CR 614.1c)" $ do
   let toolkitName = CardName.MkCardName (Text.pack "Agent's Toolkit")
       -- All four kinds the row names, read off the permanent that entered.
@@ -939,7 +940,7 @@ toolkitOrders seasonFirst seasonId p = case p of
 -- ever asked for one, would move the two kinds of counter apart. Stateful rather
 -- than a pure Prompt r -> r for that reason: the two orders are structurally
 -- identical, and a pure answerer would answer them the same way and see nothing.
-ordersEntry :: Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> State.State Int r
+ordersEntry :: (Stack.HasCallStack) => Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> State.State Int r
 ordersEntry seasonFirst seasonId p = case p of
   Prompt.ChooseReplacement _ _ entries -> do
     asked <- State.get
@@ -978,7 +979,7 @@ ordersEntry seasonFirst seasonId p = case p of
 -- Seven and five and two and one are distinct, and the readout is doubled: the
 -- counters themselves, and the CR 613.4c power and toughness they move in
 -- layer 613.1g (4/5 against the printed 2/3).
-dustAnimusSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dustAnimusSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dustAnimusSpec s registry = Spec.describe s "Dust Animus (CR 614.1c)" $ do
   let animusName = CardName.MkCardName (Text.pack "Dust Animus")
       countsOn oid gs =
@@ -1055,7 +1056,7 @@ dustAnimusSpec s registry = Spec.describe s "Dust Animus (CR 614.1c)" $ do
 -- Conjurer's Bauble rather than a third Bonesplitter: distinct names make
 -- `newestNamed` name the entering permanent rather than trust an id order, and
 -- {1} keeps the mana apart from the Lockdown's {2}{W} out of four Plains.
-magneticLockdownSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+magneticLockdownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 magneticLockdownSpec s registry = Spec.describe s "Synthetic Magnetic Lockdown (CR 614.12a)" $ do
   let baubleName = CardName.MkCardName (Text.pack "Conjurer's Bauble")
       splitterName = CardName.MkCardName (Text.pack "Bonesplitter")
@@ -1127,7 +1128,7 @@ magneticLockdownSpec s registry = Spec.describe s "Synthetic Magnetic Lockdown (
 -- Two rather than one Goblin Piker per seat so that those five are five different
 -- numbers, and a face-down permanent is CR 708.2a's 2/2, so three is not a
 -- toughness on the board either.
-printlifterSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+printlifterSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 printlifterSpec s registry = Spec.describe s "The counters a Create says its token enters with (CR 122.6)" $ do
   let oozeTokenName = CardName.MkCardName (Text.pack "Ooze Token")
       -- The permanent a move added to the battlefield, or Nothing when it added
@@ -1195,7 +1196,7 @@ printlifterSpec s registry = Spec.describe s "The counters a Create says its tok
 -- bob holds a Piker of his own over a Mountain and a Plains. The three cases
 -- below are the SAME board and differ in one action each: whether the ability
 -- resolved before the Piker was cast, and whose Piker it was.
-zameckGuildmageSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+zameckGuildmageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 zameckGuildmageSpec s registry = Spec.describe s "Zameck Guildmage (CR 614.3)" $ do
   let pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
       board = do
@@ -1255,7 +1256,7 @@ zameckGuildmageSpec s registry = Spec.describe s "Zameck Guildmage (CR 614.3)" $
 
 -- CR 702.38: amplify, on Feral Throwback ({4}{G}{G} 3/3 Beast, "Amplify 2" and
 -- provoke). Its gameplay cases are scenarios under data/scenarios/entry-replacement.
-amplifySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+amplifySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 amplifySpec s _ = Spec.describe s "Amplify (CR 702.38)" $ do
   -- CR 702.38b: "if a creature has multiple instances of amplify, each one
   -- works separately." Asserted at the mint rather than at gameplay level,
@@ -1268,7 +1269,7 @@ amplifySpec s _ = Spec.describe s "Amplify (CR 702.38)" $ do
       (Keyword.Engine.mintedReplacementsFor (Keyword.Amplify 2) 2)
       (replicate 2 (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.Amplify 2))))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   riotSpec s registry
   bloodthirstSpec s registry

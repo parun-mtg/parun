@@ -2,6 +2,7 @@ module Parun.Codec.CombatSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Combat as Combat
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -48,7 +49,7 @@ empty =
 emptyJson :: String
 emptyJson = "{\"struckFirst\":null}"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Combat" $ do
   -- CR 511.3's cleared record.
   Spec.it s "a cleared combat" $

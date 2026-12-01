@@ -3,6 +3,7 @@ module Parun.Codec.AsCopySpec where
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AsCopy as AsCopy
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -32,7 +33,7 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AsCopy" $ do
   -- CR 707.5: Clone's "any creature", excepting nothing -- the empty exception
   -- list is defaulted away.

@@ -1,5 +1,6 @@
 module Parun.Codec.ActingPermanentSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActingPermanent as ActingPermanent
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActingPermanent" $ do
   Spec.it s "Self" $
     Common.assertCodec

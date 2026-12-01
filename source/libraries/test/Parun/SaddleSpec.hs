@@ -21,6 +21,7 @@
 module Parun.SaddleSpec where
 
 import qualified Data.List as List
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Registry as Registry
@@ -70,12 +71,12 @@ saddleable mountId gs = case saddleAbility mountId gs of
   Nothing -> False
   Just ability -> Activatable.activatable S.alice mountId ability gs
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Saddle" $ do
   saddleCostSpec s registry
 
 -- CR 702.171a's cost and its rider.
-saddleCostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+saddleCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 saddleCostSpec s registry = Spec.describe s "SaddleCost" $ do
   -- Rule 702.171a's "other". The Bighorn is an untapped power-3 creature alice
   -- controls -- every word of the criterion but that one -- so without "other" it

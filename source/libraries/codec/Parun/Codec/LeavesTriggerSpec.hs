@@ -3,6 +3,7 @@ module Parun.Codec.LeavesTriggerSpec where
 import qualified Data.Either as Either
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LeavesTrigger as LeavesTrigger
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -18,7 +19,7 @@ import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LeavesTrigger" $ do
   Spec.it s "writes no key for the defaults" $
     Common.assertCodec s LeavesTrigger.codec LeavesTrigger.defaultValue " {} "

@@ -1,5 +1,6 @@
 module Parun.Codec.ChosenCardInHandSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -16,7 +17,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChosenCardInHand" $ do
   -- Elvish Piper's "a creature card from your hand": CR 402.3 makes the one
   -- PlayerRef both the chooser and the hand, and the Filter is what narrows the

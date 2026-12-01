@@ -42,6 +42,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Cast as Cast
@@ -127,10 +128,10 @@ mishrasFoundry = CardName.MkCardName (Text.pack "Mishra's Foundry")
 islandName :: CardName.CardName
 islandName = CardName.MkCardName (Text.pack "Island")
 
-namesIn :: Zone.Zone -> GameState.GameState -> [CardName.CardName]
+namesIn :: (Stack.HasCallStack) => Zone.Zone -> GameState.GameState -> [CardName.CardName]
 namesIn zone gs = fmap (\oid -> S.soleFaceName oid gs) (Game.zoneMembers zone S.alice gs)
 
-namedIn :: CardName.CardName -> Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
+namedIn :: (Stack.HasCallStack) => CardName.CardName -> Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
 namedIn name zone gs = filter (\oid -> S.soleFaceName oid gs == name) (Game.zoneMembers zone S.alice gs)
 
 -- Whole steps until `phase` is current, bounded like Parun.Support's combatGame.
@@ -141,7 +142,7 @@ runStepsUntil phase =
         Monad.unless (n <= (0 :: Int) || TurnRegisters.phase (GameState.turn gs) == phase || Maybe.isJust (GameState.result gs)) (Engine.runStep >> go (n - 1))
    in go 24
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Conjure" $ do
   -- Emporium Thopterist ({1}{U} Creature -- Vedalken Artificer, "Thopters you
   -- control get +2/+0. At the beginning of your upkeep, conjure a card named
@@ -607,13 +608,13 @@ libraryOf :: GameState.GameState -> Seq.Seq ObjectId.ObjectId
 libraryOf gs = Map.findWithDefault Seq.empty S.alice (GameState.library gs)
 
 -- Where a card of this name sits in alice's library, 0 being the top.
-libraryIndexOf :: CardName.CardName -> GameState.GameState -> Maybe Int
+libraryIndexOf :: (Stack.HasCallStack) => CardName.CardName -> GameState.GameState -> Maybe Int
 libraryIndexOf name gs = Seq.findIndexL (\oid -> S.soleFaceName oid gs == name) (libraryOf gs)
 
 -- Settle the pending trigger and resolve it, looking card names up in
 -- `reference` and answering every Prompt.RandomNumber with `depth`. The reaches
 -- randomness was asked over come back in order.
-conjureDepthRun :: [Card.Card] -> Numeric.Natural.Natural -> GameState.GameState -> (GameState.GameState, [Numeric.Natural.Natural])
+conjureDepthRun :: (Stack.HasCallStack) => [Card.Card] -> Numeric.Natural.Natural -> GameState.GameState -> (GameState.GameState, [Numeric.Natural.Natural])
 conjureDepthRun reference depth board =
   let fixture = S.fixtureRegistry reference
       answer :: Asked.Asked GameState.GameState r -> State.State [Numeric.Natural.Natural] r
@@ -622,6 +623,7 @@ conjureDepthRun reference depth board =
           State.modify' (reach :)
           pure depth
         p -> pure (S.identityAnswer p)
+      run :: State.State [Numeric.Natural.Natural] ((), GameState.GameState)
       run = do
         (_, settled) <- Engine.runGameAsked (Interpreter.lookingUpCards fixture S.unreachableCorpus answer) board Engine.settleForPriority
         Engine.runGameAsked (Interpreter.lookingUpCards fixture S.unreachableCorpus answer) settled Engine.priorityLoop
@@ -642,7 +644,7 @@ ancientVendetta = CardName.MkCardName (Text.pack "Ancient Vendetta")
 -- answered with the first of Goblin Piker, Ancient Vendetta and Giant Spider
 -- offered, FILTERED out of the offer, and the head otherwise; every offer is
 -- logged.
-fearOfChangeRun :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> Bool -> m (GameState.GameState, [[CardName.CardName]])
+fearOfChangeRun :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> Bool -> m (GameState.GameState, [[CardName.CardName]])
 fearOfChangeRun s registry withPiker lying = do
   fear <- S.printingOf s registry "Fear of Change"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -656,7 +658,7 @@ fearOfChangeRun s registry withPiker lying = do
           State.modify' (NonEmpty.toList offered :)
           pure (Maybe.fromMaybe (NonEmpty.head offered) (List.find (`elem` NonEmpty.toList offered) [goblinPiker, ancientVendetta, giantSpider]))
         p -> pure (S.identityAnswer p)
-      asking :: Asked.Asked GameState.GameState r -> State.State [[CardName.CardName]] r
+      asking :: (Stack.HasCallStack) => Asked.Asked GameState.GameState r -> State.State [[CardName.CardName]] r
       asking asked = case Asked.prompt asked of
         Prompt.ReferenceCards {}
           | lying -> pure (fmap S.nameOf reference)
@@ -689,7 +691,7 @@ aimingAtAll oids p = case p of
 -- A Clone resolved as a copy of `original`, then duplicated into alice's hand
 -- by Sinister Reflections: the duplicate and the board, the original and the
 -- Clone still on the battlefield.
-conjuredDuplicate :: Printing.Printing -> Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> Maybe (ObjectId.ObjectId, GameState.GameState)
+conjuredDuplicate :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> Maybe (ObjectId.ObjectId, GameState.GameState)
 conjuredDuplicate clone reflections original board0 = do
   let (_, staged) = S.spellOnStack clone S.alice board0
       entered = S.settleSba (copyingPiker original staged)
@@ -720,7 +722,7 @@ copyingPiker oid gs =
 -- The battlefield objects whose PRINTED card is Clone, which is what tells the
 -- copy from the Piker it copied -- every projected characteristic of the two is
 -- the same.
-clonesOnBattlefield :: GameState.GameState -> [ObjectId.ObjectId]
+clonesOnBattlefield :: (Stack.HasCallStack) => GameState.GameState -> [ObjectId.ObjectId]
 clonesOnBattlefield gs = filter (\oid -> S.soleFaceName oid gs == cloneName) (Game.zoneMembers Zone.Battlefield S.alice gs)
 
 -- Is casting this card as the named half among alice's legal actions, with

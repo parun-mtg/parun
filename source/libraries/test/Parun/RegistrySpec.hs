@@ -13,6 +13,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
@@ -22,6 +23,7 @@ import qualified Parun.Support as S
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Printing as Printing
 
@@ -64,7 +66,7 @@ withInvalidUtf8Corpus label action = do
 -- Takes the build itself rather than any IO action: fileRegistry's result is
 -- polymorphic in the lookup monad, and a case that only ever throws never
 -- settles it, so naming Registry IO here is what makes these calls unambiguous.
-expectException :: (Exception.Exception e, Eq e) => Spec.Spec IO n -> String -> e -> IO (Registry.Registry IO) -> IO ()
+expectException :: (Stack.HasCallStack, Exception.Exception e, Eq e) => Spec.Spec IO n -> String -> e -> IO (Registry.Registry IO) -> IO ()
 expectException s label expected action = do
   result <- Exception.try action
   case result of
@@ -73,7 +75,7 @@ expectException s label expected action = do
 
 -- The problems an InvalidCorpus carries, for the cases that assert on their
 -- content: the lookup or enumeration that reached them must answer one.
-problemsOf :: Spec.Spec IO n -> String -> IO (Either InvalidCorpus.InvalidCorpus a) -> IO [String]
+problemsOf :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> IO (Either InvalidCorpus.InvalidCorpus a) -> IO [String]
 problemsOf s label action = do
   result <- action
   case result of
@@ -89,16 +91,16 @@ found = fmap (fmap Maybe.isJust)
 faceNames :: Card.Type.Card -> [CardName.CardName]
 faceNames = fmap Face.name . NonEmpty.toList . Card.Type.faces
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
-spec s = Spec.describe s "Parun.Registry" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> n ()
+spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   Spec.it s "a card loads by its real name" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     withCorpus "by-name" [("goblin-piker.json", piker)] $ \_ registry -> do
       p <- S.printingOf s registry "Goblin Piker"
       Spec.assertEq s (S.nameOf $ Printing.card p) . CardName.MkCardName $ Text.pack "Goblin Piker"
 
   Spec.it s "the same card loads by its slug -- slugify is idempotent" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     withCorpus "by-slug" [("goblin-piker.json", piker)] $ \_ registry -> do
       byName <- Registry.named registry "Goblin Piker"
       bySlug <- Registry.named registry "goblin-piker"
@@ -108,7 +110,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- string the file is named for, so a lookup by either half's own name is a
   -- map hit under its own key, the same as any other name (#649).
   Spec.it s "CR 709.4a a split card is found by either of its names" $ do
-    waxWane <- S.waxWaneJson
+    waxWane <- S.waxWaneJson dataRoot
     withCorpus "split-by-either-name" [("wax-wane.json", waxWane)] $ \_ registry -> do
       byLeft <- Registry.named registry "Wax"
       byRight <- Registry.named registry "Wane"
@@ -132,8 +134,9 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- Notorious Auntie -- and a lookup by it reaches that one file once, not
   -- once per occurrence, which would read as the card claiming the name twice.
   Spec.it s "a name whose words recur in its file's name reaches that file once" $ do
-    waxWane <- S.waxWaneJson
-    let recurring = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax Wane\"") waxWane
+    waxWane <- S.waxWaneJson dataRoot
+    let recurring :: Text.Text
+        recurring = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax Wane\"") waxWane
     Spec.assertBool s (recurring /= waxWane) "the fixture's back face was actually renamed"
     withCorpus "recurring" [("wax-wax-wane.json", recurring)] $ \_ registry -> do
       byWord <- found (Registry.named registry "Wax")
@@ -142,7 +145,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- The registry reads every file's bytes when it is built and parses them
   -- later, so a file that vanishes in between is still there to parse.
   Spec.it s "a card's file is read when the registry is built: it is still found once its file has vanished" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     withCorpus "cached" [("goblin-piker.json", piker)] $ \root registry -> do
       Directory.removeFile (root <> "/goblin-piker.json")
       afterwards <- found (Registry.named registry "Goblin Piker")
@@ -165,8 +168,8 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- file named for neither, which is what shows they resolve without the
   -- fallback over the whole root, which would reach the malformed file.
   Spec.it s "a lookup that reaches a malformed file fails, naming it, and one that does not still answers" $ do
-    piker <- S.pikerJson
-    waxWane <- S.waxWaneJson
+    piker <- S.pikerJson dataRoot
+    waxWane <- S.waxWaneJson dataRoot
     withCorpus "malformed" [("goblin-piker.json", piker), ("wax-wane.json", waxWane), ("bird-maiden.json", Text.pack "{oh no")] $ \root registry -> do
       problems <- problemsOf s "malformed" (Registry.named registry "Bird Maiden")
       Spec.assertEqWith s "one problem, for the one bad file" (length problems) 1
@@ -192,7 +195,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- Enumeration reaches every file, so it is refused over a root holding one
   -- that will not parse rather than quietly listing the rest.
   Spec.it s "the pool's cards are refused over a root holding a malformed file" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     withCorpus "cards-malformed" [("goblin-piker.json", piker), ("bird-maiden.json", Text.pack "{oh no")] $ \root registry -> do
       problems <- problemsOf s "cards-malformed" (Registry.cards registry)
       Spec.assertBool s (any (List.isInfixOf (root <> "/bird-maiden.json")) problems) ("names the path: " <> show problems)
@@ -204,8 +207,8 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- of its name: Synthetic Destiny is a real card whose file name starts like
   -- every synthetic's.
   Spec.it s "the pool's cards leave out a card marked synthetic, whatever its name" $ do
-    destiny <- S.committedJson "synthetic-destiny.json"
-    engine <- S.committedJson "synthetic-alms-engine.json"
+    destiny <- S.committedJson dataRoot "synthetic-destiny.json"
+    engine <- S.committedJson dataRoot "synthetic-alms-engine.json"
     withCorpus "cards-synthetic" [("synthetic-destiny.json", destiny), ("synthetic-alms-engine.json", engine)] $ \_ registry -> do
       listed <- Registry.cards registry
       Spec.assertEqWith s "only the real card" (fmap (fmap S.nameOf) listed) (Right [CardName.MkCardName (Text.pack "Synthetic Destiny")])
@@ -216,7 +219,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- for. Over the corpus parun ships, Parun.EffectLintSpec's "no two cards own
   -- one name" holds this for every name.
   Spec.it s "a lookup reaching two cards that claim its name fails, naming both" $ do
-    waxWane <- S.waxWaneJson
+    waxWane <- S.waxWaneJson dataRoot
     withCorpus "ambiguous" [("wax-wane.json", waxWane), ("wane-wax.json", waxWane)] $ \root registry -> do
       problems <- problemsOf s "ambiguous" (Registry.named registry "Wax")
       Spec.assertBool s (any (List.isInfixOf "wax") problems) ("names the ambiguous name: " <> show problems)
@@ -227,8 +230,8 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- prepare spell's name is not one it has, and the card that does have it
   -- answers for it.
   Spec.it s "CR 723.4 a card owning a name outranks a prepare spell holding it" $ do
-    aviator <- S.aviatorJson
-    jump <- S.jumpJson
+    aviator <- S.aviatorJson dataRoot
+    jump <- S.jumpJson dataRoot
     withCorpus "owned-over-alternative" [("encouraging-aviator-jump.json", aviator), ("jump.json", jump)] $ \_ registry -> do
       byShared <- Registry.named registry "Jump"
       Spec.assertEqWith s "the instant answers" (fmap (fmap faceNames) byShared) (Right (Just [CardName.MkCardName (Text.pack "Jump")]))
@@ -238,7 +241,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- CR 723.5: a player may choose a prepare spell's name, so with no card
   -- owning it the name still answers for the preparation card.
   Spec.it s "CR 723.5 a prepare spell's name no card owns answers for its card" $ do
-    aviator <- S.aviatorJson
+    aviator <- S.aviatorJson dataRoot
     withCorpus "alternative-alone" [("encouraging-aviator-jump.json", aviator)] $ \_ registry -> do
       byAlternative <- Registry.named registry "Jump"
       Spec.assertEqWith s "the Aviator answers" (fmap (fmap faceNames) byAlternative) (Right (Just (fmap (CardName.MkCardName . Text.pack) ["Encouraging Aviator", "Jump"])))
@@ -248,8 +251,9 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- is not broken. Interpreter.chosenCard answers the name for CR 723.5
   -- (Parun.PreparationSpec's Seed Suture case).
   Spec.it s "CR 723.4 a name two cards hold only as an alternative is no card's" $ do
-    aviator <- S.aviatorJson
-    let other = Text.replace (Text.pack "\"name\": \"Encouraging Aviator\"") (Text.pack "\"name\": \"Other Aviator\"") aviator
+    aviator <- S.aviatorJson dataRoot
+    let other :: Text.Text
+        other = Text.replace (Text.pack "\"name\": \"Encouraging Aviator\"") (Text.pack "\"name\": \"Other Aviator\"") aviator
     Spec.assertBool s (other /= aviator) "the fixture's front face was actually renamed"
     withCorpus "shared-alternative" [("encouraging-aviator-jump.json", aviator), ("other-aviator-jump.json", other)] $ \_ registry -> do
       byShared <- Registry.named registry "Jump"
@@ -263,8 +267,9 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- (Wane renamed to Wax) rather than by editing data/cards, since a card
   -- that offends a lint must not be a card file parun ships.
   Spec.it s "a lookup reaching a card that repeats a face name fails, naming it" $ do
-    waxWane <- S.waxWaneJson
-    let selfRepeating = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax\"") waxWane
+    waxWane <- S.waxWaneJson dataRoot
+    let selfRepeating :: Text.Text
+        selfRepeating = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax\"") waxWane
     withCorpus "self-repeating" [("wax-wane.json", selfRepeating)] $ \root registry -> do
       problems <- problemsOf s "self-repeating" (Registry.named registry "Wax")
       Spec.assertBool s (any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the file: " <> show problems)
@@ -287,8 +292,9 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- differ is what keeps the case from passing vacuously if the file's
   -- formatting changes under it.
   Spec.it s "CR 400.1 a lookup reaching a card dividing a shared zone between players fails" $ do
-    nightmare <- S.nightmareJson
-    let divided =
+    nightmare <- S.nightmareJson dataRoot
+    let divided :: Text.Text
+        divided =
           Text.replace
             (Text.pack "\"value\": \"AnyPlayer\"")
             (Text.pack "\"value\": \"You\"")
@@ -307,7 +313,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- file is named for Goblin Piker here, so finding it is the fallback over
   -- the whole root.
   Spec.it s "a card is found by its own name, and never by its file name" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     withCorpus "misfiled" [("bird-maiden.json", piker)] $ \_ registry -> do
       byOwnName <- found (Registry.named registry "Goblin Piker")
       Spec.assertEqWith s "found by the name the card has" byOwnName (Right True)
@@ -338,7 +344,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
   -- file that will not parse is a reported Left rather than a thrown exception
   -- -- one pass names every bad file instead of dying on the first.
   Spec.it s "loadRoot pairs every card file with what its bytes mean" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     S.withCorpusDir
       "load-root"
       [ ("goblin-piker.json", piker),
@@ -352,7 +358,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
         Spec.assertEqWith s "and the bad one is reported, not thrown" (length (Maybe.mapMaybe (\entry -> case snd entry of Left reason -> Just reason; Right _ -> Nothing) loaded)) 1
 
   Spec.it s "loadBundle answers what loadRoot does over the same files" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     let files = [("goblin-piker.json", piker), ("bird-maiden.json", Text.pack "{oh no"), ("README.md", Text.pack "not a card")]
     S.withCorpusDir "load-bundle" files $ \root -> do
       loaded <- Registry.loadRoot root
@@ -361,7 +367,7 @@ spec s = Spec.describe s "Parun.Registry" $ do
       Spec.assertEq s (Registry.loadBundle root bundle) loaded
 
   Spec.it s "loadBundles over slices answers what loadRoot does over the same files" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     let files = [("goblin-piker.json", piker), ("bird-maiden.json", Text.pack "{oh no"), ("README.md", Text.pack "not a card")]
     S.withCorpusDir "load-bundles" files $ \root -> do
       loaded <- Registry.loadRoot root

@@ -1,3 +1,5 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 -- Covers Parun.Scenario: what placing a board guarantees and what it does not,
 -- how an entry is keyed to a moment and matched to a prompt, when a check runs,
 -- and which scenario mistakes are reported rather than silently absorbed. The
@@ -20,6 +22,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
@@ -53,6 +56,7 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostStep as CostStep
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Discrepancy as Discrepancy
 import qualified Parun.Types.EndingStep as EndingStep
@@ -91,7 +95,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.When as When
 import qualified Parun.Types.XDecision as XDecision
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Scenario" $ do
   Spec.it s "a board is structurally coherent but not implicitly settled" $ do
     let piker = CardName.MkCardName (Text.pack "Goblin Piker")
@@ -887,8 +891,8 @@ spec s registry = Spec.describe s "Scenario" $ do
 -- emits for it, and runs clean.
 -- The corpus is one directory per source spec, so a root's scenarios are every
 -- .json file beneath it, ascending by path.
-loadSpec :: (Monad n) => Spec.Spec IO n -> n ()
-loadSpec s = Spec.describe s "Parun.Scenario.Load" $ do
+loadSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> n ()
+loadSpec dataRoot s = Spec.describe s "Parun.Scenario.Load" $ do
   Spec.it s "listRoot finds scenarios in subdirectories, ascending by path" $ do
     found <- S.withCorpusDir "scenario-load-nested" [("b.json", Text.pack "{}"), ("notes.txt", Text.empty)] $ \dir -> do
       Directory.createDirectoryIfMissing True (dir <> "/sub")
@@ -905,8 +909,8 @@ loadSpec s = Spec.describe s "Parun.Scenario.Load" $ do
 
   -- The web client's replay lists it first (Parun.Web.Replay.picker).
   Spec.it s "the replay's manifest names only scenarios that exist" $ do
-    root <- Load.defaultRoot
-    contents <- Load.manifestPath >>= ByteString.readFile
+    let root = Load.rootIn dataRoot
+    contents <- ByteString.readFile (Load.manifestPath dataRoot)
     themes <- either (Spec.assertFailure s . Text.unpack) pure (Load.parseManifest contents)
     missing <- Monad.filterM (fmap not . Directory.doesFileExist . (\name -> root <> "/" <> Text.unpack name <> ".json")) (concat (Map.elems themes))
     Spec.assertEqWith s "the names with no file" missing []
@@ -919,10 +923,10 @@ loadSpec s = Spec.describe s "Parun.Scenario.Load" $ do
 -- is no card the pool holds, and looking any of them up would fail the run.
 -- The control places a card no file holds, whose lookup misses and so reaches
 -- the file.
-referenceSpec :: (Monad n) => Spec.Spec IO n -> n ()
-referenceSpec s = Spec.describe s "Scenario reference" $ do
+referenceSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> n ()
+referenceSpec dataRoot s = Spec.describe s "Scenario reference" $ do
   Spec.it s "a run looks up only the cards its scenario names" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     let scenario card =
           "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"battlefield\":[{\"card\":\""
             <> card
@@ -947,8 +951,8 @@ referenceSpec s = Spec.describe s "Scenario reference" $ do
   -- Plains is filed under its name and never reaches the malformed file;
   -- Goblin Piker is in no file, so its lookup falls back to the whole root.
   Spec.it s "a name the engine asks that reaches a malformed card file fails the run, naming it" $ do
-    plains <- S.committedJson "plains.json"
-    halo <- S.committedJson "runed-halo.json"
+    plains <- S.committedJson dataRoot "plains.json"
+    halo <- S.committedJson dataRoot "runed-halo.json"
     let scenario name =
           "{\"description\":\"x\",\"board\":{\"seats\":[{\"name\":\"alice\",\"battlefield\":[{\"card\":\"Plains\",\"label\":\"a1\"},{\"card\":\"Plains\",\"label\":\"a2\"}],\"hand\":[{\"card\":\"Runed Halo\",\"label\":\"halo\"}],\"library\":[{\"card\":\"Plains\"}]},{\"name\":\"bob\",\"library\":[{\"card\":\"Plains\"}]}],\"active\":\"alice\",\"step\":\"PrecombatMain\"},"
             <> "\"timeline\":[{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":{\"Cast\":{\"object\":\"$halo\",\"mana\":[\"$a1\",\"$a2\"]}}},"
@@ -970,9 +974,10 @@ referenceSpec s = Spec.describe s "Scenario reference" $ do
 
 -- Runs each perturbation as a real game: a check the run never reads survives
 -- its perturbation, and one it reads does not.
-perturbSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+perturbSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 perturbSpec s registry = Spec.describe s "Parun.Scenario.Perturb" $ do
-  let decode json = case Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.codec of
+  let decode :: (Stack.HasCallStack) => String -> m Scenario.Type.Scenario
+      decode json = case Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.codec of
         Left problem -> Spec.assertFailure s (Text.unpack problem)
         Right scenario -> pure scenario
       passes scenario = fmap (either (const False) (const True)) (Scenario.run registry scenario)
@@ -1000,15 +1005,15 @@ perturbSpec s registry = Spec.describe s "Parun.Scenario.Perturb" $ do
     found <- Perturb.findings (\candidate -> passes candidate {Scenario.Type.final = Seq.empty}) scenario
     Spec.assertEqWith s "the Tapped check, flipped" found (Seq.singleton (Perturb.Survived (Perturb.MkPerturbation (Perturb.InFinal 0) mineTapped mineUntapped)))
 
-corpusSpec :: (MonadIO.MonadIO n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
-corpusSpec s registry = Spec.describe s "Scenarios" $ do
+corpusSpec :: (Stack.HasCallStack, MonadIO.MonadIO n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+corpusSpec dataRoot s registry = Spec.describe s "Scenarios" $ do
   -- Listed, not decoded: each case is named for its file and decodes it in its
   -- body, so building the test tree reads no scenario.
-  root <- MonadIO.liftIO Load.defaultRoot
+  let root = Load.rootIn dataRoot
   paths <- MonadIO.liftIO (Load.listRoot root)
   mapM_ (scenarioCase s registry) paths
 
-scenarioCase :: Spec.Spec IO n -> Registry.Registry IO -> FilePath -> n ()
+scenarioCase :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> FilePath -> n ()
 scenarioCase s registry path =
   Spec.it s name $ do
     -- cabal sdist packs a ustar archive, whose name field holds 100 bytes.
@@ -1042,7 +1047,7 @@ pikerReplay = Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.code
         <> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"do\":\"Pass\"},"
         <> "{\"turn\":1,\"step\":\"PrecombatMain\",\"player\":\"alice\",\"check\":{\"Count\":{\"player\":\"alice\",\"zone\":\"Battlefield\",\"card\":\"Goblin Piker\",\"count\":1}}}]}"
 
-runJson :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (Either ScenarioFailure.ScenarioFailure GameState.GameState)
+runJson :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (Either ScenarioFailure.ScenarioFailure GameState.GameState)
 runJson s registry json = case Common.parse (Text.pack json) >>= Codec.decode Codec.Scenario.codec of
   Left problem -> Spec.assertFailure s (Text.unpack problem)
   Right scenario -> Scenario.run registry scenario
@@ -1237,7 +1242,7 @@ attackThenAttacking attacker =
 -- Alice answering a ChooseManaSource prompt that offers the first of two settled
 -- Forests with this reference, flagged unoffered or not: the rehearsal's answer
 -- and the second Forest's id.
-manaSourceAnswer :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Bool -> m (Either ScenarioFailure.ScenarioFailure (Maybe ObjectId.ObjectId, ObjectId.ObjectId))
+manaSourceAnswer :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Bool -> m (Either ScenarioFailure.ScenarioFailure (Maybe ObjectId.ObjectId, ObjectId.ObjectId))
 manaSourceAnswer s registry named flagged = do
   let setup = S.duel S.precombatMain [S.settled "f1" "Forest", S.settled "f2" "Forest"] []
       answer = Answer.MkAnswer (Text.pack "ChooseManaSource") (Reply.Text (Text.pack named)) flagged

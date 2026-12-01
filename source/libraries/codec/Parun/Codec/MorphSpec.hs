@@ -1,5 +1,6 @@
 module Parun.Codec.MorphSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Morph as Morph
 import qualified Parun.JsonCodec.Codec as Codec
@@ -17,7 +18,7 @@ import qualified Parun.Types.MorphVariant as MorphVariant
 codec :: Codec.Codec (Morph.Morph Keyword.Keyword)
 codec = Morph.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Morph" $ do
   -- CR 702.37b: megamorph is this arm with a variant, not a sibling.
   Spec.it s "MkMorph" $

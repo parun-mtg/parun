@@ -1,13 +1,14 @@
 module Parun.JsonPointer.EvaluateSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonPointer.Evaluate as Evaluate
 import qualified Parun.JsonPointer.Pointer as Pointer
 import qualified Parun.JsonPointer.Token as Token
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonPointer.Evaluate" $ do
   let pointer = Pointer.MkPointer . fmap (Token.MkToken . Text.pack)
 

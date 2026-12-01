@@ -2,6 +2,7 @@ module Parun.Codec.CountersFromPermanentsSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -23,7 +24,7 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 codec :: Codec.Codec (CountersFromPermanents.CountersFromPermanents Keyword.Keyword)
 codec = CountersFromPermanents.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
   -- Zameck Guildmage's one counter. The count is COUNTERS, and the key name is
   -- SINGULAR -- where TapPermanents' `whichPermanents` narrows a set of objects,

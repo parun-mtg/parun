@@ -37,11 +37,15 @@
 - ignore: {name: "Use lambda", within: [Parun.Codec.ObjectLink]}
 
 # Restricted functions. Partial ones stay legal in tests, where blowing up at
-# runtime is the same as failing.
+# runtime is the same as failing, except last and init: GHC 10's x-partial
+# warning exempts no module.
 - functions:
   - name: [Data.List.head, Data.List.tail, Data.List.!!, Data.Maybe.fromJust, Prelude.head, Prelude.tail, Prelude.!!, error, errorWithoutStackTrace, undefined]
     within: ["**.*Spec", Parun.Support]
     message: "Return Maybe or Either instead."
+  - name: [Data.List.last, Data.List.init, Prelude.last, Prelude.init]
+    within: []
+    message: "Use Data.List.unsnoc, or Data.List.NonEmpty on a NonEmpty."
   - name: [read, reads]
     within: ["**.*Spec", Parun.Support]
     message: "Use a total parser, such as Text.Read.readMaybe."

@@ -202,6 +202,8 @@ globalThis.parunSave = (slug, text) => {
   merge(mounted.dir, savedTree({ [slug]: text }));
   postMessage({ save: { slug, text } });
 };
+// Your name (Parun.Browser.keepName), kept by the page.
+globalThis.parunKeepName = (name) => postMessage({ name });
 globalThis.parunForget = (slug) => {
   mounted.dir.contents.get("decks")?.contents.get("saved")?.contents.delete(`${slug}.txt`);
   postMessage({ forget: slug });
@@ -266,11 +268,12 @@ fetchAll();
 
 // The page's own query, naming its screen (Parun.Web.Route), goes in as
 // parun_query, the auto-pass level the page kept (page.js) as parun_level,
-// and a host's code from a link to join its game as parun_offer. The engine's
+// your name the page kept as parun_name, and a host's code from a link to
+// join its game as parun_offer. The engine's
 // file, which script/build-web.sh names by its hash, is the build another
 // page must share to play with this one (Parun.Web.Link).
-const passed = ["level", "query", "offer"].filter((key) => query.has(key)).map((key) => `parun_${key}=${query.get(key)}`);
-const wasi = new WASI([], ["parun_datadir=/data", `parun_build=${engineFile.slice(2)}`, ...passed], [
+const passed = ["level", "name", "query", "offer"].filter((key) => query.has(key)).map((key) => `parun_${key}=${query.get(key)}`);
+const wasi = new WASI([], [`parun_build=${engineFile.slice(2)}`, ...passed], [
   new OpenFile(new File([])),
   ConsoleStdout.lineBuffered((line) => console.log(line)),
   ConsoleStdout.lineBuffered((line) => console.warn(line)),

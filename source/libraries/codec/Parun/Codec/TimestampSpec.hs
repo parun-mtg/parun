@@ -1,11 +1,12 @@
 module Parun.Codec.TimestampSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Timestamp as Timestamp
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Timestamp" $ do
   Spec.it s "zero" $
     Common.assertCodec s Timestamp.codec (Timestamp.MkTimestamp 0) " 0 "

@@ -1,6 +1,7 @@
 module Parun.Codec.MoveToZoneSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MoveToZone as MoveToZone
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -35,7 +36,7 @@ bare =
 tapped :: EntryRiders.EntryRiders Quantity.Quantity Text.Text
 tapped = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped}
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
   Spec.it s "every optional key elided" $
     Common.assertCodec

@@ -1,5 +1,6 @@
 module Parun.Codec.PileDrawSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PileDraw as PileDraw
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.Pile as Pile
 import qualified Parun.Types.PileDraw as PileDraw
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PileDraw" $ do
   -- CR 406.4.
   Spec.it s "round-trips" $

@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -98,13 +99,14 @@ soleActivatedAbility p = case Face.activatedAbilities (S.combinedFace p) of
 -- that the card does not exercise better: it takes no target and prompts for
 -- nothing, so a hand-built applyEffect call would differ from a real cast only
 -- in the mana.
-castDayOfJudgment :: Printing.Printing -> Printing.Printing -> GameState.GameState -> GameState.GameState
+castDayOfJudgment :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> GameState.GameState -> GameState.GameState
 castDayOfJudgment plains dayOfJudgment board =
   let (withSpell, spell) = S.handOne dayOfJudgment (List.foldl' (\gs _ -> snd (S.addPermanent plains S.alice gs)) board [1 :: Int .. 4])
+      afterCast :: GameState.GameState
       afterCast = S.runPure S.identityAnswer withSpell (S.cast S.alice spell)
    in S.runPure S.identityAnswer afterCast Stack.resolveTop
 
-destroyAllSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+destroyAllSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 destroyAllSpec s registry = Spec.describe s "DestroyAll" $ do
   -- CR 115.10a: "Unless that object or player is identified by the word
   -- 'target' ... it's not a target." "All creatures" is not a target, so the
@@ -158,7 +160,7 @@ destroyAllSpec s registry = Spec.describe s "DestroyAll" $ do
 --
 -- Every buried card is of a printing nobody else has, so the graveyard assertion
 -- names which seat lost what rather than counting.
-angelOfFinalitySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+angelOfFinalitySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 angelOfFinalitySpec s registry = Spec.describe s "AngelOfFinality" $ do
   Spec.it s "CR 109.2a only the targeted player's graveyard is exiled" $ do
     angel <- S.printingOf s registry "Angel of Finality"
@@ -236,7 +238,7 @@ angelOfFinalitySpec s registry = Spec.describe s "AngelOfFinality" $ do
 -- 806.1's free-for-all makes carol an opponent as much as bob). bob's library is
 -- stocked with one card the trigger never touches, so the three arrivals are read
 -- as the BOTTOM of a library rather than as the whole of one.
-enduranceSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+enduranceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 enduranceSpec s registry = Spec.describe s "Endurance" $ do
   Spec.it s "CR 401.4 a stated random order puts the batch on the bottom in the order the randomness named" $ do
     endurance <- S.printingOf s registry "Endurance"
@@ -316,7 +318,7 @@ enduranceSpec s registry = Spec.describe s "Endurance" $ do
 -- Ten lands rather than the six the ability costs: the payment taps sources one
 -- prompt at a time, and a board with no slack could fail to cover {U}{B}{B} for
 -- reasons that have nothing to do with what is under test.
-portOfKarfellSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+portOfKarfellSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 portOfKarfellSpec s registry =
   let -- alice controls five Swamps, five Islands and one untapped Port of
       -- Karfell; `buried` goes into the named graveyards in the order given, and
@@ -527,7 +529,7 @@ portOfKarfellSpec s registry =
 -- Bob's eight milled Swamps are the filter's other half -- cards in the very
 -- graveyard the choice reads that "artifact card" must leave standing -- and the
 -- witness that both clauses read the SAME slot.
-graspingTentaclesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+graspingTentaclesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graspingTentaclesSpec s registry =
   let -- alice holds the spell and has six lands for its {1}{U}{B}, a payment
       -- that taps one source at a time having no slack of its own; `buried` goes
@@ -667,7 +669,7 @@ graspingTentaclesSpec s registry =
 -- of Midnight Tilling's sentence admits it, and only "from among them" keeps it
 -- out. data/scenarios/mass-effect/cr-701-17c-the-return-chooses-among-the-milled-cards-not-among-the-graveyard.json
 -- reads the offer, which leaves it out; the case below is the empty batch.
-midnightTillingSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+midnightTillingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 midnightTillingSpec s registry =
   let -- alice: four Forests for the {1}{G}, one permanent card already in her
       -- graveyard, `stock` into her library BOTTOM FIRST (S.addLibraryCard puts
@@ -741,7 +743,7 @@ midnightTillingSpec s registry =
 -- ignored the filter would offer five cards where this one offers three
 -- (data/scenarios/mass-effect/cr-701-20e-the-choice-ranges-over-the-matching-revealed-cards-not-over-all-five.json).
 -- The case below is the group with no matching card.
-communeWithTheGodsSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+communeWithTheGodsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 communeWithTheGodsSpec s registry =
   let -- alice: two Forests for the {1}{G}, `stock` into her library BOTTOM FIRST
       -- (S.addLibraryCard puts each new card on top), Commune with the Gods in
@@ -820,7 +822,7 @@ communeWithTheGodsSpec s registry =
 -- crossing fires is what resolves. The asks are pinned by INDEX through a
 -- State-threaded answerer, since a pure one cannot tell a seat's second ask from
 -- its first.
-fallOfTheThranSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fallOfTheThranSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fallOfTheThranSpec s registry =
   let -- Fall of the Thran on alice's battlefield with chapter I already behind
       -- it, and `buried` into the named graveyards in the order given. The
@@ -989,7 +991,7 @@ fallOfTheThranSpec s registry =
 -- resulting library. The answer ROTATES the batch, so it is neither the batch's
 -- own order nor its reverse -- an engine that ignored the answer, and one that
 -- handed CR 401.4's arrangement to the owner, each leave a different library.
-openTheWaySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+openTheWaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 openTheWaySpec s registry =
   let -- alice: seven Forests, so {4}{G}{G} is as affordable as {3}{G}{G} and
       -- nothing below turns on mana; `stock` into her library BOTTOM FIRST
@@ -1106,7 +1108,7 @@ openTheWaySpec s registry =
 -- THE RANDOMNESS IS THE ANSWERER'S, as it is for Endurance above: the fixture
 -- names a permutation built from the OBJECT IDS, so the resulting library is
 -- neither the batch's order nor its reverse.
-carthTheLionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+carthTheLionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 carthTheLionSpec s registry =
   let named = Just . CardName.MkCardName . Text.pack
       -- alice's library, BOTTOM FIRST -- S.addLibraryCard puts each new card on
@@ -1273,7 +1275,7 @@ carthTheLionSpec s registry =
 -- The top four, top first, are Murder, Divination, Lightning Bolt and Forest, so
 -- three cards match and the count of two leaves the chooser a real choice; the
 -- Island beneath them is never looked at.
-uncoveredCluesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+uncoveredCluesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 uncoveredCluesSpec s registry =
   let named = Just . CardName.MkCardName . Text.pack
       -- Bottom first, S.addLibraryCard putting each new card on top.
@@ -1331,7 +1333,7 @@ uncoveredCluesSpec s registry =
 -- The top five, top first, are Grizzly Bears, Murder, Hill Giant, Bird Maiden
 -- and Swamp, so three creatures match -- more than any printed "up to" a test
 -- above uses -- and the Goblin Piker beneath them is never looked at.
-leadTheStampedeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+leadTheStampedeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 leadTheStampedeSpec s registry =
   Spec.it s "CR 608.2d Lead the Stampede puts every creature card alice reveals into her hand" $ do
     stampede <- S.printingOf s registry "Lead the Stampede"
@@ -1359,7 +1361,7 @@ leadTheStampedeSpec s registry =
 --
 -- The top four, top first, are Grizzly Bears, Murder, Forest and Swamp, so two
 -- cards match and the one-card ask would have had to take one.
-followTheLumaretsSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+followTheLumaretsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 followTheLumaretsSpec s registry =
   Spec.it s "CR 608.2d Follow the Lumarets' may reveal can be declined" $ do
     lumarets <- S.printingOf s registry "Follow the Lumarets"
@@ -1389,7 +1391,7 @@ followTheLumaretsSpec s registry =
 -- The top five, top first, are Forest, Goblin Piker, Murder, Bird Maiden and
 -- Island, with a Swamp beneath them that is never looked at. Three cards match,
 -- so the count of two leaves a real choice.
-zimonesExperimentSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+zimonesExperimentSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 zimonesExperimentSpec s registry =
   let named = Just . CardName.MkCardName . Text.pack
    in Spec.describe s "ZimonesExperiment" $ do
@@ -1424,7 +1426,7 @@ zimonesExperimentSpec s registry =
 -- assertion cannot be met by taking the first; a creature card is buried beside
 -- them and the three cards the trigger's own mill adds are creature cards too, so
 -- an arm that ignored the Filter would have five candidates rather than two.
-blossomingTortoiseSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+blossomingTortoiseSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 blossomingTortoiseSpec s registry = Spec.describe s "BlossomingTortoise" $ do
   Spec.it s "CR 608.2d the enters trigger returns the land card its controller chose, tapped" $ do
     tortoise <- S.printingOf s registry "Blossoming Tortoise"
@@ -1485,7 +1487,7 @@ blossomingTortoiseSpec s registry = Spec.describe s "BlossomingTortoise" $ do
 --
 -- THREE SEATS with distinct hand, graveyard and library sizes, so no per-player
 -- figure coincides with another's, and every library holds more than seven.
-timetwisterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+timetwisterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 timetwisterSpec s registry = Spec.describe s "Timetwister" $ do
   let stock printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 :: Int .. n]
       -- Every Prompt.Shuffle is logged by the size of the library it randomizes,
@@ -1567,7 +1569,7 @@ timetwisterSpec s registry = Spec.describe s "Timetwister" $ do
 -- CR 400.7: the shuffle binds the cards it moved, and each player's count is
 -- their own (the 2007-09-16 ruling). THREE SEATS with distinct hand sizes, the
 -- caster's not the largest, so neither a shared count nor an empty one passes.
-windsOfChangeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+windsOfChangeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 windsOfChangeSpec s registry = Spec.describe s "Winds of Change" $ do
   let stock printing pid n gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing pid g)) gs [1 :: Int .. n]
       handOf printing pid n gs = List.foldl' (\g _ -> snd (S.addHandCard printing pid g)) gs [1 :: Int .. n]
@@ -1602,7 +1604,7 @@ windsOfChangeSpec s registry = Spec.describe s "Winds of Change" $ do
     Spec.assertEqWith s "two artifacts: no one is dealt damage" (lives (run 2)) (fmap Just [20, 20, 20])
     Spec.assertEqWith s "each player drew their own count" (sizes Zone.Hand (run 3)) [2, 3, 1]
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   destroyAllSpec s registry
   angelOfFinalitySpec s registry

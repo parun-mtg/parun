@@ -4,6 +4,7 @@ import qualified Data.Either as Either
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Play.Fit as Fit
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Features as Features
@@ -11,7 +12,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Position as Position
 import qualified Parun.Types.Weights as Weights
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Play.Fit" $ do
   Spec.describe s "rowsOf" $ do
     Spec.it s "reads back the rows parun match --positions writes, each with its game and winner" $ do

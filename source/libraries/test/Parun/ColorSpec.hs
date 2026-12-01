@@ -24,6 +24,7 @@ module Parun.ColorSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Engine as Engine
@@ -120,7 +121,7 @@ blasting idx oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject oid))) sets
   _ -> S.identityAnswer p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Color" $ do
   Spec.it s "CR 202.2 a mono-black card's colour is black" $ do
     typhoidRats <- S.printingOf s registry "Typhoid Rats"

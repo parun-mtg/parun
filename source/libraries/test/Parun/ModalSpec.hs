@@ -10,6 +10,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
@@ -78,7 +79,7 @@ chooseModeAt idx recipient p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton recipient)) sets
   _ -> S.identityAnswer p
 
-gateSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+gateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gateSpec s registry = Spec.describe s "Gate" $ do
   Spec.it s "CR 608.2c mode 1 (damage) deals 1 to the chosen creature" $ do
     chaosCharm <- S.printingOf s registry "Chaos Charm"
@@ -97,7 +98,7 @@ gateSpec s registry = Spec.describe s "Gate" $ do
 -- all-slots-fillable engine, which would have called Chaos Charm uncastable
 -- the moment ANY mode (here, the Wall mode with no Wall in play) had an
 -- unfillable slot.
-falsifierSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+falsifierSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 falsifierSpec s registry = Spec.describe s "Falsifier" $ do
   Spec.it s "CR 700.2c/601.2c castable via the damage/haste modes with no Wall on the board" $ do
     chaosCharm <- S.printingOf s registry "Chaos Charm"
@@ -114,7 +115,7 @@ falsifierSpec s registry = Spec.describe s "Falsifier" $ do
 
 -- CR 601.2c/700.2c: only the CHOSEN mode's slots are ever prompted or stamped
 -- on the stack object -- an unchosen mode's slot name never appears at all.
-onlyChosenModeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+onlyChosenModeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 onlyChosenModeSpec s registry = Spec.describe s "OnlyChosenModeTargets" $ do
   Spec.it s "casting the damage mode binds the 'damaged' slot, never 'wall'" $ do
     chaosCharm <- S.printingOf s registry "Chaos Charm"
@@ -135,7 +136,7 @@ onlyChosenModeSpec s registry = Spec.describe s "OnlyChosenModeTargets" $ do
                 Spec.assertBool s (Set.member (SlotName.MkSlotName (Text.pack "damaged")) keys) "has the 'damaged' slot"
                 Spec.assertBool s (not (Set.member (SlotName.MkSlotName (Text.pack "wall")) keys)) "does not have the 'wall' slot"
 
-fizzleSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+fizzleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fizzleSpec s registry = Spec.describe s "Fizzle" $ do
   Spec.it s "CR 608.2b the damage mode fizzles when its only target leaves before resolution" $ do
     chaosCharm <- S.printingOf s registry "Chaos Charm"
@@ -158,7 +159,7 @@ fizzleSpec s registry = Spec.describe s "Fizzle" $ do
 -- Pool.Permanents narrowed by Not (HasCardType Land), with the printed
 -- "another" as the Not IsSource conjunct (#163). This proves the target slot
 -- and the exclusion in isolation; the wiring to a consumer is a later M4h task.
-nonlandPermanentTargetSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nonlandPermanentTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nonlandPermanentTargetSpec s registry = Spec.describe s "M4h NonlandPermanentTarget" $ do
   Spec.it s "NonlandPermanentTarget excludes lands (CR 109.2/110.4)" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -190,7 +191,7 @@ nonlandPermanentTargetSpec s registry = Spec.describe s "M4h NonlandPermanentTar
 -- Parun.Engine.Modal (a card-free Modal card -> ... shape shared by the spell and,
 -- later, both ability types). Card.Type.Card just fixes the ambiguous `card`
 -- type parameter -- these two Modes never mention a card value.
-modalReaderSpec :: (Monad m) => Spec.Spec m n -> n ()
+modalReaderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 modalReaderSpec s = Spec.describe s "M4h Modal reader" $ do
   Spec.it s "modesEffects reads only chosen modes, ModeIndex order" $ do
     let m =
@@ -216,7 +217,7 @@ modalReaderSpec s = Spec.describe s "M4h Modal reader" $ do
 -- with just the activator and one victim on the battlefield (CreatureTarget
 -- does not self-exclude), so `legal = {0,1}` and `count = 1`: a real prompt,
 -- not the forced/single-mode path.
-activationModalSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+activationModalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 activationModalSpec s registry = Spec.describe s "M4h activation modal (CR 602.2b)" $ do
   Spec.it s "activating a modal ability prompts the mode; only the chosen mode resolves" $ do
     syntheticModalActivated <- S.printingOf s registry "Synthetic Modal Activator"
@@ -272,7 +273,7 @@ triggerModalOf acPrinting = case Face.triggeredAbilities (S.combinedFace acPrint
   [ab] -> Just (TriggeredAbility.modal ab)
   _ -> Nothing
 
-triggerModalSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+triggerModalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 triggerModalSpec s registry = Spec.describe s "M4h trigger modal (CR 700.2b/603.3d)" $ do
   Spec.it s "create mode ({0}) makes a 1/1 flying Bird; nothing bounced or drawn" $ do
     aetherChanneler <- S.printingOf s registry "Aether Channeler"
@@ -362,7 +363,7 @@ triggerModalSpec s registry = Spec.describe s "M4h trigger modal (CR 700.2b/603.
 -- planeswalker; Create a 2/2 colorless Wizard Soldier creature token named
 -- Cadet; Draw a card." Alone on the board it is its own first mode's only
 -- target, so all three modes are legal and the prompt is always asked.
-triggerAnswerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+triggerAnswerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 triggerAnswerSpec s registry = Spec.describe s "Judging a trigger's mode announcement (CR 603.3c)" $ do
   Spec.it s "CR 603.3c a trigger's answer naming one mode of choose two is asked again" $ do
     crusher <- S.printingOf s registry "Craftwork Crusher"
@@ -444,7 +445,7 @@ crypticBoard island crypticCommand piker =
 -- first ChooseExactly n with n > 1, and its last two modes take no targets at
 -- all, so the fillable count can never fall below two -- and at cast time it is
 -- always more than two, so the prompt is always asked.
-chooseTwoSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+chooseTwoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 chooseTwoSpec s registry = Spec.describe s "ChooseTwo (CR 700.2)" $ do
   Spec.it s "CR 700.2 Cryptic Command demands two of four fillable modes" $ do
     island <- S.printingOf s registry "Island"
@@ -514,7 +515,7 @@ ojutaiBoard island plains ojutaisCommand =
 -- claim that nothing is hidden from the player can be checked rather than argued.
 -- Ojutai's Command's two targeting modes both look somewhere a cast can leave
 -- empty: your graveyard, and the stack.
-forcedTwoSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+forcedTwoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 forcedTwoSpec s registry = Spec.describe s "ForcedTwo (CR 700.2a)" $ do
   -- The falsifier for that pair, and for CR 202.3's bound: the SAME board with a
   -- creature card in the graveyard. Wall of Stone ({1}{R}{R}, mana value 3) is
@@ -581,7 +582,7 @@ bounceMode = ModeIndex.MkModeIndex 1
 -- in sequence." Mystic Confluence is the pool's one PRINTING of it; the
 -- synthetics writing the same instruction over slots that read each other are in
 -- Parun.TargetSpec's CR 700.2d cases and in the two synthetic groups below.
-repeatedModeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+repeatedModeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 repeatedModeSpec s registry = Spec.describe s "RepeatedModes (CR 700.2d)" $ do
   -- The negative leg, and the one that proves the flag GATES the behaviour rather
   -- than the engine simply always allowing repeats: Cryptic Command prints the
@@ -701,7 +702,7 @@ forestCount = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Forest
 -- selection in the pool whose size is not fixed by the card. One mode, the other,
 -- or both are three answers, so the prompt is real; fewer than one and a repeat are
 -- not, so the announcement is rejected.
-chooseOneOrBothSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+chooseOneOrBothSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 chooseOneOrBothSpec s registry = Spec.describe s "ChooseOneOrBoth (CR 700.2)" $ do
   Spec.it s "CR 700.2 the instruction states a range, not a count" $ do
     vandalize <- S.printingOf s registry "Vandalize"
@@ -795,7 +796,7 @@ chooseOneOrBothSpec s registry = Spec.describe s "ChooseOneOrBoth (CR 700.2)" $ 
 -- carrier, and Parun.ManaSpec's wellspringSpec drives it through a card. What is
 -- checked directly here is only the boundary that card cannot show -- fewer
 -- options than the count.
-combinationsSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+combinationsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 combinationsSpec s = Spec.describe s "Combinations (CR 700.2d)" $ do
   Spec.it s "without repeats, size-2 sublists of three options" $
     Spec.assertEq s (Modal.combinations 2 "abc") ["ab", "ac", "bc"]
@@ -822,7 +823,7 @@ combinationsSpec s = Spec.describe s "Combinations (CR 700.2d)" $ do
     Spec.assertEqWith s "main text" (Map.fromList [(name "target", Set.fromList [1, 2]), (name "x", Set.singleton 9)]) (Modal.instanceView allSlots shared Map.empty env)
     Spec.assertEqWith s "spliced text" (Map.fromList [(name "target", Set.singleton 3), (name "x", Set.singleton 9)]) (Modal.instanceView allSlots shared {ModeInstance.splice = 1} Map.empty env)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Modal" $ do
   gateSpec s registry
   falsifierSpec s registry

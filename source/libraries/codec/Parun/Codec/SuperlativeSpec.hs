@@ -1,5 +1,6 @@
 module Parun.Codec.SuperlativeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Superlative as Superlative
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Superlative as Superlative
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Superlative" $ do
   -- Damping Engine's strict lead on permanents.
   Spec.it s "PermanentsControlled, strict" $

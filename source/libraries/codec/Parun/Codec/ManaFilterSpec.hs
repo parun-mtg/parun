@@ -1,5 +1,6 @@
 module Parun.Codec.ManaFilterSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaFilter as ManaFilter
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaFilter" $ do
   -- Upwelling's "unspent mana", with no type named.
   Spec.it s "Any" $

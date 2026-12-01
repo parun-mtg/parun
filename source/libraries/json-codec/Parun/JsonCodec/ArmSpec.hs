@@ -2,6 +2,7 @@ module Parun.JsonCodec.ArmSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -60,7 +61,7 @@ keyedCodec = Arm.keyed tagOf arms
 flatIsValid :: String -> Either Text.Text Bool
 flatIsValid t = null . Validate.validate (Define.run (Codec.schema flatCodec)) <$> Common.parse (Text.pack t)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonCodec.Arm" $ do
   Spec.it s "round trips a nullary arm" $
     Common.assertCodec s codec Plain " {\"type\":\"Plain\"} "

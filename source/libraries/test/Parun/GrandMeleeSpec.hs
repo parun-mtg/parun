@@ -21,6 +21,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -51,7 +52,7 @@ import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnResume as TurnResume
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "GrandMelee" $ do
   -- CR 807.4a's example, and CR 807.4b's hand-out every fourth seat from the
   -- starting player.
@@ -468,9 +469,10 @@ spec s registry = Spec.describe s "GrandMelee" $ do
 
 -- The seat of `n` whose turn begins `turns` turns in casts Capture of
 -- Jingzhou, then Meditate, in that turn's first main phase.
-captureAndMeditate :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Natural -> Int -> GameState.GameState
+captureAndMeditate :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Natural -> Int -> GameState.GameState
 captureAndMeditate forest island capture meditate n turns =
-  let begun = Maybe.fromMaybe (melee forest n) (Maybe.listToMaybe (reverse (fmap snd (turnStates turns (melee forest n)))))
+  let begun :: GameState.GameState
+      begun = Maybe.fromMaybe (melee forest n) (Maybe.listToMaybe (reverse (fmap snd (turnStates turns (melee forest n)))))
       caster = TurnRegisters.activePlayer (GameState.turn begun)
       (captureId, withCapture) = S.addHandCard capture caster (S.landsFor island caster 8 begun)
       (meditateId, staged) = S.addHandCard meditate caster withCapture
@@ -479,10 +481,11 @@ captureAndMeditate forest island capture meditate n turns =
    in resolve (S.runPure S.identityAnswer captured (S.cast caster meditateId))
 
 -- A Grand Melee game of `n` seats, each with ten Forests in their library.
-melee :: Printing.Printing -> Natural.Natural -> GameState.GameState
+melee :: (Stack.HasCallStack) => Printing.Printing -> Natural.Natural -> GameState.GameState
 melee forest n =
   let pids = fmap PlayerId.MkPlayerId [0 .. n - 1]
       start = GrandMelee.setUp (Setup.emptyGame (PlayerId.MkPlayerId 0 :| drop 1 pids))
+      stock :: (Stack.HasCallStack) => GameState.GameState -> PlayerId.PlayerId -> GameState.GameState
       stock gs pid = iterate (snd . S.addLibraryCard forest pid) gs !! 10
    in Foldable.foldl' stock start pids
 

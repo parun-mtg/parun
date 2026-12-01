@@ -1,11 +1,12 @@
 module Parun.Codec.DaytimeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Daytime as Daytime
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Daytime as Daytime
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Daytime" $ do
   Spec.it s "Day" $
     Common.assertCodec

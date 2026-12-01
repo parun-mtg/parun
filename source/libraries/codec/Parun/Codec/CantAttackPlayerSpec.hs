@@ -1,6 +1,7 @@
 module Parun.Codec.CantAttackPlayerSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CantAttackPlayer as CantAttackPlayer
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CantAttackPlayer" $ do
   -- CR 508.1c's attacking pairwise restriction, Vow of Flight's payload. The
   -- scope is You rather than AnyPlayer, which is the value that would read the

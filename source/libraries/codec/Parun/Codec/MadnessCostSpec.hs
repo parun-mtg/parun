@@ -1,5 +1,6 @@
 module Parun.Codec.MadnessCostSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.MadnessCost as MadnessCost
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 codec :: Codec.Codec (MadnessCost.MadnessCost Keyword.Keyword)
 codec = MadnessCost.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MadnessCost" $ do
   Spec.it s "Stated" $
     Common.assertCodec

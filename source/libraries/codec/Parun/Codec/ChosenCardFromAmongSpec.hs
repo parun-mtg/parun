@@ -2,6 +2,7 @@ module Parun.Codec.ChosenCardFromAmongSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -19,7 +20,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TotalCap as TotalCap
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChosenCardFromAmong" $ do
   -- Commune with the Gods' "a creature or enchantment card from among them": the
   -- slot names the group an earlier clause bound, and the Filter narrows what may

@@ -2,13 +2,14 @@ module Parun.Codec.TransformRewriteSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TransformRewrite as TransformRewrite
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TransformRewrite" $ do
   Spec.it s "RunEffects (Sephiroth, One-Winged Angel)" $
     Common.assertCodec s (TransformRewrite.codec Common.text) (TransformRewrite.RunEffects (Seq.singleton (Text.pack "emblem"))) " {\"type\":\"RunEffects\",\"value\":[\"emblem\"]} "

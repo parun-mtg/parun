@@ -3,6 +3,7 @@ module Parun.Codec.ChoicesSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Choices as Choices
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex.Type
 import qualified Parun.Types.Reference as Reference.Type
 import qualified Parun.Types.SlotName as SlotName.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Choices" $ do
   Spec.it s "no choices is an empty object" $
     Common.assertCodec s Choices.codec Choices.Type.none " {} "

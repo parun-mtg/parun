@@ -17,6 +17,7 @@ import Data.Sequence (ViewL ((:<)), (<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardType as CardType.Codec
@@ -2036,6 +2037,7 @@ anyOfOffends condition =
 -- Summed over every face rather than read off the combined one, whose spell is
 -- a split card's left half's alone: Consume's edict is the right half's.
 assertAuthors ::
+  (Stack.HasCallStack) =>
   Spec.Spec IO n ->
   Registry.Registry IO ->
   [(Printing.Printing, [CardSpec.Surveyed])] ->
@@ -2132,7 +2134,7 @@ departedFaceDownReads value =
         ActingPermanent.Self -> 0
       _ -> 0
 
-filterPositionLintSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+filterPositionLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- Shared by every case below: a thunk, forced by whichever runs first.
   let pool = CardSpec.surveyedPool corpus
@@ -5390,6 +5392,6 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a card leaving exile asked IsFaceDown is seen" (asked (leaving Zone.Exile)) 1
 
-spec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
   filterPositionLintSpec s registry corpus

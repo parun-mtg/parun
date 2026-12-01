@@ -4,6 +4,7 @@ module Parun.Test.Context where
 
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
+import qualified GHC.Stack as Stack
 import qualified Parun.Exceptions.ShowHelp as ShowHelp
 import qualified Parun.Play.Key as Key
 import qualified Parun.Test.Config as Config
@@ -25,7 +26,7 @@ data Context = MkContext
 -- one; a progress line when standard output is a terminal; and annotations
 -- under GitHub Actions. Throws 'ShowHelp.ShowHelp' when the config asks for
 -- the usage instead.
-fromConfig :: Config.Config -> IO Context
+fromConfig :: (Stack.HasCallStack) => Config.Config -> IO Context
 fromConfig c = do
   Monad.when (Config.help c) $ Exception.throwIO ShowHelp.MkShowHelp
   k <- maybe Key.fresh pure $ Config.seed c

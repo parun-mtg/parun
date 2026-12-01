@@ -38,6 +38,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -69,7 +70,7 @@ import qualified Parun.Types.VotePlayers as VotePlayers
 import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Vote" $ do
   councilsJudgmentSpec s registry
   pleaForPowerSpec s registry
@@ -86,7 +87,7 @@ spec s registry = Spec.describe s "Parun.Engine.Vote" $ do
 -- Parun.Engine.Resolve.Slots.battlefieldMatching offers the choices in, the lands
 -- behind them matching nothing.
 judgmentBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -129,7 +130,7 @@ votingFor pins p = case p of
       Nothing -> S.identityAnswer p
   _ -> pure (S.identityAnswer p)
 
-councilsJudgmentSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+councilsJudgmentSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 councilsJudgmentSpec s registry = Spec.describe s "Council's Judgment" $ do
   -- The same board with the votes the other way round, so the winner is the
   -- LAST of the offered pair: a vote that took the offered set's front would
@@ -148,7 +149,7 @@ councilsJudgmentSpec s registry = Spec.describe s "Council's Judgment" $ do
 -- Representative, Ballot Broker) under her control. Returns the spell and that
 -- state.
 pleaBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   String ->
@@ -179,7 +180,7 @@ playerOf choice = case choice of
 outcome :: GameState.GameState -> (Int, [PlayerId.PlayerId])
 outcome gs = (length (Game.zoneMembers Zone.Hand S.alice gs), fmap ExtraTurn.taker (GameState.extraTurns gs))
 
-pleaForPowerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+pleaForPowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pleaForPowerSpec s registry = Spec.describe s "Plea for Power" $ do
   -- Ballot Broker's "you may vote an additional time" (CR 701.38d), one board
   -- answered both ways. The same four ballots in the same order: taken up,
@@ -272,7 +273,7 @@ received resolving source gs pid =
 
 -- CR 701.38b's third kind, a vote for a player (Mob Verdict). A Wall of Stone
 -- under alice stands in as the source.
-playerVoteSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+playerVoteSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 playerVoteSpec s registry = Spec.describe s "player vote" $ do
   Spec.it s "a player vote binds each candidate's tally, zeros included" $ do
     wall <- S.printingOf s registry "Wall of Stone"
@@ -327,7 +328,7 @@ playerVoteSpec s registry = Spec.describe s "player vote" $ do
 -- so each card choice is a prompt of its own and the prompts' order is what
 -- tells the two passes apart: all-seats-first asks both "may"s before either
 -- card is chosen.
-cirdanSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+cirdanSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cirdanSpec s registry = Spec.describe s "Círdan the Shipwright" $ do
   Spec.it s "CR 101.4b each seat with no votes decides and puts its card before the next seat is asked" $ do
     cirdan <- S.printingOf s registry "Círdan the Shipwright"

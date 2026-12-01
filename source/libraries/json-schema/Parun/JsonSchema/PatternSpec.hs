@@ -1,14 +1,19 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 module Parun.JsonSchema.PatternSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.JsonSchema.Pattern as Pattern
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: forall m n. (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonSchema.Pattern" $ do
-  let matches label nodes value expected =
+  let matches :: (Stack.HasCallStack) => String -> [Pattern.Node] -> String -> Bool -> n ()
+      matches label nodes value expected =
         Spec.it s label $
           Spec.assertEq s (Pattern.matches (Pattern.MkPattern nodes) (Text.pack value)) expected
+      renders :: (Stack.HasCallStack) => String -> [Pattern.Node] -> String -> n ()
       renders label nodes expected =
         Spec.it s (label <> " renders") $
           Spec.assertEq s (Pattern.render (Pattern.MkPattern nodes)) (Text.pack expected)

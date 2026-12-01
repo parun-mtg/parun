@@ -11,6 +11,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Key as Key
@@ -18,7 +19,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Generator as Generator.Type
 import qualified Parun.Types.Key as Key.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Play.Generator" $ do
   Spec.describe s "quarterRound" $ do
     Spec.it s "matches RFC 8439 section 2.1.1" $ do

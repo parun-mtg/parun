@@ -14,6 +14,7 @@ import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -62,9 +63,10 @@ markedFor pid gs =
 
 -- Cast the spell and resolve it, settling afterwards so CR 701.54a's
 -- control-change sample (Ring.endOnControlChange) has run.
-castAndResolve :: (forall r. Prompt.Prompt r -> r) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castAndResolve :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castAndResolve answer pid spellId gs =
-  let cast = S.runPure answer gs (S.cast pid spellId)
+  let cast :: GameState.GameState
+      cast = S.runPure answer gs (S.cast pid spellId)
    in S.runPure answer cast (Stack.resolveTop >> Engine.settleForPriority)
 
 -- CR 205.4: is this object legendary? Read off the PROJECTION, which is where CR
@@ -73,7 +75,7 @@ castAndResolve answer pid spellId gs =
 isLegendary :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isLegendary oid gs = Set.member Supertype.Legendary (Projection.supertypesOf oid gs)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Ring" $ do
   -- CR 701.54d's whole point: "the Ring tempts a player whenever they complete the
   -- actions in 701.54a, even if some or all of those actions were impossible."

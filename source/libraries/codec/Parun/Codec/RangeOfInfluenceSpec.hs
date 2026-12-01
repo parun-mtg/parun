@@ -1,13 +1,14 @@
 module Parun.Codec.RangeOfInfluenceSpec where
 
 import qualified Data.Map.Strict as Map
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RangeOfInfluence" $ do
   -- CR 801.1: a game not using the option.
   Spec.it s "unlimited" $

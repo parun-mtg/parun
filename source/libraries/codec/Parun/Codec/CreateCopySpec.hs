@@ -2,6 +2,7 @@ module Parun.Codec.CreateCopySpec where
 
 import qualified Data.Map as Map
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CreateCopy as CreateCopy
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -18,7 +19,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CreateCopy" $ do
   -- A count of one is the default, so every card that mints a single copy
   -- writes the original alone. Before #1305 that was a second payload SHAPE rather

@@ -1,11 +1,12 @@
 module Parun.Codec.ManaRetentionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaRetention as ManaRetention
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ManaRetention as ManaRetention
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaRetention" $ do
   Spec.it s "Ordinary" $
     Common.assertCodec

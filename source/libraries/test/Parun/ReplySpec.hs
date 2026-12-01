@@ -7,6 +7,7 @@ module Parun.ReplySpec where
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario.Reply as Reply
 import qualified Parun.Spec as Spec
@@ -23,7 +24,7 @@ import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s _ = Spec.describe s "Reply" $ do
   Spec.it s "an action is answered by its position in the offer" $ do
     Spec.assertEqWith s "decoded" (done (Reply.decode (Reply.shapeOf choose) (R.Number 1))) (Just tap)
@@ -76,7 +77,7 @@ resolving needs = case needs of
   Reply.NeedObject _ _ -> Nothing
   Reply.NeedPlayer label k -> resolving (k (PlayerId.MkPlayerId (read (drop 4 (Text.unpack (Label.unwrap label))))))
 
-unnamed :: Reply.Namer
+unnamed :: (Stack.HasCallStack) => Reply.Namer
 unnamed = Reply.MkNamer (const (error "no object")) (const (error "no player"))
 
 done :: Reply.Needs a -> Maybe a

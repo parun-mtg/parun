@@ -1,6 +1,7 @@
 module Parun.Codec.UntapRewriteSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
@@ -11,7 +12,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.UntapRewrite" $ do
   -- CR 122.1d's replacement. Minted from a permanent's stun counters and never
   -- authored on a card, so this codec is the only place its wire form is pinned.

@@ -1,13 +1,14 @@
 module Parun.Web.RejoinSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Patch as Patch
 import qualified Parun.Web.Rejoin as Rejoin
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Rejoin" $ do
   Spec.describe s "offerIn" $ do
     Spec.it s "reads the host's code from its link, or the code alone" $ do

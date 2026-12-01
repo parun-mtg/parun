@@ -1,6 +1,7 @@
 module Parun.Codec.HandActionSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.HandAction as HandAction
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -32,7 +33,7 @@ fromJson = Codec.decode codec
 
 -- One constructor, so three cases: an ungated action (every card in the corpus
 -- but one), CR 103.6's gate when present, and both fields defaulted away.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.HandAction" $ do
   Spec.it s "MkHandAction with one effect and no gate" $
     Common.assertJsonCodec

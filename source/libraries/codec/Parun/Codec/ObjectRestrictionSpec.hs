@@ -1,5 +1,6 @@
 module Parun.Codec.ObjectRestrictionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectRestriction as ObjectRestriction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ObjectRestriction" $ do
   -- Garland, Royal Kidnapper's third clause (CR 701.21a / CR 101.2), which is
   -- also the one Affected in the pool that conjoins CR 109.5's controller with

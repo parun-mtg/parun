@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CastSpec as CastSpec
 import qualified Parun.Engine.Action as Action
@@ -74,7 +75,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
-printedCastingRestrictionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+printedCastingRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestriction" $ do
   -- The "only if you've been attacked this step" clause, isolated: the step is
   -- right and nobody has attacked yet.
@@ -200,7 +201,7 @@ necrologiaBoard swamp mountain necrologia bolt ph =
 -- Panic's "only during combat before blockers are declared" (CR 506.8b, 506.8c):
 -- the one test asking the window over every step of a turn. The Bolt is the
 -- control, as on necrologiaBoard, and the Bears a legal target on every step.
-duringCombatBeforeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+duringCombatBeforeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 duringCombatBeforeSpec s registry = Spec.describe s "DuringCombatBefore" $ do
   Spec.it s "CR 506.8b/506.8c castable exactly from beginning of combat through declare attackers" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -219,7 +220,7 @@ duringCombatBeforeSpec s registry = Spec.describe s "DuringCombatBefore" $ do
       [Phase.Combat CombatStep.BeginningOfCombat, Phase.Combat CombatStep.DeclareAttackers]
       (filter panicCastable Turn.allPhases)
 
-necrologiaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+necrologiaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 necrologiaSpec s registry = Spec.describe s "Necrologia" $ do
   -- CR 512.1 / CR 513.1: the end step is a step of the ending phase, and alice
   -- is the active player, so both conjuncts hold.
@@ -301,7 +302,7 @@ cheetahAndMammothInHand forest cheetah warMammoth =
 -- 116.2a's land play, which CR 601.1a makes the same sentence reach: those cases
 -- are Parun.GameSpec's Action group, where Teferi grants flash to Dryad Arbor in
 -- a hand and the gate is Action.legalActions rather than Cast.timingOk.
-flashSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+flashSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 flashSpec s registry = Spec.describe s "Flash" $ do
   -- The baseline both halves start from: with no flash in the question at all,
   -- alice's own main phase and an empty stack is a window BOTH creatures pass.
@@ -490,7 +491,7 @@ victoryName = CardName.MkCardName (Text.pack "Victory")
 -- S.castable route through S.soleFaceName, which errors on a card with more
 -- than one castable half precisely so a split card cannot silently exercise
 -- nothing here.
-waxWaneSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+waxWaneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
   -- CR 709.3: "A player chooses which half of a split card they are casting
   -- before putting it onto the stack."
@@ -694,7 +695,7 @@ sphereName, prisonName :: CardName.CardName
 sphereName = CardName.MkCardName (Text.pack "Chromatic Sphere")
 prisonName = CardName.MkCardName (Text.pack "Ghostly Prison")
 
-wearTearSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wearTearSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wearTearSpec s registry = Spec.describe s "WearTear" $ do
   -- CR 702.102d: "As a fused split spell resolves, the controller of the spell
   -- follows the instructions of the left half and then follows the instructions
@@ -908,7 +909,7 @@ answerBoundedX n p = case p of
   Prompt.ChooseX {} -> XDecision.Announces n
   _ -> S.identityAnswer p
 
-boundedFuseXSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+boundedFuseXSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 boundedFuseXSpec s registry = Spec.describe s "BoundedFuseX" $ do
   -- The PROVING case, and the pair to the one below: two boards differing in
   -- exactly one Chromatic Sphere, so the refusal is the RIGHT half's ceiling and
@@ -1078,7 +1079,7 @@ inHerMainPhase gs =
           }
     }
 
-victorManchaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+victorManchaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 victorManchaSpec s registry = Spec.describe s "VictorMancha" $ do
   -- CR 608.2c: two instructions in one clause, in written order -- the exile
   -- happens and the permission is written over the incarnation CR 400.7 minted
@@ -1373,7 +1374,7 @@ daredevilTwoFaiths mountain plains daredevil faith =
 whiteCost :: ManaCost.ManaCost
 whiteCost = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.White)]
 
-direFleetDaredevilSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+direFleetDaredevilSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 direFleetDaredevilSpec s registry = Spec.describe s "DireFleetDaredevil" $ do
   -- CR 601.3: the permission names a player, so the search for castable cards in
   -- exile has to consult it rather than filtering the zone by owner first (#668).
@@ -1550,7 +1551,7 @@ controlledOnBattlefield :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId
 controlledOnBattlefield pid gs =
   filter (\o -> Projection.controllerOf o gs == Just pid) (Set.toList (GameState.battlefield gs))
 
-hostageTakerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+hostageTakerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hostageTakerSpec s registry = Spec.describe s "HostageTaker" $ do
   -- CR 110.2b: "the permanent's controller by default is the player who put that
   -- spell onto the stack". alice cast it, bob owns it, and carol is the seat
@@ -1588,7 +1589,7 @@ hostageTakerSpec s registry = Spec.describe s "HostageTaker" $ do
 -- creature gets -5/-5 until end of turn", the same clause with the slot
 -- REQUIRED. One creatureless board tells the two apart, and the same board with
 -- a creature on it is what proves the mana was never the reason.
-upToOneTargetSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+upToOneTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 upToOneTargetSpec s registry = Spec.describe s "UpToOneTargetCast" $ do
   Spec.it s "CR 115.6 a slot that may be left empty does not gate castability" $ do
     swamp <- S.printingOf s registry "Swamp"
@@ -1624,7 +1625,7 @@ upToOneTargetSpec s registry = Spec.describe s "UpToOneTargetCast" $ do
 -- is a real question with two creatures to choose between and no question at all
 -- with one, because "in some cases, the number of targets will be defined by the
 -- spell's text" -- and here the board defines it just as firmly.
-multiTargetCastSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+multiTargetCastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 multiTargetCastSpec s registry = Spec.describe s "MultiTargetCast" $ do
   Spec.it s "CR 601.2c one candidate fixes the number, so nothing is announced" $ do
     (one_, _, spellId) <- heartsBoards s registry
@@ -1635,7 +1636,7 @@ multiTargetCastSpec s registry = Spec.describe s "MultiTargetCast" $ do
 
 -- One Hearts on Fire in alice's hand over two Mountains, on two boards that
 -- differ only in whether bob has a second creature.
-heartsBoards :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, GameState.GameState, ObjectId.ObjectId)
+heartsBoards :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, GameState.GameState, ObjectId.ObjectId)
 heartsBoards s registry = do
   mountain <- S.printingOf s registry "Mountain"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -1646,9 +1647,9 @@ heartsBoards s registry = do
   pure (one_, two, spellId)
 
 -- Every number CR 601.2c's announcement carried while casting this spell.
-announcedCounts :: ObjectId.ObjectId -> GameState.GameState -> [Natural.Natural]
+announcedCounts :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> [Natural.Natural]
 announcedCounts spellId gs = do
-  Response.AnnouncedTargets counts <- snd (Replay.record S.identityAnswer gs (S.cast S.alice spellId))
+  counts <- [c | Response.AnnouncedTargets c <- snd (Replay.record S.identityAnswer gs (S.cast S.alice spellId))]
   Map.elems counts
 
 -- CR 702.127a, aftermath, all three of the static abilities the one word stands
@@ -1663,7 +1664,7 @@ announcedCounts spellId gs = do
 -- assertion below would hold because {W} could not be paid, which is the vacuous
 -- pass a cast gate invites -- the negatives have to fail on rule 702.127a and
 -- nothing else.
-aftermathBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+aftermathBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 aftermathBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
   plains <- S.printingOf s registry "Plains"
@@ -1671,7 +1672,7 @@ aftermathBoard s registry = do
   let withPlains = foldr (\_ g -> snd (S.addPermanent plains S.alice g)) (S.landsInPlay mountain 4) [1 :: Int .. 4]
   pure (snd (S.addPermanent piker S.alice withPlains))
 
-aftermathSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+aftermathSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 aftermathSpec s registry = Spec.describe s "Aftermath" $ do
   -- Rule 702.127a's SECOND ability: "this half of this split card can't be cast
   -- from any zone other than a graveyard". A hand is where every other card in
@@ -1754,7 +1755,7 @@ answerSoulImmolation guardId n p = case p of
   Prompt.ChooseBlight {} -> guardId
   _ -> S.identityAnswer p
 
-soulImmolationSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+soulImmolationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 soulImmolationSpec s registry = Spec.describe s "Soul Immolation" $ do
   -- The PROVING case. Five is one more than the greatest toughness among
   -- alice's creatures, so CR 101.1 refuses the announcement and CR 601.2
@@ -1798,7 +1799,7 @@ soulImmolationSpec s registry = Spec.describe s "Soul Immolation" $ do
 -- is refused: three pay the flashback {2}{U} and three more are left over, so the
 -- graveyard copy stays affordable after a seat has already cast the hand one --
 -- without the spare the last case's negative would hold for want of mana.
-drannithMagistrateSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+drannithMagistrateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 drannithMagistrateSpec s registry = Spec.describe s "Drannith Magistrate" $ do
   -- THE PROVING CASE, and it needs all three readings at once: the same spell is
   -- refused to bob from his graveyard, allowed to him from his hand, and allowed
@@ -1865,7 +1866,7 @@ drannithMagistrateSpec s registry = Spec.describe s "Drannith Magistrate" $ do
 -- ONE Bolt per seat, alice included: she controls Teferi and is no opponent of
 -- her own, so her copy is what fails an over-broad fix, and the identical mana
 -- is what keeps affordability from being any seat's reason.
-teferiSorcerySpeedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+teferiSorcerySpeedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 teferiSorcerySpeedSpec s registry = Spec.describe s "Teferi, Mage of Zhalfir" $ do
   -- THE PROVING CASE. The two refusals come first, because every assertion after
   -- them holds on today's engine too and would absorb a mutation.
@@ -2000,7 +2001,7 @@ addTeferi teferi gs = snd (S.addPermanent teferi S.alice gs)
 -- disjunct, proved in Parun.PlayerEffectSpec's GarruksHorde group. Or is written
 -- for both zones because the printed sentence names both, and each disjunct is
 -- proved on its own board.
-grafdiggersCageCastSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+grafdiggersCageCastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 grafdiggersCageCastSpec s registry = Spec.describe s "Grafdigger's Cage" $ do
   Spec.it s "CR 601.3 no player may cast from a graveyard, the Cage's own controller included, and a hand cast is untouched" $ do
     cage <- S.printingOf s registry "Grafdigger's Cage"
@@ -2154,7 +2155,7 @@ takeOnly wanted p = case p of
   Prompt.ChooseAction _ _ actions -> if elem wanted actions then wanted else A.Pass
   _ -> S.identityAnswer p
 
-senTripletsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+senTripletsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 senTripletsSpec s registry =
   let board = do
         island <- S.printingOf s registry "Island"
@@ -2443,7 +2444,7 @@ avenTaxBoard plains island thinkTwice islands =
       (_, gs3) = S.addLibraryCard island S.bob gs2
    in (yardId, handId, gs3)
 
-avenInterrupterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+avenInterrupterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 avenInterrupterSpec s registry = Spec.describe s "Aven Interrupter" $ do
   -- The headline road: bob's spell is on the stack, alice flashes the Bird in,
   -- and the spell it targets goes to bob's EXILE instead of resolving. Every
@@ -2566,7 +2567,7 @@ aimAtPlayer pid prompt = case prompt of
   Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToPlayer pid) sets
   _ -> S.identityAnswer prompt
 
-terrorOfThePeaksSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+terrorOfThePeaksSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 terrorOfThePeaksSpec s registry = Spec.describe s "Terror of the Peaks" $ do
   -- The headline pair. bob's Bolt at the Dragon costs him 3 life on top of the
   -- {R}; the same Bolt at the Piker beside it costs the {R} alone. The Piker
@@ -2654,7 +2655,7 @@ fealtyAnswer stolen roled prompt = case prompt of
      in Map.mapWithKey (\slot (_, legal) -> Set.filter ((== Just (wanted slot)) . Recipient.objectOf) legal) sets
   _ -> S.identityAnswer prompt
 
-hinataSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hinataSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hinataSpec s registry = Spec.describe s "Hinata, Dawn-Crowned" $ do
   -- The reduction, as a pair differing in the aim alone: both words at one
   -- Piker is one target, so {1} comes off; one Piker each is two, so {2} does.
@@ -2753,15 +2754,16 @@ shellBoard island mountain shell piker bolt =
 -- at the Bolt, and the stack resolves down. The activation is DRIVEN rather than
 -- offered, so a board on which the Bolt is not a legal target shows the
 -- activation failing to happen at all -- the Shell untapped, the Bolt resolving.
-shellRun :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+shellRun :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 shellRun aim shellId boltId board =
-  let cast = S.runPure aim board (S.cast S.bob boltId)
+  let cast :: GameState.GameState
+      cast = S.runPure aim board (S.cast S.bob boltId)
    in case Activatable.abilitiesFor shellId cast of
         -- The FIRST printed ability: the Shell prints two.
         ability : _ -> S.runPure (avenAnswer boltId) cast (Activate.activateAbility S.alice shellId ability >> Engine.priorityLoop)
         _ -> cast
 
-shellOfTheLastKappaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+shellOfTheLastKappaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 shellOfTheLastKappaSpec s registry = Spec.describe s "Shell of the Last Kappa" $ do
   Spec.it s "CR 115.1 a Bolt aimed at alice is exiled by her Shell, and one aimed at carol is not" $ do
     island <- S.printingOf s registry "Island"
@@ -2791,7 +2793,7 @@ shellOfTheLastKappaSpec s registry = Spec.describe s "Shell of the Last Kappa" $
     Spec.assertEqWith s "nothing is in bob's exile" (avenNamed bolt Zone.Exile S.bob atPiker) 0
     Spec.assertEqWith s "and the Shell never tapped" (S.tappedCount S.alice atPiker) 0
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Cast" $ do
   waxWaneSpec s registry
   wearTearSpec s registry

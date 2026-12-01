@@ -1,6 +1,7 @@
 module Parun.Codec.EmperorsSpec where
 
 import qualified Data.Map.Strict as Map
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Emperors as Emperors
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Emperors" $ do
   Spec.it s "no emperors" $
     Common.assertCodec

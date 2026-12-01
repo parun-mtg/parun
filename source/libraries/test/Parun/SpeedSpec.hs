@@ -30,9 +30,11 @@
 -- Spikeshell Harrier, and its own header carries what is particular to it.
 module Parun.SpeedSpec where
 
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -87,9 +89,10 @@ atBob p = case p of
 -- (CR 704.3) and places whatever triggered (CR 603.3b). Then resolve whatever the
 -- settle put on the stack and settle again, so an inherent speed trigger has both
 -- happened and finished.
-castResolveSettle :: (forall r. Prompt.Prompt r -> r) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castResolveSettle :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castResolveSettle answer pid spellId gs =
-  let cast = S.runPure answer gs (S.cast pid spellId)
+  let cast :: GameState.GameState
+      cast = S.runPure answer gs (S.cast pid spellId)
       resolved = S.runPure answer cast (Stack.resolveTop >> Engine.settleForPriority)
    in S.runPure answer resolved (Stack.resolveTop >> Engine.settleForPriority)
 
@@ -105,7 +108,7 @@ pooledBy answer oid gs = case Game.poolOf S.alice (S.runPure answer gs (S.tapFor
 -- would pass whether or not the grant happened.
 biggestYield :: Prompt.Prompt r -> r
 biggestYield p = case p of
-  Prompt.ChooseManaYield _ _ _ candidates -> last (foldr (:) [] candidates)
+  Prompt.ChooseManaYield _ _ _ candidates -> NonEmpty.last candidates
   _ -> S.identityAnswer p
 
 -- Alice at speed `n`, with three untapped Swamps, one Loxodon Surveyor in her
@@ -161,7 +164,7 @@ isActivateOf oid action = case action of
   A.PayLifeForMana _ _ -> False
   A.ActivateManaAbility _ -> False
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Speed" $ do
   maxSpeedSpec s registry
   maxSpeedZoneSpec s registry
@@ -184,7 +187,7 @@ spec s registry = Spec.describe s "Parun.Engine.Speed" $ do
 -- ability is offered from the graveyard, at speed 3 it is not. A test that only
 -- ever asked the first would pass for an engine that ignored the condition
 -- entirely.
-maxSpeedZoneSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+maxSpeedZoneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 maxSpeedZoneSpec s registry = Spec.describe s "MaxSpeedZone" $ do
   Spec.it s "CR 702.178b at max speed the Surveyor's ability is offered from the graveyard" $ do
     surveyor <- S.printingOf s registry "Loxodon Surveyor"
@@ -251,7 +254,7 @@ maxSpeedZoneSpec s registry = Spec.describe s "MaxSpeedZone" $ do
     Spec.assertEqWith s "the projection does hand it out" (length (Projection.abilitiesOf bfId gs)) 1
     Spec.assertBool s (not (any (isActivateOf bfId) (Action.legalActions S.alice gs))) "but no activation is offered"
 
-maxSpeedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+maxSpeedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 maxSpeedSpec s registry = Spec.describe s "MaxSpeed" $ do
   -- CR 702.178a: "as long as your speed is 4, this object has '[Ability]'". At
   -- speed 1 the Raceway has ONE activated ability, its printed "{T}: Add {C}".
@@ -306,7 +309,7 @@ maxSpeedSpec s registry = Spec.describe s "MaxSpeed" $ do
         gs = atSpeed 4 S.alice moonlit
     Spec.assertEqWith s "no activated abilities at all" (Projection.abilitiesOf racewayId gs) []
 
-increaseSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+increaseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 increaseSpec s registry = Spec.describe s "Increase" $ do
   -- CR 603.2: the ability triggers as the loss happens, when Bob is still an
   -- opponent in the game; CR 704.5a's departure before the CR 117.5 gather does
@@ -391,7 +394,7 @@ increaseSpec s registry = Spec.describe s "Increase" $ do
 -- cannot reach that branch -- CR 702.179f reads such a player at 0, and 0 is
 -- never strictly greater than every other player's reading, so the gate is always
 -- false for them. That arm is a regression fence rather than a proved behaviour.
-cardDecreaseSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cardDecreaseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cardDecreaseSpec s registry = Spec.describe s "CardDecrease" $ do
   -- The whole card, on a board where the gate holds. Bob is strictly the fastest,
   -- so his speed drops by exactly 1 -- and 4 -> 3 with Alice at 2 and Carol at 1

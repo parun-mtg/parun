@@ -2,6 +2,7 @@ module Parun.Codec.DamageRewriteSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.DamageRewrite as DamageRewrite
 import qualified Parun.Codec.Effect as Effect
@@ -21,7 +22,7 @@ import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
   Spec.it s "PreventAll" $
     Common.assertCodec

@@ -1,5 +1,6 @@
 module Parun.Codec.DiscardCardsSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DiscardCards as DiscardCards
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -18,7 +19,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 codec :: Codec.Codec (DiscardCards.DiscardCards Keyword.Keyword)
 codec = DiscardCards.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DiscardCards" $ do
   -- CR 601.2f as a cost that names a quality: Magmatic Insight discards one
   -- land card.

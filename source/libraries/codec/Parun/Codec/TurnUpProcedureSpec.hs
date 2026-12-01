@@ -1,11 +1,12 @@
 module Parun.Codec.TurnUpProcedureSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnUpProcedure" $ do
   -- The one procedure a row is ever conditional on today: CR 702.37b's megamorph
   -- counter, whose cost only CR 702.37e's procedure pays.

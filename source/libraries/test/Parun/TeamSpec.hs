@@ -41,6 +41,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
@@ -94,7 +95,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 twoTeams :: GameState.GameState -> GameState.GameState
 twoTeams = S.inTeams [[S.alice, S.bob], [S.carol, S.dave]]
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Teams" $ do
   -- CR 506.2a with CR 102.3: the attacking player's opponents are the defending
   -- players, and a teammate is not one of them.
@@ -244,7 +245,7 @@ sharedTurns gs = gs {GameState.match = (GameState.match gs) {MatchScope.settings
 -- CR 805.4's shared team turns. Every case is a PAIR of boards differing only in
 -- the option: twoTeams with it and twoTeams without, so a case cannot pass for
 -- the teams alone.
-sharedTurnsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sharedTurnsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
   -- Each library holds cards enough for the turns run, so CR 704.5b ends nothing.
   let stockedWith island option =

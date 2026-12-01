@@ -4,6 +4,7 @@ import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -17,7 +18,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PendingReplacementEffect" $ do
   -- CR 614.1a: the program, plus the environment snapshotted when the rewrite
   -- applied. The slot map is what makes "that creature" nameable at the drain,

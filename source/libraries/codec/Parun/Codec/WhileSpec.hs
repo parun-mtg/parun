@@ -1,5 +1,6 @@
 module Parun.Codec.WhileSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.While as While
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.While as While
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.While" $ do
   -- CR 611.2b's baked seat and the condition it is checked as. Runtime-only:
   -- the one thing that serialises this is a DelayedTrigger (CR 603.7b).

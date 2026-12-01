@@ -6,7 +6,6 @@
 -- and attack declarations. The machinery is Parun.TriggerSpec.
 module Parun.EventTriggerSpec where
 
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -14,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cost as Cost
@@ -117,7 +117,7 @@ marmosetBoard marmoset mauler forest piker cycler =
 -- {2}", so nothing on it can contribute a trigger and every count below is the
 -- Marmoset's alone. 2/3 pumped by +2/+0 is 4/3, so no reading of the rule lands
 -- on the same pair of numbers as another.
-cyclesTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cyclesTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cyclesTriggerSpec s registry =
   Spec.describe s "CyclesTrigger" $ do
     -- The player axis, which is what makes this condition a Discarder one rather
@@ -202,7 +202,7 @@ discardPick wanted p = case p of
 -- collapse: CR 701.9a discards a card from its OWNER's hand and CR 113.8 makes
 -- that owner the controller of its ability in the graveyard, so no board can
 -- separate the two seats.
-selfDiscardTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfDiscardTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfDiscardTriggerSpec s registry =
   let settle gs = S.runPure S.identityAnswer gs Engine.priorityLoop
       priorityTo gs =
@@ -346,7 +346,7 @@ toCleanup answer gs = List.foldl' (\g _ -> S.runPure answer g Engine.runStep) gs
 --
 -- Three legs on one board, one target apart: the theft, the same cast aimed at
 -- alice's own Mountain instead, and the same board with nothing cast.
-controllerAtTriggerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+controllerAtTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 controllerAtTriggerSpec s registry =
   Spec.describe s "ControllerAtTrigger" $ do
     Spec.it s "the control leg: no Conscripts cast at all, and the Megrim still fires" $ do
@@ -381,7 +381,7 @@ controllerAtTriggerSpec s registry =
 -- Baral's "you may draw a card. If you do, discard a card" is an Optional draw
 -- clause and a discard clause gated on it (`ifTaken`), so `Exercises` below
 -- draws AND discards.
-counterTriggerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+counterTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 counterTriggerSpec s registry =
   Spec.describe s "CounterTrigger" $ do
     -- The negative that keeps
@@ -448,7 +448,7 @@ counterTriggerSpec s registry =
 -- leaves the count at zero for every subject, so alice draws nothing and the
 -- life loss reaches nobody; binding the bearer or its controller makes all five
 -- subjects "yours", so alice draws five and no seat loses life.
-auntieOolSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+auntieOolSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auntieOolSpec s registry =
   let -- Settle and resolve until the stack is empty: the Snuffers' enter trigger
       -- places the counters, and the five Auntie Ool triggers only reach the
@@ -537,7 +537,7 @@ auntieOolSpec s registry =
 -- Ten Islands: seven pays the three casts of a turn, and the three left over pay
 -- the turn-boundary case's fourth cast without an untap step. Every case below
 -- casts on that one board, so mana can never be what separates them.
-whisperingWizardSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+whisperingWizardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 whisperingWizardSpec s registry =
   let spirit = CardName.MkCardName (Text.pack "Spirit Token")
       spiritsOf = S.countOnBattlefieldByName spirit
@@ -545,10 +545,7 @@ whisperingWizardSpec s registry =
       -- CR 603.3b's own record of an ability triggering, counted for one source.
       -- The Spirit count says what RESOLVED; this says what TRIGGERED, which is
       -- what the rider limits.
-      firedBy oid gs = length $ do
-        GameEvent.AbilityTriggered record <- S.eventsOf gs
-        Monad.guard (AbilityTriggered.source record == TriggerSource.OfObject oid)
-        pure ()
+      firedBy oid gs = length [() | GameEvent.AbilityTriggered record <- S.eventsOf gs, AbilityTriggered.source record == TriggerSource.OfObject oid]
       board island bearer n =
         let withLands = S.landsFor island S.alice 10 S.threePlayerGame
             addBearer (ids, g) _ = let (oid, g2) = S.addPermanent bearer S.alice g in (ids <> [oid], g2)
@@ -663,7 +660,7 @@ whisperingWizardSpec s registry =
 -- keyword counter grants one apiece -- so one counter reads as Just 1 where the
 -- per-turn reading's two counters would read as Just 2. A bare "it flies" cannot
 -- tell the two apart and is not the assertion.
-acrobaticCheerleaderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+acrobaticCheerleaderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 acrobaticCheerleaderSpec s registry =
   let -- Run whole steps until `phase` is the CURRENT one and has NOT yet run --
       -- Engine.runStep runs TurnRegisters.phase and only then advances -- so a case
@@ -737,7 +734,7 @@ acrobaticCheerleaderSpec s registry =
 -- nothing, so no answerer choice enters the fixture, and nobody here controls an
 -- Island, so a resolution changes nothing an assertion reads. The Spirit token is
 -- the only thing a cast can add to the battlefield.
-clarionSpiritSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+clarionSpiritSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 clarionSpiritSpec s registry =
   let spirit = CardName.MkCardName (Text.pack "Spirit Token")
       spiritsOf = S.countOnBattlefieldByName spirit
@@ -829,7 +826,7 @@ clarionSpiritSpec s registry =
 -- coincide on any single cast. bob's cast rules out HeldBy Controller You, alice's own
 -- cast rules out HeldBy Controller Opponent, and carol is the seat that makes
 -- "opponent" more than a synonym for "the other player".
-presenceOfTheMasterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+presenceOfTheMasterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 presenceOfTheMasterSpec s registry =
   let graveyardOf pid gs = length (Game.zoneMembers Zone.Graveyard pid gs)
       -- alice bears Presence; alice and bob each get three Swamps and three
@@ -900,7 +897,7 @@ presenceOfTheMasterSpec s registry =
 --
 -- THREE SEATS: the noncreature case is a scenario (data/scenarios/event-trigger),
 -- where carol's untouched total separates "that player" from "each opponent".
-kambalSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+kambalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 kambalSpec s registry =
   let -- alice bears Kambal and nothing else; bob gets four Mountains, which is
       -- Boil's {3}{R} and Goblin Piker's {2}{R}. carol gets nothing at all: she
@@ -967,7 +964,7 @@ kambalSpec s registry =
 -- BOTH the counter and the projected power are asserted, because CR 122.1a is
 -- what makes the counter mean anything: a counter that landed but never reached
 -- the CR 613.4c layer would leave the count right and the creature a 2/1.
-brinebornCutthroatSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+brinebornCutthroatSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 brinebornCutthroatSpec s registry =
   let -- alice bears the Cutthroat and three Forests, one per Fog: no untap step
       -- alice keeps priority throughout: CR 117.1a lets her cast an instant on
@@ -1024,7 +1021,7 @@ brinebornCutthroatSpec s registry =
 -- one: it makes the untap step a BATCH rather than a single permanent, so the
 -- first two cases separate "an untap happened" from "the BEARER's untap
 -- happened" rather than "nothing happened at all".
-oreskosSunGuideSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+oreskosSunGuideSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 oreskosSunGuideSpec s registry =
   let untapStep gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Untap))
       placeTriggers gs = S.runPure S.identityAnswer gs Engine.settleForPriority
@@ -1096,7 +1093,7 @@ oreskosSunGuideSpec s registry =
 -- Two on one Goblin Piker grant it two value-identical instances. The untap
 -- step fires both; a second untap that turn, through Event.untap, fires
 -- neither.
-wellRestedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wellRestedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wellRestedSpec s registry =
   Spec.describe s "Well Rested" $ do
     Spec.it s "CR 113.2c two Well Rested on one creature each trigger once that turn" $ do
@@ -1151,7 +1148,7 @@ wellRestedSpec s registry =
 -- connive. Do this only once each turn." Driving withinTriggerLimit directly:
 -- the two Baron scenarios in data/scenarios prove the gameplay, and no board
 -- there changes Baron's control mid-turn.
-baronStruckerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+baronStruckerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 baronStruckerSpec s registry =
   Spec.describe s "Baron Strucker, HYDRA Overlord" $ do
     Spec.it s "CR 603.2h a taken instruction is spent only for the player who took it" $ do
@@ -1185,7 +1182,7 @@ baronStruckerSpec s registry =
 -- last clause: the Solemnity case blights with every counter kept off the
 -- board, so no GameEvent.CountersPut is written and the Chronicler fires all
 -- the same.
-blightChroniclerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blightChroniclerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightChroniclerSpec s registry =
   let placeTriggers gs = S.runPure S.identityAnswer gs Engine.settleForPriority
       resolveOne gs = S.runPure S.identityAnswer gs Stack.resolveTop
@@ -1279,7 +1276,7 @@ answerBlightOnto blighted p = case p of
 -- exactly one thing: Solemnity on bob's battlefield, and a second Chronicler on
 -- alice's.
 blightChroniclerBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Bool ->
@@ -1310,7 +1307,7 @@ blightChroniclerBoard s registry withSolemnity withOwnWatcher = do
           )
   pure (gnarlbarkId, S.runPure S.identityAnswer begun Engine.settleForPriority)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   cyclesTriggerSpec s registry
   selfDiscardTriggerSpec s registry

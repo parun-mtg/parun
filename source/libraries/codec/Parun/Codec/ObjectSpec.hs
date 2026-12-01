@@ -5,6 +5,7 @@ import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivatedAbilitySourceSpec as ActivatedAbilitySourceSpec
 import qualified Parun.Codec.Object as Object
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
@@ -72,7 +73,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Object" $ do
   -- CR 402.1: a card in a hand, which is most of what a game state holds. Every
   -- optional axis is at Object.new's default, so the literal is the five required

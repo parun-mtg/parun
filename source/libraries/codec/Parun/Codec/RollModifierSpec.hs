@@ -1,12 +1,13 @@
 module Parun.Codec.RollModifierSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RollModifier as RollModifier
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollModifier as RollModifier
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollModifier" $ do
   -- CR 706.2b's first step: Clam-I-Am.
   Spec.it s "Reroll" $

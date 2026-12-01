@@ -9,6 +9,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
@@ -206,7 +207,7 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "normalise drops reminder text and splits a keyword line" $ do
     Spec.assertEq s (fmap Text.pack ["flying", "trample", "vigilance"]) (Normalise.normalise x (Text.pack "Flying, vigilance\nTrample (This creature can deal excess combat damage.)"))
@@ -1368,7 +1369,7 @@ pt :: Integer -> Integer -> Modification.Modification (GrantedAbility.GrantedAbi
 pt p t = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal p) (Quantity.Literal t))
 
 -- A static ability that always applies these changes to these objects.
-static :: Affected.Affected -> [Modification.Modification (GrantedAbility.GrantedAbility Card.Card)] -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
+static :: (Stack.HasCallStack) => Affected.Affected -> [Modification.Modification (GrantedAbility.GrantedAbility Card.Card)] -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
 static objects changes = StaticAbility.MkStaticAbility {StaticAbility.affected = objects, StaticAbility.condition = Nothing, StaticAbility.functionsFrom = Set.empty, StaticAbility.lingers = Nothing, StaticAbility.name = Nothing, StaticAbility.characteristicDefining = False, StaticAbility.modifications = NonEmpty.fromList changes}
 
 -- The face with these card types and subtypes.
@@ -1401,7 +1402,7 @@ withFace change = Card.MkCard Layout.Normal (NonEmpty.singleton (change (blank [
 
 -- A card of the given layout whose faces carry the given keywords and nothing
 -- else.
-card :: Layout.Layout -> [[Keyword.Keyword]] -> Card.Card
+card :: (Stack.HasCallStack) => Layout.Layout -> [[Keyword.Keyword]] -> Card.Card
 card layout keywords =
   Card.MkCard
     { Card.layout = layout,

@@ -1,5 +1,6 @@
 module Parun.Codec.CandidateIdSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CandidateId as CandidateId
 import qualified Parun.Codec.PermanentCandidateSpec as PermanentCandidateSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -12,7 +13,7 @@ import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CandidateId" $ do
   Spec.it s "OfPermanent" $
     Common.assertCodec

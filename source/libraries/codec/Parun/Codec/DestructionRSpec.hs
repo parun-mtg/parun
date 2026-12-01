@@ -1,6 +1,7 @@
 module Parun.Codec.DestructionRSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.DestructionR as DestructionR
 import qualified Parun.Codec.Effect as Effect
@@ -12,7 +13,7 @@ import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DestructionR" $ do
   -- CR 701.19a, "regenerate this creature": the rule names the subject.
   Spec.it s "MkDestructionR (no subject)" $

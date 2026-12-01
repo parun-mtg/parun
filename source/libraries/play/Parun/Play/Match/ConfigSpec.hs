@@ -7,6 +7,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine.Completion as Completion
 import qualified Parun.CommandLine.Completion.Reply as Reply
 import qualified Parun.Play.Key as Key
@@ -14,6 +15,7 @@ import qualified Parun.Play.Match.Config as Config
 import qualified Parun.Play.Match.Flag as Flag
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.MatchOptions as MatchOptions
 import qualified Parun.Types.Persona as Persona
@@ -21,7 +23,7 @@ import qualified Parun.Types.Playout as Playout
 import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SearchMethod as SearchMethod
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Play.Match.Config" $ do
   Spec.describe s "command" $ do
     Spec.it s "completes a value to every name its flag reads, in every seat and in one" $
@@ -40,7 +42,9 @@ spec s = Spec.describe s "Parun.Play.Match.Config" $ do
       Spec.assertEq s (fmap completed [["match", ""], ["match", "--pool", "p"], ["match", "--weights", "1=w"]]) [Reply.MkFiles "", Reply.MkCandidates ["pauper"], Reply.MkFiles "1="]
   Spec.describe s "fromFlags" $ do
     Spec.it s "reads the decks alone" $
-      Spec.assertEq s (configured [] ["a.txt", "b.txt"]) (Right Config.MkConfig {Config.options = MatchOptions.none, Config.files = ["a.txt", "b.txt"], Config.help = False})
+      Spec.assertEq s (configured [] ["a.txt", "b.txt"]) (Right Config.MkConfig {Config.options = MatchOptions.none, Config.files = ["a.txt", "b.txt"], Config.dataRoot = DataRoot.MkDataRoot "data", Config.help = False})
+    Spec.it s "reads the data directory, data when absent" $
+      Spec.assertEq s (fmap (fmap Config.dataRoot) [configured [] ["a.txt", "b.txt"], configured [Flag.Data "elsewhere"] ["a.txt", "b.txt"]]) [Right (DataRoot.MkDataRoot "data"), Right (DataRoot.MkDataRoot "elsewhere")]
     Spec.it s "reads the match's own flags" $
       Spec.assertEq
         s

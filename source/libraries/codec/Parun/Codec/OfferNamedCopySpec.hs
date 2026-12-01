@@ -2,6 +2,7 @@ module Parun.Codec.OfferNamedCopySpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.JsonCodec.Common as Common
@@ -41,7 +42,7 @@ payThree =
       PayGate.marks = Nothing
     }
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OfferNamedCopy" $ do
   Spec.it s "elides the defaults" $
     Common.assertCodec

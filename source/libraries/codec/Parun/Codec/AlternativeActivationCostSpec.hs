@@ -1,5 +1,6 @@
 module Parun.Codec.AlternativeActivationCostSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AlternativeActivationCost as AlternativeActivationCost
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TurnScope as TurnScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AlternativeActivationCost" $ do
   -- Kíli the Resourceful's shape: the first equip ability each turn, for {0}.
   Spec.it s "the first equip ability each turn" $

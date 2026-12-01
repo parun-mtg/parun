@@ -37,6 +37,7 @@ module Parun.ObjectRestrictionSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Keyword as Engine.Keyword
@@ -86,7 +87,7 @@ victimSlot = SlotName.MkSlotName (Text.pack "target")
 offered :: GameState.GameState -> [ObjectId.ObjectId]
 offered = Replacement.sacrificeCandidates (Just S.alice) Map.empty S.alice Nothing anyCreature
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "ObjectRestriction" $ do
   ownerSpec s registry
   offerSpec s registry
@@ -95,7 +96,7 @@ spec s registry = Spec.describe s "ObjectRestriction" $ do
   zurgoSpec s registry
 
 -- CR 108.3 / 110.2 / 111.2: whose card it is, asked apart from who controls it.
-ownerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ownerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ownerSpec s registry = Spec.describe s "Owner" $ do
   -- The single most important behavioural claim in the unit: a creature alice
   -- CONTROLS but does not OWN is inside Garland's set, and one she both controls
@@ -136,7 +137,7 @@ ownerSpec s registry = Spec.describe s "Owner" $ do
 
 -- CR 101.2 through the OFFER: what Parun.Engine.Replacement.sacrificeCandidates
 -- answers, which is the CR 118.3 payability count and every sacrifice prompt.
-offerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+offerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 offerSpec s registry = Spec.describe s "Offer" $ do
   -- CR 118.3's "fully", the half that would otherwise ship broken: a candidate
   -- list filtered only at the prompt still COUNTS the prohibited permanent when
@@ -217,7 +218,7 @@ offerSpec s registry = Spec.describe s "Offer" $ do
 -- candidate list. This is the gate Parun.Engine.Replacement.sacrificeCandidates
 -- cannot supply: nothing here is offered, so nothing here can be filtered out of
 -- an offer.
-instructionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+instructionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 instructionSpec s registry = Spec.describe s "Instruction" $ do
   -- Lightning Skelemental prints "At the beginning of the end step, sacrifice
   -- this creature" -- Effect.Sacrifice over the trigger's own source, straight
@@ -264,7 +265,7 @@ instructionSpec s registry = Spec.describe s "Instruction" $ do
 -- counterparts for the five combat readers are in Parun.CombatSpec's
 -- landSubtypeStripSpec, and for the player-ability reader in
 -- Parun.PlayerEffectSpec.
-landSubtypeStripSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+landSubtypeStripSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 landSubtypeStripSpec s registry = Spec.describe s "LandSubtypeStrip" $ do
   Spec.it s "CR 305.7 an animated Garland set to Mountain prohibits no sacrifice" $ do
     -- FOUR boards differing in nothing but which of the two permanents is present,
@@ -328,7 +329,7 @@ endStepOf gs =
 -- sacrificed.'" The scenario zurgo-end-step-spares-mobilized-warriors proves the
 -- grant at gameplay level; this group proves the gate's two conjuncts, on three
 -- boards differing only in the phase and the active player.
-zurgoSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+zurgoSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 zurgoSpec s registry =
   Spec.describe s "Zurgo" . Spec.it s "CR 500.1 / 109.5 whole card: Zurgo's Warrior token is spared only during alice's end step" $ do
     zurgo <- S.printingOf s registry "Zurgo, Thunder's Decree"

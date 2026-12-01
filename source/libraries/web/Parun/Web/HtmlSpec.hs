@@ -2,11 +2,12 @@ module Parun.Web.HtmlSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Html as Html
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Html" $ do
   Spec.describe s "toText" $ do
     Spec.it s "renders an element, its properties and children" $ do

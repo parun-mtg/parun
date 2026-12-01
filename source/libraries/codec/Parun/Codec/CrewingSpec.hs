@@ -1,13 +1,14 @@
 module Parun.Codec.CrewingSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Crewing as Crewing
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Crewing" $ do
   -- CR 702.122b/c. TWO crewers, and neither of them the Vehicle: only an
   -- asymmetric case catches a codec that crossed the two sides of the relation.

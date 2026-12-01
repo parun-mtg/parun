@@ -1,11 +1,12 @@
 module Parun.Codec.AttachDirectionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttachDirection as AttachDirection
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttachDirection as AttachDirection
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttachDirection" $ do
   Spec.it s "Unattaches" $
     Common.assertCodec s AttachDirection.codec AttachDirection.Unattaches " \"Unattaches\" "

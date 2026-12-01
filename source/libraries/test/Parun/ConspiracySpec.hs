@@ -51,6 +51,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Combat as Combat
@@ -218,7 +219,7 @@ constructsControlledBy pid gs =
       Projection.controllerOf oid gs == Just pid
     ]
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Conspiracy" $ do
   -- CR 315.2 / 315.6: the conspiracy starts face up in its owner's command zone
   -- and is not one of the deck's cards.
@@ -570,7 +571,7 @@ bonded land bond =
 -- Alice casts this card off her hand and both players pass until the stack is
 -- empty, taking every optional and the first card each search offers; with
 -- what each search offered.
-casting :: ObjectId.ObjectId -> GameState.GameState -> ([[ObjectId.ObjectId]], GameState.GameState)
+casting :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> ([[ObjectId.ObjectId]], GameState.GameState)
 casting oid gs =
   let answer :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
       answer p = case p of

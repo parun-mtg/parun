@@ -41,6 +41,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.CostSpec as CostSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
@@ -96,7 +97,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Range of influence" $ do
   -- CR 801.3: alice's Goblin Piker may attack only the opponents within one
   -- seat. ONE board declared at two ranges, and at range 1 a declaration against
@@ -1007,7 +1008,7 @@ votingAs players objects p = case p of
 -- Dave's Lightning Bolt cast at alice on `base`, then alice's `name` cast at
 -- the Bolt and both resolved. Alice answers each target prompt with the Bolt,
 -- else carol, else dave, wherever offered; dave aims at alice.
-retargetBolt :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> GameState.GameState -> m GameState.GameState
+retargetBolt :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> GameState.GameState -> m GameState.GameState
 retargetBolt s registry name base = do
   island <- S.printingOf s registry "Island"
   mountain <- S.printingOf s registry "Mountain"

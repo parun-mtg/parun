@@ -1,5 +1,6 @@
 module Parun.Codec.EntriesTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntriesTrigger as EntriesTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.EntryTriggering as EntryTriggering
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntriesTrigger" $ do
   -- Torpor Orb's "creatures entering don't cause abilities to trigger".
   Spec.it s "MkEntriesTrigger" $

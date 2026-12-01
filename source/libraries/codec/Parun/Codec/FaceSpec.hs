@@ -7,6 +7,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Face as Face
 import qualified Parun.Json.Value as Value
@@ -405,7 +406,7 @@ populatedFaceJson =
     <> "\"enchant\":[{\"pool\":{\"type\":\"Creatures\"}}],"
     <> "\"castingRestrictions\":[{\"type\":\"AttackedThisStep\"}]}"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Face" $ do
   -- name and typeLine are the only required keys: a face that says nothing else
   -- is a vanilla card's face rather than a malformed file.
@@ -548,37 +549,37 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         encodeFace
         decodeFace
         baseFace {Face.loyalty = Just (Loyalty.Literal 3)}
-        (init baseFaceJson <> ",\"loyalty\":{\"type\":\"Literal\",\"value\":3}}")
+        (Common.withMembers baseFaceJson "\"loyalty\":{\"type\":\"Literal\",\"value\":3}")
     Spec.it s "colorIndicator" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.colorIndicator = Set.singleton Color.White}
-        (init baseFaceJson <> ",\"colorIndicator\":[\"White\"]}")
+        (Common.withMembers baseFaceJson "\"colorIndicator\":[\"White\"]")
     Spec.it s "characteristicColors" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.characteristicColors = Just (CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.fromList [Color.White, Color.Green], CharacteristicColors.chosen = False})}
-        (init baseFaceJson <> ",\"characteristicColors\":{\"colors\":[\"White\",\"Green\"]}}")
+        (Common.withMembers baseFaceJson "\"characteristicColors\":{\"colors\":[\"White\",\"Green\"]}")
     Spec.it s "characteristicPT" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.characteristicPT = Just CharacteristicPT.MkCharacteristicPT {CharacteristicPT.power = Quantity.Measure Measure.ManaValue, CharacteristicPT.toughness = Quantity.Measure Measure.ManaValue}}
-        (init baseFaceJson <> ",\"characteristicPT\":{\"power\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"toughness\":{\"type\":\"Measure\",\"value\":\"ManaValue\"}}}")
+        (Common.withMembers baseFaceJson "\"characteristicPT\":{\"power\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"toughness\":{\"type\":\"Measure\",\"value\":\"ManaValue\"}}")
     Spec.it s "delayedAbilities" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.delayedAbilities = Map.singleton (AbilityName.MkAbilityName (Text.pack "trigger")) minimalTriggeredAbility}
-        ( init baseFaceJson
-            <> ",\"delayedAbilities\":{\"trigger\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},"
-            <> "\"modal\":{\"modes\":[{}]}}}}"
+        ( Common.withMembers baseFaceJson $
+            "\"delayedAbilities\":{\"trigger\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},"
+              <> "\"modal\":{\"modes\":[{}]}}}"
         )
     Spec.it s "playerAbilities" $
       Common.assertJsonCodec
@@ -586,119 +587,119 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         encodeFace
         decodeFace
         baseFace {Face.playerAbilities = [PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = PlayerEffect.CantCastSpells}]}
-        (init baseFaceJson <> ",\"playerAbilities\":[{\"scope\":{\"type\":\"You\"},\"effect\":{\"type\":\"CantCastSpells\"}}]}")
+        (Common.withMembers baseFaceJson "\"playerAbilities\":[{\"scope\":{\"type\":\"You\"},\"effect\":{\"type\":\"CantCastSpells\"}}]")
     Spec.it s "blockRequirements" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.blockRequirements = [BlockRequirement.MkBlockRequirement Nothing (Just Affected.Attached) Nothing RequirementArity.EachSubject RequiredBlockers.AnyNumber]}
-        (init baseFaceJson <> ",\"blockRequirements\":[{\"attacker\":{\"type\":\"Attached\"}}]}")
+        (Common.withMembers baseFaceJson "\"blockRequirements\":[{\"attacker\":{\"type\":\"Attached\"}}]")
     Spec.it s "blockPermissions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.blockPermissions = [BlockPermission.MkBlockPermission Affected.Attached (Just (Quantity.Literal 1)) Nothing]}
-        (init baseFaceJson <> ",\"blockPermissions\":[{\"affected\":{\"type\":\"Attached\"},\"additional\":{\"type\":\"Literal\",\"value\":1}}]}")
+        (Common.withMembers baseFaceJson "\"blockPermissions\":[{\"affected\":{\"type\":\"Attached\"},\"additional\":{\"type\":\"Literal\",\"value\":1}}]")
     Spec.it s "attackRequirements" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.attackRequirements = [AttackRequirement.MkAttackRequirement Affected.Attached Nothing Nothing RequirementArity.EachSubject]}
-        (init baseFaceJson <> ",\"attackRequirements\":[{\"subject\":{\"type\":\"Attached\"}}]}")
+        (Common.withMembers baseFaceJson "\"attackRequirements\":[{\"subject\":{\"type\":\"Attached\"}}]")
     Spec.it s "combatRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless Affected.Attached Nothing Nothing Nothing)]}
-        (init baseFaceJson <> ",\"combatRestrictions\":[{\"type\":\"CantAttack\",\"value\":{\"affected\":{\"type\":\"Attached\"}}}]}")
+        (Common.withMembers baseFaceJson "\"combatRestrictions\":[{\"type\":\"CantAttack\",\"value\":{\"affected\":{\"type\":\"Attached\"}}}]")
     Spec.it s "objectRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.objectRestrictions = [ObjectRestriction.MkObjectRestriction RestrictedAction.Sacrifice Affected.Attached]}
-        (init baseFaceJson <> ",\"objectRestrictions\":[{\"action\":{\"type\":\"Sacrifice\"},\"affected\":{\"type\":\"Attached\"}}]}")
+        (Common.withMembers baseFaceJson "\"objectRestrictions\":[{\"action\":{\"type\":\"Sacrifice\"},\"affected\":{\"type\":\"Attached\"}}]")
     Spec.it s "untapRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.untapRestrictions = [UntapRestriction.MkUntapRestriction Affected.Attached UntapHold.Forbidden Nothing]}
-        (init baseFaceJson <> ",\"untapRestrictions\":[{\"affected\":{\"type\":\"Attached\"}}]}")
+        (Common.withMembers baseFaceJson "\"untapRestrictions\":[{\"affected\":{\"type\":\"Attached\"}}]")
     Spec.it s "keywordCostRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.keywordCostRestrictions = [KeywordCostRestriction.MkKeywordCostRestriction KeywordCostPart.Crew Affected.Attached]}
-        (init baseFaceJson <> ",\"keywordCostRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"part\":\"Crew\"}]}")
+        (Common.withMembers baseFaceJson "\"keywordCostRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"part\":\"Crew\"}]")
     Spec.it s "targetRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.targetRestrictions = [TargetRestriction.MkTargetRestriction Affected.Attached StackObjectKind.Spell (Filter.And [])]}
-        (init baseFaceJson <> ",\"targetRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":\"Spell\"}]}")
+        (Common.withMembers baseFaceJson "\"targetRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":\"Spell\"}]")
     Spec.it s "rulePermissions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.rulePermissions = [RulePermission.MkRulePermission Affected.Attached Nothing RuleWaiver.Defender Nothing]}
-        (init baseFaceJson <> ",\"rulePermissions\":[{\"affected\":{\"type\":\"Attached\"}}]}")
+        (Common.withMembers baseFaceJson "\"rulePermissions\":[{\"affected\":{\"type\":\"Attached\"}}]")
     Spec.it s "attachRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.attachRestrictions = [AttachRestriction.MkAttachRestriction Affected.Attached (Filter.HasSubtype Subtype.Aura)]}
-        (init baseFaceJson <> ",\"attachRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}}]}")
+        (Common.withMembers baseFaceJson "\"attachRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"attachers\":{\"type\":\"HasSubtype\",\"value\":\"Aura\"}}]")
     Spec.it s "counterRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction Affected.Attached (Just CounterKind.MinusOneMinusOne)]}
-        (init baseFaceJson <> ",\"counterRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":{\"type\":\"MinusOneMinusOne\"}}]}")
+        (Common.withMembers baseFaceJson "\"counterRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":{\"type\":\"MinusOneMinusOne\"}}]")
     Spec.it s "counterLimits" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.counterLimits = [CounterLimit.MkCounterLimit CounterKind.Age 7]}
-        (init baseFaceJson <> ",\"counterLimits\":[{\"atMost\":7,\"kind\":{\"type\":\"Age\"}}]}")
+        (Common.withMembers baseFaceJson "\"counterLimits\":[{\"atMost\":7,\"kind\":{\"type\":\"Age\"}}]")
     Spec.it s "activationProhibitions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached (Just AbilityKind.NonManaAbility) ProhibitedCost.EveryCost Nothing]}
-        (init baseFaceJson <> ",\"activationProhibitions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":\"NonManaAbility\"}]}")
+        (Common.withMembers baseFaceJson "\"activationProhibitions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":\"NonManaAbility\"}]")
     Spec.it s "entryRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.entryRestrictions = [EntryRestriction.MkEntryRestriction Affected.Attached (Set.singleton Zone.Graveyard)]}
-        (init baseFaceJson <> ",\"entryRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"origins\":[\"Graveyard\"]}]}")
+        (Common.withMembers baseFaceJson "\"entryRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"origins\":[\"Graveyard\"]}]")
     Spec.it s "attackCosts" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.attackCosts = [AttackCost.MkAttackCost Affected.Attached (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) AttackCostScope.Controller Nothing]}
-        (init baseFaceJson <> ",\"attackCosts\":[{\"subject\":{\"type\":\"Attached\"},\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"scope\":\"Controller\"}]}")
+        (Common.withMembers baseFaceJson "\"attackCosts\":[{\"subject\":{\"type\":\"Attached\"},\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"scope\":\"Controller\"}]")
     Spec.it s "blockCosts" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.blockCosts = [BlockCost.MkBlockCost Affected.Attached (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3])) [])) Nothing Nothing]}
-        (init baseFaceJson <> ",\"blockCosts\":[{\"subject\":{\"type\":\"Attached\"},\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}}}]}")
+        (Common.withMembers baseFaceJson "\"blockCosts\":[{\"subject\":{\"type\":\"Attached\"},\"perBlocker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}}}]")
     -- CR 700.2h, keyed by the mode's index into `spell` -- one mode here, so "0"
     -- is the only key Parun.Codec.Face's range check admits.
     Spec.it s "modeCosts" $
@@ -707,14 +708,14 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         encodeFace
         decodeFace
         baseFace {Face.modeCosts = Map.singleton (ModeIndex.MkModeIndex 0) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])}
-        (init baseFaceJson <> ",\"modeCosts\":{\"0\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}}")
+        (Common.withMembers baseFaceJson "\"modeCosts\":{\"0\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}}")
     -- The other half of the same rule: a key naming a mode `spell` does not have
     -- is refused rather than dropped, which is Parun.Codec.Face.modeCostsInRange.
     Spec.it s "modeCosts naming a mode the spell does not have is rejected" $
       Spec.assertEqWith
         s
         "CR 700.2h: mode 1 of a one-mode spell is not a mode"
-        (Monad.void (Common.parse (Text.pack (init baseFaceJson <> ",\"modeCosts\":{\"1\":{\"mana\":[]}}}")) >>= decodeFace))
+        (Monad.void (Common.parse (Text.pack (Common.withMembers baseFaceJson "\"modeCosts\":{\"1\":{\"mana\":[]}}")) >>= decodeFace))
         (Left (Text.pack "modeCosts names a mode the spell does not have"))
     -- CR 700.2e, over two modes: the chooser chooses among modes, so a
     -- one-mode spell naming one is refused (Parun.Codec.Face.chooserHasModes).
@@ -724,12 +725,12 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         encodeFace
         decodeFace
         baseFace {Face.modeChooser = PlayerRelation.Opponent, Face.spell = (Face.spell baseFace) {Modal.modes = Modal.modes (Face.spell baseFace) <> Modal.modes (Face.spell baseFace)}}
-        (init baseFaceJson <> ",\"modeChooser\":\"Opponent\",\"spell\":{\"modes\":[{},{}]}}")
+        (Common.withMembers baseFaceJson "\"modeChooser\":\"Opponent\",\"spell\":{\"modes\":[{},{}]}")
     Spec.it s "modeChooser on a one-mode spell is rejected" $
       Spec.assertEqWith
         s
         "CR 700.2e: a spell with one mode has no mode to choose"
-        (Monad.void (Common.parse (Text.pack (init baseFaceJson <> ",\"modeChooser\":\"Opponent\"}")) >>= decodeFace))
+        (Monad.void (Common.parse (Text.pack (Common.withMembers baseFaceJson "\"modeChooser\":\"Opponent\"")) >>= decodeFace))
         (Left (Text.pack "modeChooser names a chooser for a spell with one mode"))
     Spec.it s "additionalCosts" $
       Common.assertJsonCodec
@@ -737,42 +738,42 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         encodeFace
         decodeFace
         baseFace {Face.additionalCosts = [CostComponent.TapThis]}
-        (init baseFaceJson <> ",\"additionalCosts\":[{\"type\":\"TapThis\"}]}")
+        (Common.withMembers baseFaceJson "\"additionalCosts\":[{\"type\":\"TapThis\"}]")
     Spec.it s "additionalCostChoices" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])]}
-        (init baseFaceJson <> ",\"additionalCostChoices\":[[{\"components\":[{\"type\":\"TapThis\"}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]]}")
+        (Common.withMembers baseFaceJson "\"additionalCostChoices\":[[{\"components\":[{\"type\":\"TapThis\"}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]]")
     Spec.it s "alternativeCosts" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing]}
-        (init baseFaceJson <> ",\"alternativeCosts\":[{\"cost\":{\"mana\":[]}}]}")
+        (Common.withMembers baseFaceJson "\"alternativeCosts\":[{\"cost\":{\"mana\":[]}}]")
     Spec.it s "costReductions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]}
-        (init baseFaceJson <> ",\"costReductions\":[{\"amount\":[{\"type\":\"Generic\",\"value\":3}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}]}")
+        (Common.withMembers baseFaceJson "\"costReductions\":[{\"amount\":[{\"type\":\"Generic\",\"value\":3}],\"perEach\":{\"type\":\"Literal\",\"value\":1}}]")
     Spec.it s "counterability" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.counterability = Counterability.CantBeCountered Nothing}
-        (init baseFaceJson <> ",\"counterability\":{\"type\":\"CantBeCountered\"}}")
+        (Common.withMembers baseFaceJson "\"counterability\":{\"type\":\"CantBeCountered\"}")
     Spec.it s "mulliganActions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.mulliganActions = [HandAction.MkHandAction Nothing [Effect.ExileHandThenDraw]]}
-        (init baseFaceJson <> ",\"mulliganActions\":[{\"effects\":[{\"type\":\"ExileHandThenDraw\"}]}]}")
+        (Common.withMembers baseFaceJson "\"mulliganActions\":[{\"effects\":[{\"type\":\"ExileHandThenDraw\"}]}]")
     -- A face may print two CR 103.5b actions, so they must survive the round trip AS TWO.
     -- The arms differ in length on purpose: a codec that flattened them would
     -- read back one action of three effects, which is a different face.
@@ -782,9 +783,9 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         encodeFace
         decodeFace
         baseFace {Face.mulliganActions = [HandAction.MkHandAction Nothing [Effect.ExileHandThenDraw], HandAction.MkHandAction Nothing [Effect.ExileHandThenDraw, Effect.ExileHandThenDraw]]}
-        ( init baseFaceJson
-            <> ",\"mulliganActions\":[{\"effects\":[{\"type\":\"ExileHandThenDraw\"}]},"
-            <> "{\"effects\":[{\"type\":\"ExileHandThenDraw\"},{\"type\":\"ExileHandThenDraw\"}]}]}"
+        ( Common.withMembers baseFaceJson $
+            "\"mulliganActions\":[{\"effects\":[{\"type\":\"ExileHandThenDraw\"}]},"
+              <> "{\"effects\":[{\"type\":\"ExileHandThenDraw\"},{\"type\":\"ExileHandThenDraw\"}]}]"
         )
     Spec.it s "openingHandActions" $
       Common.assertJsonCodec
@@ -792,35 +793,35 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         encodeFace
         decodeFace
         baseFace {Face.openingHandActions = [HandAction.MkHandAction Nothing [Effect.ExileHandThenDraw]]}
-        (init baseFaceJson <> ",\"openingHandActions\":[{\"effects\":[{\"type\":\"ExileHandThenDraw\"}]}]}")
+        (Common.withMembers baseFaceJson "\"openingHandActions\":[{\"effects\":[{\"type\":\"ExileHandThenDraw\"}]}]")
     Spec.it s "gameStartActions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.gameStartActions = [HandAction.MkHandAction Nothing [Effect.ExileHandThenDraw]]}
-        (init baseFaceJson <> ",\"gameStartActions\":[{\"effects\":[{\"type\":\"ExileHandThenDraw\"}]}]}")
+        (Common.withMembers baseFaceJson "\"gameStartActions\":[{\"effects\":[{\"type\":\"ExileHandThenDraw\"}]}]")
     Spec.it s "specialActions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.specialActions = [SpecialAction.DiscardThisAnyTime]}
-        (init baseFaceJson <> ",\"specialActions\":[{\"type\":\"DiscardThisAnyTime\"}]}")
+        (Common.withMembers baseFaceJson "\"specialActions\":[{\"type\":\"DiscardThisAnyTime\"}]")
     Spec.it s "enchant" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.enchant = [TargetSlot.required Pool.Creatures Nothing]}
-        (init baseFaceJson <> ",\"enchant\":[{\"pool\":{\"type\":\"Creatures\"}}]}")
+        (Common.withMembers baseFaceJson "\"enchant\":[{\"pool\":{\"type\":\"Creatures\"}}]")
     Spec.it s "castingRestrictions" $
       Common.assertJsonCodec
         s
         encodeFace
         decodeFace
         baseFace {Face.castingRestrictions = [CastingRestriction.AttackedThisStep]}
-        (init baseFaceJson <> ",\"castingRestrictions\":[{\"type\":\"AttackedThisStep\"}]}")
+        (Common.withMembers baseFaceJson "\"castingRestrictions\":[{\"type\":\"AttackedThisStep\"}]")
   -- CR 313.6 / 313.7: the populated half of the field above. A decode and not a
   -- round trip, because the encoder writes this key in its codec position and
   -- baseFaceJson can only be extended by appending.

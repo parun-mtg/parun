@@ -1,6 +1,7 @@
 module Parun.Codec.CopyClauseSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CopyClause as CopyClause
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -18,7 +19,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.WithCounters as WithCounters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CopyClause" $ do
   -- CR 707.9b: Quicksilver Gargantuan's unconditional "except it's 7/7", the
   -- condition and counters keys defaulted away.

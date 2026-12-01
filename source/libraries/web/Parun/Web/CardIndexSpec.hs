@@ -6,6 +6,7 @@ import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -17,7 +18,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Web.CardIndex as CardIndex
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.CardIndex" $ do
   Spec.describe s "search" $ do
     Spec.it s "matches a name, any case" $ do
@@ -136,13 +137,13 @@ entry name colours value kinds rules =
     }
 
 -- | A one-face card named Probe, of the one type given, synthetic or not.
-card :: Bool -> String -> Card.Card
+card :: (Stack.HasCallStack) => Bool -> String -> Card.Card
 card synthetic kind =
   let json = "{\"faces\":[{\"name\":\"Probe\",\"typeLine\":{\"types\":[\"" <> kind <> "\"]}}],\"synthetic\":" <> (if synthetic then "true" else "false") <> "}"
    in decoded json
 
 -- | A card from its JSON.
-decoded :: String -> Card.Card
+decoded :: (Stack.HasCallStack) => String -> Card.Card
 decoded json = Maybe.fromMaybe (error ("undecodable card: " <> json)) $ do
   value <- either (const Nothing) Just (Common.parse (Text.pack json))
   either (const Nothing) Just (Codec.decode Codec.Card.codec value)

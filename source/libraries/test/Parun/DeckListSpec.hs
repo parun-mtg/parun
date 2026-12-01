@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -20,6 +21,7 @@ import qualified Parun.StickerSheets as StickerSheets
 import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.PlayerId as PlayerId
@@ -38,19 +40,19 @@ import qualified Parun.Types.Subtype as Subtype
 -- built (CR 207.5, 903.4b), SP//dr, Piloted by Peni, whose one face's name
 -- holds "//", with `printings` for its printing table and the sticker sheets
 -- parun ships.
-withPool :: String -> (Registry.Registry IO -> IO a) -> IO a
-withPool label action = do
-  sheets <- StickerSheets.defaultRoot >>= StickerSheets.loadRoot
-  bySlug <- either (\(file, problem) -> ioError (userError (file <> ": " <> Text.unpack problem))) pure (Registry.sheetsBySlug sheets)
-  piker <- S.pikerJson
-  waxWane <- S.waxWaneJson
-  angel <- S.committedJson angelFile
-  phytomedic <- S.committedJson "emergency-phytomedic-seed-suture.json"
-  cars <- S.committedJson "bumper-cars.json"
-  spires <- S.committedJson "cryptic-spires.json"
-  piper <- S.committedJson "the-prismatic-piper.json"
-  spdr <- S.committedJson "sp-dr-piloted-by-peni.json"
-  noted <- traverse (\file -> fmap ((,) file) (S.committedJson file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json"]
+withPool :: (Stack.HasCallStack) => DataRoot.DataRoot -> String -> (Registry.Registry IO -> IO a) -> IO a
+withPool dataRoot label action = do
+  sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
+  bySlug <- either (\(file, problem) -> Stack.withFrozenCallStack (ioError (userError (file <> ": " <> Text.unpack problem)))) pure (Registry.sheetsBySlug sheets)
+  piker <- S.pikerJson dataRoot
+  waxWane <- S.waxWaneJson dataRoot
+  angel <- S.committedJson dataRoot angelFile
+  phytomedic <- S.committedJson dataRoot "emergency-phytomedic-seed-suture.json"
+  cars <- S.committedJson dataRoot "bumper-cars.json"
+  spires <- S.committedJson dataRoot "cryptic-spires.json"
+  piper <- S.committedJson dataRoot "the-prismatic-piper.json"
+  spdr <- S.committedJson dataRoot "sp-dr-piloted-by-peni.json"
+  noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json"]
   S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry >=> action . withData bySlug)
   where
     angelFile = "blossom-blessed-angel-seed-suture.json"
@@ -82,7 +84,7 @@ entriesOf cards = List.sort [(CardName.unwrap (S.nameOf (Printing.card printing)
 
 -- The deck a list means, failing the case rather than escaping when a line did
 -- not resolve.
-deckOf :: Spec.Spec IO n -> String -> Registry.Registry IO -> String -> IO Deck.Deck
+deckOf :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> Registry.Registry IO -> String -> IO Deck.Deck
 deckOf s label registry text = do
   result <- DeckList.parse registry (Text.pack text)
   case fmap DeckList.sound result of
@@ -92,21 +94,21 @@ deckOf s label registry text = do
 
 -- What a list says, failing the case rather than escaping when the corpus
 -- does not read.
-listedOf :: Spec.Spec IO n -> Registry.Registry IO -> String -> IO DeckList.Listed
+listedOf :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> String -> IO DeckList.Listed
 listedOf s registry text = DeckList.parse registry (Text.pack text) >>= either (S.brokenCorpus s) pure
 
 -- The problems a list raises, failing the case when it unexpectedly parses.
-problemsOf :: Spec.Spec IO n -> String -> Registry.Registry IO -> String -> IO [DeckList.Problem]
+problemsOf :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> Registry.Registry IO -> String -> IO [DeckList.Problem]
 problemsOf s label registry text = do
   listed <- listedOf s registry text
   case DeckList.problems listed of
     [] -> Spec.assertFailure s (label <> ": expected the list to be rejected")
     problems -> pure problems
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
-spec s = Spec.describe s "Parun.DeckList" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> n ()
+spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
   Spec.it s "a count and a name become that many copies of one card"
-    . withPool "counted"
+    . withPool dataRoot "counted"
     $ \registry -> do
       deck <- deckOf s "counted" registry "4 Goblin Piker\n"
       Spec.assertEqWith s "four Pikers" (entriesOf (Deck.cards deck)) [(Text.pack "Goblin Piker", 4)]
@@ -115,13 +117,13 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- lines is one entry: Parun.Types.Deck.cards is a multiset, so a list writing
   -- "2 Piker" twice means four rather than the later line winning.
   Spec.it s "blank lines are skipped and repeated names add up"
-    . withPool "repeated"
+    . withPool dataRoot "repeated"
     $ \registry -> do
       deck <- deckOf s "repeated" registry "2 Goblin Piker\n\n2 Goblin Piker\n"
       Spec.assertEqWith s "two and two" (entriesOf (Deck.cards deck)) [(Text.pack "Goblin Piker", 4)]
 
   Spec.it s "a bare name is one copy"
-    . withPool "bare"
+    . withPool dataRoot "bare"
     $ \registry -> do
       deck <- deckOf s "bare" registry "Goblin Piker\n"
       Spec.assertEqWith s "one Piker" (entriesOf (Deck.cards deck)) [(Text.pack "Goblin Piker", 1)]
@@ -134,7 +136,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- unspaced one, which is what data/comprehensive-rules.txt's examples use;
   -- both are lists a person could hand parun.
   Spec.it s "CR 709.4a a split card's joined name resolves, spaced or not"
-    . withPool "joined"
+    . withPool dataRoot "joined"
     $ \registry -> do
       -- Either half on its own is already a name the card has (#649), so this
       -- is the deck the two joined spellings have to mean as well. Read
@@ -150,7 +152,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- A face's own name may hold "//"; it names that card rather than two
   -- halves, neither of which is a name, and renders back the same.
   Spec.it s "a name holding \"//\" that a face prints resolves whole"
-    . withPool "slashed"
+    . withPool dataRoot "slashed"
     $ \registry -> do
       deck <- deckOf s "slashed" registry "1 SP//dr, Piloted by Peni\n"
       Spec.assertEqWith s "the one card" (entriesOf (Deck.cards deck)) [(Text.pack "SP//dr, Piloted by Peni", 1)]
@@ -161,7 +163,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- the parser could take the first half and silently drop the rest, which
   -- would make "Wax // Goblin Piker" a legal way to write three Waxes.
   Spec.it s "CR 709.4a a joined name whose halves disagree is rejected"
-    . withPool "disagree"
+    . withPool dataRoot "disagree"
     $ \registry -> do
       problems <- problemsOf s "disagree" registry "3 Wax // Goblin Piker\n"
       Spec.assertEqWith s "the one line" problems [DeckList.HalvesDisagree 1 (CardName.MkCardName (Text.pack "Wax // Goblin Piker"))]
@@ -171,8 +173,8 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- still names the one card whose faces carry both (CR 723.2c), as a set list
   -- writes it (data/decks/sets/sos/all.txt).
   Spec.it s "CR 723.2c a preparation card's joined name resolves when its prepare spell names a real card" $ do
-    bolt <- S.committedJson "lightning-bolt.json"
-    emeritus <- S.committedJson "emeritus-of-conflict-lightning-bolt.json"
+    bolt <- S.committedJson dataRoot "lightning-bolt.json"
+    emeritus <- S.committedJson dataRoot "emeritus-of-conflict-lightning-bolt.json"
     S.withCorpusDir "prepared" [("lightning-bolt.json", bolt), ("emeritus-of-conflict-lightning-bolt.json", emeritus)] $ \root -> do
       registry <- Registry.fileRegistry root
       joined <- deckOf s "joined" registry "1 Emeritus of Conflict // Lightning Bolt\n"
@@ -183,7 +185,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- A shared prepare spell's name is no card's (Parun.Registry.index), so only
   -- the half naming the card resolves; it still carries both.
   Spec.it s "CR 723.2c a joined name whose prepare spell is shared resolves to its own card"
-    . withPool "shared-prepare"
+    . withPool dataRoot "shared-prepare"
     $ \registry -> do
       deck <- deckOf s "shared-prepare" registry "1 Blossom-Blessed Angel // Seed Suture\n"
       Spec.assertEqWith s "the angel" (entriesOf (Deck.cards deck)) [(Text.pack "Blossom-Blessed Angel", 1)]
@@ -192,7 +194,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- of it, which is why Parun.Types.Deck keeps the two apart. Distinct cards on
   -- the two sides, so a parser that put everything in one field could not pass.
   Spec.it s "CR 100.4 lines after a sideboard header are the sideboard"
-    . withPool "sideboard"
+    . withPool dataRoot "sideboard"
     $ \registry -> do
       deck <- deckOf s "sideboard" registry "4 Goblin Piker\n\nSideboard\n2 Wax // Wane\n"
       Spec.assertEqWith s "the deck" (entriesOf (Deck.cards deck)) [(Text.pack "Goblin Piker", 4)]
@@ -202,7 +204,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- there is the registry's failure rather than a line's problem: the list
   -- is not a deck with one bad line, it is a list the card data cannot read.
   Spec.it s "a name that reaches a malformed card file fails the parse, naming the file" $ do
-    piker <- S.pikerJson
+    piker <- S.pikerJson dataRoot
     S.withCorpusDir "deck-list-malformed" [("goblin-piker.json", piker), ("bird-maiden.json", Text.pack "{oh no")] $ \dir -> do
       registry <- Registry.fileRegistry dir
       broken <- DeckList.parse registry (Text.pack "4 Goblin Piker\n2 Shivan Dragon\n")
@@ -213,7 +215,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- Every bad line is reported rather than the first, for Parun.Registry.index's
   -- reason: a report naming one offender at a time is read once per offender.
   Spec.it s "an unknown name is reported with its line, and every bad line is named"
-    . withPool "unknown"
+    . withPool dataRoot "unknown"
     $ \registry -> do
       problems <- problemsOf s "unknown" registry "4 Goblin Piker\n2 Shivan Dragon\n4Bolt\n"
       Spec.assertEqWith
@@ -230,7 +232,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- accepts it (#679). A preparation card renders by its front face alone (CR
   -- 723.4).
   Spec.it s "a rendered deck parses back to the same deck"
-    . withPool "round-trip"
+    . withPool dataRoot "round-trip"
     $ \registry -> do
       deck <- deckOf s "round-trip" registry "4 Goblin Piker\n1 Blossom-Blessed Angel\n\nSideboard\n2 Wax // Wane\n"
       let text = DeckList.render (Registry.printings registry) Nothing deck
@@ -242,14 +244,14 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- A bad line costs the list its line, not its deck: the good lines still
   -- describe one, so a format can check it in the same report (#6396).
   Spec.it s "a list with a bad line still has the deck its good lines describe"
-    . withPool "partial"
+    . withPool dataRoot "partial"
     $ \registry -> do
       listed <- listedOf s registry "4 Goblin Piker\n2 Shivan Dragon\n"
       Spec.assertEqWith s "the bad line" (DeckList.problems listed) [DeckList.NoSuchCard 2 (CardName.MkCardName (Text.pack "Shivan Dragon"))]
       Spec.assertEqWith s "and the good one's deck" (entriesOf (Deck.cards (DeckList.deck listed))) [(Text.pack "Goblin Piker", 4)]
 
   Spec.it s "a format header names the list's format, and a rendered list writes it back"
-    . withPool "format"
+    . withPool dataRoot "format"
     $ \registry -> do
       listed <- listedOf s registry "Format: Limited\n4 Goblin Piker\n"
       Spec.assertEqWith s "lowercased, as a format file is named" (DeckList.format listed) (Just (1, Text.pack "limited"))
@@ -259,7 +261,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
       Spec.assertEqWith s "and the same deck" (DeckList.deck again) (DeckList.deck listed)
 
   Spec.it s "a second format header is a problem, and the first names the format"
-    . withPool "format-twice"
+    . withPool dataRoot "format-twice"
     $ \registry -> do
       listed <- listedOf s registry "Format: modern\nFormat: limited\nFormat:\n"
       Spec.assertEqWith s "the format" (DeckList.format listed) (Just (1, Text.pack "modern"))
@@ -267,7 +269,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
 
   -- The web client's lobby reads a list's format before any registry exists.
   Spec.it s "a list's format reads off its text alone, as parsing it reads it"
-    . withPool "format-text"
+    . withPool dataRoot "format-text"
     $ \registry -> do
       let text = "4 Goblin Piker\nFormat:\nFormat: Commander\nFormat: modern\n"
       listed <- listedOf s registry text
@@ -277,7 +279,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
 
   -- The web client names a deck by its header, not its file (#9506).
   Spec.it s "a list's name header names its deck as written, and is no card"
-    . withPool "name-header"
+    . withPool dataRoot "name-header"
     $ \registry -> do
       let text = "Name: Kamahl's Temper\nFormat: modern\n4 Goblin Piker\n"
       listed <- listedOf s registry text
@@ -293,7 +295,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- The format asked for is checked, but a header naming another is reported
   -- rather than silently overruled.
   Spec.it s "a format asked for that the header contradicts is a problem"
-    . withPool "format-asked"
+    . withPool dataRoot "format-asked"
     $ \registry -> do
       listed <- listedOf s registry "Format: modern\n4 Goblin Piker\n"
       let modern = Text.pack "modern"
@@ -309,7 +311,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- rendered list writes each back. Distinct counts and cards per section, so
   -- one section read into another's field cannot pass.
   Spec.it s "each section fills its field, and a rendered list writes it back"
-    . withPool "sections"
+    . withPool dataRoot "sections"
     $ \registry -> do
       deck <-
         deckOf s "sections" registry . unlines $
@@ -345,7 +347,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
 
   -- CR 902.1: one vanguard card.
   Spec.it s "CR 902.1 a second vanguard is a problem"
-    . withPool "vanguard"
+    . withPool dataRoot "vanguard"
     $ \registry -> do
       problems <- problemsOf s "vanguard" registry "Vanguard\n1 Wax\n1 Goblin Piker\n2 Wax\n"
       Spec.assertEqWith s "the second line and the third" problems [DeckList.VanguardRepeated 3 (CardName.MkCardName (Text.pack "Goblin Piker")), DeckList.VanguardRepeated 4 (CardName.MkCardName (Text.pack "Wax"))]
@@ -353,7 +355,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- CR 718.1: two printings of one Attraction light different numbers, so a
   -- line names which by set code and collector number, as Arena exports it.
   Spec.it s "CR 718.1 a printing suffix brings that printing's lights, and a rendered list writes it back"
-    . withPool "printing"
+    . withPool dataRoot "printing"
     $ \registry -> do
       deck <- deckOf s "printing" registry "Attraction Deck\n2 Bumper Cars (UNF) 202a\n1 Bumper Cars (unf) 202f\n4 Goblin Piker (M10) 146\n"
       Spec.assertEqWith s "two printings, each lit as printed" (attractionLights deck) [(Set.fromList [2, 3, 6], 2), (Set.fromList [4, 5, 6], 1), (Set.empty, 4)]
@@ -366,13 +368,13 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- The owner's reading on #4118: a bare name is some printing of the card,
   -- here the table's first by set code and collector number.
   Spec.it s "CR 718.1 a bare name is the card's first printing"
-    . withPool "bare-printing"
+    . withPool dataRoot "bare-printing"
     $ \registry -> do
       deck <- deckOf s "bare-printing" registry "Attraction Deck\n1 Bumper Cars\n"
       Spec.assertEqWith s "202a's lights" (attractionLights deck) [(Set.fromList [2, 3, 6], 1)]
 
   Spec.it s "a suffix the table lacks, or printing another card, is a problem"
-    . withPool "bad-printing"
+    . withPool dataRoot "bad-printing"
     $ \registry -> do
       problems <- problemsOf s "bad-printing" registry "1 Bumper Cars (UNF) 999\n1 Goblin Piker (UNF) 202a\n"
       Spec.assertEqWith s "each line" problems [DeckList.NoSuchPrinting 1 (Text.pack "UNF") (Text.pack "999"), DeckList.PrintingDisagrees 2 (CardName.MkCardName (Text.pack "Goblin Piker")) (Text.pack "UNF") (Text.pack "202a")]
@@ -382,7 +384,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- (CR 123.3a); a rendered list writes that order back, a run of one sheet
   -- as a count.
   Spec.it s "CR 123.2 a Stickers section brings its sheets in order, and a rendered list writes it back"
-    . withPool "stickers"
+    . withPool dataRoot "stickers"
     $ \registry -> do
       deck <- deckOf s "stickers" registry "4 Goblin Piker\n\nStickers\n2 Eldrazi Guacamole Tightrope\nslimy-burrito-illusion\n1 Eldrazi Guacamole Tightrope\n"
       let tightrope = Text.pack "Eldrazi Guacamole Tightrope"
@@ -397,7 +399,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- is kept and a repeated name appends rather than adds up; a rendered list
   -- writes each back on a line of its own.
   Spec.it s "CR 905.2b a Draft Notes section notes a number per line, and a rendered list writes it back"
-    . withPool "draft-notes"
+    . withPool dataRoot "draft-notes"
     $ \registry -> do
       deck <- deckOf s "draft-notes" registry "4 Goblin Piker\n\nDraft Notes\n3 Goblin Piker\n0 Goblin Piker\n"
       Spec.assertEqWith s "the notes, in order" (Deck.draftNotes deck) (Map.singleton (CardName.MkCardName (Text.pack "Goblin Piker")) (Seq.fromList [DraftNote.Number 3, DraftNote.Number 0]))
@@ -410,7 +412,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- CR 607.2n: the cards exiled before the game are a section per name of
   -- the cards they were exiled with, and a rendered list writes it back.
   Spec.it s "CR 607.2n an Exiled with section exiles its cards with cards of the name, and a rendered list writes it back"
-    . withPool "exiled-with"
+    . withPool dataRoot "exiled-with"
     $ \registry -> do
       deck <- deckOf s "exiled-with" registry "4 Goblin Piker\n\nExiled with Goblin Piker\n2 Wax // Wane\n\nSideboard\n1 Goblin Piker\n"
       let named = CardName.MkCardName . Text.pack
@@ -426,7 +428,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- kind each, a noted name resolved as a card's is; a rendered list writes
   -- one note a line, in order, and reads back the same.
   Spec.it s "CR 905.2b a Draft Notes section notes colours, names, creature types and players, and a rendered list writes them back"
-    . withPool "draft-notes-braced"
+    . withPool dataRoot "draft-notes-braced"
     $ \registry -> do
       deck <- deckOf s "draft-notes-braced" registry "Draft Notes\nRegicide {color: r} {color: U}\nRegicide {color: B}\nSmuggler Captain {name: goblin piker}\nPaliano Vanguard {type: goblin}\nCogwork Tracker {player: 2}\n"
       let named = CardName.MkCardName . Text.pack
@@ -450,7 +452,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- mana symbol writes, a name no card has, a word no creature type is and a
   -- seat before the first are each a problem.
   Spec.it s "CR 905.2b a braced note of no kind, or a value its kind does not take, is a problem"
-    . withPool "bad-draft-notes-braced"
+    . withPool dataRoot "bad-draft-notes-braced"
     $ \registry -> do
       problems <- problemsOf s "bad-draft-notes-braced" registry "Draft Notes\nRegicide {hue: R}\nRegicide {color: X}\nSmuggler Captain {name: Goblin Pikr}\nPaliano Vanguard {type: Forest}\nCogwork Tracker {player: 0}\n"
       Spec.assertEqWith
@@ -473,7 +475,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- A note is a number, so a bare name says none; it is for a card, so a name
   -- no card has is a problem.
   Spec.it s "CR 905.2b a note without a number, or for no card, is a problem"
-    . withPool "bad-draft-notes"
+    . withPool dataRoot "bad-draft-notes"
     $ \registry -> do
       problems <- problemsOf s "bad-draft-notes" registry "Draft Notes\nGoblin Piker\n2 Goblin Pikr\n"
       Spec.assertEqWith s "each line" problems [DeckList.Unreadable 2 (Text.pack "Goblin Piker"), DeckList.NoSuchCard 3 (CardName.MkCardName (Text.pack "Goblin Pikr"))]
@@ -481,7 +483,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- A sheet is not a card and a card is not a sheet, so each section reads only
   -- its own names; a sheet has one printing, so a suffix is part of the name.
   Spec.it s "CR 123.2 a name no sheet has is a problem, and a sheet is no card"
-    . withPool "bad-stickers"
+    . withPool dataRoot "bad-stickers"
     $ \registry -> do
       problems <- problemsOf s "bad-stickers" registry "1 Slimy Burrito Illusion\nStickers\n1 Goblin Piker\n1 Slimy Burrito Illusion (SUNF) 3\n"
       Spec.assertEqWith
@@ -497,7 +499,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- two copies circling different pairs are two printings on two lines, and
   -- a rendered list writes each pair back.
   Spec.it s "CR 207.5 an annotation circles each copy's colours, and a rendered list writes it back"
-    . withPool "circled"
+    . withPool dataRoot "circled"
     $ \registry -> do
       deck <- deckOf s "circled" registry "1 Cryptic Spires {circled: W U}\n2 Cryptic Spires {circled: r b}\n"
       Spec.assertEqWith s "two printings, each circling its pair" (List.sort [(Printing.circled printing, count) | (printing, count) <- Map.toList (Deck.cards deck)]) [(Set.fromList [Color.White, Color.Blue], 1), (Set.fromList [Color.Black, Color.Red], 2)]
@@ -508,7 +510,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
 
   -- CR 903.4b: The Prismatic Piper's colour is chosen as its deck's commander.
   Spec.it s "CR 903.4b an annotation chooses a commander's colour, and a rendered list writes it back"
-    . withPool "chosen"
+    . withPool dataRoot "chosen"
     $ \registry -> do
       deck <- deckOf s "chosen" registry "4 Goblin Piker\n\nCommander\nThe Prismatic Piper {color: g}\n"
       Spec.assertEqWith s "chosen green" (fmap Printing.chosenColor (Map.keys (Deck.commander deck))) [Just Color.Green]
@@ -519,7 +521,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
 
   -- CR 903.13e: two of one commander, the same printing twice.
   Spec.it s "CR 903.13e a Commander section keeps its count, and a rendered list writes it back"
-    . withPool "chosen"
+    . withPool dataRoot "chosen"
     $ \registry -> do
       deck <- deckOf s "two-pipers" registry "4 Goblin Piker\n\nCommander\n2 The Prismatic Piper {color: r}\n"
       Spec.assertEqWith s "two red Pipers" (Map.toList (Map.mapKeys Printing.chosenColor (Deck.commander deck))) [(Just Color.Red, 2)]
@@ -532,7 +534,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
   -- recorded once for a card that makes it there and never for one that does
   -- not: The Prismatic Piper outside the Commander section chooses nothing.
   Spec.it s "CR 207.5 an annotation no card's choice reads, or a choice left out, is a problem"
-    . withPool "bad-annotation"
+    . withPool dataRoot "bad-annotation"
     $ \registry -> do
       problems <- problemsOf s "bad-annotation" registry "1 Cryptic Spires {flavor: W U}\n1 Cryptic Spires {circled: W}\n1 Cryptic Spires {circled: W W}\n1 Cryptic Spires {circled: W X}\n1 Goblin Piker {circled: W U}\n1 The Prismatic Piper {color: G}\n1 The Prismatic Piper\n1 Cryptic Spires\n1 Cryptic Spires {circled: W U} {circled: B R}\nCommander\n1 The Prismatic Piper\n"
       let named = CardName.MkCardName . Text.pack
@@ -553,7 +555,7 @@ spec s = Spec.describe s "Parun.DeckList" $ do
 
   -- A printing suffix comes before the annotation, as an export writes it.
   Spec.it s "an annotation follows a printing suffix"
-    . withPool "suffix-annotation"
+    . withPool dataRoot "suffix-annotation"
     $ \registry -> do
       problems <- problemsOf s "suffix-annotation" registry "1 Goblin Piker (M10) 146 {circled: W U}\n"
       Spec.assertEqWith s "the suffix read, the annotation refused" problems [DeckList.ChoiceNotMade 1 (CardName.MkCardName (Text.pack "Goblin Piker")) DeckList.CircledColors]

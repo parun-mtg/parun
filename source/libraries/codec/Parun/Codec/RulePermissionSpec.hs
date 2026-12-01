@@ -1,6 +1,7 @@
 module Parun.Codec.RulePermissionSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RulePermission as RulePermission
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -19,7 +20,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
   -- Prison Barricade's kicked grant (CR 702.3b): "This creature".
   Spec.it s "MkRulePermission" $

@@ -2,6 +2,7 @@ module Parun.Codec.ShuffleIntoLibrarySpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ShuffleIntoLibrary" $ do
   -- Riftsweeper's "its owner shuffles it into their library": the library is
   -- derived from the objects (CR 400.3), so there is no key to write.

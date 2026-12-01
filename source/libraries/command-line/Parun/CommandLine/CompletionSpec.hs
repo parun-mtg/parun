@@ -1,5 +1,6 @@
 module Parun.CommandLine.CompletionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine.Completion as Completion
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Reply as Reply
@@ -10,7 +11,7 @@ import qualified Parun.CommandLine.Translate.Config as Translate.Config
 import qualified Parun.Spec as Spec
 import qualified System.Console.GetOpt as GetOpt
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.CommandLine.Completion" $ do
   Spec.describe s "complete" $ do
     Spec.it s "offers the commands beginning with the first word" $
@@ -18,7 +19,7 @@ spec s = Spec.describe s "Parun.CommandLine.Completion" $ do
     Spec.it s "offers a command's options beginning with a dash" $
       Spec.assertEq s (completed 1 ["deck", "--f"]) (candidates ["--format"])
     Spec.it s "offers every short and long option" $
-      Spec.assertEq s (completed 1 ["deck", "-"]) (candidates ["-h", "--help", "--no-help", "--format", "--pool"])
+      Spec.assertEq s (completed 1 ["deck", "-"]) (candidates ["-h", "--help", "--no-help", "--data", "--format", "--pool"])
     Spec.it s "offers an option's choices in the next word" $
       Spec.assertEq s (completed 2 ["deck", "--format", "m"]) (candidates ["modern"])
     Spec.it s "offers an option's choices after its =" $
@@ -36,7 +37,7 @@ spec s = Spec.describe s "Parun.CommandLine.Completion" $ do
     Spec.it s "reads only positional arguments after --" $
       Spec.assertEq s (fmap (completed 2) [["scenario", "--", "-"], ["deck", "--", "-"]]) [Reply.MkFiles "", Reply.MkFiles ""]
     Spec.it s "offers the options where no positional argument is taken" $
-      Spec.assertEq s (completed 2 ["deck", "a", ""]) (candidates ["-h", "--help", "--no-help", "--format", "--pool"])
+      Spec.assertEq s (completed 2 ["deck", "a", ""]) (candidates ["-h", "--help", "--no-help", "--data", "--format", "--pool"])
     Spec.it s "offers nothing after -- where no positional argument is taken" $
       Spec.assertEq s (completed 3 ["deck", "--", "a", ""]) (candidates [])
     Spec.it s "reads a short option awaiting its argument only at a cluster's end" $

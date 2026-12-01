@@ -1,5 +1,6 @@
 module Parun.Codec.PlayerCountersSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerCounters as PlayerCounters
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerCounters" $ do
   -- GainPlayerCounters' payload. All three keys are required.
   Spec.it s "MkPlayerCounters, all three keys" $

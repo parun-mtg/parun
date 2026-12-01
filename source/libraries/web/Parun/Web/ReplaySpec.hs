@@ -5,6 +5,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Answer as Answer
@@ -25,11 +26,12 @@ import qualified Parun.Web.HistorySpec as HistorySpec
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Replay as Replay
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Replay" $ do
   Spec.describe s "view" $ do
     Spec.it s "steps back only past the start and on only before the end" $ do
       let page at = Html.toText . Replay.view $ frame {Replay.position = at}
+          off :: (Stack.HasCallStack) => String -> Natural.Natural -> Bool
           off label at = Text.isInfixOf (Text.pack "disabled=\"\"") . Text.takeWhile (/= '>') . snd . Text.breakOn (Text.pack ("aria-label=\"" <> label <> "\"")) $ page at
       Spec.assertEq s (fmap (\label -> (off label 0, off label 3)) ["First position", "Previous turn", "Previous position", "Next position", "Next turn", "Last position"]) [(True, False), (True, False), (True, False), (False, True), (False, True), (False, True)]
 
@@ -84,6 +86,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       let page playing at = Replay.view frame {Replay.playing = playing, Replay.position = at}
           tapped label playing at = step label (page playing at) >>= \path -> Html.handler (Text.pack "click") path (page playing at)
           marked playing at = Text.isInfixOf (Text.pack "<main class=\"game replay autoplaying\"") (Html.toText (page playing at))
+          off :: (Stack.HasCallStack) => String -> Natural.Natural -> Bool
           off label at = Text.isInfixOf (Text.pack "disabled=\"\"") . Text.takeWhile (/= '>') . snd . Text.breakOn (Text.pack ("aria-label=\"" <> label <> "\"")) . Html.toText $ page False at
       Spec.assertEqWith s "play" (tapped "Play" False 1) (Just (Replay.MkPlay True))
       Spec.assertEqWith s "pause" (tapped "Pause" True 1) (Just (Replay.MkPlay False))
@@ -132,6 +135,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
     Spec.it s "draws the question asked of the seat viewed as, and nothing in it answers" $ do
       let shown = Replay.view frame {Replay.question = Just (request 0 "DeclareMulligan" (Reply.Object []))}
           page = Html.toText shown
+          recorded :: Text.Text
           recorded = fst (Text.breakOn (Text.pack "</section>") (snd (Text.breakOn (Text.pack "<section class=\"recorded\"") page)))
       Spec.assertBool s (Text.isInfixOf (Text.pack "Keep this hand, or mulligan?") recorded) "the question"
       Spec.assertBool s (Text.isInfixOf (Text.pack "disabled=\"\">Keep</button>") recorded) "keep, disabled"
@@ -181,6 +185,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
     Spec.it s "lists the manifest's matching names under their themes ahead of every name" $ do
       let themes = Map.fromList [(Text.pack "Combat", fmap Text.pack ["a-piker-blocks", "shock-kills"]), (Text.pack "Burn", fmap Text.pack ["shock-kills"])]
           page = Html.toText $ Replay.picker (Replay.listing []) {Replay.typed = Text.pack "piker"} (Just (themes, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"]))
+          at :: (Stack.HasCallStack) => String -> Int
           at needle = Text.length (fst (Text.breakOn (Text.pack needle) page))
       Spec.assertBool s (at ">Combat<" < at "Every scenario" && at "Every scenario" < at "goblin-piker-attacks") "the theme first"
       Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Burn<") page)) "a theme with no match left out"

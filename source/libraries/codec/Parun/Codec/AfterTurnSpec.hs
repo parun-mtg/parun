@@ -1,12 +1,13 @@
 module Parun.Codec.AfterTurnSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AfterTurn as AfterTurn
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AfterTurn" $ do
   -- CR 611.2a's baked seat and the turn the duration began on. Runtime-only:
   -- the one thing that serialises this is a DelayedTrigger (CR 603.7b).

@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers Parun.Engine.Condition, Parun.Types.Condition and Parun.Types.Comparison,
 -- including what Condition.holds makes of Parun.Engine.Quantity's IsMonarch,
@@ -14,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
@@ -112,7 +114,7 @@ check swamp n comparison threshold =
 -- Quantity.IsMonarch (Relative Opponent), which names EVERY opponent -- one
 -- player on two seats, two on three. CR 726.3 makes the monarch unique, so the
 -- honest reading is a disjunction over them.
-monarchSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+monarchSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 monarchSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       beginUpkeep gs =
@@ -133,7 +135,9 @@ monarchSpec s registry =
       upkeepWith marchesa seats crown =
         let (_, gs0) = S.addPermanent marchesa S.alice (Setup.emptyGame seats)
          in resolveAll (settle (beginUpkeep (crown gs0)))
+      noToken :: (Stack.HasCallStack) => GameState.GameState -> m ()
       noToken after = Spec.assertEqWith s "no token was created" (S.tokensOf after) []
+      oneAssassin :: (Stack.HasCallStack) => GameState.GameState -> m ()
       oneAssassin after = case S.tokensOf after of
         [tok] -> do
           Spec.assertEqWith s "1/1" (Projection.powerOf tok after, Projection.toughnessOf tok after) (Just 1, Just 1)
@@ -182,7 +186,7 @@ monarchSpec s registry =
 -- Every case turns on the DEMON, which is the gameplay-level reading: the clause
 -- is what decides whether the trigger fires at all, and the token is the only
 -- thing the resolution puts on the board.
-enteredFromSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+enteredFromSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 enteredFromSpec s registry =
   let cast pid oid gs = S.runPure S.identityAnswer gs (S.cast pid oid)
       resolveTop gs = S.runPure S.identityAnswer gs Stack.resolveTop
@@ -199,10 +203,12 @@ enteredFromSpec s registry =
               else drain (n - 1) (resolveTop settled)
       play pid oid gs = drain 8 (cast pid oid gs)
       ownerOf oid gs = fmap Object.owner (Map.lookup oid (GameState.objects gs))
+      vesselsOwnedBy :: (Stack.HasCallStack) => PlayerId.PlayerId -> Printing.Printing -> GameState.GameState -> [ObjectId.ObjectId]
       vesselsOwnedBy pid vessel gs =
         filter
           (\oid -> S.soleFaceName oid gs == S.printingName vessel && ownerOf oid gs == Just pid)
           (Set.toList (GameState.battlefield gs))
+      oneDemon :: (Stack.HasCallStack) => GameState.GameState -> m ()
       oneDemon after = case S.tokensOf after of
         [tok] -> do
           Spec.assertEqWith s "5/5" (Projection.powerOf tok after, Projection.toughnessOf tok after) (Just 5, Just 5)
@@ -270,7 +276,7 @@ stealing wanted p = case p of
 -- merely widens the reference visible. The EnteredFrom disjunct each card carries
 -- beside its WasCastFrom one is false either way: a permanent spell enters the
 -- battlefield out of the STACK (CR 608.3), not out of any graveyard.
-foreignGraveyardCastSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+foreignGraveyardCastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 foreignGraveyardCastSpec s registry =
   Spec.describe s "ForeignGraveyardCast"
     . Spec.it s "CR 601.2a a creature cast out of ANOTHER player's graveyard grows the Knight"
@@ -335,7 +341,7 @@ bouncing victim p = case p of
 -- The two legs are one board differing in ONE thing -- the victim is a Goblin
 -- Piker token or a Goblin Piker card. Same name, same box, same controller, both
 -- Settled on the battlefield.
-lastKnownTokenSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lastKnownTokenSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastKnownTokenSpec s registry =
   let settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
       librarySize gs = maybe 0 length (Map.lookup S.alice (GameState.library gs))
@@ -403,9 +409,10 @@ attackingOnly attacks victim p = case p of
 -- Combat damage is never dealt: the fixture stops at the top of the combat damage
 -- step, so the attacking leg's Giant does not hit bob and his life total answers
 -- for Garna's 1 damage alone.
-lastKnownAttackingSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+lastKnownAttackingSpec :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastKnownAttackingSpec s registry =
   let settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
+      run :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> m x) -> m x
       run garna giant swamp attacks k = case S.combatBoardOf [garna, giant] [] of
         (base, [_, giantId], _) ->
           let (_, stocked) = S.addLibraryCard swamp S.alice base
@@ -455,9 +462,10 @@ attackAndBlock blocks attacker p = case p of
 -- record, which is what makes the pair a proof about the TURN rather than about
 -- the combat. The third leg is the ordinary board, the Druid dying inside combat
 -- with the block still live.
-wasBlockedThisTurnSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wasBlockedThisTurnSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wasBlockedThisTurnSpec s registry =
   let settle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
+      run :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Bool -> Bool -> (ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState -> GameState.GameState -> GameState.GameState -> m x) -> m x
       run druid blocker blocks afterCombat k = case S.combatBoardOf [druid] [blocker] of
         (base, [druidId], [blockerId]) ->
           let declared = S.runToStep (Phase.Combat CombatStep.CombatDamage) (attackAndBlock blocks druidId) base
@@ -495,7 +503,7 @@ wasBlockedThisTurnSpec s registry =
             Spec.assertEqWith s "which died the same way" (Set.member druidId (GameState.battlefield killed)) False
             Spec.assertEqWith s "and nothing was gathered onto the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 0
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Condition" $ do
   Spec.describe s "Exactly" $ do
     Spec.it s "CR 603.8 holds when the count equals the threshold" $ do
@@ -603,7 +611,7 @@ spec s registry = Spec.describe s "Parun.Engine.Condition" $ do
 --
 -- Asserted on the BOARD rather than on the log: the counts, the life totals and
 -- who is left standing are what the card prints.
-ashlingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ashlingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ashlingSpec s registry = Spec.describe s "Ashling the Pilgrim (CR 608.2n)" $ do
   let giantName = CardName.MkCardName (Text.pack "Blind-Spot Giant")
       guardName = CardName.MkCardName (Text.pack "Palace Guard")
@@ -670,7 +678,7 @@ activateAshling ashlingId pump gs =
 -- log part company on each resolution: the first and third scry and draw
 -- nothing, the second draws and does not scry -- so an engine that counted
 -- nothing, or counted every trigger as the first, leaves a readable wrong board.
-rumorGathererSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+rumorGathererSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 rumorGathererSpec s registry = Spec.describe s "Rumor Gatherer (CR 608.2n)"
   . Spec.it s "CR 608.2n the second resolution this turn draws instead of scrying, and the first and third scry"
   $ do
@@ -701,7 +709,7 @@ rumorGathererSpec s registry = Spec.describe s "Rumor Gatherer (CR 608.2n)"
 -- from alice's hand in turn: each of the first three resolutions does one thing
 -- and only that, and the fourth does nothing. Ajani Steadfast under each seat
 -- tells "you don't control" from "each planeswalker".
-omnathSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+omnathSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 omnathSpec s registry = Spec.describe s "Omnath, Locus of Creation (CR 608.2n)"
   . Spec.it s "CR 608.2n each landfall resolution this turn does what its count names"
   $ do
@@ -733,7 +741,7 @@ omnathSpec s registry = Spec.describe s "Omnath, Locus of Creation (CR 608.2n)"
 -- names; a pair of boards differing only in the seventh land to enter -- a
 -- Snow-Covered Forest, a seventh name, or a second Forest, seven lands with six
 -- names.
-necrobloomSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+necrobloomSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 necrobloomSpec s registry = Spec.describe s "The Necrobloom (CR 201.2b)"
   . Spec.it s "CR 201.2b seven lands make a Zombie only when they have seven names"
   $ do
@@ -795,7 +803,7 @@ scriesBy pid gs = length [() | GameEvent.PlayerActed (PlayerActed.MkPlayerActed 
 --     of the same position is what this one is not.
 --   * The TOP of the library versus its bottom. bob's library already holds a
 --     card, so the two ends are different positions.
-guidingSpiritSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+guidingSpiritSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 guidingSpiritSpec s registry =
   let -- alice's Guiding Spirit, settled so CR 302.6 leaves its {T} payable, with
       -- `buried` OLDEST FIRST in bob's graveyard (S.addGraveyardCard puts each

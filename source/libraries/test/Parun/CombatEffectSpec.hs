@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers Parun.Engine.Combat from the declaration outward: the set-shaped
 -- declaration rules (CR 506.5, CR 508.1d bounds), the combat keywords that bite
@@ -19,6 +20,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
@@ -150,7 +152,7 @@ cursingBoard curse who gs =
 -- required creature's declaration away, so the maximum was always every
 -- requirement at once. Under a Curse of the Nightly Hunt a lone Construct is
 -- required to attack and forbidden to attack alone, and the maximum is zero.
-attacksAloneSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attacksAloneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attacksAloneSpec s registry = Spec.describe s "AttacksAlone" $ do
   Spec.it s "CR 506.5 a lone Bonded Construct is a legal CANDIDATE that may not be the whole declaration" $ do
     bondedConstruct <- S.printingOf s registry "Bonded Construct"
@@ -339,7 +341,7 @@ attacksAloneSpec s registry = Spec.describe s "AttacksAlone" $ do
 --
 -- The Charging Rhino cases are the blocking side's scope: a bound counted
 -- separately against each attacker it names.
-boundedDeclarationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+boundedDeclarationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
   Spec.it s "CR 508.1c a Silent Arbiter allows EITHER attacker but not both" $ do
     -- Both single-creature declarations are legal on the SAME board the
@@ -799,7 +801,7 @@ boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
 -- Named rather than inlined because both the Example and its no-Arbiter control
 -- need it, and the two must differ in nothing else.
 exampleBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   [Printing.Printing] ->
@@ -815,7 +817,7 @@ exampleBoard s registry theirs = do
     [_, swampId, pikerId] -> pure (gs1, swampId, pikerId)
     _ -> Spec.assertFailure s "fixture should have the Bell, the Swamp and the Piker"
 
-vigilanceSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+vigilanceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 vigilanceSpec s registry = Spec.describe s "Vigilance" $ do
   Spec.it s "CR 702.20b an untapped vigilant attacker can still be blocked" $ do
     -- It is attacking, so it is in the Combat record, tapped or not.
@@ -830,7 +832,7 @@ vigilanceSpec s registry = Spec.describe s "Vigilance" $ do
       [] -> Spec.assertFailure s "fixture should have an attacker"
       attacker : _ -> Spec.assertEqWith s "blocked" (Combat.blockersOf attacker after) (Set.fromList theirs)
 
-combatLegalitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+combatLegalitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 combatLegalitySpec s registry = Spec.describe s "CombatLegality" $ do
   Spec.it s "a Settled untapped creature may attack" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -990,10 +992,11 @@ combatLegalitySpec s registry = Spec.describe s "CombatLegality" $ do
     Spec.assertBool s (Turn.afterBlockersDeclared busy) "CR 506.8b's boundary is up while combat is live"
     Spec.assertBool s (not (Turn.afterBlockersDeclared (Combat.clearCombat busy))) "and down again once combat clears"
 
-keywordSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+keywordSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 keywordSpec s registry = Spec.describe s "Keyword" $ do
   let gs0 = Setup.emptyGame S.bothPlayers
       -- Each M2a printing carries exactly its one keyword and no other.
+      carriesOnly :: (Stack.HasCallStack) => (String, Keyword.Keyword) -> n ()
       carriesOnly (name, keyword) =
         Spec.it s (name <> " carries exactly " <> show keyword) $ do
           printing <- S.printingOf s registry name
@@ -1035,7 +1038,7 @@ runToFirstStrikeDone answer gs0 =
           else go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
    in go 24 gs0
 
-firstStrikeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+firstStrikeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 firstStrikeSpec s registry = Spec.describe s "FirstStrike" $ do
   Spec.it s "CR 510.4 double strike kills a 3/3 across two steps; first strike does not" $ do
     -- The raptor deals 2 + 2 = 4 to the Ogre (3/3), killing it. A first
@@ -1074,7 +1077,7 @@ runToEndOfCombat = S.runToStep (Phase.Combat CombatStep.EndOfCombat)
 frst :: (a, b, c) -> a
 frst (a, _, _) = a
 
-m2bExitSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+m2bExitSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 m2bExitSpec s registry = Spec.describe s "M2bExit" $ do
   Spec.it s "the milestone: first strike breaks the trade, double strike doubles the hit, no attacker no damage" $ do
     sabretoothTiger <- S.printingOf s registry "Sabretooth Tiger"
@@ -1195,7 +1198,7 @@ runToEndOfCombatWith answer gs0 =
 -- Removal is removal only. Nothing here puts a creature back into combat, which
 -- is what the rules say too -- the glossary's "removed from combat" entry has
 -- the permanent take "no further involvement in that combat phase".
-effectRemovalSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+effectRemovalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 effectRemovalSpec s registry = Spec.describe s "EffectRemoval" $ do
   Spec.it s "CR 506.4 whole card: Labyrinth of Skophos removes target ATTACKING creature, and it deals no combat damage" $ do
     island <- S.printingOf s registry "Island"
@@ -1432,7 +1435,7 @@ blessedReversalBoard piker jace plains reversal =
 
 -- CR 107.1 through Parun.Types.Arithmetic's Times arm: a printed "N for each" is a
 -- factor times a count and not that count added to itself N times.
-attackerCountSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+attackerCountSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackerCountSpec s registry = Spec.describe s "AttackerCount" $ do
   -- Blessed Reversal {1}{W} Instant, "You gain 3 life for each creature attacking
   -- you." (8th Edition; oracle text checked against Scryfall.)
@@ -1476,7 +1479,7 @@ attackerCountSpec s registry = Spec.describe s "AttackerCount" $ do
           [Just (AttackTarget.OfPlaneswalker jaceId), Just (AttackTarget.OfPlaneswalker jaceId), Just (AttackTarget.OfPlaneswalker jaceId)]
       _ -> Spec.assertFailure s "fixture should have three attackers, a Jace and the spell"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   combatLegalitySpec s registry
   keywordSpec s registry

@@ -1,6 +1,7 @@
 module Parun.Codec.RuleAbilitiesSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RuleAbilities as RuleAbilities
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -89,7 +90,7 @@ testRuleAbilitiesJson =
     <> "\"untapRestrictions\":[{\"affected\":{\"type\":\"Attached\"}}],"
     <> "\"counterLimits\":[{\"atMost\":7,\"kind\":{\"type\":\"Age\"}}]}"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RuleAbilities" $ do
   Spec.it s "MkRuleAbilities, every one of the sixteen lists populated" $
     Common.assertCodec s RuleAbilities.codec testRuleAbilities testRuleAbilitiesJson

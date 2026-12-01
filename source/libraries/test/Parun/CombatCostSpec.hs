@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CombatEffectSpec as CombatEffectSpec
 import qualified Parun.Engine.Activate as Activate
@@ -83,7 +84,7 @@ import qualified Parun.Types.Zone as Zone
 -- other way -- Exalted Dragon sacrifices one rather than tapping it (CR 508.1h),
 -- so a land that is GONE is that toll's trace and a land that is TAPPED is the
 -- other's.
-attackCostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attackCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
   Spec.it s "CR 508.1h/508.1j attacking under a Ghostly Prison costs {2}, and the mana is paid" $ do
     prison <- S.printingOf s registry "Ghostly Prison"
@@ -413,7 +414,7 @@ blockersOf attacker gs = Map.findWithDefault Set.empty attacker (Combat.Type.blo
 -- Oppressive Rays' third line, "activated abilities of enchanted creature cost
 -- {3} more to activate", is transcribed too; Parun.PlayerEffectSpec's Oppressive
 -- Rays group is where it is proved.
-blockCostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blockCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blockCostSpec s registry = Spec.describe s "BlockCosts" $ do
   Spec.it s "CR 509.1c whole cards: the Unicorn forces the block, and the Aura unforces it" $ do
     -- The gameplay-level case, run through Engine.runStep -- the priority loop and
@@ -572,7 +573,7 @@ blockCostSpec s registry = Spec.describe s "BlockCosts" $ do
 -- every nonbasic land a Mountain and the gate is satisfied whether or not the
 -- Crasher's own sentence survived. The block-cost case
 -- (data/scenarios/combat-cost) has a second such trap of its own.
-landSubtypeStripSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+landSubtypeStripSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 landSubtypeStripSpec s registry = Spec.describe s "LandSubtypeStrip" $ do
   Spec.it s "CR 305.7 an animated Bonded Construct set to Mountain may attack alone" $ do
     -- Parun.Engine.CombatRestriction.inForce, whose `keepsAbilities` holds the gate
@@ -750,7 +751,7 @@ blockerEnteredBlocking e = case e of
 -- bob's life total: became blocked by the effect (blocked, nothing blocking it,
 -- both creatures alive), blocked by the declaration (blocked, the Piker in the
 -- set, both creatures dead), and never blocked (unblocked, bob down 1).
-becomesBlockedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+becomesBlockedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 becomesBlockedSpec s registry = Spec.describe s "BecomesBlocked" $ do
   Spec.it s "CR 509.1h whole card: Curtain of Light blocks an unblocked attacker, with nothing blocking it" $ do
     plains <- S.printingOf s registry "Plains"
@@ -924,7 +925,7 @@ castMirrorMatch p = case p of
 -- 509.3c's observer, and its trigger is what proves the THIRD producer of
 -- GameEvent.AttackerBlocked: an attacker that was unblocked becomes blocked when
 -- a creature is put onto the battlefield blocking it.
-putOntoBattlefieldBlockingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+putOntoBattlefieldBlockingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 putOntoBattlefieldBlockingSpec s registry = Spec.describe s "PutOntoBattlefieldBlocking" $ do
   Spec.it s "CR 509.4 whole card: Flash Foliage's Saproling blocks the flier it could never have been declared against" $ do
     forest <- S.printingOf s registry "Forest"
@@ -1115,7 +1116,7 @@ putOntoBattlefieldBlockingSpec s registry = Spec.describe s "PutOntoBattlefieldB
 -- alice also controls a second creature the Siren never touched, which is what
 -- makes the target prompt a real choice (one candidate would short-circuit it)
 -- and what keeps "every creature must attack bob" from passing for the answer.
-alluringSirenSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+alluringSirenSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 alluringSirenSpec s registry = Spec.describe s "AlluringSiren" $ do
   Spec.it s "CR 508.1d the requirement is obeyed by attacking bob and not by attacking bob's Jace" $ do
     siren <- S.printingOf s registry "Alluring Siren"
@@ -1245,7 +1246,7 @@ sirenBoard siren jace piker centaur =
 -- ControllerOfAttached -- rather than a player it names, which is why the two
 -- legs of the first case attach the same Aura to two different opponents'
 -- creatures and change nothing else.
-publicEnemySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+publicEnemySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 publicEnemySpec s registry = Spec.describe s "PublicEnemy" $ do
   Spec.it s "CR 508.1d no attack is required when the enchanted creature's controller is not being attacked" $ do
     -- THREE seats, because two collapse the object axis onto the one player
@@ -1357,7 +1358,7 @@ publicEnemySpec s registry = Spec.describe s "PublicEnemy" $ do
 -- The two legs differ in the two life totals alone, and the leg where bob leads
 -- is the control: there the requirement names the FIRST announcement, so it
 -- cannot tell the two readings apart and every assertion must still hold.
-mostLifeRequirementSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mostLifeRequirementSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mostLifeRequirementSpec s registry = Spec.describe s "MostLifeRequirement" $ do
   Spec.it s "CR 508.1d the requirement is obeyed only by attacking the opponent with the most life" $ do
     galactus <- S.printingOf s registry "Galactus, Devourer of Worlds"
@@ -1435,7 +1436,7 @@ mostLifeRequirementSpec s registry = Spec.describe s "MostLifeRequirement" $ do
 -- you noted for cards named Cogwork Tracker each combat if able"). Alice noted
 -- carol, the SECOND announcement, so the narrowing is the note rather than seat
 -- order; with no note the unnarrowed requirement admits either opponent.
-notedRequirementSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+notedRequirementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 notedRequirementSpec s registry = Spec.describe s "NotedRequirement" $ do
   Spec.it s "CR 508.1d / 905.2b the requirement is obeyed only by attacking the player its controller noted" $ do
     tracker <- S.printingOf s registry "Cogwork Tracker"
@@ -1481,7 +1482,7 @@ notedRequirementSpec s registry = Spec.describe s "NotedRequirement" $ do
 -- The subject clause -- "with at least one creature" -- is
 -- Parun.Types.RequirementArity.AnySubject, which Seeker of Slaanesh already
 -- writes; only the object clause is new here.
-troveOfTemptationSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+troveOfTemptationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 troveOfTemptationSpec s registry = Spec.describe s "TroveOfTemptation" $ do
   Spec.it s "CR 508.1d attacking a planeswalker its controller controls obeys the requirement" $ do
     trove <- S.printingOf s registry "Trove of Temptation"
@@ -1535,7 +1536,7 @@ troveOfTemptationSpec s registry = Spec.describe s "TroveOfTemptation" $ do
 -- and the threshold falls between them. The +3/+0 rides the same clause, so the
 -- damage a forced attack deals is 5 rather than 2 and the two readings of the
 -- rule cannot reach the same life total.
-conditionalAttackRequirementSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+conditionalAttackRequirementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalAttackRequirementSpec s registry = Spec.describe s "ConditionalAttackRequirement" $ do
   Spec.it s "CR 508.1d a threshold requirement forces the attack only once the condition holds" $ do
     juggernaut <- S.printingOf s registry "Otarian Juggernaut"
@@ -1608,7 +1609,7 @@ declineThenBlockAnswer p = case p of
 -- declarations attaining CR 508.1d's maximum, and forcedAttackDeclaration takes
 -- the smallest. An engine that substituted the ceiling rather than asking again
 -- would send one creature where two were declared.
-declarationRetrySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+declarationRetrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
   Spec.it s "CR 509.1c an illegal declaration is rewound and asked again, not replaced by the ceiling's" $ do
     screen <- S.printingOf s registry "Razorgrass Screen"
@@ -1668,7 +1669,7 @@ notedAt pid answer asked = do
 -- ability is activated the way a player would and its trigger goes onto the
 -- stack under CR 509.2a. They stop BEFORE the combat damage step, which is where
 -- Combat.blockers and the moved creature's power are still readable.
-switchBlockersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+switchBlockersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 switchBlockersSpec s registry = Spec.describe s "SwitchBlockers" $ do
   -- CR 509.3b's "it will also trigger if an effect causes that creature to block
   -- an attacking creature". Netcaster Spider ("Whenever Netcaster Spider blocks
@@ -1835,7 +1836,7 @@ isActivation a = case a of
   A.Activate _ _ -> True
   _ -> False
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   landSubtypeStripSpec s registry
   becomesBlockedSpec s registry

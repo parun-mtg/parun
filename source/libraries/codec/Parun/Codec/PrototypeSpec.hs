@@ -1,5 +1,6 @@
 module Parun.Codec.PrototypeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Prototype as Prototype
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -10,7 +11,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Prototype as Prototype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Prototype" $ do
   -- CR 719.1: Autonomous Assembler's inset frame, "Prototype {1}{W} -- 2/2".
   Spec.it s "MkPrototype" $

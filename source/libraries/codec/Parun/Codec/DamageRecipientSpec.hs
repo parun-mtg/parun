@@ -1,6 +1,7 @@
 module Parun.Codec.DamageRecipientSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamageRecipient as DamageRecipient
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Common as Common
@@ -13,7 +14,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageRecipient" $ do
   -- Questing Beast's "to an opponent".
   Spec.it s "Player" $

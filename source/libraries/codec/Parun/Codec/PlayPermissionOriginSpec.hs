@@ -1,11 +1,12 @@
 module Parun.Codec.PlayPermissionOriginSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayPermissionOrigin" $ do
   -- CR 716.3d, whose last clause is the only thing that asks which rule granted
   -- the permission.

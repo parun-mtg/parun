@@ -2,13 +2,14 @@ module Parun.Codec.IfTakenSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.IfTaken as IfTaken
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.IfTaken as IfTaken
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.IfTaken" $ do
   -- CR 118.12: Worms of the Earth's "if a player does either", both ordinals.
   Spec.it s "AnyTaken" $

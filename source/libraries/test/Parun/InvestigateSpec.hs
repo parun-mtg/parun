@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -87,7 +88,7 @@ namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zo
 -- something to find (CR 104.3c would otherwise decide the game first) and so
 -- the drawn card is identifiable by name rather than by a count that the
 -- Inspector's own 1/2 could coincide with.
-investigateBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+investigateBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 investigateBoard s registry = do
   plains <- S.printingOf s registry "Plains"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -106,7 +107,7 @@ clueOf gs = case S.tokensOf gs of
   [oid] -> Just oid
   _ -> Nothing
 
-investigateSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+investigateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 investigateSpec s registry = Spec.describe s "Investigate" $ do
   Spec.it s "CR 111.10f cracking the Clue draws a card, and the token ceases to exist (CR 111.7)" $ do
     before <- investigateBoard s registry
@@ -146,7 +147,7 @@ investigateSpec s registry = Spec.describe s "Investigate" $ do
 -- gameplay level: menace goes through Parun.Engine.Projection's layer-6 grant and
 -- is read by a block declaration, "can't block" goes through
 -- Parun.Engine.CombatRestriction and is read by another.
-personOfInterestSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+personOfInterestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
   let -- The board after the CR 603.6a enters trigger has resolved: `pid` gets the
       -- Person of Interest and its Detective, and the Pikers fill out whichever
@@ -231,7 +232,7 @@ personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
 -- opponent's-permanent case. Lethal damage (10, past any body on this board)
 -- is what sends a permanent to the graveyard; S.identityAnswer suffices
 -- throughout since Create's quantity is a literal 1 with no target slot.
-angelicSleuthSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+angelicSleuthSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 angelicSleuthSpec s registry = Spec.describe s "AngelicSleuth" $ do
   let board = do
         sleuth <- S.printingOf s registry "Angelic Sleuth"
@@ -294,7 +295,7 @@ angelicSleuthSpec s registry = Spec.describe s "AngelicSleuth" $ do
 -- The card is its own pair: the same activation on the same board takes the other
 -- branch once the designation is there, so the two clause conditions are the only
 -- thing that can separate the two outcomes.
-repeatOffenderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+repeatOffenderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 repeatOffenderSpec s registry = Spec.describe s "RepeatOffender" $ do
   Spec.it s "CR 701.60b the first activation suspects and the second adds a counter" $ do
     swamp <- S.printingOf s registry "Swamp"
@@ -324,7 +325,7 @@ repeatOffenderSpec s registry = Spec.describe s "RepeatOffender" $ do
 -- the designation from what CR 701.60c hangs off it: its menace is PRINTED and it
 -- is never suspected, so a criterion reading the menace grant rather than the
 -- designation would offer it as fodder.
-runeBrandJugglerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+runeBrandJugglerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 runeBrandJugglerSpec s registry = Spec.describe s "RuneBrandJuggler" $ do
   -- The same board, the same lands and the same three creatures; the one
   -- difference is CR 115.6's announcement, which leaves nothing suspected.
@@ -346,7 +347,7 @@ runeBrandJugglerSpec s registry = Spec.describe s "RuneBrandJuggler" $ do
 -- the ability's target, a 0/8 so that -5/-5 is legible without CR 704.5f taking it
 -- away.
 jugglerBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -392,7 +393,7 @@ isSuspected = Set.member Designation.Suspected . Object.designations
 -- resolved by the time the hand is read. The first three cases are jugglerBoard
 -- and differ in one thing each: the target announced, and whether the Piker was
 -- suspected already. The last moves the Juggler and its target to bob's side.
-neighborhoodWatchSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+neighborhoodWatchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 neighborhoodWatchSpec s registry =
   let handSize gs = length (Game.zoneMembers Zone.Hand S.alice gs)
       resolveDown :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
@@ -480,7 +481,7 @@ data CookbookBoard = MkCookbookBoard
 -- the library. The Golden Egg is an ARTIFACT, as the Cookbook is, so the two are
 -- separated by the name alone; the Mountain is the card of another type the
 -- filter is also asked of.
-cookbookBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m CookbookBoard
+cookbookBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m CookbookBoard
 cookbookBoard s registry withCookbooks = do
   mountain <- S.printingOf s registry "Mountain"
   egg <- S.printingOf s registry "Golden Egg"
@@ -529,7 +530,7 @@ runCookbook wanted board =
 -- named The Underworld Cookbook, reveal it, put it into your hand, then shuffle."
 -- The Underworld Cookbook (data/cards/the-underworld-cookbook.json) is the other
 -- half of the pair.
-cookbookSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cookbookSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cookbookSpec s registry = Spec.describe s "TheUnderworldCookbook" $ do
   Spec.it s "CR 201.2 the search offers exactly the cards with the printed name" $ do
     board <- cookbookBoard s registry True
@@ -567,7 +568,7 @@ cookbookSpec s registry = Spec.describe s "TheUnderworldCookbook" $ do
 -- is the player carrying the instruction out, the targeted one, so aimed at bob
 -- it is bob and not the ability's controller alice. Each seat's library holds a
 -- different card, so the name says whose top was shown.
-libraryRevealSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+libraryRevealSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 libraryRevealSpec s registry = Spec.describe s "LibraryReveal" $ do
   Spec.it s "CR 701.20a a target player reveals the top of their own library" $ do
     windreader <- S.printingOf s registry "Aven Windreader"
@@ -632,7 +633,7 @@ libraryRevealSpec s registry = Spec.describe s "LibraryReveal" $ do
 -- PAIR of boards below -- identical but for the index the interpreter answered
 -- with -- is the whole proof. Revealing the head unasked passes the second and
 -- fails the first.
-randomRevealSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+randomRevealSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 randomRevealSpec s registry =
   let -- alice attacks with an unblocked Spy; bob holds `cards` and no blocker.
       -- THREE distinct printings in the hand, stocked in this order, so index 0
@@ -816,7 +817,7 @@ randomRevealSpec s registry =
 -- Either spelling answers now that a Count reads a trigger's slot-named player
 -- (Parun.CountSpec's Price of Knowledge); this one is what the card has always
 -- said.
-wildEvocationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+wildEvocationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wildEvocationSpec s registry =
   let -- alice controls the enchantment; bob holds `cards` in the order given, so
       -- index 0 is the first (CR 400.5, through Game.zoneMembers). S.addHandCard
@@ -1303,7 +1304,7 @@ decliningTargets p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> fmap (const 0) offers
   _ -> S.identityAnswer p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   cookbookSpec s registry
   investigateSpec s registry

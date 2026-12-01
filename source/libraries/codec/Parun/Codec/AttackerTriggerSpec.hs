@@ -1,5 +1,6 @@
 module Parun.Codec.AttackerTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackerTrigger as AttackerTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -15,7 +16,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackerTrigger" $ do
   -- Hanweir Garrison's "whenever this creature attacks".
   Spec.it s "the defaults write no key" $

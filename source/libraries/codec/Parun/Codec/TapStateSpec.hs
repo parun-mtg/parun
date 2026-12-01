@@ -1,11 +1,12 @@
 module Parun.Codec.TapStateSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TapState as TapState
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.TapState as TapState
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TapState" $ do
   Spec.it s "Untapped" $
     Common.assertCodec

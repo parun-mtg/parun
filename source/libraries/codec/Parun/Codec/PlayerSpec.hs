@@ -4,6 +4,7 @@ import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Player as Player
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -22,7 +23,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Status as Status
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Player" $ do
   -- CR 103.4's starting life total and nothing else: a player outside a
   -- Commander game (CR 903.3), with no speed at all (CR 702.179b) and no

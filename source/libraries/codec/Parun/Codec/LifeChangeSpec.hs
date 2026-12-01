@@ -1,5 +1,6 @@
 module Parun.Codec.LifeChangeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LifeChange as LifeChange
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LifeChange" $ do
   -- CR 119.4.
   Spec.it s "MkLifeChange, every key" $

@@ -2,6 +2,7 @@ module Parun.Codec.TextWordSpec where
 
 import qualified Data.List as List
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TextWord as TextWord
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -10,7 +11,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TextWord" $ do
   Spec.it s "ColorWord" $
     Common.assertCodec

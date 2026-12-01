@@ -1,6 +1,7 @@
 module Parun.Codec.OutsideObjectSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.OutsideObject as OutsideObject
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +20,7 @@ codec = OutsideObject.codec
 card :: PrintingId.PrintingId -> Maybe CardIdentity.CardIdentity -> ComponentCard.ComponentCard
 card printing identity = ComponentCard.MkComponentCard printing identity Nothing
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OutsideObject" $ do
   -- CR 108.3b's owner, plus which printing the outer frame's card is. The
   -- default facing is elided, as Parun.Codec.Object's own field is.

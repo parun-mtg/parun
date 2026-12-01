@@ -180,7 +180,7 @@ assertJsonCodec ::
   a ->
   String ->
   m ()
-assertJsonCodec s enc dec x j = do
+assertJsonCodec s enc dec x j = Stack.withFrozenCallStack $ do
   assertToJson s enc x j
   assertFromJson s dec j x
 
@@ -191,7 +191,7 @@ assertFromJson ::
   String ->
   b ->
   m ()
-assertFromJson s f j x = do
+assertFromJson s f j x = Stack.withFrozenCallStack $ do
   v <- assertJson s j
   Spec.assertEq s (f v) (Right x)
 
@@ -205,7 +205,7 @@ assertToJson ::
   a ->
   String ->
   m ()
-assertToJson s f x j = do
+assertToJson s f x j = Stack.withFrozenCallStack $ do
   v <- assertJson s j
   Spec.assertBool
     s
@@ -219,7 +219,7 @@ assertJson ::
   Spec.Spec m n ->
   String ->
   m Value.Value
-assertJson s j = case parse (Text.pack j) of
+assertJson s j = Stack.withFrozenCallStack $ case parse (Text.pack j) of
   Left e -> Spec.assertFailure s $ "invalid JSON: " <> show j <> ": " <> show e
   Right v -> pure v
 
@@ -597,6 +597,15 @@ naturalKeyText c k =
 naturalKeyValue :: Codec.Codec k -> Text.Text -> Either Text.Text k
 naturalKeyValue c = parse >=> Codec.decode c
 
+-- | A JSON object literal with members appended: @withMembers "{\"a\":1}"
+-- "\"b\":2"@ is @{"a":1,"b":2}@. A base that is not an object literal yields
+-- text no decoder accepts, so the assertion reading it fails.
+withMembers :: String -> String -> String
+withMembers base members = case List.unsnoc base of
+  Just ("{", '}') -> "{" <> members <> "}"
+  Just (open, '}') -> open <> "," <> members <> "}"
+  _ -> "withMembers: not an object literal: " <> base
+
 -- | 'assertJsonCodec' against a bundle rather than a loose pair, plus the
 -- assertion only a bundle can make: that the encoder writes what the schema
 -- claims. The schema assertion runs FIRST so that nothing ahead of it can
@@ -608,7 +617,7 @@ assertCodec ::
   a ->
   String ->
   m ()
-assertCodec s c x j = do
+assertCodec s c x j = Stack.withFrozenCallStack $ do
   assertMatchesSchema s c x
   assertJsonCodec s (Codec.encode c) (Codec.decode c) x j
 
@@ -622,11 +631,12 @@ assertMatchesSchema ::
   a ->
   m ()
 assertMatchesSchema s c x =
-  Spec.assertEqWith
-    s
-    "schema"
-    (Validate.validate (Define.run (Codec.schema c)) (Codec.encode c x))
-    []
+  Stack.withFrozenCallStack $
+    Spec.assertEqWith
+      s
+      "schema"
+      (Validate.validate (Define.run (Codec.schema c)) (Codec.encode c x))
+      []
 
 -- | Round-trips EVERY constructor of an all-nullary type through its codec, and
 -- asserts that no two of them encode alike.
@@ -643,7 +653,7 @@ assertEnumCodec ::
   Spec.Spec m n ->
   Codec.Codec a ->
   m ()
-assertEnumCodec s c = do
+assertEnumCodec s c = Stack.withFrozenCallStack $ do
   let values = [minBound .. maxBound] :: [a]
       encoded = fmap (render . Codec.encode c) values
   Spec.assertEq s (traverse (Codec.decode c . Codec.encode c) values) (Right values)
@@ -660,7 +670,8 @@ assertEnumCodec s c = do
 -- codec encoded.
 assertHasSchema :: (Stack.HasCallStack, Applicative m) => Spec.Spec m n -> Codec.Codec a -> m ()
 assertHasSchema s c =
-  Spec.assertBool
-    s
-    (Either.isRight (asObject =<< parse (render (Define.toValue (Define.run (Codec.schema c))))))
-    "expected the schema to be an object"
+  Stack.withFrozenCallStack $
+    Spec.assertBool
+      s
+      (Either.isRight (asObject =<< parse (render (Define.toValue (Define.run (Codec.schema c))))))
+      "expected the schema to be an object"

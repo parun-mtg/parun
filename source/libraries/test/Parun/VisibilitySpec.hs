@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers Parun.Engine.Visibility. Its other arms are proven by the scenarios
 -- under data/scenarios/visibility; this holds the one no priority point reaches,
@@ -16,6 +17,7 @@ import Data.Sequence (ViewR ((:>)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
@@ -64,7 +66,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
   twoBeholdsSpec s registry
   miracleBeforePlacementSpec s registry
@@ -166,7 +168,7 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
 -- one Hoarding Dragon card for each, so the card is revealed until the FIRST
 -- Exhale leaves the stack, which the second resolving ahead of it must not cut
 -- short.
-twoBeholdsSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+twoBeholdsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 twoBeholdsSpec s registry =
   Spec.it s "CR 701.20a a second behold leaves the first one's window standing" $ do
     swamp <- S.printingOf s registry "Swamp"
@@ -213,9 +215,10 @@ twoBeholdsSpec s registry =
 -- two emblem triggers are put on the stack ahead of his miracle trigger (CR
 -- 603.3b), so their targets are chosen while his is still waiting. The pair
 -- differs in bob's answer to the miracle offer alone.
-miracleBeforePlacementSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+miracleBeforePlacementSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 miracleBeforePlacementSpec s registry = do
-  let board revealing = do
+  let board :: (Stack.HasCallStack) => Bool -> m (((), GameState.GameState), [Visibility.Type.Visibility])
+      board revealing = do
         island <- S.printingOf s registry "Island"
         teferi <- S.printingOf s registry "Teferi, Hero of Dominaria"
         skeins <- S.printingOf s registry "Vision Skeins"
@@ -283,7 +286,7 @@ miracleBeforePlacementSpec s registry = do
 -- and at his discard prompt, after. The shuffle answer keeps the Giant on top:
 -- shuffled is reordered wherever the card lands. Three seats, so the target and
 -- the bystander are different players.
-shuffledRevealSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+shuffledRevealSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 shuffledRevealSpec s registry =
   Spec.it s "CR 701.20d a revealed card shuffled into its library is no longer seen before the effect finishes" $ do
     swamp <- S.printingOf s registry "Swamp"
@@ -330,7 +333,7 @@ shuffledRevealSpec s registry =
 -- The Altar's activation is CR 401.5's other window, opened and closed inside
 -- this one (Event.announcing): the prompts after it are the ones only the
 -- special action's window holds.
-specialActionTopSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+specialActionTopSpec :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 specialActionTopSpec s registry =
   Spec.it s "CR 401.5 a top card new since a special action began is held back until it is finished" $ do
     let faceDown placement = placement {Placement.faceDown = Just FaceDownReason.Morphed}
@@ -339,14 +342,15 @@ specialActionTopSpec s registry =
             { Seat.library = Seq.fromList (S.aliased "top" (S.cardSetup "Island") : replicate 3 (S.cardSetup "Plains"))
             }
     built <- S.buildBoardOrFail s registry (S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain)
-    let labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
+    let labelled :: (Stack.HasCallStack) => String -> m ObjectId.ObjectId
+        labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
     altar <- labelled "altar"
     colossus <- labelled "colossus"
     walker <- labelled "walker"
     top <- labelled "top"
     let note :: String -> GameState.GameState -> State.State (Bool, [(String, Visibility.Type.Visibility)]) ()
         note label g = State.modify' (\(shuffled, notes) -> (shuffled, notes <> foldMap (\oid -> [(label, Visibility.sees S.bob oid g)]) (Game.topOf Zone.Library S.alice g)))
-        answer :: Asked.Asked GameState.GameState r -> State.State (Bool, [(String, Visibility.Type.Visibility)]) r
+        answer :: (Stack.HasCallStack) => Asked.Asked GameState.GameState r -> State.State (Bool, [(String, Visibility.Type.Visibility)]) r
         answer asked = do
           shuffled <- State.gets fst
           let g = Asked.game asked
@@ -377,11 +381,12 @@ specialActionTopSpec s registry =
     Spec.assertBool s (Game.topOf Zone.Library S.alice after /= Just top) "the shuffle changed her top card"
 
 -- Alice holds one card and has two in her library; bob has nothing.
-shownBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
+shownBoard :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 shownBoard s registry = do
   let alice = (S.playerSetup S.alice) {Seat.hand = Seq.fromList [S.aliased "held" (S.cardSetup "Thunderous Wrath")], Seat.library = Seq.fromList [S.aliased "top" (S.cardSetup "Grizzly Bears"), S.aliased "second" (S.cardSetup "Grizzly Bears")]}
   built <- S.buildBoardOrFail s registry (S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain)
-  let labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
+  let labelled :: (Stack.HasCallStack) => String -> m ObjectId.ObjectId
+      labelled name = maybe (Spec.assertFailure s ("no " <> name)) pure (Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built))
   held <- labelled "held"
   top <- labelled "top"
   second <- labelled "second"

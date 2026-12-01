@@ -1,5 +1,6 @@
 module Parun.Codec.ForbiddenActSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ForbiddenAct as ForbiddenAct
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForbiddenAct" $ do
   Spec.it s "GainLife" $
     Common.assertCodec s ForbiddenAct.codec ForbiddenAct.GainLife " {\"type\":\"GainLife\"} "

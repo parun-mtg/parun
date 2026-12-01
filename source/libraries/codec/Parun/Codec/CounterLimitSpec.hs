@@ -1,6 +1,7 @@
 module Parun.Codec.CounterLimitSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterLimit as CounterLimit
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterName as CounterName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterLimit" $ do
   -- Rasputin Dreamweaver's last sentence (CR 122.4).
   Spec.it s "MkCounterLimit" $

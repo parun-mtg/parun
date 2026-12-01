@@ -1,5 +1,6 @@
 module Parun.Codec.LifeLossRSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LifeLossR as LifeLossR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LifeLossR" $ do
   -- CR 614.1a / 120.4c: Worship.
   Spec.it s "MkLifeLossR" $

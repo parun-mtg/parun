@@ -1,5 +1,6 @@
 module Parun.Codec.HexproofExemptionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.HexproofExemption as HexproofExemption
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.HexproofExemption" $ do
   -- Detection Tower's: creatures, and the players too.
   Spec.it s "an exemption reaching players" $

@@ -1,6 +1,7 @@
 module Parun.Codec.MeldSourceSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MeldSource as MeldSource
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.PrintingId as PrintingId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MeldSource" $ do
   -- CR 701.42a: the resulting permanent, and the two cards that represent it.
   -- Every id DISTINCT, and the result's is not one of the components', so an

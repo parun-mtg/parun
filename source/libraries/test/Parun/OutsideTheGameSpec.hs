@@ -50,6 +50,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -157,9 +158,10 @@ exercising p = case p of
   _ -> S.identityAnswer p
 
 -- Cast the wish and resolve it, under the given answer.
-resolveWish :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+resolveWish :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 resolveWish answer wishId gs =
-  let cast = snd (Engine.runGamePure answer gs (S.cast S.alice wishId))
+  let cast :: GameState.GameState
+      cast = snd (Engine.runGamePure answer gs (S.cast S.alice wishId))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
 -- The printings of the cards in a zone, so a case can say WHICH card arrived
@@ -221,7 +223,7 @@ sparing oid p = case p of
 -- alice's Extrapolate the Impossible on a three-seat board with two Swamps,
 -- and a pool drawn by index from Sign in Blood, Psychic Miasma and Hoarding
 -- Dragon -- interned in that order, so the prompt offers them so.
-extrapolateBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [(Int, Natural.Natural)] -> m (GameState.GameState, ObjectId.ObjectId, (Printing.Printing, Printing.Printing, Printing.Printing))
+extrapolateBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [(Int, Natural.Natural)] -> m (GameState.GameState, ObjectId.ObjectId, (Printing.Printing, Printing.Printing, Printing.Printing))
 extrapolateBoard s registry picks = do
   swamp <- S.printingOf s registry "Swamp"
   spell <- S.printingOf s registry "Extrapolate the Impossible"
@@ -250,7 +252,7 @@ extrapolating named chooser p = case p of
     | otherwise -> [fst (NonEmpty.head candidates)]
   _ -> exercising p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
   -- CR 606.3 / 400.11b: the wish as a loyalty ability, its filter a creature.
   -- CR 400.11a: Wish opens alice's sideboard, so each priority she is asked at
@@ -1192,7 +1194,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         advanced = S.runPure S.identityAnswer ready (Engine.runTurnBasedActions Phase.PrecombatMain)
         answeringLast :: Prompt.Prompt r -> r
         answeringLast p = case p of
-          Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> [List.last (fmap fst (foldr (:) [] offered))]
+          Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> [fst (NonEmpty.last offered)]
           _ -> exercising p
         settled = S.runPure answeringLast advanced Engine.settleForPriority
         resolved = S.runPure answeringLast settled Stack.resolveTop
@@ -1339,7 +1341,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
 -- Sign in Blood. The pool printings are interned in list order, so the offer
 -- lists them Sign in Blood, Psychic Miasma, Hoarding Dragon, Lightning Bolt.
 -- Returns the pool's four printings and the library before the cast, top first.
-researchBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, (Printing.Printing, Printing.Printing, Printing.Printing, Printing.Printing), [Printing.Printing])
+researchBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, (Printing.Printing, Printing.Printing, Printing.Printing, Printing.Printing), [Printing.Printing])
 researchBoard s registry = do
   forest <- S.printingOf s registry "Forest"
   island <- S.printingOf s registry "Island"
@@ -1383,7 +1385,7 @@ data ArcaviosBoard = MkArcaviosBoard
     arcaviosFog :: Printing.Printing
   }
 
-arcaviosBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m ArcaviosBoard
+arcaviosBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m ArcaviosBoard
 arcaviosBoard s registry = do
   island <- S.printingOf s registry "Island"
   invasion <- S.printingOf s registry "Invasion of Arcavios"
@@ -1395,9 +1397,10 @@ arcaviosBoard s registry = do
   pure (MkArcaviosBoard (stockPool [(island, 1), (fog, 1)] buried) spellId fog)
 
 -- Cast the Siege, resolve it, and resolve its enters trigger.
-resolveArcavios :: (forall r. Prompt.Prompt r -> r) -> ArcaviosBoard -> GameState.GameState
+resolveArcavios :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> ArcaviosBoard -> GameState.GameState
 resolveArcavios answer board =
-  let entered = S.runPure answer (arcaviosState board) (S.cast S.alice (arcaviosSpell board) >> Stack.resolveTop)
+  let entered :: GameState.GameState
+      entered = S.runPure answer (arcaviosState board) (S.cast S.alice (arcaviosSpell board) >> Stack.resolveTop)
       settled = S.runPure answer entered Engine.settleForPriority
    in S.runPure answer settled Stack.resolveTop
 
@@ -1423,7 +1426,7 @@ data TurtlesBoard = MkTurtlesBoard
     turtlesArcanis :: Printing.Printing
   }
 
-turtlesBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m TurtlesBoard
+turtlesBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m TurtlesBoard
 turtlesBoard s registry = do
   plains <- S.printingOf s registry "Plains"
   turtles <- S.printingOf s registry "Turtles Forever"

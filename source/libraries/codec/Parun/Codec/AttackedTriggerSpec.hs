@@ -1,6 +1,7 @@
 module Parun.Codec.AttackedTriggerSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackedTrigger as AttackedTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Subtype as Subtype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackedTrigger" $ do
   -- Lulu, Stern Guardian's "whenever an opponent attacks you": the two keys hold
   -- DIFFERENT relations, so a codec that crossed them would not round-trip.

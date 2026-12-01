@@ -4,6 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.Modification as Modification
 import qualified Parun.JsonCodec.Codec as Codec
@@ -67,7 +68,7 @@ import qualified Parun.Types.Zone as Zone
 codec :: Codec.Codec (Modification.Modification (GrantedAbility.GrantedAbility Text.Text))
 codec = Modification.codec (GrantedAbility.codec Common.text)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Modification" $ do
   -- layer 6 (Serpent's Gift).
   Spec.it s "GainKeyword" $

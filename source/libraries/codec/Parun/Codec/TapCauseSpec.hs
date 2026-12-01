@@ -1,11 +1,12 @@
 module Parun.Codec.TapCauseSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TapCause as TapCause
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.TapCause as TapCause
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TapCause" $ do
   Spec.it s "DeclaredAsAttacker" $
     Common.assertCodec

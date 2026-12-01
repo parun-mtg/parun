@@ -29,6 +29,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Binding as Binding
@@ -227,6 +228,7 @@ import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DamageSources as DamageSources
 import qualified Parun.Types.DamageTrigger as DamageTrigger
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
@@ -740,7 +742,7 @@ waneFace =
       Face.copyability = Copyability.Copyable
     }
 
-cardSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+cardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 cardSpec s = Spec.describe s "Card" $ do
   Spec.it s "CR 110.1 an instant is not a permanent type" $
     let face = vanillaFace "Some Instant" instantLine
@@ -6597,8 +6599,8 @@ overFaces f = concatMap f . NonEmpty.toList . Card.Type.faces
 -- the whole corpus. A sweep alone proves nothing about the lint it runs -- a
 -- correctly authored pool passes a lint that never fires -- so most cases here
 -- pair their sweep with a hand-built offender proving the REJECTING direction.
-lintSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-lintSpec s registry corpus = Spec.describe s "Lint" $ do
+lintSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
   -- The SPELL half of the D4 dataflow lint: every slot an effect reads is
   -- declared, and every declared slot is read. Equality, not subset: a slot no
   -- effect reads is a card announcing a target it ignores -- representable in
@@ -7685,7 +7687,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- every stem -- read the listing directly, because Registry.loadRoot yields
   -- paths rather than the raw stems this needs.
   Spec.it s "every file name in data/cards is already a slug" $ do
-    root <- Registry.defaultRoot
+    let root = Registry.rootIn dataRoot
     entries <- Directory.listDirectory root
     let stems = fmap (reverse . drop (length ".json") . reverse) (filter (List.isSuffixOf ".json") entries)
     Spec.assertBool s (not (null stems)) "the corpus is not empty"
@@ -7813,7 +7815,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- spellReadsSpent below.
         entryCountersRead readsOff rows =
           or $ do
-            ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) <- rows
+            rewrite <- [r | ReplacementEffect.EntryR (EntryR.MkEntryR _ r) <- rows]
             -- CR 707.9e's additional counters are the same reader one rewrite
             -- over: Altered Ego's "except it enters with X additional +1/+1
             -- counters on it" announces X on the spell and reads it at the entry.
@@ -7835,14 +7837,14 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- Parun.Engine.Resolve.Effect.runEntryEffect answers with the announcement.
         entryEffectsReadX rows =
           or $ do
-            ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects effects)) <- rows
+            effects <- [e | ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects e)) <- rows]
             pure (Resolve.hasRead StaticRead.ReadsX (Foldable.toList effects))
         -- The same rule's reader in a CR 614.1c as-enters exile: Frankenstein's
         -- Monster's "exile X creature cards", through the count or the counters
         -- each card buys.
         entryExileReadsX rows =
           or $ do
-            ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard exile)) <- rows
+            exile <- [e | ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard e)) <- rows]
             q <- Foldable.toList (HowMany.quantity (ExileFromGraveyard.count exile)) <> [ExileFromGraveyard.each exile]
             pure (Set.member Binding.variableX (QuantitySlot.slots q))
         -- CR 107.3m's third reader, the enters-the-battlefield TRIGGER beside the
@@ -7938,7 +7940,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- at the entry like entryCountersRead's counters.
         asCopyAmountRead readsOff rows =
           or $ do
-            ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) <- rows
+            asCopy <- [a | ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy a)) <- rows]
             fmap readsOff (Maybe.maybeToList (AsCopy.amount asCopy))
         offends f =
           let spellDeclaresX = any declaresVariable (spellCostsOf f)
@@ -8527,8 +8529,9 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- trigger read CR 102.1's active player instead. Built from the committed
   -- file, so the graft is the one renamed slot and nothing else.
   Spec.it s "the lint itself catches a choice that binds a reserved slot" $ do
-    json <- S.committedJson "sirens-call.json"
-    let misnamed = Text.replace (Text.pack "\"namedPlayer\"") (Text.pack "\"thatPlayer\"") json
+    json <- S.committedJson dataRoot "sirens-call.json"
+    let misnamed :: Text.Text
+        misnamed = Text.replace (Text.pack "\"namedPlayer\"") (Text.pack "\"thatPlayer\"") json
         faceOf text = either (Left . Text.unpack) (Right . Card.combined) (Registry.parseCard (TextEncoding.encodeUtf8 text))
     Spec.assertEqWith
       s
@@ -8539,8 +8542,9 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- Event.eventBindings writes, so naming it `thatMuch` would overwrite the
   -- event's amount outright. Imminent Doom's own slot, renamed.
   Spec.it s "the lint itself catches a fixed amount bound to a reserved slot" $ do
-    json <- S.committedJson "imminent-doom.json"
-    let misnamed = Text.replace (Text.pack "\"doomCounters\"") (Text.pack "\"thatMuch\"") json
+    json <- S.committedJson dataRoot "imminent-doom.json"
+    let misnamed :: Text.Text
+        misnamed = Text.replace (Text.pack "\"doomCounters\"") (Text.pack "\"thatMuch\"") json
         faceOf text = either (Left . Text.unpack) (Right . Card.combined) (Registry.parseCard (TextEncoding.encodeUtf8 text))
     Spec.assertEqWith
       s
@@ -8718,7 +8722,7 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
       (fmap (reservedDeclarations . S.combinedFace) [roaches, sorcerer, tidalWave])
       [Set.empty, Set.empty, Set.empty]
 
-m2bCardSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+m2bCardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 m2bCardSpec s registry = Spec.describe s "M2bCards" $ do
   let gs0 = Setup.emptyGame S.bothPlayers
   Spec.it s "the tiger has first strike through the projection" $ do
@@ -8732,7 +8736,7 @@ m2bCardSpec s registry = Spec.describe s "M2bCards" $ do
     Spec.assertBool s (Projection.hasKeyword Keyword.DoubleStrike oid gs) "double strike"
     Spec.assertBool s (not (Projection.hasKeyword Keyword.FirstStrike oid gs)) "not first strike"
 
-basicLandSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+basicLandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 basicLandSpec s = Spec.describe s "BasicLand" $ do
   Spec.it s "CR 305.6 a Swamp's intrinsic ability is black mana" $
     Spec.assertEqWith
@@ -8747,12 +8751,12 @@ basicLandSpec s = Spec.describe s "BasicLand" $ do
       (SubtypeEngine.subtypeMana Subtype.Forest)
       (Just (ManaType.Colored Color.Green))
 
-spec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+spec s dataRoot registry corpus = Spec.describe s "Parun.Engine.Card" $ do
   cardSpec s
   realSplitCardSpec s registry
   splitBoxSpec s registry
-  lintSpec s registry corpus
+  lintSpec dataRoot s registry corpus
 
 -- CR 709.4 again, on a PRINTED split card rather than the invented `splitCard`
 -- fixture above.
@@ -8767,7 +8771,7 @@ spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
 -- This is what #660 asked for: it makes merges load-bearing that a synthetic
 -- fixture could only pretend to exercise, because the behaviour below is read off
 -- the same combined view Parun.Engine.Cast consults.
-realSplitCardSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
+realSplitCardSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
 realSplitCardSpec s registry = Spec.describe s "RealSplitCard" $ do
   Spec.it s "CR 709.4b/709.4c Onward // Victory combines both halves' costs, colours and types" $ do
     printing <- S.printingOf s registry "Onward"
@@ -8812,7 +8816,7 @@ realSplitCardSpec s registry = Spec.describe s "RealSplitCard" $ do
 -- does (CR 709.3a), and the name is carried only while the spell is on the stack,
 -- so a permanent that showed the cast half alone would read 3/4 here too and the
 -- P/T assertion would prove nothing.
-splitBoxSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
+splitBoxSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> n ()
 splitBoxSpec s registry = Spec.describe s "SplitBox" $ do
   Spec.it s "CR 709.4 the combined view has the one half's printed power and toughness" $ do
     plains <- S.printingOf s registry "Plains"

@@ -30,6 +30,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -53,7 +54,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Saga" $ do
   entrySpec s registry
   chapterSpec s registry
@@ -66,7 +67,7 @@ knightToken = CardName.MkCardName (Text.pack "Knight Token")
 -- One lore counter goes on as the Saga enters (CR 715.3a), which fires chapter I
 -- (CR 715.2b). Both halves are visible from a cast, which is what makes this the
 -- gameplay-level test rather than a projection one.
-entrySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+entrySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 entrySpec s registry = Spec.describe s "Entry" $ do
   -- CR 715.3a's "each Saga" reaching a permanent that is one only because layer 4
   -- says so (CR 613.1d / 205.1b). Synthetic Chronicle Weaving grants the subtype
@@ -97,7 +98,7 @@ entrySpec s registry = Spec.describe s "Entry" $ do
 -- CR 715.2b's threshold crossing, at the level Parun.Engine.Saga states it. These
 -- are the arithmetic THE SBA AND THE TRIGGER MATCHER SHARE, so a drift between
 -- them shows up here first.
-chapterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+chapterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 chapterSpec s registry = Spec.describe s "Chapters" $ do
   Spec.it s "CR 715.2b a chapter is crossed going up through it and never again" $ do
     -- Chapter II: crossed by 1 -> 2 and by 0 -> 3, not by 2 -> 3 or 2 -> 2.
@@ -132,7 +133,7 @@ chapterSpec s registry = Spec.describe s "Chapters" $ do
         Spec.assertBool s (not (Saga.tracksLore pc)) "so nothing advances it"
 
 -- CR 505.4 / 703.4f / 715.3c: the turn-based action.
-advanceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+advanceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 advanceSpec s registry = Spec.describe s "The precombat main phase" $ do
   -- Driven through Engine.runStep rather than by calling runTurnBasedActions,
   -- which is what proves the arm is actually WIRED: every other case in this
@@ -199,7 +200,7 @@ advanceSpec s registry = Spec.describe s "The precombat main phase" $ do
     Spec.assertEqWith s "and one without the praetor" (S.counterOf CounterKind.Lore oid bare) 1
 
 -- CR 704.5s / 715.4: the state-based action.
-sacrificeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sacrificeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sacrificeSpec s registry = Spec.describe s "The final chapter" $ do
   Spec.it s "CR 704.5s a Saga at its final chapter number is sacrificed by its controller" $ do
     benalia <- S.printingOf s registry "History of Benalia"
@@ -322,7 +323,7 @@ precombatMainOf pid gs =
 -- thing the pair of boards differs in. The lore counters are placed directly, so
 -- no chapter ability has triggered and CR 704.5s's third conjunct is satisfied
 -- for both.
-prohibitedSagaBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+prohibitedSagaBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 prohibitedSagaBoard s registry prohibited = do
   garland <- S.printingOf s registry "Garland, Royal Kidnapper"
   choco <- S.printingOf s registry "Summon: Choco/Mog"

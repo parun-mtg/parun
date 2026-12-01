@@ -1,6 +1,7 @@
 module Parun.Codec.GrantPlayFromExileSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -26,7 +27,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
   -- Victor Mancha, Runaway's grant: a permission that says nothing about mana,
   -- so neither rider key is present in either direction.

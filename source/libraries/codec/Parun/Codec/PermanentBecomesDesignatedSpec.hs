@@ -1,5 +1,6 @@
 module Parun.Codec.PermanentBecomesDesignatedSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PermanentBecomesDesignated" $ do
   Spec.it s "MkPermanentBecomesDesignated, Renowned over a controlled set" $
     Common.assertCodec

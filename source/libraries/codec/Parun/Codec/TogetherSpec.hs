@@ -1,5 +1,6 @@
 module Parun.Codec.TogetherSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Together as Together
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.Together as Together
 
 -- | A case PER CONSTRUCTOR: 'Parun.JsonCodec.Arm.tagged' derives the tag from a
 -- total function but not the arm, and a tag with no arm encodes as @{}@.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Together" $ do
   Spec.it s "InOneZone" $
     Common.assertCodec

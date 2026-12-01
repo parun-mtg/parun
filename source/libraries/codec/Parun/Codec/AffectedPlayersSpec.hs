@@ -1,6 +1,7 @@
 module Parun.Codec.AffectedPlayersSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AffectedPlayers as AffectedPlayers
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.SlotName as SlotName
@@ -12,7 +13,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AffectedPlayers" $ do
   Spec.it s "Scoped" $
     Common.assertCodec

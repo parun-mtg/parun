@@ -1,13 +1,14 @@
 module Parun.Codec.ConvokingSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Convoking as Convoking
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Convoking as Convoking
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Convoking" $ do
   -- CR 702.51c. TWO convokers, and neither of them the spell: only an
   -- asymmetric case catches a codec that crossed the two sides of the relation.

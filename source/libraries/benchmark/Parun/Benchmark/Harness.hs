@@ -84,7 +84,7 @@ selected config benchmark = null (Config.patterns config) || any (`Text.isInfixO
 configured :: IO Config.Config
 configured = do
   arguments <- Environment.getArgs
-  CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= Config.fromFlags)
+  CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= Config.fromFlags >>= CommandLine.withData Config.help Config.dataRoot)
 
 -- | Runs every benchmark the config selects, printing each result as it
 -- lands.

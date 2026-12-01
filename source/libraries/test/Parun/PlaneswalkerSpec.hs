@@ -69,6 +69,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -146,9 +147,10 @@ useAbility i p oid gs = case abilityAt i p of
 --
 -- Jace is then cast and resolved through the ordinary path, so the loyalty
 -- counters come from CR 306.5b's replacement rather than from a fixture.
-jaceOnBattlefield :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
+jaceOnBattlefield :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
 jaceOnBattlefield island jace =
   let (gs, handId) = S.handOne jace (stockLibraries island (S.landsInPlay island 3))
+      after :: GameState.GameState
       after = S.runPure S.identityAnswer gs (do S.cast S.alice handId; Stack.resolveTop)
    in (theJace after, after)
 
@@ -220,13 +222,14 @@ announcingX x p = case p of
 -- Nine lands covers the largest X below ({6}{G}{U} is eight), so the BOARD is
 -- what every pair here holds constant and the announcement is the only thing that
 -- moves between the halves.
-nissaCastFor :: Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Natural.Type.Natural -> (ObjectId.ObjectId, GameState.GameState)
+nissaCastFor :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> [Printing.Printing] -> Natural.Type.Natural -> (ObjectId.ObjectId, GameState.GameState)
 nissaCastFor forest island nissa deck x =
   let lands = S.landsFor forest S.alice 6 (S.landsInPlay island 3)
       -- addLibraryCard puts its card ON TOP, so the deepest is stocked first.
       deal board printing = snd (S.addLibraryCard printing S.alice board)
       stocked = List.foldl' deal lands (reverse deck)
       (gs, handId) = S.handOne nissa stocked
+      after :: GameState.GameState
       after = S.runPure (announcingX x) gs (do S.cast S.alice handId; Stack.resolveTop)
    in (theNissa after, after)
 
@@ -271,7 +274,7 @@ attackingChandra p = case p of
   Prompt.ChooseTargets {} -> aimedAtPlayer S.alice p
   _ -> S.aggressiveAnswer p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Planeswalker" $ do
   wanderingEmperorSpec s registry
 
@@ -359,7 +362,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planeswalker" $ do
 -- Every board here leaves counters BEHIND, which is what separates this condition
 -- from CR 310.12b's threshold of 0: an implementation that read the
 -- after-count would match none of them.
-countersRemovedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+countersRemovedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 countersRemovedSpec s registry = Spec.describe s "CountersRemoved" $ do
   -- CR 510.2's simultaneity, which is the property the board diff in
   -- Parun.Engine.Damage exists to keep and the reason that site is not routed
@@ -403,7 +406,7 @@ countersRemovedSpec s registry = Spec.describe s "CountersRemoved" $ do
 -- Every case below reads the loyalty COUNTERS on the permanent (CR 306.5c) and
 -- not merely that the spell resolved, and every pair holds the board fixed and
 -- moves only the announcement.
-variableLoyaltySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+variableLoyaltySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 variableLoyaltySpec s registry = Spec.describe s "VariableLoyalty" $ do
   -- The pair. One board, one card, one difference -- the announced X -- so an
   -- implementation reading anything else off the spell (its mana value, its
@@ -501,7 +504,7 @@ useLoyaltyAbility answer i p oid gs = case abilityAt i p of
 -- PERMANENT; Parun.CastSpec's FugitiveDoctor group reads the shape against a card
 -- in a graveyard. The -5 is read at three seats, which is what separates
 -- "each opponent" from "each player" and from "target opponent" at once.
-gristLoyaltySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+gristLoyaltySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 gristLoyaltySpec s registry = Spec.describe s "GristLoyalty" $ do
   -- alice's library, top first: a Mind Maggots, a Grist card, a Goblin Piker and a
   -- Lightning Bolt. Two Insect cards and then one that is not, so the process runs
@@ -635,7 +638,7 @@ namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zo
 -- a card.'" Alice holds her at EIGHT loyalty, so the cost leaves a survivor, with
 -- one Island, Divination ({2}{U}) in hand and two cards in her library, in her
 -- precombat main phase with priority.
-tamiyoNotebookSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+tamiyoNotebookSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tamiyoNotebookSpec s registry = Spec.describe s "TamiyoNotebook" $ do
   Spec.it s "CR 606.4 / 111.3 the -7 creates a Notebook that discounts spells and draws" $ do
     tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
@@ -674,7 +677,7 @@ tamiyoNotebookSpec s registry = Spec.describe s "TamiyoNotebook" $ do
 -- Oracle text checked against Scryfall 2026-09-30. Alice holds her at FIVE
 -- loyalty with Kalakscion, Hunger Tyrant (mana value 3) and Hill Giant (4) in
 -- her graveyard, in her precombat main phase with priority.
-tamiyoMinusXBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Printing.Printing, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+tamiyoMinusXBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Printing.Printing, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 tamiyoMinusXBoard s registry = do
   tamiyo <- S.printingOf s registry "Tamiyo, Compleated Sage"
   tyrant <- S.printingOf s registry "Kalakscion, Hunger Tyrant"
@@ -711,7 +714,7 @@ answerAtBoundX p = case p of
     pure (XDecision.Announces bound)
   _ -> pure (S.identityAnswer p)
 
-tamiyoMinusXSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tamiyoMinusXSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tamiyoMinusXSpec s registry = Spec.describe s "TamiyoMinusX" $ do
   Spec.it s "CR 606.4 / 107.3a her -X at X=3 removes three loyalty and copies the mana value 3 card" $ do
     (tamiyo, tamiyoId, tyrantId, board) <- tamiyoMinusXBoard s registry
@@ -743,7 +746,7 @@ tamiyoMinusXSpec s registry = Spec.describe s "TamiyoMinusX" $ do
 --
 -- The pair differs in whether she entered this turn: the refusal's board has her
 -- on the battlefield already, with her loyalty and the same four Plains.
-wanderingEmperorSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+wanderingEmperorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 wanderingEmperorSpec s registry = Spec.describe s "WanderingEmperor" $ do
   let giant = S.aliasRef "giant"
       plains = fmap (\i -> S.settled ("plains" <> show i) "Plains") [1 .. 4 :: Int]

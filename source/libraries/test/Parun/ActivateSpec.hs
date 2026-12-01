@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers Parun.Engine.Activate: activating an ability onto the stack, summoning-sickness
 -- gating, and the CR 605 mana-ability exclusion from stack activations. Also the
@@ -18,6 +19,7 @@ import Data.Sequence (Seq ((:<|)))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Action as Action
@@ -53,6 +55,7 @@ import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BlockStatus as BlockStatus
+import qualified Parun.Types.Board as Board
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
@@ -111,11 +114,13 @@ import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
+import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
@@ -143,7 +148,7 @@ theAbility p = case Face.activatedAbilities (S.combinedFace p) of
   ab : _ -> ab
   [] -> ActivatedAbility.MkActivatedAbility (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] [] Nothing (Mint.oneMode Seq.empty) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Activate" $ do
   hoistDifferentialSpec s registry
   printedActivationRestrictionSpec s registry
@@ -455,7 +460,7 @@ aimAt who p = case p of
 -- the stack, "otherwise, it will check that information when it resolves. In both
 -- instances, if the source is no longer in the zone it's expected to be in, its
 -- last known information is used."
-lastKnownSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lastKnownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastKnownSpec s registry = Spec.describe s "LastKnownInformation" $ do
   Spec.it s "CR 113.7a whole card: a sacrificed Ghitu Fire-Eater still deals damage equal to its power" $ do
     ghituFireEater <- S.printingOf s registry "Ghitu Fire-Eater"
@@ -530,7 +535,7 @@ lastKnownSpec s registry = Spec.describe s "LastKnownInformation" $ do
 -- Alice holds it, two Forests pay the {2}, and her library has a card to draw --
 -- otherwise CR 704.5b would end the game around the assertion rather than the
 -- draw being observable.
-cyclingBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
+cyclingBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
 cyclingBoard s registry = do
   mauler <- S.printingOf s registry "Barkhide Mauler"
   forest <- S.printingOf s registry "Forest"
@@ -576,7 +581,7 @@ fluctuatorBoard forest mauler piker lands mFluctuator =
 -- The board: alice attacks bob with a Goblin Piker and, in the declare blockers
 -- step, nothing blocks it; two Islands pay the {1}{U}, and the Ninja is in her
 -- hand. bob controls nothing at all, which is what leaves the Piker unblocked.
-ninjutsuBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+ninjutsuBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 ninjutsuBoard s registry = do
   (ninjaId, attackerId, gs) <- ninjutsuBeforeAttack s registry
   pure (ninjaId, attackerId, withBlockersDeclared (S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice)))
@@ -608,7 +613,7 @@ withBlockersDeclared gs =
 -- the same hand, with the attack not yet declared. The paired control for every
 -- negative, so an offer that appears is CR 702.49a's return component finding a
 -- payer and nothing else.
-ninjutsuBeforeAttack :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+ninjutsuBeforeAttack :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 ninjutsuBeforeAttack s registry = do
   ninja <- S.printingOf s registry "Ninja of the Deep Hours"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -636,7 +641,7 @@ ninjutsuBeforeAttack s registry = do
 -- CR 702.49c's board: ninjutsuBeforeAttack's seats, mana and hand, plus bob's
 -- Jace Beleren with three loyalty, so the Piker has two things to attack and the
 -- one the Ninja lands on is a fact rather than the only option.
-ninjutsuJaceBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+ninjutsuJaceBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 ninjutsuJaceBoard s registry = do
   ninja <- S.printingOf s registry "Ninja of the Deep Hours"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -676,7 +681,7 @@ sendAt target p = case p of
 arrivedOnBattlefield :: GameState.GameState -> GameState.GameState -> [ObjectId.ObjectId]
 arrivedOnBattlefield before after = Set.toList (Set.difference (GameState.battlefield after) (GameState.battlefield before))
 
-ninjutsuSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ninjutsuSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ninjutsuSpec s registry = Spec.describe s "Ninjutsu" $ do
   -- CR 702.49c: the Ninja attacks what the returned creature was attacking. Two
   -- boards differing only in the Piker's declared target, each resolved by an
@@ -832,7 +837,7 @@ ninjutsuSpec s registry = Spec.describe s "Ninjutsu" $ do
           )
       abilities -> Spec.assertFailure s ("expected exactly one ability, got " <> show (length abilities))
 
-cyclingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cyclingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cyclingSpec s registry = Spec.describe s "Cycling" $ do
   -- CR 702.29a: "Cycling is an activated ability that functions only while
   -- the card with cycling is in a player's hand."
@@ -1171,7 +1176,7 @@ aimAtOffered oid p = case p of
 -- WHY NO MANA. With even one land in play both readings can equip, and what is
 -- offered stops discriminating; on nothing at all the difference is offered
 -- against not offered rather than two arithmetic answers that agree.
-equipBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+equipBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 equipBoard s registry withHeadmaster = do
   bonesplitter <- S.printingOf s registry "Bonesplitter"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -1210,7 +1215,7 @@ equipBoard s registry withHeadmaster = do
 -- permanents you control cost {2} less to activate", which reaches
 -- Parun.Types.ActivationCriteria's `grantedBy` as a
 -- KeywordDesignator.OfKeyword, the arm a keyword with no family needs.
-exhaustSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+exhaustSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 exhaustSpec s registry = Spec.describe s "Exhaust (CR 702.177)" $ do
   -- CR 118.7 narrowed to one rule-702 keyword, on a board carrying both sides of
   -- the criterion. Greenbelt Guardian prints "{G}: Target creature gains trample
@@ -1312,7 +1317,7 @@ hulkBoard entered hulk forest n =
 -- abilities of other creatures you control cost {3} less to activate. /
 -- Power-up -- {6}{R}{G}: Put five +1\/+1 counters on Hulk." Kang the Conqueror
 -- ({2}{U}{U}, "Power-up -- {5}{U}{U}{U}: ...") is the other creature.
-powerUpSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+powerUpSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 powerUpSpec s registry = Spec.describe s "Power-up (CR 702.193)" $ do
   -- CR 702.193a/b: {6}{R}{G} less {3}{R}{G} is {3}, which three Forests pay; the
   -- full cost they cannot. Two boards differing only in whether Hulk entered
@@ -1410,7 +1415,7 @@ forecastBoard piker plains stance active phase =
 --
 -- Steeling Stance (Dissension) is the producer: "Forecast -- {W}, Reveal this
 -- card from your hand: Target creature gets +1\/+1 until end of turn."
-forecastSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+forecastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 forecastSpec s registry = Spec.describe s "Forecast (CR 702.57)" $ do
   -- Three legs differing in whose turn it is or which step: CR 702.57b's owner
   -- axis and its step axis.
@@ -1430,7 +1435,7 @@ forecastSpec s registry = Spec.describe s "Forecast (CR 702.57)" $ do
     -- the priority and the card are there each time.
     Spec.assertEqWith s "while the Stance is castable on every leg" (fmap (snd . offers) legs) [True, True, True]
 
-equipSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+equipSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 equipSpec s registry = Spec.describe s "Equip" $ do
   -- CR 702.6a: "Equip is an activated ability of Equipment cards. 'Equip [cost]'
   -- means '[Cost]: Attach this permanent to target creature you control.
@@ -1567,7 +1572,7 @@ equipSpec s registry = Spec.describe s "Equip" $ do
 -- rule 702.77a prints "target creature" with no controller qualifier, so aiming
 -- at Bob's is the reading under test, and 4/4 against 2/1 means a counter that
 -- landed on the wrong one is visible in the power.
-reinforceBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+reinforceBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 reinforceBoard s registry = do
   guard <- S.printingOf s registry "Mosquito Guard"
   plains <- S.printingOf s registry "Plains"
@@ -1588,7 +1593,7 @@ reinforceBoard s registry = do
         }
     )
 
-reinforceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+reinforceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 reinforceSpec s registry = Spec.describe s "Reinforce" $ do
   -- CR 702.77a: "Reinforce is an activated ability that functions only while
   -- the card with reinforce is in a player's hand. 'Reinforce N-[cost]' means
@@ -1707,7 +1712,7 @@ desertAttacked gs =
     )
     (S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice))
 
-printedActivationRestrictionSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+printedActivationRestrictionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedActivationRestrictionSpec s registry = Spec.describe s "PrintedActivationRestriction" $ do
   -- The same board one step later, differing in nothing but the phase. The
   -- combat record still holds the attack -- asserted, so this cannot pass
@@ -1777,7 +1782,7 @@ statueBoard statue mountain =
 -- Desert's group above is the other half of the pair: it names ONE of these five
 -- steps, and its tests must go on refusing the other four. Between them they
 -- prove the reader did not simply become permissive.
-printedActivationWholePhaseSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+printedActivationWholePhaseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedActivationWholePhaseSpec s registry = Spec.describe s "PrintedActivationWholePhase" $ do
   -- Every one of CR 506.1's five steps, in one assertion: a rider naming the
   -- combat phase is live in all of them. An arm that could only name a step
@@ -1918,7 +1923,7 @@ augurUpkeep active gs =
           }
     }
 
-printedActivationTurnScopeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+printedActivationTurnScopeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedActivationTurnScopeSpec s registry = Spec.describe s "PrintedActivationTurnScope" $ do
   -- The window the card names, reached: alice's own upkeep.
   Spec.it s "CR 307.5 the Augur's pump IS offered during its controller's upkeep" $ do
@@ -1972,7 +1977,7 @@ printedActivationTurnScopeSpec s registry = Spec.describe s "PrintedActivationTu
 -- priority. `n` is the whole of what the {X} is measured against: the activation
 -- cost is {X}{R}, so n Mountains pay every X up to n-1 and nothing above it.
 cinderBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Int ->
@@ -1997,7 +2002,7 @@ cinderBoard s registry n = do
 -- from, holding priority. `energy` is the whole of what the "Pay X {E}" half is
 -- measured against: the mana half is paid the same way at every X.
 sphinxBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Natural.Natural ->
@@ -2024,7 +2029,7 @@ sphinxBoard s registry energy = do
 -- sphinxBoard with an Aether Hub in place of one of the Islands, so one {U} of
 -- the {W}{U}{U} costs an energy counter.
 sphinxHubBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Natural.Natural ->
@@ -2129,7 +2134,7 @@ countingX who p = case p of
 -- (Mana.waysOf's Variable arm is [(Nothing, 0, 0)]), so a missing announcement is
 -- not a missing question but a free {X}: Cinder Elemental would cost {R} and deal
 -- nothing, and every mana assertion below would read 1 instead of n.
-variableActivationCostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+variableActivationCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 variableActivationCostSpec s registry = Spec.describe s "VariableActivationCost" $ do
   Spec.it s "CR 601.2b/602.2b whole card: Cinder Elemental at X=2 pays {2}{R} and deals 2" $ do
     (cinder, srcId, g1) <- cinderBoard s registry 3
@@ -2373,7 +2378,7 @@ brothersBoard brothers mountain hillGiant owner =
 -- so the controller sits at 20 while the targeted half resolves normally. Both
 -- halves are asserted in every case, because a one-sided assertion would also
 -- pass for an engine that aimed both instructions at the same recipient.
-youOnActivatedAbilitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+youOnActivatedAbilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 youOnActivatedAbilitySpec s registry = Spec.describe s "YouOnActivatedAbility" $ do
   -- The "any target" half is aimed at a CREATURE, never at a player, which is
   -- what makes the controller's life loss attributable: alice is not a recipient
@@ -2500,7 +2505,7 @@ soleProjectedAbility oid gs = case Projection.abilitiesOf oid gs of
 -- stack independently of its source", so its text is fixed as it is put on the
 -- stack. Parun.ProjectionSpec's "hacking Tidal Warrior swaps the land type inside
 -- its activated ability" is the projection-level half of this.
-textChangedAbilitySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+textChangedAbilitySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 textChangedAbilitySpec s registry = Spec.describe s "TextChangedActivatedAbility" $ do
   -- The control, and the one that needs no text change at all: unhacked, the
   -- printed word stands and the Forest becomes an Island.
@@ -2518,7 +2523,7 @@ data HackTarget = OnTheSpell | OnThePermanent
 -- being proved here); activate the Warrior's projected ability, which the
 -- identity answer aims at the lowest-id land (the Forest); resolve it. Returns
 -- the Forest's id and the final state.
-tidalWarriorChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe HackTarget -> m (ObjectId.ObjectId, GameState.GameState)
+tidalWarriorChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe HackTarget -> m (ObjectId.ObjectId, GameState.GameState)
 tidalWarriorChain s registry hackWhere = do
   forest <- S.printingOf s registry "Forest"
   island <- S.printingOf s registry "Island"
@@ -2591,7 +2596,7 @@ textChangeBoard subject forest island seat magicalHack =
 
 -- Cast the Hack at `subjectId`, swapping Forest for Island, and resolve it -- or,
 -- unhacked, hand the board straight back.
-withForestHackedToIsland :: Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+withForestHackedToIsland :: (Stack.HasCallStack) => Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withForestHackedToIsland hacked subjectId hackId gs =
   if hacked
     then S.runPure (hackAt subjectId Subtype.Forest Subtype.Island) gs (do S.cast S.alice hackId; Stack.resolveTop)
@@ -2600,7 +2605,7 @@ withForestHackedToIsland hacked subjectId hackId gs =
 -- alice activates `oid`'s one PROJECTED ability and the stack resolves. The
 -- ability comes off Projection.abilitiesOf rather than Face.activatedAbilities,
 -- so it is the text-changed one a player would be offered.
-activateSole :: (Monad m) => Spec.Spec m n -> ObjectId.ObjectId -> GameState.GameState -> m GameState.GameState
+activateSole :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> ObjectId.ObjectId -> GameState.GameState -> m GameState.GameState
 activateSole s oid gs = case soleProjectedAbility oid gs of
   Nothing -> Spec.assertFailure s "expected the permanent to carry exactly one activated ability"
   Just ability -> do
@@ -2622,7 +2627,7 @@ activateSole s oid gs = case soleProjectedAbility oid gs of
 -- An enchantment rather than a creature deliberately: CR 302.6's summoning
 -- sickness gates no ability here, so nothing but the swap can decide which land
 -- dies.
-textChangedCostSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+textChangedCostSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 textChangedCostSpec s registry =
   let forestName = CardName.MkCardName (Text.pack "Forest")
       islandName = CardName.MkCardName (Text.pack "Island")
@@ -2665,7 +2670,7 @@ textChangedCostSpec s registry =
 --
 -- Both lands start TAPPED, so "the ability never resolved" and "it untapped the
 -- other land" are distinguishable board states.
-textChangedTargetSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+textChangedTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 textChangedTargetSpec s registry =
   let untapped oid gs = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped
       -- The legal recipients of the projected ability's one mode, as CR 601.2c
@@ -2731,7 +2736,7 @@ namedSkeleton gs oid = case Game.faceOf oid gs of
 -- the graveyard is named only by what the ability DOES. Loxodon Surveyor proves
 -- the cost half in Parun.SpeedSpec; this is the other half of the same sentence,
 -- and the two cards divide it cleanly.
-graveyardEffectZoneSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+graveyardEffectZoneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardEffectZoneSpec s registry = Spec.describe s "GraveyardEffectZone" $ do
   Spec.it s "CR 113.6m the Skeleton's ability is offered from the graveyard, on its effect's word alone" $ do
     skeleton <- S.printingOf s registry "Reassembling Skeleton"
@@ -2891,7 +2896,7 @@ zombiesIn zone gs = length (filter (namedZombie gs) (Game.zoneMembers zone S.ali
 -- would read 4/3 and a literal 1 would read 3/2. A second Goliath sits on the
 -- battlefield as CR 113.6m's control, and is also what makes the target prompt a
 -- real choice rather than a one-candidate short circuit.
-scavengeBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+scavengeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 scavengeBoard s registry = do
   goliath <- S.printingOf s registry "Deadbridge Goliath"
   forest <- S.printingOf s registry "Forest"
@@ -2913,7 +2918,7 @@ scavengeBoard s registry = do
         }
     )
 
-scavengeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+scavengeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 scavengeSpec s registry = Spec.describe s "Scavenge (CR 702.97)" $ do
   -- CR 113.6m and CR 602.5d, on one board with one control apiece: the twin has
   -- the same keyword and the same six Forests would pay for it, and the end-step
@@ -2960,7 +2965,7 @@ scavengeSpec s registry = Spec.describe s "Scavenge (CR 702.97)" $ do
 --
 -- Three Islands pay the {1}{U}{U}, and the phase is a main phase because rule
 -- 702.53a ends "Activate only as a sorcery".
-transmuteBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
+transmuteBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
 transmuteBoard s registry = do
   drift <- S.printingOf s registry "Drift of Phantasms"
   island <- S.printingOf s registry "Island"
@@ -2989,7 +2994,7 @@ transmuteBoard s registry = do
         }
     )
 
-transmuteSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+transmuteSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 transmuteSpec s registry = Spec.describe s "Transmute (CR 702.53)" $ do
   -- CR 702.53a's two clauses that are not the effect, on one board with a control
   -- apiece: a second Drift on the battlefield has the same keyword and the same
@@ -3036,7 +3041,7 @@ transmuteSpec s registry = Spec.describe s "Transmute (CR 702.53)" $ do
 --
 -- Three Swamps pay the {1}{B}{B}, and the phase is a main phase for
 -- transmuteBoard's reason.
-transfigureBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
+transfigureBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
 transfigureBoard s registry = do
   fleshwrither <- S.printingOf s registry "Fleshwrither"
   swamp <- S.printingOf s registry "Swamp"
@@ -3065,7 +3070,7 @@ transfigureBoard s registry = do
         }
     )
 
-transfigureSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+transfigureSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 transfigureSpec s registry = Spec.describe s "Transfigure (CR 702.71)" $ do
   -- Rule 702.71a's cost names THIS PERMANENT, so the ability is the battlefield's
   -- alone: a second Fleshwrither in alice's hand is transmute's control inverted,
@@ -3100,7 +3105,7 @@ transfigureSpec s registry = Spec.describe s "Transfigure (CR 702.71)" $ do
 -- and three seats throughout; the card in the graveyard is priced differently
 -- from its granter, so the lands tapped name which card priced the ability.
 -- Returns the granter (if any), the graveyard card and the state.
-ownManaCostBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe String -> String -> m (Maybe ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+ownManaCostBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe String -> String -> m (Maybe ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 ownManaCostBoard s registry granterName cardName = do
   card <- S.printingOf s registry cardName
   mountain <- S.printingOf s registry "Mountain"
@@ -3135,7 +3140,7 @@ activateOnly answer oid gs = case Activatable.abilitiesFor oid gs of
   [ability] -> S.runPure answer gs (Activate.activateAbility S.alice oid ability >> Stack.resolveTop)
   _ -> gs
 
-ownManaCostKeywordSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ownManaCostKeywordSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ownManaCostKeywordSpec s registry = Spec.describe s "Keyword priced at the card's own mana cost (CR 202.1a)" $ do
   -- Varolz, the Scar-Striped {1}{B}{G} 2/2 grants scavenge to Hill Giant {3}{R}
   -- 3/3. Three counters on the 2/2 read 5/5, where a count taken off the target
@@ -3205,7 +3210,7 @@ ownManaCostKeywordSpec s registry = Spec.describe s "Keyword priced at the card'
 -- graveyardEffectZoneSpec above; what is new here is that the ability is MINTED
 -- from a keyword rather than printed, and that three of its four sentences act on
 -- the permanent the first one created.
-unearthSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+unearthSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 unearthSpec s registry = Spec.describe s "Unearth (CR 702.84)" $ do
   -- CR 702.84a's third sentence and CR 513.2 behind it: the delayed ability was
   -- created during the postcombat main phase, so the END STEP of this same turn is
@@ -3266,7 +3271,7 @@ namedJarad gs oid = case Game.faceOf oid gs of
 -- Jarad's OTHER activated ability, "{1}{B}{G}, Sacrifice another creature: Each
 -- opponent loses life equal to the sacrificed creature's power", is the card's
 -- first and is proved by Parun.CostSpec's jaradDrainSpec.
-twoSacrificeComponentSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+twoSacrificeComponentSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 twoSacrificeComponentSpec s registry = Spec.describe s "TwoSacrificeComponents" $ do
   Spec.it s "CR 118.3 with one Bayou the activation is not offered, and a Forest offers it" $ do
     jarad <- S.printingOf s registry "Jarad, Golgari Lich Lord"
@@ -3308,7 +3313,7 @@ twoSacrificeComponentSpec s registry = Spec.describe s "TwoSacrificeComponents" 
 -- Three of the rule's clauses are the engine's rather than the card's, and each
 -- has its own case below: the {T} in the cost (so CR 302.6 reaches it), the
 -- counter, and CR 602.5d's sorcery-speed window.
-outlastBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (ObjectId.ObjectId, GameState.GameState)
+outlastBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (ObjectId.ObjectId, GameState.GameState)
 outlastBoard s registry lands = do
   ancestor <- S.printingOf s registry "Disowned Ancestor"
   swamp <- S.printingOf s registry "Swamp"
@@ -3324,7 +3329,7 @@ outlastBoard s registry lands = do
         }
     )
 
-outlastSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+outlastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 outlastSpec s registry = Spec.describe s "Outlast" $ do
   -- The ability rule 702.107a MEANS, rather than any the card prints: the
   -- Ancestor's own activatedAbilities list is empty, and what is offered is the
@@ -3443,7 +3448,7 @@ payingAt pick victim p = case p of
 -- discriminates is what was PAID. The enduring story is written onto alice
 -- directly: storied's own check is data/scenarios/player-designation's, and
 -- the pair here differs in the designation alone.
-kiliTheResourcefulSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+kiliTheResourcefulSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 kiliTheResourcefulSpec s registry = Spec.describe s "KiliTheResourceful" $ do
   let board storied = do
         kili <- S.printingOf s registry "Kíli the Resourceful"
@@ -3557,7 +3562,7 @@ heartstoneBoard mountain lands source owner mHeartstone =
 -- PlayerEffect.matchesObject reads an OBJECT and a noncreature permanent matches
 -- "noncreature" as readily as a noncreature spell does. That is the same trap
 -- Parun.CostSpec's Thalia case pins from the increase direction.
-activationCostReductionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+activationCostReductionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 activationCostReductionSpec s registry = Spec.describe s "ActivationCostReduction" $ do
   -- The gate and the payment, on one pair of boards. Two Mountains cannot pay the
   -- printed {3} and can pay the reduced {2}, so `activatable` flips; and the
@@ -3688,7 +3693,7 @@ suppressionBoard recluse plains piker lands mSuppression =
 -- Asserted at GAMEPLAY level -- what Action.legalActions offers, and what
 -- Activate.activateAbility actually does to the board -- rather than through
 -- Activatable.activatable, so a refusal is one a player would meet.
-activationCostAdditionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+activationCostAdditionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 activationCostAdditionSpec s registry = Spec.describe s "ActivationCostAddition" $ do
   -- The gate, on a pair of boards differing only in the Suppression: with no
   -- land to sacrifice the added component cannot be paid, so the ability is not
@@ -3787,7 +3792,7 @@ activationCostAdditionSpec s registry = Spec.describe s "ActivationCostAddition"
 -- ("{T}: This creature deals 1 damage to any target"), so the granted one has to
 -- be told apart from an ability the creature already had, from the Aura's own,
 -- and from nothing at all.
-presenceOfGondSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+presenceOfGondSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 presenceOfGondSpec s registry = Spec.describe s "Presence of Gond" $ do
   -- The gameplay-level proof. bob activates the granted ability and the stack
   -- resolves: the token is bob's, and the {T} that paid for it tapped BOB'S
@@ -3851,7 +3856,7 @@ gondBoard gond sorcerer =
 -- attached; optionally an Artificial Evolution resolved AT THE AURA first. Then
 -- bob activates the granted ability and it resolves. Returns the tokens and the
 -- final state.
-gondEvolvedChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
+gondEvolvedChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
 gondEvolvedChain s registry swap = do
   island <- S.printingOf s registry "Island"
   gond <- S.printingOf s registry "Presence of Gond"
@@ -3919,7 +3924,7 @@ grantedAbility printed oid gs = case filter (/= theAbility printed) (Projection.
 -- activation is taken from the menu, so an ability the gate withheld is one no
 -- board below can activate -- and its assertions are where CR 602.1a is read:
 -- the life comes out of the ACTIVATING player, not the controller.
-anyPlayerActivationSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+anyPlayerActivationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 anyPlayerActivationSpec s registry = Spec.describe s "Any player may activate" $ do
   let offeredTo pid oid gs =
         any
@@ -3981,7 +3986,7 @@ anyPlayerActivationSpec s registry = Spec.describe s "Any player may activate" $
 -- carol also controls an Island, which the granted ability's "nonland permanent"
 -- may not name -- so the target the fixture pins is one the board could have got
 -- wrong.
-retractionHelixSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+retractionHelixSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 retractionHelixSpec s registry = Spec.describe s "Retraction Helix" $ do
   Spec.it s "CR 613.1f the resolved spell adds the quoted ability ALONGSIDE the printed one" $ do
     board <- helixBoard s registry
@@ -4011,7 +4016,7 @@ data HelixBoard = MkHelixBoard
     helixCarolIsland :: ObjectId.ObjectId
   }
 
-helixBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m HelixBoard
+helixBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m HelixBoard
 helixBoard s registry = do
   helix <- S.printingOf s registry "Retraction Helix"
   island <- S.printingOf s registry "Island"
@@ -4043,9 +4048,10 @@ helixBoard s registry = do
 
 -- alice casts the Helix at bob's Sorcerer and it resolves, leaving bob with
 -- priority.
-helixCast :: HelixBoard -> GameState.GameState
+helixCast :: (Stack.HasCallStack) => HelixBoard -> GameState.GameState
 helixCast board =
-  let after =
+  let after :: GameState.GameState
+      after =
         S.runPure (aimAtObject (helixSorcerer board)) (helixState board) $ do
           S.cast S.alice (helixHelix board)
           Stack.resolveTop
@@ -4056,7 +4062,7 @@ helixCast board =
               }
         }
 
-goldenEggSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+goldenEggSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 goldenEggSpec s registry = Spec.describe s "Golden Egg" $ do
   -- The clause every Food shares, and the one that makes the Egg a real card
   -- rather than a bare type line: {2} from two Islands, CR 107.5's tap and CR
@@ -4140,7 +4146,7 @@ noBlocksActivating victim p = case p of
     [] -> A.Pass
   _ -> S.aggressiveAnswer p
 
-printedActivationCombatPointSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+printedActivationCombatPointSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedActivationCombatPointSpec s registry = Spec.describe s "PrintedActivationCombatPoint" $ do
   -- The gameplay-level proof (design.md section 4), driven through the priority
   -- loop rather than by calling Activate.activateAbility. bob's life is the
@@ -4326,7 +4332,7 @@ activationsIn =
 -- These arrived with the allocation guard #578 built and outlived it: that
 -- guard measured what the enumeration COST and was removed as compiler-specific,
 -- while these measure what it ANSWERS and are ordinary rules assertions.
-hoistDifferentialSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hoistDifferentialSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hoistDifferentialSpec s registry = do
   -- Activatable.activatable passes Snapshot.onDemand, so the plain
   -- side really does project each object for itself through
@@ -4423,7 +4429,7 @@ hoistDifferentialSpec s registry = do
 -- card and a mana value 4 one. Every number on the board is distinct: two
 -- creatures, toughnesses 3 (or 4) and 1, mana values 3 and 4.
 blightedNightmareBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   String ->
@@ -4472,7 +4478,7 @@ answerBlightXTargeting x blighted wanted p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((== Just wanted) . Recipient.objectOf) . snd) sets
   _ -> S.identityAnswer p
 
-abilityCeilingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+abilityCeilingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 abilityCeilingSpec s registry = Spec.describe s "AbilityCeilingAndBoundSlot" $ do
   -- CR 101.2 for the direction, and reject-not-repair for the posture: the
   -- announcement is honoured and then loses the ability. The SAME board as the
@@ -4513,10 +4519,11 @@ abilityCeilingSpec s registry = Spec.describe s "AbilityCeilingAndBoundSlot" $ d
 -- is affordable only after the reduction, and the reduction is reachable only
 -- through the rider -- which makes the pair of boards below differ in the count
 -- alone and still differ in what alice ends the loop having done.
-shellfishBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, GameState.GameState)
+shellfishBoard :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (ObjectId.ObjectId, GameState.GameState)
 shellfishBoard scholar island thinkTwice filler =
   let (scholarId, gs0) = S.addPermanent scholar S.alice (S.landsInPlay island 1)
       (_, gs1) = S.addGraveyardCard thinkTwice S.alice gs0
+      gs2 :: GameState.GameState
       gs2 = iterate (snd . S.addGraveyardCard island S.alice) gs1 !! filler
       -- CR 104.3c would lose alice the game out from under the assertions when
       -- Think Twice draws.
@@ -4549,7 +4556,7 @@ isCast a = case a of
   A.Cast {} -> True
   _ -> False
 
-printedActivationThresholdReductionSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+printedActivationThresholdReductionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedActivationThresholdReductionSpec s registry = Spec.describe s "PrintedActivationThresholdReduction" $ do
   -- CR 702.34a: flashback casts the card from the graveyard and exiles it as it
   -- resolves, so the exile is what says the {U} was actually paid -- a cast that
@@ -4612,7 +4619,7 @@ onlyOnceEachTurnAnswer p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ -> Just (NonEmpty.head candidates)
   _ -> S.identityAnswer p
 
-printedActivationOnlyOnceEachTurnSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+printedActivationOnlyOnceEachTurnSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedActivationOnlyOnceEachTurnSpec s registry = Spec.describe s "PrintedActivationOnlyOnceEachTurn" $ do
   -- CR 602.5b's grain: the restriction is about the ABILITY, not the permanent.
   -- The same board, once the untap ability is spent -- the {G} regenerate ability
@@ -4644,7 +4651,7 @@ printedActivationOnlyOnceEachTurnSpec s registry = Spec.describe s "PrintedActiv
 -- candidate would settle the choice.
 --
 -- Five Swamps, which is exactly {4}{B}.
-craftBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Printing.Printing -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+craftBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Printing.Printing -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 craftBoard s registry onBattlefield inGraveyard = do
   blade <- S.printingOf s registry "Tithing Blade"
   swamp <- S.printingOf s registry "Swamp"
@@ -4703,7 +4710,7 @@ craftExilingBoth first second p = case p of
 -- two Brothers' abilities are identically worded, and CR 602.5c (the Jewel's
 -- ruling says it outright) makes each its own once-each-turn: bob takes 2, where
 -- one shared record would stop him at 1. And neither is offered a third time.
-locusSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+locusSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 locusSpec s registry =
   Spec.it s "CR 702.167c Locus of Enlightenment has each material's activated abilities, each once each turn" $ do
     jewel <- S.printingOf s registry "The Enigma Jewel"
@@ -4755,7 +4762,7 @@ locusSpec s registry =
 -- The same attack on two boards, one with the {W} resolved first. The trigger
 -- is the gameplay difference; the surviving activated ability is what tells the
 -- named removal from Humility's LoseAllAbilities.
-silencedSentinelSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+silencedSentinelSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 silencedSentinelSpec s registry = Spec.describe s "Synthetic Silenced Sentinel (CR 613.1f)" $ do
   let sentinel = S.aliasRef "sentinel"
       board =
@@ -4784,7 +4791,7 @@ silencedSentinelSpec s registry = Spec.describe s "Synthetic Silenced Sentinel (
 -- ability, so the Goblin Piker beside it loses the bonus while the Captain keeps
 -- the {W} ability a wipe would take too. The bonus is a pure layer-7c effect, so
 -- CR 613.6 has nothing already applying to keep.
-mutedCaptainSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mutedCaptainSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mutedCaptainSpec s registry = Spec.describe s "Synthetic Muted Captain (CR 613.1f)" $ do
   let captain = S.aliasRef "captain"
       board =
@@ -4814,7 +4821,7 @@ mutedCaptainSpec s registry = Spec.describe s "Synthetic Muted Captain (CR 613.1
 -- the paid Sentry blocks alice's Grizzly Bears and keeps the {W} ability a wipe
 -- would take too. The negative is the same script without the {W}, where the
 -- harness refuses the scheduled block because it was never offered.
-groundedSentrySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+groundedSentrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 groundedSentrySpec s registry = Spec.describe s "Synthetic Grounded Sentry (CR 613.1f)" $ do
   let sentry = S.aliasRef "sentry"
       board =
@@ -4841,7 +4848,7 @@ groundedSentrySpec s registry = Spec.describe s "Synthetic Grounded Sentry (CR 6
 -- creature loses 'Your opponents can't gain life.'" names its own PLAYER ability.
 -- bob's Synthetic Silenced Sentinel gains him 1 life when it attacks, which the
 -- Warden stops until alice pays the {W}.
-hushedWardenSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hushedWardenSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hushedWardenSpec s registry = Spec.describe s "Synthetic Hushed Warden (CR 613.1f)" $ do
   let warden = S.aliasRef "warden"
       board =
@@ -4871,7 +4878,7 @@ hushedWardenSpec s registry = Spec.describe s "Synthetic Hushed Warden (CR 613.1
 -- winning. bob's enchanted Hill Giant then blocks alice's Grizzly Bears, and the
 -- Charm stays on it. The negative is the same script without the {W}, where the
 -- harness refuses the block because it was never offered.
-tetheringCharmSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tetheringCharmSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tetheringCharmSpec s registry = Spec.describe s "Synthetic Tethering Charm (CR 613.1f)" $ do
   let giant = S.aliasRef "giant"
       board =
@@ -4905,7 +4912,7 @@ tetheringCharmSpec s registry = Spec.describe s "Synthetic Tethering Charm (CR 6
 -- last mode sacrifices it. The memory is stamped by hand here, keyed as
 -- Activate keys it; data/scenarios/three-bowls-of-porridge-offers-only-modes-it-hasnt-chosen.json
 -- proves the announcement.
-rememberedModesGateSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+rememberedModesGateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 rememberedModesGateSpec s registry = Spec.describe s "Three Bowls of Porridge (CR 700.2a)" $ do
   Spec.it s "CR 700.2a an activated ability whose every mode is remembered is not offered" $ do
     porridge <- S.printingOf s registry "Three Bowls of Porridge"
@@ -4934,7 +4941,7 @@ rememberedModesGateSpec s registry = Spec.describe s "Three Bowls of Porridge (C
 -- the removal are independent (CR 613.9's first example). No material has a
 -- mana ability, which the Locus would otherwise tap to pay the Licid's {U} and
 -- so leave its {T} unpaid.
-locusLicidSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+locusLicidSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 locusLicidSpec s registry =
   Spec.it s "CR 602.5c two Gliding Licids give the Locus two once-each-turn animate abilities" $ do
     jewel <- S.printingOf s registry "The Enigma Jewel"
@@ -4988,7 +4995,7 @@ locusLicidSpec s registry =
 -- battlefield, where it has the ability, is the fourth material; once exiled it
 -- has none, so the Locus gains the other three materials' abilities and not
 -- regenerate (CR 702.167c).
-craftGrantZoneSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+craftGrantZoneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 craftGrantZoneSpec s registry = Spec.describe s "CR 113.6 an as-long-as grant off the battlefield" $ do
   let setup = do
         jewel <- S.printingOf s registry "The Enigma Jewel"
@@ -5040,7 +5047,7 @@ craftGrantZoneSpec s registry = Spec.describe s "CR 113.6 an as-long-as grant of
 -- Saheeli's Lattice on alice's battlefield with five Mountains, which is exactly
 -- {4}{R}, and the named printings on her battlefield, in her graveyard and in
 -- exile, their ids answered in that order.
-latticeBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> [String] -> [String] -> m (ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId])
+latticeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> [String] -> [String] -> m (ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId])
 latticeBoard s registry there graveyard exiled = do
   lattice <- S.printingOf s registry "Saheeli's Lattice"
   mountain <- S.printingOf s registry "Mountain"
@@ -5073,7 +5080,7 @@ isCraftAbility ability = case ActivatedAbility.keyword ability of
 mastercraftPower :: GameState.GameState -> [Maybe Integer]
 mastercraftPower gs = [Projection.powerOf o gs | o <- Game.zoneMembers Zone.Battlefield S.alice gs, Set.member (CardName.MkCardName (Text.pack "Mastercraft Raptor")) (Projection.namesOf o gs)]
 
-craftSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+craftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 craftSpec s registry = Spec.describe s "Craft (CR 702.167)" $ do
   -- CR 118.3 and CR 602.5d, on a board differing from the pair above in the two
   -- printings alone: the same Blade, the same five Swamps, one noncreature
@@ -5142,10 +5149,11 @@ craftSpec s registry = Spec.describe s "Craft (CR 702.167)" $ do
 --
 -- Every run is the same script on boards differing in one thing, and the
 -- Bonesplitter's {1} is payable on all of them, so a refusal is the timing's.
-instantSpeedEquipSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+instantSpeedEquipSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 instantSpeedEquipSpec s registry = Spec.describe s "InstantSpeedEquip" $ do
   let splitter = S.aliasRef "splitter"
       piker = S.aliasRef "piker"
+      setup :: (Stack.HasCallStack) => PlayerId.PlayerId -> Phase.Phase -> [String] -> Board.Board
       setup active step extras =
         S.board
           ( S.battlefield S.alice ([S.settled "splitter" "Bonesplitter", S.settled "piker" "Goblin Piker", S.settled "mana" "Mountain"] <> fmap S.permanent extras)
@@ -5156,6 +5164,7 @@ instantSpeedEquipSpec s registry = Spec.describe s "InstantSpeedEquip" $ do
       onPiker = Choices.none {Choices.targets = Just [piker]}
       paying = onPiker {Choices.manaSources = Seq.singleton (Just (S.aliasRef "mana"))}
       equipAt step choices = S.turn 1 [S.on step S.alice (S.activateAction splitter choices)]
+      refused :: (Stack.HasCallStack) => Seq.Seq Timed.Timed -> Staged.Staged -> m ()
       refused script board = case Scenario.rehearse script board S.priorityGame of
         Left (ScenarioFailure.MkActionNotOffered _ (Move.Activate {}) _) -> pure ()
         Left failure -> Spec.assertFailure s (S.renderFailure failure)

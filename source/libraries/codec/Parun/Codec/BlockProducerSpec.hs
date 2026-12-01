@@ -1,13 +1,14 @@
 module Parun.Codec.BlockProducerSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BlockProducer as BlockProducer
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BlockProducer" $ do
   Spec.it s "Declared" $
     Common.assertCodec s BlockProducer.codec BlockProducer.Declared " {\"type\":\"Declared\"} "

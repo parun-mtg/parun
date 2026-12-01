@@ -1,11 +1,12 @@
 module Parun.Codec.DiceReadingSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DiceReading as DiceReading
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DiceReading as DiceReading
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DiceReading" $ do
   Spec.it s "ChooseOne" $
     Common.assertCodec

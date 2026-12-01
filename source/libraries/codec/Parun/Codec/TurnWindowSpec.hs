@@ -1,5 +1,6 @@
 module Parun.Codec.TurnWindowSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnWindow as TurnWindow
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.TurnWindow as TurnWindow
 -- | One case per arm of the stored onset's life cycle (Parun.Types.TurnWindow): no
 -- restriction, waiting for a player's next turn or for one extra turn,
 -- settled on the turn that turned out to be, and lapsed at cleanup.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnWindow" $ do
   Spec.it s "AnyTurn" $
     Common.assertCodec

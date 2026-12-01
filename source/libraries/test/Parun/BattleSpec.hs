@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers Parun.Engine.Battle, rule 310: the defense a battle prints (CR 210.1 /
 -- 310.4a), the defense counters CR 310.4b makes it enter with, the protector CR
@@ -49,6 +50,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Combat as Combat
@@ -96,7 +98,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WhichCounters as WhichCounters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Battle" $ do
   entrySpec s registry
   candidateSpec s registry
@@ -108,7 +110,7 @@ spec s registry = Spec.describe s "Battle" $ do
 -- CR 310.4b and CR 310.9a both fire as the battle enters, and both are visible
 -- from a cast -- which is what makes this the gameplay-level test rather than a
 -- projection one.
-entrySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+entrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 entrySpec s registry = Spec.describe s "Entry" $ do
   Spec.it s "CR 310.4b Invasion of Dominaria enters with five defense counters" $ do
     (after, oid) <- castInvasion s registry
@@ -143,7 +145,7 @@ entrySpec s registry = Spec.describe s "Entry" $ do
 -- subtype CR 310.12 describes. data/cards/synthetic-besiege-the-front.json does
 -- reach that shape on a real board (Parun.CombatEffectSpec's BattleGrantRemoval),
 -- so the arithmetic here is a sibling of a reachable state rather than of none.
-candidateSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+candidateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 candidateSpec s registry = Spec.describe s "Candidates" $ do
   Spec.it s "CR 310.12a a Siege offers its controller's opponents and not its controller" $ do
     siege <- siegePC s registry
@@ -203,7 +205,7 @@ candidateSpec s registry = Spec.describe s "Candidates" $ do
 
 -- CR 704.5x: the designation is repaired by a state-based action once the
 -- designated player is no longer in the game.
-repairSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+repairSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 repairSpec s registry = Spec.describe s "Repair" $ do
   Spec.it s "CR 704.5x the repair reports that an action was performed" $ do
     (entered, _) <- castInvasionThreeSeated s registry (protectTo S.carol)
@@ -219,7 +221,7 @@ repairSpec s registry = Spec.describe s "Repair" $ do
 -- are attacked through -- CR 310.9b's protector rule, CR 310.9c's blocking, CR
 -- 310.9d with CR 508.5's defending player, and CR 704.5x's rider once one of them
 -- is under attack.
-attackSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attackSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackSpec s registry = Spec.describe s "Attacking" $ do
   -- The same question one step EARLIER: the Siege leaves during CR 508.1i's mana
   -- window, before CR 508.1k makes the Wraith an attacking creature, so no live
@@ -274,7 +276,7 @@ attackSpec s registry = Spec.describe s "Attacking" $ do
 
 -- CR 310.6 / CR 120.3h: damage dealt to a battle removes that many defense
 -- counters.
-damageSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+damageSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageSpec s registry = Spec.describe s "Damage" $ do
   -- CR 510.1b: Archpriest of Shadows ({3}{B}{B} 4/4, "Whenever this creature
   -- deals combat damage to a player or battle, return target creature card from
@@ -305,7 +307,7 @@ damageSpec s registry = Spec.describe s "Damage" $ do
 -- data/cards/synthetic-besiege-the-front.json grants the card type but hands over
 -- five defense counters with it -- so the three classifier cases near the end read
 -- Battle.defeated directly.
-defeatSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+defeatSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 defeatSpec s registry = Spec.describe s "Defeat" $ do
   Spec.it s "CR 310.12b a Siege has the intrinsic defeat ability" $ do
     siege <- siegePC s registry
@@ -406,7 +408,7 @@ attackTheBattle battle p = case p of
 -- second, feeding it the Siege. Gives back the board after the declaration, the
 -- departed Siege's id, the Wraith, and carol's first permanent.
 sacrificedMidToll ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   [String] ->
@@ -474,7 +476,8 @@ bothDefending gs =
 
 -- battleCombat by card NAME, for the cases whose printings differ per seat.
 battleCombatOf ::
-  (Monad m) =>
+  forall m n.
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   PlayerId.PlayerId ->
@@ -484,7 +487,8 @@ battleCombatOf ::
   [String] ->
   m (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId], [ObjectId.ObjectId], [ObjectId.ObjectId])
 battleCombatOf s registry protector defender mine theirs hers = do
-  let printings = Monad.mapM (S.printingOf s registry)
+  let printings :: [String] -> m [Printing.Printing]
+      printings = Monad.mapM (S.printingOf s registry)
   mine2 <- printings mine
   theirs2 <- printings theirs
   hers2 <- printings hers
@@ -503,7 +507,7 @@ battleCombatOf s registry protector defender mine theirs hers = do
 -- carol protects, bob is the other opponent, alice controls the battle and
 -- attacks it.
 battleCombat ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   PlayerId.PlayerId ->
@@ -542,7 +546,7 @@ battleCombat s registry protector defender mine theirs hers = do
 -- trigger's draw has a card to find -- CR 704.5b would otherwise end the game
 -- rather than the assertion under test.
 castInvasion ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (GameState.GameState, ObjectId.ObjectId)
@@ -558,7 +562,7 @@ castInvasion s registry = do
 -- castInvasion under an answerer that treats a CR 616.1e ordering prompt as a
 -- failure.
 castInvasionRefusingToOrder ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (GameState.GameState, ObjectId.ObjectId)
@@ -567,7 +571,9 @@ castInvasionRefusingToOrder s registry = do
   invasion <- S.printingOf s registry "Invasion of Dominaria"
   let stocked = snd (S.addLibraryCard plains S.alice (S.landsInPlay plains 3))
       (gs, spellId) = S.handOne invasion stocked
+      cast :: GameState.GameState
       cast = S.runPure refusesToOrder gs (S.cast S.alice spellId)
+      after :: GameState.GameState
       after = S.runPure refusesToOrder cast Stack.resolveTop
   named s after
 
@@ -575,7 +581,7 @@ castInvasionRefusingToOrder s registry = do
 -- multiplayer game (CR 800.1), which is what leaves alice's Siege two legal
 -- protectors instead of one.
 castInvasionThreeSeated ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   (forall r. Prompt.Prompt r -> r) ->
@@ -599,7 +605,7 @@ castInvasionThreeSeated s registry answer = do
       after = S.runPure answer cast Stack.resolveTop
   named s after
 
-named :: (Monad m) => Spec.Spec m n -> GameState.GameState -> m (GameState.GameState, ObjectId.ObjectId)
+named :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> m (GameState.GameState, ObjectId.ObjectId)
 named s gs = case battleOf gs of
   Nothing -> Spec.assertFailure s "Invasion of Dominaria did not reach the battlefield"
   Just oid -> pure (gs, oid)
@@ -617,7 +623,7 @@ protectorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.Player
 protectorOf oid gs = Object.protector =<< Map.lookup oid (GameState.objects gs)
 
 -- The real Siege's projection, taken off a board a cast produced.
-siegePC :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m PC.ProjectedCharacteristics
+siegePC :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m PC.ProjectedCharacteristics
 siegePC s registry = do
   (after, oid) <- castInvasion s registry
   pure (Projection.project oid after)
@@ -629,7 +635,7 @@ siegePC s registry = do
 -- refuses to order replacements is how that is asserted rather than assumed: when
 -- the protector choice WAS an EntryRewrite, both rows landed in
 -- ReplacementBucket.Other and entering a battle raised this prompt every time.
-refusesToOrder :: Prompt.Prompt r -> r
+refusesToOrder :: (Stack.HasCallStack) => Prompt.Prompt r -> r
 refusesToOrder p = case p of
   Prompt.ChooseReplacement {} -> error "entering a battle must not ask CR 616.1e to order anything"
   _ -> S.identityAnswer p

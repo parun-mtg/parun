@@ -1,5 +1,6 @@
 module Parun.Codec.ChooseInsteadSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChooseInstead as ChooseInstead
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChooseInstead" $ do
   -- The two selections differ, so a codec that swapped them fails.
   Spec.it s "MkChooseInstead, all three keys" $

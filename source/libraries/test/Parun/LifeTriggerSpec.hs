@@ -15,6 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Damage as Damage
@@ -85,7 +86,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- The zero case is CR 119.9's own last sentence, asserted on the CR 608.2i record
 -- rather than through a counter: a 0-damage lifelink event is a real damage event
 -- that gains 0 life, so the log must hold no life gain for it to match.
-lifeGainTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lifeGainTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lifeGainTriggerSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       -- A Maybe rather than a defaulted 0, so a Pridemate that is no longer
@@ -190,7 +191,7 @@ lifeGainTriggerSpec s registry =
 -- One constant bound in place of the real amount therefore fails one of the two,
 -- and a binding that read the gainer's LIFE TOTAL rather than the gain (26 and 22
 -- respectively) fails both.
-lifeGainAmountSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lifeGainAmountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lifeGainAmountSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
@@ -270,7 +271,7 @@ lifeGainAmountSpec s registry =
 -- 101.4b turned into an answer -- the seat asked FIRST names its own gain, and
 -- the seat asked SECOND names carol's, carol controlling no entry of her own --
 -- so which seat drains itself is exactly the ordering question.
-apnapDelayedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+apnapDelayedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 apnapDelayedSpec s registry =
   let -- Which candidate is the named seat's own gain. FILTERED rather than
       -- guessed: the answer indexes the offered list, so it is built from the
@@ -337,7 +338,7 @@ apnapDelayedSpec s registry =
 -- TOTAL is the same under either reading, which is why what the cases read is
 -- how many CARDS the Vigil drew: one for the batch, where a seat-at-a-time
 -- reading draws one per seat.
-communalVigilSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+communalVigilSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 communalVigilSpec s registry =
   let -- The distinct EventGroups the log's life gains carry, and how many gains
       -- there were. The precondition every case below rests on, asserted rather
@@ -455,7 +456,7 @@ communalVigilSpec s registry =
 -- "Creatures you control": on alice's own turn no creature she does not control
 -- can deal combat damage to a player, so the HeldBy Controller half of the filter is
 -- written as printed and unexercised here.
-forthEorlingasSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+forthEorlingasSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 forthEorlingasSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       combatDamage = Phase.Combat CombatStep.CombatDamage
@@ -591,7 +592,7 @@ forthEorlingasSpec s registry =
 -- The observable is asserted BEFORE and AFTER every time -- hand size for the
 -- Raptor, life totals for the Swine. "alice holds one card" alone passes on a
 -- board she drew for turn on.
-enrageSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+enrageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 enrageSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
@@ -727,7 +728,7 @@ enrageSpec s registry =
 -- characteristic fails both boards rather than passing one by luck. 6 is lethal
 -- (CR 704.5g) and the Sphinx dies, which the mill does not care about: CR 603.2
 -- captured the amount when the ability triggered.
-belltowerSphinxSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+belltowerSphinxSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 belltowerSphinxSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
@@ -815,7 +816,7 @@ belltowerSphinxSpec s registry =
 --   * the CR 120.3b control is on the SAME board and the SAME attack as the
 --     damage case: Glistener Elf's infect damage gives poison counters INSTEAD of
 --     causing life loss, so alice gains the Hill Giant's 3 and not the Elf's 1.
-lifeLossTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lifeLossTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lifeLossTriggerSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
    in Spec.describe s "LifeChanges Lost" $ do
@@ -884,7 +885,7 @@ lifeLossTriggerSpec s registry =
 -- ran out would lose to CR 104.3c the next time a player would get priority,
 -- before the trigger could resolve, and the case would pass for that reason
 -- instead of for the binding's.
-mindcrankSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mindcrankSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mindcrankSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       -- Sign in Blood's one target slot, answered with `who` -- as the Exquisite
@@ -958,7 +959,7 @@ mindcrankSpec s registry =
 --
 -- Every library is stocked past the deepest mill, so CR 104.3c never decides a
 -- case before its assertion runs.
-masterOfLaketownSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+masterOfLaketownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 masterOfLaketownSpec s registry =
   let -- Cast, then settle-and-resolve until the stack runs dry: the Sphinx, its CR
       -- 603.6a entry trigger, and the life-loss trigger that one causes. NOT
@@ -1013,7 +1014,7 @@ masterOfLaketownSpec s registry =
               Spec.assertEqWith s "an untouched seat lost no life" (S.lifeOf bystander after) (S.lifeOf bystander gs)
               Spec.assertEqWith s "and milled nothing" (graveyardSize bystander after) 0
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   lifeGainTriggerSpec s registry
   lifeGainAmountSpec s registry

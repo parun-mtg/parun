@@ -15,6 +15,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
@@ -101,7 +102,7 @@ anteOf = Game.zoneMembers Zone.Ante
 ownedBy :: PlayerId.PlayerId -> GameState.GameState -> Int
 ownedBy pid gs = Map.size (Map.filter (\obj -> Object.owner obj == pid) (GameState.objects gs))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Ante" $ do
   -- CR 407.2: one random card from each deck, after the starting player is
   -- determined and before any draw. Ten cards a deck, so a draw asked AFTER the

@@ -14,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
@@ -197,7 +198,7 @@ countersOn :: CounterKind.CounterKind Keyword.Keyword -> ObjectId.ObjectId -> Ga
 countersOn kind oid gs =
   maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
 
-castAndResolve :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+castAndResolve :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 castAndResolve answer gs spellId =
   S.runPure answer gs (S.cast S.alice spellId >> Stack.resolveTop)
 
@@ -272,7 +273,7 @@ aimPlayer pid p = case p of
 -- skipped step cannot be confused with a step that happened and drew nothing:
 -- the CR 603.2b StepBegan record (CR 614.6, "if an event is replaced, it never
 -- happens"), and alice's library, which a real draw step empties by one.
-fatigueSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+fatigueSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fatigueSpec s registry = Spec.describe s "Fatigue" $ do
   let drawStep = Phase.Beginning BeginningStep.DrawStep
       -- alice's turn, positioned at her draw step with the precombat main phase
@@ -358,7 +359,7 @@ nextTurn answer gs = runUntil ((/= TurnRegisters.turnNumber (GameState.turn gs))
 -- Hands for real is what proves the card, and reaching a real combat-damage batch
 -- of two attackers with different powers would mean driving a whole combat phase
 -- to produce a fixture these assertions read straight off.
-mendingHandsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mendingHandsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mendingHandsSpec s registry = Spec.describe s "Mending Hands (CR 615.7)" $ do
   let -- One noncombat damage event, from `src`, at `n`.
       hit src recipient n =
@@ -492,7 +493,7 @@ choosePlayerAndSource pid src p = case p of
 -- power to any target") supplying the damage. The rest of the rule's classes are
 -- scenarios under data/scenarios/prevention/; this case's waiting entry is a
 -- state no sequence of moves holds.
-auriokReplicaSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+auriokReplicaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
   -- CR 609.7a's binding-reading carrier: "any object referred to by ... a
   -- delayed triggered ability that's waiting to trigger". Effect.ArmDelayedTrigger
@@ -587,7 +588,7 @@ auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
 -- Two seats is enough: the card says "you control" and names no opponent, so the
 -- three-seat trap does not apply. bob's own Dog is what makes "you control" do
 -- work, and it is a recipient rather than a role.
-packLeaderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+packLeaderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 packLeaderSpec s registry = Spec.describe s "Pack Leader (CR 611.2c)" $ do
   Spec.it s "CR 611.2c the shield covers whatever matches its description when the damage would happen" $ do
     leader <- S.printingOf s registry "Pack Leader"
@@ -651,7 +652,7 @@ packLeaderSpec s registry = Spec.describe s "Pack Leader (CR 611.2c)" $ do
 -- the other groups in this file avoid: the ordering under test is the one
 -- between the rider and the step's state-based action check, and only the engine
 -- has both.
-testOfFaithSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+testOfFaithSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 testOfFaithSpec s registry = Spec.describe s "Test of Faith (CR 615.5)" $ do
   let -- Put a board at declare attackers with alice active and bob defending,
   -- The other funnel: damage dealt by a RESOLVING ability rather than by combat,
@@ -742,7 +743,7 @@ onlyCreature oid p = case p of
 -- Numbers all distinct: the ping is 1 and the attack is 5, so alice ends on 19
 -- where the kind is respected and 16 where the shield bites, against 20 and 15
 -- for the two readings that are wrong.
-decoratedGriffinSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+decoratedGriffinSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 decoratedGriffinSpec s registry = Spec.describe s "Decorated Griffin (CR 510.2)" $ do
   Spec.it s "a combat-only shield leaves noncombat damage alone (CR 608)" $ do
     plains <- S.printingOf s registry "Plains"
@@ -791,7 +792,7 @@ aimCreature oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
   _ -> S.identityAnswer p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   fatigueSpec s registry
   mendingHandsSpec s registry

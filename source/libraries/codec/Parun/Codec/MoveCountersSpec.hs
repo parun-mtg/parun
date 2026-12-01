@@ -1,6 +1,7 @@
 module Parun.Codec.MoveCountersSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MoveCounters as MoveCounters
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
   -- CR 122.5's pair: the objects counters leave and the objects they land on,
   -- both ObjectRefs and so both spelled the same way. Agent's Toolkit's "move a counter"

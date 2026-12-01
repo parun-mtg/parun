@@ -1,5 +1,6 @@
 module Parun.Codec.InstructionRSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.InstructionR as InstructionR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.PlayerInstruction as PlayerInstruction
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Scaling as Scaling
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.InstructionR" $ do
   -- CR 705.1: Krark's Thumb.
   Spec.it s "MkInstructionR" $

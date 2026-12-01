@@ -3,6 +3,7 @@ module Parun.Codec.PrintingSpec where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CardSpec as CardSpec
 import qualified Parun.Codec.Printing as Printing
 import qualified Parun.Json.Value as Value
@@ -26,14 +27,14 @@ litMountain :: Printing.Printing
 litMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.lights = Set.fromList [2, 5]}
 
 litMountainJson :: String
-litMountainJson = init mountainJson <> ",\"lights\":[2,5]}"
+litMountainJson = Common.withMembers mountainJson "\"lights\":[2,5]"
 
 -- | A Mountain with colours circled, which only Cryptic Spires has (CR 207.5).
 circledMountain :: Printing.Printing
 circledMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.circled = Set.fromList [Color.White, Color.Green]}
 
 circledMountainJson :: String
-circledMountainJson = init mountainJson <> ",\"circled\":[\"White\",\"Green\"]}"
+circledMountainJson = Common.withMembers mountainJson "\"circled\":[\"White\",\"Green\"]"
 
 mountainName :: CardName.CardName
 mountainName = CardName.MkCardName (Text.pack "Mountain")
@@ -51,7 +52,7 @@ knowsMountain name
 impostor :: Card.Card
 impostor = Card.MkCard Layout.Normal (NonEmpty.singleton (CardSpec.bareFace mountainName)) False
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Printing" $ do
   -- A printing with no lights writes exactly Card's own keys, so
   -- 'CardSpec.mountainCard' is reused rather than a second synthetic Card being

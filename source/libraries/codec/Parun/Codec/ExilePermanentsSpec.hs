@@ -1,5 +1,6 @@
 module Parun.Codec.ExilePermanentsSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExilePermanents as ExilePermanents
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -15,7 +16,7 @@ import qualified Parun.Types.Keyword as Keyword
 codec :: Codec.Codec (ExilePermanents.ExilePermanents Keyword.Keyword)
 codec = ExilePermanents.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExilePermanents" $ do
   -- Food Chain's one creature. The count is HOW MANY, matched
   -- exactly, Parun.Codec.TapPermanents' key names over a different action.

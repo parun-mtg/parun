@@ -22,6 +22,7 @@ module Parun.RestampSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Setup as Setup
@@ -40,7 +41,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Restamp" $ do
   restampOrderSpec s registry
   apnapOrderSpec s registry
@@ -67,7 +68,7 @@ spec s registry = Spec.describe s "Parun.Engine.Restamp" $ do
 -- that call site leaves the suite green. CR 702.145c's nightfall sweep is the
 -- third road and has its own board below, which cannot be this one -- a daybound
 -- permanent refuses an instruction's transform (CR 702.145b).
-restampOrderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+restampOrderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 restampOrderSpec s registry =
   Spec.describe s "OrderTimestamps" $ do
     -- One permanent is one order, so there is nothing to ask. The board differs
@@ -95,7 +96,7 @@ restampOrderSpec s registry =
 -- The producers are a second synthetic pair, daybound where the Rampart pair is
 -- not: CR 702.145b forbids an instruction from transforming a daybound
 -- permanent, so no board can drive both roads with one pair.
-apnapOrderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+apnapOrderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 apnapOrderSpec s registry =
   Spec.describe s "Apnap" $ do
     Spec.it s "CR 613.7m the non-active player's simultaneous stamp is the later one" $ do
@@ -109,7 +110,7 @@ apnapOrderSpec s registry =
 -- bob's daybound Watcher is placed first and alice's Hunter after it, so the
 -- battlefield enumerates bob's permanent first; a Wall of Stone reads whichever
 -- back face was stamped later. Settled, which is where CR 702.145d makes it day.
-bulwarkBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
+bulwarkBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 bulwarkBoard s registry = do
   hunter <- S.printingOf s registry "Synthetic Bulwark Hunter"
   watcher <- S.printingOf s registry "Synthetic Bulwark Watcher"
@@ -144,7 +145,7 @@ nightPrompts gs =
 -- `both` -- the Warden ahead of it, plus the two Forests Moonmist costs, with
 -- Moonmist in hand. Nobody else holds a Human, so the sweep's APNAP grouping
 -- leaves one group and only the intra-seat key is left to decide.
-rampartBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
+rampartBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 rampartBoard s registry both = do
   warden <- S.printingOf s registry "Synthetic Rampart Warden"
   keeper <- S.printingOf s registry "Synthetic Rampart Keeper"
@@ -159,9 +160,10 @@ rampartBoard s registry both = do
 
 -- alice casts the one spell in her hand -- Moonmist or Replenish -- and it
 -- resolves. castAnswer's cast-else-play interpreter finds it.
-castAndResolve :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
+castAndResolve :: (Stack.HasCallStack) => (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
 castAndResolve answer gs =
-  let cast = S.runPure answer gs (S.cast S.alice (lastInHand gs))
+  let cast :: GameState.GameState
+      cast = S.runPure answer gs (S.cast S.alice (lastInHand gs))
    in S.runPure answer cast Stack.resolveTop
 
 -- The spell: the only card in alice's hand.
@@ -182,7 +184,7 @@ reversingAnswer p = case p of
 -- Who was asked CR 613.7m's order, and over how many permanents. Threaded
 -- through State rather than answered purely, since "not asked" is otherwise
 -- invisible to the answerer.
-orderPrompts :: GameState.GameState -> [(PlayerId.PlayerId, Int)]
+orderPrompts :: (Stack.HasCallStack) => GameState.GameState -> [(PlayerId.PlayerId, Int)]
 orderPrompts gs =
   let recording :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, Int)] r
       recording p = case p of

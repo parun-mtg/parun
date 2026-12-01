@@ -42,6 +42,7 @@
 module Parun.UntapRestrictionSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -78,7 +79,7 @@ untapStep gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions (Phase.
 -- Alice's board: a tapped Rustic Clachan, a tapped Seat of the Synod and a tapped
 -- Prodigal Sorcerer, with `web` deciding whether Tsabo's Web is on the battlefield
 -- beside them. Nothing else differs between the two boards this builds.
-webBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+webBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 webBoard s registry web = do
   clachan <- S.printingOf s registry "Rustic Clachan"
   seat <- S.printingOf s registry "Seat of the Synod"
@@ -100,7 +101,7 @@ webBoard s registry web = do
 --
 -- Alice targets her OWN creature, which "target creature" allows and which keeps
 -- the victim under the seat whose untap step runs below.
-hunterBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+hunterBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 hunterBoard s registry atGiant = do
   forest <- S.printingOf s registry "Forest"
   hunter <- S.printingOf s registry "Elvish Hunter"
@@ -127,7 +128,7 @@ hunterBoard s registry atGiant = do
 --
 -- Nothing here has an ability that runs at an untap step, so the three tapped
 -- creatures differ in their POWER and in nothing else.
-meekstoneBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+meekstoneBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 meekstoneBoard s registry stone anthem = do
   giant <- S.printingOf s registry "Hill Giant"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -150,7 +151,7 @@ aimAt oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject oid))) sets
   _ -> S.identityAnswer p
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "UntapRestriction" $ do
   prohibitionSpec s registry
   powerSpec s registry
@@ -164,7 +165,7 @@ spec s registry = Spec.describe s "UntapRestriction" $ do
 -- (Object.exertedBy), keyed to the exerting player rather than to the victim's
 -- controller; data/scenarios/combat-cost/cr-701-43a-the-rider-is-the-exerting-player-s-untap-step-not-the-new-controller-.json
 -- is where that path is proved.
-oneShotSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+oneShotSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 oneShotSpec s registry = Spec.describe s "OneShot" $ do
   -- The unit's central claim. Every assertion is made on one board, so none of
   -- them can pass because nothing untapped at all: the Hill Giant was tapped
@@ -197,7 +198,7 @@ oneShotSpec s registry = Spec.describe s "OneShot" $ do
     Spec.assertBool s (not (Game.isTapped pikerId twice)) "and untapped by the second"
 
 -- CR 502.3 / CR 101.2 through the untap step itself.
-prohibitionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+prohibitionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 prohibitionSpec s registry = Spec.describe s "Prohibition" $ do
   -- The unit's central claim, and all three permanents are asserted on one board
   -- so no assertion can pass on a board the others did not see.
@@ -232,7 +233,7 @@ prohibitionSpec s registry = Spec.describe s "Prohibition" $ do
 -- than discriminating: Affected.Matching is battlefield-gated, CR 208.3 gives a
 -- noncreature permanent no power at all, and a power comparison is vacuously
 -- False without one, so no board can tell the conjunct from its absence.
-powerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+powerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 powerSpec s registry = Spec.describe s "Power" $ do
   -- The unit's central claim, with all three creatures asserted on one board so
   -- no assertion can pass on a board the others did not see.
@@ -264,7 +265,7 @@ powerSpec s registry = Spec.describe s "Power" $ do
 -- Alice's board for the CAP: an untapped Static Orb, two tapped Islands and a
 -- tapped Hill Giant, with `winter` deciding whether an untapped Winter Orb is
 -- beside them. Nothing else differs between the two boards this builds.
-orbBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+orbBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 orbBoard s registry winter = do
   staticOrb <- S.printingOf s registry "Static Orb"
   winterOrb <- S.printingOf s registry "Winter Orb"
@@ -291,7 +292,7 @@ untapAnswering pick gs = S.runPure answer gs (Engine.runTurnBasedActions (Phase.
 -- than two permanents", Winter Orb's "more than one land", and the answers
 -- UntapRestriction.settle repairs. The scenarios under
 -- data/scenarios/untap-restriction/ prove the choice itself.
-capSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+capSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 capSpec s registry = Spec.describe s "Cap" $ do
   -- The default answer takes the first two offered, both Islands, which Static
   -- Orb allows and Winter Orb does not.
@@ -334,7 +335,7 @@ capSpec s registry = Spec.describe s "Cap" $ do
 
 -- CR 702.77b's two halves, which pull in opposite directions: the ability EXISTS
 -- on the battlefield, and it can be ACTIVATED only from a hand.
-existenceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+existenceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 existenceSpec s registry = Spec.describe s "Existence" $ do
   -- The projection's list, which is what the Filter atom above measures: the
   -- printed mana ability and rule 702.77a's minted one, on a permanent.

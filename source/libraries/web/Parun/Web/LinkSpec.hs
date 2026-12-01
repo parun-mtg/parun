@@ -7,6 +7,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackOption as AttackOption
@@ -25,14 +26,15 @@ import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Replay as Replay
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Link" $ do
   Spec.describe s "encode" $ do
     Spec.it s "reads back every message as it was sent" $ do
       let request = Request.MkRequest Nothing (Question.MkQuestion (PlayerId.MkPlayerId 1) (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]) Nothing Nothing) (Just (Text.pack "expected Play or Draw")) 0
           messages =
-            [ Link.MkHello (Text.pack "saved/elves") (Text.pack "Format: constructed\n24 Forest\n36 Llanowar Elves\n"),
-              Link.MkMatchup [Link.MkPlace (Text.pack "Player 1") (Text.pack "Elves (Decks)") (Just True) False (Set.fromList [Color.Green, Color.White]), Link.MkPlace (Text.pack "You") (Text.pack "Choosing a deck") (Just False) False Set.empty, Link.MkPlace (Text.pack "Player 3") (Text.pack "Random deck") Nothing True Set.empty, Link.MkPlace (Text.pack "Player 4") (Text.pack "Random deck") Nothing False Set.empty] [(Text.pack "Play for ante", Text.pack "Yes"), (Text.pack "Attacks", Text.pack "Attack left")],
+            [ Link.MkHello (Just (Text.pack "Maya")) (Just (Text.pack "Format: constructed\n24 Forest\n36 Llanowar Elves\n")),
+              Link.MkHello Nothing Nothing,
+              Link.MkMatchup [Link.MkPlace (Just (Text.pack "Maya")) False (Just (0, True)) Link.MkChosen (Just True) False (Set.fromList [Color.Green, Color.White]), Link.MkPlace Nothing True (Just (1, False)) Link.MkChoosing (Just False) False Set.empty, Link.MkPlace (Just (Text.pack "Zoe")) False Nothing Link.MkRandom Nothing True Set.empty, Link.MkPlace Nothing False Nothing Link.MkChosen Nothing False Set.empty] [(Text.pack "Play for ante", Text.pack "Yes"), (Text.pack "Attacks", Text.pack "Attack left")],
               Link.MkMatchup [] [],
               Link.MkReady True,
               Link.MkReady False,
@@ -52,8 +54,38 @@ spec s = Spec.describe s "Parun.Web.Link" $ do
           build = Text.pack "parun-0123456789abcdef.wasm"
       Spec.assertEq s (fmap (Link.decode build . Link.encode build) messages) (fmap Right messages)
 
+    Spec.it s "sends and reads a guest's list without its name" $ do
+      let sent = Link.encode (Text.pack "b") (Link.MkHello Nothing (Just (Text.pack "Name: Secret Brew\n20 Forest\n")))
+          doctored = Text.pack "{\"type\":\"hello\",\"build\":\"b\",\"name\":\"Secret Brew\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack "Secret") sent)) "none sent"
+      Spec.assertEqWith s "none read" (Link.decode (Text.pack "b") doctored) (Right (Link.MkHello Nothing (Just (Text.pack "20 Forest\n"))))
+
+    Spec.it s "carries a seat's name only if it is on the list, sending or reading, from either side" $ do
+      let build = Text.pack "b"
+          hello name = Text.pack ("{\"type\":\"hello\",\"build\":\"b\",\"name\":" <> name <> ",\"list\":\"20 Forest\\n\"}")
+          matchup who = Text.pack ("{\"type\":\"matchup\",\"build\":\"b\",\"seats\":[{\"who\":" <> who <> ",\"yours\":false,\"team\":null,\"deck\":\"MkChosen\",\"ready\":null,\"bot\":true,\"colours\":[]}],\"options\":[]}")
+          guestNamed, hostNamed :: [Text.Text] -> [Maybe Text.Text]
+          guestNamed =
+            fmap
+              ( \line -> case Link.decode build line of
+                  Right (Link.MkHello name _) -> name
+                  _ -> Just (Text.pack "unread")
+              )
+          hostNamed =
+            fmap
+              ( \line -> case Link.decode build line of
+                  Right (Link.MkMatchup [p] _) -> Link.who p
+                  _ -> Just (Text.pack "unread")
+              )
+          doctored = ["\"Maya\"", "\"maya\"", "\"Maya \"", "\"<b>Mallory</b>\"", "\"You\"", "7", "null"]
+      Spec.assertEqWith s "a guest's, read by the host" (guestNamed (fmap hello doctored)) (Just (Text.pack "Maya") : replicate 6 Nothing)
+      Spec.assertEqWith s "a seat's, read by a guest" (hostNamed (fmap matchup doctored)) (Just (Text.pack "Maya") : replicate 6 Nothing)
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack "Mallory") (Link.encode build (Link.MkHello (Just (Text.pack "Mallory")) Nothing)))) "a guest's typed name not sent"
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack "Mallory") (Link.encode build (Link.MkMatchup [Link.MkPlace (Just (Text.pack "Mallory")) False Nothing Link.MkChosen Nothing True Set.empty] [])))) "a seat's typed name not sent"
+      Spec.assertEqWith s "a seat unnamed is called by its number" (Link.placeLabels [Link.MkPlace Nothing False Nothing Link.MkChosen Nothing True Set.empty, Link.MkPlace Nothing True Nothing Link.MkChosen Nothing False Set.empty]) [Text.pack "Player 1", Text.pack "You"]
+
     Spec.it s "puts each message on one line" $ do
-      Spec.assertBool s (not (Text.any (== '\n') (Link.encode (Text.pack "b") (Link.MkHello (Text.pack "x") (Text.pack "1 Forest\n1 Island\n"))))) "one line"
+      Spec.assertBool s (not (Text.any (== '\n') (Link.encode (Text.pack "b") (Link.MkHello Nothing (Just (Text.pack "1 Forest\n1 Island\n")))))) "one line"
 
   Spec.describe s "guest" $ do
     Spec.it s "gives the clocks a request comes with to the page answering it, and those a seat deciding comes with to the page shown it" $ do
@@ -73,7 +105,8 @@ spec s = Spec.describe s "Parun.Web.Link" $ do
 
   Spec.describe s "saved" $ do
     Spec.it s "reads back a kept game, each bot's level and style by its slot, its options, its clock, a reply added as a line with the time banks then" $ do
-      let game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "sets/a/one", Text.pack "Format: constructed\n24 Forest\n"), (Text.pack "Bot", Text.pack "20 Island\n"), (Text.pack "Here", Text.pack "20 Swamp\n"), (Text.pack "Yours", Text.pack "20 Plains\n")]) [0] (Map.fromList [(1, Link.MkHandedOver), (2, Link.MkYours)]) GameSettings.plain {GameSettings.ante = True, GameSettings.attackOption = Just AttackOption.Leftward} (Just 20))) (Map.fromList [(0, (Difficulty.MkEasy, Persona.MkAggro)), (3, (Difficulty.MkHard, Persona.MkControl))]) [(R.Text (Text.pack "Keep"), Map.fromList [(PlayerId.MkPlayerId 0, 1195.5), (PlayerId.MkPlayerId 2, 1200)])] Nothing
+      let game :: Link.Saved
+          game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "sets/a/one", Text.pack "Format: constructed\n24 Forest\n"), (Text.pack "Bot", Text.pack "20 Island\n"), (Text.pack "Here", Text.pack "20 Swamp\n"), (Text.pack "Yours", Text.pack "20 Plains\n")]) [0] (Map.fromList [(1, Link.MkHandedOver), (2, Link.MkYours)]) GameSettings.plain {GameSettings.ante = True, GameSettings.attackOption = Just AttackOption.Leftward} (Just 20))) (Map.fromList [(0, (Difficulty.MkEasy, Persona.MkAggro)), (3, (Difficulty.MkHard, Persona.MkControl))]) [(R.Text (Text.pack "Keep"), Map.fromList [(PlayerId.MkPlayerId 0, 1195.5), (PlayerId.MkPlayerId 2, 1200)])] Nothing
           more :: (R.Reply, Link.Banks)
           more = (R.Object [(Text.pack "action", R.Text (Text.pack "Pass"))], Map.fromList [(PlayerId.MkPlayerId 0, 1195.5), (PlayerId.MkPlayerId 2, 1187.25)])
           build = Text.pack "b"
@@ -92,7 +125,8 @@ spec s = Spec.describe s "Parun.Web.Link" $ do
       Spec.assertEq s (fmap (Link.fillingAt (Link.uninvited game) . PlayerId.MkPlayerId) [1, 2]) [Link.defaultFilling, Link.MkFilledByGoldfish]
 
     Spec.it s "reads back the clock running as the page was left, stamped or not, as the last line" $ do
-      let game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) [] Map.empty GameSettings.plain (Just 5))) Map.empty [(R.Text (Text.pack "Keep"), Map.fromList [(PlayerId.MkPlayerId 0, 300)])] Nothing
+      let game :: Link.Saved
+          game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) [] Map.empty GameSettings.plain (Just 5))) Map.empty [(R.Text (Text.pack "Keep"), Map.fromList [(PlayerId.MkPlayerId 0, 300)])] Nothing
           build = Text.pack "b"
           stamped = Clock.MkKept (PlayerId.MkPlayerId 0) 299.5 1000000 (Just 1012500)
       Monad.forM_ [stamped, stamped {Clock.leftAt = Nothing}] $ \ran ->
@@ -101,7 +135,8 @@ spec s = Spec.describe s "Parun.Web.Link" $ do
       Spec.assertBool s (Text.isPrefixOf (Text.pack "{\"running\":") (Link.savedRunning stamped)) "the line's start"
 
     Spec.it s "refuses a game another build played" $ do
-      let game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) [] Map.empty GameSettings.plain Nothing)) Map.empty [] Nothing
+      let game :: Link.Saved
+          game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n")]) [] Map.empty GameSettings.plain Nothing)) Map.empty [] Nothing
       Spec.assertBool s (either (Text.isInfixOf (Text.pack "another build")) (const False) (Link.unsaved (Text.pack "new") (Link.saved (Text.pack "old") game))) "refused"
   where
     key = Key.Type.UnsafeKey (Seq.fromList [1, 2, 3, 4, 5, 6, 7, 0xdeadbeef])

@@ -13,6 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cost as Cost
@@ -81,7 +82,7 @@ import qualified Parun.Types.Zone as Zone
 -- clause makes every land alice controls a Plains, so a non-white mana cannot
 -- come off a land she controls at all, and a fixture that forgot it would assert
 -- about white mana twice.
-celestialDawnSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+celestialDawnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 celestialDawnSpec s registry = Spec.describe s "Celestial Dawn" $ do
   -- The permission, at the level a player sees it: the mana is spent and the
   -- pool is one unit shorter. Payability is asserted beside it, because
@@ -189,7 +190,7 @@ celestialDawnSpec s registry = Spec.describe s "Celestial Dawn" $ do
     Spec.assertBool s paid "and the payment really taps it"
     Spec.assertEqWith s "with nothing left floating" (ManaSpec.poolSize S.alice after) 0
 
-ruinousPowersSpec :: (Monad m) => Spec.Spec m n -> n ()
+ruinousPowersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 ruinousPowersSpec s = Spec.describe s "The Ruinous Powers" $ do
   -- CR 609.4b's "as though it were mana of any color", which The Ruinous
   -- Powers grants on its exiled card: a colorless unit pays {U}, and a red one
@@ -212,7 +213,7 @@ ruinousPowersSpec s = Spec.describe s "The Ruinous Powers" $ do
 -- Celestial Dawn's permission cannot tell them apart, since "any color" contains
 -- white; these cases are what prove Parun.Engine.Mana.spendableAs keeps the
 -- mana's own type.
-sunglassesOfUrzaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sunglassesOfUrzaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sunglassesOfUrzaSpec s registry = Spec.describe s "Sunglasses of Urza" $ do
   -- Two Plains and Deflecting Palm's {R}{W}: one white mana is spent as red and
   -- the other as itself. The board side, through the untapped lands' supply. An
@@ -276,7 +277,7 @@ snowRed =
 -- the reminder text for it -- so every test here is about the symbol. The pair
 -- that carries the rule is the first two: the same card cast off the same
 -- {R}-producing Mountain, differing only in CR 205.4g's supertype.
-snowSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+snowSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 snowSpec s registry = Spec.describe s "Snow" $ do
   -- The negative half, and it must fail for the RIGHT reason: the board is a
   -- mana source, it is untapped, and it produces exactly the red mana the snow
@@ -373,7 +374,7 @@ plainColorless = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colorless, Ma
 -- otherwise). Nonsnow is what makes these tests about CR 106.11 rather than
 -- about snow sources: a snow printing would let productionTagsGiven, which
 -- snowSpec already covers, carry the {S} assertions on its own.
-snowSymbolSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+snowSymbolSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 snowSymbolSpec s registry = Spec.describe s "SyntheticSnowSymbol" $ do
   -- The rewrite itself, read off the pool: two symbols, two mana, colorless, and
   -- untagged. The first three are CR 106.11 and each is a separate way to get it
@@ -434,7 +435,7 @@ redSymbol = ManaSymbol.OfType (ManaType.Colored Color.Red)
 -- CR 107.4e: "A hybrid symbol such as {W/U} can be paid with either white or blue
 -- mana." Its example is exactly this shape: "{G/W}{G/W} can be paid by spending
 -- {G}{G}, {G}{W}, or {W}{W}."
-hybridSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hybridSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hybridSpec s registry = Spec.describe s "Hybrid" $ do
   Spec.it s "CR 107.4e one {R/G} is payable from either half, and from neither otherwise" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -518,7 +519,7 @@ javelinCost = ManaCost.MkManaCost [twoOrRed, twoOrRed, twoOrRed]
 -- Flame Javelin ({2/R}{2/R}{2/R}) throughout, because the symbol only becomes
 -- interesting in bulk: one of them is barely distinguishable from {R}, three of
 -- them span {R}{R}{R} to {6}.
-monocoloredHybridSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+monocoloredHybridSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 monocoloredHybridSpec s registry = Spec.describe s "MonocoloredHybrid" $ do
   let -- How many objects the stack holds after alice tries to cast the Javelin
       -- with `gs` already on the battlefield: 1 when the cost was paid, 0 when
@@ -737,6 +738,7 @@ phyrexianBoard forest piker growth elves =
 -- Cast `oid` under `answer` and resolve what it put on the stack, returning the
 -- transcript of everything the engine asked alongside the final state.
 castAndResolve ::
+  (Stack.HasCallStack) =>
   (forall r. Prompt.Prompt r -> r) ->
   GameState.GameState ->
   ObjectId.ObjectId ->
@@ -761,7 +763,7 @@ aliceAt n = ManaSpec.atLife n (Setup.emptyGame S.bothPlayers)
 -- leaving a Phyrexian symbol unannounced; a case going through Cast.castSpell announces first, under CR
 -- 118.13a, and the player decides. The CR 118.13a cases at the end of this group
 -- are the second path.
-phyrexianSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+phyrexianSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
   -- The mana route. The life assertion is what makes this discriminating:
   -- both routes are open here, and paying life as WELL as the mana, or
@@ -996,7 +998,7 @@ withPermanent land printing n = snd (S.addPermanent printing S.alice (S.landsInP
 --     own "the game returns to the moment before the casting of that spell was
 --     proposed" would also do -- but the answer was never a real option. Thalia
 --     and Mutagenic Growth, below.
-totalCostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+totalCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 totalCostSpec s registry = Spec.describe s "TotalCost" $ do
   -- THE reduction case. Sapphire Medallion is "Blue spells you cast cost {1}
   -- less to cast", Spined Thopter is {2}{U/P}, and two Islands are exactly
@@ -1122,7 +1124,7 @@ totalCostSpec s registry = Spec.describe s "TotalCost" $ do
 -- in printed order, each asked knowing the answers before it, and an earlier
 -- answer narrowing a later one's offer -- CR 601.2b's last sentence, "previously
 -- made choices ... may restrict the player's options when making these choices."
-dismemberSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dismemberSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dismemberSpec s registry = Spec.describe s "Dismember" $ do
   -- Two Swamps: the first symbol is a real choice, and answering MANA leaves
   -- {1}{B} to pay off two Swamps -- which the second symbol's mana route
@@ -1231,7 +1233,7 @@ pikerOn gs =
 -- The board is phyrexianSpec's throughout -- a Goblin Piker to target, and the
 -- Toll in hand -- so the only thing that varies between these cases is alice's
 -- life total and whether a Forest is out.
-phyrexianTollSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+phyrexianTollSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianTollSpec s registry = Spec.describe s "SyntheticPhyrexianToll" $ do
   -- THE case. With no green source the symbol costs 2 life and the additional
   -- cost costs 2 more, so CR 118.3's "fully" is 4 -- and 3 is not 4, however
@@ -1302,7 +1304,7 @@ phyrexianTollSpec s registry = Spec.describe s "SyntheticPhyrexianToll" $ do
 -- names "the activation cost of an activated ability" in its own words -- so the
 -- announcement happens at CR 601.2b's position for an activation too. Until this
 -- card there was nothing in the pool for Parun.Engine.Activate's Cost.announce call to do.
-moltensteelSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+moltensteelSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 moltensteelSpec s registry = Spec.describe s "Moltensteel" $ do
   -- The activation cost's symbol IS a choice off a Mountain, and answering
   -- mana taps it. CR 118.13b/c are not what governs this -- the cost is an
@@ -1437,7 +1439,7 @@ activateAndResolve answer gs oid ability =
 -- The loyalty assertions are CR 702.150a's compleated, which is why this group
 -- and not a spec of its own carries them: the keyword reads what CR 601.2b
 -- announced about this symbol, so the two rules are only observable together.
-tamiyoSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tamiyoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tamiyoSpec s registry = Spec.describe s "Tamiyo, Compleated Sage" $ do
   -- Off the card and off no board at all: CR 202.2d's colours and CR 202.3g's
   -- mana value, both of which a single-colour Phyrexian constructor could not
@@ -1567,6 +1569,7 @@ tamiyoSpec s registry = Spec.describe s "Tamiyo, Compleated Sage" $ do
 -- castAndResolve keeps has ended, so a CR 616.1 order asked there is invisible to
 -- it. AuraSpec records the pair the same way.
 castAndResolveRecording ::
+  (Stack.HasCallStack) =>
   (forall r. Prompt.Prompt r -> r) ->
   GameState.GameState ->
   ObjectId.ObjectId ->
@@ -1578,7 +1581,7 @@ castAndResolveRecording answer gs oid =
 -- Pay the {G/U/P} with life, and answer the CR 616.1e race by SOURCE -- Doubling
 -- Season's row names the enchantment, compleated's names Tamiyo -- so the
 -- assertion does not rest on the engine's canonical candidate order.
-racesCompleated :: Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> r
+racesCompleated :: (Stack.HasCallStack) => Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 racesCompleated wantCompleated seasonId p = case p of
   Prompt.ChooseReplacement _ _ entries ->
     maybe
@@ -1623,7 +1626,7 @@ announcesBoth way half p = case p of
 -- It also makes the half a BOARD fact rather than a transcript one: a Gyre
 -- Engineer's "{T}: Add {G}{U}" oversupplies the cost, and which of the two
 -- floats afterwards is which half was announced.
-sigilSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sigilSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sigilSpec s registry = Spec.describe s "SyntheticHybridPhyrexianSigil" $ do
   Spec.it s "CR 107.4f/202.2d a hybrid Phyrexian symbol makes its object BOTH colours" $ do
     sigil <- S.printingOf s registry "Synthetic Hybrid Phyrexian Sigil"
@@ -1712,7 +1715,7 @@ tamiyoOn gs =
 -- The board has both axes: a Snow-Covered Mountain and a Mountain each add one
 -- red mana and CR 107.4h reads the difference, while CR 106.4's retention --
 -- Shizuko, Caller of Autumn's -- separates two green.
-spendChoiceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spendChoiceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spendChoiceSpec s registry = Spec.describe s "Choosing which mana to spend" $ do
   -- Gameplay level, and the assertion that can DIFFER is the second payment:
   -- the pool is two red mana, {R} takes one, and only a pool that still holds
@@ -1834,7 +1837,7 @@ greenOnly = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green
 -- the PERMANENT, and what it asks about is the spell that became it, so the
 -- record has to survive the one zone change CR 400.7 otherwise forgets
 -- everything across.
-bergStriderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+bergStriderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 bergStriderSpec s registry = Spec.describe s "BergStrider" $ do
   -- The record itself, off the PERMANENT rather than off the spell -- CR 400.7d's
   -- exception, which data/scenarios/mana-symbol/cr-107-4h-whole-card-berg-*.json
@@ -1853,7 +1856,7 @@ bergStriderSpec s registry = Spec.describe s "BergStrider" $ do
 -- resolves against bob's Goblin Piker, the only artifact or creature an opponent
 -- controls. `snowy` picks what the four lands paying the {4} are and decides
 -- NOTHING else; the Island paying the {U} is on both boards.
-bergBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+bergBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
 bergBoard s registry snowy = do
   island <- S.printingOf s registry "Island"
   filler <- S.printingOf s registry (if snowy then "Snow-Covered Mountain" else "Mountain")
@@ -1905,7 +1908,7 @@ bergSpentCount = length . bergSpent
 -- pays the same spell's generic on the second, which satisfies TagWasSpent Snow
 -- and this clause not at all; neither land is snow on the third; both are on the
 -- fourth. Same seats, same Outrider, same spell, two mana spent every time.
-borealOutriderSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+borealOutriderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
   -- The behavioural assertions first, and each can differ: an implementation that
   -- never reads the colors leaves the first Honor Guard a 3/1, one that reads
@@ -1944,7 +1947,7 @@ borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
 -- The cast trigger goes on the stack above the spell that fired it (CR 603.3)
 -- and so resolves first (CR 608.1), which is the order the two resolveTops run
 -- in.
-outriderBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> m GameState.GameState
+outriderBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> m GameState.GameState
 outriderBoard s registry greenLand genericLand = do
   green <- S.printingOf s registry greenLand
   other <- S.printingOf s registry genericLand
@@ -1991,7 +1994,7 @@ guardSpentCount = length . guardSpent
 -- Binding.thisAbility, which Parun.Engine.Activate stamps: the clause is gated
 -- against the SOURCE (Resolve.gateHolds), and the source is the Paladin rather
 -- than the ability whose payment the printed sentence asks about.
-forswornPaladinSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+forswornPaladinSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 forswornPaladinSpec s registry = Spec.describe s "ForswornPaladin" $ do
   -- The record itself, off the ABILITY OBJECT rather than off the permanent --
   -- which data/scenarios/mana-symbol/cr-602-2a-*.json read only through its
@@ -2042,7 +2045,7 @@ treasureIn gs =
         oid : _ -> oid
         [] -> ObjectId.MkObjectId 0
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   hybridSpec s registry
   monocoloredHybridSpec s registry

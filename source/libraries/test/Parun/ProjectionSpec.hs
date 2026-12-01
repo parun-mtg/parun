@@ -20,6 +20,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Engine.Action as Action
@@ -610,7 +611,7 @@ ogreConversionNexus ogre piker conversion nexus conversionFirst =
 -- The printings the graveyard-dependency group below shares: Synthetic Charnel
 -- Measure, Grist, the Hunger Tide and a Hill Giant.
 charnelPrintings ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (Printing.Printing, Printing.Printing, Printing.Printing)
@@ -686,7 +687,7 @@ limbBloodMoon bayou shroofus limb bloodMoon limbFirst =
 -- The loyalty is a fixture rather than seven turns of +1: CR 306.5b's counters
 -- are what the ability's cost pays, and how they got there is no part of this.
 elspethEmblemBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Bool ->
@@ -841,7 +842,7 @@ preferTarget wanted p = case p of
 -- The Tower and the two Plains that pay for it stay on the battlefield and trip
 -- neither short-circuit: a land is none of copiableMintsType's three card types
 -- and an activated ability is not a static one.
-toweredBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> ObjectId.ObjectId -> GameState.GameState -> m GameState.GameState
+toweredBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> ObjectId.ObjectId -> GameState.GameState -> m GameState.GameState
 toweredBoard s registry victim gs = do
   plains <- S.printingOf s registry "Plains"
   tower <- S.printingOf s registry "Tower of the Magistrate"
@@ -867,12 +868,12 @@ toweredBoard s registry victim gs = do
 -- continuous effect. Nothing in the CR forbids the card: rule 113.6b is the
 -- rule that lets an ability name the zones it functions in, and Anger is the
 -- printed card of exactly this shape with haste in protection's place.
-bulwarkBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> m GameState.GameState
+bulwarkBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> m GameState.GameState
 bulwarkBoard s registry gs = do
   bulwark <- S.printingOf s registry "Synthetic Grave Bulwark"
   pure (snd (S.addGraveyardCard bulwark S.alice gs))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   Spec.it s "layer classification matches CR 613.1" $ do
     Spec.assertEqWith s "grant is layer 6" (Projection.layer (Modification.GainKeyword Keyword.Deathtouch)) Layer.Ability
@@ -4121,7 +4122,7 @@ fullTextBoard shapeshifter top gs0 =
       (_, b1) = S.addGraveyardCard top S.alice b0
    in (shifterId, b1)
 
-fullTextSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fullTextSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fullTextSpec s registry = Spec.describe s "HasFullText" $ do
   -- CR 612.6's gate is the CARD on top, not a non-empty graveyard: with a
   -- non-creature card on top the Shapeshifter is its printed 0/1, though a
@@ -4249,7 +4250,7 @@ fullTextSpec s registry = Spec.describe s "HasFullText" $ do
     Spec.assertEqWith s "CR 612.6 bob's Piker is exiled, not put in his graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob (kill asAnafenza))) 0
     Spec.assertEqWith s "with the Sorcerer on top it reaches his graveyard" (length (Game.zoneMembers Zone.Graveyard S.bob (kill asSorcerer))) 1
 
-exchangeTextBoxSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+exchangeTextBoxSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exchangeTextBoxSpec s registry = Spec.describe s "ExchangeTextBoxes" $ do
   -- CR 612.5 whole card: Exchange of Words ({1}{U}{U}, "When this enchantment
   -- enters, choose two target creatures. For as long as this enchantment remains
@@ -4514,7 +4515,7 @@ copyNamed wanted p = case p of
 -- put the counters' bonus on the Equipment itself would leave the equipped
 -- creature at the Bonesplitter's 4, a number this board also produces honestly,
 -- so every count below is TWO counters rather than one.
-honeCounterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+honeCounterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 honeCounterSpec s registry = Spec.describe s "HoneCounter" $ do
   -- Two boards ONE attachment apart, so nothing but the Equipment's host moves.
   Spec.it s "CR 122.1j two hone counters on an equipping Bonesplitter give the creature +2/+0" $ do
@@ -4661,7 +4662,7 @@ honeCounterSpec s registry = Spec.describe s "HoneCounter" $ do
 -- The numbers are what make it observable: 1/1, 3/3 and 4/4 are three distinct
 -- pairs, and first strike and double strike are two distinct keywords, so no two
 -- readings of the board produce the same answer.
-levelerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+levelerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 levelerSpec s registry = Spec.describe s "Leveler" $ do
   -- CR 711.5: "If the number of level counters on a leveler creature is less
   -- than N1 [...] it has the power and toughness denoted by its uppermost
@@ -4777,7 +4778,7 @@ levelerSpec s registry = Spec.describe s "Leveler" $ do
 
 -- alice controls a Student of Warfare and `plains` untapped Plains, in her
 -- precombat main phase with priority.
-studentBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (ObjectId.ObjectId, GameState.GameState)
+studentBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (ObjectId.ObjectId, GameState.GameState)
 studentBoard s registry plains = do
   student <- S.printingOf s registry "Student of Warfare"
   plainsPrinting <- S.printingOf s registry "Plains"
@@ -4825,7 +4826,7 @@ levelUpsOf oid gs =
 -- Activate the Student's one ability and resolve it. Partial on purpose: a board
 -- offering anything but exactly one ability is a fixture bug, and a silent
 -- fallthrough would let a case pass having levelled up zero times.
-levelUpOnce :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+levelUpOnce :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 levelUpOnce oid gs = case Activatable.abilitiesFor oid gs of
   [ability] -> S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability >> Stack.resolveTop)
   abilities -> error ("expected exactly one ability, got " <> show (length abilities))
@@ -4847,7 +4848,7 @@ levelUpOnce oid gs = case Activatable.abilitiesFor oid gs of
 -- Leyline of Singularity's grant is proved at gameplay level in
 -- Parun.DamageSpec's legend rule group instead, since CR 704.5j is what makes a
 -- gained supertype visible on the board.
-supertypeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+supertypeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 supertypeSpec s registry = Spec.describe s "Supertype" $ do
   Spec.it s "CR 205.4b Arcum's Weathervane takes snow off a Snow-Covered Mountain and leaves basic" $ do
     (before, after) <- weathervaneChain s registry "Snow-Covered Mountain" 0
@@ -4865,7 +4866,7 @@ supertypeSpec s registry = Spec.describe s "Supertype" $ do
 -- after. The answerer names the land outright rather than relying on which
 -- object id it drew, so the two Forests standing in for mana cannot be aimed at
 -- by accident.
-weathervaneChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Int -> m (Set.Set Supertype.Supertype, Set.Set Supertype.Supertype)
+weathervaneChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Int -> m (Set.Set Supertype.Supertype, Set.Set Supertype.Supertype)
 weathervaneChain s registry landName which = do
   land <- S.printingOf s registry landName
   forest <- S.printingOf s registry "Forest"
@@ -4891,7 +4892,7 @@ aimingAt oid p = case p of
 -- CR 122.1b: "A keyword counter on a permanent ... causes that object to gain
 -- that keyword", and CR 613.1f puts that grant in LAYER 6 -- not the layer 7c
 -- where CR 122.1a's +1/+1 counters land.
-keywordCounterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+keywordCounterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 keywordCounterSpec s registry = Spec.describe s "KeywordCounter" $ do
   Spec.it s "CR 122.1b a flying counter grants flying; without one there is none" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4943,7 +4944,7 @@ keywordCounterSpec s registry = Spec.describe s "KeywordCounter" $ do
 -- host at all (the boards below, which differ by one attachment), and does it
 -- read it at the right DEPTH (the Kormus Bell case, the only board in the pool
 -- where a bounded host view and a full one disagree).
-attachedHostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attachedHostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attachedHostSpec s registry = Spec.describe s "AttachedTo" $ do
   -- Three boards ONE attachment apart, so nothing but the Finery's host moves:
   -- on a creature its own controller controls, on nobody, and on a creature the
@@ -5019,7 +5020,7 @@ attachedHostSpec s registry = Spec.describe s "AttachedTo" $ do
 -- numbers: the Aura moves neither power nor toughness, so the +2/+2 read below is
 -- the Tale's alone, and the Equipment moves POWER only, so an equipped creature
 -- and an enchanted one are never the same pair of numbers.
-hasAttachedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+hasAttachedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hasAttachedSpec s registry = Spec.describe s "HasAttached" $ do
   -- ONE board, four Goblin Pikers (2/1), so every reading below differs from its
   -- neighbour in exactly one thing: what is attached, and who controls the
@@ -5061,7 +5062,7 @@ hasAttachedSpec s registry = Spec.describe s "HasAttached" $ do
 -- Bird Maiden ({2}{R} Creature -- Human Bird 1/2, flying) and Aven Squire
 -- ({1}{W} Creature -- Bird Soldier 1/1, flying and exalted) are the two hosts, one
 -- red and one white, so the clause's colour test has both answers on one board.
-hostOfSourceSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+hostOfSourceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hostOfSourceSpec s registry = Spec.describe s "IsHostOfSource" $ do
   -- One board, two creatures, and the Aura moved between them -- so the RED
   -- creature is present in both readings and only the attachment differs. An atom
@@ -5094,7 +5095,7 @@ hostOfSourceSpec s registry = Spec.describe s "IsHostOfSource" $ do
 -- reader from another. Master of the Feast is a plain Demon, and Maskwood Nexus
 -- ("Creatures you control are every creature type...") is the layer-4 one that
 -- makes the Ogre its own Demon.
-conditionalAbilitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+conditionalAbilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalAbilitySpec s registry = Spec.describe s "ConditionalActivatedAbility" $ do
   -- Two boards one permanent apart -- same Swamp, same priority, so the {B} is
   -- payable on both and only the Demon can account for the difference. Both
@@ -5183,7 +5184,7 @@ conditionalAbilitySpec s registry = Spec.describe s "ConditionalActivatedAbility
 -- statement of CR 113.6c. Its loyalty abilities are Parun.PlaneswalkerSpec's
 -- GristLoyalty group, which no board here reaches: Grist is only ever a card in a
 -- hidden zone or in exile, or a spell on the stack, below.
-hiddenZoneStaticSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hiddenZoneStaticSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hiddenZoneStaticSpec s registry = Spec.describe s "HiddenZoneStatics" $ do
   -- The HAND walk, through Selhoff Entomber's "{T}, Discard a creature card:
   -- Draw a card". Cost.discardCandidates projects each card in the hand, so the
@@ -5315,7 +5316,7 @@ isActivateOfOgre oid action = case action of
 -- The single activated ability of a printing. Total: every caller below names a
 -- printing with exactly one, and a fallback that answered some other ability
 -- would make the case pass for the wrong reason.
-soleActivatedAbility :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+soleActivatedAbility :: (Stack.HasCallStack) => Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 soleActivatedAbility printing = case Face.activatedAbilities (S.combinedFace printing) of
   [ability] -> ability
   _ -> error "Parun.ProjectionSpec: expected exactly one activated ability"
@@ -5326,7 +5327,7 @@ soleActivatedAbility printing = case Face.activatedAbilities (S.combinedFace pri
 -- Colossus Hammer: "Equipped creature gets +3/+3 and loses flying". Goblin
 -- Piker prints no flying, so the only flying on it is the Rune's, and it
 -- survives only when the granted ability applies AFTER the Sword's removal.
-staticGrantSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+staticGrantSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 staticGrantSpec s registry = Spec.describe s "StaticGrantedStatic" $ do
   let -- CR 613.7e: an Equipment gets a new timestamp each time it becomes
       -- attached. S.attach does not stamp, so the fixture does.

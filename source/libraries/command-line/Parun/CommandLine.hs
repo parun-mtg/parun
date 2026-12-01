@@ -13,6 +13,8 @@ import qualified Parun.Exceptions.MissingArgument as MissingArgument
 import qualified Parun.Exceptions.ShowHelp as ShowHelp
 import qualified Parun.Exceptions.UnexpectedArgument as UnexpectedArgument
 import qualified Parun.Exceptions.UnknownOption as UnknownOption
+import qualified Parun.Trustworthy.Directory as Directory
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified System.Console.GetOpt as GetOpt
 import qualified System.Exit as Exit
 import qualified System.IO as IO
@@ -33,6 +35,24 @@ positionals :: (Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [Str
 positionals required most given = do
   mapM_ (Catch.throwM . MissingArgument.MkMissingArgument) . take 1 $ List.genericDrop (List.genericLength given :: Natural.Natural) required
   mapM_ (Catch.throwM . UnexpectedArgument.MkUnexpectedArgument) . take 1 $ foldMap (`List.genericDrop` given) most
+
+-- | `--data DIR`, the directory a command reads parun's data from, the same
+-- on every command that reads it.
+dataOption :: (FilePath -> f) -> GetOpt.OptDescr f
+dataOption flag = GetOpt.Option [] ["data"] (GetOpt.ReqArg flag "DIR") "read cards, decks, formats and the rest from this directory; data in the working directory when absent"
+
+-- | The data directory of a command line without `--data`.
+defaultData :: DataRoot.DataRoot
+defaultData = DataRoot.MkDataRoot "data"
+
+-- | The config, once the data directory it names is found to be one, unless
+-- it asks for the usage; else 'InvalidOption.InvalidOption' naming it, so a
+-- mistyped `--data` stops before any file under it is read.
+withData :: (c -> Bool) -> (c -> DataRoot.DataRoot) -> c -> IO c
+withData help dataRoot config = do
+  let directory = DataRoot.unwrap (dataRoot config)
+  present <- if help config then pure True else Directory.doesDirectoryExist directory
+  config <$ Monad.unless present (Exception.throwIO (InvalidOption.MkInvalidOption ("not a data directory: " <> directory)))
 
 -- | The value an option's argument parses as, or 'InvalidOption.InvalidOption'
 -- saying `problem` where it parses as none.

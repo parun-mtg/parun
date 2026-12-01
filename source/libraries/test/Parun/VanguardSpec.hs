@@ -23,6 +23,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
@@ -182,7 +183,7 @@ ofChosenType chosen gs =
 elfTokens :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 elfTokens pid gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Elf Token"))) (Game.zoneMembers Zone.Battlefield pid gs)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Vanguard" $ do
   -- CR 902.3 / CR 313.2: the card is placed beside the library before the game
   -- begins, which is the command zone, and it is NOT one of the deck's cards --

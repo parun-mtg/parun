@@ -1,5 +1,6 @@
 module Parun.Codec.PlayerActsTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerActsTrigger" $ do
   -- Matoya, Archon Elder: every time writes no frequency key.
   Spec.it s "writes no frequency for EveryTime" $

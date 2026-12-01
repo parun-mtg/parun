@@ -1,6 +1,7 @@
 module Parun.Codec.ActiveCopyCastSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -16,7 +17,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveCopyCast" $ do
   -- CR 601.3 / 707.12, Discord, Lord of Disharmony's row. Distinct numbers in
   -- every numeric field, so a swap cannot pass.

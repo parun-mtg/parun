@@ -1,5 +1,6 @@
 module Parun.Codec.ExilePlayPermissionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TapState as TapState
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ExilePlayPermission" $ do
   -- CR 716.3d: the Adventure permission, whose duration CR 400.7 ends, stored as
   -- Never, and no CR 118.14 rider. `origin` is what CR 716.3d's closing clause

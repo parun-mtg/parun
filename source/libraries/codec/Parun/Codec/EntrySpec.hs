@@ -2,6 +2,7 @@ module Parun.Codec.EntrySpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Entry as Entry
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -12,7 +13,7 @@ import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.LifeIs as LifeIs.Type
 import qualified Parun.Types.Move as Move.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Entry" $ do
   Spec.it s "a move is under do" $
     Common.assertCodec s Entry.codec (Entry.Type.Do Move.Type.Pass) " {\"do\":\"Pass\"} "

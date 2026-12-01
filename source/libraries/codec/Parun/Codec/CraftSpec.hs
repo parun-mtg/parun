@@ -1,5 +1,6 @@
 module Parun.Codec.CraftSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Craft as Craft
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -21,7 +22,7 @@ import qualified Parun.Types.ManaType as ManaType
 codec :: Codec.Codec (Craft.Craft Keyword.Keyword)
 codec = Craft.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Craft" $ do
   -- CR 702.167a: Tithing Blade's "Craft with creature {4}{B}".
   Spec.it s "MkCraft" $

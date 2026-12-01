@@ -2,6 +2,7 @@ module Parun.Codec.TriggerConditionSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TriggerCondition as TriggerCondition
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -114,7 +115,7 @@ import qualified Parun.Types.Zone as Zone
 -- | At least one case per TriggerCondition constructor. RoomFullyUnlocked gets
 -- two, one per PlayerRelation, since CR 109.5's "you" against "an opponent" is
 -- the whole of that payload.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
   -- CR 603.6a; Parun.Codec.EntersTriggerSpec has the fields.
   Spec.it s "Enters" $

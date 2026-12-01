@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.RemoveCountersAmong as RemoveCountersAmong.Codec
@@ -309,7 +310,7 @@ constCodec v =
       Codec.schema = Codec.schema Common.text
     }
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Effect" $ do
   -- Every ObjectRef arm has to survive the trip through the payload.
   Spec.it s "DealDamage round-trips all three ObjectRef arms" $ do

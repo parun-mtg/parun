@@ -3,6 +3,7 @@ module Parun.Codec.CopyExceptionSpec where
 import qualified Data.Either as Either
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CopyException as CopyException
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -25,7 +26,7 @@ import qualified Parun.Types.Supertype as Supertype
 -- asymmetric case below is what actually pins the pair's order -- as Dack's
 -- Duplicate's two unequal keywords pin the CR 707.9a arm's ascending array, and
 -- two unequal card types the type arm's, where Phyrexian Metamorph names one.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CopyException" $ do
   Spec.it s "SetPowerToughness round-trips" $
     Common.assertCodec

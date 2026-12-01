@@ -28,7 +28,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Exceptions.AssertionFailed as AssertionFailed
-import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.JsonCodec.Codec as Codec
@@ -41,6 +40,7 @@ import qualified Parun.Test.Config as Config
 import qualified Parun.Test.Context as Context
 import qualified Parun.Test.Display as Display
 import qualified Parun.Test.Flag as Flag
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Key as Key.Type
 import qualified System.Environment as Environment
 import qualified System.Exit as Exit
@@ -53,26 +53,17 @@ data Case = MkCase
     action :: IO ()
   }
 
--- | What a case came to; a failure carries its message and, for an assertion,
--- where it was made.
+-- | What a case came to; a failure carries its message.
 data Outcome
   = Passed
-  | Failed Text.Text (Maybe Site)
+  | Failed Text.Text
   deriving (Eq, Show)
 
--- | Where an assertion was made: its file, as the build names it, and line.
-data Site = MkSite
-  { sourceFile :: Text.Text,
-    sourceLine :: Natural.Type.Natural
-  }
-  deriving (Eq, Show)
-
--- | One case as it ran: its dotted path, why it failed if it did and where,
--- and how long it took.
+-- | One case as it ran: its dotted path, why it failed if it did, and how long
+-- it took.
 data Result = MkResult
   { title :: Text.Text,
     failure :: Maybe Text.Text,
-    site :: Maybe Site,
     nanoseconds :: Natural.Type.Natural
   }
   deriving (Eq, Show)
@@ -85,19 +76,12 @@ data Report = MkReport
   }
   deriving (Eq, Show)
 
-siteCodec :: Codec.Codec Site
-siteCodec = Fields.object $ do
-  f <- Fields.required "file" Common.text sourceFile
-  l <- Fields.required "line" Common.natural sourceLine
-  pure MkSite {sourceFile = f, sourceLine = l}
-
 resultCodec :: Codec.Codec Result
 resultCodec = Fields.object $ do
   t <- Fields.required "name" Common.text title
   f <- Fields.defaulted "failure" Nothing (Common.maybe Common.text) failure
-  w <- Fields.defaulted "site" Nothing (Common.maybe siteCodec) site
   n <- Fields.required "nanoseconds" Common.natural nanoseconds
-  pure MkResult {title = t, failure = f, site = w, nanoseconds = n}
+  pure MkResult {title = t, failure = f, nanoseconds = n}
 
 reportCodec :: Codec.Codec Report
 reportCodec = Fields.object $ do
@@ -122,26 +106,25 @@ data Screen = MkScreen
   deriving (Eq, Show)
 
 -- | Registers each case under the groups around it; a failed assertion throws
--- 'AssertionFailed.AssertionFailed', its call stack without the frames called
--- from inside "Parun.Spec", which every assertion shares.
+-- 'AssertionFailed.AssertionFailed' with its call stack.
 runner :: (Monad n) => Spec.Spec IO (Writer.WriterT (Seq.Seq Case) n)
 runner =
   Spec.MkSpec
-    { Spec.assertFailure = \m -> Exception.throwIO . AssertionFailed.MkAssertionFailed (Text.pack m) . filter ((/= "Parun.Spec") . Stack.srcLocModule . snd) $ Stack.getCallStack Stack.callStack,
+    { Spec.assertFailure = \m -> Exception.throwIO $ AssertionFailed.MkAssertionFailed (Text.pack m) Stack.callStack,
       Spec.describe = \s -> Writer.censor (fmap (\c -> c {path = Text.pack s : path c})),
       Spec.it = \s a -> Writer.tell . Seq.singleton $ MkCase {path = [Text.pack s], action = a}
     }
 
--- | Parses the command line, collects the cases, runs the selected ones and
--- exits with the outcome.
-main :: IO (Seq.Seq Case) -> IO ()
+-- | Parses the command line, collects the cases from the data directory it
+-- names, runs the selected ones and exits with the outcome.
+main :: (Stack.HasCallStack) => (DataRoot.DataRoot -> IO (Seq.Seq Case)) -> IO ()
 main collect = do
   arguments <- Environment.getArgs
-  context <- Exception.catches (Flag.fromArguments arguments >>= Config.fromFlags >>= Context.fromConfig) (CommandLine.refusals Flag.usage)
+  context <- Exception.catches (Flag.fromArguments arguments >>= Config.fromFlags >>= CommandLine.withData Config.help Config.dataRoot >>= Context.fromConfig) (CommandLine.refusals Flag.usage)
   IO.hSetBuffering IO.stdout IO.LineBuffering
   let options = Context.config context
       s = Context.key context
-  cases <- collect
+  cases <- collect (Config.dataRoot options)
   Monad.when (Config.list options) $ do
     Foldable.traverse_ (TextIO.putStrLn . name) . filter (selected options) $ Foldable.toList cases
     Exit.exitSuccess
@@ -183,8 +166,8 @@ run report options cases = do
             before <- Clock.getMonotonicTimeNSec
             outcome <- runCase (Config.timeout options) c
             after <- Clock.getMonotonicTimeNSec
-            let (f, w) = failed outcome
-                result = MkResult {title = name c, failure = f, site = w, nanoseconds = Word64.toNatural after - Word64.toNatural before}
+            let f = failed outcome
+                result = MkResult {title = name c, failure = f, nanoseconds = Word64.toNatural after - Word64.toNatural before}
             IORef.atomicModifyIORef' finished $ \rs -> (result : rs, ())
             report result
             Monad.when (Config.failFast options && Maybe.isJust f) $ IORef.atomicWriteIORef queue []
@@ -197,11 +180,11 @@ run report options cases = do
   Foldable.traverse_ Concurrent.takeMVar dones
   fmap reverse $ IORef.readIORef finished
 
--- | A failure's message and site.
-failed :: Outcome -> (Maybe Text.Text, Maybe Site)
+-- | A failure's message.
+failed :: Outcome -> Maybe Text.Text
 failed outcome = case outcome of
-  Passed -> (Nothing, Nothing)
-  Failed m w -> (Just m, w)
+  Passed -> Nothing
+  Failed m -> Just m
 
 summarize :: [Result] -> Summary
 summarize ran = MkSummary {total = Natural.length ran, failures = Natural.length $ Maybe.mapMaybe failure ran}
@@ -212,8 +195,7 @@ ordered options s cases = State.evalState (Generator.shuffle . filter (selected 
 
 -- | Runs one case under the budget, if there is one. Any exception fails it
 -- with its own message, not the context GHC wraps it in, and so does a message
--- that throws while it is rendered; a failed assertion also says where it was
--- made.
+-- that throws while it is rendered.
 runCase :: Maybe Natural.Type.Natural -> Case -> IO Outcome
 runCase limit c = do
   result <- Exception.try $ case limit of
@@ -221,17 +203,10 @@ runCase limit c = do
     Just us -> Timeout.timeout (Natural.toIntSaturating us) $ action c
   case result of
     Right (Just ()) -> pure Passed
-    Right Nothing -> pure $ Failed (Text.pack "timed out") Nothing
-    Left problem@(Exception.SomeException e) -> do
+    Right Nothing -> pure $ Failed (Text.pack "timed out")
+    Left (Exception.SomeException e) -> do
       rendered <- Exception.try . Exception.evaluate . Text.pack $ Exception.displayException e
-      pure $ Failed (either unrendered id rendered) (siteOf =<< Exception.fromException problem)
-
--- | Where an assertion was made: the outermost frame of its call stack, which
--- is the case's own line unless a helper without a call stack stands between.
-siteOf :: AssertionFailed.AssertionFailed -> Maybe Site
-siteOf a = case reverse $ AssertionFailed.frames a of
-  [] -> Nothing
-  (_, loc) : _ -> Just MkSite {sourceFile = Text.replace (Text.pack "\\") (Text.pack "/") . Text.pack $ Stack.srcLocFile loc, sourceLine = Int.toNaturalSaturating $ Stack.srcLocStartLine loc}
+      pure $ Failed (either unrendered id rendered)
 
 unrendered :: Exception.SomeException -> Text.Text
 unrendered _ = Text.pack "threw an exception whose message also threw"
@@ -245,7 +220,7 @@ failureLine t m = Text.intercalate (Text.pack "\n  ") $ Text.lines (Text.pack "F
 -- line beneath, redrawn in place with a
 -- carriage return after a failure, at the last case, and otherwise at most
 -- every tenth of a second. The caller holds the lock.
-shown :: (Text.Text -> IO ()) -> Display.Display -> Natural.Type.Natural -> Word.Word64 -> IORef.IORef Screen -> Result -> IO ()
+shown :: (Stack.HasCallStack) => (Text.Text -> IO ()) -> Display.Display -> Natural.Type.Natural -> Word.Word64 -> IORef.IORef Screen -> Result -> IO ()
 shown write how count started screen result = do
   now <- Clock.getMonotonicTimeNSec
   before <- IORef.readIORef screen
@@ -254,7 +229,7 @@ shown write how count started screen result = do
   Foldable.for_ (failure result) $ \m -> do
     Monad.when (Display.live how) . write . erased $ width before
     write $ failureLine (title result) m <> Text.pack "\n"
-    Monad.when (Display.annotated how) . write $ annotation (title result) (site result) m <> Text.pack "\n"
+    Monad.when (Display.annotated how) . write $ annotation (title result) m <> Text.pack "\n"
   if Display.live how && due
     then do
       let line = progressLine count tally . Word64.toNatural $ now - started
@@ -263,13 +238,13 @@ shown write how count started screen result = do
     else IORef.writeIORef screen before {counted = tally}
 
 -- | A failure as a GitHub Actions workflow command, which the run's page
--- shows as an error annotation, on its file and line when it has a site.
-annotation :: Text.Text -> Maybe Site -> Text.Text -> Text.Text
-annotation t w m =
-  let located = foldMap (\x -> [Text.pack "file=" <> property (sourceFile x), Text.pack ("line=" <> show (sourceLine x))]) w
-   in Text.pack "::error " <> Text.intercalate (Text.pack ",") (located <> [Text.pack "title=" <> property t]) <> Text.pack "::" <> escaped m
+-- shows as an error annotation on the run's summary.
+annotation :: (Stack.HasCallStack) => Text.Text -> Text.Text -> Text.Text
+annotation t m = Text.pack "::error title=" <> property t <> Text.pack "::" <> escaped m
   where
+    escaped :: (Stack.HasCallStack) => Text.Text -> Text.Text
     escaped = Text.replace (Text.pack "\n") (Text.pack "%0A") . Text.replace (Text.pack "\r") (Text.pack "%0D") . Text.replace (Text.pack "%") (Text.pack "%25")
+    property :: (Stack.HasCallStack) => Text.Text -> Text.Text
     property = Text.replace (Text.pack ",") (Text.pack "%2C") . Text.replace (Text.pack ":") (Text.pack "%3A") . escaped
 
 -- | Blanks a progress line this wide, leaving the cursor at its start.
@@ -285,11 +260,12 @@ progressLine count tally elapsed =
 
 -- | A command running only the cases that failed, one pattern each, when any
 -- did.
-rerunLine :: [Result] -> Maybe Text.Text
+rerunLine :: (Stack.HasCallStack) => [Result] -> Maybe Text.Text
 rerunLine ran = case List.sort [title r | r <- ran, Maybe.isJust (failure r)] of
   [] -> Nothing
   failing -> Just . Text.unwords $ Text.pack "Rerun the failures with: cabal run parun -- test" : foldMap (\t -> [Text.pack "-p", quoted t]) failing
   where
+    quoted :: (Stack.HasCallStack) => Text.Text -> Text.Text
     quoted t = Text.pack "'" <> Text.replace (Text.pack "'") (Text.pack "'\\''") t <> Text.pack "'"
 
 succeeded :: Summary -> Bool

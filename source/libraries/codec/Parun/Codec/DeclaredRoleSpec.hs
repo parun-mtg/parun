@@ -1,5 +1,6 @@
 module Parun.Codec.DeclaredRoleSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DeclaredRole as DeclaredRole
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
@@ -11,7 +12,7 @@ import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
   Spec.it s "Attacked anything" $
     Common.assertCodec

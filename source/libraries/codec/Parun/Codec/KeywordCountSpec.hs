@@ -1,5 +1,6 @@
 module Parun.Codec.KeywordCountSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordCount as KeywordCount
 import qualified Parun.JsonCodec.Codec as Codec
@@ -23,7 +24,7 @@ import qualified Parun.Types.Zone as Zone
 codec :: Codec.Codec (KeywordCount.KeywordCount Keyword.Keyword)
 codec = KeywordCount.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.KeywordCount" $ do
   -- CR 702.181a: Dalkovan Packbeasts' mobilize 3.
   Spec.it s "Fixed carries its N" $

@@ -1,12 +1,13 @@
 module Parun.Codec.ThrowResultSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ThrowResult as ThrowResult
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.ThrowResult as ThrowResult
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ThrowResult" $ do
   Spec.it s "CoinCameUp" $
     Common.assertCodec

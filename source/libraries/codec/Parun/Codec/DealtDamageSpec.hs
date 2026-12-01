@@ -1,5 +1,6 @@
 module Parun.Codec.DealtDamageSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DealtDamage as DealtDamage
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
@@ -11,7 +12,7 @@ import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DealtDamage" $ do
   Spec.it s "any damage omits the kind" $
     Common.assertCodec

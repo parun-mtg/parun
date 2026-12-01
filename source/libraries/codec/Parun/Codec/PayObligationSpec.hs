@@ -1,11 +1,12 @@
 module Parun.Codec.PayObligationSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PayObligation as PayObligation
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PayObligation as PayObligation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PayObligation" $ do
   -- CR 118.12a's limb, which is every card in the pool but Standstill.
   Spec.it s "Optional" $

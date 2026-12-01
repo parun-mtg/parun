@@ -1,5 +1,6 @@
 module Parun.Codec.DrawRSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DrawR as DrawR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DrawR" $ do
   -- CR 614.11 / 121.6: Words of Worship.
   Spec.it s "MkDrawR" $

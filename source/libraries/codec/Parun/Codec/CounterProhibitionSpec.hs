@@ -1,5 +1,6 @@
 module Parun.Codec.CounterProhibitionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterProhibition as CounterProhibition
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterProhibition" $ do
   -- Prowling Serpopard's "creature spells you control can't be countered":
   -- every counterer, the defaulted key left out.

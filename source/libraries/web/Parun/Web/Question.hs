@@ -1381,17 +1381,20 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
       concat
         [ let attrs = [Element.attr "id" mark | k == 0, Just mark <- [marked]]
            in case indices of
+                [] -> []
                 [i] -> [toggle attrs g i label]
-                _ ->
+                first : _ ->
                   let chosen = filter (\i -> Set.member (g, i) picked) indices
+                      lastChosen = snd <$> List.unsnoc chosen
                       full = Natural.length (filter ((== g) . fst) (Set.toList picked)) >= room
-                      next = case filter (\i -> not (Set.member (g, i) picked)) indices of
-                        i : _ | null chosen || not full -> i
-                        _ -> List.last chosen
+                      next = case (lastChosen, filter (\i -> not (Set.member (g, i) picked)) indices) of
+                        (Just i, unpicked) | full || null unpicked -> i
+                        (_, i : _) -> i
+                        _ -> first
                       named = label <> many (length indices)
                    in pressable [] attrs (if null chosen then "false" else if length chosen == length indices then "true" else "mixed") (MkToggle g next) (Mana.rich ((if null chosen then Text.empty else Text.pack (show (length chosen) <> " of ")) <> named))
-                        : [ Element.el "button" [] [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack "One fewer " <> foldMap Html.spoken (Mana.rich named)), Element.on "click" (MkToggle g (List.last chosen))] [Element.string "\x2212"]
-                          | not (null chosen)
+                        : [ Element.el "button" [] [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack "One fewer " <> foldMap Html.spoken (Mana.rich named)), Element.on "click" (MkToggle g i)] [Element.string "\x2212"]
+                          | Just i <- [lastChosen]
                           ]
         | (k, (indices, label, _)) <- zip [0 :: Int ..] (collapsed (const True) labelled)
         ]

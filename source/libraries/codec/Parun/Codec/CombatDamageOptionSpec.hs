@@ -1,11 +1,12 @@
 module Parun.Codec.CombatDamageOptionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CombatDamageOption as CombatDamageOption
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CombatDamageOption" $ do
   Spec.it s "AsThoughUnblocked" $
     Common.assertCodec s CombatDamageOption.codec CombatDamageOption.Type.AsThoughUnblocked " \"AsThoughUnblocked\" "

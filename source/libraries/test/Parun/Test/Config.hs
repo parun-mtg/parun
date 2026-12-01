@@ -5,20 +5,23 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Char as Char
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
 import qualified Parun.Play.Key as Key
 import qualified Parun.Test.Flag as Flag
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Key as Key.Type
 import qualified Text.Read as Read
 
 -- | The substrings selecting cases (any of them; every case when none), the
 -- per-case budget in microseconds, the shuffle's seed, where to write the
 -- run's report, whether to list the selected cases instead of running them,
--- whether to stop at the first failure, and whether to print the usage
--- instead.
+-- whether to stop at the first failure, the data directory the specs read,
+-- and whether to print the usage instead.
 data Config = MkConfig
   { patterns :: [Text.Text],
     timeout :: Maybe Natural.Natural,
@@ -26,21 +29,23 @@ data Config = MkConfig
     json :: Maybe FilePath,
     list :: Bool,
     failFast :: Bool,
+    dataRoot :: DataRoot.DataRoot,
     help :: Bool
   }
   deriving (Eq, Show)
 
 -- | The config of a command line with no flags.
 initial :: Config
-initial = MkConfig {patterns = [], timeout = Nothing, seed = Nothing, json = Nothing, list = False, failFast = False, help = False}
+initial = MkConfig {patterns = [], timeout = Nothing, seed = Nothing, json = Nothing, list = False, failFast = False, dataRoot = CommandLine.defaultData, help = False}
 
 -- | The config the flags ask for, each in turn over 'initial'; throws at the
 -- first whose argument is no good.
-fromFlags :: (Catch.MonadThrow m) => [Flag.Flag] -> m Config
+fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> m Config
 fromFlags = Monad.foldM applyFlag initial
 
-applyFlag :: (Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
+applyFlag :: (Stack.HasCallStack, Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag = case flag of
+  Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
   Flag.FailFast b -> pure config {failFast = b}
   Flag.Help b -> pure config {help = b}
   Flag.Json file -> pure config {json = Just file}
@@ -49,7 +54,8 @@ applyFlag config flag = case flag of
   Flag.Seed k -> maybe (invalid $ "not a seed: " <> k) (\x -> pure config {seed = Just x}) . Key.fromHex $ Text.pack k
   Flag.Timeout d -> maybe (invalid $ "not a duration: " <> d) (\n -> pure config {timeout = Just n}) $ duration d
   where
-    invalid problem = Catch.throwM $ InvalidOption.MkInvalidOption problem
+    invalid :: (Stack.HasCallStack, Catch.MonadThrow m1) => String -> m1 a
+    invalid problem = Stack.withFrozenCallStack (Catch.throwM $ InvalidOption.MkInvalidOption problem)
 
 -- | A duration in microseconds: a count of seconds, or of the unit it ends in.
 duration :: String -> Maybe Natural.Natural
@@ -68,4 +74,4 @@ duration s = do
 -- | `parun test` as tab completion sees it.
 command :: Command.Command
 command =
-  (Command.new "test" Flag.flags) {Command.values = [("json", Value.MkFiles)]}
+  (Command.new "test" Flag.flags) {Command.values = [("data", Value.MkFiles), ("json", Value.MkFiles)]}

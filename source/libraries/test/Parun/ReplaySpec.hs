@@ -1,4 +1,5 @@
 {-# LANGUAGE GADTs #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers Parun.Engine.Replay: record/replay transcript round-trips.
 module Parun.ReplaySpec where
@@ -11,6 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Decide as Decide
@@ -100,6 +102,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prompt as Prompt
@@ -144,7 +147,7 @@ oneMana color =
           ManaOption.steps = [(Mint.intrinsicManaClause (ManaType.Colored color), yield)]
         }
 
-combatReplaySpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+combatReplaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 combatReplaySpec s =
   let decider = Decide.deciderFor S.alice (Setup.emptyGame S.bothPlayers)
       oid = ObjectId.MkObjectId 7
@@ -327,7 +330,8 @@ combatReplaySpec s =
         -- transcript must not confuse with ChooseCopyTarget above -- a shared
         -- Response constructor would replay a declined copy as a declined enlist.
         Spec.it s "ChooseEnlist records and replays a Maybe ObjectId, and rejects a copy target's answer" $ do
-          let p = Prompt.ChooseEnlist decider S.alice oid (NonEmpty.fromList [ObjectId.MkObjectId 8])
+          let p :: Prompt.Prompt (Maybe ObjectId.ObjectId)
+              p = Prompt.ChooseEnlist decider S.alice oid (NonEmpty.fromList [ObjectId.MkObjectId 8])
               answer = Just (ObjectId.MkObjectId 8)
               other = Prompt.ChooseCopyTarget decider S.alice oid [ObjectId.MkObjectId 8]
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
@@ -336,8 +340,10 @@ combatReplaySpec s =
         -- CR 706.2b: a Die creature or the die under way; ChooseEnlist is the
         -- foil of the same Maybe-ObjectId head.
         Spec.it s "ChooseRerolledDie records and replays a Maybe ObjectId, and rejects an enlist answer" $ do
-          let p = Prompt.ChooseRerolledDie decider S.alice oid (NonEmpty.fromList [ObjectId.MkObjectId 8])
+          let p :: Prompt.Prompt (Maybe ObjectId.ObjectId)
+              p = Prompt.ChooseRerolledDie decider S.alice oid (NonEmpty.fromList [ObjectId.MkObjectId 8])
               answer = Just (ObjectId.MkObjectId 8)
+              other :: Prompt.Prompt (Maybe ObjectId.ObjectId)
               other = Prompt.ChooseEnlist decider S.alice oid (NonEmpty.fromList [ObjectId.MkObjectId 8])
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith s "declining round trips" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
@@ -2440,9 +2446,10 @@ concedeAnswer p = case p of
 -- 103.3's shuffles, CR 103.5's mulligan decisions, CR 117's action choices and
 -- CR 514.1's cleanup discards -- the spell count is what keeps a hand over
 -- seven, so trimming it below the land count loses the discards.
-shortRed :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
+shortRed :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 shortRed s registry = do
-  let fetch = S.printingOf s registry
+  let fetch :: String -> m Printing.Printing
+      fetch = S.printingOf s registry
   mountain <- fetch "Mountain"
   piker <- fetch "Goblin Piker"
   birdMaiden <- fetch "Bird Maiden"
@@ -2457,7 +2464,7 @@ shortRed s registry = do
 -- playLandAnswer (whose choices differ from Replay's exhausted-transcript
 -- fallback, keeping the assertions below honest: the transcript has to
 -- actually carry the decisions).
-recordedGame :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, Game.Type.Game Result.Result, GameState.GameState, [Response.Response])
+recordedGame :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, Game.Type.Game Result.Result, GameState.GameState, [Response.Response])
 recordedGame s registry = do
   matchup <- shortRed s registry
   let start = Setup.emptyGame (fmap fst matchup)
@@ -2465,7 +2472,7 @@ recordedGame s registry = do
       ((_, recorded), transcript) = Replay.record S.playLandAnswer start game
   pure (start, game, recorded, transcript)
 
-replaySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+replaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 replaySpec s registry =
   Spec.describe s "Replay" $ do
     Spec.it s "replaying a recorded game reproduces the final state" $ do
@@ -2496,7 +2503,7 @@ replaySpec s registry =
     -- to answer, and nothing after it can be trusted.
     Spec.it s "a truncated transcript reports where it ran out" $ do
       (start, game, _, transcript) <- recordedGame s registry
-      let (_, desync) = Replay.replay (List.init transcript) start game
+      let (_, desync) = Replay.replay (foldMap fst (List.unsnoc transcript)) start game
       case desync of
         Just (Desync.Exhausted _) -> pure ()
         _ -> Spec.assertFailure s ("expected an Exhausted report, got " <> show desync)
@@ -2572,7 +2579,7 @@ replaySpec s registry =
       Spec.assertEqWith s "a looked-up card does not decode as names" (Replay.decode p (Response.LookedUpCard Nothing)) Nothing
       Spec.assertEqWith s "a short transcript answers no names" (Replay.defaultAnswer p) []
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replay" $ do
   replaySpec s registry
   combatReplaySpec s
