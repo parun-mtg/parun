@@ -159,7 +159,8 @@ offerOf namer gs prompt = case prompt of
   -- CR 404.3: the batch, from the top down as it would land.
   Prompt.ArrangeGraveyardArrivals _ _ batch -> fields [("from", objects namer batch)]
   Prompt.DeclareAttackers _ _ attackers -> objects namer attackers
-  Prompt.DeclareBlockers _ _ blockers attackers -> fields [("blockers", objects namer blockers), ("attackers", objects namer attackers)]
+  -- CR 509.1b: each blocker beside the attackers it may block.
+  Prompt.DeclareBlockers _ _ blockers attackers -> fields [("blockers", Reply.encode (Reply.list (Reply.pairOf Reply.object (Reply.list Reply.object))) namer blockers), ("attackers", objects namer attackers)]
   Prompt.DividePiles _ _ creatures count -> fields [("from", objects namer creatures), ("count", natural count)]
   Prompt.ChooseTargets _ _ source slots ->
     fields

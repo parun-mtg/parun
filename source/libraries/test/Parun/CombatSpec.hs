@@ -208,7 +208,7 @@ attackMultiplePlayersSpec s registry = Spec.describe s "AttackMultiplePlayers" $
             blocking p = case p of
               Prompt.DeclareBlockers _ pid candidates attackers -> do
                 State.modify' (<> [(pid, attackers)])
-                pure (Map.fromList (fmap (\b -> (b, Set.fromList attackers)) candidates))
+                pure (Map.fromList (fmap (\(b, _) -> (b, Set.fromList attackers)) candidates))
               _ -> pure (S.identityAnswer p)
             (blocked, asked) =
               State.runState
@@ -764,7 +764,7 @@ luringAll lure mine theirs =
 -- what aggressiveAnswer cannot do: it puts them all on the first attacker.
 blockAll :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 blockAll attackers p = case p of
-  Prompt.DeclareBlockers _ _ mine _ -> Map.fromList (fmap (\b -> (b, Set.fromList attackers)) mine)
+  Prompt.DeclareBlockers _ _ mine _ -> Map.fromList (fmap (\(b, _) -> (b, Set.fromList attackers)) mine)
   _ -> S.aggressiveAnswer p
 
 -- CR 702.111b, proved by Boggart Brute ("Creature -- Goblin Warrior 3/2,
@@ -858,15 +858,16 @@ menaceSpec s registry = Spec.describe s "Menace" $ do
       _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
 
 -- Every Prompt.DeclareBlockers a declare blockers step raises on this board,
--- as the candidates it offered, each answered by blocking every attacker with
--- every candidate (an illegal answer is asked again once, then degrades).
-blockOffers :: GameState.GameState -> [[ObjectId.ObjectId]]
+-- as the candidates it offered with the attackers each may block, each answered
+-- by blocking every attacker with every candidate (an illegal answer is asked
+-- again once, then degrades).
+blockOffers :: GameState.GameState -> [[(ObjectId.ObjectId, [ObjectId.ObjectId])]]
 blockOffers gs =
-  let asking :: Prompt.Prompt r -> State.State [[ObjectId.ObjectId]] r
+  let asking :: Prompt.Prompt r -> State.State [[(ObjectId.ObjectId, [ObjectId.ObjectId])]] r
       asking p = case p of
         Prompt.DeclareBlockers _ _ candidates attackers -> do
           State.modify' (<> [candidates])
-          pure (Map.fromList (fmap (\b -> (b, Set.fromList attackers)) candidates))
+          pure (Map.fromList (fmap (\(b, _) -> (b, Set.fromList attackers)) candidates))
         _ -> pure (S.identityAnswer p)
    in State.execState (Engine.runGame asking gs (Combat.declareBlockers S.manaPerformer)) []
 
@@ -881,22 +882,30 @@ blockOfferSpec s registry = Spec.describe s "BlockOffer" $ do
     let (alone, _, _) = attacking [drake] [barbarians]
     Spec.assertEqWith s "no creature can block the flier: no prompt" (blockOffers alone) []
     case attacking [drake] [barbarians, crow] of
-      (gs, _, [_, crowId]) -> Spec.assertEqWith s "a Storm Crow beside them is offered alone" (blockOffers gs) [[crowId]]
+      (gs, [drakeId], [_, crowId]) -> Spec.assertEqWith s "a Storm Crow beside them is offered alone" (blockOffers gs) [[(crowId, [drakeId])]]
       _ -> Spec.assertFailure s "fixture should give bob two creatures"
+  Spec.it s "CR 702.9b Balduvian Barbarians is offered the Goblin Piker but not the Wind Drake" $ do
+    drake <- S.printingOf s registry "Wind Drake"
+    piker <- S.printingOf s registry "Goblin Piker"
+    barbarians <- S.printingOf s registry "Balduvian Barbarians"
+    crow <- S.printingOf s registry "Storm Crow"
+    case attacking [drake, piker] [barbarians, crow] of
+      (gs, [drakeId, pikerId], [barbariansId, crowId]) -> Spec.assertEqWith s "each blocker beside its own attackers" (blockOffers gs) [[(barbariansId, [pikerId]), (crowId, [drakeId, pikerId])]]
+      _ -> Spec.assertFailure s "fixture should give alice two attackers and bob two creatures"
   Spec.it s "CR 702.111b one creature is not asked to block a menace attacker, two are" $ do
     brute <- S.printingOf s registry "Boggart Brute"
     piker <- S.printingOf s registry "Goblin Piker"
     let (one, _, _) = attacking [brute] [piker]
     Spec.assertEqWith s "a lone Piker: no prompt" (blockOffers one) []
     let (two, _, pikers) = attacking [brute] [piker, piker]
-    Spec.assertEqWith s "two Pikers block it together: both offered" (blockOffers two) [pikers]
+    Spec.assertEqWith s "two Pikers block it together: both offered" (fmap (fmap fst) (blockOffers two)) [pikers]
   Spec.it s "CR 506.5 Mogg Flunkies is not asked to block alone" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     flunkies <- S.printingOf s registry "Mogg Flunkies"
     let (lone, _, _) = attacking [piker] [flunkies]
     Spec.assertEqWith s "Flunkies alone: no prompt" (blockOffers lone) []
     let (paired, _, theirs) = attacking [piker] [flunkies, piker]
-    Spec.assertEqWith s "beside a Piker: both offered" (blockOffers paired) [theirs]
+    Spec.assertEqWith s "beside a Piker: both offered" (fmap (fmap fst) (blockOffers paired)) [theirs]
   -- The Crow must block the Lured Drake (CR 509.1c), so it is never the
   -- Barbarians' company against the menace Brute: the Barbarians' one block
   -- is in no declaration obeying the maximum.
@@ -907,7 +916,7 @@ blockOfferSpec s registry = Spec.describe s "BlockOffer" $ do
     crow <- S.printingOf s registry "Storm Crow"
     barbarians <- S.printingOf s registry "Balduvian Barbarians"
     case luring lure [drake, brute] [crow, barbarians] of
-      (gs, _, [crowId, _]) -> Spec.assertEqWith s "only the Crow is offered" (take 1 (blockOffers gs)) [[crowId]]
+      (gs, _, [crowId, _]) -> Spec.assertEqWith s "only the Crow is offered" (fmap (fmap fst) (take 1 (blockOffers gs))) [[crowId]]
       _ -> Spec.assertFailure s "fixture should give bob two creatures"
   Spec.it s "CR 509.1d a creature whose every block costs more than its controller can pay is not offered" $ do
     archangel <- S.printingOf s registry "Archangel of Tithes"
@@ -917,7 +926,7 @@ blockOfferSpec s registry = Spec.describe s "BlockOffer" $ do
     let (broke, _, _) = attacking [archangel, bears] [piker]
     Spec.assertEqWith s "no mana for the Archangel's {1}: no prompt" (blockOffers broke) []
     case attacking [archangel, bears] [piker] of
-      (gs, _, pikers) -> Spec.assertEqWith s "with a Forest the Piker is offered" (take 1 (blockOffers (withPermanents S.bob [forest] gs))) [pikers]
+      (gs, _, pikers) -> Spec.assertEqWith s "with a Forest the Piker is offered" (fmap (fmap fst) (take 1 (blockOffers (withPermanents S.bob [forest] gs)))) [pikers]
   -- Boggart Brute's menace needs both Bears, each owing the Archangel's {1}
   -- (CR 509.1d): every legal declaration holding a Bears owes {2} together.
   Spec.it s "CR 509.1d a creature whose every declaration costs more together than its controller can pay is not offered" $ do
@@ -927,7 +936,7 @@ blockOfferSpec s registry = Spec.describe s "BlockOffer" $ do
     forest <- S.printingOf s registry "Forest"
     let (gs, _, both) = attacking [archangel, brute] [bears, bears]
     Spec.assertEqWith s "one Forest pays one Bears' {1}, not both: no prompt" (blockOffers (withPermanents S.bob [forest] gs)) []
-    Spec.assertEqWith s "two Forests pay both: both offered" (take 1 (blockOffers (withPermanents S.bob [forest, forest] gs))) [both]
+    Spec.assertEqWith s "two Forests pay both: both offered" (fmap (fmap fst) (take 1 (blockOffers (withPermanents S.bob [forest, forest] gs)))) [both]
 
 -- Every Prompt.DeclareAttackers a declare attackers step raises on this board,
 -- as the candidates it offered, each answered by attacking with every candidate

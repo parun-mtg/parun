@@ -627,7 +627,7 @@ damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.
       fights rat blockers p = case p of
         Prompt.DeclareAttackers _ _ ids -> filter (== rat) ids
         Prompt.DeclareBlockers _ _ mine _ ->
-          Map.fromList (fmap (\b -> (b, Set.singleton rat)) (filter (\b -> elem b blockers) mine))
+          Map.fromList (fmap (\b -> (b, Set.singleton rat)) (filter (\b -> elem b blockers) (fmap fst mine)))
         Prompt.ChooseDefender {} -> S.bob
         _ -> S.identityAnswer p
       poisonOn = S.playerCounterOf PlayerCounterKind.Poison

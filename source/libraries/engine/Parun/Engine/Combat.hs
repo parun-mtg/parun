@@ -1747,6 +1747,12 @@ blockCeilingGiven board pid gs =
 -- none of them the only legal declaration is the empty one. couldAttack's
 -- twin.
 --
+-- Each comes with the attackers it may block, in `attackers`' order: the pairs
+-- CR 509.1b's pairwise restrictions allow and whose CR 509.1d cost alone its
+-- controller can pay.
+-- A sound filter, not a witness: menace, "can't block alone" and CR 509.1c's
+-- requirements judge the whole declaration, so legalBlockDeclaration still does.
+--
 -- CR 509.1's preamble makes a declaration whose CR 509.1f payment can't be
 -- made illegal, so a witness counts only when its CR 509.1d total is payable
 -- (blockTollsPayable). A pair whose share alone its controller can't pay is
@@ -1760,7 +1766,7 @@ blockCeilingGiven board pid gs =
 -- other together, which reaches that weight plus CR 509.1c's maximum exactly
 -- when a payable declaration containing the pair attains the maximum too
 -- (menace, Mogg Flunkies, Archangel of Tithes).
-declarableBlockers :: PlayerId -> GameState -> [ObjectId]
+declarableBlockers :: PlayerId -> GameState -> [(ObjectId, [ObjectId])]
 declarableBlockers pid gs =
   let board = Snapshot.whole gs
       pcs = Snapshot.projected board
@@ -1782,10 +1788,9 @@ declarableBlockers pid gs =
             witness = bestBlockDeclaration boosted limit most alone arity pcs able payable candidates attackers gs
          in requirementsMet boosted witness >= heavier + obeyed
       affordable blocker attacker = payable (Map.singleton blocker (Set.singleton attacker))
-      declarable blocker =
-        let pairs = filter (\attacker -> able blocker attacker && affordable blocker attacker) attackers
-         in blocking blocker || any (added blocker) pairs || any (reached blocker) pairs
-   in filter declarable candidates
+      pairs blocker = filter (\attacker -> able blocker attacker && affordable blocker attacker) attackers
+      declarable (blocker, blockable) = blocking blocker || any (added blocker) blockable || any (reached blocker) blockable
+   in filter declarable [(blocker, pairs blocker) | blocker <- candidates]
 
 -- CR 509.1d: the total cost to block of `pid`'s side's declaration, one toll
 -- per defending player over the creatures they control.

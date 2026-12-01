@@ -268,7 +268,7 @@ spec s registry = Spec.describe s "Search" $ do
 
   Spec.it s "CR 509.1 a restarted declaration of blockers asks its declarer again, offering the same creatures" $ do
     (gs, offered) <- capturing s registry 3 "a declaration of blockers" $ \asked -> case Asked.prompt asked of
-      Prompt.DeclareBlockers decider pid blockers attackers | Search.firstBlocks pid (Asked.game asked) && Search.searchable asked decider pid (Search.blocks blockers attackers) -> Just (Asked.game asked, (pid, blockers, attackers))
+      Prompt.DeclareBlockers decider pid blockers attackers | Search.firstBlocks pid (Asked.game asked) && Search.searchable asked decider pid (Search.blocks blockers) -> Just (Asked.game asked, (pid, blockers, attackers))
       _ -> Nothing
     Spec.assertEqWith s "the declarer and the creatures asked again" (declaresAgain (State.runStateT Engine.resumeTurnBasedAction gs)) (Just (Right offered))
 
@@ -457,7 +457,7 @@ spec s registry = Spec.describe s "Search" $ do
 
   Spec.it s "the search bot blocks a lone attacker at 1 life" $ do
     (gs, (decider, pid, blockers, attackers)) <- capturing s registry 3 "a declaration of blockers against one attacker" $ \asked -> case Asked.prompt asked of
-      Prompt.DeclareBlockers decider pid blockers attackers | length attackers == 1 && Search.firstBlocks pid (Asked.game asked) && Search.searchable asked decider pid (Search.blocks blockers attackers) -> Just (Asked.game asked, (decider, pid, blockers, attackers))
+      Prompt.DeclareBlockers decider pid blockers attackers | length attackers == 1 && Search.firstBlocks pid (Asked.game asked) && Search.searchable asked decider pid (Search.blocks blockers) -> Just (Asked.game asked, (decider, pid, blockers, attackers))
       _ -> Nothing
     declared <- traverse (searched s (Asked.MkAsked [] (atOneLife pid gs) (Prompt.DeclareBlockers decider pid blockers attackers))) [1 .. 4]
     Spec.assertBool s (all (\declaration -> all (\attacker -> any (Set.member attacker) (Map.elems declaration)) attackers) declared) "blocked in every seed"
@@ -772,7 +772,7 @@ twoIntoThree s registry = do
 
 -- The first declaration of blockers a program asks, every creature offered
 -- attacking and every other prompt answered by its default.
-untilBlocks :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (GameState.GameState, Decider.Decider, PlayerId.PlayerId, [ObjectId.ObjectId], [ObjectId.ObjectId])
+untilBlocks :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (GameState.GameState, Decider.Decider, PlayerId.PlayerId, [(ObjectId.ObjectId, [ObjectId.ObjectId])], [ObjectId.ObjectId])
 untilBlocks program = case program of
   Program.Then asked k -> case Asked.prompt asked of
     Prompt.DeclareBlockers decider pid blockers attackers -> Just (Asked.game asked, decider, pid, blockers, attackers)
@@ -987,7 +987,7 @@ atOneLife pid gs = gs {GameState.players = Map.adjust (\player -> player {Player
 
 -- The declarer and the creatures of the first combat declaration a program
 -- asks; Nothing if it asks anything else first.
-declaresAgain :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Either (PlayerId.PlayerId, [ObjectId.ObjectId]) (PlayerId.PlayerId, [ObjectId.ObjectId], [ObjectId.ObjectId]))
+declaresAgain :: Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Either (PlayerId.PlayerId, [ObjectId.ObjectId]) (PlayerId.PlayerId, [(ObjectId.ObjectId, [ObjectId.ObjectId])], [ObjectId.ObjectId]))
 declaresAgain program = case program of
   Program.Then asked _ -> case Asked.prompt asked of
     Prompt.DeclareAttackers _ pid candidates -> Just (Left (pid, candidates))

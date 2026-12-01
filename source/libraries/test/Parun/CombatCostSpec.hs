@@ -1594,7 +1594,7 @@ declineThenBlockAnswer p = case p of
       a : _ ->
         if asked == 0
           then Map.empty
-          else Map.fromList (fmap (\b -> (b, Set.singleton a)) mine)
+          else Map.fromList (fmap (\(b, _) -> (b, Set.singleton a)) mine)
   _ -> pure (S.identityAnswer p)
 
 -- CR 508.1's and CR 509.1's preambles reached through the ILLEGAL-declaration

@@ -1160,7 +1160,7 @@ answerDedicated decider asked =
                 Nothing -> failWith (Failure.MkActionNotOffered key verb offers)
             _ -> Nothing
         Prompt.Type.DeclareBlockers who _ blockers attackers -> do
-          let candidates = blockers <> attackers
+          let candidates = fmap fst blockers <> attackers
           key <- whenOf gs (Decider.unwrap who)
           offers <- describeAll gs candidates
           onEntry unscheduled key kind offers (takeUnqualified key kind) $ \verb -> case verb of
@@ -1497,7 +1497,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.DeclareAttackers _ _ attackers -> all (`elem` attackers) chosen
   Prompt.Type.DeclareBands _ _ attackers -> all (all (`elem` attackers)) chosen
   Prompt.Type.DividePiles _ _ creatures _ -> all (all (`elem` creatures)) chosen
-  Prompt.Type.DeclareBlockers _ _ blockers attackers -> all (`elem` blockers) (Map.keys chosen) && all (all (`elem` attackers)) chosen
+  Prompt.Type.DeclareBlockers _ _ blockers attackers -> all (`elem` fmap fst blockers) (Map.keys chosen) && all (all (`elem` attackers)) chosen
   Prompt.Type.ChooseTargets _ _ _ offered -> Map.isSubmapOfBy (\picked (_, legal) -> Set.isSubsetOf picked legal) chosen offered
   Prompt.Type.AnnounceTargets _ _ _ offered -> all (`Map.member` offered) (Map.keys chosen)
   Prompt.Type.AssignCombatDamage _ _ _ offered _ power -> Damage.wellFormedAssignment offered power chosen

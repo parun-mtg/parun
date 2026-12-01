@@ -659,14 +659,21 @@ cues request chosen focused =
       -- attacker it blocks.
       (blockers, attackers) = Maybe.fromMaybe ([], []) (blocks request)
       blockerCue oid = do
-        g <- List.elemIndex oid blockers
+        g <- List.elemIndex oid (fmap fst blockers)
         let gn = Int.toNaturalSaturating g
             assigned = any ((== gn) . fst) (Set.toList chosen)
         pure (Card.MkCue [if focused == Just gn then "focused" else "choosable"] (MkFocus gn) Nothing `withMark` ["blocking" | assigned])
+      -- CR 509.1b: only the attackers the focused blocker may block are
+      -- choosable, a group's options being that blocker's.
       attackerCue oid = do
-        i <- Int.toNaturalSaturating <$> List.elemIndex oid attackers
-        pure $ case focused of
-          Just g -> Card.MkCue ["attacking", if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing
+        Monad.guard (elem oid attackers)
+        let blockable g = foldMap snd (Maybe.listToMaybe (List.genericDrop g blockers))
+            pick = do
+              g <- focused
+              i <- List.elemIndex oid (blockable g)
+              pure (g, Int.toNaturalSaturating i)
+        pure $ case pick of
+          Just (g, i) -> Card.MkCue ["attacking", if Set.member (g, i) chosen then "chosen" else "choosable"] (MkToggle g i) Nothing
           Nothing -> Card.MkCue ["attacking"] (MkRead oid) Nothing
       objectCue o =
         let oid = ObjectView.object o
@@ -684,14 +691,23 @@ cues request chosen focused =
 withMark :: Card.Cue msg -> [String] -> Card.Cue msg
 withMark cue extra = cue {Card.marks = Card.marks cue <> extra}
 
--- | A block declaration's blockers and attackers, by id (CR 509.1a).
-blocks :: Request.Request -> Maybe ([ObjectId.ObjectId], [ObjectId.ObjectId])
+-- | A block declaration's blockers, each with the attackers it may block
+-- (CR 509.1b), and the attackers, by id (CR 509.1a).
+blocks :: Request.Request -> Maybe ([(ObjectId.ObjectId, [ObjectId.ObjectId])], [ObjectId.ObjectId])
 blocks request = do
   Monad.guard $ Question.kind (Request.question request) == Text.pack "DeclareBlockers"
   let offer = Question.offer (Request.question request)
-  blockers <- Protocol.field "blockers" offer >>= Protocol.arrayOf >>= traverse Offer.objectOf
+  blockers <- blockOffer offer >>= traverse (\(blocker, blockable) -> (,) <$> Offer.objectOf blocker <*> traverse Offer.objectOf blockable)
   attackers <- Protocol.field "attackers" offer >>= Protocol.arrayOf >>= traverse Offer.objectOf
   pure (blockers, attackers)
+
+-- | A DeclareBlockers offer's blockers, each beside the attackers it may block.
+blockOffer :: R.Reply -> Maybe [(R.Reply, [R.Reply])]
+blockOffer offer = do
+  blockers <- Protocol.field "blockers" offer >>= Protocol.arrayOf
+  Monad.forM blockers $ \entry -> case Protocol.arrayOf entry of
+    Just [blocker, blockable] -> (,) blocker <$> Protocol.arrayOf blockable
+    _ -> Nothing
 
 -- | Before a seat's question when the screen last showed another seat's,
 -- saying what the seat is asked (asking) and whom it decides for while it
@@ -865,12 +881,11 @@ picker request = do
       attackers <- Protocol.arrayOf offer
       pure $ MkPicker [uncurry (MkGroup (Text.pack "Choose attackers") (named attackers)) (every attackers) False Nothing] (Right . R.Array . concat) (Text.pack "Attack")
     "DeclareBlockers" -> do
-      blockers <- Protocol.field "blockers" offer >>= Protocol.arrayOf
-      attackers <- Protocol.field "attackers" offer >>= Protocol.arrayOf
+      blockers <- blockOffer offer
       pure $
         MkPicker
-          [uncurry (MkGroup (Offer.listedName shown blocker <> Text.pack " blocks") (named attackers)) (every attackers) False Nothing | blocker <- blockers]
-          (\chosen -> Right $ R.Array [R.Array [blocker, R.Array blocked] | (blocker, blocked) <- zip blockers chosen, not (null blocked)])
+          [uncurry (MkGroup (Offer.listedName shown blocker <> Text.pack " blocks") (named blockable)) (every blockable) False Nothing | (blocker, blockable) <- blockers]
+          (\chosen -> Right $ R.Array [R.Array [blocker, R.Array blocked] | ((blocker, _), blocked) <- zip blockers chosen, not (null blocked)])
           (Text.pack "Block")
     "ChooseTargets" -> do
       (source, slots) <- Offer.slotsOf question
