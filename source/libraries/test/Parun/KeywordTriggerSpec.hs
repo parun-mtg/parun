@@ -452,7 +452,7 @@ selfBlocksCreatureSpec s registry =
       blockSecond :: Prompt.Prompt r -> r
       blockSecond p = case p of
         Prompt.DeclareBlockers _ _ mine attackers -> case attackers of
-          _ : a : _ -> Map.fromList (fmap (\b -> (b, Set.singleton a)) mine)
+          _ : a : _ -> Map.fromList (fmap (\(b, _) -> (b, Set.singleton a)) mine)
           _ -> Map.empty
         _ -> S.aggressiveAnswer p
       board mine theirs = do

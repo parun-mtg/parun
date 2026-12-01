@@ -735,7 +735,7 @@ aggressiveAnswer p = case p of
   Prompt.DeclareAttackers _ _ ids -> ids
   Prompt.DeclareBlockers _ _ mine attackers -> case attackers of
     [] -> Map.empty
-    a : _ -> Map.fromList (fmap (\b -> (b, Set.singleton a)) mine)
+    a : _ -> Map.fromList (fmap (\(b, _) -> (b, Set.singleton a)) mine)
   _ -> identityAnswer p
 
 -- castAnswer's actions with aggressiveAnswer's combat: plays lands and casts

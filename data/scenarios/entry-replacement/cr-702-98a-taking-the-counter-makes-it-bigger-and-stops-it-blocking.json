@@ -142,7 +142,7 @@
             "kind": "DeclareBlockers",
             "offer": {
               "blockers": [
-                "$spider"
+                ["$spider", ["$piker"]]
               ],
               "attackers": [
                 "$piker"

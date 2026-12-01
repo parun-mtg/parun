@@ -129,7 +129,7 @@
             "kind": "DeclareBlockers",
             "offer": {
               "blockers": [
-                "$other"
+                ["$other", ["$warden"]]
               ],
               "attackers": [
                 "$warden"

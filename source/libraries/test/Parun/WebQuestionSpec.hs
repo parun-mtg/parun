@@ -1150,11 +1150,26 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "both" (Question.Web.step request (picking request [Question.Web.MkToggle 0 1, Question.Web.MkToggle 0 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]))
 
   Spec.it s "CR 509.1a blocks pair each blocker picked for with the attackers it blocks" $ do
-    let request = asking (Text.pack "DeclareBlockers") (R.Object [(Text.pack "blockers", R.Array [R.Text (Text.pack "$3"), R.Text (Text.pack "$4")]), (Text.pack "attackers", R.Array [R.Text (Text.pack "$1")])])
+    let request = asking (Text.pack "DeclareBlockers") (R.Object [(Text.pack "blockers", R.Array [R.Array [R.Text (Text.pack "$3"), R.Array [R.Text (Text.pack "$1")]], R.Array [R.Text (Text.pack "$4"), R.Array [R.Text (Text.pack "$1")]]]), (Text.pack "attackers", R.Array [R.Text (Text.pack "$1")])])
     Spec.assertEqWith s "one block" (Question.Web.step request (picking request [Question.Web.MkToggle 1 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Array [R.Text (Text.pack "$4"), R.Array [R.Text (Text.pack "$1")]]]))
     -- On the table, a blocker's tile is tapped first, then the attacker's.
-    Spec.assertEqWith s "table" (Question.Web.blocks request) (Just ([ObjectId.MkObjectId 3, ObjectId.MkObjectId 4], [ObjectId.MkObjectId 1]))
+    Spec.assertEqWith s "table" (Question.Web.blocks request) (Just ([(ObjectId.MkObjectId 3, [ObjectId.MkObjectId 1]), (ObjectId.MkObjectId 4, [ObjectId.MkObjectId 1])], [ObjectId.MkObjectId 1]))
     Spec.assertEqWith s "focus keeps picks" (Question.Web.step request (Set.singleton (1, 0)) (Question.Web.MkFocus 0) Text.empty) (Question.Web.MkPicking (Set.singleton (1, 0)))
+
+  Spec.it s "CR 509.1b a blocker is offered only the attackers it may block, on the table too" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (flier, gs1) = S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)
+        (walker, gs2) = S.addPermanent bears S.bob gs1
+        (grounded, gs3) = S.addPermanent bears S.alice gs2
+        (reacher, gs) = S.addPermanent bears S.alice gs3
+        ref oid = R.Text (Text.pack ("$" <> show (ObjectId.unwrap oid)))
+        request = asking (Text.pack "DeclareBlockers") (R.Object [(Text.pack "blockers", R.Array [R.Array [ref grounded, R.Array [ref walker]], R.Array [ref reacher, R.Array [ref flier, ref walker]]]), (Text.pack "attackers", R.Array [ref flier, ref walker])])
+        marksOn focused oid = fmap (Card.marks . Board.object (Question.Web.cues request Set.empty focused)) (List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor S.alice gs)))
+    Spec.assertEqWith s "each blocker's own attackers" (fmap (fmap (fmap fst . Question.Web.options) . Question.Web.groups) (Question.Web.picker request)) (Just [[ref walker], [ref flier, ref walker]])
+    Spec.assertEqWith s "the walker's block" (Question.Web.step request (picking request [Question.Web.MkToggle 0 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Array [ref grounded, R.Array [ref walker]]]))
+    Spec.assertEqWith s "the flier, not choosable for the grounded blocker" (marksOn (Just 0) flier) (Just ["attacking"])
+    Spec.assertEqWith s "the walker, choosable for it" (marksOn (Just 0) walker) (Just ["attacking", "choosable"])
+    Spec.assertEqWith s "the flier, choosable for the other" (marksOn (Just 1) flier) (Just ["attacking", "choosable"])
 
   Spec.it s "CR 601.2c targets are exactly each slot's count, sent by slot" $ do
     let slot = R.Text (Text.pack "target")
@@ -1224,7 +1239,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the amount chosen" [Html.spoken b | Html.MkElement node <- foldMap (Html.elements (Text.pack "button")) grouped, Html.propertyOf (Text.pack "aria-pressed") node == Just on, b <- [Html.MkElement node]] [Text.pack "1", Text.pack "2"]
     bears <- S.printingOf s registry "Grizzly Bears"
     let (blocker, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
-        blocking = asking (Text.pack "DeclareBlockers") (R.Object [(Text.pack "blockers", R.Array [R.Text (Text.pack "$3"), R.Text (Text.pack "$4")]), (Text.pack "attackers", R.Array [R.Text (Text.pack "$1")])])
+        blocking = asking (Text.pack "DeclareBlockers") (R.Object [(Text.pack "blockers", R.Array [R.Array [R.Text (Text.pack "$3"), R.Array [R.Text (Text.pack "$1")]], R.Array [R.Text (Text.pack "$4"), R.Array [R.Text (Text.pack "$1")]]]), (Text.pack "attackers", R.Array [R.Text (Text.pack "$1")])])
         current focus = [Html.content h | h@(Html.MkElement node) <- Html.elements (Text.pack "h3") (Html.element (Text.pack "div") [] (Question.Web.form blocking Map.empty Set.empty focus Text.empty)), Html.propertyOf (Text.pack "aria-current") node == Just on]
     Spec.assertEqWith s "no blocker focused" (current Nothing) []
     Spec.assertEqWith s "the focused blocker's section" (current (Just 1)) [heading <> Text.pack ": choose the attacker it blocks" | heading <- take 1 (drop 1 (fmap Html.content (Html.elements (Text.pack "h3") (Html.element (Text.pack "div") [] (Question.Web.form blocking Map.empty Set.empty Nothing Text.empty)))))]

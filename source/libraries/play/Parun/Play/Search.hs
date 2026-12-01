@@ -437,9 +437,9 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
               deal <- dealing pid (Asked.game asked)
               hold aim Nothing
               best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Attacked
-        Prompt.DeclareBlockers decider pid candidates attacked
-          | firstBlocks pid (Asked.game asked) && searchable asked decider pid (blocks candidates attacked),
-            Just choices <- NonEmpty.nonEmpty (blocks candidates attacked) -> do
+        Prompt.DeclareBlockers decider pid candidates _
+          | firstBlocks pid (Asked.game asked) && searchable asked decider pid (blocks candidates),
+            Just choices <- NonEmpty.nonEmpty (blocks candidates) -> do
               deal <- dealing pid (Asked.game asked)
               hold aim Nothing
               best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Blocked
@@ -890,8 +890,8 @@ decisionOf asked = case Asked.prompt asked of
     | searchable asked decider pid (options menu) -> (,) pid <$> NonEmpty.nonEmpty [(Acted action, action) | action <- options menu]
   Prompt.DeclareAttackers decider pid offered
     | searchable asked decider pid (attacks offered) -> (,) pid <$> NonEmpty.nonEmpty [(Attacked declared, declared) | declared <- attacks offered]
-  Prompt.DeclareBlockers decider pid candidates attacked
-    | searchable asked decider pid (blocks candidates attacked) -> (,) pid <$> NonEmpty.nonEmpty [(Blocked declared, declared) | declared <- blocks candidates attacked]
+  Prompt.DeclareBlockers decider pid candidates _
+    | searchable asked decider pid (blocks candidates) -> (,) pid <$> NonEmpty.nonEmpty [(Blocked declared, declared) | declared <- blocks candidates]
   _ -> Nothing
 
 -- | UCB1 over a node's legal edges, all tried, by availability (SO-ISMCTS):
@@ -1154,23 +1154,27 @@ attacks offered
   | 2 ^ length offered <= widest = List.subsequences offered
   | otherwise = ListUtils.nubOrd ([[], offered] <> fmap pure offered <> [List.delete oid offered | oid <- offered])
 
--- | The declarations of blockers searched, from the creatures offered and
--- the attackers they may block (CR 509.1a): every one blocking at most one
--- attacker each, where there are up to 'widest', else none, each blocker
+-- | The declarations of blockers searched, from the creatures offered, each
+-- with the attackers it may block (CR 509.1a-b): every one blocking at most
+-- one attacker each, where there are up to 'widest', else none, each blocker
 -- alone on each attacker, every blocker on each attacker, and each rotation
--- of the blockers over the attackers, every blocker blocking or one an attacker.
--- The engine judges each (CR 509.1b, 509.1c).
-blocks :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> [Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)]
-blocks candidates attacked
-  | (length attacked + 1) ^ length candidates <= widest = fmap (Map.fromList . Maybe.catMaybes) (traverse (\blocker -> Nothing : [Just (blocker, Set.singleton attacker) | attacker <- attacked]) candidates)
+-- of the blockers over the attackers, every blocker blocking or one an
+-- attacker, each dropping the pairs not offered. The engine judges each
+-- (CR 509.1b, 509.1c).
+blocks :: [(ObjectId.ObjectId, [ObjectId.ObjectId])] -> [Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)]
+blocks candidates
+  | product (fmap (toInteger . (+ 1) . length . snd) candidates) <= toInteger widest = fmap (Map.fromList . Maybe.catMaybes) (traverse (\(blocker, blockable) -> Nothing : [Just (blocker, Set.singleton attacker) | attacker <- blockable]) candidates)
   | otherwise =
-      let declared pairs = Map.fromList (fmap (fmap Set.singleton) pairs)
+      let blockers = fmap fst candidates
+          attacked = ListUtils.nubOrd (concatMap snd candidates)
+          offered blocker attacker = maybe False (elem attacker) (lookup blocker candidates)
+          declared pairs = Map.fromList [(blocker, Set.singleton attacker) | (blocker, attacker) <- pairs, offered blocker attacker]
           rotated k = drop k (cycle attacked)
        in ListUtils.nubOrd
             ( Map.empty
-                : [Map.singleton blocker (Set.singleton attacker) | blocker <- candidates, attacker <- attacked]
-                  <> [declared [(blocker, attacker) | blocker <- candidates] | attacker <- attacked]
-                  <> concat [[declared (zip candidates (rotated k)), declared (zip candidates (take (length attacked) (rotated k)))] | k <- [0 .. length attacked - 1]]
+                : [Map.singleton blocker (Set.singleton attacker) | (blocker, blockable) <- candidates, attacker <- blockable]
+                  <> [declared [(blocker, attacker) | blocker <- blockers] | attacker <- attacked]
+                  <> concat [[declared (zip blockers (rotated k)), declared (zip blockers (take (length attacked) (rotated k)))] | k <- [0 .. length attacked - 1]]
             )
 
 -- | The most declarations 'attacks' and 'blocks' search exhaustively, and

@@ -56,7 +56,7 @@
             "kind": "DeclareBlockers",
             "offer": {
               "blockers": [
-                "$bears"
+                ["$bears", ["$walker"]]
               ],
               "attackers": [
                 "$maiden",

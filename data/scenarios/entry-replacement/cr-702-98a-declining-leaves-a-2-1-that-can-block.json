@@ -156,8 +156,8 @@
             "kind": "DeclareBlockers",
             "offer": {
               "blockers": [
-                "$spider",
-                "Gore-House Chainwalker"
+                ["$spider", ["$piker"]],
+                ["Gore-House Chainwalker", ["$piker"]]
               ],
               "attackers": [
                 "$piker"

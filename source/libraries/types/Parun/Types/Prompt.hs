@@ -513,10 +513,11 @@ data Prompt r where
   -- exiled encoded on -- a "may", so declining is always an answer. Not
   -- ChooseTargets (CR 115.1).
   ChooseEncode :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt (Maybe ObjectId.ObjectId)
-  -- | CR 509.1: the legal blockers, then the attackers; the answer maps each
-  -- blocking creature to the set it blocks (CR 509.1a's one can be raised), a
-  -- non-blocker absent. Parun.Engine.Combat.legalBlockDeclaration judges it.
-  DeclareBlockers :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> Prompt (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
+  -- | CR 509.1: the legal blockers, each with the attackers CR 509.1b lets it
+  -- block, then the attackers; the answer maps each blocking creature to the
+  -- set it blocks (CR 509.1a's one can be raised), a non-blocker absent.
+  -- Parun.Engine.Combat.legalBlockDeclaration judges it.
+  DeclareBlockers :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, [ObjectId.ObjectId])] -> [ObjectId.ObjectId] -> Prompt (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
   -- | CR 700.3 / Camouflage: the defending player's creatures divided into
   -- this many piles, each set one pile and any of them empty (CR 700.3d).
   -- Filtered by Parun.Engine.Combat.dividePiles.

@@ -171,7 +171,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         o9 = ObjectId.MkObjectId 9
         slot = SlotName.MkSlotName (Text.pack "target")
     Spec.assertBool s (survives (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [o7, o9]) [o9]) "attackers"
-    Spec.assertBool s (survives (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.bob [o9] [o7]) (Map.singleton o9 (Set.singleton o7))) "blockers"
+    Spec.assertBool s (survives (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.bob [(o9, [o7])] [o7]) (Map.singleton o9 (Set.singleton o7))) "blockers"
     Spec.assertBool s (survives (Prompt.ChooseTargets (Decider.MkDecider S.alice) S.alice o7 (Map.singleton slot (1, Set.fromList [Recipient.ToPlayer S.bob, Recipient.ToCreature o9]))) (Map.singleton slot (Set.singleton (Recipient.ToPlayer S.bob)))) "targets"
   Spec.it s "CR 103.1 a seat on the line is asked to play first or draw before the game, with no view" $ do
     let asking replies = State.runState (Protocol.playOrDraw (Protocol.overLines (\line -> State.state (\(out, rest) -> (Maybe.listToMaybe rest, (out <> [line], drop 1 rest))))) S.bob (S.alice NonEmpty.:| [S.bob])) ([], fmap Text.pack replies)
@@ -831,7 +831,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     -- The Piker gives the Barbarians a legal block, so bob is asked at all.
     case S.combatBoardOf [drake, piker] [barbarians] of
       (gs, [flier, walker], [blocker]) -> do
-        let blocks = Protocol.encodeAnswer (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.bob [blocker] [flier, walker])
+        let blocks = Protocol.encodeAnswer (Prompt.DeclareBlockers (Decider.MkDecider S.bob) S.bob [(blocker, [walker])] [flier, walker])
             illegal = blocks (Map.singleton blocker (Set.singleton flier))
             replies = [Protocol.encodeAnswer (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [flier, walker]) [flier, walker], illegal, illegal, blocks Map.empty]
             (sent, after) = declaring replies gs

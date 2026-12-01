@@ -503,7 +503,7 @@ blockingAll attackers = blockingAs (const (Set.fromList attackers))
 -- Each blocker blocking the attackers `blocks` names for it.
 blockingAs :: (ObjectId.ObjectId -> Set.Set ObjectId.ObjectId) -> Prompt.Prompt a -> a
 blockingAs blocks p = case p of
-  Prompt.DeclareBlockers _ _ blockers _ -> Map.fromList (fmap (\b -> (b, blocks b)) blockers)
+  Prompt.DeclareBlockers _ _ blockers _ -> Map.fromList (fmap (\(b, _) -> (b, blocks b)) blockers)
   _ -> S.aggressiveAnswer p
 
 sharedBlockerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
