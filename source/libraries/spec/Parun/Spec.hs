@@ -16,9 +16,10 @@ data Spec m n = MkSpec
   }
 
 -- | Asserts that a condition holds, failing with the given message. Every other
--- assertion is built on this one.
+-- assertion is built on this one, and each freezes the call stack at its
+-- caller's frame, so a failure's stack names no frame inside this module.
 assertBool :: (Stack.HasCallStack, Applicative m) => Spec m n -> Bool -> String -> m ()
-assertBool s b = Monad.unless b . assertFailure s
+assertBool s b m = Stack.withFrozenCallStack (Monad.unless b (assertFailure s m))
 
 -- | Prefixes a failure with the caller's message, when there is one.
 prefixed :: String -> String -> String
@@ -27,52 +28,52 @@ prefixed m t = if null m then t else m <> ": " <> t
 -- | Asserts that a binary relation holds between the actual value and the
 -- expected one, naming each on a line of its own when it does not.
 assertOp :: (Stack.HasCallStack, Applicative m, Show a) => Spec m n -> String -> String -> (a -> a -> Bool) -> a -> a -> m ()
-assertOp s m op f x y = assertBool s (f x y) . prefixed m $ "expected actual " <> op <> " expected\n  actual:   " <> show x <> "\n  expected: " <> show y
+assertOp s m op f x y = Stack.withFrozenCallStack (assertBool s (f x y) . prefixed m $ "expected actual " <> op <> " expected\n  actual:   " <> show x <> "\n  expected: " <> show y)
 
 -- | Asserts that the actual value, given first, equals the expected one.
 assertEq :: (Stack.HasCallStack, Applicative m, Eq a, Show a) => Spec m n -> a -> a -> m ()
-assertEq s = assertEqWith s ""
+assertEq s = Stack.withFrozenCallStack (assertEqWith s "")
 
 -- | 'assertEq' with a message.
 assertEqWith :: (Stack.HasCallStack, Applicative m, Eq a, Show a) => Spec m n -> String -> a -> a -> m ()
-assertEqWith s m = assertOp s m "==" (==)
+assertEqWith s m = Stack.withFrozenCallStack (assertOp s m "==" (==))
 
 -- | Asserts that two values are not equal.
 assertNe :: (Stack.HasCallStack, Applicative m, Eq a, Show a) => Spec m n -> a -> a -> m ()
-assertNe s = assertNeWith s ""
+assertNe s = Stack.withFrozenCallStack (assertNeWith s "")
 
 -- | 'assertNe' with a message.
 assertNeWith :: (Stack.HasCallStack, Applicative m, Eq a, Show a) => Spec m n -> String -> a -> a -> m ()
-assertNeWith s m = assertOp s m "/=" (/=)
+assertNeWith s m = Stack.withFrozenCallStack (assertOp s m "/=" (/=))
 
 -- | Asserts that the first value is less than the second.
 assertLt :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> a -> a -> m ()
-assertLt s = assertLtWith s ""
+assertLt s = Stack.withFrozenCallStack (assertLtWith s "")
 
 -- | 'assertLt' with a message.
 assertLtWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
-assertLtWith s m = assertOp s m "<" (<)
+assertLtWith s m = Stack.withFrozenCallStack (assertOp s m "<" (<))
 
 -- | Asserts that the first value is less than or equal to the second.
 assertLe :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> a -> a -> m ()
-assertLe s = assertLeWith s ""
+assertLe s = Stack.withFrozenCallStack (assertLeWith s "")
 
 -- | 'assertLe' with a message.
 assertLeWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
-assertLeWith s m = assertOp s m "<=" (<=)
+assertLeWith s m = Stack.withFrozenCallStack (assertOp s m "<=" (<=))
 
 -- | Asserts that the first value is greater than the second.
 assertGt :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> a -> a -> m ()
-assertGt s = assertGtWith s ""
+assertGt s = Stack.withFrozenCallStack (assertGtWith s "")
 
 -- | 'assertGt' with a message.
 assertGtWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
-assertGtWith s m = assertOp s m ">" (>)
+assertGtWith s m = Stack.withFrozenCallStack (assertOp s m ">" (>))
 
 -- | Asserts that the first value is greater than or equal to the second.
 assertGe :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> a -> a -> m ()
-assertGe s = assertGeWith s ""
+assertGe s = Stack.withFrozenCallStack (assertGeWith s "")
 
 -- | 'assertGe' with a message.
 assertGeWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
-assertGeWith s m = assertOp s m ">=" (>=)
+assertGeWith s m = Stack.withFrozenCallStack (assertOp s m ">=" (>=))
