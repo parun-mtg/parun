@@ -116,6 +116,7 @@ codec keywordCodec =
       -- Modification.SetController's baked PlayerId gets.
       Arm.payload "HeldByPlayer" heldByPlayer (uncurry Filter.HeldByPlayer) (\x -> case x of Filter.HeldByPlayer h y -> Just (h, y); _ -> Nothing),
       Arm.payload "HeldByRecipient" Holder.codec Filter.HeldByRecipient (\x -> case x of Filter.HeldByRecipient y -> Just y; _ -> Nothing),
+      Arm.payload "HeldByMatching" (heldByMatching keywordCodec) (uncurry Filter.HeldByMatching) (\x -> case x of Filter.HeldByMatching h f -> Just (h, f); _ -> Nothing),
       Arm.payload "Shares" (shares (codec keywordCodec)) (uncurry Filter.Shares) (\x -> case x of Filter.Shares t a -> Just (t, a); _ -> Nothing),
       Arm.payload "ManaValueParity" ParityOperand.codec Filter.ManaValueParity (\x -> case x of Filter.ManaValueParity y -> Just y; _ -> Nothing),
       Arm.nullary "ManaCostRepeatsSymbol" Filter.ManaCostRepeatsSymbol,
@@ -180,7 +181,7 @@ codec keywordCodec =
       Arm.nullary "ConvokedSourceThisTurn" Filter.ConvokedSourceThisTurn,
       Arm.nullary "SaddledSourceThisTurn" Filter.SaddledSourceThisTurn,
       Arm.payload "CantPayKeywordCost" KeywordCostPart.codec Filter.CantPayKeywordCost (\x -> case x of Filter.CantPayKeywordCost y -> Just y; _ -> Nothing),
-      Arm.optionalPayload "DealtDamageThisTurn" (dealtDamageThisTurn keywordCodec) (maybe (Filter.DealtDamageThisTurn Nothing Nothing False) (\(k, b, e) -> Filter.DealtDamageThisTurn k b e)) (\x -> case x of Filter.DealtDamageThisTurn Nothing Nothing False -> Just Nothing; Filter.DealtDamageThisTurn k b e -> Just (Just (k, b, e)); _ -> Nothing),
+      Arm.optionalPayload "DealtDamageThisTurn" (dealtDamageThisTurn keywordCodec) (maybe (Filter.DealtDamageThisTurn Nothing Nothing False 1) (\(k, b, e, n) -> Filter.DealtDamageThisTurn k b e n)) (\x -> case x of Filter.DealtDamageThisTurn Nothing Nothing False 1 -> Just Nothing; Filter.DealtDamageThisTurn k b e n -> Just (Just (k, b, e, n)); _ -> Nothing),
       Arm.nullary "LostLifeThisTurn" Filter.LostLifeThisTurn,
       Arm.nullary "ActivatedThisTurn" Filter.ActivatedThisTurn,
       Arm.payload "ActedThisTurn" PermanentAction.codec Filter.ActedThisTurn (\x -> case x of Filter.ActedThisTurn y -> Just y; _ -> Nothing),
@@ -268,13 +269,22 @@ controls keywordCodec =
 
 -- | Which damage counts: its kind, the filter its source matched, and whether
 -- only damage with an excess.
-dealtDamageThisTurn :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Maybe DamageKind.Type.DamageKind, Maybe (Filter.Filter keyword), Bool)
+dealtDamageThisTurn :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Maybe DamageKind.Type.DamageKind, Maybe (Filter.Filter keyword), Bool, Natural.Natural)
 dealtDamageThisTurn keywordCodec =
   Fields.object $
-    (,,)
-      <$> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) (\(k, _, _) -> k)
-      <*> Fields.defaulted "by" Nothing (Common.maybe (codec keywordCodec)) (\(_, b, _) -> b)
-      <*> Fields.defaulted "excess" False Common.boolean (\(_, _, e) -> e)
+    (,,,)
+      <$> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) (\(k, _, _, _) -> k)
+      <*> Fields.defaulted "by" Nothing (Common.maybe (codec keywordCodec)) (\(_, b, _, _) -> b)
+      <*> Fields.defaulted "excess" False Common.boolean (\(_, _, e, _) -> e)
+      <*> Fields.defaulted "sourcesAtLeast" 1 Common.natural (\(_, _, _, n) -> n)
+
+-- | Which holder, and the player Filter it must match.
+heldByMatching :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Holder.Holder, Filter.Filter keyword)
+heldByMatching keywordCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "holder" Holder.codec fst
+      <*> Fields.required "player" (codec keywordCodec) snd
 
 -- | Which holder, read off which incarnation, how many of the slot's objects
 -- the candidate must hold, and which count.
@@ -377,6 +387,7 @@ tagOf x = case x of
   Filter.HeldByBound {} -> "HeldByBound"
   Filter.HeldByPlayer {} -> "HeldByPlayer"
   Filter.HeldByRecipient {} -> "HeldByRecipient"
+  Filter.HeldByMatching {} -> "HeldByMatching"
   Filter.Shares {} -> "Shares"
   Filter.ManaValueParity {} -> "ManaValueParity"
   Filter.ManaCostRepeatsSymbol -> "ManaCostRepeatsSymbol"

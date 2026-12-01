@@ -2009,6 +2009,11 @@ data Context = MkContext
     -- operand, which asks the perspective player's counters or life total.
     -- Filled by contextIn; empty in contextFor, where the operand reads nothing.
     playerRecords :: Map.Map PlayerId.PlayerId Player.Player,
+    -- Each player's view (Parun.Engine.Count.playerView), for
+    -- HeldByMatching's nested player Filter. Filled by
+    -- Parun.Engine.SourceContext.framedWith; empty in contextFor and contextIn,
+    -- where the atom admits nothing.
+    playerViews :: Map.Map PlayerId.PlayerId View,
     -- CR 205.3: the subtypes the SOURCE chose as it entered (CR 614.1c), for the
     -- one atom that asks whether a candidate wears it (HasChosenSubtype). Filled
     -- where sourceChosenColors above is, and read the same way (Obelisk of Urd,
@@ -2168,7 +2173,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceCrewed = Set.empty, sourceBefore = Nothing, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, playerViews = Map.empty, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, zeroMissingPowerToughness = False, asCast = const (Just 0)}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
@@ -2807,6 +2812,11 @@ matches context view predicate = case predicate of
   Filter.HeldByRecipient holder -> case (heldBy holder view, recipient context) of
     (Just c, Just r) -> c == r
     _ -> False
+  -- The holder's own view, off the Context, matched in the same Context; False
+  -- where the candidate has no holder or the Context holds no view of it. A
+  -- player-shaped atom Parun.Engine.Count.bakePerspective bakes (Controls, say)
+  -- answers False in the nest, as it does wherever nothing bakes it.
+  Filter.HeldByMatching holder f -> maybe False (\holderView -> matches context holderView f) (heldBy holder view >>= (`Map.lookup` playerViews context))
   Filter.IsSource -> case (identity view, source context) of
     (Just oid, Just src) -> oid == src
     _ -> False
@@ -3158,7 +3168,13 @@ matches context view predicate = case predicate of
   -- A source filter admits only damage from a source it matches as it dealt the
   -- damage (dealtByView), under the same context, so "you controlled" is still
   -- the perspective's.
-  Filter.DealtDamageThisTurn kind by excess -> any (\ev -> all (== DamageEvent.kind ev) kind && all (matches context (dealtByView ev)) by && (not excess || DamageEvent.excess ev > 0)) (dealtDamageThisTurn view)
+  --
+  -- CR 120.1 has a SOURCE deal damage, so a count of sources counts each once,
+  -- however many of its events match: a double striker is one Pirate to
+  -- Admiral Beckett Brass. CR 400.7 makes a source that has since moved a new
+  -- object, which leaves the id its damage was dealt under unchanged. A count
+  -- of 0 reads as 1: the atom asks whether damage was dealt at all.
+  Filter.DealtDamageThisTurn kind by excess atLeast -> toInteger (Set.size (Set.fromList [DamageEvent.source ev | ev <- dealtDamageThisTurn view, all (== DamageEvent.kind ev) kind, all (matches context (dealtByView ev)) by, not excess || DamageEvent.excess ev > 0])) >= toInteger (max 1 atLeast)
   -- CR 119.3 / 608.2i: the same look-back asked of a player's life total,
   -- filled by Parun.Engine.Count.playerView and False for every object.
   Filter.LostLifeThisTurn -> lostLifeThisTurn view
@@ -3850,6 +3866,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HeldByBound _ _ -> []
   Filter.HeldByPlayer _ _ -> []
   Filter.HeldByRecipient _ -> []
+  Filter.HeldByMatching _ f -> manaValueThresholds f
   Filter.IsSource -> []
   Filter.BecameSource -> []
   Filter.PaidWithManaFromSource -> []
@@ -3901,7 +3918,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsGoaded -> []
   Filter.LeftLibraryThisTurn _ -> []
   Filter.CantPayKeywordCost _ -> []
-  Filter.DealtDamageThisTurn _ by _ -> foldMap manaValueThresholds by
+  Filter.DealtDamageThisTurn _ by _ _ -> foldMap manaValueThresholds by
   Filter.LostLifeThisTurn -> []
   Filter.ActivatedThisTurn -> []
   Filter.ActedThisTurn _ -> []
@@ -4041,6 +4058,7 @@ statesAQuality predicate = case predicate of
   Filter.HeldByBound _ _ -> True
   Filter.HeldByPlayer _ _ -> True
   Filter.HeldByRecipient _ -> True
+  Filter.HeldByMatching _ _ -> True
   Filter.IsSource -> True
   Filter.BecameSource -> True
   Filter.PaidWithManaFromSource -> True
@@ -4251,6 +4269,7 @@ readsSourceValues predicate = case predicate of
   Filter.HeldByBound _ _ -> False
   Filter.HeldByPlayer _ _ -> False
   Filter.HeldByRecipient _ -> False
+  Filter.HeldByMatching _ f -> readsSourceValues f
   Filter.IsSource -> False
   Filter.BecameSource -> False
   Filter.PaidWithManaFromSource -> False
@@ -4300,7 +4319,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsGoaded -> False
   Filter.LeftLibraryThisTurn _ -> False
   Filter.CantPayKeywordCost _ -> False
-  Filter.DealtDamageThisTurn _ by _ -> any readsSourceValues by
+  Filter.DealtDamageThisTurn _ by _ _ -> any readsSourceValues by
   Filter.LostLifeThisTurn -> False
   Filter.ActivatedThisTurn -> False
   Filter.ActedThisTurn _ -> False
@@ -4400,6 +4419,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HeldByBound {} -> False
   Filter.HeldByPlayer {} -> False
   Filter.HeldByRecipient {} -> False
+  Filter.HeldByMatching {} -> False
   Filter.IsSource {} -> False
   Filter.BecameSource {} -> False
   Filter.PaidWithManaFromSource {} -> False

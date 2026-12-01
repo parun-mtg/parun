@@ -1814,6 +1814,21 @@ sourcePoolAnchorOffends card =
   let (framed, elsewhere) = sourcePoolAnchorCounts card
    in elsewhere /= 0 || framed + elsewhere /= sourcePoolAnchorAtoms (Codec.encode (Face.Codec.codec Card.codec) (surveyedFace card))
 
+-- How many Filter.HeldByMatching atoms this card asks where `sourceFramed`
+-- admits them, and how many elsewhere: the positions
+-- Parun.Engine.SourceContext.framedWith fills Filter.Context's playerViews in.
+heldByMatchingCounts :: Surveyed -> (Int, Int)
+heldByMatchingCounts card =
+  let atoms framing = sum [jsonAtoms (Text.pack "HeldByMatching") (atomJson f) | (position, f) <- surveyedFilters card, framing position]
+   in (atoms sourceFramed, atoms (not . sourceFramed))
+
+-- The atom asked outside `sourceFramed`, or the traversal and the codec
+-- disagreeing about how many the card holds (hostOfSourceOffends' fence).
+heldByMatchingOffends :: Surveyed -> Bool
+heldByMatchingOffends card =
+  let (framed, elsewhere) = heldByMatchingCounts card
+   in elsewhere /= 0 || framed + elsewhere /= jsonAtoms (Text.pack "HeldByMatching") (Codec.encode (Face.Codec.codec Card.codec) (surveyedFace card))
+
 -- How many atoms aimed at a quantity's object an encoding carries:
 -- Filter.IsEvaluated by tag, and Filter.Shares and Filter.IsAttachedTo at the
 -- Evaluated anchor.
@@ -3053,6 +3068,30 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (attackedPlayerOffends (survey (S.combinedFace curse)))) "and the Curse itself is not"
     Spec.assertBool s (attackedPlayerOffends (survey (slotted (Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf Nothing))))) "an attacked player to your left is an offence"
     Spec.assertBool s (not (attackedPlayerOffends (survey (slotted (Filter.Type.HeldBy Holder.Controller (ControllerRelation.LeftOf Nothing)))))) "and HeldBy's is not"
+  -- A holder's player view is answerable only where Filter.Context.playerViews
+  -- is filled, which Parun.Engine.SourceContext.framedWith fills: the
+  -- positions `sourceFramed` admits. See heldByMatchingOffends.
+  Spec.it s "CR 110.2 no card asks HeldByMatching outside a source-framed position" $ do
+    let offenders = fmap fst (filter (any heldByMatchingOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1)]
+    -- The rejected side: the atom in a spell's life-gain amount, which no source
+    -- frames, beside the same atom in a target slot, which one does.
+    piker <- S.printingOf s registry "Goblin Piker"
+    let atom = Filter.Type.HeldByMatching Holder.Controller Filter.Type.LostLifeThisTurn
+        counting =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneMode (Seq.singleton (Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)))))
+            }
+        slotted =
+          (S.combinedFace piker)
+            { Face.spell =
+                Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just atom))) Seq.empty
+            }
+    Spec.assertEqWith s "a planted atom in a life-gain amount is an offence" (heldByMatchingCounts (survey counting)) (0, 1)
+    Spec.assertBool s (heldByMatchingOffends (survey counting)) "and the lint says so"
+    Spec.assertBool s (not (heldByMatchingOffends (survey slotted))) "a target slot is framed by its source"
   -- CR 406.1's exiled pool and CR 401.2's library tops are answerable only
   -- where Filter.Context.exiledViews and libraryTopViews are filled, which
   -- Parun.Engine.SourceContext.framedWith fills: the positions `sourceFramed`

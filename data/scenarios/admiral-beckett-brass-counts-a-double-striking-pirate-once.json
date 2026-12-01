@@ -1,0 +1,26 @@
+{
+  "description": "A double-striking Pirate dealing bob combat damage twice counts once, so two Pirates' three hits leave Admiral Beckett Brass's trigger without a target",
+  "note": "Three damage events from two sources: a count of events would admit bob's Mind Stone, a count of sources does not.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Admiral Beckett Brass", "label": "admiral" },
+          { "card": "Swab Goblin", "label": "g1", "ready": true },
+          { "card": "Battle Mastery", "label": "mastery", "attached": "g1" },
+          { "card": "Swab Goblin", "label": "g2", "ready": true }
+        ]
+      },
+      { "name": "bob", "battlefield": [{ "card": "Mind Stone", "label": "bobstone" }] }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$g1", "$g2"] } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 11 } } },
+    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "View": { "of": "Stack", "is": [] } } },
+    { "turn": 1, "step": "EndStep", "player": "alice", "check": { "View": { "of": "Controller", "object": "$bobstone", "is": "bob" } } }
+  ]
+}
