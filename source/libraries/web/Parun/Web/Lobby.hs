@@ -453,8 +453,9 @@ data Invite = MkInvite
     replyCode :: Text.Text,
     -- | Whether their page is connected.
     connected :: Bool,
-    -- | Their deck's name and list, once they chose one.
-    guestDeck :: Maybe (Text.Text, Text.Text),
+    -- | Their deck's list, once they chose one, its name not sent
+    -- (Link.MkHello).
+    guestDeck :: Maybe Text.Text,
     -- | Whether they are ready to start.
     guestReady :: Bool,
     -- | Why the connection failed or ended.
@@ -1007,8 +1008,8 @@ heard :: Int -> Link.Message -> Lobby -> Lobby
 heard i message lobby =
   let adjust f = lobby {invites = Map.adjust f i (invites lobby)}
    in settled lobby $ case message of
-        Link.MkHello name contents
-          | Maybe.isNothing (playingOn lobby) -> adjust (\invite -> invite {guestDeck = Just (name, contents)})
+        Link.MkHello contents
+          | Maybe.isNothing (playingOn lobby) -> adjust (\invite -> invite {guestDeck = Just contents})
         Link.MkReady on -> adjust (\invite -> invite {guestReady = on})
         _ -> lobby
 
@@ -1023,7 +1024,7 @@ settled before after
   | matchupOf before == matchupOf after = after
   | otherwise = (unready after) {refusal = Nothing}
   where
-    matchupOf l = (mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, fmap fst (guestDeck invite), fmap snd (guestDeck invite))) (invites l))
+    matchupOf l = (mine l, theirs l, locals l, options l, teams l, emperors l, playingOn l, fmap (\invite -> (connected invite, guestDeck invite)) (invites l))
 
 -- | The lobby with every ready flag cleared.
 unready :: Lobby -> Lobby
@@ -1038,7 +1039,7 @@ rematch (yours NonEmpty.:| rest) invited here =
   new
     { mine = Just (fst yours),
       theirs = [if Map.member i invited then Nothing else Just name | (i, (name, _)) <- zip [0 ..] rest],
-      invites = Map.fromList [(i, (newInvite n) {connected = True, guestDeck = Just seat}) | (i, seat) <- zip [0 ..] rest, Just n <- [Map.lookup i invited]],
+      invites = Map.fromList [(i, (newInvite n) {connected = True, guestDeck = Just (snd seat)}) | (i, seat) <- zip [0 ..] rest, Just n <- [Map.lookup i invited]],
       nextLink = foldr (max . (+ 1)) 0 invited,
       locals = Map.withoutKeys here (Map.keysSet invited),
       -- Your deck's and each bot's name, as their lists give them, until
@@ -1078,13 +1079,13 @@ placesFor named listed i lobby
   | otherwise = newGamePlaces named listed i lobby
 
 -- | A game played on as the player invited to the seat at place `i` at the
--- table is shown it: each seat by its name, with its deck as the replay
--- names it, uncoloured; whether the host and each player invited is ready;
--- and each seat a bot or the goldfish plays marked a bot's.
+-- table is shown it: each seat by its name, its deck chosen, uncoloured;
+-- whether the host and each player invited is ready; and each seat a bot or
+-- the goldfish plays marked a bot's.
 playOnPlaces :: Int -> Lobby -> PlayOn -> [Link.Place]
 playOnPlaces i lobby table =
-  [ Link.MkPlace (if place == i then Text.pack "You" else Wording.player pid) deck readiness botted Set.empty
-  | (place, deck) <- zip [0 ..] (places table),
+  [ Link.MkPlace (if place == i then Text.pack "You" else Wording.player pid) Link.MkChosen readiness botted Set.empty
+  | place <- [0 .. length (places table) - 1],
     let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
         hosting = pid == Link.host (begun table)
         readiness = if hosting then Just (ready lobby) else guestReady <$> Map.lookup place (invites lobby)
@@ -1099,10 +1100,10 @@ playOnPlaces i lobby table =
 -- | 'placesFor' a new game.
 newGamePlaces :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Int -> Lobby -> [Link.Place]
 newGamePlaces named listed i lobby =
-  Link.MkPlace (onTeam 0 (Text.pack "Player 1")) (maybe Link.unchosen (DeckBrowser.label (DeckBrowser.titles (browser lobby))) (mine lobby)) (Just (ready lobby)) False (foldMap named (mine lobby))
+  Link.MkPlace (onTeam 0 (Text.pack "Player 1")) (maybe Link.MkChoosing (const Link.MkChosen) (mine lobby)) (Just (ready lobby)) False (foldMap named (mine lobby))
     : [ case Map.lookup j (invites lobby) of
-          Just invite -> Link.MkPlace (onTeam (j + 1) (if j == i then Text.pack "You" else Text.pack (seatName (MkTheirs j)))) (maybe Link.unchosen (\deck -> DeckBrowser.label (DeckBrowser.titleIn deck) (fst deck)) (guestDeck invite)) (Just (guestReady invite)) False (foldMap (listed . snd) (guestDeck invite))
-          Nothing -> Link.MkPlace (onTeam (j + 1) (Text.pack (seatName (MkTheirs j)))) (maybe (Text.pack "Random deck") (DeckBrowser.label (DeckBrowser.titles (browser lobby))) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
+          Just invite -> Link.MkPlace (onTeam (j + 1) (if j == i then Text.pack "You" else Text.pack (seatName (MkTheirs j)))) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
+          Nothing -> Link.MkPlace (onTeam (j + 1) (Text.pack (seatName (MkTheirs j)))) (maybe Link.MkRandom (const Link.MkChosen) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
       | (j, held) <- zip [0 ..] (theirs lobby)
       ]
   where
@@ -1542,7 +1543,7 @@ inviteView i invite extra =
               ( [Element.el "span" ["avatar"] [] [Element.string "P"], Element.el "strong" ["seat-name"] [] [Element.string (seatName (MkTheirs i))]]
                   <> [Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")] | connected invite]
               ),
-            Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text (maybe (Text.pack (if connected invite then "Choosing a deck\x2026" else "Not connected")) (\deck -> snd (DeckBrowser.describe (DeckBrowser.titleIn deck) (fst deck))) (guestDeck invite))]],
+            Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text (maybe (Text.pack (if connected invite then "Choosing a deck\x2026" else "Not connected")) (const (Link.seatDeck (seatOf i))) (guestDeck invite))]],
             Element.el "span" ["seat-note", "muted"] [] [Element.string (if connected invite then "Chooses their own deck" else "Invited from another browser")]
           ]
       ]
@@ -1574,6 +1575,12 @@ inviteSteps i invite =
 -- | The seat the player invited to this bot's slot plays.
 seatOf :: Int -> PlayerId.PlayerId
 seatOf i = PlayerId.MkPlayerId (Int.toNaturalSaturating i + 1)
+
+-- | The deck of the player invited to slot `i` as the host deals it, a
+-- name and its list: keyed by the seat (Link.seatDeck), its list headed
+-- so, since its own name never reached this browser.
+guestSeat :: Int -> Text.Text -> (Text.Text, Text.Text)
+guestSeat i contents = let named = Link.seatDeck (seatOf i) in (named, DeckList.withName named contents)
 
 -- | A problem as a sentence begins.
 capitalised :: Text.Text -> Text.Text
