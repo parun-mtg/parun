@@ -1,0 +1,56 @@
+{
+  "description": "CR 603.2, 601.2i, 111.1, 702.11b: Deeproot Waters triggers when its controller casts a Merfolk spell, not a non-Merfolk spell or an opponent's Merfolk spell, and creates a 1/1 blue Merfolk token with hexproof before that spell resolves",
+  "note": "Alice casts Grizzly Bears (no token) then Coral Merfolk (one token, made while the Merfolk is still on the stack); on turn 2 bob casts his own Coral Merfolk and neither player gets a token.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Deeproot Waters", "label": "waters" },
+          { "card": "Forest", "label": "f1" },
+          { "card": "Forest", "label": "f2" },
+          { "card": "Island", "label": "a1" },
+          { "card": "Island", "label": "a2" }
+        ],
+        "hand": [
+          { "card": "Grizzly Bears", "label": "bears" },
+          { "card": "Coral Merfolk", "label": "merfolk" }
+        ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Island", "label": "i1" },
+          { "card": "Island", "label": "i2" }
+        ],
+        "hand": [ { "card": "Coral Merfolk", "label": "bmerfolk" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$bears", "mana": ["$f1", "$f2", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["Grizzly Bears"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Merfolk Token", "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$merfolk", "mana": ["$a1", "$a2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of $waters", "Coral Merfolk#2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Merfolk Token", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["Coral Merfolk#2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "Merfolk Token", "power": 1, "toughness": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Types": { "object": "Merfolk Token", "types": ["Creature"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Subtypes": { "object": "Merfolk Token", "subtypes": ["Merfolk"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Colors", "object": "Merfolk Token", "is": ["Blue"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "Merfolk Token", "keyword": { "type": "Hexproof" }, "count": 1 } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$bmerfolk", "mana": ["$i1", "$i2"] } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Stack", "is": ["Coral Merfolk#2"] } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
+    { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Coral Merfolk", "count": 1 } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Merfolk Token", "count": 1 } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Merfolk Token", "count": 0 } } }
+  ]
+}

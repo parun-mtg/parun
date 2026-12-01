@@ -1,0 +1,41 @@
+{
+  "description": "CR 603.6a, 701.23a, 701.20a, 701.24a: when Deadeye Quartermaster enters, its controller may search their library for an Equipment or Vehicle card, reveal it, put it into their hand, then shuffle",
+  "note": "The library holds an Equipment (Short Sword), a Vehicle (Sky Skiff), an artifact creature that is neither (Ornithopter) and lands; the search offers only the first two, Ornithopter and a land are refused, and the revealed Sky Skiff is seen by bob.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "UUUU",
+        "hand": [ { "card": "Deadeye Quartermaster", "label": "qm" } ],
+        "library": [
+          { "card": "Ornithopter", "label": "thopter" },
+          { "card": "Short Sword", "label": "sword" },
+          { "card": "Island", "label": "island" },
+          { "card": "Sky Skiff", "label": "skiff" },
+          { "card": "Forest", "label": "forest" }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$qm" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of Deadeye Quartermaster"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseOptional": "Exercises" } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "Search", "offer": { "from": ["$sword", "$skiff"], "names": ["Short Sword", "Sky Skiff"], "count": 1 } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Answer": { "prompt": "Search", "with": ["$thopter"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Answer": { "prompt": "Search", "with": ["$island"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "Search", "with": ["$skiff"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "Shuffle", "with": ["$forest", "$sword", "$thopter", "$island"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Hand", "is": ["Sky Skiff"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Witnessed", "player": "bob", "is": ["Sky Skiff"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Library", "is": ["Forest", "Short Sword", "Ornithopter", "Island#4"] } } }
+  ]
+}

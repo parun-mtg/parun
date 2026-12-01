@@ -1,0 +1,39 @@
+{
+  "description": "CR 602.2, 508.1k, 115.1c, 611.2a, 514.2: Duskborne Skymarcher's {W}, {T} ability can target only an attacking Vampire and gives it +1/+1 until end of turn",
+  "note": "Alice attacks with Vampire Noble, Barony Vampire and Grizzly Bears (two legal targets, so the target is asked); targets on the attacking non-Vampire Bears and on the Skymarcher itself, a Vampire not attacking, are refused. The pumped Noble hits bob for 4, the Barony Vampire for 3 and the Bears for 2; on bob's turn the Noble is 3/2 again.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Duskborne Skymarcher", "label": "sky", "ready": true },
+          { "card": "Vampire Noble", "label": "noble", "ready": true },
+          { "card": "Grizzly Bears", "label": "bears", "ready": true },
+          { "card": "Barony Vampire", "label": "barony", "ready": true },
+          { "card": "Plains", "label": "p" }
+        ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "life": 17,
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$noble", "$barony", "$bears"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "refuse": { "Activate": { "object": "$sky", "targets": ["$bears"], "mana": ["$p"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "refuse": { "Activate": { "object": "$sky", "targets": ["$sky"], "mana": ["$p"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Activate": { "object": "$sky", "targets": ["$noble"], "mana": ["$p"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Tapped": { "object": "$sky", "tapped": true } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "PowerToughness": { "object": "$noble", "power": 4, "toughness": 3 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "PowerToughness": { "object": "$bears", "power": 2, "toughness": 2 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "PowerToughness": { "object": "$barony", "power": 3, "toughness": 2 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 8 } } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "PowerToughness": { "object": "$noble", "power": 3, "toughness": 2 } } }
+  ]
+}

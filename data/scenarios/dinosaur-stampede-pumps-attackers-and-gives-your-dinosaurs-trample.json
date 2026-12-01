@@ -1,0 +1,48 @@
+{
+  "description": "CR 611.2c, 508.1k, 702.19b, 514.2: Dinosaur Stampede gives each attacking creature +2/+0 and each Dinosaur its controller controls trample, attacking or not, until end of turn; a non-attacker and an opponent's Dinosaur get neither",
+  "note": "Alice attacks with Raptor Companion (Dinosaur) and Grizzly Bears and keeps Orazca Frillback (Dinosaur) home; bob's Orazca Raptor blocks the Companion. After the Stampede the trampling 5/1 Companion assigns 4 to the Raptor and 1 to bob, the 4/2 Bears deals 4. On bob's turn the effects are gone.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Raptor Companion", "label": "companion", "ready": true },
+          { "card": "Grizzly Bears", "label": "bears", "ready": true },
+          { "card": "Orazca Frillback", "label": "frillback", "ready": true },
+          { "card": "Mountain", "label": "m1" },
+          { "card": "Mountain", "label": "m2" },
+          { "card": "Mountain", "label": "m3" }
+        ],
+        "hand": [ { "card": "Dinosaur Stampede", "label": "stampede" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "life": 19,
+        "battlefield": [ { "card": "Orazca Raptor", "label": "raptor" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$companion", "$bears"] } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": { "$raptor": ["$companion"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": { "Cast": { "object": "$stampede", "mana": ["$m1", "$m2", "$m3"] } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "PowerToughness": { "object": "$companion", "power": 5, "toughness": 1 } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "PowerToughness": { "object": "$bears", "power": 4, "toughness": 2 } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "PowerToughness": { "object": "$frillback", "power": 4, "toughness": 2 } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "PowerToughness": { "object": "$raptor", "power": 3, "toughness": 4 } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Keywords": { "object": "$companion", "keyword": { "type": "Trample" }, "count": 1 } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Keywords": { "object": "$frillback", "keyword": { "type": "Trample" }, "count": 1 } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Keywords": { "object": "$bears", "keyword": { "type": "Trample" }, "count": 0 } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "check": { "Keywords": { "object": "$raptor", "keyword": { "type": "Trample" }, "count": 0 } } },
+    { "turn": 1, "step": "CombatDamage", "player": "alice", "source": "$companion", "do": { "AssignDamage": { "$raptor": 4, "$bob": 1 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 14 } } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Orazca Raptor", "count": 1 } } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "PowerToughness": { "object": "$bears", "power": 2, "toughness": 2 } } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Keywords": { "object": "$frillback", "keyword": { "type": "Trample" }, "count": 0 } } }
+  ]
+}

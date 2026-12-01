@@ -1,0 +1,47 @@
+{
+  "description": "CR 603.6a, 115.1d, 119.3: when Bishop of the Bloodstained enters, the target opponent (not its controller) loses 1 life for each Vampire its controller controls, counting the Bishop and no opponent's Vampire or non-Vampire",
+  "note": "Three seats so 'target opponent' is chosen among two; alice controls the Bishop and two other Vampires (3) plus a non-Vampire Grizzly Bears, bob controls two Vampires that do not count. A target of alice herself is refused.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "life": 18,
+        "manaPool": "BBBBB",
+        "battlefield": [
+          { "card": "Vampire Noble", "label": "noble" },
+          { "card": "Barony Vampire", "label": "barony" },
+          { "card": "Grizzly Bears", "label": "bears" }
+        ],
+        "hand": [ { "card": "Bishop of the Bloodstained", "label": "bishop" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "life": 19,
+        "battlefield": [
+          { "card": "Vampire Noble", "label": "bnoble" },
+          { "card": "Vampire Revenant", "label": "brev" }
+        ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "carol",
+        "life": 17,
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$bishop" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "ChooseTargets": { "target": ["$alice"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseTargets": { "target": ["$carol"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["trigger of Bishop of the Bloodstained"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "carol", "life": 14 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 19 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 18 } } }
+  ]
+}

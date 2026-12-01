@@ -1,0 +1,48 @@
+{
+  "description": "CR 508.1k, 115.1a, 701.8a, 121.1: Bright Reprisal can target only an attacking creature, destroys it and draws its caster a card",
+  "note": "Bob attacks with Grizzly Bears and Barony Vampire (two candidates, so the target is asked) and keeps Hill Giant home; alice's own Vodalian Soldiers is not attacking either. Targets on both non-attackers are refused, then the Vampire is destroyed, the Bears survives to deal alice 2, and alice draws her library's top card, the Forest.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Vodalian Soldiers", "label": "soldiers" },
+          { "card": "Plains", "label": "p1" },
+          { "card": "Plains", "label": "p2" },
+          { "card": "Plains", "label": "p3" },
+          { "card": "Plains", "label": "p4" },
+          { "card": "Plains", "label": "p5" }
+        ],
+        "hand": [ { "card": "Bright Reprisal", "label": "reprisal" } ],
+        "library": [ { "card": "Forest", "label": "forest" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "life": 19,
+        "battlefield": [
+          { "card": "Grizzly Bears", "label": "bears", "ready": true },
+          { "card": "Barony Vampire", "label": "vamp", "ready": true },
+          { "card": "Hill Giant", "label": "giant", "ready": true }
+        ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "bob", "do": { "Attack": ["$bears", "$vamp"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "refuse": { "Cast": { "object": "$reprisal", "targets": ["$giant"], "mana": ["$p1", "$p2", "$p3", "$p4", "$p5"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "refuse": { "Cast": { "object": "$reprisal", "targets": ["$soldiers"], "mana": ["$p1", "$p2", "$p3", "$p4", "$p5"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Cast": { "object": "$reprisal", "targets": ["$vamp"], "mana": ["$p1", "$p2", "$p3", "$p4", "$p5"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Barony Vampire", "count": 1 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "View": { "of": "Zone", "player": "alice", "zone": "Hand", "is": ["Forest"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Hill Giant", "count": 1 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Vodalian Soldiers", "count": 1 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Battlefield", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Hand", "card": "Island", "count": 0 } } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "alice", "do": { "Block": {} } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "alice", "life": 18 } } }
+  ]
+}

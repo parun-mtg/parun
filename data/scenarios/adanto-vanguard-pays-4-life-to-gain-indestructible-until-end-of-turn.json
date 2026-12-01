@@ -1,0 +1,48 @@
+{
+  "description": "CR 602.2, 119.4, 702.12b, 514.2: Adanto Vanguard's \"Pay 4 life\" ability costs exactly 4 life and makes only itself indestructible until end of turn, so it survives Wrath of God while an unactivated Vanguard dies",
+  "note": "Two Vanguards differ only in which one activates; Wrath of God destroys every creature, so only the activated one stays. On bob's turn the indestructible is gone.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "life": 17,
+        "battlefield": [
+          { "card": "Adanto Vanguard", "label": "va" },
+          { "card": "Adanto Vanguard", "label": "vb" },
+          { "card": "Plains", "label": "p1" },
+          { "card": "Plains", "label": "p2" },
+          { "card": "Plains", "label": "p3" },
+          { "card": "Plains", "label": "p4" }
+        ],
+        "hand": [ { "card": "Wrath of God", "label": "wrath" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "life": 19,
+        "battlefield": [ { "card": "Hill Giant", "label": "giant" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "$va", "keyword": { "type": "Indestructible" }, "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$va" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 13 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "$va", "keyword": { "type": "Indestructible" }, "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "$vb", "keyword": { "type": "Indestructible" }, "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$wrath", "mana": ["$p1", "$p2", "$p3", "$p4"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Adanto Vanguard", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Adanto Vanguard", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "bob", "zone": "Graveyard", "card": "Hill Giant", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 13 } } },
+    { "turn": 2, "step": "Upkeep", "player": "bob", "check": { "Keywords": { "object": "$va", "keyword": { "type": "Indestructible" }, "count": 0 } } }
+  ],
+  "final": [
+    { "Life": { "player": "bob", "life": 19 } }
+  ]
+}
