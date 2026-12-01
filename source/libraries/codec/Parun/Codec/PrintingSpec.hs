@@ -26,14 +26,14 @@ litMountain :: Printing.Printing
 litMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.lights = Set.fromList [2, 5]}
 
 litMountainJson :: String
-litMountainJson = init mountainJson <> ",\"lights\":[2,5]}"
+litMountainJson = Common.withMembers mountainJson "\"lights\":[2,5]"
 
 -- | A Mountain with colours circled, which only Cryptic Spires has (CR 207.5).
 circledMountain :: Printing.Printing
 circledMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.circled = Set.fromList [Color.White, Color.Green]}
 
 circledMountainJson :: String
-circledMountainJson = init mountainJson <> ",\"circled\":[\"White\",\"Green\"]}"
+circledMountainJson = Common.withMembers mountainJson "\"circled\":[\"White\",\"Green\"]"
 
 mountainName :: CardName.CardName
 mountainName = CardName.MkCardName (Text.pack "Mountain")

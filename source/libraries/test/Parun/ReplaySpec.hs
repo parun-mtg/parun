@@ -2495,7 +2495,7 @@ replaySpec s registry =
     -- to answer, and nothing after it can be trusted.
     Spec.it s "a truncated transcript reports where it ran out" $ do
       (start, game, _, transcript) <- recordedGame s registry
-      let (_, desync) = Replay.replay (List.init transcript) start game
+      let (_, desync) = Replay.replay (foldMap fst (List.unsnoc transcript)) start game
       case desync of
         Just (Desync.Exhausted _) -> pure ()
         _ -> Spec.assertFailure s ("expected an Exhausted report, got " <> show desync)

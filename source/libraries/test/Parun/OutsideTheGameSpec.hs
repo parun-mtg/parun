@@ -1190,7 +1190,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         advanced = S.runPure S.identityAnswer ready (Engine.runTurnBasedActions Phase.PrecombatMain)
         answeringLast :: Prompt.Prompt r -> r
         answeringLast p = case p of
-          Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> [List.last (fmap fst (foldr (:) [] offered))]
+          Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> [fst (NonEmpty.last offered)]
           _ -> exercising p
         settled = S.runPure answeringLast advanced Engine.settleForPriority
         resolved = S.runPure answeringLast settled Stack.resolveTop

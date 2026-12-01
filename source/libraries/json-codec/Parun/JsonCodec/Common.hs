@@ -597,6 +597,15 @@ naturalKeyText c k =
 naturalKeyValue :: Codec.Codec k -> Text.Text -> Either Text.Text k
 naturalKeyValue c = parse >=> Codec.decode c
 
+-- | A JSON object literal with members appended: @withMembers "{\"a\":1}"
+-- "\"b\":2"@ is @{"a":1,"b":2}@. A base that is not an object literal yields
+-- text no decoder accepts, so the assertion reading it fails.
+withMembers :: String -> String -> String
+withMembers base members = case List.unsnoc base of
+  Just ("{", '}') -> "{" <> members <> "}"
+  Just (open, '}') -> open <> "," <> members <> "}"
+  _ -> "withMembers: not an object literal: " <> base
+
 -- | 'assertJsonCodec' against a bundle rather than a loose pair, plus the
 -- assertion only a bundle can make: that the encoder writes what the schema
 -- claims. The schema assertion runs FIRST so that nothing ahead of it can
