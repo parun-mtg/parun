@@ -1053,8 +1053,10 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- an EFFECT's ObjectRef, a mode's target slot, a player effect's own Filter,
 -- printed or stored, a static ability's affected set (Projection.affectedContext),
 -- a mode clause's own "if", which Parun.Engine.Resolve.gateHolds reads through
--- Resolve.Slots.effectContext, or a trigger condition's own Filter, which
--- Parun.Engine.Event.Match reads through Projection.sourceContext -- and how many
+-- Resolve.Slots.effectContext, a trigger condition's own Filter, which
+-- Parun.Engine.Event.Match reads through Projection.sourceContext, or a CR 614.1 /
+-- 615.1 replacement row's own Filter, which Parun.Engine.Replacement.candidateContext
+-- frames by the row's source (Gideon's Intervention) -- and how many
 -- anywhere else. The second number is the offence; the first is what Ancient
 -- Vendetta, Predict, Petra Sphinx, Conundrum Sphinx, Vexing Arcanix, Null
 -- Chamber, Conjurer's Ban, Runed Halo, Declaration of Naught, Immediate Action,
@@ -1074,7 +1076,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- fact answer. Widen it when a card wants one of them.
 hasChosenNameCounts :: Surveyed -> (Int, Int)
 hasChosenNameCounts card =
-  let total wanted = sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> elem framing [SearchFramed, MillTallyFramed, SourceHostFramed, InTargetSlot, PlayerEffectFramed, StoredPlayerEffectFramed, AffectedSetFramed, ClauseGateFramed, TriggerConditionFramed] == wanted) (surveyedFilters card)))
+  let total wanted = sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> elem framing [SearchFramed, MillTallyFramed, SourceHostFramed, InTargetSlot, PlayerEffectFramed, StoredPlayerEffectFramed, AffectedSetFramed, ClauseGateFramed, TriggerConditionFramed, ReplacementRowFramed] == wanted) (surveyedFilters card)))
    in (total True, total False)
 
 -- CR 201.4's chosen name is answerable only where Filter.Context.sourceChosenNames
@@ -2317,7 +2319,8 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Diviner's Lockbox", 1), -- its sacrifice clause's gate
         ("Tamiyo, Collector of Tales", 1), -- its +1's move from among the revealed cards
         ("The Stone Brain", 1), -- its own search, Ancient Vendetta's shape
-        ("Curse of Silence", 2) -- Anointed Peacekeeper's tax and its trigger condition
+        ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition
+        ("Gideon's Intervention", 3) -- its printed player ability and its two damage rows' sources
       ]
   -- CR 702.16k's chosen player and CR 123.6's carrier stickers in the same
   -- frame one atom over: answerable only where a protection quality is read,
