@@ -133,7 +133,7 @@
             "kind": "DeclareBlockers",
             "offer": {
               "blockers": [
-                "$screen"
+                ["$screen", ["$attacker"]]
               ],
               "attackers": [
                 "$attacker"

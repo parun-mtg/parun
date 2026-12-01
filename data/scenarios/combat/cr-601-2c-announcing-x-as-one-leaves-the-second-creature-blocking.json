@@ -186,8 +186,8 @@
             "kind": "DeclareBlockers",
             "offer": {
               "blockers": [
-                "$second",
-                "$spared"
+                ["$second", ["$attacker"]],
+                ["$spared", ["$attacker"]]
               ],
               "attackers": [
                 "$attacker"

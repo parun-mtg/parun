@@ -126,7 +126,7 @@
             "kind": "DeclareBlockers",
             "offer": {
               "blockers": [
-                "$twin"
+                ["$twin", ["$attacker"]]
               ],
               "attackers": [
                 "$attacker"
@@ -185,8 +185,8 @@
             "kind": "DeclareBlockers",
             "offer": {
               "blockers": [
-                "$victim",
-                "$twin"
+                ["$victim", ["$attacker"]],
+                ["$twin", ["$attacker"]]
               ],
               "attackers": [
                 "$attacker"
