@@ -37,7 +37,7 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
-import Parun.ManaSourceSpec (plainOf)
+import qualified Parun.ManaSourceSpec as ManaSourceSpec
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
@@ -1123,7 +1123,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (land, g0) = S.addPermanent mountain S.alice (Setup.emptyGame S.bothPlayers)
         heading pool symbols =
-          let gs = Mana.setPool S.alice (Mana.Type.MkMana (fmap plainOf pool)) g0
+          let gs = Mana.setPool S.alice (Mana.Type.MkMana (fmap ManaSourceSpec.plainOf pool)) g0
               page = Question.Web.view (requestFor gs (Prompt.ChooseManaSource (Decider.MkDecider S.alice) S.alice (ManaCost.MkManaCost symbols) (land NonEmpty.:| []) Nothing)) Question.Web.blank
            in foldMap Html.spoken (Html.elements (Text.pack "h2") page)
         red = ManaType.Colored Color.Red

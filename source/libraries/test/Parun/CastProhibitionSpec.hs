@@ -27,7 +27,7 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Interpreter as Interpreter
-import Parun.PlayerEffectSpec (isCast, silenceAfter)
+import qualified Parun.PlayerEffectSpec as PlayerEffectSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -68,7 +68,7 @@ silenceSpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
       piker <- S.printingOf s registry "Goblin Piker"
-      let (_, _, pikerId, _, before, _) = silenceAfter plains silence mountain prodigalSorcerer piker
+      let (_, _, pikerId, _, before, _) = PlayerEffectSpec.silenceAfter plains silence mountain prodigalSorcerer piker
       Spec.assertBool s (elem (Action.Type.Cast pikerId (S.printingName piker) Facing.FaceUp) (Action.legalActions S.bob before)) "offered"
 
 -- CR 601.2c: the three-seat Cease-Fire board. alice has three Plains and the
@@ -232,7 +232,7 @@ conditionalSilenceBoard withSwamp island swamp hush mountain piker =
 conditionalSilenceCasts :: PlayerId.PlayerId -> GameState.GameState -> [Action.Type.Action]
 conditionalSilenceCasts who gs =
   filter
-    isCast
+    PlayerEffectSpec.isCast
     ( Action.legalActions
         who
         ( gs

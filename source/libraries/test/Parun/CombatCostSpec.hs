@@ -16,7 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Numeric.Natural (Natural)
-import Parun.CombatEffectSpec (addForests, attackThePlaneswalker, attackersOf, attacking, cursing, cursingBoard, imprisoning, runToEndOfCombat, tapStateOf, withPermanents)
+import qualified Parun.CombatEffectSpec as CombatEffectSpec
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
@@ -25,7 +25,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Extra.Int as Int
-import Parun.PlaneswalkerCombatSpec (allTapped, allUntapped, atLife, jaceBoard)
+import qualified Parun.PlaneswalkerCombatSpec as PlaneswalkerCombatSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -89,10 +89,10 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     prison <- S.printingOf s registry "Ghostly Prison"
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, forests) = imprisoning prison forest S.bob [piker] 2
+    let (gs, mine, forests) = CombatEffectSpec.imprisoning prison forest S.bob [piker] 2
         after = S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice)
     Spec.assertEqWith s "the Piker really was declared" (S.attackerDeclarationsOf after) mine
-    Spec.assertBool s (allTapped forests after) "CR 508.1j: both Forests paid for it"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allTapped forests after) "CR 508.1j: both Forests paid for it"
   Spec.it s "CR 508.1j Hollow Warrior cannot tap a creature declared alongside it" $ do
     -- The attacking half of Hollow Warrior's criterion. It needs VIGILANCE to be
     -- observable at all: CR 508.1f taps every chosen creature before CR 508.1h-j
@@ -120,11 +120,11 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
             bothDeclared = S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice)
             aloneDeclared = S.runPure warriorOnly gs (Combat.declareAttackers S.manaPerformer S.alice)
         Spec.assertEqWith s "CR 508.1j: with both declared there is nobody left to tap, so neither attacks and bob takes nothing" (S.lifeOf S.bob bothFought) (Just 20)
-        Spec.assertEqWith s "and the record agrees: nothing is attacking" (attackersOf bothDeclared) []
-        Spec.assertBool s (allUntapped [vigilant] bothDeclared) "CR 508.1j is all-or-nothing: the Centaur was not tapped for a declaration that failed"
+        Spec.assertEqWith s "and the record agrees: nothing is attacking" (CombatEffectSpec.attackersOf bothDeclared) []
+        Spec.assertBool s (PlaneswalkerCombatSpec.allUntapped [vigilant] bothDeclared) "CR 508.1j is all-or-nothing: the Centaur was not tapped for a declaration that failed"
         Spec.assertEqWith s "the control: the Centaur stays home, pays, and the Warrior's four go through" (S.lifeOf S.bob aloneFought) (Just 16)
-        Spec.assertEqWith s "and only the Warrior attacked" (attackersOf aloneDeclared) [hollow]
-        Spec.assertBool s (not (allUntapped [vigilant] aloneDeclared)) "CR 701.26a: the Centaur is what paid the toll"
+        Spec.assertEqWith s "and only the Warrior attacked" (CombatEffectSpec.attackersOf aloneDeclared) [hollow]
+        Spec.assertBool s (not (PlaneswalkerCombatSpec.allUntapped [vigilant] aloneDeclared)) "CR 701.26a: the Centaur is what paid the toll"
       _ -> Spec.assertFailure s "fixture should have a Warrior and a Centaur"
   Spec.it s "CR 508.1h the total scales with the declaration: two attackers owe {4}" $ do
     -- CR 508.1h totals the WHOLE declaration, which is what makes Ghostly Prison's
@@ -134,17 +134,17 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     prison <- S.printingOf s registry "Ghostly Prison"
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, forests) = imprisoning prison forest S.bob [piker, piker] 4
+    let (gs, mine, forests) = CombatEffectSpec.imprisoning prison forest S.bob [piker, piker] 4
         after = S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice)
     Spec.assertEqWith s "both Pikers were declared" (S.attackerDeclarationsOf after) mine
-    Spec.assertBool s (allTapped forests after) "CR 508.1h: all four Forests went"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allTapped forests after) "CR 508.1h: all four Forests went"
   Spec.it s "CR 734.1 the declaration asked again after an unpaid toll says why, until it is made" $ do
     -- Two Pikers owe {4} and two Forests pay {2}, so the first declaration is
     -- reversed and asked again, and the one Piker declared then is paid for.
     prison <- S.printingOf s registry "Ghostly Prison"
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = imprisoning prison forest S.bob [piker, piker] 2
+    let (gs, mine, _) = CombatEffectSpec.imprisoning prison forest S.bob [piker, piker] 2
         answering :: Asked.Asked GameState.GameState r -> State.State [Maybe Undoing.Undoing] r
         answering asked = case Asked.prompt asked of
           Prompt.DeclareAttackers _ _ candidates -> do
@@ -167,19 +167,19 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
     jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, mine, jaceId) = jaceBoard jace [piker]
+    let (gs, mine, jaceId) = PlaneswalkerCombatSpec.jaceBoard jace [piker]
         withPrison = snd (S.addPermanent prison S.bob gs)
-        (forests, board) = addForests forest 2 withPrison
-        atJace = S.runPure attackThePlaneswalker board (Combat.declareAttackers S.manaPerformer S.alice)
+        (forests, board) = CombatEffectSpec.addForests forest 2 withPrison
+        atJace = S.runPure CombatEffectSpec.attackThePlaneswalker board (Combat.declareAttackers S.manaPerformer S.alice)
         atBob = S.runPure S.aggressiveAnswer board (Combat.declareAttackers S.manaPerformer S.alice)
     Spec.assertEqWith
       s
       "attacking Jace: the record names the planeswalker"
       (Map.elems (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atJace))))
       [AttackTarget.OfPlaneswalker jaceId]
-    Spec.assertBool s (allUntapped forests atJace) "attacking Jace: nothing was paid"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allUntapped forests atJace) "attacking Jace: nothing was paid"
     Spec.assertEqWith s "attacking bob: the Piker was declared" (S.attackerDeclarationsOf atBob) mine
-    Spec.assertBool s (allTapped forests atBob) "attacking bob: the {2} was paid"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allTapped forests atBob) "attacking bob: the {2} was paid"
   Spec.it s "CR 306.6 Sphere of Safety taxes the attack on a planeswalker that Ghostly Prison lets through" $ do
     -- The contrast with the case directly above, on the same board shape: Sphere
     -- of Safety prints "you OR PLANESWALKERS YOU CONTROL", which is the "unless
@@ -195,16 +195,16 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
     jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, _, jaceId) = jaceBoard jace [piker]
+    let (gs, _, jaceId) = PlaneswalkerCombatSpec.jaceBoard jace [piker]
         withSphere = snd (S.addPermanent sphere S.bob gs)
-        (forests, board) = addForests forest 1 withSphere
-        atJace = S.runPure attackThePlaneswalker board (Combat.declareAttackers S.manaPerformer S.alice)
+        (forests, board) = CombatEffectSpec.addForests forest 1 withSphere
+        atJace = S.runPure CombatEffectSpec.attackThePlaneswalker board (Combat.declareAttackers S.manaPerformer S.alice)
     Spec.assertEqWith
       s
       "the record names the planeswalker"
       (Map.elems (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atJace))))
       [AttackTarget.OfPlaneswalker jaceId]
-    Spec.assertBool s (allTapped forests atJace) "and the {X} was paid for it"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allTapped forests atJace) "and the {X} was paid for it"
   Spec.it s "CR 508.1h Sphere of Safety's share is the enchantment count, not a constant" $ do
     -- ONE card, two boards differing by exactly one inert enchantment. Megrim is
     -- a bare {2}{B} Enchantment whose only ability triggers on a discard, so it
@@ -218,15 +218,15 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     megrim <- S.printingOf s registry "Megrim"
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (one, mine1, f1) = imprisoning sphere forest S.bob [piker] 1
+    let (one, mine1, f1) = CombatEffectSpec.imprisoning sphere forest S.bob [piker] 1
         after1 = S.runPure S.aggressiveAnswer one (Combat.declareAttackers S.manaPerformer S.alice)
-        (two0, mine2, f2) = imprisoning sphere forest S.bob [piker] 2
+        (two0, mine2, f2) = CombatEffectSpec.imprisoning sphere forest S.bob [piker] 2
         two = snd (S.addPermanent megrim S.bob two0)
         after2 = S.runPure S.aggressiveAnswer two (Combat.declareAttackers S.manaPerformer S.alice)
     Spec.assertEqWith s "X = 1: the Piker was declared" (S.attackerDeclarationsOf after1) mine1
-    Spec.assertBool s (allTapped f1 after1) "X = 1: the one Forest paid"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allTapped f1 after1) "X = 1: the one Forest paid"
     Spec.assertEqWith s "X = 2: the same Piker was declared" (S.attackerDeclarationsOf after2) mine2
-    Spec.assertBool s (allTapped f2 after2) "X = 2: both Forests paid"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allTapped f2 after2) "X = 2: both Forests paid"
   Spec.it s "CR 508.1d a Curse of the Nightly Hunt does not force an attack a Ghostly Prison taxes" $ do
     -- THE COST CLAUSE: "if a creature can't attack unless a player pays a cost,
     -- that player is not required to pay that cost, even if attacking with that
@@ -239,7 +239,7 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     curse <- S.printingOf s registry "Curse of the Nightly Hunt"
     prison <- S.printingOf s registry "Ghostly Prison"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (cursed, mine, _) = cursing curse S.alice [piker] []
+    let (cursed, mine, _) = CombatEffectSpec.cursing curse S.alice [piker] []
         taxed = snd (S.addPermanent prison S.bob cursed)
     Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] cursed)) "without the Prison, declining is illegal"
     Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] taxed) "CR 508.1d: with the Prison, declining is legal"
@@ -260,10 +260,10 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     prison <- S.printingOf s registry "Ghostly Prison"
     piker <- S.printingOf s registry "Goblin Piker"
     jace <- S.printingOf s registry "Jace Beleren"
-    let (withJace, _, _) = jaceBoard jace [piker]
+    let (withJace, _, _) = PlaneswalkerCombatSpec.jaceBoard jace [piker]
         (plain, _, _) = S.combatBoardOf [piker] []
-        taxedWithJace = snd (S.addPermanent prison S.bob (cursingBoard curse S.alice withJace))
-        taxedPlain = snd (S.addPermanent prison S.bob (cursingBoard curse S.alice plain))
+        taxedWithJace = snd (S.addPermanent prison S.bob (CombatEffectSpec.cursingBoard curse S.alice withJace))
+        taxedPlain = snd (S.addPermanent prison S.bob (CombatEffectSpec.cursingBoard curse S.alice plain))
     Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] taxedWithJace)) "the free attack on Jace keeps the requirement"
     Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] taxedPlain) "with no planeswalker every attack costs, so declining is legal"
   Spec.it s "CR 508.1d whole cards: the Curse forces the attack, and the Prison unforces it" $ do
@@ -276,8 +276,8 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     prison <- S.printingOf s registry "Ghostly Prison"
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (cursed, _, _) = cursing curse S.alice [piker] []
-        (forests, forced) = addForests forest 2 cursed
+    let (cursed, _, _) = CombatEffectSpec.cursing curse S.alice [piker] []
+        (forests, forced) = CombatEffectSpec.addForests forest 2 cursed
         taxed = snd (S.addPermanent prison S.bob forced)
         declining :: Prompt.Prompt r -> r
         declining p = case p of
@@ -286,10 +286,10 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
         forcedRun = S.runCombat declining forced
         taxedRun = S.runCombat declining taxed
     Spec.assertEqWith s "without the Prison the Curse forces the attack and bob takes two" (S.lifeOf S.bob forcedRun) (Just 18)
-    Spec.assertBool s (allUntapped forests forcedRun) "and it cost nothing"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allUntapped forests forcedRun) "and it cost nothing"
     Spec.assertEqWith s "CR 508.1d: with the Prison, declining stands and bob takes nothing" (S.lifeOf S.bob taxedRun) (Just 20)
     Spec.assertEqWith s "nothing attacked" (S.attackerDeclarationsOf taxedRun) []
-    Spec.assertBool s (allUntapped forests taxedRun) "and no mana was spent"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allUntapped forests taxedRun) "and no mana was spent"
 
   Spec.it s "CR 508.1c an Oppressive Rays taxes the attack whoever it is aimed at" $ do
     -- The third scope arm (Parun.Types.AttackCostScope). Oppressive Rays enchants
@@ -304,21 +304,21 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
     jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, mine, jaceId) = jaceBoard jace [piker]
+    let (gs, mine, jaceId) = PlaneswalkerCombatSpec.jaceBoard jace [piker]
     case mine of
       [attacker] -> do
         let (aura, withAura) = S.addPermanent rays S.bob gs
-            (forests, board) = addForests forest 3 (S.attach aura attacker withAura)
-            atJace = S.runPure attackThePlaneswalker board (Combat.declareAttackers S.manaPerformer S.alice)
+            (forests, board) = CombatEffectSpec.addForests forest 3 (S.attach aura attacker withAura)
+            atJace = S.runPure CombatEffectSpec.attackThePlaneswalker board (Combat.declareAttackers S.manaPerformer S.alice)
             atBob = S.runPure S.aggressiveAnswer board (Combat.declareAttackers S.manaPerformer S.alice)
         Spec.assertEqWith
           s
           "attacking Jace: the record names the planeswalker"
           (Map.elems (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atJace))))
           [AttackTarget.OfPlaneswalker jaceId]
-        Spec.assertBool s (allTapped forests atJace) "attacking Jace: the {3} was paid all the same"
+        Spec.assertBool s (PlaneswalkerCombatSpec.allTapped forests atJace) "attacking Jace: the {3} was paid all the same"
         Spec.assertEqWith s "attacking bob: the Piker was declared" (S.attackerDeclarationsOf atBob) mine
-        Spec.assertBool s (allTapped forests atBob) "attacking bob: the {3} was paid"
+        Spec.assertBool s (PlaneswalkerCombatSpec.allTapped forests atBob) "attacking bob: the {3} was paid"
       _ -> Spec.assertFailure s "fixture should have one attacker"
 
   Spec.it s "CR 734.1 a card revealed to attack stays revealed when a later toll fails" $ do
@@ -336,7 +336,7 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
     island <- S.printingOf s registry "Island"
     forest <- S.printingOf s registry "Forest"
     let (gs0, mine, _) = S.combatBoardOf [omens, memory, dragon, dragon] []
-        (_, gs) = addForests forest 1 gs0
+        (_, gs) = CombatEffectSpec.addForests forest 1 gs0
         (first, withFirst) = S.addLibraryCard island S.alice gs
         (second, board) = S.addLibraryCard island S.alice withFirst
         answer :: Prompt.Prompt r -> State.State Int r
@@ -437,10 +437,10 @@ blockCostSpec s registry = Spec.describe s "BlockCosts" $ do
             forcedRun = S.runCombat declining forced
             taxedRun = S.runCombat declining taxed
         Spec.assertEqWith s "without the Aura the Unicorn is blocked and bob takes nothing" (S.lifeOf S.bob forcedRun) (Just 20)
-        Spec.assertBool s (allUntapped forests forcedRun) "and the forced block cost nothing"
+        Spec.assertBool s (PlaneswalkerCombatSpec.allUntapped forests forcedRun) "and the forced block cost nothing"
         Spec.assertEqWith s "CR 509.1c: with the Aura, declining stands and bob takes two" (S.lifeOf S.bob taxedRun) (Just 18)
         Spec.assertEqWith s "nothing blocked" (blockersOf unicorn taxedRun) Set.empty
-        Spec.assertBool s (allUntapped forests taxedRun) "and no mana was spent"
+        Spec.assertBool s (PlaneswalkerCombatSpec.allUntapped forests taxedRun) "and no mana was spent"
       _ -> Spec.assertFailure s "fixture should have a Unicorn and a blocker"
 
   Spec.it s "CR 509.1f Hollow Warrior cannot tap itself to pay for its own block" $ do
@@ -470,7 +470,7 @@ blockCostSpec s registry = Spec.describe s "BlockCosts" $ do
             declared = S.runPure S.aggressiveAnswer (S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice)) (Combat.declareBlockers S.manaPerformer)
         Spec.assertEqWith s "CR 509.1f: the toll cannot be paid, so nothing blocks and bob takes the Piker's two" (S.lifeOf S.bob fought) (Just 18)
         Spec.assertEqWith s "and the record says so: no blocker was declared" (blockersOf attacker declared) Set.empty
-        Spec.assertBool s (allUntapped [blocker] declared) "CR 509.1f is all-or-nothing: the Warrior did not tap itself"
+        Spec.assertBool s (PlaneswalkerCombatSpec.allUntapped [blocker] declared) "CR 509.1f is all-or-nothing: the Warrior did not tap itself"
       _ -> Spec.assertFailure s "fixture should have a Piker and a Warrior"
   Spec.it s "CR 509.1 the rewind unwrites the declaration a failed toll named" $ do
     -- The case that separates CR 509.1's preamble from a record that merely
@@ -508,7 +508,7 @@ blockCostSpec s registry = Spec.describe s "BlockCosts" $ do
             declared = State.evalState (fmap snd (Engine.runGame answering (S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice)) (Combat.declareBlockers S.manaPerformer))) 0
         Spec.assertEqWith s "CR 509.1: the second declaration pays and blocks, so bob takes nothing" (S.lifeOf S.bob fought) (Just 20)
         Spec.assertEqWith s "and the block that stands is the second declaration's, not the first" (blockersOf attacker declared) (Set.singleton first)
-        Spec.assertBool s (not (allUntapped [second] declared)) "CR 509.1f: the Warrior the rewind released is what paid"
+        Spec.assertBool s (not (PlaneswalkerCombatSpec.allUntapped [second] declared)) "CR 509.1f: the Warrior the rewind released is what paid"
       _ -> Spec.assertFailure s "fixture should have a Piker and two Warriors"
 
   Spec.it s "CR 734.1 the block declaration asked again after an unpaid toll says why, until it is made" $ do
@@ -584,7 +584,7 @@ landSubtypeStripSpec s registry = Spec.describe s "LandSubtypeStrip" $ do
     bloodMoon <- S.printingOf s registry "Blood Moon"
     bondedConstruct <- S.printingOf s registry "Bonded Construct"
     let (base, mine, _) = S.combatBoardOf [bondedConstruct] []
-        with extras = withPermanents S.alice extras base
+        with extras = CombatEffectSpec.withPermanents S.alice extras base
     case mine of
       [construct] -> do
         let alone = Combat.legalAttackDeclaration S.alice [construct]
@@ -612,7 +612,7 @@ landSubtypeStripSpec s registry = Spec.describe s "LandSubtypeStrip" $ do
     bloodMoon <- S.printingOf s registry "Blood Moon"
     berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
     let (base, mine, _) = S.combatBoardOf [berserkers] []
-        with extras = withPermanents S.alice extras base
+        with extras = CombatEffectSpec.withPermanents S.alice extras base
     case mine of
       [required] -> do
         let declining = Combat.legalAttackDeclaration S.alice []
@@ -636,7 +636,7 @@ landSubtypeStripSpec s registry = Spec.describe s "LandSubtypeStrip" $ do
     bloodMoon <- S.printingOf s registry "Blood Moon"
     berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
     let (base, mine, _) = S.combatBoardOf [berserkers] []
-        stripped = withPermanents S.alice [ashaya, bloodMoon] base
+        stripped = CombatEffectSpec.withPermanents S.alice [ashaya, bloodMoon] base
         declining :: Prompt.Prompt r -> r
         declining p = case p of
           Prompt.DeclareAttackers {} -> []
@@ -664,10 +664,10 @@ landSubtypeStripSpec s registry = Spec.describe s "LandSubtypeStrip" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
     let (board, mine, _) = S.combatBoardOf [piker] []
-        (forests, base) = addForests forest 2 (snd (S.addPermanent windbornMuse S.bob board))
-        with extras = withPermanents S.bob extras base
+        (forests, base) = CombatEffectSpec.addForests forest 2 (snd (S.addPermanent windbornMuse S.bob board))
+        with extras = CombatEffectSpec.withPermanents S.bob extras base
         declared b = S.runPure S.aggressiveAnswer b (Combat.declareAttackers S.manaPerformer S.alice)
-        paid b = allTapped forests (declared b)
+        paid b = PlaneswalkerCombatSpec.allTapped forests (declared b)
         stripped = with [ashaya, bloodMoon]
     Spec.assertEqWith
       s
@@ -678,7 +678,7 @@ landSubtypeStripSpec s registry = Spec.describe s "LandSubtypeStrip" $ do
     -- paid because nothing was owed, not because the declaration was refused for
     -- want of mana (CR 508.1's preamble undoes an unpayable declaration whole).
     Spec.assertEqWith s "the Piker attacked anyway" (S.attackerDeclarationsOf (declared stripped)) mine
-    Spec.assertBool s (allUntapped forests (declared stripped)) "and not one Forest went"
+    Spec.assertBool s (PlaneswalkerCombatSpec.allUntapped forests (declared stripped)) "and not one Forest went"
 
 -- alice attacks with one creature per printing in `mine`; bob defends with a
 -- Goblin Piker, holds Curtain of Light and the two Plains that pay its {1}{W},
@@ -760,13 +760,13 @@ becomesBlockedSpec s registry = Spec.describe s "BecomesBlocked" $ do
     case curtainBoard plains piker curtain [prey] of
       (gs, [attacker], [blocker], _) -> do
         let atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer gs
-            cast = runToEndOfCombat (castCurtain attacker) atBlockers
+            cast = CombatEffectSpec.runToEndOfCombat (castCurtain attacker) atBlockers
             -- The control: the same board, the same declined blocks, nothing
             -- cast. The Prey is unblocked and bob takes its 1.
-            uncast = runToEndOfCombat declineBlocks atBlockers
+            uncast = CombatEffectSpec.runToEndOfCombat declineBlocks atBlockers
             -- The other reading: blocked by the DECLARATION rather than by the
             -- effect. Same board again, and the only change is that bob blocks.
-            declared = runToEndOfCombat S.aggressiveAnswer atBlockers
+            declared = CombatEffectSpec.runToEndOfCombat S.aggressiveAnswer atBlockers
         Spec.assertEqWith s "the leg hands over at the declare blockers step, so the spell is cast after the declaration" (TurnRegisters.phase (GameState.turn atBlockers)) (Phase.Combat CombatStep.DeclareBlockers)
         -- The discriminating assertions: blocked, and blocked by NOTHING.
         Spec.assertBool s (Combat.isBlocked attacker cast) "CR 509.1h: the effect made it a blocked creature"
@@ -938,7 +938,7 @@ putOntoBattlefieldBlockingSpec s registry = Spec.describe s "PutOntoBattlefieldB
             -- the token is still alive and the combat record can be read against
             -- it, and once run to the end, where the life totals are.
             blocking = S.runToStep (Phase.Combat CombatStep.CombatDamage) (castFoliage flier) atBlockers
-            atEnd = runToEndOfCombat (castFoliage flier) atBlockers
+            atEnd = CombatEffectSpec.runToEndOfCombat (castFoliage flier) atBlockers
         Spec.assertEqWith s "the leg hands over at the declare blockers step, so the spell is cast after the declaration" (TurnRegisters.phase (GameState.turn atBlockers)) (Phase.Combat CombatStep.DeclareBlockers)
         -- GAMEPLAY FIRST: the Thopter's 2 never reached bob, so the token really
         -- did block it, and only the Prey's 1 got through.
@@ -957,7 +957,7 @@ putOntoBattlefieldBlockingSpec s registry = Spec.describe s "PutOntoBattlefieldB
             Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob (Map.singleton saproling (Set.singleton flier)) blocking)) "CR 702.9b / CR 509.1b: declaring that same Saproling as a blocker for the flier would have been illegal"
             Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton saproling (Set.singleton ground)) blocking) "control: and legal against the attacker without flying, so the refusal above is the flying"
             Spec.assertEqWith s "CR 506.4: the token joined combat under bob" (Map.lookup saproling (Combat.Type.joinedUnder (TurnRegisters.combat (GameState.turn blocking)))) (Just S.bob)
-            Spec.assertEqWith s "CR 509.4b: and it is not tapped, CR 509.1a's condition belonging to the declaration" (tapStateOf saproling blocking) (Just TapState.Untapped)
+            Spec.assertEqWith s "CR 509.4b: and it is not tapped, CR 509.1a's condition belonging to the declaration" (CombatEffectSpec.tapStateOf saproling blocking) (Just TapState.Untapped)
           other -> Spec.assertFailure s ("expected exactly one token, got " <> show (length other))
         -- CR 509.3a and CR 509.3b's last sentence, at event level: the entry
         -- records no declaration.
@@ -981,10 +981,10 @@ putOntoBattlefieldBlockingSpec s registry = Spec.describe s "PutOntoBattlefieldB
       (gs, [flier, ground], _) -> do
         let atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer gs
             blocking = S.runToStep (Phase.Combat CombatStep.CombatDamage) (castFoliage ground) atBlockers
-            atEnd = runToEndOfCombat (castFoliage ground) atBlockers
+            atEnd = CombatEffectSpec.runToEndOfCombat (castFoliage ground) atBlockers
             -- The control: the same board, the same declined blocks, nothing
             -- cast. Both attackers connect.
-            uncast = runToEndOfCombat declineBlocks atBlockers
+            uncast = CombatEffectSpec.runToEndOfCombat declineBlocks atBlockers
         Spec.assertEqWith s "CR 509.3c: the Prey was an unblocked creature and a creature put onto the battlefield blocking it made it blocked" (S.lifeOf S.alice atEnd) (Just 21)
         Spec.assertEqWith s "CR 510.1c: so the Prey's 1 was assigned to the token and bob takes only the Thopter's 2" (S.lifeOf S.bob atEnd) (Just 18)
         Spec.assertEqWith s "CR 509.4: the Saproling is blocking the Prey" (Combat.blockersOf ground blocking) (Set.fromList (S.tokensOf blocking))
@@ -1077,7 +1077,7 @@ putOntoBattlefieldBlockingSpec s registry = Spec.describe s "PutOntoBattlefieldB
             -- the end of combat step, where the life totals are; and past it,
             -- where the delayed ability has resolved.
             blocking = S.runToStep (Phase.Combat CombatStep.CombatDamage) castMirrorMatch atBlockers
-            atEnd = runToEndOfCombat castMirrorMatch atBlockers
+            atEnd = CombatEffectSpec.runToEndOfCombat castMirrorMatch atBlockers
             after = S.runToStep Phase.PostcombatMain castMirrorMatch atBlockers
             liveTokens g = filter (`S.onBattlefield` g) (S.tokensOf g)
         Spec.assertEqWith s "the leg hands over at the declare blockers step, which is the only window the spell may be cast in" (TurnRegisters.phase (GameState.turn atBlockers)) (Phase.Combat CombatStep.DeclareBlockers)
@@ -1301,7 +1301,7 @@ publicEnemySpec s registry = Spec.describe s "PublicEnemy" $ do
         let loyal = S.addCounter CounterKind.Loyalty 3 jaceId base
             (aura, withAura) = S.addPermanent enemy S.alice loyal
             narrowed = S.attach aura host withAura
-            control = cursingBoard curse S.alice loyal
+            control = CombatEffectSpec.cursingBoard curse S.alice loyal
         Spec.assertBool
           s
           (not (Combat.legalAttackDeclarationAs S.alice [(attacker, AttackTarget.OfPlaneswalker jaceId)] narrowed))
@@ -1333,7 +1333,7 @@ publicEnemySpec s registry = Spec.describe s "PublicEnemy" $ do
         let loyal = S.addCounter CounterKind.Loyalty 3 jaceId base
             (aura, withAura) = S.addPermanent enemy S.alice loyal
             narrowed = S.attach aura host withAura
-            control = cursingBoard curse S.alice loyal
+            control = CombatEffectSpec.cursingBoard curse S.alice loyal
             announced gs = Map.lookup attacker (Combat.Type.attackers (TurnRegisters.combat (GameState.turn (S.runPure (announcing jaceId) gs (Combat.declareAttackers S.manaPerformer S.alice)))))
         Spec.assertEqWith s "the attacker is redirected to bob" (announced narrowed) (Just (AttackTarget.OfPlayer S.bob))
         Spec.assertEqWith s "where a requirement naming no object leaves the announcement alone" (announced control) (Just (AttackTarget.OfPlaneswalker jaceId))
@@ -1375,8 +1375,8 @@ mostLifeRequirementSpec s registry = Spec.describe s "MostLifeRequirement" $ do
                     TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob, S.carol]}
                   }
             }
-        carolAhead = defending (atLife S.bob 17 (atLife S.carol 23 base))
-        bobAhead = defending (atLife S.bob 23 (atLife S.carol 17 base))
+        carolAhead = defending (PlaneswalkerCombatSpec.atLife S.bob 17 (PlaneswalkerCombatSpec.atLife S.carol 23 base))
+        bobAhead = defending (PlaneswalkerCombatSpec.atLife S.bob 23 (PlaneswalkerCombatSpec.atLife S.carol 17 base))
     case mine of
       [devourer] -> do
         Spec.assertBool
@@ -1417,8 +1417,8 @@ mostLifeRequirementSpec s registry = Spec.describe s "MostLifeRequirement" $ do
                     TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob, S.carol]}
                   }
             }
-        carolAhead = defending (atLife S.bob 17 (atLife S.carol 23 base))
-        bobAhead = defending (atLife S.bob 23 (atLife S.carol 17 base))
+        carolAhead = defending (PlaneswalkerCombatSpec.atLife S.bob 17 (PlaneswalkerCombatSpec.atLife S.carol 23 base))
+        bobAhead = defending (PlaneswalkerCombatSpec.atLife S.bob 23 (PlaneswalkerCombatSpec.atLife S.carol 17 base))
         announcingBob :: Prompt.Prompt r -> r
         announcingBob p = case p of
           Prompt.ChooseAttackTarget {} -> AttackTarget.OfPlayer S.bob
@@ -1613,7 +1613,7 @@ declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
   Spec.it s "CR 509.1c an illegal declaration is rewound and asked again, not replaced by the ceiling's" $ do
     screen <- S.printingOf s registry "Razorgrass Screen"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = attacking [piker] [screen, piker]
+    let (gs, mine, theirs) = CombatEffectSpec.attacking [piker] [screen, piker]
     case mine of
       [attacker] -> do
         let ((_, after), asked) = State.runState (Engine.runGame declineThenBlockAnswer gs (Combat.declareBlockers S.manaPerformer)) 0
@@ -1632,7 +1632,7 @@ declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
   Spec.it s "CR 734.1 the block declaration asked again after CR 509.1c says why, until it is made" $ do
     screen <- S.printingOf s registry "Razorgrass Screen"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, theirs) = attacking [piker] [screen, piker]
+    let (gs, mine, theirs) = CombatEffectSpec.attacking [piker] [screen, piker]
     case mine of
       [attacker] -> do
         let ((_, after), (_, seen)) = State.runState (Engine.runGameAsked (notedAt S.bob declineThenBlockAnswer) gs (Combat.declareBlockers S.manaPerformer)) (0, [])
@@ -1697,7 +1697,7 @@ switchBlockersSpec s registry = Spec.describe s "SwitchBlockers" $ do
         Spec.assertEqWith s "CR 509.3b: the effect-made block fired the Netcaster's trigger" (S.powerToughnessOf net used) (Just (4, 3))
         Spec.assertEqWith s "and the Maiden is blocked by the Netcaster now" (Combat.blockersOf flier used) (Set.singleton net)
         Spec.assertEqWith s "with the Giant Spider moved onto the Piker" (Combat.blockersOf ground used) (Set.singleton giantId)
-        Spec.assertEqWith s "and Jarkeld paid its {T}" (tapStateOf jarkeldId used) (Just TapState.Tapped)
+        Spec.assertEqWith s "and Jarkeld paid its {T}" (CombatEffectSpec.tapStateOf jarkeldId used) (Just TapState.Tapped)
         -- The control differs in ONE thing: the ability is never activated.
         Spec.assertEqWith s "control: without the switch the Netcaster is still blocking the Piker" (Combat.blockersOf ground idle) (Set.singleton net)
         Spec.assertEqWith s "control: so its trigger never fired" (S.powerToughnessOf net idle) (Just (2, 3))

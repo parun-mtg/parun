@@ -63,7 +63,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Extra.Int as Int
-import Parun.PreventionSpec (answersFor, wasAskedToReplace)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -892,7 +892,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 616.1 through the smaller Djinn nothing did" (printingsIn Zone.Hand S.alice viaPlain) []
     Spec.assertEqWith s "CR 400.11b the Giant left the pool only the first way" (Map.size (poolOf S.alice viaPumped), Map.size (poolOf S.alice viaPlain)) (0, 1)
     Spec.assertEqWith s "CR 614.6 both ways the draw was replaced" (length (Game.zoneMembers Zone.Library S.alice viaPumped), length (Game.zoneMembers Zone.Library S.alice viaPlain)) (2, 2)
-    Spec.assertBool s (wasAskedToReplace (answersFor (preferringRow pumped) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
+    Spec.assertBool s (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor (preferringRow pumped) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
   -- The other side of the classification: two Rings of Ma'rûf, both activated,
   -- install two rows alike in `effect` whose filter (`And []`) reads nothing of
   -- either Ring, so either one brings in the same card and there is nothing to
@@ -908,7 +908,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           ability : _ -> S.runPure S.identityAnswer g1 (Activate.activateAbility S.alice secondId ability >> Stack.resolveTop)
           [] -> g1
     Spec.assertEqWith s "setup: both Rings were exiled, so both rows stand" (Set.member secondId (GameState.battlefield twice), length (StoredEffects.replacements (GameState.stored twice))) (False, 2)
-    Spec.assertBool s (not (wasAskedToReplace (answersFor S.identityAnswer twice (Event.drawCard Settle.none S.alice)))) "no ChooseReplacement was raised"
+    Spec.assertBool s (not (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor S.identityAnswer twice (Event.drawCard Settle.none S.alice)))) "no ChooseReplacement was raised"
     Spec.assertEqWith s "CR 400.11c and the card she owns outside the game reached her hand" (printingsIn Zone.Hand S.alice (S.runPure S.identityAnswer twice (Event.drawCard Settle.none S.alice))) [signInBlood]
   -- The two Rings' rows again, each re-aimed at a filter reading the source's
   -- COLOURS (Filter.Shares Color Source) and re-sourced onto a red Goblin
@@ -939,7 +939,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     -- THE BEHAVIOUR, ahead of every proxy.
     Spec.assertEqWith s "CR 616.1 through the red Piker's row the Hill Giant reached her hand" (printingsIn Zone.Hand S.alice (drawn red)) [giant]
     Spec.assertEqWith s "CR 616.1 through the blue Merfolk's row nothing did" (printingsIn Zone.Hand S.alice (drawn blue)) []
-    Spec.assertBool s (wasAskedToReplace (answersFor (preferringRow red) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
+    Spec.assertBool s (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor (preferringRow red) board (Event.drawCard Settle.none S.alice))) "a ChooseReplacement was raised"
   -- CR 407.3: "when not playing for ante ... these cards can't be brought into
   -- the game from outside the game". Contract from Below is a sorcery, so
   -- Burning Wish's filter admits it; the pair differs only in the setting.
@@ -1265,7 +1265,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     let choseOutside r = case r of
           Response.ChoseFromOutsideTheGame _ -> True
           _ -> False
-        asked = answersFor (extrapolating [] S.carol) gs (S.cast S.alice spellId >> Stack.resolveTop)
+        asked = PreventionSpec.answersFor (extrapolating [] S.carol) gs (S.cast S.alice spellId >> Stack.resolveTop)
     Spec.assertEqWith s "and one name is no choice: nobody was asked which cards" (length (filter choseOutside asked)) 0
   -- Opposition Agent's "they exile each card they find" reaches a card found
   -- outside the game too: bob's Agent, and alice searching her library and
@@ -1302,7 +1302,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     let searched r = case r of
           Response.Searched _ -> True
           _ -> False
-        asked = answersFor (turtling False (turtlesFound board)) (turtlesState board) (S.cast S.alice (turtlesSpell board) >> Stack.resolveTop)
+        asked = PreventionSpec.answersFor (turtling False (turtlesFound board)) (turtlesState board) (S.cast S.alice (turtlesSpell board) >> Stack.resolveTop)
     Spec.assertEqWith s "CR 701.23j and her library's two, which the cards out there complete, were asked once" (length (filter searched asked)) 1
   -- CR 400.11: a card the search revealed outside the game stays out there
   -- until the later clause brings it in, so the move to her hand is no move

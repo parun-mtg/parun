@@ -14,7 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Numeric.Natural (Natural)
-import Parun.CombatEffectSpec (attackJaceAndBob, attackThePlaneswalker, blockAndWane, blockWithJace, creaturePlaneswalkerBoard, runToEndOfCombat, runToEndOfCombatWith, tapStateOf)
+import qualified Parun.CombatEffectSpec as CombatEffectSpec
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -97,7 +97,7 @@ creaturePlaneswalkerCombatSpec s registry = Spec.describe s "CreaturePlaneswalke
     march <- S.printingOf s registry "March of the Machines"
     plains <- S.printingOf s registry "Plains"
     waxWane <- S.printingOf s registry "Wane"
-    case creaturePlaneswalkerBoard jace elves coating march plains waxWane of
+    case CombatEffectSpec.creaturePlaneswalkerBoard jace elves coating march plains waxWane of
       Nothing -> Spec.assertFailure s "fixture should give alice two Llanowar Elves and a Coating with one activated ability, and bob a Jace"
       Just (gs, atJace, atBob, jaceId, marchId) -> do
         -- The fixture pins. Without these the discriminating assertions below can
@@ -106,8 +106,8 @@ creaturePlaneswalkerCombatSpec s registry = Spec.describe s "CreaturePlaneswalke
         Spec.assertBool s (Set.member CardType.Artifact (Projection.cardTypesOf jaceId gs)) "CR 205.1b: the Coating made Jace an artifact"
         Spec.assertBool s (Projection.isCreatureOf jaceId gs) "CR 613.8: so March animates him"
         Spec.assertEqWith s "a 3/3, his mana value" (S.powerToughnessOf jaceId gs) (Just (3, 3))
-        let atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) (attackJaceAndBob atJace atBob) gs
-            atEnd = runToEndOfCombat (blockAndWane jaceId atBob marchId) atBlockers
+        let atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) (CombatEffectSpec.attackJaceAndBob atJace atBob) gs
+            atEnd = CombatEffectSpec.runToEndOfCombat (CombatEffectSpec.blockAndWane jaceId atBob marchId) atBlockers
             attackers = Combat.Type.attackers (TurnRegisters.combat (GameState.turn atEnd))
         Spec.assertEqWith s "the leg hands over at the declare blockers step, so the block is declared before the kill" (TurnRegisters.phase (GameState.turn atBlockers)) (Phase.Combat CombatStep.DeclareBlockers)
         Spec.assertEqWith s "one attacker really was announced at the planeswalker (CR 508.1b)" (Map.lookup atJace (Combat.Type.attackers (TurnRegisters.combat (GameState.turn atBlockers)))) (Just (AttackTarget.OfPlaneswalker jaceId))
@@ -143,11 +143,11 @@ creaturePlaneswalkerCombatSpec s registry = Spec.describe s "CreaturePlaneswalke
     march <- S.printingOf s registry "March of the Machines"
     plains <- S.printingOf s registry "Plains"
     waxWane <- S.printingOf s registry "Wane"
-    case creaturePlaneswalkerBoard jace elves coating march plains waxWane of
+    case CombatEffectSpec.creaturePlaneswalkerBoard jace elves coating march plains waxWane of
       Nothing -> Spec.assertFailure s "fixture should give alice two Llanowar Elves and a Coating with one activated ability, and bob a Jace"
       Just (gs, atJace, atBob, jaceId, marchId) -> do
-        let atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) (attackJaceAndBob atJace atBob) gs
-            atEnd = runToEndOfCombat (blockWithJace jaceId atBob) atBlockers
+        let atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) (CombatEffectSpec.attackJaceAndBob atJace atBob) gs
+            atEnd = CombatEffectSpec.runToEndOfCombat (CombatEffectSpec.blockWithJace jaceId atBob) atBlockers
         Spec.assertBool s (S.onBattlefield marchId atEnd) "March of the Machines survives"
         Spec.assertBool s (Projection.isCreatureOf jaceId atEnd) "so Jace is still a creature"
         Spec.assertEqWith s "and still blocking the attacker aimed at bob" (Combat.blockersOf atBob atEnd) (Set.singleton jaceId)
@@ -222,8 +222,8 @@ announcementLog :: Prompt.Prompt r -> State.State [(ObjectId.ObjectId, [AttackTa
 announcementLog p = case p of
   Prompt.ChooseAttackTarget _ _ oid options -> do
     State.modify' (\seen -> seen <> [(oid, NonEmpty.toList options)])
-    pure (attackThePlaneswalker p)
-  _ -> pure (attackThePlaneswalker p)
+    pure (CombatEffectSpec.attackThePlaneswalker p)
+  _ -> pure (CombatEffectSpec.attackThePlaneswalker p)
 
 -- Declare attackers under the recording interpreter, keeping the log.
 announcementsFor :: GameState.GameState -> [(ObjectId.ObjectId, [AttackTarget.AttackTarget])]
@@ -238,7 +238,7 @@ planeswalkerAttackSpec s registry = Spec.describe s "AttackingAPlaneswalker" $ d
     piker <- S.printingOf s registry "Goblin Piker"
     jace <- S.printingOf s registry "Jace Beleren"
     let (gs, _, jaceId) = jaceBoard jace [piker]
-        atJace = S.runCombat attackThePlaneswalker gs
+        atJace = S.runCombat CombatEffectSpec.attackThePlaneswalker gs
         atBob = S.runCombat S.aggressiveAnswer gs
     Spec.assertEqWith s "attacking Jace: bob is untouched" (S.lifeOf S.bob atJace) (Just 20)
     Spec.assertEqWith s "attacking Jace: two counters gone" (S.counterOf CounterKind.Loyalty jaceId atJace) 1
@@ -251,7 +251,7 @@ planeswalkerAttackSpec s registry = Spec.describe s "AttackingAPlaneswalker" $ d
     piker <- S.printingOf s registry "Goblin Piker"
     let (gs, _, _) = S.combatBoardOf [piker, piker] []
     Spec.assertEqWith s "nothing was asked" (announcementsFor gs) []
-    Spec.assertEqWith s "and the two Pikers still connect for 4" (S.lifeOf S.bob (S.runCombat attackThePlaneswalker gs)) (Just 16)
+    Spec.assertEqWith s "and the two Pikers still connect for 4" (S.lifeOf S.bob (S.runCombat CombatEffectSpec.attackThePlaneswalker gs)) (Just 16)
   -- CR 506.4 / CR 506.4c / CR 510.1b, at gameplay level and without an
   -- instant: two first strikers kill Jace in the FIRST combat damage step
   -- (CR 510.4), and the Piker attacking the same planeswalker then has nothing
@@ -266,9 +266,9 @@ planeswalkerAttackSpec s registry = Spec.describe s "AttackingAPlaneswalker" $ d
     tiger <- S.printingOf s registry "Sabretooth Tiger"
     jace <- S.printingOf s registry "Jace Beleren"
     let (gs, mine, jaceId) = jaceBoard jace [tiger, tiger, piker]
-        atFirstStrike = S.runToStep (Phase.Combat CombatStep.CombatDamage) attackThePlaneswalker gs
-        atSecond = snd (Engine.runGamePure attackThePlaneswalker atFirstStrike Engine.runStep)
-        after = S.runCombat attackThePlaneswalker gs
+        atFirstStrike = S.runToStep (Phase.Combat CombatStep.CombatDamage) CombatEffectSpec.attackThePlaneswalker gs
+        atSecond = snd (Engine.runGamePure CombatEffectSpec.attackThePlaneswalker atFirstStrike Engine.runStep)
+        after = S.runCombat CombatEffectSpec.attackThePlaneswalker gs
         control = S.runCombat S.aggressiveAnswer gs
     Spec.assertBool s (not (Set.member jaceId (GameState.battlefield atSecond))) "the two 2/1 first strikers buried Jace (CR 704.5i)"
     case reverse mine of
@@ -363,7 +363,7 @@ trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalk
         defaulting :: Prompt.Prompt a -> a
         defaulting p = case p of
           Prompt.AssignCombatDamage {} -> Replay.defaultAnswer p
-          _ -> attackThePlaneswalker p
+          _ -> CombatEffectSpec.attackThePlaneswalker p
         after = S.runCombat defaulting gs
     Spec.assertBool s (not (Set.member jaceId (GameState.battlefield after))) "Jace took the default's 7 and is buried"
     Spec.assertEqWith s "and bob took none of it" (S.lifeOf S.bob after) (Just 20)
@@ -399,8 +399,8 @@ trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalk
         pikerAtBob :: Prompt.Prompt a -> a
         pikerAtBob p = case p of
           Prompt.ChooseAttackTarget _ _ oid options | oid == pikerId -> NonEmpty.head options
-          _ -> attackThePlaneswalker p
-        (shared, sharedOffer) = runCombatLogging (pinnedAssignments const attackThePlaneswalker [(thrastaId, answer)]) gs
+          _ -> CombatEffectSpec.attackThePlaneswalker p
+        (shared, sharedOffer) = runCombatLogging (pinnedAssignments const CombatEffectSpec.attackThePlaneswalker [(thrastaId, answer)]) gs
         (alone, aloneOffer) = runCombatLogging (pinnedAssignments const pikerAtBob [(thrastaId, answer)]) gs
     Spec.assertEqWith s "CR 702.19c: Jace is offered at his LOYALTY either way" sharedOffer offer
     Spec.assertEqWith s "CR 510.1e: with the Piker elsewhere, the same offer is asked again" aloneOffer (offer <> offer)
@@ -429,7 +429,7 @@ trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalk
     let (gs, mine, jaceId) = jaceBoard jace [rats, thrasta]
         thrastaId = case mine of [_, t] -> t; _ -> S.noSource
         answer = Map.fromList [(Recipient.ToPlaneswalker jaceId, 1), (Recipient.ToPlayer S.bob, 6)]
-        (after, offered) = runCombatLogging (pinnedAssignments const attackThePlaneswalker [(thrastaId, answer)]) gs
+        (after, offered) = runCombatLogging (pinnedAssignments const CombatEffectSpec.attackThePlaneswalker [(thrastaId, answer)]) gs
     Spec.assertEqWith s "Jace is offered at his loyalty, and asked again (CR 510.1e)" offered (replicate 2 (Map.fromList [(Recipient.ToPlaneswalker jaceId, 3), (Recipient.ToPlayer S.bob, 0)]))
     Spec.assertEqWith s "the Rats' deathtouch 1 counts as 1, so Thrasta's division is rejected" (S.lifeOf S.bob after) (Just 20)
     Spec.assertEqWith s "CR 306.8: only the Rats' 1 came off Jace" (S.counterOf CounterKind.Loyalty jaceId after) 2
@@ -445,13 +445,13 @@ trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalk
     jace <- S.printingOf s registry "Jace Beleren"
     let (gs, _, jaceId) = jaceBoard jace [tiger, tiger, thrasta]
         (control, _, _) = jaceBoard jace [tiger, tiger, warMammoth]
-        after = S.runCombat attackThePlaneswalker gs
+        after = S.runCombat CombatEffectSpec.attackThePlaneswalker gs
     Spec.assertBool s (not (Set.member jaceId (GameState.battlefield after))) "the two first strikers buried Jace"
     Spec.assertEqWith s "CR 702.19e: Thrasta's 7 reached bob anyway" (S.lifeOf S.bob after) (Just 13)
     Spec.assertEqWith
       s
       "CR 506.4c / CR 510.1b: a plain trampler in the same seat assigns nothing"
-      (S.lifeOf S.bob (S.runCombat attackThePlaneswalker control))
+      (S.lifeOf S.bob (S.runCombat CombatEffectSpec.attackThePlaneswalker control))
       (Just 20)
   -- The case above at THREE seats, where CR 802.2a is what picks the seat: alice
   -- attacks CAROL's Jace with Thrasta and the same two first strikers, both
@@ -471,10 +471,10 @@ trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalk
         thrastaId = case ours of t : _ -> t; _ -> S.noSource
         jaceId = case hers of [j] -> j; _ -> S.noSource
         staged = S.addCounter CounterKind.Loyalty 3 jaceId gs0
-        after = S.runCombat attackThePlaneswalker staged
+        after = S.runCombat CombatEffectSpec.attackThePlaneswalker staged
         -- The same run stopped before blockers, which is where CR 511.3 has not
         -- yet cleared the combat record the premises below read.
-        declared = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) attackThePlaneswalker staged
+        declared = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) CombatEffectSpec.attackThePlaneswalker staged
     Spec.assertEqWith s "CR 702.19e / CR 802.2a: Thrasta's 7 reached carol, who controlled the Jace" (S.lifeOf S.carol after) (Just 13)
     Spec.assertEqWith s "and bob, who merely heads the defending players, is untouched" (S.lifeOf S.bob after) (Just 20)
     -- The premises, after the gameplay assertions so neither can absorb a
@@ -732,7 +732,7 @@ splitDefenderJaceBoard s registry bobsLand carolsLand = do
     ([wraith], [jaceId, _, blocker]) -> do
       let staged = S.addCounter CounterKind.Loyalty 3 jaceId gs0
           settled = S.runPure S.identityAnswer staged (Engine.runTurnBasedActions (Phase.Combat CombatStep.BeginningOfCombat))
-       in pure (S.runPure attackThePlaneswalker settled (Combat.declareAttackers S.manaPerformer S.alice), wraith, blocker, jaceId)
+       in pure (S.runPure CombatEffectSpec.attackThePlaneswalker settled (Combat.declareAttackers S.manaPerformer S.alice), wraith, blocker, jaceId)
     _ -> Spec.assertFailure s "fixture should give alice a Wraith and carol a Jace and a blocker"
 
 -- CR 802.2a: with several defending players, "a defending player" is resolved per
@@ -830,7 +830,7 @@ removedJaceBlockBoard s registry bolted = do
               )
               (S.runPure S.identityAnswer staged (Engine.runTurnBasedActions (Phase.Combat CombatStep.BeginningOfCombat)))
 
-          declared = S.runPure attackThePlaneswalker settled (Combat.declareAttackers S.manaPerformer S.alice)
+          declared = S.runPure CombatEffectSpec.attackThePlaneswalker settled (Combat.declareAttackers S.manaPerformer S.alice)
           burned = S.settleSba (S.runPure (aimedAtObject jaceId) declared (do S.cast S.alice boltId; Stack.resolveTop))
       pure (if bolted then burned else declared, attacker, bobs, carols, jaceId)
     _ -> Spec.assertFailure s "fixture should give alice a Piker and a Mountain, bob a Piker, and carol a Jace and a Piker"
@@ -868,7 +868,7 @@ soulSnareAnswer snareId ability victim p = case p of
         pure (A.Activate snareId ability)
   Prompt.ChooseTargets _ _ _ sets -> pure (fmap (\(_, rs) -> Set.filter (== Recipient.ToCreature victim) rs) sets)
   Prompt.ChooseDefender {} -> pure S.bob
-  _ -> pure (attackThePlaneswalker p)
+  _ -> pure (CombatEffectSpec.attackThePlaneswalker p)
 
 -- THREE seats and a stolen planeswalker, stolenJaceLandwalkBoard's shape: alice
 -- attacks with one Goblin Piker, bob is the defending player and controls carol's
@@ -929,10 +929,10 @@ soulSnareSpec s registry = Spec.describe s "SoulSnare" $ do
     (gs, pikerId, jaceId, bobSnare, carolSnare) <- soulSnareBoard s registry
     case soulSnareAbility snare of
       Just ability -> do
-        let defended = runToEndOfCombatWith (soulSnareAnswer bobSnare ability pikerId) gs
+        let defended = CombatEffectSpec.runToEndOfCombatWith (soulSnareAnswer bobSnare ability pikerId) gs
             -- The control leg: the same board, the same answerer, the same {W}
             -- and the same ability -- fired from carol's seat instead of bob's.
-            bystander = runToEndOfCombatWith (soulSnareAnswer carolSnare ability pikerId) gs
+            bystander = CombatEffectSpec.runToEndOfCombatWith (soulSnareAnswer carolSnare ability pikerId) gs
         -- GAMEPLAY FIRST, on the quantity the two readings differ on: the Piker's
         -- 2 never reached Jace, because bob exiled it before combat damage.
         Spec.assertEqWith s "CR 306.8: bob's Snare exiled the attacker, so Jace's loyalty is untouched" (S.counterOf CounterKind.Loyalty jaceId defended) 5
@@ -1015,8 +1015,8 @@ towershellSpec s registry = Spec.describe s "MeanderingTowershell" $ do
           oid : _ -> oid
           [] -> S.noSource
         gs = S.addCounter CounterKind.Loyalty 3 jaceId base
-        atReturn = runToTurnStep 3 (Phase.Combat CombatStep.DeclareBlockers) attackThePlaneswalker gs
-        after = runToTurnStep 3 Phase.PostcombatMain attackThePlaneswalker gs
+        atReturn = runToTurnStep 3 (Phase.Combat CombatStep.DeclareBlockers) CombatEffectSpec.attackThePlaneswalker gs
+        after = runToTurnStep 3 Phase.PostcombatMain CombatEffectSpec.attackThePlaneswalker gs
         control = runToTurnStep 3 Phase.PostcombatMain S.aggressiveAnswer gs
     Spec.assertEqWith
       s
@@ -1068,12 +1068,12 @@ runToTurnStep turn phase answer gs0 =
 -- 508.1j's payment: it spends exactly what tapping them produced, so the pool is
 -- empty again afterwards and the tapped lands are the payment's only trace.
 allTapped :: [ObjectId.ObjectId] -> GameState.GameState -> Bool
-allTapped oids gs = all (\oid -> tapStateOf oid gs == Just TapState.Tapped) oids
+allTapped oids gs = all (\oid -> CombatEffectSpec.tapStateOf oid gs == Just TapState.Tapped) oids
 
 -- The complement, and NOT `not . allTapped`: a payment that tapped one Forest of
 -- two would satisfy that, and what these cases assert is that nothing was spent.
 allUntapped :: [ObjectId.ObjectId] -> GameState.GameState -> Bool
-allUntapped oids gs = all (\oid -> tapStateOf oid gs == Just TapState.Untapped) oids
+allUntapped oids gs = all (\oid -> CombatEffectSpec.tapStateOf oid gs == Just TapState.Untapped) oids
 
 -- How many of these permanents are still on the battlefield. What a test asks of
 -- the lands to see a NON-MANA payment: a sacrificed land is gone (CR 701.21a),

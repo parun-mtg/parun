@@ -35,7 +35,7 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Visibility as Visibility
-import Parun.MassEffectSpec (namesIn, statusOf)
+import qualified Parun.MassEffectSpec as MassEffectSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -225,9 +225,9 @@ exhumeSpec s registry =
           Spec.assertEqWith
             s
             "the unchosen creature cards and the noncreature stay buried in every graveyard, and the spent sorcery joins alice's (CR 608.2n)"
-            ( List.sort (namesIn Zone.Graveyard S.alice after),
-              List.sort (namesIn Zone.Graveyard S.bob after),
-              List.sort (namesIn Zone.Graveyard S.carol after)
+            ( List.sort (MassEffectSpec.namesIn Zone.Graveyard S.alice after),
+              List.sort (MassEffectSpec.namesIn Zone.Graveyard S.bob after),
+              List.sort (MassEffectSpec.namesIn Zone.Graveyard S.carol after)
             )
             ( List.sort [named "Goblin Piker", named "Murder", named "Exhume"],
               List.sort [named "Ogre Sentry", named "Benalish Cavalry", named "Day of Judgment"],
@@ -326,7 +326,7 @@ exhumeSpec s registry =
             "alice's chosen card and bob's forced one came back; carol had no creature card and nothing happened for her"
             (arrivals after)
             (List.sort [(named "Bird Maiden", Just S.alice), (named "Ogre Sentry", Just S.bob)])
-          Spec.assertEqWith s "and carol's noncreature card is still buried" (namesIn Zone.Graveyard S.carol after) [named "Forest"]
+          Spec.assertEqWith s "and carol's noncreature card is still buried" (MassEffectSpec.namesIn Zone.Graveyard S.carol after) [named "Forest"]
         -- Every graveyard empty: the spell resolves, asks nobody and returns
         -- nothing. The spent sorcery in alice's graveyard is what keeps this from
         -- passing because the spell never resolved at all.
@@ -337,7 +337,7 @@ exhumeSpec s registry =
               (after, responses) = run S.identityAnswer spell gs
           Spec.assertEqWith s "nobody was asked" (choices responses) 0
           Spec.assertEqWith s "nothing arrived" (arrivals after) []
-          Spec.assertEqWith s "and the spell really did resolve" (namesIn Zone.Graveyard S.alice after) [named "Exhume"]
+          Spec.assertEqWith s "and the spell really did resolve" (MassEffectSpec.namesIn Zone.Graveyard S.alice after) [named "Exhume"]
 
 -- Ill-Gotten Gains {2}{B}{B} Sorcery -- "Exile Ill-Gotten Gains. Each player
 -- discards their hand, then returns up to three cards from their graveyard to
@@ -401,7 +401,7 @@ illGottenGainsSpec s registry =
           Spec.assertEqWith
             s
             "each hand holds what its player chose, bob's discarded Cavalry among it"
-            (fmap (\pid -> List.sort (namesIn Zone.Hand pid after)) [S.alice, S.bob, S.carol])
+            (fmap (\pid -> List.sort (MassEffectSpec.namesIn Zone.Hand pid after)) [S.alice, S.bob, S.carol])
             [ List.sort [named "Bird Maiden", named "Murder"],
               List.sort [named "Benalish Cavalry", named "Bog Wraith", named "Benalish Hero"],
               []
@@ -409,7 +409,7 @@ illGottenGainsSpec s registry =
           Spec.assertEqWith
             s
             "the rest stays in each graveyard, and the spell is exiled"
-            (fmap (\pid -> List.sort (namesIn Zone.Graveyard pid after)) [S.alice, S.bob, S.carol], namesIn Zone.Exile S.alice after)
+            (fmap (\pid -> List.sort (MassEffectSpec.namesIn Zone.Graveyard pid after)) [S.alice, S.bob, S.carol], MassEffectSpec.namesIn Zone.Exile S.alice after)
             ([List.sort [named "Ogre Sentry", named "Goblin Piker"], [], [named "Day of Judgment"]], [named "Ill-Gotten Gains"])
         -- CR 101.4b: a pair of casts differing only in alice's pick. bob takes
         -- everything when told alice took her Bird Maiden alone, and nothing
@@ -427,7 +427,7 @@ illGottenGainsSpec s registry =
                       [(first, mine), (who, theirs)] | first == S.alice && mine == Set.singleton maidenId && who == S.bob && Set.size theirs == 3 -> Set.fromList offered
                       _ -> Set.empty
                 _ -> S.identityAnswer p
-              hands after = fmap (\pid -> List.sort (namesIn Zone.Hand pid after)) [S.bob, S.carol]
+              hands after = fmap (\pid -> List.sort (MassEffectSpec.namesIn Zone.Hand pid after)) [S.bob, S.carol]
           Spec.assertEqWith
             s
             "CR 101.4b told alice took her Bird Maiden, bob took all three and carol her card"
@@ -540,14 +540,14 @@ bloodForBonesSpec s registry =
               Spec.assertEqWith
                 s
                 "and the Goblin Piker -- not the Sentry the answerer asked for twice -- is the card in her hand"
-                (namesIn Zone.Hand S.alice after)
+                (MassEffectSpec.namesIn Zone.Hand S.alice after)
                 [named "Goblin Piker"]
               Spec.assertEqWith
                 s
                 "the two cards neither return took, the noncreature and the spent sorcery stay in her graveyard"
-                (List.sort (namesIn Zone.Graveyard S.alice after))
+                (List.sort (MassEffectSpec.namesIn Zone.Graveyard S.alice after))
                 (List.sort [named "Bird Maiden", named "Benalish Cavalry", named "Murder", named "Blood for Bones"])
-              Spec.assertEqWith s "and bob's creature card was never a candidate" (namesIn Zone.Graveyard S.bob after) [named "Benalish Hero"]
+              Spec.assertEqWith s "and bob's creature card was never a candidate" (MassEffectSpec.namesIn Zone.Graveyard S.bob after) [named "Benalish Hero"]
             _ -> Spec.assertBool s False "expected the sacrificed Piker and the buried Sentry in alice's graveyard after the cast"
         -- Where "another" and "a creature card" come apart: ONE creature card in
         -- the whole graveyard. The first return takes it, the second has nothing
@@ -568,11 +568,11 @@ bloodForBonesSpec s registry =
             "the sacrificed Piker is the lone candidate and it comes back"
             (arrivals after)
             [(named "Goblin Piker", Just S.alice)]
-          Spec.assertEqWith s "and alice's hand is empty" (namesIn Zone.Hand S.alice after) []
+          Spec.assertEqWith s "and alice's hand is empty" (MassEffectSpec.namesIn Zone.Hand S.alice after) []
           Spec.assertEqWith
             s
             "the noncreature card and the spent sorcery stay buried"
-            (List.sort (namesIn Zone.Graveyard S.alice after))
+            (List.sort (MassEffectSpec.namesIn Zone.Graveyard S.alice after))
             (List.sort [named "Murder", named "Blood for Bones"])
 
 -- The third CHOOSER, and the effect that fills it: Chooser.BoundInSlot over a
@@ -699,22 +699,22 @@ skullwinderSpec s registry =
           Spec.assertEqWith
             s
             "carol's THIRD card is in carol's hand"
-            (namesIn Zone.Hand S.carol after)
+            (MassEffectSpec.namesIn Zone.Hand S.carol after)
             [named "Berserkers of Blood Ridge"]
           Spec.assertEqWith
             s
             "her other two stay buried"
-            (List.sort (namesIn Zone.Graveyard S.carol after))
+            (List.sort (MassEffectSpec.namesIn Zone.Graveyard S.carol after))
             (List.sort [named "Benalish Hero", named "Benalish Cavalry"])
           Spec.assertEqWith
             s
             "bob was not the opponent chosen, so his graveyard is whole and his hand empty"
-            (List.sort (namesIn Zone.Graveyard S.bob after), namesIn Zone.Hand S.bob after)
+            (List.sort (MassEffectSpec.namesIn Zone.Graveyard S.bob after), MassEffectSpec.namesIn Zone.Hand S.bob after)
             (List.sort [named "Ogre Sentry", named "Day of Judgment", named "Bog Wraith"], [])
           Spec.assertEqWith
             s
             "alice got her own targeted card back and nothing else"
-            (namesIn Zone.Hand S.alice after, namesIn Zone.Graveyard S.alice after)
+            (MassEffectSpec.namesIn Zone.Hand S.alice after, MassEffectSpec.namesIn Zone.Graveyard S.alice after)
             ([named "Murder"], [named "Bird Maiden"])
           Spec.assertEqWith
             s
@@ -745,8 +745,8 @@ skullwinderSpec s registry =
                 _ -> S.identityAnswer p
               (handId, gs) = board skullwinder forest (stock hero cavalry berserkers murder maiden sentry judgment wraith)
               (after, responses) = run namingAlice handId gs
-          Spec.assertEqWith s "alice keeps only her own targeted card, her second staying buried" (namesIn Zone.Hand S.alice after, namesIn Zone.Graveyard S.alice after) ([named "Murder"], [named "Bird Maiden"])
-          Spec.assertEqWith s "bob, the first opponent, is the one the fallback named" (namesIn Zone.Hand S.bob after) [named "Ogre Sentry"]
+          Spec.assertEqWith s "alice keeps only her own targeted card, her second staying buried" (MassEffectSpec.namesIn Zone.Hand S.alice after, MassEffectSpec.namesIn Zone.Graveyard S.alice after) ([named "Murder"], [named "Bird Maiden"])
+          Spec.assertEqWith s "bob, the first opponent, is the one the fallback named" (MassEffectSpec.namesIn Zone.Hand S.bob after) [named "Ogre Sentry"]
           Spec.assertEqWith s "and the prompt put was an opponent's, never a player's" (opponentChoices responses, playerChoices responses) (1, 0)
         -- The paired control, on the SAME board with only the answerer changed:
         -- the default takes the first opponent and the first card, so a different
@@ -766,8 +766,8 @@ skullwinderSpec s registry =
           berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
           let (handId, gs) = board skullwinder forest (stock hero cavalry berserkers murder maiden sentry judgment wraith)
               (after, _) = run S.identityAnswer handId gs
-          Spec.assertEqWith s "bob is the first opponent, and his first card comes back" (namesIn Zone.Hand S.bob after) [named "Ogre Sentry"]
-          Spec.assertEqWith s "carol is untouched" (namesIn Zone.Hand S.carol after, length (namesIn Zone.Graveyard S.carol after)) ([], 3)
+          Spec.assertEqWith s "bob is the first opponent, and his first card comes back" (MassEffectSpec.namesIn Zone.Hand S.bob after) [named "Ogre Sentry"]
+          Spec.assertEqWith s "carol is untouched" (MassEffectSpec.namesIn Zone.Hand S.carol after, length (MassEffectSpec.namesIn Zone.Graveyard S.carol after)) ([], 3)
         -- CR 101.3 / CR 609.3 for the chosen player: an empty graveyard leaves
         -- nothing to name, so that share of the instruction is ignored rather
         -- than the trigger failing. The first sentence's return is what proves
@@ -782,9 +782,9 @@ skullwinderSpec s registry =
               (handId, gs) = board skullwinder forest buried
               (after, responses) = run choosing handId gs
           Spec.assertEqWith s "carol was chosen and had nothing to be asked about" (opponentChoices responses, cardChoices responses) (1, 0)
-          Spec.assertEqWith s "nothing came out of any graveyard but alice's own target" (namesIn Zone.Hand S.carol after, namesIn Zone.Hand S.bob after) ([], [])
-          Spec.assertEqWith s "bob's graveyard is whole" (namesIn Zone.Graveyard S.bob after) [named "Ogre Sentry"]
-          Spec.assertEqWith s "and the trigger really did resolve" (namesIn Zone.Hand S.alice after) [named "Murder"]
+          Spec.assertEqWith s "nothing came out of any graveyard but alice's own target" (MassEffectSpec.namesIn Zone.Hand S.carol after, MassEffectSpec.namesIn Zone.Hand S.bob after) ([], [])
+          Spec.assertEqWith s "bob's graveyard is whole" (MassEffectSpec.namesIn Zone.Graveyard S.bob after) [named "Ogre Sentry"]
+          Spec.assertEqWith s "and the trigger really did resolve" (MassEffectSpec.namesIn Zone.Hand S.alice after) [named "Murder"]
         -- One candidate is not a choice: the chosen player is NOT asked, and the
         -- lone card still comes back. Paired with the leg above on the same
         -- board, one card apart.
@@ -799,7 +799,7 @@ skullwinderSpec s registry =
               (handId, gs) = board skullwinder forest buried
               (after, responses) = run choosing handId gs
           Spec.assertEqWith s "the opponent was chosen, the card was not asked about" (opponentChoices responses, cardChoices responses) (1, 0)
-          Spec.assertEqWith s "and carol's only card came back anyway" (namesIn Zone.Hand S.carol after, namesIn Zone.Graveyard S.carol after) ([named "Benalish Hero"], [])
+          Spec.assertEqWith s "and carol's only card came back anyway" (MassEffectSpec.namesIn Zone.Hand S.carol after, MassEffectSpec.namesIn Zone.Graveyard S.carol after) ([named "Benalish Hero"], [])
 
 -- The FILTER on ObjectRef.ChosenCardInHand: which cards in a hand the choice is
 -- offered over. CR 402.3 is what licenses one over a zone CR 400.2 makes hidden
@@ -912,9 +912,9 @@ elvishPiperSpec s registry =
                 Spec.assertEqWith
                   s
                   "the two cards the filter excluded are still in her hand"
-                  (List.sort (namesIn Zone.Hand S.alice after))
+                  (List.sort (MassEffectSpec.namesIn Zone.Hand S.alice after))
                   (List.sort [named "Mountain", named "Giant Growth"])
-                Spec.assertEqWith s "bob's creature card stayed in bob's hand" (namesIn Zone.Hand S.bob after) [named "Russet Wolves"]
+                Spec.assertEqWith s "bob's creature card stayed in bob's hand" (MassEffectSpec.namesIn Zone.Hand S.bob after) [named "Russet Wolves"]
                 Spec.assertEqWith s "and carol was not asked to give anything up" (S.handSize S.carol after) 0
               Nothing -> Spec.assertFailure s "Elvish Piper's ability did not resolve"
             _ -> Spec.assertFailure s "the fixture did not put three cards in alice's hand"
@@ -944,7 +944,7 @@ elvishPiperSpec s registry =
                   "the Goblin Piker she named is what entered"
                   (arrivals after)
                   (List.sort [named "Elvish Piper", named "Goblin Piker"])
-                Spec.assertEqWith s "and the Wolves she did not name is still in hand" (List.sort (namesIn Zone.Hand S.alice after)) (List.sort [named "Russet Wolves", named "Mountain"])
+                Spec.assertEqWith s "and the Wolves she did not name is still in hand" (List.sort (MassEffectSpec.namesIn Zone.Hand S.alice after)) (List.sort [named "Russet Wolves", named "Mountain"])
                 Spec.assertEqWith
                   s
                   "the engine does not pick: the default answer brings the OTHER creature card in"
@@ -967,7 +967,7 @@ elvishPiperSpec s registry =
                 Spec.assertEqWith s "CR 608.2d the may was never put" (mays responses) 0
                 Spec.assertEqWith s "nothing was asked" (handChoices responses) 0
                 Spec.assertEqWith s "only the Piper is on her battlefield" (arrivals after) [named "Elvish Piper"]
-                Spec.assertEqWith s "and both cards are still in her hand" (List.sort (namesIn Zone.Hand S.alice after)) (List.sort [named "Mountain", named "Giant Growth"])
+                Spec.assertEqWith s "and both cards are still in her hand" (List.sort (MassEffectSpec.namesIn Zone.Hand S.alice after)) (List.sort [named "Mountain", named "Giant Growth"])
               Nothing -> Spec.assertFailure s "Elvish Piper's ability did not resolve"
             _ -> Spec.assertFailure s "the fixture did not put two cards in alice's hand"
 
@@ -1032,12 +1032,12 @@ countOnLuckSpec s registry =
           Spec.assertEqWith
             s
             "the Benalish Hero on top is in exile and the two under it are still in the library, in order"
-            (namesIn Zone.Exile S.alice after, namesIn Zone.Library S.alice after)
+            (MassEffectSpec.namesIn Zone.Exile S.alice after, MassEffectSpec.namesIn Zone.Library S.alice after)
             ([named "Benalish Hero"], [named "Bird Maiden", named "Goblin Piker"])
           Spec.assertEqWith
             s
             "bob's library is untouched, so this is not each player's library and not an opponent's"
-            (namesIn Zone.Library S.bob after, namesIn Zone.Exile S.bob after)
+            (MassEffectSpec.namesIn Zone.Library S.bob after, MassEffectSpec.namesIn Zone.Exile S.bob after)
             ([named "Ogre Sentry"], [])
           Spec.assertBool s (S.onBattlefield luckId after) "the enchantment is still on the battlefield, so nothing swept it"
           Spec.assertEqWith
@@ -1190,7 +1190,7 @@ communeWithLavaSpec s registry =
       named = Just . CardName.MkCardName . Text.pack
       -- SORTED, because exile is a holding area with no order of its own (CR
       -- 406.1).
-      exiledNames pid = List.sort . namesIn Zone.Exile pid
+      exiledNames pid = List.sort . MassEffectSpec.namesIn Zone.Exile pid
       permissionsIn pid gs = fmap (not . null . Object.playPermissions) (Maybe.mapMaybe (\oid -> Game.lookupObject oid gs) (Game.zoneMembers Zone.Exile pid gs))
       fiveCards = ["Goblin Piker", "Bird Maiden", "Benalish Hero", "Hill Giant", "Sabretooth Tiger"]
    in Spec.describe s "CommuneWithLava" $ do
@@ -1202,21 +1202,21 @@ communeWithLavaSpec s registry =
           Spec.assertEqWith
             s
             "X=1 takes the top card alone and leaves the four under it, in order"
-            (exiledNames S.alice one, namesIn Zone.Library S.alice one)
+            (exiledNames S.alice one, MassEffectSpec.namesIn Zone.Library S.alice one)
             ( [named "Sabretooth Tiger"],
               [named "Hill Giant", named "Benalish Hero", named "Bird Maiden", named "Goblin Piker"]
             )
           Spec.assertEqWith
             s
             "X=3 takes the top three and leaves the two under them, in order"
-            (exiledNames S.alice three, namesIn Zone.Library S.alice three)
+            (exiledNames S.alice three, MassEffectSpec.namesIn Zone.Library S.alice three)
             ( List.sort [named "Sabretooth Tiger", named "Hill Giant", named "Benalish Hero"],
               [named "Bird Maiden", named "Goblin Piker"]
             )
           Spec.assertEqWith
             s
             "bob's library is untouched on both legs, so this is not each player's library"
-            (namesIn Zone.Library S.bob one, namesIn Zone.Library S.bob three)
+            (MassEffectSpec.namesIn Zone.Library S.bob one, MassEffectSpec.namesIn Zone.Library S.bob three)
             ([named "Ogre Sentry"], [named "Ogre Sentry"])
           Spec.assertEqWith
             s
@@ -1410,7 +1410,7 @@ gloriousProtectorSpec s registry =
               (\oid -> fmap S.nameOf (Game.cardOf oid gs))
               (filter (\oid -> Projection.controllerOf oid gs == Just pid) (Set.toList (GameState.battlefield gs)))
           )
-      exiledNames gs = List.sort (namesIn Zone.Exile S.alice gs <> namesIn Zone.Exile S.bob gs)
+      exiledNames gs = List.sort (MassEffectSpec.namesIn Zone.Exile S.alice gs <> MassEffectSpec.namesIn Zone.Exile S.bob gs)
       -- alice: four Plains, three non-Angel creatures, an Angel, and the Protector
       -- in hand. bob: one non-Angel creature. Nothing is tapped and nothing has
       -- entered this way, so the only trigger any leg places is the Protector's.
@@ -1515,7 +1515,7 @@ banisherPriestSpec s registry =
               (\oid -> fmap S.nameOf (Game.cardOf oid gs))
               (filter (\oid -> Projection.controllerOf oid gs == Just pid) (Set.toList (GameState.battlefield gs)))
           )
-      exiledNames gs = List.sort (concatMap (\pid -> namesIn Zone.Exile pid gs) [S.alice, S.bob, S.carol])
+      exiledNames gs = List.sort (concatMap (\pid -> MassEffectSpec.namesIn Zone.Exile pid gs) [S.alice, S.bob, S.carol])
       permanentNamed name gs =
         List.find
           (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (named name))
@@ -1600,7 +1600,7 @@ banisherPriestSpec s registry =
 levelerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 levelerSpec s registry =
   let named = CardName.MkCardName . Text.pack
-      sortedNames zone pid gs = List.sort (namesIn zone pid gs)
+      sortedNames zone pid gs = List.sort (MassEffectSpec.namesIn zone pid gs)
       -- alice: five Plains to pay {5}, a three-card library, a Plains in hand and
       -- the Leveler in hand. bob: a two-card library and nothing else, so the
       -- only trigger any leg places is the Leveler's.
@@ -1665,9 +1665,9 @@ levelerSpec s registry =
           let emptied = cast staged
               intact = fst staged
               drawn gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs (Event.drawCard Settle.none S.alice)) (Sba.checkStateBasedActions S.insteadOfLoss)
-          Spec.assertEqWith s "she is still playing the moment the sweep finishes" (statusOf S.alice emptied) (Just Status.Playing)
-          Spec.assertEqWith s "and drawing from the emptied library loses her the game" (statusOf S.alice (drawn emptied)) (Just (Status.Departed Departure.Type.Lost))
-          Spec.assertEqWith s "where the same draw on the board she never cast it on leaves her playing" (statusOf S.alice (drawn intact)) (Just Status.Playing)
+          Spec.assertEqWith s "she is still playing the moment the sweep finishes" (MassEffectSpec.statusOf S.alice emptied) (Just Status.Playing)
+          Spec.assertEqWith s "and drawing from the emptied library loses her the game" (MassEffectSpec.statusOf S.alice (drawn emptied)) (Just (Status.Departed Departure.Type.Lost))
+          Spec.assertEqWith s "where the same draw on the board she never cast it on leaves her playing" (MassEffectSpec.statusOf S.alice (drawn intact)) (Just Status.Playing)
           Spec.assertEqWith
             s
             "which is the anti-vacuity: that board's library is the one the sweep would have taken"
@@ -1722,7 +1722,7 @@ calderaBreakerAnswer angel giant p = case p of
 calderaBreakerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 calderaBreakerSpec s registry =
   let named = CardName.MkCardName . Text.pack
-      sortedNames zone pid gs = List.sort (namesIn zone pid gs)
+      sortedNames zone pid gs = List.sort (MassEffectSpec.namesIn zone pid gs)
       -- alice: six Mountains to pay {3}{R}{R}{R}, a six-card library alternating
       -- Mountain and not, a Mountain in hand and the Breaker in hand. bob: two
       -- creatures and two Mountains in his own library.
@@ -1767,7 +1767,7 @@ calderaBreakerSpec s registry =
           Spec.assertEqWith
             s
             "the three cards left in alice's library are the nonland ones, top to bottom"
-            (namesIn Zone.Library S.alice after)
+            (MassEffectSpec.namesIn Zone.Library S.alice after)
             (fmap (Just . named) ["Goblin Piker", "Bird Maiden", "Ogre Sentry"])
           Spec.assertEqWith
             s
@@ -1807,7 +1807,7 @@ calderaBreakerSpec s registry =
           Spec.assertEqWith
             s
             "and the survivors kept the order a shuffle would have destroyed"
-            (namesIn Zone.Library S.alice after)
+            (MassEffectSpec.namesIn Zone.Library S.alice after)
             (fmap (Just . named) ["Goblin Piker", "Bird Maiden", "Ogre Sentry"])
 
 -- Trumpet Blast ({2}{R} instant, "Attacking creatures get +2/+0 until end of

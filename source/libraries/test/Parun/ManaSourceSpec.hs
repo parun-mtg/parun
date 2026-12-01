@@ -38,7 +38,7 @@ import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Turn as Turn
-import Parun.ManaSpec (alicePermanents, atLife, castFrom, optionOfTypes, paysColors, poolSize, poolUnits, prefersSource, recordingManaSources, theAbility)
+import qualified Parun.ManaSpec as ManaSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -148,24 +148,24 @@ treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
   -- seven.
   Spec.it s "CR 119.4 the life total is the ceiling" $ do
     board <- ogreBoard s registry 1 20
-    Spec.assertBool s (paysColors (replicate 6 Color.Red) board) "six activations pay 18 of her 20 life"
-    Spec.assertBool s (not (paysColors (replicate 7 Color.Red) board)) "and a seventh wants 21, which she does not have"
+    Spec.assertBool s (ManaSpec.paysColors (replicate 6 Color.Red) board) "six activations pay 18 of her 20 life"
+    Spec.assertBool s (not (ManaSpec.paysColors (replicate 7 Color.Red) board)) "and a seventh wants 21, which she does not have"
 
   -- What says the ceiling is arithmetic on the life total rather than some fixed
   -- number: one life is the whole difference between these two boards.
   Spec.it s "CR 119.4 three activations want nine life" $ do
     nine <- ogreBoard s registry 1 9
     eight <- ogreBoard s registry 1 8
-    Spec.assertBool s (paysColors (replicate 3 Color.Red) nine) "9 life is three activations exactly"
-    Spec.assertBool s (not (paysColors (replicate 3 Color.Red) eight)) "8 life is not"
-    Spec.assertBool s (paysColors (replicate 2 Color.Red) eight) "though it is still two"
+    Spec.assertBool s (ManaSpec.paysColors (replicate 3 Color.Red) nine) "9 life is three activations exactly"
+    Spec.assertBool s (not (ManaSpec.paysColors (replicate 3 Color.Red) eight)) "8 life is not"
+    Spec.assertBool s (ManaSpec.paysColors (replicate 2 Color.Red) eight) "though it is still two"
 
   -- CR 118.3's "fully" across two sources, the life half of #1126's object half: a
   -- second Ogre adds no life to spend, so the pair is worth no more mana than one.
   Spec.it s "CR 118.3 two Ogres share one life total" $ do
     board <- ogreBoard s registry 2 20
-    Spec.assertBool s (paysColors (replicate 6 Color.Red) board) "six activations, however the two Ogres split them"
-    Spec.assertBool s (not (paysColors (replicate 7 Color.Red) board)) "and not a seventh: what a second Ogre cannot buy is more life"
+    Spec.assertBool s (ManaSpec.paysColors (replicate 6 Color.Red) board) "six activations, however the two Ogres split them"
+    Spec.assertBool s (not (ManaSpec.paysColors (replicate 7 Color.Red) board)) "and not a seventh: what a second Ogre cannot buy is more life"
 
   -- The gameplay-level proof (design.md section 4). Hill Giant is {3}{R} with no
   -- abilities and targets nothing as it is cast, so the whole cast turns on the
@@ -175,8 +175,8 @@ treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
     hillGiant <- S.printingOf s registry "Hill Giant"
     rich <- ogreBoard s registry 1 20
     poor <- ogreBoard s registry 1 11
-    let resolved = castFrom S.identityAnswer rich hillGiant
-        short = castFrom S.identityAnswer poor hillGiant
+    let resolved = ManaSpec.castFrom S.identityAnswer rich hillGiant
+        short = ManaSpec.castFrom S.identityAnswer poor hillGiant
         countOf name = S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack name) S.alice
     Spec.assertEqWith s "the Giant resolved" (countOf "Hill Giant" resolved) 1
     Spec.assertEqWith s "and four activations paid 12 life for it" (S.lifeOf S.alice resolved) (Just 8)
@@ -205,14 +205,14 @@ treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
     hillGiant <- S.printingOf s registry "Hill Giant"
     board <- ogreBoard s registry 1 20
     let (withSpell, oid) = S.handOne hillGiant board
-        offers = State.execState (Engine.runGame recordingManaSources withSpell (S.cast S.alice oid)) []
+        offers = State.execState (Engine.runGame ManaSpec.recordingManaSources withSpell (S.cast S.alice oid)) []
     Spec.assertEqWith s "asked four times, the Ogre the only candidate each time" (fmap length offers) [1, 1, 1, 1]
 
 -- Alice at `life` life with `copies` Treasonous Ogres and nothing else.
 ogreBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Integer -> m GameState.GameState
 ogreBoard s registry copies life = do
   ogre <- S.printingOf s registry "Treasonous Ogre"
-  pure (atLife life (alicePermanents (replicate copies ogre)))
+  pure (ManaSpec.atLife life (ManaSpec.alicePermanents (replicate copies ogre)))
 
 -- CR 118.3's "fully" across TWO mana sources. Ashnod's Altar ("Sacrifice a
 -- creature: Add {C}{C}") and Phyrexian Tower ("{T}: Add {C}", "{T}, Sacrifice a
@@ -271,7 +271,7 @@ sharedVictimSpec s registry = Spec.describe s "Two mana sources over one creatur
   Spec.it s "CR 601.2g the window offers both sources, then neither" $ do
     board <- sharedVictimBoard s registry 1
     let cost = ManaCost.MkManaCost [ManaSymbol.Generic 4]
-        offers = State.execState (Engine.runGame recordingManaSources board (Cost.payMana S.manaPerformer PaymentSubject.ForNeither ManaSpending.AsProduced S.alice cost)) []
+        offers = State.execState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer PaymentSubject.ForNeither ManaSpending.AsProduced S.alice cost)) []
     Spec.assertEqWith s "two candidates, then the one the sacrifice did not spend" (fmap length offers) [2, 1]
 
 -- Alice's Ashnod's Altar, her Phyrexian Tower and `victims` Goblin Pikers.
@@ -332,14 +332,14 @@ sharedTapSpec s registry = Spec.describe s "Two tapping costs over one creature"
     rites <- S.printingOf s registry "Village Rites"
     drum <- S.printingOf s registry "Springleaf Drum"
     piker <- S.printingOf s registry "Goblin Piker"
-    Spec.assertBool s (offersCast rites (alicePermanents [drum, piker])) "offered"
+    Spec.assertBool s (offersCast rites (ManaSpec.alicePermanents [drum, piker])) "offered"
 
 -- Alice's two Springleaf Drums and `creatures` Goblin Pikers.
 sharedTapBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 sharedTapBoard s registry creatures = do
   drum <- S.printingOf s registry "Springleaf Drum"
   piker <- S.printingOf s registry "Goblin Piker"
-  pure (alicePermanents (drum : drum : replicate creatures piker))
+  pure (ManaSpec.alicePermanents (drum : drum : replicate creatures piker))
 
 -- CR 118.3's "fully" across a SELF-tap and an OTHER-tap, which is sharedTapSpec's
 -- question with one of the two Drums replaced by the creature's own {T}.
@@ -357,8 +357,8 @@ selfTapSpec s registry = Spec.describe s "A self-tap and an other-tap over one c
   Spec.it s "CR 118.3 a Drum and one Elves make one mana, not two" $ do
     drum <- S.printingOf s registry "Springleaf Drum"
     elves <- S.printingOf s registry "Llanowar Elves"
-    let one = alicePermanents [drum, elves]
-        two = alicePermanents [drum, elves, elves]
+    let one = ManaSpec.alicePermanents [drum, elves]
+        two = ManaSpec.alicePermanents [drum, elves, elves]
     -- The POSITIVES first: 1/2 and 2/3 are the two independent readings, and
     -- collapsing them into one assertion would let a numeric coincidence pass.
     Spec.assertBool s (paysGeneric 1 one) "the pair makes one mana"
@@ -375,7 +375,7 @@ selfTapSpec s registry = Spec.describe s "A self-tap and an other-tap over one c
   Spec.it s "CR 118.3 two Drums and one Elves still make one mana" $ do
     drum <- S.printingOf s registry "Springleaf Drum"
     elves <- S.printingOf s registry "Llanowar Elves"
-    let board = alicePermanents [drum, drum, elves]
+    let board = ManaSpec.alicePermanents [drum, drum, elves]
     Spec.assertBool s (paysGeneric 1 board) "one of the three makes one"
     Spec.assertBool s (not (paysGeneric 2 board)) "and no two of them make two"
 
@@ -384,8 +384,8 @@ selfTapSpec s registry = Spec.describe s "A self-tap and an other-tap over one c
     mindcrank <- S.printingOf s registry "Mindcrank"
     drum <- S.printingOf s registry "Springleaf Drum"
     elves <- S.printingOf s registry "Llanowar Elves"
-    Spec.assertBool s (offersCast mindcrank (alicePermanents [drum, elves, elves])) "offered off two"
-    Spec.assertBool s (not (offersCast mindcrank (alicePermanents [drum, elves]))) "not off one"
+    Spec.assertBool s (offersCast mindcrank (ManaSpec.alicePermanents [drum, elves, elves])) "offered off two"
+    Spec.assertBool s (not (offersCast mindcrank (ManaSpec.alicePermanents [drum, elves]))) "not off one"
 
 -- CR 118.3's "fully" across the tapping components of ONE cost, which is
 -- sharedTapSpec's question moved inside a single ability. Synthetic Crewed
@@ -436,7 +436,7 @@ crewedBatteryBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -
 crewedBatteryBoard s registry creatures = do
   battery <- S.printingOf s registry "Synthetic Crewed Battery"
   piker <- S.printingOf s registry "Goblin Piker"
-  pure (alicePermanents (battery : replicate creatures piker))
+  pure (ManaSpec.alicePermanents (battery : replicate creatures piker))
 
 -- CR 118.3's "fully" across a cost's OWN components and its mana SOURCES, which
 -- is the same rule one level up from sharedVictimSpec. Village Rites ("{B}", "As
@@ -454,7 +454,7 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
     rites <- S.printingOf s registry "Village Rites"
     tower <- S.printingOf s registry "Phyrexian Tower"
     piker <- S.printingOf s registry "Goblin Piker"
-    let board victims = alicePermanents (tower : replicate victims piker)
+    let board victims = ManaSpec.alicePermanents (tower : replicate victims piker)
     Spec.assertBool s (not (offersCast rites (board 1))) "one Piker is not enough"
     Spec.assertBool s (offersCast rites (board 2)) "a second one pays for the second sacrifice"
 
@@ -468,7 +468,7 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
     tower <- S.printingOf s registry "Phyrexian Tower"
     piker <- S.printingOf s registry "Goblin Piker"
     swamp <- S.printingOf s registry "Swamp"
-    Spec.assertBool s (offersCast rites (alicePermanents [tower, piker, swamp])) "offered"
+    Spec.assertBool s (offersCast rites (ManaSpec.alicePermanents [tower, piker, swamp])) "offered"
 
   -- The same question at Cost.canPay, which is the gate CR 118.3 is asked at for
   -- an unlock, a morph's turn-up and an "unless that player pays" -- none of them
@@ -479,7 +479,7 @@ villageRitesSpec s registry = Spec.describe s "A cost's own sacrifice and its so
     tower <- S.printingOf s registry "Phyrexian Tower"
     piker <- S.printingOf s registry "Goblin Piker"
     let pays victims =
-          let (gs, oid) = S.handOne rites (alicePermanents (tower : replicate victims piker))
+          let (gs, oid) = S.handOne rites (ManaSpec.alicePermanents (tower : replicate victims piker))
            in any (\cost -> Cost.canPay PaymentSubject.ForNeither S.alice oid cost gs) (Cost.costsFor S.alice (S.printingName rites) oid gs)
     Spec.assertBool s (not (pays 1)) "one Piker is not enough"
     Spec.assertBool s (pays 2) "two are"
@@ -596,9 +596,9 @@ millikinSpec s registry = Spec.describe s "Millikin" $ do
     Spec.assertEqWith
       s
       "CR 601.2f its cost is the tap symbol and a one-card mill"
-      (Cost.Type.components (ActivatedAbility.cost (theAbility millikin)))
+      (Cost.Type.components (ActivatedAbility.cost (ManaSpec.theAbility millikin)))
       [CostComponent.TapThis, CostComponent.MillCards 1]
-    Spec.assertEqWith s "CR 602.5 and it prints no rider, the reminder text being CR 605.1a's consequence" (length (ActivatedAbility.restrictions (theAbility millikin))) 0
+    Spec.assertEqWith s "CR 602.5 and it prints no rider, the reminder text being CR 605.1a's consequence" (length (ActivatedAbility.restrictions (ManaSpec.theAbility millikin))) 0
 
   Spec.it s "CR 605.1a the mill in the cost keeps Millikin off the mana sources" $ do
     millikin <- S.printingOf s registry "Millikin"
@@ -668,8 +668,8 @@ burningTreeSpec s registry = Spec.describe s "Burning-Tree Emissary" $ do
     bte <- S.printingOf s registry "Burning-Tree Emissary"
     let (_, alices) = burningTreeResolved bte S.alice
         (_, bobs) = burningTreeResolved bte S.bob
-    Spec.assertEqWith s "alice's Emissary pays alice" (poolSize S.alice alices, poolSize S.bob alices) (2, 0)
-    Spec.assertEqWith s "bob's Emissary pays bob" (poolSize S.alice bobs, poolSize S.bob bobs) (0, 2)
+    Spec.assertEqWith s "alice's Emissary pays alice" (ManaSpec.poolSize S.alice alices, ManaSpec.poolSize S.bob alices) (2, 0)
+    Spec.assertEqWith s "bob's Emissary pays bob" (ManaSpec.poolSize S.alice bobs, ManaSpec.poolSize S.bob bobs) (0, 2)
 
 -- One Burning-Tree Emissary entering under `pid` with its CR 603.6a enters event,
 -- that trigger placed and resolved, plus a second copy in alice's hand -- alice
@@ -1450,7 +1450,7 @@ quirionSpec s registry = Spec.describe s "Quirion Sentinel" $ do
     let placed = snd (quirionPlaced quirion spy)
         offers = State.execState (Engine.runGame (recordingManaTypes (ManaType.Colored Color.Blue)) placed Stack.resolveTop) []
     Spec.assertEqWith s "asked once, with CR 105.1's five colours" offers [fmap ManaType.Colored [Color.White, Color.Blue, Color.Black, Color.Red, Color.Green]]
-    Spec.assertEqWith s "and alice's pool holds the blue that was answered" (poolUnits (quirionResolved (ManaType.Colored Color.Blue) placed)) [fromCreature (plainColor Color.Blue)]
+    Spec.assertEqWith s "and alice's pool holds the blue that was answered" (ManaSpec.poolUnits (quirionResolved (ManaType.Colored Color.Blue) placed)) [fromCreature (plainColor Color.Blue)]
 
   -- The pair that separates "the engine read the answer" from "the engine picked
   -- something". Two boards differing in ONE thing -- the colour answered -- and a
@@ -1459,7 +1459,7 @@ quirionSpec s registry = Spec.describe s "Quirion Sentinel" $ do
     quirion <- S.printingOf s registry "Quirion Sentinel"
     spy <- S.printingOf s registry "Merfolk Spy"
     let placed = snd (quirionPlaced quirion spy)
-    Spec.assertEqWith s "answering red adds red" (poolUnits (quirionResolved (ManaType.Colored Color.Red) placed)) [fromCreature (plainColor Color.Red)]
+    Spec.assertEqWith s "answering red adds red" (ManaSpec.poolUnits (quirionResolved (ManaType.Colored Color.Red) placed)) [fromCreature (plainColor Color.Red)]
     Spec.assertEqWith s "the stack is empty again" (length (TurnRegisters.stack (GameState.turn (quirionResolved (ManaType.Colored Color.Red) placed)))) 0
 
   -- Gameplay level: the added mana is ordinary mana, and WHICH colour it is
@@ -1663,7 +1663,7 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
         casting :: Prompt.Prompt r -> r
         casting p = case p of
           Prompt.ChooseTargets _ _ _ offer -> S.preferring ((==) (Just aimed) . Recipient.objectOf) offer
-          _ -> prefersSource land p
+          _ -> ManaSpec.prefersSource land p
         onStack = S.runPure casting board (S.cast S.alice spell)
         (offers, paid, after) = greenWindow onStack
     -- [1] is what a lost target or a rewound cast would leave, so this is also
@@ -2190,7 +2190,7 @@ greenWindow = greenWindowOf S.alice
 greenWindowOf :: PlayerId.PlayerId -> GameState.GameState -> ([[ObjectId.ObjectId]], Bool, GameState.GameState)
 greenWindowOf payer board =
   let cost = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
-      ((paid, after), offers) = State.runState (Engine.runGame recordingManaSources board (Cost.payMana S.manaPerformer PaymentSubject.ForNeither ManaSpending.AsProduced payer cost)) []
+      ((paid, after), offers) = State.runState (Engine.runGame ManaSpec.recordingManaSources board (Cost.payMana S.manaPerformer PaymentSubject.ForNeither ManaSpending.AsProduced payer cost)) []
    in (offers, paid, after)
 
 -- How many of these permanents are tapped.
@@ -2420,7 +2420,7 @@ overgrownZealotSpec s registry = Spec.describe s "Overgrown Zealot" $ do
 -- other four colours.
 zealotPaying :: Prompt.Prompt r -> r
 zealotPaying p = case p of
-  Prompt.ChooseManaYield _ _ _ candidates -> optionOfTypes (replicate 2 (ManaType.Colored Color.Blue)) candidates
+  Prompt.ChooseManaYield _ _ _ candidates -> ManaSpec.optionOfTypes (replicate 2 (ManaType.Colored Color.Blue)) candidates
   _ -> S.identityAnswer p
 
 -- The shared board: the face-down permanent, the Zealot, and a second Kadena's

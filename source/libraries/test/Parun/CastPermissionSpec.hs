@@ -16,7 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Numeric.Natural (Natural)
-import Parun.CastProhibitionSpec (equipBoard, flashBoard, flashOnOwnTurn, isActivateOf, isPlay, orreryScopeBoard, playEveryLand)
+import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -113,10 +113,10 @@ extraLandDropsSpec s registry =
                       TurnRegisters.priority = Just S.alice
                     }
               }
-          gone = S.runPure S.identityAnswer (playEveryLand ready) (Event.destroy Settle.none Regenerability.Regenerable [explorationId])
+          gone = S.runPure S.identityAnswer (CastProhibitionSpec.playEveryLand ready) (Event.destroy Settle.none Regenerability.Regenerable [explorationId])
       Spec.assertEqWith s "two lands were played while it stood" (GameState.landsPlayed gone) (Map.singleton S.alice 2)
       Spec.assertEqWith s "the allowance is back to one" (PlayerEffect.landPlaysAllowed S.alice gone) (Just 1)
-      Spec.assertEqWith s "and CR 305.2b refuses a third" (filter isPlay (Action.legalActions S.alice gone)) []
+      Spec.assertEqWith s "and CR 305.2b refuses a third" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice gone)) []
 
 vedalkenOrrerySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 vedalkenOrrerySpec s registry =
@@ -126,14 +126,14 @@ vedalkenOrrerySpec s registry =
     Spec.it s "CR 117.1a on alice's own turn the creature spell is castable already" $ do
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
-      let (oid, board) = flashOnOwnTurn mountain piker []
+      let (oid, board) = CastProhibitionSpec.flashOnOwnTurn mountain piker []
       Spec.assertBool s (S.castable S.alice oid board) "castable"
       Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
 
     Spec.it s "CR 117.1a on the opponent's turn it is not" $ do
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
-      let (oid, _, board) = flashBoard mountain piker []
+      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker []
       Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
       Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
 
@@ -144,7 +144,7 @@ vedalkenOrrerySpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (oid, _, board) = flashBoard mountain piker [orrery]
+      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
       Spec.assertBool s (S.castable S.alice oid board) "castable"
       Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
 
@@ -154,7 +154,7 @@ vedalkenOrrerySpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (oid, _, board) = flashBoard mountain piker [orrery]
+      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
       Spec.assertBool s (not (Cast.instantSpeed oid (S.combinedFace piker) board)) "no flash on the card"
       Spec.assertBool s (PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board) "the permission is the player's"
 
@@ -164,7 +164,7 @@ vedalkenOrrerySpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (oid, extras, board) = flashBoard mountain piker [orrery]
+      let (oid, extras, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
           without = board {GameState.battlefield = foldr Set.delete (GameState.battlefield board) extras}
       Spec.assertBool s (S.castable S.alice oid board) "castable with it"
       Spec.assertBool s (not (S.castable S.alice oid without)) "not castable without it"
@@ -177,10 +177,10 @@ vedalkenOrrerySpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (_, _, board) = flashBoard mountain piker [orrery]
-          (_, ownTurn) = flashOnOwnTurn mountain piker [orrery]
-      Spec.assertBool s (any isPlay (Action.legalActions S.alice ownTurn)) "playable on her own turn"
-      Spec.assertBool s (not (any isPlay (Action.legalActions S.alice board))) "not on bob's"
+      let (_, _, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
+          (_, ownTurn) = CastProhibitionSpec.flashOnOwnTurn mountain piker [orrery]
+      Spec.assertBool s (any CastProhibitionSpec.isPlay (Action.legalActions S.alice ownTurn)) "playable on her own turn"
+      Spec.assertBool s (not (any CastProhibitionSpec.isPlay (Action.legalActions S.alice board))) "not on bob's"
 
     -- CR 109.5 / PlayerScope.Related You: the Orrery says "you", so alice's does nothing
     -- for bob. The pair differs only in who controls it.
@@ -188,14 +188,14 @@ vedalkenOrrerySpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (bobsPiker, board) = orreryScopeBoard mountain piker orrery S.alice
+      let (bobsPiker, board) = CastProhibitionSpec.orreryScopeBoard mountain piker orrery S.alice
       Spec.assertBool s (not (S.castable S.bob bobsPiker board)) "not castable"
 
     Spec.it s "CR 109.5 bob's own Orrery does" $ do
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (bobsPiker, board) = orreryScopeBoard mountain piker orrery S.bob
+      let (bobsPiker, board) = CastProhibitionSpec.orreryScopeBoard mountain piker orrery S.bob
       Spec.assertBool s (S.castable S.bob bobsPiker board) "castable"
 
     -- CR 307.5: the reason the permission is read BESIDE Cast.instantSpeed and
@@ -208,25 +208,25 @@ vedalkenOrrerySpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       bonesplitter <- S.printingOf s registry "Bonesplitter"
-      let (equipment, board) = equipBoard mountain piker bonesplitter [] S.alice
-      Spec.assertBool s (any (isActivateOf equipment) (Action.legalActions S.alice board)) "offered"
+      let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [] S.alice
+      Spec.assertBool s (any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board)) "offered"
 
     Spec.it s "CR 307.5 and not on bob's" $ do
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       bonesplitter <- S.printingOf s registry "Bonesplitter"
-      let (equipment, board) = equipBoard mountain piker bonesplitter [] S.bob
-      Spec.assertBool s (not (any (isActivateOf equipment) (Action.legalActions S.alice board))) "not offered"
+      let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [] S.bob
+      Spec.assertBool s (not (any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board))) "not offered"
 
     Spec.it s "CR 307.5 Vedalken Orrery does not give it back" $ do
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       bonesplitter <- S.printingOf s registry "Bonesplitter"
       orrery <- S.printingOf s registry "Vedalken Orrery"
-      let (equipment, board) = equipBoard mountain piker bonesplitter [orrery] S.bob
-          (onOwnTurn, ownBoard) = equipBoard mountain piker bonesplitter [orrery] S.alice
-      Spec.assertBool s (not (any (isActivateOf equipment) (Action.legalActions S.alice board))) "still not offered"
-      Spec.assertBool s (any (isActivateOf onOwnTurn) (Action.legalActions S.alice ownBoard)) "and still offered on her own turn"
+      let (equipment, board) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [orrery] S.bob
+          (onOwnTurn, ownBoard) = CastProhibitionSpec.equipBoard mountain piker bonesplitter [orrery] S.alice
+      Spec.assertBool s (not (any (CastProhibitionSpec.isActivateOf equipment) (Action.legalActions S.alice board))) "still not offered"
+      Spec.assertBool s (any (CastProhibitionSpec.isActivateOf onOwnTurn) (Action.legalActions S.alice ownBoard)) "and still offered on her own turn"
 
 sigardasAidSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sigardasAidSpec s registry =
@@ -239,7 +239,7 @@ sigardasAidSpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-      let (oid, board) = flashOnOwnTurn mountain rollicker [piker]
+      let (oid, board) = CastProhibitionSpec.flashOnOwnTurn mountain rollicker [piker]
       Spec.assertBool s (S.castable S.alice oid board) "castable"
       Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
 
@@ -247,7 +247,7 @@ sigardasAidSpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-      let (oid, _, board) = flashBoard mountain rollicker [piker]
+      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker]
       Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
       Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
 
@@ -260,7 +260,7 @@ sigardasAidSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       rollicker <- S.printingOf s registry "Nyxborn Rollicker"
       aid <- S.printingOf s registry "Sigarda's Aid"
-      let (oid, _, board) = flashBoard mountain rollicker [piker, aid]
+      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker, aid]
       Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
       Spec.assertBool s (S.castable S.alice oid board) "castable"
       Spec.assertBool s (PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board) "the permission reaches it"
@@ -273,7 +273,7 @@ sigardasAidSpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       aid <- S.printingOf s registry "Sigarda's Aid"
-      let (oid, _, board) = flashBoard mountain piker [piker, aid]
+      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker [piker, aid]
       Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
       Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
       Spec.assertBool s (not (PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board)) "the permission does not reach it"
@@ -287,8 +287,8 @@ sigardasAidSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       rollicker <- S.printingOf s registry "Nyxborn Rollicker"
       aid <- S.printingOf s registry "Sigarda's Aid"
-      let (_, _, board) = flashBoard mountain rollicker [piker, aid]
-          (_, _, bare) = flashBoard mountain rollicker [piker]
+      let (_, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker, aid]
+          (_, _, bare) = CastProhibitionSpec.flashBoard mountain rollicker [piker]
           play gs = S.runPure S.castAnswer gs Engine.priorityLoop
           after = play board
       Spec.assertEqWith s "the Rollicker is on the battlefield" (S.countOnBattlefieldByName (S.printingName rollicker) S.alice after) 1
@@ -302,7 +302,7 @@ sigardasAidSpec s registry =
       mountain <- S.printingOf s registry "Mountain"
       piker <- S.printingOf s registry "Goblin Piker"
       rollicker <- S.printingOf s registry "Nyxborn Rollicker"
-      let (oid, _, board) = flashBoard mountain rollicker [piker]
+      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker]
       Spec.assertBool s (not (PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board)) "no permission to read"
 
     -- CR 601.2b: the choice is only CONSIDERED. Nothing is stamped by asking, so
@@ -313,7 +313,7 @@ sigardasAidSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       rollicker <- S.printingOf s registry "Nyxborn Rollicker"
       aid <- S.printingOf s registry "Sigarda's Aid"
-      let (oid, _, board) = flashBoard mountain rollicker [piker, aid]
+      let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker, aid]
           asked = PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board
           view = Projection.viewOfObject oid board
       Spec.assertBool s asked "the permission reaches it"
@@ -331,7 +331,7 @@ untimelyAlurenSpec s registry =
         forest <- S.printingOf s registry "Forest"
         hydra <- S.printingOf s registry "Protean Hydra"
         aluren <- S.printingOf s registry "Synthetic Untimely Aluren"
-        let (oid, _, gs) = flashBoard forest hydra [aluren | withAluren]
+        let (oid, _, gs) = CastProhibitionSpec.flashBoard forest hydra [aluren | withAluren]
         pure (oid, gs)
    in Spec.describe s "UntimelyAluren" $ do
         -- CR 601.3b's second sentence over X: the pair differs in the Aluren.
@@ -552,11 +552,11 @@ crucibleSpec s registry =
         Spec.it s "CR 305.1 the grant widens the land play to the graveyard" $ do
           (hers, _, _, herMountain, _, sorcererId, without) <- board False
           (_, _, _, _, _, _, with) <- board True
-          Spec.assertEqWith s "without it only the hand is offered" (filter isPlay (Action.legalActions S.alice without)) [Action.Type.Play herMountain Nothing]
+          Spec.assertEqWith s "without it only the hand is offered" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice without)) [Action.Type.Play herMountain Nothing]
           Spec.assertEqWith
             s
             "with it the graveyard Swamp joins the Mountain"
-            (filter isPlay (Action.legalActions S.alice with))
+            (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice with))
             [Action.Type.Play herMountain Nothing, Action.Type.Play hers Nothing]
           -- CR 305.1's subject is a LAND CARD, so the Sorcerer in the same
           -- graveyard is offered nothing. Implied by the equality above and
@@ -589,7 +589,7 @@ crucibleSpec s registry =
           Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles S.alice with)) "alice has the permission"
           Spec.assertBool s (notElem (Zone.Graveyard, S.bob) (PlayerEffect.playLandPiles S.bob with)) "bob does not"
           Spec.assertBool s (notElem (Zone.Graveyard, S.carol) (PlayerEffect.playLandPiles S.carol with)) "nor carol"
-          Spec.assertEqWith s "bob is offered his hand and nothing else" (filter isPlay (Action.legalActions S.bob bobsTurn)) [Action.Type.Play hisMountain Nothing]
+          Spec.assertEqWith s "bob is offered his hand and nothing else" (filter CastProhibitionSpec.isPlay (Action.legalActions S.bob bobsTurn)) [Action.Type.Play hisMountain Nothing]
           Spec.assertBool s (notElem (Action.Type.Play his Nothing) (Action.legalActions S.bob bobsTurn)) "not bob's own graveyard Swamp"
           Spec.assertBool s (notElem (Action.Type.Play theirs Nothing) (Action.legalActions S.carol carolsTurn)) "nor carol's"
           -- And the GRANTED player's own Swamp is not offered to them either,
@@ -606,7 +606,7 @@ crucibleSpec s registry =
           (hers, _, _, _, _, _, with) <- board True
           let played = with {GameState.landsPlayed = Map.singleton S.alice 1}
           Spec.assertEqWith s "the allowance is still one" (PlayerEffect.landPlaysAllowed S.alice played) (Just 1)
-          Spec.assertEqWith s "and no land play is offered at all" (filter isPlay (Action.legalActions S.alice played)) []
+          Spec.assertEqWith s "and no land play is offered at all" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice played)) []
           Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles S.alice played)) "though the permission is still standing"
           Spec.assertBool s (notElem (Action.Type.Play hers Nothing) (Action.legalActions S.alice played)) "so the Swamp is refused by the count"
 
@@ -621,7 +621,7 @@ crucibleSpec s registry =
                         { TurnRegisters.phase = Phase.Beginning BeginningStep.Upkeep
                         }
                   }
-          Spec.assertEqWith s "no land play is offered in her upkeep" (filter isPlay (Action.legalActions S.alice upkeep)) []
+          Spec.assertEqWith s "no land play is offered in her upkeep" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice upkeep)) []
           Spec.assertBool s (notElem (Action.Type.Play hers Nothing) (Action.legalActions S.alice upkeep)) "the graveyard Swamp included"
 
 -- Cast ONE named object and pass at every other prompt -- playOnly above for a
@@ -845,11 +845,11 @@ futureSightSpec s registry =
         Spec.it s "CR 305.1 without Future Sight the same top card is not offered" $ do
           (herTop, _, _, _, herHand, without) <- board False
           (_, _, _, _, _, with) <- board True
-          Spec.assertEqWith s "without it only the hand is offered" (filter isPlay (Action.legalActions S.alice without)) [Action.Type.Play herHand Nothing]
+          Spec.assertEqWith s "without it only the hand is offered" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice without)) [Action.Type.Play herHand Nothing]
           Spec.assertEqWith
             s
             "with it the library's top Swamp joins the Forest"
-            (filter isPlay (Action.legalActions S.alice with))
+            (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice with))
             [Action.Type.Play herHand Nothing, Action.Type.Play herTop Nothing]
           Spec.assertBool s (notElem (Zone.Library, S.alice) (PlayerEffect.playLandPiles S.alice without)) "and the permission is absent on the board without it"
 

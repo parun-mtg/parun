@@ -19,7 +19,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
-import Parun.PreventionSpec (answersFor, castAndResolve, countersOn, newestNamed, raceAnswer, settleDamage, theAbility, wasAskedToOrderDamage)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -76,12 +76,12 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
               _ -> landed
             (held, g1) = S.addHandCard protector S.alice seated
             after = S.runPure S.identityAnswer g1 (S.cast S.alice held >> Stack.resolveTop)
-        pure (newestNamed protectorName after, after)
-      shields = countersOn CounterKind.Shield
+        pure (PreventionSpec.newestNamed protectorName after, after)
+      shields = PreventionSpec.countersOn CounterKind.Shield
       -- One of alice's cards, cast at the bird from her hand and resolved.
       castAt victim printing gs =
         let (held, g1) = S.addHandCard printing S.alice gs
-         in S.runPure (raceAnswer victim victim) g1 (S.cast S.alice held >> Stack.resolveTop)
+         in S.runPure (PreventionSpec.raceAnswer victim victim) g1 (S.cast S.alice held >> Stack.resolveTop)
       -- One noncombat damage event, from `src`, at `n`.
       hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -192,12 +192,12 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         (small, g3) = S.addPermanent pikerPrinting S.bob g2
         shielded = S.addCounter CounterKind.Shield 1 giant g3
         batch = [hit big (Recipient.ToCreature giant) 5, hit small (Recipient.ToCreature giant) 2]
-        tookTheBig = settleDamage (counterFirst big) shielded batch
-        tookTheSmall = settleDamage (counterFirst small) shielded batch
+        tookTheBig = PreventionSpec.settleDamage (counterFirst big) shielded batch
+        tookTheSmall = PreventionSpec.settleDamage (counterFirst small) shielded batch
     Spec.assertEqWith s "setup: one counter, and two events it cannot both cover" (shields giant shielded) 1
     Spec.assertBool
       s
-      (wasAskedToOrderDamage (answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch)))
+      (PreventionSpec.wasAskedToOrderDamage (PreventionSpec.answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch)))
       "alice was asked which damage the counter prevents"
     -- CR 615.6: a prevented event never happens, so the board says which of the two
     -- the counter reached twice over -- in what was marked and in what survived.
@@ -224,10 +224,10 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         (small, g3) = S.addPermanent pikerPrinting S.bob g2
         shielded = S.addCounter CounterKind.Shield 2 giant g3
         batch = [hit big (Recipient.ToCreature giant) 5, hit small (Recipient.ToCreature giant) 2]
-        after = settleDamage S.identityAnswer shielded batch
+        after = PreventionSpec.settleDamage S.identityAnswer shielded batch
     Spec.assertBool
       s
-      (not (wasAskedToOrderDamage (answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch))))
+      (not (PreventionSpec.wasAskedToOrderDamage (PreventionSpec.answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch))))
       "no OrderDamage was raised: two counters cover both events"
     Spec.assertEqWith s "neither event happened" (amounts after) []
     Spec.assertEqWith s "nothing is marked" (S.damageOf giant after) (Just 0)
@@ -305,12 +305,12 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         (piker, g3) = S.addPermanent pikerPrinting S.bob g2
         shielded = S.addCounter CounterKind.Shield 1 guard_ g3
         batch = [hit avatar (Recipient.ToCreature guard_) 3, hit piker (Recipient.ToCreature guard_) 2]
-        tookTheAvatar = settleDamage (counterFirst avatar) shielded batch
-        tookThePiker = settleDamage (counterFirst piker) shielded batch
+        tookTheAvatar = PreventionSpec.settleDamage (counterFirst avatar) shielded batch
+        tookThePiker = PreventionSpec.settleDamage (counterFirst piker) shielded batch
     Spec.assertEqWith s "setup: one counter, and two events it cannot both reach" (shields guard_ shielded) 1
     Spec.assertBool
       s
-      (wasAskedToOrderDamage (answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch)))
+      (PreventionSpec.wasAskedToOrderDamage (PreventionSpec.answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch)))
       "alice was asked which of the two the counter goes to"
     Spec.assertEqWith s "spent on the unpreventable 3, it prevents nothing and both events happen" (amounts tookTheAvatar) [3, 2]
     Spec.assertEqWith s "so the 1/4 takes 5" (S.damageOf guard_ tookTheAvatar) (Just 5)
@@ -363,9 +363,9 @@ globeChain s registry swap entering = do
           }
       hacked = case swap of
         Nothing -> ready
-        Just (from, to) -> castAndResolve (evolveAt globeId from to) ready evolutionId
-      after = castAndResolve S.identityAnswer hacked creatureId
-  pure (after, newestNamed (S.printingName creature) after)
+        Just (from, to) -> PreventionSpec.castAndResolve (evolveAt globeId from to) ready evolutionId
+      after = PreventionSpec.castAndResolve S.identityAnswer hacked creatureId
+  pure (after, PreventionSpec.newestNamed (S.printingName creature) after)
 
 -- Aims every target set at one object and answers the creature-type swap, the
 -- Parun.ActivateSpec helper of the same name.
@@ -389,7 +389,7 @@ dragonstormGlobeSpec s registry =
         Nothing -> Spec.assertFailure s "the Hoarding Dragon did not reach the battlefield"
         Just dragonId -> do
           Spec.assertEqWith s "CR 614.1c the printed row applies to a Dragon" (Projection.powerOf dragonId after) (Just 5)
-          Spec.assertEqWith s "through one +1/+1 counter" (countersOn CounterKind.PlusOnePlusOne dragonId after) 1
+          Spec.assertEqWith s "through one +1/+1 counter" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne dragonId after) 1
 
 -- Hurr Jackal {R} Creature -- Jackal 1/1, whole text: "{T}: Target creature
 -- can't be regenerated this turn." (oracle checked on Scryfall)
@@ -426,7 +426,7 @@ jackalBoard jackal piker mammoth =
           )
           (S.addRegenShield bystander (S.addRegenShield victim g3))
 
-      activated = S.runPure (aimingAtObject victim) control (Activate.activateAbility S.alice jackalId (theAbility jackal) >> Stack.resolveTop)
+      activated = S.runPure (aimingAtObject victim) control (Activate.activateAbility S.alice jackalId (PreventionSpec.theAbility jackal) >> Stack.resolveTop)
    in (control, victim, bystander, activated)
 
 -- CR 601.2c: aim the Jackal's ability at one particular creature. The offered
@@ -510,7 +510,7 @@ chatterfangSpec s registry = Spec.describe s "Chatterfang, Squirrel General (CR 
     dragonFodder <- S.printingOf s registry "Dragon Fodder"
     let (_, g1) = board mountain chatterfang
         (g2, spellId) = S.handOne dragonFodder g1
-        after = castAndResolve S.identityAnswer g2 spellId
+        after = PreventionSpec.castAndResolve S.identityAnswer g2 spellId
     Spec.assertEqWith s "one Squirrel per token created" (S.countOnBattlefieldByName squirrelName S.alice after) 2
     Spec.assertEqWith s "and the two Goblins" (S.countOnBattlefieldByName goblinName S.alice after) 2
   Spec.it s "CR 616.1 racing Doubling Season: four Squirrels in either order" $ do
@@ -521,8 +521,8 @@ chatterfangSpec s registry = Spec.describe s "Chatterfang, Squirrel General (CR 
     let (chatterfangId, g1) = board mountain chatterfang
         (seasonId, g2) = S.addPermanent doublingSeason S.alice g1
         (g3, spellId) = S.handOne dragonFodder g2
-        chatterfangFirst = castAndResolve (raceAnswer chatterfangId chatterfangId) g3 spellId
-        seasonFirst = castAndResolve (raceAnswer seasonId chatterfangId) g3 spellId
+        chatterfangFirst = PreventionSpec.castAndResolve (PreventionSpec.raceAnswer chatterfangId chatterfangId) g3 spellId
+        seasonFirst = PreventionSpec.castAndResolve (PreventionSpec.raceAnswer seasonId chatterfangId) g3 spellId
     Spec.assertEqWith s "Chatterfang then Season: (2 Goblins + 2 Squirrels) * 2" (S.countOnBattlefieldByName squirrelName S.alice chatterfangFirst) 4
     Spec.assertEqWith s "Season then Chatterfang: 2 Goblins * 2, plus that many Squirrels" (S.countOnBattlefieldByName squirrelName S.alice seasonFirst) 4
     Spec.assertEqWith s "and four Goblins one way" (S.countOnBattlefieldByName goblinName S.alice chatterfangFirst) 4

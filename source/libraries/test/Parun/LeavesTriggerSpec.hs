@@ -125,7 +125,7 @@ import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
-import Parun.ZoneTriggerSpec (everyTriggerCondition, gathered, paysFor, representativeDeparted, representativeEntrant, representativeEvents, representativeHost)
+import qualified Parun.ZoneTriggerSpec as ZoneTriggerSpec
 
 -- CR 603.6c's first written form read by a BYSTANDER -- Super Shredder {1}{B}
 -- Legendary Creature -- Mutant Ninja Human 1/1, "Whenever another permanent
@@ -1269,7 +1269,7 @@ becameSlotSpec s registry =
               bounced = S.runPure S.identityAnswer placed (Event.changeZone Settle.none pikerId Zone.Hand)
               empty = Setup.emptyGame S.bothPlayers
               pinState = withRepresentativeEntrant placed pikerId $ case Map.lookup pikerId (Snapshots.lastKnown (GameState.snapshots bounced)) of
-                Just lk -> empty {GameState.snapshots = (GameState.snapshots empty) {Snapshots.lastKnown = Map.singleton representativeDeparted lk}}
+                Just lk -> empty {GameState.snapshots = (GameState.snapshots empty) {Snapshots.lastKnown = Map.singleton ZoneTriggerSpec.representativeDeparted lk}}
                 Nothing -> empty
           Spec.assertBool s (not (Map.null (Snapshots.lastKnown (GameState.snapshots pinState)))) "the funnel filed a last-known record for the bounced Piker"
           mapM_
@@ -1280,11 +1280,11 @@ becameSlotSpec s registry =
                       _ -> bearerBecame NonEmpty.:| []
                     stamped = do
                       arrival <- bearerArrivals
-                      (arrivals, event) <- representativeEvents cond
+                      (arrivals, event) <- ZoneTriggerSpec.representativeEvents cond
                       pure (Map.keysSet (Event.eventBindings pinState arrival arrivals (ObjectId.MkObjectId 0) S.alice cond event))
                  in Spec.assertEqWith s ("the slots bound for " <> show cond) (Event.eventBindingSlots cond) (foldr Set.intersection (NonEmpty.head stamped) (NonEmpty.tail stamped))
             )
-            everyTriggerCondition
+            ZoneTriggerSpec.everyTriggerCondition
         -- The CEILING, pinned the same way: Event.eventBindingSlotsSometimes is
         -- the floor's complement -- the slots bound for some of a condition's
         -- events and not all -- and it is what the card lint unions in so that
@@ -1301,18 +1301,18 @@ becameSlotSpec s registry =
               bounced = S.runPure S.identityAnswer placed (Event.changeZone Settle.none pikerId Zone.Hand)
               empty = Setup.emptyGame S.bothPlayers
               pinState = withRepresentativeEntrant placed pikerId $ case Map.lookup pikerId (Snapshots.lastKnown (GameState.snapshots bounced)) of
-                Just lk -> empty {GameState.snapshots = (GameState.snapshots empty) {Snapshots.lastKnown = Map.singleton representativeDeparted lk}}
+                Just lk -> empty {GameState.snapshots = (GameState.snapshots empty) {Snapshots.lastKnown = Map.singleton ZoneTriggerSpec.representativeDeparted lk}}
                 Nothing -> empty
           mapM_
             ( \cond ->
-                let stamped = fmap (\(arrivals, event) -> Map.keysSet (Event.eventBindings pinState bearerBecame arrivals (ObjectId.MkObjectId 0) S.alice cond event)) (representativeEvents cond)
+                let stamped = fmap (\(arrivals, event) -> Map.keysSet (Event.eventBindings pinState bearerBecame arrivals (ObjectId.MkObjectId 0) S.alice cond event)) (ZoneTriggerSpec.representativeEvents cond)
                  in Spec.assertEqWith
                       s
                       ("the slots ever bound for " <> show cond)
                       (Set.union (Event.eventBindingSlots cond) (Event.eventBindingSlotsSometimes cond))
                       (foldr Set.union (NonEmpty.head stamped) (NonEmpty.tail stamped))
             )
-            everyTriggerCondition
+            ZoneTriggerSpec.everyTriggerCondition
         -- Event.anyTriggerReads answers False ahead of every arm, so a wrong False
         -- turns a condition off with nothing else to notice it.
         Spec.it s "CR 603.2 anyTriggerReads admits every event a condition's representatives use" $ do
@@ -1320,9 +1320,9 @@ becameSlotSpec s registry =
             ( \cond ->
                 mapM_
                   (\(_, event) -> Spec.assertBool s (Event.anyTriggerReads event) ("anyTriggerReads refuses " <> show event <> ", which " <> show cond <> " reads"))
-                  (representativeEvents cond)
+                  (ZoneTriggerSpec.representativeEvents cond)
             )
-            everyTriggerCondition
+            ZoneTriggerSpec.everyTriggerCondition
 
 -- The board both pins read: `representativeEntrant` stands on it attached to
 -- `representativeHost`, so a Self Enters' CR 603.6a host is bound for the one
@@ -1331,9 +1331,9 @@ becameSlotSpec s registry =
 withRepresentativeEntrant :: GameState.GameState -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withRepresentativeEntrant placed pikerId g = case Game.lookupObject pikerId placed of
   Just o ->
-    Game.insertIntoZone Zone.Battlefield LibraryPosition.Bottom S.alice representativeEntrant $
+    Game.insertIntoZone Zone.Battlefield LibraryPosition.Bottom S.alice ZoneTriggerSpec.representativeEntrant $
       g
-        { GameState.objects = Map.insert representativeEntrant (o {Object.attachedTo = Just (Recipient.ToObject representativeHost)}) (GameState.objects g),
+        { GameState.objects = Map.insert ZoneTriggerSpec.representativeEntrant (o {Object.attachedTo = Just (Recipient.ToObject ZoneTriggerSpec.representativeHost)}) (GameState.objects g),
           GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.printings = Bookkeeping.printings (GameState.bookkeeping placed)}
         }
   Nothing -> g
@@ -1860,7 +1860,7 @@ fabricateSpec s registry =
    in Spec.describe s "CR 702.123 fabricate" $ do
         Spec.it s "CR 702.123a paying the counter leaves the Artisan a 3/3 and makes no Servo" $ do
           onStack <- board []
-          let ((_, after), transcript) = Replay.record (paysFor S.alice) onStack Stack.resolveTop
+          let ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.alice) onStack Stack.resolveTop
           case artisansOn onStack of
             [artisanId] -> do
               -- The controls: the Artisan really entered, and its trigger really
@@ -1971,7 +1971,7 @@ wardSpec s registry =
         Spec.it s "CR 702.21a an opponent's spell fires ward, and declining counters it" $ do
           (guardId, bobsGrowth, _, gs) <- boardOf
           let onStack = castAndSettle S.bob bobsGrowth gs
-              ((_, after), transcript) = Replay.record (paysFor S.alice) onStack Stack.resolveTop
+              ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.alice) onStack Stack.resolveTop
           -- The controls: the spell really was cast -- rule 702.21a is not a CR
           -- 115 targeting restriction -- and the ability really reached the
           -- stack over it.
@@ -1988,7 +1988,7 @@ wardSpec s registry =
         Spec.it s "CR 702.21a paying the ward cost leaves the spell to resolve" $ do
           (guardId, bobsGrowth, _, gs) <- boardOf
           let onStack = castAndSettle S.bob bobsGrowth gs
-              ((_, after), transcript) = Replay.record (paysFor S.bob) onStack (Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop)
+              ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.bob) onStack (Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop)
           Spec.assertEqWith s "bob was asked exactly once, and paid" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Pays]
           Spec.assertEqWith s "nothing was countered, so the Growth resolved" (S.powerToughnessOf guardId after) (Just (6, 4))
           Spec.assertEqWith s "and bob's graveyard holds the spent Growth" (Seq.length (Map.findWithDefault Seq.empty S.bob (GameState.graveyard after))) 1
@@ -2045,7 +2045,7 @@ cutpurseSpec s registry =
    in Spec.describe s "CR 118.12 a gate offered to each opponent" $ do
         Spec.it s "CR 118.12a bob pays and carol does not, so only carol sacrifices" $ do
           onStack <- boardOf
-          let ((_, after), transcript) = Replay.record (paysFor S.bob) onStack Stack.resolveTop
+          let ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.bob) onStack Stack.resolveTop
           -- The controls: the Cutpurse really entered and its trigger really
           -- reached the stack, and the three seats really start apart.
           Spec.assertEqWith s "CR 603.6a: its enters trigger is on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 1
@@ -2229,7 +2229,7 @@ amuletSpec s registry =
       aimedPaying :: Recipient.Recipient -> PlayerId.PlayerId -> Prompt.Prompt r -> r
       aimedPaying r who p = case p of
         Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, candidates) -> Set.filter (== r) candidates) sets
-        _ -> paysFor who p
+        _ -> ZoneTriggerSpec.paysFor who p
       board = do
         mountain <- S.printingOf s registry "Mountain"
         swamp <- S.printingOf s registry "Swamp"
@@ -2534,7 +2534,7 @@ bystanderSpec s registry =
       let (ghoul, gs0) = S.addPermanent khabalGhoul S.alice (Setup.emptyGame S.bothPlayers)
           began = S.withEvents [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice)] gs0
           dead = S.runPure S.identityAnswer began (Event.destroy Settle.none Regenerability.Regenerable [ghoul])
-          triggers = gathered dead
+          triggers = ZoneTriggerSpec.gathered dead
       Spec.assertEqWith s "the Ghoul really did leave the battlefield" (Game.lookupObject ghoul dead) Nothing
       Spec.assertEqWith s "its step trigger still fired" (fmap PendingTrigger.source triggers) [TriggerSource.OfObject ghoul]
       Spec.assertEqWith s "under alice, who controlled it as it left (CR 603.3a)" (fmap PendingTrigger.controller triggers) [S.alice]
@@ -2546,7 +2546,7 @@ bystanderSpec s registry =
       let (ghoul, gs0) = S.addPermanent khabalGhoul S.alice (Setup.emptyGame S.bothPlayers)
           dead = S.runPure S.identityAnswer gs0 (Event.destroy Settle.none Regenerability.Regenerable [ghoul])
           began = S.runPure S.identityAnswer dead (State.modify' (Event.recordEvent (GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Ending EndingStep.EndStep) S.alice))))
-          triggers = gathered began
+          triggers = ZoneTriggerSpec.gathered began
       Spec.assertEqWith s "the Ghoul is gone" (Game.lookupObject ghoul began) Nothing
       Spec.assertEqWith s "and nothing triggered" (fmap PendingTrigger.source triggers) []
 
@@ -2610,7 +2610,7 @@ bystanderZoneSpec s registry =
                     }
                 )
             after = S.runPure S.identityAnswer began (remove [squeeId, blossomId])
-        pure (squeeId, blossomId, after, fmap PendingTrigger.source (gathered after))
+        pure (squeeId, blossomId, after, fmap PendingTrigger.source (ZoneTriggerSpec.gathered after))
    in Spec.describe s "BystanderZone" $ do
         -- The proving leg. EXILE rather than a graveyard on purpose: it leaves
         -- the bystander reading as the only source that could offer Squee's

@@ -49,7 +49,7 @@ import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
-import Parun.SpecialActionSpec (humiliatedBoard)
+import qualified Parun.SpecialActionSpec as SpecialActionSpec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action.Type
@@ -3307,7 +3307,7 @@ humiliationSpec s registry =
           piker <- S.printingOf s registry "Goblin Piker"
           humiliation <- S.printingOf s registry "Patriar's Humiliation"
           unsummon <- S.printingOf s registry "Unsummon"
-          pure (humiliatedBoard base victim plains island piker humiliation unsummon)
+          pure (SpecialActionSpec.humiliatedBoard base victim plains island piker humiliation unsummon)
     -- Two spells were cast this turn, so a Thrasta keeping its ability costs
     -- {4}{G}{G}, and six Forests pay it.
     Spec.it s "CR 601.2f a Thrasta that perpetually lost all abilities is not reduced" $ do

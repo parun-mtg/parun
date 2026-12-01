@@ -30,8 +30,8 @@ import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Extra.Int as Int
-import Parun.LifeReplacementSpec (castDeflection, deflectionCombat)
-import Parun.PreventionSpec (aimAndChoose, aimCreature, aimPlayer, answersFor, atLife, attackNoBlock, bobAttacks, castAndResolve, countersOn, onlyCreature, preventAllRows, preventionsRecorded, riderHits, settleDamage, shieldsLeft, theAbility, wasAskedToAllocateDamage)
+import qualified Parun.LifeReplacementSpec as LifeReplacementSpec
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -112,8 +112,8 @@ divineDeflectionSpec s registry = Spec.describe s "Divine Deflection (CR 615.7)"
         (striker, g2) = S.addPermanent jedit S.bob g1
         (blocked, g3) = S.addPermanent piker S.bob g2
         (unshielded, spellId) = S.handOne deflection g3
-        shielded = castAndResolve (castDeflection 3 S.bob) unshielded spellId
-        strike order g = S.runCombat (deflectionCombat mine blocked order) (bobAttacks g)
+        shielded = PreventionSpec.castAndResolve (LifeReplacementSpec.castDeflection 3 S.bob) unshielded spellId
+        strike order g = S.runCombat (LifeReplacementSpec.deflectionCombat mine blocked order) (PreventionSpec.bobAttacks g)
         aliceFirst = strike [Recipient.ToPlayer S.alice, Recipient.ToCreature mine] shielded
         creatureFirst = strike [Recipient.ToCreature mine, Recipient.ToPlayer S.alice] shielded
         control = strike [] unshielded
@@ -136,15 +136,15 @@ divineDeflectionSpec s registry = Spec.describe s "Divine Deflection (CR 615.7)"
     -- her -- and the rider runs once per source the application covered, with
     -- that source's share, which is a difference in the number
     -- of damage events and not in their sum -- 3 either way, hence the count.
-    Spec.assertEqWith s "CR 615.5 the rider throws back each source's share, a 2 and a 1" (List.sort (riderHits S.bob creatureFirst)) [1, 2]
-    Spec.assertEqWith s "and the allocation that spent the shield on one source throws one lot" (riderHits S.bob aliceFirst) [3]
+    Spec.assertEqWith s "CR 615.5 the rider throws back each source's share, a 2 and a 1" (List.sort (PreventionSpec.riderHits S.bob creatureFirst)) [1, 2]
+    Spec.assertEqWith s "and the allocation that spent the shield on one source throws one lot" (PreventionSpec.riderHits S.bob aliceFirst) [3]
     -- The record those runs read: CR 615.13's ONE prevention, carrying each
     -- source's share of each recipient, rather than one per source or per
     -- recipient. After the behaviour it explains, not before it.
     Spec.assertEqWith
       s
       "and ONE prevention was recorded, holding each source's share"
-      (fmap DamagePrevented.amounts (preventionsRecorded creatureFirst))
+      (fmap DamagePrevented.amounts (PreventionSpec.preventionsRecorded creatureFirst))
       [Map.fromList [(blocked, Map.singleton (Recipient.ToCreature mine) 2), (striker, Map.singleton (Recipient.ToPlayer S.alice) 1)]]
     -- The fences. The shield covers what is dealt TO alice's side, never what she
     -- deals: her blocker's 5 kills the Piker either way. And the unshielded board
@@ -153,12 +153,12 @@ divineDeflectionSpec s registry = Spec.describe s "Divine Deflection (CR 615.7)"
     Spec.assertEqWith s "without the shield alice takes all 5" (S.lifeOf S.alice control) (Just 15)
     Spec.assertEqWith s "her creature takes all 2" (S.damageOf mine control) (Just 2)
     Spec.assertEqWith s "and bob is untouched, there being no rider to run" (S.lifeOf S.bob control) (Just 20)
-    Spec.assertEqWith s "the shield is spent to 0 and dropped either way (CR 615.7)" (shieldsLeft aliceFirst, shieldsLeft creatureFirst) ([], [])
+    Spec.assertEqWith s "the shield is spent to 0 and dropped either way (CR 615.7)" (PreventionSpec.shieldsLeft aliceFirst, PreventionSpec.shieldsLeft creatureFirst) ([], [])
     -- The structural fence, AFTER the behaviour it explains rather than before
     -- it: the resolution installed one row holding 3, not one per recipient.
     -- Ordered last on purpose, since a row count sitting first absorbs every
     -- mutation of the arm that builds the rows and reports itself instead.
-    Spec.assertEqWith s "and the resolution installed ONE shield, holding 3" (shieldsLeft shielded) [3]
+    Spec.assertEqWith s "and the resolution installed ONE shield, holding 3" (PreventionSpec.shieldsLeft shielded) [3]
 
 -- CR 615.5's additional effect on the UNBOUNDED shield (CR 615.1 / 615.3), which
 -- Test of Faith's countdown shield above cannot reach. Brace for Impact ({4}{W}
@@ -184,16 +184,16 @@ braceForImpactSpec s registry = Spec.describe s "Brace for Impact (CR 615.5)" $ 
         (victim, g1) = S.addPermanent jedit S.alice base
         (pinger, g2) = S.addPermanent sorcerer S.alice g1
         (g3, spellId) = S.handOne brace g2
-        shielded = castAndResolve (aimCreature victim) g3 spellId
-        ping g = S.runPure (aimCreature victim) g (Activate.activateAbility S.alice pinger (theAbility sorcerer) Monad.>> Stack.resolveTop)
+        shielded = PreventionSpec.castAndResolve (PreventionSpec.aimCreature victim) g3 spellId
+        ping g = S.runPure (PreventionSpec.aimCreature victim) g (Activate.activateAbility S.alice pinger (PreventionSpec.theAbility sorcerer) Monad.>> Stack.resolveTop)
         after = ping shielded
         control = ping g3
-    Spec.assertEqWith s "setup: the unbounded shield is a floating replacement" (preventAllRows shielded) 1
+    Spec.assertEqWith s "setup: the unbounded shield is a floating replacement" (PreventionSpec.preventAllRows shielded) 1
     Spec.assertEqWith s "the ping's 1 is prevented, so nothing is marked" (S.damageOf victim after) (Just 0)
-    Spec.assertEqWith s "and one +1/+1 counter goes on, per damage prevented" (countersOn CounterKind.PlusOnePlusOne victim after) 1
+    Spec.assertEqWith s "and one +1/+1 counter goes on, per damage prevented" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne victim after) 1
     Spec.assertEqWith s "so the 5/5 is a 6/6" (S.powerToughnessOf victim after) (Just (6, 6))
-    Spec.assertEqWith s "and the shield stays: CR 615.7's terminator does not apply" (preventAllRows after) 1
-    Spec.assertEqWith s "unshielded that same ping marks 1 and puts none on" (S.damageOf victim control, countersOn CounterKind.PlusOnePlusOne victim control) (Just 1, 0)
+    Spec.assertEqWith s "and the shield stays: CR 615.7's terminator does not apply" (PreventionSpec.preventAllRows after) 1
+    Spec.assertEqWith s "unshielded that same ping marks 1 and puts none on" (S.damageOf victim control, PreventionSpec.countersOn CounterKind.PlusOnePlusOne victim control) (Just 1, 0)
   Spec.it s "CR 615.5's amount is per application, not a running total" $ do
     plains <- S.printingOf s registry "Plains"
     jedit <- S.printingOf s registry "Jedit Ojanen"
@@ -207,14 +207,14 @@ braceForImpactSpec s registry = Spec.describe s "Brace for Impact (CR 615.5)" $ 
         (first, g2) = S.addPermanent sorcerer S.alice g1
         (second, g3) = S.addPermanent sorcerer S.alice g2
         (g4, spellId) = S.handOne brace g3
-        shielded = castAndResolve (aimCreature victim) g4 spellId
-        ping oid g = S.runPure (aimCreature victim) g (Activate.activateAbility S.alice oid (theAbility sorcerer) Monad.>> Stack.resolveTop)
+        shielded = PreventionSpec.castAndResolve (PreventionSpec.aimCreature victim) g4 spellId
+        ping oid g = S.runPure (PreventionSpec.aimCreature victim) g (Activate.activateAbility S.alice oid (PreventionSpec.theAbility sorcerer) Monad.>> Stack.resolveTop)
         after = ping second (ping first shielded)
-    Spec.assertEqWith s "setup: the unbounded shield is a floating replacement" (preventAllRows shielded) 1
+    Spec.assertEqWith s "setup: the unbounded shield is a floating replacement" (PreventionSpec.preventAllRows shielded) 1
     -- A running-total reading would put 1 on and then 2 on, for 3.
-    Spec.assertEqWith s "two applications of 1 put one counter on each" (countersOn CounterKind.PlusOnePlusOne victim after) 2
+    Spec.assertEqWith s "two applications of 1 put one counter on each" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne victim after) 2
     Spec.assertEqWith s "with nothing ever marked" (S.damageOf victim after) (Just 0)
-    Spec.assertEqWith s "and the shield still installed after both" (preventAllRows after) 1
+    Spec.assertEqWith s "and the shield still installed after both" (PreventionSpec.preventAllRows after) 1
   -- The POSITIVE half is the pin: the multicolored creature IS in the legal set
   -- on the same board the mono-coloured one is not, so a filter that excluded
   -- everything would fail here rather than pass the negative vacuously. Two
@@ -229,10 +229,10 @@ braceForImpactSpec s registry = Spec.describe s "Brace for Impact (CR 615.5)" $ 
         (_, g1) = S.addPermanent jedit S.alice g0
         (mono, g2) = S.addPermanent pikerPrinting S.alice g1
         (g3, spellId) = S.handOne brace g2
-        atMulti = castAndResolve (onlyCreature multi) g3 spellId
-        atMono = castAndResolve (onlyCreature mono) g3 spellId
-    Spec.assertEqWith s "the white-and-blue 5/5 is offered, so a shield goes up" (preventAllRows atMulti) 1
-    Spec.assertEqWith s "the mono-red 2/1 is not, so none does" (preventAllRows atMono) 0
+        atMulti = PreventionSpec.castAndResolve (PreventionSpec.onlyCreature multi) g3 spellId
+        atMono = PreventionSpec.castAndResolve (PreventionSpec.onlyCreature mono) g3 spellId
+    Spec.assertEqWith s "the white-and-blue 5/5 is offered, so a shield goes up" (PreventionSpec.preventAllRows atMulti) 1
+    Spec.assertEqWith s "the mono-red 2/1 is not, so none does" (PreventionSpec.preventAllRows atMono) 0
 
 -- CR 615.5's additional effect on a STATIC prevention ability, which is where
 -- Test of Faith's floating shield above cannot reach: Stormwild Capridor ({2}{W}
@@ -273,18 +273,18 @@ stormwildCapridorSpec s registry = Spec.describe s "Stormwild Capridor (CR 615.5
         (g3, spellId) = S.handOne bolt g2
         -- ONE board, two aims: the only difference between these is which
         -- creature the Bolt names.
-        atCapridor = castAndResolve (aimCreature capridor) g3 spellId
-        atPiker = castAndResolve (aimCreature piker) g3 spellId
+        atCapridor = PreventionSpec.castAndResolve (PreventionSpec.aimCreature capridor) g3 spellId
+        atPiker = PreventionSpec.castAndResolve (PreventionSpec.aimCreature piker) g3 spellId
     Spec.assertEqWith s "setup: the Capridor is a 1/3" (S.powerToughnessOf capridor g3) (Just (1, 3))
     -- CR 615.6: the prevented event never happened, so nothing is marked.
     Spec.assertEqWith s "no damage is marked on the Capridor" (S.damageOf capridor atCapridor) (Just 0)
-    Spec.assertEqWith s "three +1/+1 counters, one per damage prevented" (countersOn CounterKind.PlusOnePlusOne capridor atCapridor) 3
+    Spec.assertEqWith s "three +1/+1 counters, one per damage prevented" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne capridor atCapridor) 3
     Spec.assertEqWith s "so it is a 4/6" (S.powerToughnessOf capridor atCapridor) (Just (4, 6))
     -- CR 615.1's printed recipient: the ability covers "this creature" and
     -- nothing else, so the same Bolt lands on the Piker in full. Marked rather
     -- than dead, since nothing has taken priority to run CR 704.3's check.
     Spec.assertEqWith s "the same Bolt marks its whole 3 on the Piker beside it" (S.damageOf piker atPiker) (Just 3)
-    Spec.assertEqWith s "and puts no counter on the Capridor" (countersOn CounterKind.PlusOnePlusOne capridor atPiker) 0
+    Spec.assertEqWith s "and puts no counter on the Capridor" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne capridor atPiker) 0
   -- The printed KIND, asked through the damage funnel alone: one field of the
   -- event differs between these two boards and nothing else does. Only the
   -- prevention is read here -- Damage.applyDamage queues the rider for a caller
@@ -297,7 +297,7 @@ stormwildCapridorSpec s registry = Spec.describe s "Stormwild Capridor (CR 615.5
     let base = S.landsInPlay mountain 1
         (capridor, g1) = S.addPermanent capridorPrinting S.alice base
         (attacker, g2) = S.addPermanent pikerPrinting S.bob g1
-        settle kind = settleDamage S.identityAnswer g2 [hit kind attacker (Recipient.ToCreature capridor) 2]
+        settle kind = PreventionSpec.settleDamage S.identityAnswer g2 [hit kind attacker (Recipient.ToCreature capridor) 2]
     Spec.assertEqWith s "noncombat: the 2 is prevented" (S.damageOf capridor (settle DamageKind.Noncombat)) (Just 0)
     Spec.assertEqWith s "combat: the same 2 is marked" (S.damageOf capridor (settle DamageKind.Combat)) (Just 2)
 
@@ -350,7 +350,7 @@ templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ 
   Spec.it s "CR 615.10 all but 1 of the 5 is prevented, and only for another Dinosaur alice controls"
     . withBoard
     $ \altisaur raptor piker theirs source board -> do
-      let at victim = settleDamage S.identityAnswer board [hit source (Recipient.ToCreature victim) 5]
+      let at victim = PreventionSpec.settleDamage S.identityAnswer board [hit source (Recipient.ToCreature victim) 5]
       Spec.assertEqWith s "setup: the shielded Dinosaur is a 4/4" (S.powerToughnessOf raptor board) (Just (4, 4))
       Spec.assertEqWith s "1 of the 5 is marked on the Dinosaur beside it" (S.damageOf raptor (at raptor)) (Just 1)
       Spec.assertEqWith s "the Altisaur is not \"another\", so its own 5 lands whole" (S.damageOf altisaur (at altisaur)) (Just 5)
@@ -362,7 +362,7 @@ templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ 
   Spec.it s "CR 615.10 an event already at the floor passes through whole"
     . withBoard
     $ \_ raptor _ _ source board -> do
-      let after = settleDamage S.identityAnswer board [hit source (Recipient.ToCreature raptor) 1]
+      let after = PreventionSpec.settleDamage S.identityAnswer board [hit source (Recipient.ToCreature raptor) 1]
       Spec.assertEqWith s "the lone 1 is marked, nothing having been prevented" (S.damageOf raptor after) (Just 1)
   -- CR 615.10's last sentence -- the shield "will apply separately to damage
   -- from other applicable events that would happen at the same time" -- which is
@@ -375,12 +375,12 @@ templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ 
     . withBoard
     $ \_ raptor _ theirs source board -> do
       let batch = [hit source (Recipient.ToCreature raptor) 5, hit theirs (Recipient.ToCreature raptor) 3]
-          after = settleDamage S.identityAnswer board batch
+          after = PreventionSpec.settleDamage S.identityAnswer board batch
       Spec.assertEqWith s "1 from each event is marked, so 2 in all" (S.damageOf raptor after) (Just 2)
       Spec.assertEqWith s "and both events happened, each at 1" (fmap DamageEvent.amount (S.damageEventsOf after)) [1, 1]
       Spec.assertBool
         s
-        (not (wasAskedToAllocateDamage (answersFor S.identityAnswer board (Damage.applyDamage Settle.none batch))))
+        (not (PreventionSpec.wasAskedToAllocateDamage (PreventionSpec.answersFor S.identityAnswer board (Damage.applyDamage Settle.none batch))))
         "no AllocateDamage was raised: a static shield allocates nothing across a batch"
   -- CR 615.12 / 615.1a: the clause says "prevent", so this IS a prevention
   -- effect, and unpreventable damage is dealt in full. An instead-amount of 1
@@ -397,7 +397,7 @@ templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ 
         (raptor, g2) = S.addPermanent raptorPrinting S.alice g1
         (piker, g3) = S.addPermanent pikerPrinting S.bob g2
         (avatar, g4) = S.addPermanent excruciatorPrinting S.bob g3
-        from src = settleDamage S.identityAnswer g4 [hit src (Recipient.ToCreature raptor) 3]
+        from src = PreventionSpec.settleDamage S.identityAnswer g4 [hit src (Recipient.ToCreature raptor) 3]
     Spec.assertEqWith s "the Excruciator's whole 3 is marked" (S.damageOf raptor (from avatar)) (Just 3)
     Spec.assertEqWith s "where the Piker's same 3 is cut to 1" (S.damageOf raptor (from piker)) (Just 1)
 
@@ -448,7 +448,7 @@ absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
   Spec.it s "CR 702.64a 1 of the 3 is prevented, and only for a Sliver"
     . withBoard
     $ \lymph venser piker source _ board -> do
-      let at victim = settleDamage S.identityAnswer board [hit source (Recipient.ToCreature victim) 3]
+      let at victim = PreventionSpec.settleDamage S.identityAnswer board [hit source (Recipient.ToCreature victim) 3]
       Spec.assertEqWith s "2 of the 3 is marked on the other Sliver" (S.damageOf venser (at venser)) (Just 2)
       Spec.assertEqWith s "and on the Lymph Sliver itself, which \"all Sliver creatures\" reaches" (S.damageOf lymph (at lymph)) (Just 2)
       Spec.assertEqWith s "the Goblin Piker is no Sliver, so its 3 lands whole" (S.damageOf piker (at piker)) (Just 3)
@@ -458,7 +458,7 @@ absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
   Spec.it s "CR 702.64a an event at the ceiling never happens"
     . withBoard
     $ \_ venser _ source _ board -> do
-      let after = settleDamage S.identityAnswer board [hit source (Recipient.ToCreature venser) 1]
+      let after = PreventionSpec.settleDamage S.identityAnswer board [hit source (Recipient.ToCreature venser) 1]
       Spec.assertEqWith s "nothing is marked" (S.damageOf venser after) (Just 0)
       Spec.assertEqWith s "and no damage event happened at all" (fmap DamageEvent.amount (S.damageEventsOf after)) []
   -- CR 702.64b's own sentence -- "it will apply separately to damage from other
@@ -473,8 +473,8 @@ absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
   Spec.it s "CR 702.64b a second source in the same turn is cut by the full 1 again"
     . withBoard
     $ \_ venser _ source other board -> do
-      let first_ = settleDamage S.identityAnswer board [hit source (Recipient.ToCreature venser) 3]
-          after = settleDamage S.identityAnswer first_ [hit other (Recipient.ToCreature venser) 4]
+      let first_ = PreventionSpec.settleDamage S.identityAnswer board [hit source (Recipient.ToCreature venser) 3]
+          after = PreventionSpec.settleDamage S.identityAnswer first_ [hit other (Recipient.ToCreature venser) 4]
       Spec.assertEqWith s "the first source's 3 was cut to 2" (S.damageOf venser first_) (Just 2)
       Spec.assertEqWith s "and the second's 4 to 3, so 5 in all rather than 6" (S.damageOf venser after) (Just 5)
   -- CR 702.64b's other half read across ONE batch, and the case that tells CR
@@ -486,12 +486,12 @@ absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
     . withBoard
     $ \_ venser _ source other board -> do
       let batch = [hit source (Recipient.ToCreature venser) 3, hit other (Recipient.ToCreature venser) 4]
-          after = settleDamage S.identityAnswer board batch
+          after = PreventionSpec.settleDamage S.identityAnswer board batch
       Spec.assertEqWith s "2 and 3 are marked, so 5 in all" (S.damageOf venser after) (Just 5)
       Spec.assertEqWith s "and both events happened, cut to 2 and 3" (fmap DamageEvent.amount (S.damageEventsOf after)) [2, 3]
       Spec.assertBool
         s
-        (not (wasAskedToAllocateDamage (answersFor S.identityAnswer board (Damage.applyDamage Settle.none batch))))
+        (not (PreventionSpec.wasAskedToAllocateDamage (PreventionSpec.answersFor S.identityAnswer board (Damage.applyDamage Settle.none batch))))
         "no AllocateDamage was raised: a per-event ceiling allocates nothing across a batch"
 
 -- Ajani Steadfast {3}{W} Legendary Planeswalker -- Ajani, loyalty 4. "+1: Until
@@ -555,24 +555,24 @@ ajaniSteadfastSpec s registry = Spec.describe s "Ajani Steadfast (CR 114.4, CR 6
                 . S.addCounter CounterKind.Loyalty 8 jace
                 . S.addCounter CounterKind.Loyalty 6 karn
                 $ g5
-        act ajaniPrinting ajani jace karn piker source (atLife S.alice 9 (atLife S.bob 7 stocked))
+        act ajaniPrinting ajani jace karn piker source (PreventionSpec.atLife S.alice 9 (PreventionSpec.atLife S.bob 7 stocked))
   Spec.it s "CR 615.10 the emblem floors damage to alice and to her other planeswalker at 1, and reaches nothing else"
     . withBoard
     $ \printing ajani jace karn piker source base -> do
       let armed = loyaltyAbility 2 S.identityAnswer printing ajani base
-          at recipient gs = settleDamage S.identityAnswer gs [hit source recipient 5]
+          at recipient gs = PreventionSpec.settleDamage S.identityAnswer gs [hit source recipient 5]
       Spec.assertEqWith s "CR 120.3a 1 of the 5 reaches alice's life total: 9 - 1" (S.lifeOf S.alice (at (Recipient.ToPlayer S.alice) armed)) (Just 8)
-      Spec.assertEqWith s "CR 120.3c and 1 loyalty counter comes off her other planeswalker: 8 - 1" (countersOn CounterKind.Loyalty jace (at (Recipient.ToPlaneswalker jace) armed)) 7
+      Spec.assertEqWith s "CR 120.3c and 1 loyalty counter comes off her other planeswalker: 8 - 1" (PreventionSpec.countersOn CounterKind.Loyalty jace (at (Recipient.ToPlaneswalker jace) armed)) 7
       Spec.assertEqWith s "CR 109.5 bob is outside the emblem's \"you\", so his 7 takes the whole 5" (S.lifeOf S.bob (at (Recipient.ToPlayer S.bob) armed)) (Just 2)
-      Spec.assertEqWith s "and bob's planeswalker is not one alice controls: 6 - 5" (countersOn CounterKind.Loyalty karn (at (Recipient.ToPlaneswalker karn) armed)) 1
+      Spec.assertEqWith s "and bob's planeswalker is not one alice controls: 6 - 5" (PreventionSpec.countersOn CounterKind.Loyalty karn (at (Recipient.ToPlaneswalker karn) armed)) 1
       Spec.assertEqWith s "the clause names no creature, so alice's own Piker is marked with the whole 5" (S.damageOf piker (at (Recipient.ToCreature piker) armed)) (Just 5)
       Spec.assertEqWith s "and with the ultimate never activated the same 5 takes alice to 4, so 5 really is unfloored here" (S.lifeOf S.alice (at (Recipient.ToPlayer S.alice) base)) (Just 4)
-      Spec.assertEqWith s "taking 5 loyalty counters off her planeswalker: 8 - 5" (countersOn CounterKind.Loyalty jace (at (Recipient.ToPlaneswalker jace) base)) 3
+      Spec.assertEqWith s "taking 5 loyalty counters off her planeswalker: 8 - 5" (PreventionSpec.countersOn CounterKind.Loyalty jace (at (Recipient.ToPlaneswalker jace) base)) 3
       -- The fixture's own preconditions, after the behaviour so neither can
       -- absorb a mutation aimed at it.
       Spec.assertEqWith s "CR 114.2 one emblem, in the command zone" (Set.size (GameState.command armed)) 1
       Spec.assertEqWith s "and none on the board where the ultimate was never activated" (Set.size (GameState.command base)) 0
-      Spec.assertEqWith s "setup: alice's other planeswalker holds 8 before any damage" (countersOn CounterKind.Loyalty jace armed) 8
+      Spec.assertEqWith s "setup: alice's other planeswalker holds 8 before any damage" (PreventionSpec.countersOn CounterKind.Loyalty jace armed) 8
       Spec.assertBool s (not (S.onBattlefield ajani armed)) "CR 704.5i Ajani paid his last loyalty counter for the ultimate and is buried"
       Spec.assertBool s (S.onBattlefield ajani base) "where the unactivated board still has him, at the seven counters he never spent"
 
@@ -633,19 +633,19 @@ jaredCarthalionSpec s registry = Spec.describe s "Jared Carthalion, True Heir (C
   Spec.it s "CR 604.2 the clause is asked of the ability's controller, not of whoever the monarch is" $ do
     (jared, bolts, g) <- board 1
     let cast gs = case bolts of
-          [bolt] -> castAndResolve (aimCreature jared) gs bolt
+          [bolt] -> PreventionSpec.castAndResolve (PreventionSpec.aimCreature jared) gs bolt
           _ -> gs
         heldByBob = cast (S.withMonarch S.bob g)
         heldByCarol = cast (S.withMonarch S.carol g)
     Spec.assertEqWith s "setup: Jared is a 3/3" (S.powerToughnessOf jared g) (Just (3, 3))
     -- CR 615.6: the prevented event never happened, so nothing is marked.
     Spec.assertEqWith s "bob is the monarch, so no damage is marked" (S.damageOf jared heldByBob) (Just 0)
-    Spec.assertEqWith s "and CR 615.5's rider puts that many +1/+1 counters on" (countersOn CounterKind.PlusOnePlusOne jared heldByBob) 2
+    Spec.assertEqWith s "and CR 615.5's rider puts that many +1/+1 counters on" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne jared heldByBob) 2
     Spec.assertEqWith s "so Jared is a 5/5" (S.powerToughnessOf jared heldByBob) (Just (5, 5))
     -- carol holds the crown on the other board: bob is no more Jared's monarch
     -- than alice is, so the ability does not apply at all.
     Spec.assertEqWith s "carol is the monarch, so the same 2 is marked in full" (S.damageOf jared heldByCarol) (Just 2)
-    Spec.assertEqWith s "and no counter is put on" (countersOn CounterKind.PlusOnePlusOne jared heldByCarol) 0
+    Spec.assertEqWith s "and no counter is put on" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne jared heldByCarol) 0
     Spec.assertEqWith s "so Jared is still a 3/3" (S.powerToughnessOf jared heldByCarol) (Just (3, 3))
 
 -- CR 613.1f's NAMED removal aimed at a printed PREVENTION ability, whose producer
@@ -695,7 +695,7 @@ glitteringLionSpec s registry = Spec.describe s "Glittering Lion (CR 613.1f)" $ 
       -- Damage, then CR 704.3's check -- the zone is what these cases assert, so
       -- the SBAs have to run or a dead Lion still reads as being on the
       -- battlefield.
-      dealAndCheck lion attacker gs = S.settleSba (settleDamage S.identityAnswer gs (hits attacker lion))
+      dealAndCheck lion attacker gs = S.settleSba (PreventionSpec.settleDamage S.identityAnswer gs (hits attacker lion))
   -- THE PROVING CASE. The same board and the same 2 damage, with the Lion's own
   -- {3} resolved in between. A removal reaching only PC.activatedAbilities leaves
   -- the prevention standing and the Lion alive -- the two implementations
@@ -810,7 +810,7 @@ spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
                   (punk, g4) = S.addPermanent punkPrinting S.alice g3
                   (punks, g5) = if withPunk then ([punk], g4) else ([], g3)
                   (g6, spellId) = S.handOne mendingHands g5
-               in (victim, attacker, other, punks, castAndResolve (aimCreature victim) g6 spellId)
+               in (victim, attacker, other, punks, PreventionSpec.castAndResolve (PreventionSpec.aimCreature victim) g6 spellId)
         act build
   -- CR 615.12's first and third clauses on one board. The shield is applicable
   -- and is still applied -- CR 615.12a gives it exactly one application, which
@@ -820,11 +820,11 @@ spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
     . withBoard
     $ \build -> do
       let (victim, attacker, _, _, shielded) = build True
-          after = settleDamage S.identityAnswer shielded [hit attacker (Recipient.ToCreature victim) 3]
-      Spec.assertEqWith s "setup: the same shield is on the same creature" (shieldsLeft shielded) [4]
+          after = PreventionSpec.settleDamage S.identityAnswer shielded [hit attacker (Recipient.ToCreature victim) 3]
+      Spec.assertEqWith s "setup: the same shield is on the same creature" (PreventionSpec.shieldsLeft shielded) [4]
       Spec.assertEqWith s "the whole 3 is marked on the shielded creature" (S.damageOf victim after) (Just 3)
       Spec.assertEqWith s "and the event happened, at its full amount" (amounts after) [3]
-      Spec.assertEqWith s "the shield still holds all 4" (shieldsLeft after) [4]
+      Spec.assertEqWith s "the shield still holds all 4" (PreventionSpec.shieldsLeft after) [4]
   -- The ELISION half, and the CR 615.7 prompt's other gate: two applicable
   -- sources deal damage to the shielded creature at the same time, and the rule
   -- gives its controller the choice of which the shield prevents -- but only
@@ -842,16 +842,16 @@ spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
           controlBatch = [hit controlAttacker (Recipient.ToCreature controlVictim) 5, hit controlOther (Recipient.ToCreature controlVictim) 3]
       Spec.assertBool
         s
-        (wasAskedToAllocateDamage (answersFor S.identityAnswer controlShielded (Damage.applyDamage Settle.none controlBatch)))
+        (PreventionSpec.wasAskedToAllocateDamage (PreventionSpec.answersFor S.identityAnswer controlShielded (Damage.applyDamage Settle.none controlBatch)))
         "setup: without Spider-Punk 4 cannot cover 5 and 3, so alice is asked"
       Spec.assertBool
         s
-        (not (wasAskedToAllocateDamage (answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch))))
+        (not (PreventionSpec.wasAskedToAllocateDamage (PreventionSpec.answersFor S.identityAnswer shielded (Damage.applyDamage Settle.none batch))))
         "no AllocateDamage was raised: no division of unpreventable damage spends the shield"
-      let after = settleDamage S.identityAnswer shielded batch
+      let after = PreventionSpec.settleDamage S.identityAnswer shielded batch
       Spec.assertEqWith s "both events happened in full" (amounts after) [5, 3]
       Spec.assertEqWith s "the whole 8 is marked" (S.damageOf victim after) (Just 8)
-      Spec.assertEqWith s "and the shield is untouched" (shieldsLeft after) [4]
+      Spec.assertEqWith s "and the shield is untouched" (PreventionSpec.shieldsLeft after) [4]
 
 -- CR 615.12's MIDDLE clause on an AUTHORED rider: an inapplicable prevention is
 -- still applied, "those effects won't prevent any damage, but any additional
@@ -906,7 +906,7 @@ phantomTigerSpec s registry = Spec.describe s "Phantom Tiger (CR 615.12)" $ do
               g2 = S.addCounter CounterKind.PlusOnePlusOne 4 cat g1
               (_, g3) = S.addPermanent punkPrinting S.alice g2
               (g4, spellId) = S.handOne bolt (if withPunk then g3 else g2)
-           in (cat, g4, S.runPure (aimCreature cat) g4 (S.cast S.alice spellId >> Stack.resolveTop >> Engine.settleForPriority))
+           in (cat, g4, S.runPure (PreventionSpec.aimCreature cat) g4 (S.cast S.alice spellId >> Stack.resolveTop >> Engine.settleForPriority))
         (tiger, before, after) = build True
         (controlTiger, _, control) = build False
     Spec.assertEqWith s "setup: four +1/+1 counters make the printed 1/0 a 5/4" (S.powerToughnessOf tiger before) (Just (5, 4))
@@ -922,7 +922,7 @@ phantomTigerSpec s registry = Spec.describe s "Phantom Tiger (CR 615.12)" $ do
     Spec.assertBool s (S.onBattlefield controlTiger control) "without Spider-Punk the same Bolt is prevented and the Tiger lives"
     Spec.assertEqWith s "CR 615.6: with nothing marked on it" (S.damageOf controlTiger control) (Just 0)
     Spec.assertEqWith s "and one counter gone all the same, so a 4/3" (S.powerToughnessOf controlTiger control) (Just (4, 3))
-    Spec.assertEqWith s "CR 615.12a: exactly one counter, so the application happened once" (countersOn CounterKind.PlusOnePlusOne controlTiger control) 3
+    Spec.assertEqWith s "CR 615.12a: exactly one counter, so the application happened once" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne controlTiger control) 3
   -- CR 615.13's control, and the one that fixes WHICH clause the fix implements.
   -- Phyrexian Vindicator prints the same PreventAll over itself, but its extra
   -- effect is a TRIGGERED ability -- "when damage is prevented this way" -- and
@@ -1004,7 +1004,7 @@ doubledAndShielded plains piker furnace mendingHands =
       (his, g3) = S.addPermanent piker S.bob g2
       (g4, firstShield) = S.handOne mendingHands g3
       (g5, secondShield) = S.handOne mendingHands g4
-   in (castAndResolve (aimCreature his) (castAndResolve (aimCreature hers) g5 firstShield) secondShield, hers, his)
+   in (PreventionSpec.castAndResolve (PreventionSpec.aimCreature his) (PreventionSpec.castAndResolve (PreventionSpec.aimCreature hers) g5 firstShield) secondShield, hers, his)
 
 -- Spend a prevention shield on `src`'s hit first (CR 615.7), and take the shield
 -- over `furnace` whenever both are offered (CR 616.1). The second half is named
@@ -1131,7 +1131,7 @@ apnapSpec s registry = Spec.describe s "APNAP (CR 616.1)" $ do
         (small, g3) = S.addPermanent pikerPrinting S.bob g2
         (big, g4) = S.addPermanent pikerPrinting S.bob g3
         (g5, shieldSpell) = S.handOne mendingHands g4
-        shielded = castAndResolve (aimCreature hers) g5 shieldSpell
+        shielded = PreventionSpec.castAndResolve (PreventionSpec.aimCreature hers) g5 shieldSpell
         -- Bob's event FIRST, so alice's two sit at positions 1 and 2 before the
         -- sort and at 0 and 1 after it.
         batch =
@@ -1146,13 +1146,13 @@ apnapSpec s registry = Spec.describe s "APNAP (CR 616.1)" $ do
     Spec.assertEqWith
       s
       "alice spends the shield on the small hit: the big one is what gets through"
-      (survivors (settleDamage (allocateShield theFurnace small) shielded batch))
+      (survivors (PreventionSpec.settleDamage (allocateShield theFurnace small) shielded batch))
       [big, hers]
     -- Shield on the 4: 4 covers it whole, and the 1 is then unshielded.
     Spec.assertEqWith
       s
       "alice spends it on the big hit instead: the small one gets through"
-      (survivors (settleDamage (allocateShield theFurnace big) shielded batch))
+      (survivors (PreventionSpec.settleDamage (allocateShield theFurnace big) shielded batch))
       [small, hers]
 
 -- CR 615.12 NARROWED, whose producer is Excruciator ({6}{R}{R} Creature --
@@ -1188,18 +1188,18 @@ excruciatorSpec s registry = Spec.describe s "Excruciator (CR 615.12)" $ do
             (piker, g2) = S.addPermanent pikerPrinting S.bob g1
             (avatar, g3) = S.addPermanent excruciator S.bob g2
             (g4, spellId) = S.handOne mendingHands g3
-        act victim piker avatar (castAndResolve (aimCreature victim) g4 spellId)
+        act victim piker avatar (PreventionSpec.castAndResolve (PreventionSpec.aimCreature victim) g4 spellId)
   -- CR 615.12 for the source the clause names: the same shield, on the same
   -- creature, on the same board, prevents none of the Excruciator's 3 and is not
   -- reduced by it.
   Spec.it s "CR 615.12 the Excruciator's 3 lands in full, and the shield is not reduced"
     . withBoard
     $ \victim _ avatar shielded -> do
-      let after = settleDamage S.identityAnswer shielded [hit avatar (Recipient.ToCreature victim) 3]
-      Spec.assertEqWith s "setup: the same shield is on the same creature" (shieldsLeft shielded) [4]
+      let after = PreventionSpec.settleDamage S.identityAnswer shielded [hit avatar (Recipient.ToCreature victim) 3]
+      Spec.assertEqWith s "setup: the same shield is on the same creature" (PreventionSpec.shieldsLeft shielded) [4]
       Spec.assertEqWith s "the whole 3 is marked on the shielded creature" (S.damageOf victim after) (Just 3)
       Spec.assertEqWith s "and the event happened, at its full amount" (amounts after) [3]
-      Spec.assertEqWith s "the shield still holds all 4" (shieldsLeft after) [4]
+      Spec.assertEqWith s "the shield still holds all 4" (PreventionSpec.shieldsLeft after) [4]
   -- Both directions in ONE batch, which is what makes the narrowing a per-EVENT
   -- fact rather than a per-board one: CR 615.12's clause reaches the
   -- Excruciator's event and leaves the Piker's alone, in a batch the engine
@@ -1211,10 +1211,10 @@ excruciatorSpec s registry = Spec.describe s "Excruciator (CR 615.12)" $ do
   Spec.it s "CR 615.12 one batch: the Excruciator's 3 lands and the Piker's 2 is prevented"
     . withBoard
     $ \victim piker avatar shielded -> do
-      let after = settleDamage S.identityAnswer shielded [hit avatar (Recipient.ToCreature victim) 3, hit piker (Recipient.ToCreature victim) 2]
+      let after = PreventionSpec.settleDamage S.identityAnswer shielded [hit avatar (Recipient.ToCreature victim) 3, hit piker (Recipient.ToCreature victim) 2]
       Spec.assertEqWith s "only the Excruciator's event happened" (amounts after) [3]
       Spec.assertEqWith s "so only its 3 is marked" (S.damageOf victim after) (Just 3)
-      Spec.assertEqWith s "and only the Piker's 2 came off the shield" (shieldsLeft after) [2]
+      Spec.assertEqWith s "and only the Piker's 2 came off the shield" (PreventionSpec.shieldsLeft after) [2]
 
 -- CR 615.12 narrowed on TWO axes at once, whose producer is Questing Beast
 -- ({2}{G}{G} Legendary Creature -- Beast 4/4, Throne of Eldraine 171, "Combat
@@ -1257,7 +1257,7 @@ questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
             (his, g3) = S.addPermanent pikerPrinting S.bob g2
             (_, g4) = S.addPermanent questingBeast S.bob g3
             (g5, spellId) = S.handOne mendingHands g4
-        act victim hers his (castAndResolve (aimCreature victim) g5 spellId)
+        act victim hers his (PreventionSpec.castAndResolve (PreventionSpec.aimCreature victim) g5 spellId)
   -- THE CARD: the same shield, the same creature, the same 3, and the source is
   -- now a creature BOB controls. It lands whole and the shield is not reduced
   -- (CR 615.12's last sentence).
@@ -1268,11 +1268,11 @@ questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
   Spec.it s "CR 615.12 combat damage from a creature the Beast's controller DOES control lands in full"
     . withBoard
     $ \victim _ his shielded -> do
-      let after = settleDamage S.identityAnswer shielded [hit DamageKind.Combat his (Recipient.ToCreature victim) 3]
-      Spec.assertEqWith s "setup: the same shield is on the same creature" (shieldsLeft shielded) [4]
+      let after = PreventionSpec.settleDamage S.identityAnswer shielded [hit DamageKind.Combat his (Recipient.ToCreature victim) 3]
+      Spec.assertEqWith s "setup: the same shield is on the same creature" (PreventionSpec.shieldsLeft shielded) [4]
       Spec.assertEqWith s "the whole 3 is marked on the shielded creature" (S.damageOf victim after) (Just 3)
       Spec.assertEqWith s "and the event happened, at its full amount" (amounts after) [3]
-      Spec.assertEqWith s "the shield still holds all 4" (shieldsLeft after) [4]
+      Spec.assertEqWith s "the shield still holds all 4" (PreventionSpec.shieldsLeft after) [4]
   -- Both directions in ONE batch, which is what makes the narrowing a per-EVENT
   -- fact rather than a per-board one, exactly as excruciatorSpec's third case is.
   --
@@ -1282,10 +1282,10 @@ questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
   Spec.it s "CR 615.12 one batch: bob's Piker's combat 3 lands and alice's Piker's combat 2 is prevented"
     . withBoard
     $ \victim hers his shielded -> do
-      let after = settleDamage S.identityAnswer shielded [hit DamageKind.Combat his (Recipient.ToCreature victim) 3, hit DamageKind.Combat hers (Recipient.ToCreature victim) 2]
+      let after = PreventionSpec.settleDamage S.identityAnswer shielded [hit DamageKind.Combat his (Recipient.ToCreature victim) 3, hit DamageKind.Combat hers (Recipient.ToCreature victim) 2]
       Spec.assertEqWith s "only bob's Piker's event happened" (amounts after) [3]
       Spec.assertEqWith s "so only its 3 is marked" (S.damageOf victim after) (Just 3)
-      Spec.assertEqWith s "and only alice's Piker's 2 came off the shield" (shieldsLeft after) [2]
+      Spec.assertEqWith s "and only alice's Piker's 2 came off the shield" (PreventionSpec.shieldsLeft after) [2]
 
 -- CR 615.1 / 609.7b: a shield that names its source by CHARACTERISTIC rather than
 -- by identity, whose producer is Luminesce ({W} Instant, Tenth Edition 28,
@@ -1318,7 +1318,7 @@ luminesceSpec s registry = Spec.describe s "Luminesce (CR 615.1, CR 609.7b)" $ d
             (piker, g2) = S.addPermanent pikerPrinting S.bob g1
             (mammoth, g3) = S.addPermanent mammothPrinting S.bob g2
             (g4, spellId) = S.handOne luminesce g3
-        act wraith piker mammoth (castAndResolve S.identityAnswer g4 spellId)
+        act wraith piker mammoth (PreventionSpec.castAndResolve S.identityAnswer g4 spellId)
   Spec.it s "CR 615.1 the green source's 3 lands and the black and red 4 and 2 are prevented"
     . withBoard
     $ \wraith piker mammoth shielded -> do
@@ -1366,8 +1366,8 @@ luminesceSpec s registry = Spec.describe s "Luminesce (CR 615.1, CR 609.7b)" $ d
         let base = S.landsInPlay plains 1
             (fireEater, g1) = S.addPermanent ghitu S.alice base
             (g2, spellId) = S.handOne luminesce g1
-            shielded = tint fireEater (castAndResolve S.identityAnswer g2 spellId)
-        act fireEater shielded (S.runPure (aimPlayer S.bob) shielded (Activate.activateAbility S.alice fireEater (theAbility ghitu) Monad.>> Stack.resolveTop))
+            shielded = tint fireEater (PreventionSpec.castAndResolve S.identityAnswer g2 spellId)
+        act fireEater shielded (S.runPure (PreventionSpec.aimPlayer S.bob) shielded (Activate.activateAbility S.alice fireEater (PreventionSpec.theAbility ghitu) Monad.>> Stack.resolveTop))
   Spec.it s "CR 608.2h a sacrificed red source's damage is still prevented: the shield reads last known information"
     . ghituBoard (\_ gs -> gs)
     $ \fireEater shielded after -> do
@@ -1422,7 +1422,7 @@ moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
             (werewolf, g2) = S.addPermanent werewolfPrinting S.bob g1
             (piker, g3) = S.addPermanent pikerPrinting S.bob g2
             (g4, spellId) = S.handOne moonmist g3
-        act wolf werewolf piker (castAndResolve S.castAnswer g4 spellId)
+        act wolf werewolf piker (PreventionSpec.castAndResolve S.castAnswer g4 spellId)
   Spec.it s "CR 615.1 the Piker's combat 2 is prevented and the Wolf's and the Werewolf's 3s land"
     . withBoard
     $ \wolf werewolf piker shielded -> do
@@ -1469,7 +1469,7 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
       -- Cast the Squire, let its CR 603.6a enters trigger go on the stack, and
       -- resolve it -- which is what installs the CR 615.1 shield.
       castSquire gs spellId =
-        let entered = castAndResolve S.identityAnswer gs spellId
+        let entered = PreventionSpec.castAndResolve S.identityAnswer gs spellId
             triggered = S.runPure S.identityAnswer entered Engine.settleForPriority
          in S.runPure S.identityAnswer triggered Stack.resolveTop
       -- Settle one damage batch, then let whatever it triggered go on the stack
@@ -1503,7 +1503,7 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
     -- The discriminating half: the prevention alone would leave the Squire a
     -- 1/1. What makes it a 4/4 is CR 615.13's trigger reading the amount.
     Spec.assertEqWith s "exactly one trigger was gathered" (length (TurnRegisters.stack (GameState.turn dealt))) 1
-    Spec.assertEqWith s "and it put 3 +1/+1 counters on the Squire" (fmap (\oid -> countersOn CounterKind.PlusOnePlusOne oid after) squire) (Just 3)
+    Spec.assertEqWith s "and it put 3 +1/+1 counters on the Squire" (fmap (\oid -> PreventionSpec.countersOn CounterKind.PlusOnePlusOne oid after) squire) (Just 3)
     Spec.assertEqWith s "so the 1/1 is now a 4/4" (squire >>= \oid -> S.powerToughnessOf oid after) (Just (4, 4))
   -- The BASELINE that makes the case above discriminate: the same board with the
   -- shield never installed. The Squire is put onto the battlefield directly, so
@@ -1545,7 +1545,7 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
         (dealt, after) = strikeAndSettle shielded batch
     Spec.assertEqWith s "both events were prevented whole" (amounts after) []
     Spec.assertEqWith s "ONE trigger, not one per event" (length (TurnRegisters.stack (GameState.turn dealt))) 1
-    Spec.assertEqWith s "carrying the TOTAL prevented" (fmap (\oid -> countersOn CounterKind.PlusOnePlusOne oid after) squire) (Just 5)
+    Spec.assertEqWith s "carrying the TOTAL prevented" (fmap (\oid -> PreventionSpec.countersOn CounterKind.PlusOnePlusOne oid after) squire) (Just 5)
   -- The recipient half of the condition. Selfless Squire says "damage that would
   -- be dealt to YOU", so a prevention that covers a CREATURE is silence -- and
   -- the 2016-11-08 ruling's half is here too: the prevention doing the work is
@@ -1562,8 +1562,8 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
         (attacker, g2) = S.addPermanent pikerPrinting S.bob g1
         (squire, g3) = S.addPermanent squirePrinting S.alice g2
         (g4, spellId) = S.handOne mendingHands g3
-        onCreature = castAndResolve (aimCreature victim) g4 spellId
-        onAlice = castAndResolve (aimPlayer S.alice) g4 spellId
+        onCreature = PreventionSpec.castAndResolve (PreventionSpec.aimCreature victim) g4 spellId
+        onAlice = PreventionSpec.castAndResolve (PreventionSpec.aimPlayer S.alice) g4 spellId
         (creatureDealt, creatureAfter) = strikeAndSettle onCreature [hit attacker (Recipient.ToCreature victim) 3]
         (playerDealt, playerAfter) = strikeAndSettle onAlice [hit attacker (Recipient.ToPlayer S.alice) 3]
     Spec.assertEqWith s "the creature's 3 was prevented" (S.damageOf victim creatureAfter) (Just 0)
@@ -1599,23 +1599,23 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
         (attacker, g1) = S.addPermanent pikerPrinting S.bob base
         (squire, g2) = S.addPermanent squirePrinting S.alice g1
         (g3, spellId) = S.handOne ward g2
-        shielded = castAndResolve S.identityAnswer g3 spellId
+        shielded = PreventionSpec.castAndResolve S.identityAnswer g3 spellId
         batch = [hit attacker (Recipient.ToPlayer S.alice) 2, hit attacker (Recipient.ToPlayer S.bob) 4]
         (dealt, after) = strikeAndSettle shielded batch
-    Spec.assertEqWith s "setup: the Ward installed a floating shield holding 10" (shieldsLeft shielded) [10]
+    Spec.assertEqWith s "setup: the Ward installed a floating shield holding 10" (PreventionSpec.shieldsLeft shielded) [10]
     Spec.assertEqWith s "both shares were prevented whole" (amounts after) []
     -- The record the binding reads: ONE prevention, holding each player's own
     -- share -- not one row per player.
     Spec.assertEqWith
       s
       "one prevention was recorded, holding each player's share"
-      (fmap DamagePrevented.amounts (preventionsRecorded after))
+      (fmap DamagePrevented.amounts (PreventionSpec.preventionsRecorded after))
       [Map.singleton attacker (Map.fromList [(Recipient.ToPlayer S.alice, 2), (Recipient.ToPlayer S.bob, 4)])]
     Spec.assertEqWith s "exactly one trigger was gathered" (length (TurnRegisters.stack (GameState.turn dealt))) 1
     -- The discriminating assertion: alice's OWN 2, never the application's 6.
     -- An eventBindings that does not re-ask the relation sums the whole record
     -- and puts 6 counters on instead.
-    Spec.assertEqWith s "so the Squire counts alice's 2, not alice-and-bob's 6" (countersOn CounterKind.PlusOnePlusOne squire after) 2
+    Spec.assertEqWith s "so the Squire counts alice's 2, not alice-and-bob's 6" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne squire after) 2
     Spec.assertEqWith s "leaving the 1/1 a 3/3" (S.powerToughnessOf squire after) (Just (3, 3))
 
 -- Aim every target slot at the FIRST of `wanted` the offered set actually holds.
@@ -1709,7 +1709,7 @@ phyrexianVindicatorSpec s registry = Spec.describe s "Phyrexian Vindicator (CR 6
         batch = [hit attacker (Recipient.ToCreature vindicator) 4]
         (mintedDealt, mintedAfter) = strikeAndSettleWith (raceShield True onlyBob) shielded batch
         (printedDealt, printedAfter) = strikeAndSettleWith (raceShield False onlyBob) shielded batch
-    Spec.assertEqWith s "setup: the Vindicator carries one shield counter" (countersOn CounterKind.Shield vindicator shielded) 1
+    Spec.assertEqWith s "setup: the Vindicator carries one shield counter" (PreventionSpec.countersOn CounterKind.Shield vindicator shielded) 1
     -- The pair, in the order that makes the point: the same 4 is prevented on
     -- both branches, and only the printed prevention reaches bob.
     Spec.assertEqWith s "the counter's prevention leaves bob untouched" (S.lifeOf S.bob mintedAfter) (Just 20)
@@ -1719,8 +1719,8 @@ phyrexianVindicatorSpec s registry = Spec.describe s "Phyrexian Vindicator (CR 6
     Spec.assertEqWith s "and the printed one triggered once" (length (TurnRegisters.stack (GameState.turn printedDealt))) 1
     -- CR 122.1c removes a counter as it prevents, which is what pins WHICH
     -- prevention each branch actually applied.
-    Spec.assertEqWith s "the counter was spent on the minted branch" (countersOn CounterKind.Shield vindicator mintedAfter) 0
-    Spec.assertEqWith s "and left alone on the printed one" (countersOn CounterKind.Shield vindicator printedAfter) 1
+    Spec.assertEqWith s "the counter was spent on the minted branch" (PreventionSpec.countersOn CounterKind.Shield vindicator mintedAfter) 0
+    Spec.assertEqWith s "and left alone on the printed one" (PreventionSpec.countersOn CounterKind.Shield vindicator printedAfter) 1
   -- "Any OTHER target": the answerer reaches for the Vindicator first and takes
   -- bob only because the pool never offers it. Damage the Vindicator dealt
   -- ITSELF would be prevented by its own shield (CR 615.6) and so leave no mark,
@@ -1785,7 +1785,7 @@ samiteMinistrationSpec s registry = Spec.describe s "Samite Ministration (CR 615
     let base = S.landsInPlay plains 2
         (piker, g1) = S.addPermanent pikerPrinting S.bob base
         (g2, spellId) = S.handOne ministration g1
-        shielded = castAndResolve (nameDamageSource piker) g2 spellId
+        shielded = PreventionSpec.castAndResolve (nameDamageSource piker) g2 spellId
         (dealt, after) = strikeAndSettleWith (nameDamageSource piker) shielded [DamageEvent.MkDamageEvent piker (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat]
     Spec.assertEqWith s "setup: the shield names the Piker" (shieldedSource shielded) (Just piker)
     Spec.assertEqWith s "the 3 was prevented and came back as life" (S.lifeOf S.alice after) (Just 23)
@@ -1831,7 +1831,7 @@ deflectingPalmSpec s registry = Spec.describe s "Deflecting Palm (CR 615.8 / 615
         (spider, g2) = S.addPermanent spiderPrinting S.carol g1
         (g3, spellId) = S.handOne palm g2
         hit src n = DamageEvent.MkDamageEvent src (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
-        shielded = castAndResolve (nameDamageSource spider) g3 spellId
+        shielded = PreventionSpec.castAndResolve (nameDamageSource spider) g3 spellId
         firstBatch = fst (strikeAndSettleWith (nameDamageSource spider) shielded [hit evangel 2, hit spider 7])
         after = fst (strikeAndSettleWith (nameDamageSource spider) firstBatch [hit spider 4])
     Spec.assertEqWith s "setup: the shield names carol's Spider" (shieldedSource shielded) (Just spider)
@@ -1865,7 +1865,7 @@ reverseDamageSpec s registry = Spec.describe s "Reverse Damage (CR 615.8 / 615.5
         (spider, g2) = S.addPermanent spiderPrinting S.carol g1
         (g3, spellId) = S.handOne reverseDamage g2
         hit src n = DamageEvent.MkDamageEvent src (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
-        shielded = castAndResolve (nameDamageSource spider) g3 spellId
+        shielded = PreventionSpec.castAndResolve (nameDamageSource spider) g3 spellId
         firstBatch = fst (strikeAndSettleWith (nameDamageSource spider) shielded [hit evangel 2, hit spider 7])
         after = fst (strikeAndSettleWith (nameDamageSource spider) firstBatch [hit spider 4])
     Spec.assertEqWith s "setup: the shield names carol's Spider" (shieldedSource shielded) (Just spider)
@@ -1894,7 +1894,7 @@ newWayForwardSpec s registry = Spec.describe s "New Way Forward (CR 615.8 / 615.
         (spider, g2) = S.addPermanent spiderPrinting S.carol g1
         (g3, spellId) = S.handOne forward g2
         hit src n = DamageEvent.MkDamageEvent src (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
-        shielded = castAndResolve (nameDamageSource spider) g3 spellId
+        shielded = PreventionSpec.castAndResolve (nameDamageSource spider) g3 spellId
         (firstBatch, after) = strikeAndSettleWith (nameDamageSource spider) shielded [hit evangel 2, hit spider 7]
     Spec.assertEqWith s "setup: the shield names carol's Spider" (shieldedSource shielded) (Just spider)
     Spec.assertEqWith s "CR 615.13 the 7 came back at carol once the trigger resolved" (S.lifeOf S.carol after) (Just 13)
@@ -1915,7 +1915,7 @@ interventionPactSpec s registry = Spec.describe s "Intervention Pact (CR 615.8 /
     let (spider, g1) = S.addPermanent spiderPrinting S.bob S.threePlayerGame
         (g2, spellId) = S.handOne pact g1
         hit n = DamageEvent.MkDamageEvent spider (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
-        shielded = castAndResolve (nameDamageSource spider) g2 spellId
+        shielded = PreventionSpec.castAndResolve (nameDamageSource spider) g2 spellId
         struck = fst (strikeAndSettleWith (nameDamageSource spider) shielded [hit 6])
     Spec.assertEqWith s "CR 615.5 the prevented 6 came back as life" (S.lifeOf S.alice struck) (Just 26)
     Spec.assertEqWith s "CR 603.7 the pay-or-lose trigger is armed with nothing prevented yet" (length (StoredEffects.delayedTriggers (GameState.stored shielded))) 1
@@ -1983,7 +1983,7 @@ turnTheTablesSpec s registry = Spec.describe s "Turn the Tables (CR 614.9)" $ do
     case tablesBoard plains 5 [jedit] [tables] of
       (gs, [attacker]) -> do
         let atDamage = atCombatDamage (castInOrder ["Turn the Tables"] attacker) gs
-            after = settleDamage S.identityAnswer atDamage [hit attacker (Recipient.ToPlayer S.bob) 4]
+            after = PreventionSpec.settleDamage S.identityAnswer atDamage [hit attacker (Recipient.ToPlayer S.bob) 4]
         Spec.assertEqWith s "setup: the redirect really is installed" (length (redirectRows atDamage)) 1
         Spec.assertEqWith s "bob takes the noncombat 4" (S.lifeOf S.bob after) (Just 16)
         Spec.assertEqWith s "addressed to bob, not moved" (targets after) [Recipient.ToPlayer S.bob]
@@ -2238,7 +2238,7 @@ harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 60
                     TurnRegisters.priority = Just S.alice
                   }
             }
-        redirected = S.runPure (aimAndChoose raptorId omega) ready (S.cast S.alice harmsWayId Monad.>> Stack.resolveTop)
+        redirected = S.runPure (PreventionSpec.aimAndChoose raptorId omega) ready (S.cast S.alice harmsWayId Monad.>> Stack.resolveTop)
         struck = S.runPure S.identityAnswer redirected (Damage.applyDamage Settle.none [hit omega (Recipient.ToCreature raptorId) 3] Monad.>> Engine.settleForPriority)
         after = snd (Engine.runGamePure S.identityAnswer struck Engine.priorityLoop)
     -- THE gameplay assertion: enrage fired ONCE, so alice drew one card.
@@ -2287,7 +2287,7 @@ harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 60
       (zip (amounts aliceFirst) (targets aliceFirst))
       [(3, Recipient.ToCreature mine), (1, Recipient.ToPlayer S.alice), (2, Recipient.ToPlayer S.bob)]
     Spec.assertEqWith s "either way bob takes exactly the 2" (fmap (`S.lifeOf` creatureFirst) [S.bob] <> fmap (`S.lifeOf` aliceFirst) [S.bob]) [Just 18, Just 18]
-    Spec.assertBool s (wasAskedToAllocateDamage (answersFor (orderedBy [Recipient.ToPlayer S.alice]) redirected (Damage.applyDamage Settle.none batch))) "alice was asked how to divide the 2"
+    Spec.assertBool s (PreventionSpec.wasAskedToAllocateDamage (PreventionSpec.answersFor (orderedBy [Recipient.ToPlayer S.alice]) redirected (Damage.applyDamage Settle.none batch))) "alice was asked how to divide the 2"
   -- The BASELINE: the same board, the spell never cast.
   Spec.it s "CR 614.9 no redirect, no move: alice takes the whole 5" $ do
     (_, _, omega, ready, _) <- board
@@ -2341,7 +2341,7 @@ pariahSpec s registry = Spec.describe s "Pariah (CR 614.9)" $ do
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
     pariah <- S.printingOf s registry "Pariah"
     let (host, bystander, source, aura, gs) = board plains jedit pikerPrinting pariah
-        atAlice = settleDamage S.identityAnswer gs [hit source (Recipient.ToPlayer S.alice) 3]
+        atAlice = PreventionSpec.settleDamage S.identityAnswer gs [hit source (Recipient.ToPlayer S.alice) 3]
     Spec.assertEqWith s "alice loses no life" (S.lifeOf S.alice atAlice) (Just 20)
     -- CR 614.9 is a replacement and not a prevention (CR 615.1a), so the amount
     -- rides across WHOLE: a prevention would have shown 0 here.
@@ -2358,7 +2358,7 @@ pariahSpec s registry = Spec.describe s "Pariah (CR 614.9)" $ do
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
     pariah <- S.printingOf s registry "Pariah"
     let (host, bystander, source, _aura, gs) = board plains jedit pikerPrinting pariah
-        aimedAtBob = settleDamage S.identityAnswer gs [hit source (Recipient.ToPlayer S.bob) 4]
+        aimedAtBob = PreventionSpec.settleDamage S.identityAnswer gs [hit source (Recipient.ToPlayer S.bob) 4]
     Spec.assertEqWith s "bob loses the whole 4" (S.lifeOf S.bob aimedAtBob) (Just 16)
     Spec.assertEqWith s "nothing is marked on the enchanted creature" (S.damageOf host aimedAtBob) (Just 0)
     Spec.assertEqWith s "nor on the creature beside it" (S.damageOf bystander aimedAtBob) (Just 0)
@@ -2372,7 +2372,7 @@ pariahSpec s registry = Spec.describe s "Pariah (CR 614.9)" $ do
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
     pariah <- S.printingOf s registry "Pariah"
     let (host, bystander, source, _aura, gs) = board plains jedit pikerPrinting pariah
-        atBystander = settleDamage S.identityAnswer gs [hit source (Recipient.ToCreature bystander) 2]
+        atBystander = PreventionSpec.settleDamage S.identityAnswer gs [hit source (Recipient.ToCreature bystander) 2]
     Spec.assertEqWith s "the 2 stays on the creature it was aimed at" (S.damageOf bystander atBystander) (Just 2)
     Spec.assertEqWith s "and none of it moves onto the enchanted creature" (S.damageOf host atBystander) (Just 0)
     Spec.assertEqWith s "alice still loses no life either" (S.lifeOf S.alice atBystander) (Just 20)
@@ -2448,9 +2448,9 @@ lavaBurstSpec s registry = Spec.describe s "Lava Burst (CR 615.12, CR 614.9)" $ 
           [] -> burstId
         arm oid src gs =
           S.runPure
-            (aimAndChoose victim src)
+            (PreventionSpec.aimAndChoose victim src)
             gs
-            (Activate.activateAbility S.alice oid (theAbility attendants) Monad.>> Stack.resolveTop)
+            (Activate.activateAbility S.alice oid (PreventionSpec.theAbility attendants) Monad.>> Stack.resolveTop)
         armed = arm watchingPiker decoy (arm watchingBurst spellId cast_)
         resolved = S.runPure S.identityAnswer armed Stack.resolveTop
     -- THE gameplay assertion, and the one #1681 existed for: the redirection is
@@ -2461,7 +2461,7 @@ lavaBurstSpec s registry = Spec.describe s "Lava Burst (CR 615.12, CR 614.9)" $ 
     -- THE CONTROL, same board, differing in the SOURCE alone: the Piker is a
     -- source Lava Burst's clause does not name, so the other Attendants' row
     -- still moves its 2. A blanket suppression of redirection would fail here.
-    let struck = settleDamage S.identityAnswer resolved [hit decoy (Recipient.ToCreature victim) 2]
+    let struck = PreventionSpec.settleDamage S.identityAnswer resolved [hit decoy (Recipient.ToCreature victim) 2]
     Spec.assertEqWith s "the Piker's 2 leaves the victim" (S.damageOf victim struck) (Just 3)
     Spec.assertEqWith s "and lands whole on the Attendants watching the Piker" (S.damageOf watchingPiker struck) (Just 2)
     -- The proxies, after the behaviour: two rows exist, and alice was asked for
@@ -2591,11 +2591,11 @@ cryogenicStasisSpec s registry = Spec.describe s "Cryogenic Stasis (CR 122.1d)" 
     -- The behaviour, ahead of every proxy: the untap step ran and left the Piker
     -- exactly as tapped as it found it.
     Spec.assertEqWith s "CR 122.1d the stunned Piker is still tapped after its controller's untap step" (tapStateOf piker first) (Just TapState.Tapped)
-    Spec.assertEqWith s "CR 122.1d and that untap spent the stun counter" (countersOn CounterKind.Stun piker first) 0
+    Spec.assertEqWith s "CR 122.1d and that untap spent the stun counter" (PreventionSpec.countersOn CounterKind.Stun piker first) 0
     -- The row is SPENT, not permanent: with no counter left, the next untap step
     -- untaps it.
     Spec.assertEqWith s "CR 122.1d with the counter gone the next untap step untaps it" (tapStateOf piker second) (Just TapState.Untapped)
-    Spec.assertEqWith s "setup: the spell tapped the Piker and left one stun counter on it" (tapStateOf piker resolved, countersOn CounterKind.Stun piker resolved) (Just TapState.Tapped, 1)
+    Spec.assertEqWith s "setup: the spell tapped the Piker and left one stun counter on it" (tapStateOf piker resolved, PreventionSpec.countersOn CounterKind.Stun piker resolved) (Just TapState.Tapped, 1)
     Spec.assertEqWith s "setup: and drew alice her card, so the whole spell resolved" (S.handSize S.alice resolved) 1
 
 -- The names of the cards in a player's graveyard, sorted.
@@ -2632,9 +2632,9 @@ comeuppanceSpec s registry = Spec.describe s "Comeuppance (CR 615.5 / 615.13)" $
         (wolf, g1) = S.addPermanent wolfPrinting S.bob base
         (croc, g2) = S.addPermanent crocPrinting S.bob g1
         (unshielded, spellId) = S.handOne comeuppance g2
-        shielded = castAndResolve S.identityAnswer unshielded spellId
-        after = S.runCombat attackNoBlock (bobAttacks shielded)
-        control = S.runCombat attackNoBlock (bobAttacks unshielded)
+        shielded = PreventionSpec.castAndResolve S.identityAnswer unshielded spellId
+        after = S.runCombat PreventionSpec.attackNoBlock (PreventionSpec.bobAttacks shielded)
+        control = S.runCombat PreventionSpec.attackNoBlock (PreventionSpec.bobAttacks unshielded)
     Spec.assertEqWith s "the Wolf-Rider is dealt the 4 prevented from it" (S.damageOf wolf after) (Just 4)
     Spec.assertEqWith s "and the Crocodile the 3 prevented from it" (S.damageOf croc after) (Just 3)
     Spec.assertEqWith s "alice took none of the 7" (S.lifeOf S.alice after) (Just 20)
@@ -2642,7 +2642,7 @@ comeuppanceSpec s registry = Spec.describe s "Comeuppance (CR 615.5 / 615.13)" $
     Spec.assertEqWith
       s
       "CR 615.13 ONE prevention was recorded, holding each source's share"
-      (fmap DamagePrevented.amounts (preventionsRecorded after))
+      (fmap DamagePrevented.amounts (PreventionSpec.preventionsRecorded after))
       [Map.fromList [(wolf, Map.singleton (Recipient.ToPlayer S.alice) 4), (croc, Map.singleton (Recipient.ToPlayer S.alice) 3)]]
     Spec.assertEqWith s "without the shield alice takes all 7" (S.lifeOf S.alice control) (Just 13)
     Spec.assertEqWith s "and neither attacker is dealt anything" (S.damageOf wolf control, S.damageOf croc control) (Just 0, Just 0)
@@ -2663,7 +2663,7 @@ comeuppanceSpec s registry = Spec.describe s "Comeuppance (CR 615.5 / 615.13)" $
         (carolWalker, g3) = S.addPermanent ajani S.carol g2
         (mine, g4) = S.addPermanent jedit S.alice g3
         (g5, spellId) = S.handOne comeuppance g4
-        shielded = castAndResolve S.identityAnswer g5 spellId
+        shielded = PreventionSpec.castAndResolve S.identityAnswer g5 spellId
         hit src target n = DamageEvent.MkDamageEvent src target n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
         batch = [hit croc (Recipient.ToPlayer S.alice) 3, hit croc (Recipient.ToPlaneswalker walker) 2, hit carolWalker (Recipient.ToPlayer S.alice) 4, hit mine (Recipient.ToPlayer S.alice) 1]
         (after, _) = strikeAndSettleWith S.identityAnswer shielded batch
@@ -2671,7 +2671,7 @@ comeuppanceSpec s registry = Spec.describe s "Comeuppance (CR 615.5 / 615.13)" $
     Spec.assertEqWith s "carol's planeswalker is a noncreature source, so carol is dealt its 4" (S.lifeOf S.carol after) (Just 16)
     Spec.assertEqWith s "the Crocodile's 3 at alice and 2 at her planeswalker come back as ONE 5" (hitsOn croc) [5]
     Spec.assertEqWith s "alice is dealt only her own creature's 1, a source she controls" (S.lifeOf S.alice after) (Just 19)
-    Spec.assertEqWith s "her planeswalker loses no loyalty" (countersOn CounterKind.Loyalty walker after) (countersOn CounterKind.Loyalty walker shielded)
+    Spec.assertEqWith s "her planeswalker loses no loyalty" (PreventionSpec.countersOn CounterKind.Loyalty walker after) (PreventionSpec.countersOn CounterKind.Loyalty walker shielded)
     Spec.assertEqWith s "and bob, who controls a creature source, is dealt nothing" (S.lifeOf S.bob after) (Just 20)
   -- CR 608.2h: a creature source GONE by the time the rider runs -- a dies
   -- trigger's damage, whose source is the creature as it last existed -- is
@@ -2686,7 +2686,7 @@ comeuppanceSpec s registry = Spec.describe s "Comeuppance (CR 615.5 / 615.13)" $
     let base = S.landsInPlay plains 4
         (croc, g1) = S.addPermanent crocPrinting S.bob base
         (g2, spellId) = S.handOne comeuppance g1
-        shielded = castAndResolve S.identityAnswer g2 spellId
+        shielded = PreventionSpec.castAndResolve S.identityAnswer g2 spellId
         gone = S.runPure S.identityAnswer shielded (Event.sacrifice Settle.none S.bob croc)
         (after, _) = strikeAndSettleWith S.identityAnswer gone [DamageEvent.MkDamageEvent croc (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat]
     Spec.assertBool s (not (S.onBattlefield croc gone)) "setup: the Crocodile has left the battlefield"
@@ -2743,8 +2743,8 @@ judgmentOfAlexanderSpec s registry = Spec.describe s "Judgment of Alexander (CR 
         (wolf, g2) = S.addPermanent wolfPrinting S.bob (designateCommander commander g1)
         (croc, g3) = S.addPermanent crocPrinting S.bob g2
         (g4, spellId) = S.handOne judgment g3
-        shielded = castAndResolve S.identityAnswer g4 spellId
-        after = S.runCombat attackNoBlock (bobAttacks shielded)
+        shielded = PreventionSpec.castAndResolve S.identityAnswer g4 spellId
+        after = S.runCombat PreventionSpec.attackNoBlock (PreventionSpec.bobAttacks shielded)
         resolvedTriggers = length [() | GameEvent.TriggeredAbilityResolved _ <- S.eventsOf after]
     Spec.assertBool s (Commander.isCommander commander g4) "setup: alice's Jedit is her commander"
     Spec.assertEqWith s "her commander deals its 5 to the Wolf-Rider" (S.damageOf wolf after) (Just 5)

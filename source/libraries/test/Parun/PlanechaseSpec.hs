@@ -17,7 +17,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import Numeric.Natural (Natural)
-import Parun.CastProhibitionSpec (playEveryLand)
+import qualified Parun.CastProhibitionSpec as CastProhibitionSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.CombatRestriction as CombatRestriction
@@ -490,8 +490,8 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     board <- planarBoard s registry ["Naya", "Academy at Tolaria West"]
     buried <- planarBoard s registry ["Academy at Tolaria West", "Naya"]
     let withHand gs = inMain S.alice (List.foldl' (\g _ -> snd (S.addHandCard mountain S.alice g)) gs [1 .. 5 :: Int])
-        played = playEveryLand (withHand board)
-        held = playEveryLand (withHand buried)
+        played = CastProhibitionSpec.playEveryLand (withHand board)
+        held = CastProhibitionSpec.playEveryLand (withHand buried)
     Spec.assertEqWith s "CR 305.2 under Naya all five Mountains landed" (S.countOnBattlefieldByName (S.printingName mountain) S.alice played) 5
     Spec.assertEqWith s "with Naya in the planar deck only one did" (S.countOnBattlefieldByName (S.printingName mountain) S.alice held) 1
     Spec.assertEqWith s "and four are still in her hand" (S.handSize S.alice held) 4

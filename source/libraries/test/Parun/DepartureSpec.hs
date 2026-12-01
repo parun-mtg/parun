@@ -78,7 +78,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
-import Parun.ZoneTriggerSpec (paysFor)
+import qualified Parun.ZoneTriggerSpec as ZoneTriggerSpec
 
 -- CR 118.12's offers, picked out of a recorded transcript, so a case can assert
 -- who was asked whether to pay -- or, for CR 800.4f, that nobody was.
@@ -898,8 +898,8 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
         -- makes the assertion pass.
         onStack = S.runPure S.identityAnswer (S.runPure S.identityAnswer board (S.cast S.bob growthId)) Engine.settleForPriority
         gone = S.runPure S.identityAnswer onStack (Departure.leaveGame Departure.Type.Conceded S.bob)
-        ((_, after), transcript) = Replay.record (paysFor S.bob) gone Stack.resolveTop
-        ((_, staying), stayingTranscript) = Replay.record (paysFor S.bob) onStack Stack.resolveTop
+        ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.bob) gone Stack.resolveTop
+        ((_, staying), stayingTranscript) = Replay.record (ZoneTriggerSpec.paysFor S.bob) onStack Stack.resolveTop
     -- The setup: the ward really fired over the Growth, and bob's departure
     -- really took the Growth with him, leaving the trigger to resolve alone.
     Spec.assertEqWith s "the Growth and the ward trigger are both on the stack" (length (TurnRegisters.stack (GameState.turn onStack))) 2

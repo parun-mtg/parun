@@ -27,9 +27,9 @@ import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Extra.Int as Int
-import Parun.PreventionSpec (answersFor, castAndResolve, counterBoard, countersOn, newestNamed, raceAnswer, theAbility, wasAskedToReplace)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
-import Parun.ReplacementSpec (controlledNamed, declineLastRiot, riotBoard, riotChoosing, wasAskedForRiot)
+import qualified Parun.ReplacementSpec as ReplacementSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
@@ -75,11 +75,11 @@ riotSpec s registry = Spec.describe s "Riot (CR 702.136)" $ do
     mountain <- S.printingOf s registry "Mountain"
     forest <- S.printingOf s registry "Forest"
     zhurTaa <- S.printingOf s registry "Zhur-Taa Goblin"
-    let (gs, held) = riotBoard mountain 1 forest 1 [zhurTaa]
+    let (gs, held) = ReplacementSpec.riotBoard mountain 1 forest 1 [zhurTaa]
     case held of
       goblinCard : _ ->
-        let asked = answersFor S.identityAnswer gs (S.cast S.alice goblinCard >> Stack.resolveTop)
-         in Spec.assertBool s (wasAskedForRiot asked) "a ChooseRiot was raised"
+        let asked = PreventionSpec.answersFor S.identityAnswer gs (S.cast S.alice goblinCard >> Stack.resolveTop)
+         in Spec.assertBool s (ReplacementSpec.wasAskedForRiot asked) "a ChooseRiot was raised"
       _ -> Spec.assertFailure s "fixture did not deal a card"
   -- The control that keeps the case above from passing for the wrong reason: a
   -- creature WITHOUT riot enters through the same funnel and is asked nothing.
@@ -87,11 +87,11 @@ riotSpec s registry = Spec.describe s "Riot (CR 702.136)" $ do
     mountain <- S.printingOf s registry "Mountain"
     forest <- S.printingOf s registry "Forest"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (gs, held) = riotBoard mountain 3 forest 0 [pikerPrinting]
+    let (gs, held) = ReplacementSpec.riotBoard mountain 3 forest 0 [pikerPrinting]
     case held of
       pikerCard : _ ->
-        let asked = answersFor S.identityAnswer gs (S.cast S.alice pikerCard >> Stack.resolveTop)
-         in Spec.assertBool s (not (wasAskedForRiot asked)) "no ChooseRiot was raised"
+        let asked = PreventionSpec.answersFor S.identityAnswer gs (S.cast S.alice pikerCard >> Stack.resolveTop)
+         in Spec.assertBool s (not (ReplacementSpec.wasAskedForRiot asked)) "no ChooseRiot was raised"
       _ -> Spec.assertFailure s "fixture did not deal a card"
   -- CR 702.136b's "each works separately" read at its sharpest: the rule's own
   -- consequence is that one instance may take the counter while the other takes
@@ -102,21 +102,21 @@ riotSpec s registry = Spec.describe s "Riot (CR 702.136)" $ do
     forest <- S.printingOf s registry "Forest"
     zhurTaa <- S.printingOf s registry "Zhur-Taa Goblin"
     rhythm <- S.printingOf s registry "Rhythm of the Wild"
-    let (gs, held) = riotBoard mountain 1 forest 1 [zhurTaa]
+    let (gs, held) = ReplacementSpec.riotBoard mountain 1 forest 1 [zhurTaa]
         (_, board) = S.addPermanent rhythm S.alice gs
-        answer = riotChoosing OptionalDecision.Exercises
+        answer = ReplacementSpec.riotChoosing OptionalDecision.Exercises
     case held of
       goblinCard : _ ->
         let play = S.cast S.alice goblinCard >> Stack.resolveTop
-            script = declineLastRiot (answersFor answer board play)
+            script = ReplacementSpec.declineLastRiot (PreventionSpec.answersFor answer board play)
             ((_, after), desync) = Replay.replay script board play
-         in case newestNamed (CardName.MkCardName $ Text.pack "Zhur-Taa Goblin") after of
+         in case PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Zhur-Taa Goblin") after of
               Nothing -> Spec.assertFailure s "Zhur-Taa Goblin did not reach the battlefield"
               Just goblin -> do
                 -- An exhausted or mismatched transcript would fall back to
                 -- Replay.defaultAnswer, which would decide riot itself.
                 Spec.assertBool s (Maybe.isNothing desync) "the transcript answered every prompt"
-                Spec.assertEqWith s "the exercised instance's counter" (countersOn CounterKind.PlusOnePlusOne goblin after) 1
+                Spec.assertEqWith s "the exercised instance's counter" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne goblin after) 1
                 Spec.assertBool s (Projection.hasKeyword Keyword.Haste goblin after) "and the declined instance's haste"
       _ -> Spec.assertFailure s "fixture did not deal a card"
 
@@ -194,8 +194,8 @@ sunburstBoard lands card =
 -- are 4, not 5 and not 0).
 sunburstSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sunburstSpec s registry =
-  let enters = castAndResolve S.aggressiveAnswer
-      myrIn = newestNamed (CardName.MkCardName $ Text.pack "Suntouched Myr")
+  let enters = PreventionSpec.castAndResolve S.aggressiveAnswer
+      myrIn = PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Suntouched Myr")
    in Spec.describe s "Sunburst (CR 702.44)" $ do
         -- CR 702.44b's "only if one or more colored mana was spent": the same
         -- three mana again, none of them coloured.
@@ -207,7 +207,7 @@ sunburstSpec s registry =
           case myrIn after of
             Nothing -> Spec.assertFailure s "Suntouched Myr did not reach the battlefield"
             Just oid -> do
-              Spec.assertEqWith s "no counters" (countersOn CounterKind.PlusOnePlusOne oid after) 0
+              Spec.assertEqWith s "no counters" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne oid after) 0
               Spec.assertEqWith s "power" (Projection.powerOf oid after) (Just 0)
 
 -- CR 702.54: bloodthirst, on Bloodrage Vampire ({2}{B} 3/1 Vampire, "Bloodthirst
@@ -240,9 +240,9 @@ bloodthirstSpec s registry =
           S.identityAnswer
           gs
           (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src target amount 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat])
-      enters = castAndResolve S.aggressiveAnswer
-      vampireIn = newestNamed (CardName.MkCardName $ Text.pack "Bloodrage Vampire")
-      woodKinIn = newestNamed (CardName.MkCardName $ Text.pack "Petrified Wood-Kin")
+      enters = PreventionSpec.castAndResolve S.aggressiveAnswer
+      vampireIn = PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Bloodrage Vampire")
+      woodKinIn = PreventionSpec.newestNamed (CardName.MkCardName $ Text.pack "Petrified Wood-Kin")
    in Spec.describe s "Bloodthirst (CR 702.54)" $ do
         -- THE PAIR THAT MAKES THE CONDITION REAL. The board above with one damage
         -- event added and nothing else changed.
@@ -255,7 +255,7 @@ bloodthirstSpec s registry =
           case vampireIn after of
             Nothing -> Spec.assertFailure s "Bloodrage Vampire did not reach the battlefield"
             Just vamp -> do
-              Spec.assertEqWith s "one +1/+1 counter" (countersOn CounterKind.PlusOnePlusOne vamp after) 1
+              Spec.assertEqWith s "one +1/+1 counter" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne vamp after) 1
               -- Printed 3/1, so the counter shows in the projection (CR 613.4c,
               -- layer 7c).
               Spec.assertEqWith s "power" (Projection.powerOf vamp after) (Just 4)
@@ -271,7 +271,7 @@ bloodthirstSpec s registry =
               after = enters (hit bobsSentry (Recipient.ToPlayer S.alice) 5 gs0) held
           case vampireIn after of
             Nothing -> Spec.assertFailure s "Bloodrage Vampire did not reach the battlefield"
-            Just vamp -> Spec.assertEqWith s "no counters" (countersOn CounterKind.PlusOnePlusOne vamp after) 0
+            Just vamp -> Spec.assertEqWith s "no counters" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne vamp after) 0
         -- CR 120.3a names the PLAYER recipient; a creature bob controls is not bob.
         Spec.it s "CR 120.3a damage to an opponent's creature does not either" $ do
           swamp <- S.printingOf s registry "Swamp"
@@ -283,7 +283,7 @@ bloodthirstSpec s registry =
           case vampireIn after of
             Nothing -> Spec.assertFailure s "Bloodrage Vampire did not reach the battlefield"
             Just vamp -> do
-              Spec.assertEqWith s "no counters" (countersOn CounterKind.PlusOnePlusOne vamp after) 0
+              Spec.assertEqWith s "no counters" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne vamp after) 0
               Spec.assertBool s (Set.member bobsSentry (GameState.battlefield after)) "and the 3/3 Sentry survived the 2, so the board is otherwise the same"
         -- CR 119.4's life loss is not CR 120.1's damage, and the log records the
         -- two separately. Without this the condition could be reading
@@ -297,7 +297,7 @@ bloodthirstSpec s registry =
               after = enters (S.runPure S.identityAnswer gs0 (Event.payLife Settle.none S.bob 6)) held
           case vampireIn after of
             Nothing -> Spec.assertFailure s "Bloodrage Vampire did not reach the battlefield"
-            Just vamp -> Spec.assertEqWith s "no counters" (countersOn CounterKind.PlusOnePlusOne vamp after) 0
+            Just vamp -> Spec.assertEqWith s "no counters" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne vamp after) 0
         -- CR 702.54c: "if an object has multiple instances of bloodthirst, each
         -- applies separately." Asserted at the mint rather than at gameplay level,
         -- because nothing in the pool prints or grants a second instance -- the
@@ -327,7 +327,7 @@ bloodthirstSpec s registry =
           case woodKinIn after of
             Nothing -> Spec.assertFailure s "Petrified Wood-Kin did not reach the battlefield"
             Just kin -> do
-              Spec.assertEqWith s "five +1/+1 counters" (countersOn CounterKind.PlusOnePlusOne kin after) 5
+              Spec.assertEqWith s "five +1/+1 counters" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne kin after) 5
               -- Printed 3/3, so the counters show in the projection (CR 613.4c,
               -- layer 7c).
               Spec.assertEqWith s "power" (Projection.powerOf kin after) (Just 8)
@@ -342,7 +342,7 @@ bloodthirstSpec s registry =
           sentry <- S.printingOf s registry "Ogre Sentry"
           let (gs0, held, _) = bloodthirstXBoard forest woodKin sentry
               cast = S.cast S.alice held >> Stack.resolveTop
-          Spec.assertBool s (not (wasAskedToReplace (answersFor S.aggressiveAnswer gs0 cast))) "no ChooseReplacement was raised"
+          Spec.assertBool s (not (PreventionSpec.wasAskedToReplace (PreventionSpec.answersFor S.aggressiveAnswer gs0 cast))) "no ChooseReplacement was raised"
         -- CR 109.5: "your opponents" excludes the entering permanent's own
         -- controller. 7 at alice and 3 at bob, so a sum over every player would be
         -- 10 and a sum over the opponents is 3.
@@ -355,7 +355,7 @@ bloodthirstSpec s registry =
               after = enters damaged held
           case woodKinIn after of
             Nothing -> Spec.assertFailure s "Petrified Wood-Kin did not reach the battlefield"
-            Just kin -> Spec.assertEqWith s "three +1/+1 counters, not ten" (countersOn CounterKind.PlusOnePlusOne kin after) 3
+            Just kin -> Spec.assertEqWith s "three +1/+1 counters, not ten" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne kin after) 3
 
 -- CR 614.1c with CR 120.3a. Stuffy Doll, {5} Artifact Creature -- Construct 0/1,
 -- whole text: "Indestructible / As this creature enters, choose a player. /
@@ -558,12 +558,12 @@ vorinclexSpec s registry = Spec.describe s "Vorinclex, Monstrous Raider (CR 122.
     battlegrowth <- S.printingOf s registry "Battlegrowth"
     vorinclex <- S.printingOf s registry "Vorinclex, Monstrous Raider"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
-    let (gs, spellId, mine, theirs) = counterBoard forest battlegrowth [vorinclex] [pikerPrinting]
-        (bare, bareSpell, _, bareTheirs) = counterBoard forest battlegrowth [] [pikerPrinting]
+    let (gs, spellId, mine, theirs) = PreventionSpec.counterBoard forest battlegrowth [vorinclex] [pikerPrinting]
+        (bare, bareSpell, _, bareTheirs) = PreventionSpec.counterBoard forest battlegrowth [] [pikerPrinting]
     case (mine, theirs, bareTheirs) of
       (praetor : _, piker : _, barePiker : _) -> do
-        Spec.assertEqWith s "1 * 2" (countersOn CounterKind.PlusOnePlusOne piker (castAndResolve (raceAnswer praetor piker) gs spellId)) 2
-        Spec.assertEqWith s "and one without the praetor" (countersOn CounterKind.PlusOnePlusOne barePiker (castAndResolve (raceAnswer barePiker barePiker) bare bareSpell)) 1
+        Spec.assertEqWith s "1 * 2" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne piker (PreventionSpec.castAndResolve (PreventionSpec.raceAnswer praetor piker) gs spellId)) 2
+        Spec.assertEqWith s "and one without the praetor" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne barePiker (PreventionSpec.castAndResolve (PreventionSpec.raceAnswer barePiker barePiker) bare bareSpell)) 1
       _ -> Spec.assertFailure s "fixture did not build both boards"
   -- The object half's other direction, and the pair the subject check on that arm
   -- turns on: BOB casts the Battlegrowth, at his own creature, with alice's
@@ -579,11 +579,11 @@ vorinclexSpec s registry = Spec.describe s "Vorinclex, Monstrous Raider (CR 122.
               (piker, g2) = S.addPermanent pikerPrinting S.bob g1
               g3 = if withVorinclex then snd (S.addPermanent vorinclex S.alice g2) else g2
               (spell, g4) = S.addHandCard battlegrowth S.bob g3
-           in (piker, S.runPure (raceAnswer piker piker) g4 (S.cast S.bob spell >> Stack.resolveTop))
+           in (piker, S.runPure (PreventionSpec.raceAnswer piker piker) g4 (S.cast S.bob spell >> Stack.resolveTop))
         (halvedPiker, halved) = bobsBoard True
         (plainPiker, plain) = bobsBoard False
-    Spec.assertEqWith s "half of one, rounded down" (countersOn CounterKind.PlusOnePlusOne halvedPiker halved) 0
-    Spec.assertEqWith s "and one without the praetor" (countersOn CounterKind.PlusOnePlusOne plainPiker plain) 1
+    Spec.assertEqWith s "half of one, rounded down" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne halvedPiker halved) 0
+    Spec.assertEqWith s "and one without the praetor" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne plainPiker plain) 1
 
 -- CR 120.3b / 120.3d with CR 122.6: the counters a DAMAGE event causes are put on
 -- through the same two placement funnels every other counter goes through, so a
@@ -631,7 +631,7 @@ damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.
         Prompt.ChooseDefender {} -> S.bob
         _ -> S.identityAnswer p
       poisonOn = S.playerCounterOf PlayerCounterKind.Poison
-      shrunk = countersOn CounterKind.MinusOneMinusOne
+      shrunk = PreventionSpec.countersOn CounterKind.MinusOneMinusOne
   Spec.it s "CR 120.3b alice's praetor doubles the poison her Ichor Rats deals bob" $ do
     doubled <- board (Just ("Vorinclex, Monstrous Raider", S.alice)) []
     plain <- board Nothing []
@@ -757,8 +757,8 @@ entryCountersSpec s registry = Spec.describe s "The counters a Create says its t
             (held, g1) = S.addHandCard eyes caster seated
             (_, g2) = S.addLibraryCard island caster g1
             after = S.runPure S.identityAnswer g2 (S.cast caster held >> Stack.resolveTop)
-        pure (newestNamed incubatorName after, after)
-      plusOnes = countersOn CounterKind.PlusOnePlusOne
+        pure (PreventionSpec.newestNamed incubatorName after, after)
+      plusOnes = PreventionSpec.countersOn CounterKind.PlusOnePlusOne
   -- CR 614.16 reaches the placement at all, which is the whole of what the rider
   -- being routed through Event.putCounters buys: without it the token arrives with
   -- the three the effect asked for and no praetor can move them.
@@ -810,8 +810,8 @@ entryCountersSpec s registry = Spec.describe s "The counters a Create says its t
 perennationSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 perennationSpec s registry = Spec.describe s "Perennation (CR 614.5)" $ do
   let pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
-      hexproofs = countersOn (CounterKind.Keyword (Keyword.Hexproof Nothing))
-      indestructibles = countersOn (CounterKind.Keyword Keyword.Indestructible)
+      hexproofs = PreventionSpec.countersOn (CounterKind.Keyword (Keyword.Hexproof Nothing))
+      indestructibles = PreventionSpec.countersOn (CounterKind.Keyword Keyword.Indestructible)
       -- Six untapped lands in three colours pay the {3}{W}{B}{G}; the Piker in
       -- alice's graveyard is the permanent card the sorcery targets, and the only
       -- card there, so the identity answer cannot aim it anywhere else.
@@ -839,7 +839,7 @@ perennationSpec s registry = Spec.describe s "Perennation (CR 614.5)" $ do
       -- `ordersEntry` and counting them.
       returnIt seasonFirst (seasonId, held, ready) =
         let ((_, after), asked) = State.runState (Engine.runGame (ordersEntry seasonFirst seasonId) ready (S.cast S.alice held >> Stack.resolveTop)) 0
-         in (asked, newestNamed pikerName after, after)
+         in (asked, PreventionSpec.newestNamed pikerName after, after)
   -- The control, and the setup every case below rests on: one effect, two kinds,
   -- one counter each, and nothing on the board that could scale either.
   Spec.it s "CR 122.6 the returned permanent enters with one counter of each kind" $ do
@@ -882,10 +882,10 @@ toolkitSpec s registry = Spec.describe s "Agent's Toolkit (CR 614.1c)" $ do
   let toolkitName = CardName.MkCardName (Text.pack "Agent's Toolkit")
       -- All four kinds the row names, read off the permanent that entered.
       kindsOn oid gs =
-        ( countersOn CounterKind.PlusOnePlusOne oid gs,
-          countersOn (CounterKind.Keyword Keyword.Deathtouch) oid gs,
-          countersOn (CounterKind.Keyword Keyword.Flying) oid gs,
-          countersOn CounterKind.Shield oid gs
+        ( PreventionSpec.countersOn CounterKind.PlusOnePlusOne oid gs,
+          PreventionSpec.countersOn (CounterKind.Keyword Keyword.Deathtouch) oid gs,
+          PreventionSpec.countersOn (CounterKind.Keyword Keyword.Flying) oid gs,
+          PreventionSpec.countersOn CounterKind.Shield oid gs
         )
       -- Three untapped lands pay the {1}{G}{U}. `scalers` is the only difference
       -- between the two boards, exactly as in perennationSpec.
@@ -903,7 +903,7 @@ toolkitSpec s registry = Spec.describe s "Agent's Toolkit (CR 614.1c)" $ do
         pure (seasonId, held, ready)
       castIt seasonFirst (seasonId, held, ready) =
         let ((_, after), asked) = State.runState (Engine.runGame (toolkitOrders seasonFirst seasonId) ready (S.cast S.alice held >> Stack.resolveTop)) 0
-         in (asked, newestNamed toolkitName after, after)
+         in (asked, PreventionSpec.newestNamed toolkitName after, after)
   -- The control: one counter of each of the four kinds, and nothing to order.
   Spec.it s "CR 614.1c the artifact enters with one counter of each kind it names" $ do
     built <- board False
@@ -982,8 +982,8 @@ dustAnimusSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> 
 dustAnimusSpec s registry = Spec.describe s "Dust Animus (CR 614.1c)" $ do
   let animusName = CardName.MkCardName (Text.pack "Dust Animus")
       countsOn oid gs =
-        ( countersOn CounterKind.PlusOnePlusOne oid gs,
-          countersOn (CounterKind.Keyword Keyword.Lifelink) oid gs
+        ( PreventionSpec.countersOn CounterKind.PlusOnePlusOne oid gs,
+          PreventionSpec.countersOn (CounterKind.Keyword Keyword.Lifelink) oid gs
         )
       board tapOne = do
         plains <- S.printingOf s registry "Plains"
@@ -997,7 +997,7 @@ dustAnimusSpec s registry = Spec.describe s "Dust Animus (CR 614.1c)" $ do
         pure (held, ready)
       castIt (held, ready) =
         let after = S.runPure S.identityAnswer ready (S.cast S.alice held >> Stack.resolveTop)
-         in (newestNamed animusName after, after)
+         in (PreventionSpec.newestNamed animusName after, after)
   Spec.it s "CR 614.1c five untapped lands as it enters, so the row applies: two +1/+1 counters and a lifelink counter" $ do
     built <- board False
     case castIt built of
@@ -1077,23 +1077,23 @@ magneticLockdownSpec s registry = Spec.describe s "Synthetic Magnetic Lockdown (
                         TurnRegisters.priority = Just S.alice
                       }
                 }
-            armed = castAndResolve S.identityAnswer ready lockdownId
-        pure (armed, castAndResolve S.identityAnswer armed baubleId)
+            armed = PreventionSpec.castAndResolve S.identityAnswer ready lockdownId
+        pure (armed, PreventionSpec.castAndResolve S.identityAnswer armed baubleId)
   -- THE PROVING CASE.
   Spec.it s "CR 614.12a the artifact mid-entry is not one of the three its own row counts, so it enters untapped" $ do
     (armed, after) <- board (2 :: Int)
-    case newestNamed baubleName after of
+    case PreventionSpec.newestNamed baubleName after of
       Just oid -> do
         Spec.assertEqWith s "the Bauble entered untapped" (fmap Object.tapped (Game.lookupObject oid after)) (Just TapState.Untapped)
-        Spec.assertEqWith s "setup: alice controlled two artifacts as it entered" (controlledNamed splitterName S.alice after) 2
+        Spec.assertEqWith s "setup: alice controlled two artifacts as it entered" (ReplacementSpec.controlledNamed splitterName S.alice after) 2
         Spec.assertEqWith s "setup: the row was installed and is still installed" (length (StoredEffects.replacements (GameState.stored armed)), length (StoredEffects.replacements (GameState.stored after))) (1, 1)
       _ -> Spec.assertFailure s "the Bauble did not reach the battlefield"
   Spec.it s "CR 614.12a a third artifact already on the battlefield does count, so the same row taps it" $ do
     (_, after) <- board (3 :: Int)
-    case newestNamed baubleName after of
+    case PreventionSpec.newestNamed baubleName after of
       Just oid -> do
         Spec.assertEqWith s "the Bauble entered tapped" (fmap Object.tapped (Game.lookupObject oid after)) (Just TapState.Tapped)
-        Spec.assertEqWith s "setup: alice controlled three artifacts as it entered" (controlledNamed splitterName S.alice after) 3
+        Spec.assertEqWith s "setup: alice controlled three artifacts as it entered" (ReplacementSpec.controlledNamed splitterName S.alice after) 3
       _ -> Spec.assertFailure s "the Bauble did not reach the battlefield"
 
 -- CR 122.6 with CR 107.3c: an entry rider whose COUNT is not a number. Printlifter
@@ -1159,13 +1159,13 @@ printlifterSpec s registry = Spec.describe s "The counters a Create says its tok
         Spec.assertEqWith s "CR 702.37e the action is available" (FaceDown.turnableFaceUp S.alice settled) [(morphling, TurnUpProcedure.Morph)]
         let after = S.runPure S.identityAnswer settled (FaceDown.turnFaceUp S.manaPerformer S.alice TurnUpProcedure.Morph morphling >> Engine.priorityLoop)
         Spec.assertEqWith s "CR 110.5 it turned face up" (fmap Object.facing (Game.lookupObject morphling after)) (Just Facing.FaceUp)
-        case newestNamed oozeTokenName after of
+        case PreventionSpec.newestNamed oozeTokenName after of
           Nothing -> Spec.assertFailure s "CR 111.1 the Ooze token did not reach the battlefield"
           Just token -> do
             -- THE DISCRIMINATING ASSERTION. Three: the Ainok, and alice's two
             -- Goblin Pikers. Not the Ooze itself (CR 122.6 through the ability's
             -- own Filter.IsSource), not bob's two, and not the token.
-            Spec.assertEqWith s "CR 122.6 three +1/+1 counters, one per other creature alice controls" (countersOn CounterKind.PlusOnePlusOne token after) 3
+            Spec.assertEqWith s "CR 122.6 three +1/+1 counters, one per other creature alice controls" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne token after) 3
             -- What the count is FOR: the token is printed 0/0, so CR 613.4c's
             -- layer 7c leaves a 3/3 rather than something CR 704.5f removes.
             Spec.assertEqWith s "CR 613.4c so the 0/0 token is a 3/3" (S.powerToughnessOf token after) (Just (3, 3))
@@ -1223,7 +1223,7 @@ zameckGuildmageSpec s registry = Spec.describe s "Zameck Guildmage (CR 614.3)" $
                         TurnRegisters.priority = Just S.alice
                       }
                 }
-        pure (theAbility guildmage, mageId, alicesPiker, bobsPiker, ready)
+        pure (PreventionSpec.theAbility guildmage, mageId, alicesPiker, bobsPiker, ready)
       -- Activate the first ability and resolve it, which is what installs the row.
       arm (ability, mageId, _, _, ready) =
         S.runPure S.identityAnswer ready (Activate.activateAbility S.alice mageId ability >> Stack.resolveTop)
@@ -1233,13 +1233,13 @@ zameckGuildmageSpec s registry = Spec.describe s "Zameck Guildmage (CR 614.3)" $
   Spec.it s "CR 614.1c a creature entering after the ability resolved enters with the additional counter" $ do
     built@(_, mageId, alicesPiker, _, _) <- board
     let after = castFor S.alice (arm built) alicesPiker
-    case newestNamed pikerName after of
+    case PreventionSpec.newestNamed pikerName after of
       Just oid -> do
-        Spec.assertEqWith s "one +1/+1 counter on the Piker that entered" (countersOn CounterKind.PlusOnePlusOne oid after) 1
+        Spec.assertEqWith s "one +1/+1 counter on the Piker that entered" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne oid after) 1
         Spec.assertEqWith s "so the printed 2/1 is a 3/2" (S.powerToughnessOf oid after) (Just (3, 2))
         -- CR 614.1's row replaces an ENTRY, so the permanent that was already on
         -- the battlefield when the ability resolved gets nothing.
-        Spec.assertEqWith s "and the Guildmage, already on the battlefield, has none" (countersOn CounterKind.PlusOnePlusOne mageId after) 0
+        Spec.assertEqWith s "and the Guildmage, already on the battlefield, has none" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne mageId after) 0
       _ -> Spec.assertFailure s "the Piker did not reach the battlefield"
   -- CR 109.5 on an ACTIVATED ability: "you" is the player who activated it, so
   -- the row's Filter.HeldBy Holder.Controller passes over bob's creature. Without this case
@@ -1247,9 +1247,9 @@ zameckGuildmageSpec s registry = Spec.describe s "Zameck Guildmage (CR 614.3)" $
   Spec.it s "CR 109.5 the opponent's creature is not one alice controls, so the row passes over it" $ do
     built@(_, _, _, bobsPiker, _) <- board
     let after = castFor S.bob (arm built) bobsPiker
-    case newestNamed pikerName after of
+    case PreventionSpec.newestNamed pikerName after of
       Just oid -> do
-        Spec.assertEqWith s "no +1/+1 counter on bob's Piker" (countersOn CounterKind.PlusOnePlusOne oid after) 0
+        Spec.assertEqWith s "no +1/+1 counter on bob's Piker" (PreventionSpec.countersOn CounterKind.PlusOnePlusOne oid after) 0
         Spec.assertEqWith s "so it is the printed 2/1" (S.powerToughnessOf oid after) (Just (2, 1))
       _ -> Spec.assertFailure s "bob's Piker did not reach the battlefield"
 

@@ -40,7 +40,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
-import Parun.SpecialActionSpec (humiliatedBoard)
+import qualified Parun.SpecialActionSpec as SpecialActionSpec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
 import qualified Parun.Types.AppliedReduction as AppliedReduction
@@ -4466,7 +4466,7 @@ humiliationSpec s registry =
           piker <- S.printingOf s registry "Goblin Piker"
           humiliation <- S.printingOf s registry "Patriar's Humiliation"
           unsummon <- S.printingOf s registry "Unsummon"
-          pure (humiliatedBoard base victim plains island piker humiliation unsummon)
+          pure (SpecialActionSpec.humiliatedBoard base victim plains island piker humiliation unsummon)
     -- alice's end step, where only an instant-speed cast is open; three Forests
     -- pay the Cheetah's {2}{G}.
     Spec.it s "CR 702.8a a Pouncing Cheetah that perpetually lost all abilities has no flash" $ do

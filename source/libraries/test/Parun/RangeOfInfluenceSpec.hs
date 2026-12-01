@@ -40,7 +40,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
-import Parun.CostSpec (assisting)
+import qualified Parun.CostSpec as CostSpec
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
@@ -56,7 +56,7 @@ import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Target as Target
-import Parun.PreventionSpec (theAbility)
+import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -568,7 +568,7 @@ spec s registry = Spec.describe s "Range of influence" $ do
         targeting p = case p of
           Prompt.ChooseTargets _ asked _ slots -> State.modify' (<> [(asked, concatMap (Set.toList . snd) (Map.elems slots))]) >> pure (S.identityAnswer p)
           _ -> pure (S.identityAnswer p)
-        announced = State.execState (Engine.runGame targeting (onMain armed) (Activate.activateAbility S.alice witchesId (theAbility witches))) []
+        announced = State.execState (Engine.runGame targeting (onMain armed) (Activate.activateAbility S.alice witchesId (PreventionSpec.theAbility witches))) []
     Spec.assertBool s (not (Game.inRangeOf S.alice S.carol teamed)) "carol is outside alice's range"
     Spec.assertEqWith s "CR 801.5c the creature card carol named entered under alice" (S.countOnBattlefieldByName (S.nameOf (Printing.card named)) S.alice cast) 1
     Spec.assertEqWith s "carol, the nearest opponent to alice's left, was the one seat asked" (fmap fst picks) [S.carol]
@@ -715,7 +715,7 @@ spec s registry = Spec.describe s "Range of influence" $ do
         (forestId, g0) = S.addPermanent forest S.alice seated
         (plainsIds, g1) = List.foldl' (\(ids, gs) _ -> let (oid, next) = S.addPermanent plains S.bob gs in (ids <> [oid], next)) ([], g0) [1 .. 7 :: Int]
         (spell, board) = S.addHandCard binox S.alice g1
-        cast gs = TurnRegisters.stack (GameState.turn (S.runPure (assisting (Just S.bob) 7 forestId plainsIds) (onMain gs) (S.cast S.alice spell)))
+        cast gs = TurnRegisters.stack (GameState.turn (S.runPure (CostSpec.assisting (Just S.bob) 7 forestId plainsIds) (onMain gs) (S.cast S.alice spell)))
     Spec.assertEqWith s "CR 801.5a at range 1 alice may not name bob, so the Binox is not cast" (length (cast (S.withRange 1 board))) 0
     Spec.assertEqWith s "at an unlimited range bob helps and it is" (length (cast board)) 1
 
@@ -780,7 +780,7 @@ spec s registry = Spec.describe s "Range of influence" $ do
         chosen = g0 {GameState.objects = Map.adjust (\o -> o {Object.chosenPlayers = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.ChosenPlayer erin)}) dollId (GameState.objects g0)}
         stolen = S.giveControl dollId S.bob chosen
         tapped gs =
-          let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.bob dollId (theAbility doll))
+          let activated = S.runPure S.identityAnswer gs (Activate.activateAbility S.bob dollId (PreventionSpec.theAbility doll))
            in resolveAll (snd (Engine.runGamePure S.identityAnswer activated Engine.settleForPriority))
     Spec.assertBool s (Game.inRangeOf S.alice erin (S.withRange 1 stolen) && not (Game.inRangeOf S.bob erin (S.withRange 1 stolen))) "erin is in alice's range and outside bob's"
     Spec.assertEqWith s "CR 801.10 at range 1 erin stays at 20" (S.lifeOf erin (tapped (S.withRange 1 stolen))) (Just 20)

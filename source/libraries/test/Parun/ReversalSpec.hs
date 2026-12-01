@@ -9,7 +9,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Reversal as Reversal
 import qualified Parun.Engine.Stack as Stack
-import Parun.ManaSourceSpec (plainOf)
+import qualified Parun.ManaSourceSpec as ManaSourceSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -79,7 +79,7 @@ withoutAnnouncementSpec s registry = Spec.describe s "withoutAnnouncement" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
     let (began, spell) = S.handOne piker (S.landsInPlay mountain 3)
-        red = plainOf (ManaType.Colored Color.Red)
+        red = ManaSourceSpec.plainOf (ManaType.Colored Color.Red)
     case Set.lookupMin (GameState.battlefield began) of
       Nothing -> Spec.assertFailure s "the board seated no land to tap"
       Just land -> do
