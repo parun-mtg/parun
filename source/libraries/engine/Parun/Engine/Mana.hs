@@ -994,7 +994,7 @@ triggeredYields watch pid chosen oid option share gs =
           ManaAbility.mayBeTriggeredManaAbility (DelayedTrigger.ability entry),
           logged <- (if Expiry.firesOnce board (DelayedTrigger.source entry) (DelayedTrigger.expiry entry) then take 1 else id) (occurrences entry)
         ]
-      fired = filter (\pending -> ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy pending)) (PendingTrigger.ability pending)) (Event.reactionTriggersGiven (Just (watchHolders watch)) (watchStanding watch) recorded board <> filter (Trigger.interveningHolds board) delayed)
+      fired = filter (\pending -> ManaAbility.isTriggeredManaAbility (fmap LoggedEvent.event (PendingTrigger.firedBy pending)) (PendingTrigger.ability pending)) (Event.reactionTriggersGiven (Just (watchHolders watch)) (watchStanding watch) recorded board <> Maybe.mapMaybe (Trigger.asTriggered board) delayed)
    in fmap (Mana.MkMana . concat) (traverse (triggerAdds pid board) fired)
 
 -- What one fired triggered mana ability adds to `pid`'s pool, a list entry per

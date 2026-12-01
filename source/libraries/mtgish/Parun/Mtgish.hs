@@ -492,7 +492,8 @@ triggeredAbility condition m =
       TriggeredAbility.name = Nothing,
       TriggeredAbility.limit = TriggerLimit.Unlimited,
       TriggeredAbility.functionsFrom = Set.empty,
-      TriggeredAbility.keyword = Nothing
+      TriggeredAbility.keyword = Nothing,
+      TriggeredAbility.fixed = []
     }
 
 -- | The clauses of an activated ability's "Activate only ..." rider (CR

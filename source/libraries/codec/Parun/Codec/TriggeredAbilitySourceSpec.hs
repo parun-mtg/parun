@@ -42,7 +42,8 @@ ability =
       TriggeredAbility.name = Nothing,
       TriggeredAbility.limit = TriggerLimit.Unlimited,
       TriggeredAbility.functionsFrom = Set.empty,
-      TriggeredAbility.keyword = Nothing
+      TriggeredAbility.keyword = Nothing,
+      TriggeredAbility.fixed = []
     }
 
 spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()

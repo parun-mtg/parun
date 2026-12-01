@@ -32,10 +32,12 @@ import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
@@ -64,6 +66,7 @@ import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -2702,7 +2705,7 @@ inherentTriggers held events gs =
             -- trigger's additional instances survive the join.
             key extra trigger = if batchScoped cond then Just (batchPartition cond (PendingTrigger.bindings trigger), extra :: Natural) else Nothing
          in oncePerBatch fst [(key extra trigger, trigger) | logged <- NonEmpty.toList block, let event = LoggedEvent.event logged, fires event, extra <- [0 .. additional], trigger <- stepCopies gs bearer you cond event ability (pend logged)]
-   in concatMap (filter (interveningHolds gs) . forHeld) held
+   in concatMap (Maybe.mapMaybe (asTriggered gs) . forHeld) held
 
 -- CR 113.6m, read off a TRIGGERED ability: "an ability whose cost or effect
 -- specifies that it moves the object it's on out of a particular zone functions
@@ -3569,7 +3572,7 @@ stateTriggersOn gs
 stateTriggers :: [GameState] -> GameState -> [PendingTrigger]
 stateTriggers boards live = List.foldl' widen (armedOn live) (reverse boards)
   where
-    armedOn board = filter (interveningHolds board) (stateTriggersOn board)
+    armedOn board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn board)
     key pending = (PendingTrigger.source pending, PendingTrigger.ability pending)
     held k = length . filter ((== k) . key)
     widen acc board =
@@ -3884,8 +3887,8 @@ delayedPending grouped gs =
       -- occurrences whose "if" holds: CR 603.7b gives the controller every event
       -- that OCCURRED, and CR 603.4 then answers for the one they picked.
       triggered entry
-        | isReflexive entry = pure (filter (interveningHolds gs) (if delayedArmed gs entry then [reflexiveFiring entry] else []))
-        | otherwise = fmap (filter (interveningHolds gs) . fmap (pend entry)) (firedBy entry)
+        | isReflexive entry = pure (Maybe.mapMaybe (asTriggered gs) (if delayedArmed gs entry then [reflexiveFiring entry] else []))
+        | otherwise = fmap (Maybe.mapMaybe (asTriggered gs . pend entry)) (firedBy entry)
       -- Triggering spends the one shot only for a one-shot entry. A reflexive
       -- entry's is spent by the check itself: CR 603.12 has it "checked
       -- immediately after being created", so one whose "if" was false (CR 603.4)
@@ -3994,6 +3997,32 @@ delayedPending grouped gs =
 -- proved behaviour -- the proved one is Stack's re-check.
 interveningHolds :: GameState -> PendingTrigger -> Bool
 interveningHolds live pending =
+  let (gs, oid, context) = triggerFrame live pending
+   in dealtEnough pending && case TriggeredAbility.intervening (PendingTrigger.ability pending) of
+        Nothing -> True
+        Just cond -> Condition.holds (Projection.viewWithLastKnownAnywhere gs) context gs oid cond
+
+-- CR 603.2: the pending trigger as it triggered -- Nothing where CR 603.4's
+-- check refuses it, and otherwise carrying each TriggeredAbility.fixed amount
+-- read now, off the board and frame interveningHolds reads, rather than as it
+-- resolves (Imminent Doom's ruling: "the number of counters it had on it as
+-- the ability triggered"). An amount that cannot be evaluated binds nothing,
+-- Resolve's BindAmount posture; a negative one binds 0 (CR 107.1b).
+-- data/scenarios/imminent-doom-deals-the-doom-counters-it-had-as-it-triggered.json
+-- proves it.
+asTriggered :: GameState -> PendingTrigger -> Maybe PendingTrigger
+asTriggered live pending
+  | interveningHolds live pending =
+      let (gs, oid, context) = triggerFrame live pending
+          fix bindings (BindAmount.MkBindAmount quantity slot) =
+            maybe bindings (\n -> Map.insert slot (Binding.toAmount (Integer.toNaturalSaturating n)) bindings) (Quantity.evaluate (Projection.viewWithLastKnownAnywhere gs) context gs oid quantity)
+       in Just pending {PendingTrigger.bindings = List.foldl' fix (PendingTrigger.bindings pending) (TriggeredAbility.fixed (PendingTrigger.ability pending))}
+  | otherwise = Nothing
+
+-- The board, subject and frame both CR 603.4's check and `asTriggered` read a
+-- pending trigger against.
+triggerFrame :: GameState -> PendingTrigger -> (GameState, ObjectId, Filter.Context)
+triggerFrame live pending =
   let gs = boardWhenTriggered live pending
       -- An inherent ability has no source, so an id naming no object stands in
       -- for one, as the ability object itself does at Stack's re-check: either
@@ -4008,19 +4037,14 @@ interveningHolds live pending =
       bindings = case PendingTrigger.source pending of
         TriggerSource.OfObject bearer -> Binding.setTriggerSource bearer (PendingTrigger.bindings pending)
         TriggerSource.Sourceless -> PendingTrigger.bindings pending
-   in dealtEnough pending && case TriggeredAbility.intervening (PendingTrigger.ability pending) of
-        Nothing -> True
-        Just cond ->
-          Condition.holds
-            (Projection.viewWithLastKnownAnywhere gs)
-            -- The SOURCE's frame, slots beside it: Ray of Frost's "if enchanted
-            -- creature is red" asks the source's CR 303.4b host and Tablet of the
-            -- Guilds' "the chosen colors" its CR 607.2d choices. Stack's CR 608.2a
-            -- re-check builds the same record so the two checks cannot disagree.
-            (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContext gs (Just (PendingTrigger.controller pending)) oid)) {Filter.boundAmounts = Condition.inheritedX (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs})
-            gs
-            oid
-            cond
+   in ( gs,
+        oid,
+        -- The SOURCE's frame, slots beside it: Ray of Frost's "if enchanted
+        -- creature is red" asks the source's CR 303.4b host and Tablet of the
+        -- Guilds' "the chosen colors" its CR 607.2d choices. Stack's CR 608.2a
+        -- re-check builds the same record so the two checks cannot disagree.
+        (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContext gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.inheritedX (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs}
+      )
 
 -- CR 603.2 / 120.1: a damage trigger's floor ("deals 4 or more damage") is
 -- part of its trigger event, read off the event's `thatMuch`, which

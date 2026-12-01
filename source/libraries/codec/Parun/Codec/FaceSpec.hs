@@ -140,7 +140,7 @@ minimalModal =
 -- is a well-typed TriggeredAbility Card.
 minimalTriggeredAbility :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 minimalTriggeredAbility =
-  TriggeredAbility.MkTriggeredAbility (TriggerCondition.Enters EntersTrigger.defaultValue) minimalModal Nothing InterveningCheck.OnTriggerAndResolution Nothing TriggerLimit.Unlimited Set.empty Nothing
+  TriggeredAbility.MkTriggeredAbility (TriggerCondition.Enters EntersTrigger.defaultValue) minimalModal Nothing InterveningCheck.OnTriggerAndResolution Nothing TriggerLimit.Unlimited Set.empty Nothing []
 
 -- | Every required field set to a simple value, 'manaCost', 'power' and
 -- 'toughness' set to non-default values, and every other defaulted field left at

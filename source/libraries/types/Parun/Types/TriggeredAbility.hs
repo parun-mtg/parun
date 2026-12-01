@@ -2,6 +2,7 @@ module Parun.Types.TriggeredAbility where
 
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
@@ -55,6 +56,10 @@ data TriggeredAbility card ability = MkTriggeredAbility
     -- Parun.Engine.Keyword.abilitiesFor and linted likewise. Read through
     -- Parun.Engine.Keyword.designates by Parun.Types.BearersTrigger.abilities
     -- (Nowhere to Run's "ward abilities").
-    keyword :: Maybe Keyword.Keyword
+    keyword :: Maybe Keyword.Keyword,
+    -- | CR 603.2: amounts the trigger event fixes, each read as the ability
+    -- triggers and bound under its slot for the effect to read (Imminent
+    -- Doom's "that much"). Empty for every other ability.
+    fixed :: [BindAmount.BindAmount]
   }
   deriving (Eq, Ord, Show)

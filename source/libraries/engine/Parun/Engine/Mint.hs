@@ -114,7 +114,8 @@ triggerOf condition intervening modal =
       TriggeredAbility.name = Nothing,
       TriggeredAbility.limit = TriggerLimit.Unlimited,
       TriggeredAbility.functionsFrom = Set.empty,
-      TriggeredAbility.keyword = Nothing
+      TriggeredAbility.keyword = Nothing,
+      TriggeredAbility.fixed = []
     }
 
 -- | "At the beginning of your upkeep" (CR 503.1): @Relative You@ with the
