@@ -2,6 +2,7 @@ module Parun.Codec.LaterPaymentSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LaterPayment as LaterPayment
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LaterPayment" $ do
   -- CR 116.2c: Guardian Angel's "until end of turn, you may pay {1}".
   Spec.it s "a duration, a cost and what a payment runs" $

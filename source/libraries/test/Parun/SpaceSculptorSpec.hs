@@ -15,6 +15,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Combat as Combat
@@ -44,7 +45,7 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "SpaceSculptor" $ do
   -- Three seats, so "opponents assign first" is told apart from APNAP order:
   -- alice is active AND controls the sculptor, so plain APNAP would ask her
@@ -172,7 +173,7 @@ run picks gs game =
 -- A two-seat board in alice's main phase with her priority, holding only Space
 -- Beleren with `loyalty` loyalty counters; the Grizzly Bears printing comes
 -- back for the caller to place.
-belerenBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> m (GameState.GameState, ObjectId.ObjectId, Printing.Printing)
+belerenBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural.Natural -> m (GameState.GameState, ObjectId.ObjectId, Printing.Printing)
 belerenBoard s registry loyalty = do
   beleren <- S.printingOf s registry "Space Beleren"
   bears <- S.printingOf s registry "Grizzly Bears"
@@ -196,7 +197,7 @@ withLoyalty :: Natural.Natural -> ObjectId.ObjectId -> GameState.GameState -> Ga
 withLoyalty loyalty oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.counters = Map.singleton CounterKind.Loyalty loyalty}) oid (GameState.objects gs)}
 
 -- Space Beleren's three loyalty abilities, in printed order.
-withAbilities :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> ((Ability, Ability, Ability) -> m ()) -> m ()
+withAbilities :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> ((Ability, Ability, Ability) -> m ()) -> m ()
 withAbilities s registry k = do
   beleren <- S.printingOf s registry "Space Beleren"
   case Face.activatedAbilities (S.combinedFace beleren) of

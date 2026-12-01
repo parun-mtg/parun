@@ -1,5 +1,6 @@
 module Parun.Codec.KeywordCostRestrictionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.KeywordCostRestriction" $ do
   -- Revoke Privileges' third clause (CR 702.122d / CR 101.2), written the way
   -- its own first two clauses are: an Aura's "enchanted creature" is

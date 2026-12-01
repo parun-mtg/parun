@@ -2,6 +2,7 @@ module Parun.Codec.RollTriggerSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RollTrigger as RollTrigger
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -11,7 +12,7 @@ import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollTrigger as RollTrigger
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollTrigger" $ do
   -- Night Shift of the Living Dead's "whenever you roll a 6": the default kind
   -- is left out.

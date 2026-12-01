@@ -1,6 +1,7 @@
 module Parun.Codec.PlayAsCopySpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayAsCopy as PlayAsCopy
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayAsCopy" $ do
   Spec.it s "MkPlayAsCopy" $
     Common.assertCodec

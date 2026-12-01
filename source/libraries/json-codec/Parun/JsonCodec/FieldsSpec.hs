@@ -4,6 +4,7 @@ module Parun.JsonCodec.FieldsSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -54,7 +55,7 @@ wrappedCodec = Fields.object $ do
     pure MkExample {size = s, label = l}
   pure MkWrapped {name = n, inner = i}
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.JsonCodec.Fields" $ do
   Spec.it s "writes a required field" $
     Common.assertCodec s codec MkExample {size = 1, label = Nothing} " {\"size\":1} "

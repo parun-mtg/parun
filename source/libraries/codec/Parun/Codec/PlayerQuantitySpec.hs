@@ -1,5 +1,6 @@
 module Parun.Codec.PlayerQuantitySpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerQuantity as PlayerQuantity
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerQuantity" $ do
   -- Both keys are required: this payload has no optional part, which is what
   -- makes it shareable at all. An arm needing anything else spins out its own

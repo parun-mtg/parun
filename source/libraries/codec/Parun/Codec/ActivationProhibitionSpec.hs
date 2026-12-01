@@ -1,6 +1,7 @@
 module Parun.Codec.ActivationProhibitionSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivationProhibition as ActivationProhibition
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivationProhibition" $ do
   -- Arrest's second clause (CR 602.5 / CR 101.2), which names no kind, so the
   -- key is absent -- the wire form data/cards/arrest.json writes.

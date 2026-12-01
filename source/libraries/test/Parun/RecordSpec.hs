@@ -14,6 +14,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Codec.Scenario as Codec.Scenario
@@ -64,7 +65,7 @@ import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Replay as Replay
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Record" $ do
   Spec.it s "a recorded bot game replays clean to the same result" $ do
     matchup <- BotSpec.sevens s registry
@@ -276,7 +277,7 @@ spec s registry = Spec.describe s "Record" $ do
 -- Asserts that a recording replays without a desync: every answer it holds
 -- is asked for where it stands, as "a timeline missing an answer" shows a
 -- replay demands.
-replaysClean :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Scenario.Type.Scenario -> m ()
+replaysClean :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Scenario.Type.Scenario -> m ()
 replaysClean s registry scenario = do
   replayed <- Scenario.run registry scenario
   either (Spec.assertFailure s . Text.unpack . Scenario.render) (const (pure ())) replayed
@@ -297,7 +298,7 @@ targetsStack timed = case Timed.entry timed of
 -- Two seats of Council of Advisors, whose enters trigger is on the stack for a
 -- Stifle to target, beside Soul Warden's: one trigger alone is bound unasked
 -- (CR 601.2c), so the Wardens give the Stifle a choice.
-stifles :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
+stifles :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 stifles s registry = do
   council <- S.printingOf s registry "Council of Advisors"
   stifle <- S.printingOf s registry "Stifle"
@@ -309,7 +310,7 @@ stifles s registry = do
 
 -- Twelve Tome Scours and eight Islands apiece: a Scour mills five cards at
 -- once, a batch its owner arranges (CR 404.3), from the first turn.
-scours :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
+scours :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 scours s registry = do
   scour <- S.printingOf s registry "Tome Scour"
   island <- S.printingOf s registry "Island"
@@ -318,7 +319,7 @@ scours s registry = do
 
 -- Two seats of Grizzly Bears and Forests, sixty cards with Yorion, Sky Nomad
 -- in the sideboard.
-yorions :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
+yorions :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 yorions s registry = do
   yorion <- S.printingOf s registry "Yorion, Sky Nomad"
   bear <- S.printingOf s registry "Grizzly Bears"
@@ -371,15 +372,15 @@ sink entry = Game.underneath (State.modify' (Bifunctor.first (Seq.|> entry)))
 bots :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Base))
 bots = Map.fromList [(S.alice, Game.bot (S.fixtureRegistry [])), (S.bob, Game.bot (S.fixtureRegistry []))]
 
-saved :: NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
+saved :: (Stack.HasCallStack) => NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
 saved = savedWith Map.empty
 
 -- The scenario a game recorded at these graveyard orders saves as, read back.
-savedWith :: Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
+savedWith :: (Stack.HasCallStack) => Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
 savedWith = savedUnder GameSettings.plain
 
 -- savedWith's scenario of a game played under these options and format.
-savedUnder :: GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
+savedUnder :: (Stack.HasCallStack) => GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
 savedUnder settings orders matchup timeline =
   let scenario = Record.scenario PrintingTable.empty Text.empty settings (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup) timeline
    in Either.either (error . Text.unpack) id (Codec.decode Codec.Scenario.codec (Codec.encode Codec.Scenario.codec scenario))

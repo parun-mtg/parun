@@ -1,5 +1,6 @@
 module Parun.Codec.TurnUpRSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TurnUpR as TurnUpR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.WithCounters as WithCounters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TurnUpR" $ do
   -- Bubble Smuggler's clause, the shape a CARD writes: no `requiring`, so the row
   -- applies down every road CR 614.1e reaches, and the field stays off the wire.

@@ -1,5 +1,6 @@
 module Parun.Codec.OwnedZoneSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.OwnedZone as OwnedZone
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OwnedZone" $ do
   -- God-Eternal Oketra's "exile", the owner defaulted.
   Spec.it s "MkOwnedZone, any owner" $

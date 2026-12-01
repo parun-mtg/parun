@@ -1,5 +1,6 @@
 module Parun.Codec.CounterHolderSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterHolder as CounterHolder
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterHolder" $ do
   Spec.it s "Self" $
     Common.assertCodec

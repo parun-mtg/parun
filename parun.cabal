@@ -53,8 +53,9 @@ common warnings
     -Wno-prepositive-qualified-module
 
   -- GHC 10, the Wasm build's, warns at every call that defaults to an empty
-  -- call stack, such as each assertion in the specs; older GHCs reject the
-  -- flag.
+  -- call stack. The specs carry HasCallStack up to Parun.Executable.main;
+  -- library calls into base, text and exceptions still default (#10731).
+  -- Older GHCs reject the flag, so only the Wasm job will check it.
   if impl(ghc >=10)
     ghc-options: -Wno-defaulted-callstack
 

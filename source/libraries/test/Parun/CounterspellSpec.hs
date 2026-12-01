@@ -13,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
@@ -155,7 +156,7 @@ isPayResponse response = case response of
 -- the third changes only how many Islands he holds. CR 608.2n's "Mana Leak in
 -- alice's graveyard" is asserted in all three: the resolution continues either
 -- way, a refusal being the other branch rather than a failure.
-manaLeakSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+manaLeakSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaLeakSpec s registry = Spec.describe s "ManaLeak" $ do
   -- CR 608.2d's timing, from the other side of Prompt.ChooseToPay's claim that a
   -- countered Mana Leak never asks: the cost is offered when the spell RESOLVES,
@@ -214,7 +215,7 @@ manaLeakSpec s registry = Spec.describe s "ManaLeak" $ do
 -- survive and nobody would draw. Boil, {3}{R} Instant "Destroy all Islands", is
 -- bob's spell for kambalSpec's reason -- it targets nothing and nobody here
 -- controls an Island.
-standstillSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+standstillSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 standstillSpec s registry =
   Spec.describe
     s
@@ -299,7 +300,7 @@ seerDies land mountain piker seer =
 -- The answerer is pinned rather than searching for a legal option -- `paysFor
 -- S.alice` pays whoever is alice and declines otherwise, S.identityAnswer
 -- declines -- so a mutation cannot be repaired by answering differently.
-merfolkSeerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+merfolkSeerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 merfolkSeerSpec s registry = Spec.describe s "MerfolkSeer" $ do
   Spec.it s "CR 118.12 paying the {1}{U} draws the card" $ do
     island <- S.printingOf s registry "Island"
@@ -362,10 +363,11 @@ byNameOnBattlefield name gs =
 -- CR 603.6a enters trigger settled onto the stack but NOT resolved, so a case
 -- can read the board before the endure happens. `others` are put on alice's
 -- battlefield first.
-kinGuardOnStack :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> GameState.GameState
+kinGuardOnStack :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> [Printing.Printing] -> GameState.GameState
 kinGuardOnStack plains kinGuard others =
   let base = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay plains 2) others
       (gs, spellId) = S.handOne kinGuard base
+      cast :: GameState.GameState
       cast = S.runPure S.identityAnswer gs (S.cast S.alice spellId)
    in S.runPure S.identityAnswer cast (Stack.resolveTop >> Engine.settleForPriority)
 
@@ -379,7 +381,7 @@ kinGuardOnStack plains kinGuard others =
 -- The first two cases start from the SAME board and the SAME settled trigger and
 -- differ in NOTHING but alice's answer. Endure 1 on a 1/2 keeps every reading
 -- distinct: 2/3 with the counter, 1/2 with the token, 3/4 under Hardened Scales.
-fortressKinGuardSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fortressKinGuardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fortressKinGuardSpec s registry = Spec.describe s "FortressKinGuard" $ do
   let kinGuardOf = byNameOnBattlefield "Fortress Kin-Guard"
   Spec.it s "CR 701.63a paying the counters leaves the Kin-Guard a 2/3 and makes no token" $ do
@@ -506,7 +508,7 @@ isHandCardResponse response = case response of
   Response.ChoseCardInHand _ -> True
   _ -> False
 
-hakbalSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hakbalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hakbalSpec s registry = Spec.describe s "Hakbal" $ do
   Spec.it s "CR 118.12 putting the land from hand onto the battlefield draws nothing" $ do
     hakbal <- S.printingOf s registry "Hakbal of the Surging Soul"
@@ -602,7 +604,7 @@ isBasicLandTypesResponse response = case response of
 -- with another" is a choice its EFFECT offers, not one CR 601.2b-d makes as the
 -- spell is cast, so it is announced while the effect is applied. The two cases
 -- below are what makes cast-time and resolution-time binding distinguishable.
-magicalHackTimingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+magicalHackTimingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 magicalHackTimingSpec s registry = Spec.describe s "MagicalHackTiming" $ do
   Spec.it s "CR 608.2d a countered Magical Hack is never asked for its basic land types" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -670,7 +672,7 @@ hackAt oid from to p = case p of
 --
 -- The Theft is cast BEFORE the Hack, so the Hack resolves first and the Theft
 -- resolves already rewritten -- pietyCharmChain's ordering.
-theftChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Int -> Bool -> m (ObjectId.ObjectId, GameState.GameState)
+theftChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Int -> Bool -> m (ObjectId.ObjectId, GameState.GameState)
 theftChain s registry islands swamps hack = do
   island <- S.printingOf s registry "Island"
   swamp <- S.printingOf s registry "Swamp"
@@ -716,7 +718,7 @@ theftChain s registry islands swamps hack = do
 -- that the Theft works at all, and that its "for as long as" duration genuinely
 -- gates on the printed word (CR 611.2b: "if the 'for as long as' duration never
 -- starts, the effect does nothing").
-magicalHackDurationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+magicalHackDurationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 magicalHackDurationSpec s registry = Spec.describe s "MagicalHackDuration" $ do
   Spec.it s "CR 611.2b a satisfied duration starts, and the theft takes hold" $ do
     (pikerId, after) <- theftChain s registry 1 1 False
@@ -740,7 +742,7 @@ evolveAt oid from to p = case p of
 -- at the Turn to Frog SPELL and resolve it, swapping the named creature type
 -- words; then resolve the Turn to Frog. Returns the Wraith's id and the final
 -- state.
-turnToFrogChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
+turnToFrogChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
 turnToFrogChain s registry swap = do
   island <- S.printingOf s registry "Island"
   bogWraith <- S.printingOf s registry "Bog Wraith"
@@ -764,7 +766,7 @@ turnToFrogChain s registry swap = do
 -- CR 612.2 with both cards' rulings: an answer the swap prompt does not offer
 -- is filtered, not trusted. Each case pairs the refused answer with a legal one
 -- on the same board, so the refusal is the only difference.
-textSwapLegalitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+textSwapLegalitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 textSwapLegalitySpec s registry = Spec.describe s "TextSwapLegality" $ do
   -- "The new creature type can't be Wall."
   Spec.it s "CR 612 an Evolution answered with Wall makes nothing a Wall" $ do
@@ -798,7 +800,7 @@ textSwapLegalitySpec s registry = Spec.describe s "TextSwapLegality" $ do
 -- bob's Sol Ring; optionally an Artificial Evolution at the spell swapping the
 -- named creature types; then the Maw resolves. Returns the tokens and the final
 -- state.
-floodMawChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
+floodMawChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
 floodMawChain s registry swap = do
   island <- S.printingOf s registry "Island"
   maw <- S.printingOf s registry "Into the Flood Maw"
@@ -831,7 +833,7 @@ floodMawChain s registry swap = do
 --
 -- Three Forests and three Islands, so neither the {1}{G} Rite nor the {1}{U}
 -- Summons can strand the Evolution's {U}.
-syntheticTokenChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
+syntheticTokenChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
 syntheticTokenChain s registry cardName swap = do
   forest <- S.printingOf s registry "Forest"
   island <- S.printingOf s registry "Island"
@@ -857,7 +859,7 @@ syntheticTokenChain s registry cardName swap = do
 -- has an Artificial Evolution resolved at IT (a permanent, not a spell), and then
 -- her upkeep begins so the printed trigger fires and resolves. Returns the tokens
 -- and the final state.
-bitterblossomChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
+bitterblossomChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
 bitterblossomChain s registry swap = do
   island <- S.printingOf s registry "Island"
   bitterblossom <- S.printingOf s registry "Bitterblossom"
@@ -896,7 +898,7 @@ bitterblossomChain s registry swap = do
 --
 -- The target set is FILTERED rather than rebuilt, so the recipient shape the
 -- engine offered is the one CR 608.2b re-reads.
-pietyCharmChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+pietyCharmChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 pietyCharmChain s registry swap = do
   plains <- S.printingOf s registry "Plains"
   island <- S.printingOf s registry "Island"
@@ -943,7 +945,7 @@ charmAt oid p = case p of
 --
 -- Six Swamps and an Island, which is one Swamp more than the chain spends: the
 -- Evolution's {U} is the Island's, and {1}{W/B} plus {1}{B}{B} is five.
-insuredChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId], GameState.GameState)
+insuredChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId], GameState.GameState)
 insuredChain s registry hostName swap = do
   swamp <- S.printingOf s registry "Swamp"
   island <- S.printingOf s registry "Island"
@@ -1013,7 +1015,7 @@ tokenNames tokens gs = List.sort (fmap (\oid -> Set.toList (Projection.namesOf o
 --
 -- The ability is taken from Projection.abilitiesOf and NOT from the printed
 -- face, which is the mechanism under test.
-coulsonChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+coulsonChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 coulsonChain s registry swap = do
   island <- S.printingOf s registry "Island"
   coulson <- S.printingOf s registry "Agent Phil Coulson"
@@ -1043,7 +1045,7 @@ coulsonChain s registry swap = do
 -- The two counts are deliberately unequal, and neither equals the number of
 -- creatures on the board: a Strike that counted everything, or that counted
 -- nothing, is a different life total from either reading.
-goblinWarStrikeChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m GameState.GameState
+goblinWarStrikeChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m GameState.GameState
 goblinWarStrikeChain s registry swap = do
   mountain <- S.printingOf s registry "Mountain"
   island <- S.printingOf s registry "Island"
@@ -1095,7 +1097,7 @@ goblinWarStrikeChain s registry swap = do
 --
 -- The DAMAGE BATCH is hand-built and the SPELL is not, moonmistSpec's reason.
 -- Five lands so the {1} of the Moonmist cannot strand the {U} of the Evolution.
-moonmistShieldChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
+moonmistShieldChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 moonmistShieldChain s registry swap = do
   forest <- S.printingOf s registry "Forest"
   island <- S.printingOf s registry "Island"
@@ -1152,7 +1154,7 @@ moonmistShieldChain s registry swap = do
 -- An Island for the Evolution's {U} and three Swamps for the Murder's {1}{B}{B},
 -- plus a library card, since the granted trigger draws and CR 104.3c would
 -- otherwise take the game from alice before the token existed.
-clavilenoChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId], GameState.GameState)
+clavilenoChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId], GameState.GameState)
 clavilenoChain s registry swap = do
   swamp <- S.printingOf s registry "Swamp"
   island <- S.printingOf s registry "Island"
@@ -1216,7 +1218,7 @@ aimAtCreature oid p = case p of
 -- creature ... becomes a blue Frog with base power and toughness 1/1") is the
 -- spell it rewrites: its CreatureSubtype Replace names the Frog, so an Evolution
 -- resolved at the spell on the stack has to make the target something else.
-artificialEvolutionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+artificialEvolutionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- The control: with no Evolution the printed word stands, so this cannot pass
   -- vacuously on a chain that never got as far as resolving the Frog.
@@ -1467,7 +1469,7 @@ counterKindWard subtype = CounterKind.Keyword (Keyword.Hexproof (Just (Filter.Ty
 --
 -- bob casts it, so CR 702.11d's "your opponents control" is satisfied against
 -- alice's creature rather than being the reason for a negative.
-tarfireReaches :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> ObjectId.ObjectId -> GameState.GameState -> m (Maybe Bool)
+tarfireReaches :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> ObjectId.ObjectId -> GameState.GameState -> m (Maybe Bool)
 tarfireReaches s registry oid gs = do
   tarfire <- S.printingOf s registry "Tarfire"
   pure $ case S.spellTargetSlot tarfire of
@@ -1506,7 +1508,7 @@ aimAtObject oid p = case p of
 --
 -- Three Plains and an Island: {2}{W} and the Evolution's {U}, so neither payment
 -- can strand the other.
-homecomingChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (Maybe ObjectId.ObjectId, GameState.GameState)
+homecomingChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (Maybe ObjectId.ObjectId, GameState.GameState)
 homecomingChain s registry cardName swap = do
   plains <- S.printingOf s registry "Plains"
   island <- S.printingOf s registry "Island"
@@ -1526,7 +1528,7 @@ homecomingChain s registry cardName swap = do
 -- Homecoming's reason and by the same queries.
 --
 -- A Plains and an Island: {W} and the Evolution's {U}.
-wardingSigilChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
+wardingSigilChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
 wardingSigilChain s registry swap = do
   plains <- S.printingOf s registry "Plains"
   island <- S.printingOf s registry "Island"
@@ -1550,7 +1552,7 @@ wardingSigilChain s registry swap = do
 -- two boards differ in the swap alone.
 --
 -- Two Islands: {U} and the Evolution's {U}.
-erodeTheWardingChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
+erodeTheWardingChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
 erodeTheWardingChain s registry swap = do
   island <- S.printingOf s registry "Island"
   piker <- S.printingOf s registry "Goblin Piker"
@@ -1566,11 +1568,12 @@ erodeTheWardingChain s registry swap = do
 -- Optionally cast the Artificial Evolution in `evolutionId` at whatever is on
 -- top of the stack, swapping Zombie for Goblin, and resolve it; then resolve the
 -- spell underneath either way.
-resolveHacked :: Maybe (Subtype.Subtype, Subtype.Subtype) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+resolveHacked :: (Stack.HasCallStack) => Maybe (Subtype.Subtype, Subtype.Subtype) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 resolveHacked swap onStack evolutionId =
   let spellId = case TurnRegisters.stack (GameState.turn onStack) of
         top : _ -> top
         [] -> ObjectId.MkObjectId 999
+      evolved :: GameState.GameState
       evolved = case swap of
         Nothing -> onStack
         Just (from, to) ->
@@ -1583,7 +1586,7 @@ resolveHacked swap onStack evolutionId =
 -- Every case reads the kind at GAMEPLAY level first -- whether bob's Goblin
 -- Tarfire may target the creature (CR 702.11d) -- and only then off the counter
 -- map, so a proxy cannot absorb a mutation ahead of the behaviour.
-counterKindTextChangeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+counterKindTextChangeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 counterKindTextChangeSpec s registry = Spec.describe s "CounterKindTextChange" $ do
   -- The control: unhacked, the rider keeps its printed Zombies, which is no
   -- protection at all from a Goblin spell.
@@ -1640,7 +1643,7 @@ counterKindTextChangeSpec s registry = Spec.describe s "CounterKindTextChange" $
 -- targeted, countered, or otherwise responded to") and CR 605.4a keep a mana
 -- ability off the stack in the first place, so it is never a candidate. See
 -- Parun.Types.Pool.Abilities.
-stifleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+stifleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 stifleSpec s registry = Spec.describe s "Stifle" $ do
   -- The ACTIVATED half (CR 113.3b). The discriminating assertions are alice's
   -- untouched life -- rule 701.6a's "it doesn't resolve and none of its effects
@@ -1756,7 +1759,7 @@ stifleSpec s registry = Spec.describe s "Stifle" $ do
 -- The Piker surviving is stifleSpec's own observation, one card over: Aether
 -- Flash's 2 damage kills the 2/1 in Parun.TriggerSpec, so a live Piker with no
 -- damage marked is rule 701.6a's "none of its effects occur".
-weighTheTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+weighTheTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $ do
   Spec.it s "CR 202.3a a triggered ability has mana value 0, so 'mana value 2 or less' counters it" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -1836,7 +1839,7 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
 -- last known information -- and, being no permanent, is not destroyed. The
 -- third is the enchantment half and the TRIGGERED half at once, on bob's turn
 -- so CR 603.3b puts his Aether Flash trigger under alice's.
-greenSlimeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+greenSlimeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 greenSlimeSpec s registry = Spec.describe s "Green Slime" $ do
   Spec.it s "CR 113.7 an enchantment's triggered ability is a target too: the Slime survives Aether Flash and destroys it" $ do
     forest <- S.printingOf s registry "Forest"
@@ -1875,7 +1878,7 @@ greenSlimeSpec s registry = Spec.describe s "Green Slime" $ do
     Spec.assertEqWith s "both triggers went on the stack" (length (TurnRegisters.stack (GameState.turn placed))) 2
     Spec.assertEqWith s "the stack is empty" (TurnRegisters.stack (GameState.turn after)) []
 
-fizzleSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+fizzleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fizzleSpec s registry = Spec.describe s "Fizzle" $ do
   -- CR 608.2b pins the `targeted` restriction Task 3 added (Resolve.hs's
   -- resolveEffects/resolveSpell): a reserved slot (Binding.triggerSource)
@@ -1915,7 +1918,7 @@ fizzleSpec s registry = Spec.describe s "Fizzle" $ do
         after = snd (Engine.runGamePure S.identityAnswer gone run)
     Spec.assertEqWith s "the targetless Draw did not run: the ability fizzled" (S.handSize S.alice after) handBefore
 
-indestructibleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+indestructibleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 indestructibleSpec s registry = Spec.describe s "Indestructible" $ do
   Spec.it s "CR 704.5f indestructible does NOT save a creature with toughness <= 0" $ do
     darksteelMyr <- S.printingOf s registry "Darksteel Myr"
@@ -1938,7 +1941,7 @@ indestructibleSpec s registry = Spec.describe s "Indestructible" $ do
         after = S.settleSba shielded
     Spec.assertEqWith s "died despite the shield (704.5f is not a destruction)" (S.creaturesInPlay S.bob after) 0
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   fizzleSpec s registry
   indestructibleSpec s registry

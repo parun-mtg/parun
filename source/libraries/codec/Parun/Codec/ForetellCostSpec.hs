@@ -1,5 +1,6 @@
 module Parun.Codec.ForetellCostSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ForetellCost as ForetellCost
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 codec :: Codec.Codec (ForetellCost.ForetellCost Keyword.Keyword)
 codec = ForetellCost.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ForetellCost" $ do
   Spec.it s "Stated" $
     Common.assertCodec

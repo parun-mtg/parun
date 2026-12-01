@@ -1,11 +1,12 @@
 module Parun.Codec.AbilityKindSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AbilityKind as AbilityKind
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityKind as AbilityKind
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityKind" $ do
   Spec.it s "ManaAbility" $
     Common.assertCodec

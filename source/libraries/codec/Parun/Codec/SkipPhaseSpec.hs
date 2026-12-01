@@ -1,5 +1,6 @@
 module Parun.Codec.SkipPhaseSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SkipPhase as SkipPhase
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -13,7 +14,7 @@ import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.Uses as Uses
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SkipPhase" $ do
   -- CR 614.10a: the next occurrence, so both lifetime keys and the count are
   -- omitted.

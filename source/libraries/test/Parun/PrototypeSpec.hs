@@ -26,6 +26,7 @@ module Parun.PrototypeSpec where
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
@@ -75,7 +76,7 @@ assemblerOn printing gs =
     (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (S.printingName printing))
     (Game.zoneMembers Zone.Battlefield S.alice gs)
 
-spec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Prototype" $ do
   -- CR 719.4: "in every zone except the stack or the battlefield, and while on the
   -- stack or the battlefield when not cast as a prototyped spell, a prototype card

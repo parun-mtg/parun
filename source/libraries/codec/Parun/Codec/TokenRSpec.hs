@@ -5,6 +5,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.TokenR as TokenR
 import qualified Parun.JsonCodec.Common as Common
@@ -25,7 +26,7 @@ import qualified Parun.Types.TokenPlus as TokenPlus
 import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.TypeLine as TypeLine
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TokenR" $ do
   let codec = TokenR.codec Card.codec
   -- CR 614.16: Doubling Season doubles the tokens you create.

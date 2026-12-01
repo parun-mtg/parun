@@ -1,5 +1,6 @@
 module Parun.Codec.TappedPermanentSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TappedPermanent as TappedPermanent
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TappedPermanent" $ do
   Spec.it s "Attached" $
     Common.assertCodec s TappedPermanent.codec TappedPermanent.Attached " {\"type\":\"Attached\"} "

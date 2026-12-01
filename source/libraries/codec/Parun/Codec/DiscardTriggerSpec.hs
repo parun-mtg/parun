@@ -1,5 +1,6 @@
 module Parun.Codec.DiscardTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DiscardTrigger as DiscardTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DiscardTrigger" $ do
   -- Bartered Cow: any discard of the card itself, so no defaulted key.
   Spec.it s "the defaults write no key" $

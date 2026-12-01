@@ -59,6 +59,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Combat as Combat
@@ -438,7 +439,7 @@ soleExile gs = case Set.toList (GameState.exile gs) of
   [oid] -> Just oid
   _ -> Nothing
 
-plotting :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+plotting :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 plotting s registry = Spec.describe s "CR 116.2k Djinn of Fool's Fall" $ do
   -- CR 702.170a's window is CR 116.2a's rather than CR 116.2b's: "any time you
   -- have priority DURING YOUR MAIN PHASE WHILE THE STACK IS EMPTY". Each of the
@@ -532,7 +533,7 @@ djinnManaCost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4, Ma
 plotsOf :: ObjectId.ObjectId -> [Action.Type.Action] -> [Action.Type.Action]
 plotsOf oid = filter (\action -> case action of Action.Type.Plot target _ -> target == oid; _ -> False)
 
-plottingFromLibrary :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+plottingFromLibrary :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 plottingFromLibrary s registry = Spec.describe s "CR 702.170f Fblthp, Lost on the Range" $ do
   -- CR 702.170f's plot from the top of a library, and the ruling that a card
   -- with plot of its own may use either cost. The pair differs only in Fblthp.
@@ -759,7 +760,7 @@ tapOneNamed island gs =
         oid : _ -> gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
         [] -> gs
 
-makeForetold :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+makeForetold :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 makeForetold s registry = Spec.describe s "CR 702.143d Ethereal Valkyrie" $ do
   -- The whole route in one game: alice casts the Valkyrie, its CR 603.2 trigger
   -- resolves, the chosen card leaves her hand for exile face down and BECOMES
@@ -829,7 +830,7 @@ makeForetold s registry = Spec.describe s "CR 702.143d Ethereal Valkyrie" $ do
     Spec.assertEqWith s "six lands paid for the Valkyrie" (S.tappedCount S.alice after) 6
     Spec.assertEqWith s "and the stack is empty, so the trigger resolved" (TurnRegisters.stack (GameState.turn after)) []
 
-foretelling :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+foretelling :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 foretelling s registry = Spec.describe s "CR 116.2h Augury Raven" $ do
   -- CR 116.2h's window is a THIRD one: "any time a player has priority DURING
   -- THEIR TURN" -- wider than CR 116.2k's plot, which also wants a main phase and
@@ -881,7 +882,7 @@ foretelling s registry = Spec.describe s "CR 116.2h Augury Raven" $ do
 -- {2}{R} prints Plot {R} and Plot {U}. One land per board, a Mountain or an
 -- Island, so each pays exactly one of the two and neither cost dominates; the
 -- plotted exile is read first, since it is the behaviour.
-twiceWanted :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+twiceWanted :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 twiceWanted s registry = Spec.describe s "CR 702.170a Synthetic Twice-Wanted Outlaw" $ do
   Spec.it s "either printed plot cost buys the action" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -921,7 +922,7 @@ twiceWanted s registry = Spec.describe s "CR 702.170a Synthetic Twice-Wanted Out
 -- Foretell {R} and draws two. Two Islands pay CR 116.2h's {2}; on the later turn
 -- a Mountain alone, or two Islands alone, pay exactly one foretell cost. The
 -- draw is read first, since it is the behaviour.
-twiceForetold :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+twiceForetold :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 twiceForetold s registry = Spec.describe s "CR 702.143a Synthetic Twice-Foretold Omen" $ do
   Spec.it s "a foretold card is cast for either printed foretell cost" $ do
     island <- S.printingOf s registry "Island"
@@ -1056,7 +1057,7 @@ pullAt exiled p = case p of
       slots
   _ -> S.identityAnswer p
 
-suspending :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+suspending :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 suspending s registry = Spec.describe s "CR 116.2f Rift Bolt" $ do
   -- CR 116.2f's window is the CARD'S OWN CASTABILITY -- "only if they could
   -- begin to cast that card by putting it onto the stack" -- so a sorcery with
@@ -1173,7 +1174,7 @@ balothAnswer p = case p of
   Prompt.ChooseAction {} -> S.castAnswer p
   _ -> S.attackTo S.bob p
 
-suspendHaste :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+suspendHaste :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 suspendHaste s registry = Spec.describe s "CR 702.62a Durkwood Baloth" $ do
   -- CR 702.62a's "until you lose control of the SPELL": Aethersnatch takes the
   -- free cast on the stack, and the haste goes to nobody.
@@ -1241,7 +1242,7 @@ balothsIn baloth gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just
 -- bob's Goblin Piker is on the stack and alice aims Delay at it. The Piker
 -- prints no suspend and bob has no mana, so every counter that comes off and the
 -- cast at the end are the grant's. Libraries are stocked for the six turns.
-delayBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> GameState.GameState
+delayBoard :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> GameState.GameState
 delayBoard island delay victim traveler =
   let (pikerId, onStack) = S.spellOnStack victim S.bob (S.landsInPlay island 2)
       (gs, delayId) = S.handOne delay onStack
@@ -1260,6 +1261,7 @@ delayBoard island delay victim traveler =
         Prompt.ChooseTargets _ _ _ slots ->
           Map.map (\(_, recipients) -> maybe Set.empty Set.singleton (List.find (\r -> Recipient.objectOf r == Just pikerId) (Set.toList recipients))) slots
         _ -> S.identityAnswer p
+      cast :: GameState.GameState
       cast = snd (Engine.runGamePure atPiker stocked (S.cast S.alice delayId))
    in snd (Engine.runGamePure atPiker cast Stack.resolveTop)
 
@@ -1286,7 +1288,7 @@ exiledTimeCounters gs = do
 pastUpkeepOf :: Natural.Natural -> GameState.GameState -> Bool
 pastUpkeepOf turn g = TurnRegisters.turnNumber (GameState.turn g) >= turn && TurnRegisters.phase (GameState.turn g) == Phase.Beginning BeginningStep.DrawStep
 
-delaying :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+delaying :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 delaying s registry = Spec.describe s "CR 702.62a Delay" $ do
   -- CR 702.62a's second and third abilities, on a card that gained suspend in
   -- exile. The countdown runs at bob's upkeeps, turns 2, 4 and 6.
@@ -1419,7 +1421,7 @@ suspendForX x oid p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   _ -> S.identityAnswer p
 
-suspendingForX :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+suspendingForX :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 suspendingForX s registry = Spec.describe s "CR 107.3d Benalish Commander" $ do
   -- CR 101.1 / 101.2: "X can't be 0" beats rule 107.3d's otherwise free choice, so the
   -- announcement is illegal and the special action does nothing. The pair is one
@@ -1465,7 +1467,7 @@ suspendingForX s registry = Spec.describe s "CR 107.3d Benalish Commander" $ do
 -- special action put it, as suspend's upkeep ability takes each counter off.
 --
 -- Libraries are stocked so nobody decks while the countdown runs (CR 104.3c).
-whileExiled :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+whileExiled :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 whileExiled s registry = Spec.describe s "CR 113.6b while it's exiled" $ do
   -- Benalish Commander at X=2: a Soldier for each of the two counters, the
   -- second beside suspend's own last-counter trigger.
@@ -1528,7 +1530,7 @@ grantBoard mountain giant devourer controller =
           }
       )
 
-foretellGrant :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+foretellGrant :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 foretellGrant s registry = Spec.describe s "CR 702.143a Dream Devourer's grant" $ do
   -- CR 613.1f: a layer-6 grant to a card in a hand, where CR 702.143a's ability
   -- functions. The pair differs only in who controls the Devourer: "your hand"
@@ -1555,6 +1557,7 @@ foretellGrant s registry = Spec.describe s "CR 702.143a Dream Devourer's grant" 
 -- Answers the bounced card, when it is the only card in alice's hand, and the
 -- board after the bounce.
 humiliatedBoard ::
+  (Stack.HasCallStack) =>
   GameState.GameState ->
   Printing.Printing ->
   Printing.Printing ->
@@ -1579,7 +1582,9 @@ humiliatedBoard base victim plains island piker humiliation unsummon onVictim =
                   TurnRegisters.priority = Just S.alice
                 }
           }
+      castAt :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
       castAt spell target g = S.runPure (aimAtObject target) g (S.cast S.alice spell >> Stack.resolveTop)
+      humiliated :: GameState.GameState
       humiliated = castAt humiliationId (if onVictim then victimId else pikerId) atMain
       bounced = castAt unsummonId victimId humiliated
       inHand = case Game.zoneMembers Zone.Hand S.alice bounced of
@@ -1595,7 +1600,7 @@ aimAtObject oid p = case p of
     Map.map (\(_, recipients) -> maybe Set.empty Set.singleton (List.find (\r -> Recipient.objectOf r == Just oid) (Set.toList recipients))) slots
   _ -> S.identityAnswer p
 
-perpetualLoss :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+perpetualLoss :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 perpetualLoss s registry = Spec.describe s "CR 613.1f Patriar's Humiliation" $ do
   -- One Forest for the Baloth's {G}.
   Spec.it s "CR 613.1f a Durkwood Baloth that perpetually lost all abilities cannot be suspended" $ do
@@ -1645,7 +1650,7 @@ perpetualLoss s registry = Spec.describe s "CR 613.1f Patriar's Humiliation" $ d
     Spec.assertBool s (offered keptId kept) "the control: with the Piker humiliated instead, the bounced Vultures may be discarded"
     Spec.assertBool s (Maybe.isJust lostId) "the Vultures are the one card in alice's hand"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = do
   circlingVultures s registry
   dampingEngine s registry
@@ -1673,7 +1678,7 @@ spec s registry = do
 -- payment covers both, which is what makes "this effect" the sentence rather than
 -- the row. The Warden group below is the other side of that: two names on one
 -- permanent, where a payment covers one.
-dampingEngine :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dampingEngine :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dampingEngine s registry = Spec.describe s "CR 116.2d Damping Engine" $ do
   -- The pair is the whole case: on one board alice is the player the ability
   -- affects and on the other bob is, and the offer follows the effect rather than
@@ -1789,7 +1794,7 @@ dampingEngine s registry = Spec.describe s "CR 116.2d Damping Engine" $ do
 -- permanent agrees with one keyed to the ability. Synthetic Warden of Divided
 -- Edicts is the permanent that separates them, and both halves of the rule are
 -- asserted: which players are OFFERED the deal, and what taking it SUPPRESSES.
-dividedEdicts :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dividedEdicts :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dividedEdicts s registry = Spec.describe s "CR 116.2d Synthetic Warden of Divided Edicts" $ do
   -- The OFFER half. alice is reached by the Warden -- its land ban stops her own
   -- land play on her own turn -- and is still offered nothing, because the
@@ -1847,7 +1852,7 @@ dividedEdicts s registry = Spec.describe s "CR 116.2d Synthetic Warden of Divide
 -- action to ignore the effect from that ability for a duration". Leonin Arbiter
 -- (2X2 16) is the producer, and the effect ignored is CR 701.23's "players can't
 -- search libraries".
-leoninArbiter :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+leoninArbiter :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 leoninArbiter s registry = Spec.describe s "CR 116.2d Leonin Arbiter" $ do
   -- The window is CR 116.2b's -- "any time they have priority" -- not CR
   -- 116.2a's, so the second board is the timing control. The third is the COST
@@ -1908,7 +1913,7 @@ leoninArbiter s registry = Spec.describe s "CR 116.2d Leonin Arbiter" $ do
     Spec.assertBool s (List.elem (Action.Type.Ignore arbiterId searchBan) (asked S.alice withBobsLands)) "the Arbiter's own controller may pay"
     Spec.assertBool s (List.elem (Action.Type.Ignore arbiterId searchBan) (asked S.bob withBobsLands)) "and so may bob, whose two Forests pay the {2}"
 
-circlingVultures :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+circlingVultures :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 circlingVultures s registry = Spec.describe s "CR 116.2e Circling Vultures" $ do
   -- CR 116.2e's last sentence: "a player can take such an action any time they
   -- have priority". The card's own words are "any time you could cast an
@@ -2028,7 +2033,7 @@ curseCombat curse kami piker =
 -- offer follows the permanent the ability restricts, and the Aura's controller
 -- is offered nothing -- the reading a player-axis derivation cannot state, since
 -- there is no PlayerScope to read a seat off.
-volrathsCurse :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+volrathsCurse :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 volrathsCurse s registry = Spec.describe s "CR 116.2d Volrath's Curse" $ do
   -- The OFFER half. The last two assertions are the pair: the same board with
   -- the Curse moved onto a creature bob controls, which differs in exactly the

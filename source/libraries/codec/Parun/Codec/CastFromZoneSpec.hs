@@ -3,6 +3,7 @@ module Parun.Codec.CastFromZoneSpec where
 import qualified Data.Either as Either
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CastFromZone as CastFromZone
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -39,7 +40,7 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CastFromZone" $ do
   -- Yawgmoth's Will's shape: your own graveyard, every card in it.
   Spec.it s "MkCastFromZone, both keys" $

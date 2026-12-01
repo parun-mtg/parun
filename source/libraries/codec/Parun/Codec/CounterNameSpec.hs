@@ -3,6 +3,7 @@ module Parun.Codec.CounterNameSpec where
 import qualified Data.Either as Either
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterName as CounterName
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -11,7 +12,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFamily as CounterKindFamily
 import qualified Parun.Types.CounterName as CounterName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterName" $ do
   Spec.it s "UnsafeMkCounterName" $
     Common.assertCodec

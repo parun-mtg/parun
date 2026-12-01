@@ -3,6 +3,7 @@ module Parun.Codec.ActivePlayerEffectSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -21,7 +22,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActivePlayerEffect" $ do
   -- CR 611.1 / 613.11, Silence's row: the controller is STORED because the
   -- source is an instant already in a graveyard, so CR 109.5's "your opponents"

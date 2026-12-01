@@ -18,6 +18,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Card as Card
@@ -165,7 +166,7 @@ permanentNamed name gs =
 -- The positives are pinned FIRST: "exactly one candidate names Jace" is a
 -- negative that passes for free on a board where the animation chain silently did
 -- nothing and Jace is a plain planeswalker.
-creaturePlaneswalkerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+creaturePlaneswalkerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 creaturePlaneswalkerSpec s registry =
   Spec.describe s "CreatureAndPlaneswalker"
     . Spec.it s "CR 120.3c/120.3e one ping at an animated Jace Beleren takes a loyalty counter AND marks a damage"
@@ -213,7 +214,7 @@ creaturePlaneswalkerSpec s registry =
           Spec.assertBool s (Set.member jaceId (GameState.battlefield (S.settleSba pinged))) "CR 704.5g/704.5i: neither result was lethal"
         _ -> Spec.assertFailure s "Liquimetal Coating and Prodigal Sorcerer should each print an activated ability"
 
-creatureSbaSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+creatureSbaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 creatureSbaSpec s registry =
   Spec.describe s "CreatureSba" $ do
     Spec.it s "CR 704.5g a creature with lethal damage is destroyed" $ do
@@ -290,7 +291,7 @@ creatureSbaSpec s registry =
           Spec.assertEqWith s "damage healed" (Object.damage obj) 0
         Nothing -> Spec.assertFailure s "victim vanished"
 
-damageSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+damageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageSpec s registry =
   Spec.describe s "Damage" $ do
     Spec.it s "a permanent starts with no damage marked" $ do
@@ -363,7 +364,7 @@ damageSpec s registry =
           dropped = Expiry.dropAtCleanup (S.addReplacement shield base)
        in Spec.assertEqWith s "no replacements remain" (StoredEffects.replacements (GameState.stored dropped)) []
 
-infectSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+infectSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 infectSpec s registry =
   Spec.describe s "Infect" $ do
     Spec.it s "CR 120.3b infect damage to a player becomes poison, not life loss" $ do
@@ -404,7 +405,7 @@ infectSpec s registry =
 --
 -- CR 702.80d's redundancy is not tested: the rider is a Bool read by Map.member,
 -- so a second instance cannot change it, and there is nothing to mutate away.
-witherSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+witherSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 witherSpec s registry =
   Spec.describe s "Wither" $ do
     -- Deliberately mismatched numbers: 2 damage into 4 toughness, so "two -1/-1
@@ -445,7 +446,7 @@ witherSpec s registry =
         (any (\obj -> Map.findWithDefault 0 CounterKind.MinusOneMinusOne (Object.counters obj) > (0 :: Natural.Natural)) (GameState.objects after))
         False
 
-toxicSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+toxicSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 toxicSpec s registry =
   Spec.describe s "Toxic" $ do
     Spec.it s "CR 120.3g toxic poison is IN ADDITION to the damage, not instead of it" $ do
@@ -536,7 +537,7 @@ pingsBob p = case p of
     S.preferring (== Recipient.ToPlayer S.bob) sets
   _ -> S.identityAnswer p
 
-lifelinkSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lifelinkSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lifelinkSpec s registry =
   Spec.describe s "Lifelink" $ do
     -- CR 702.15b: "Damage dealt by a source with lifelink causes that source's
@@ -704,7 +705,7 @@ lifelinkSpec s registry =
 -- deathtouch and lifelink" is two of the four in one card, and neither is
 -- printed on the Fire-Eater, so an implementation reading the printed card
 -- rather than last known information fails these too.
-lastKnownRiderSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+lastKnownRiderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastKnownRiderSpec s registry =
   Spec.describe s "LastKnownRiders" $ do
     -- Both riders at once, because they are read at one site and a fix that
@@ -992,7 +993,7 @@ keepsEitherEnd left right p = case p of
     | elem right (NonEmpty.toList candidates) -> right
   _ -> S.identityAnswer p
 
-legendRuleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+legendRuleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 legendRuleSpec s registry =
   Spec.describe s "LegendRule" $ do
     -- CR 704.5j: "If two or more legendary permanents with the same name are
@@ -1237,7 +1238,7 @@ legendRuleSpec s registry =
 -- The two world enchantments in the pool, fetched together: most tests below
 -- want two DIFFERENTLY NAMED world permanents, since a rule that ignores names
 -- is half of the contrast with the legend rule above.
-worldPair :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Printing.Printing, Printing.Printing)
+worldPair :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Printing.Printing, Printing.Printing)
 worldPair s registry = do
   crossroads <- S.printingOf s registry "Concordant Crossroads"
   livingPlane <- S.printingOf s registry "Living Plane"
@@ -1265,7 +1266,7 @@ addWorld printing pid gs =
   let (oid, gs1) = S.addPermanent printing pid gs
    in (oid, S.runPure S.identityAnswer gs1 Engine.sampleWorldSince)
 
-worldRuleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+worldRuleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 worldRuleSpec s registry =
   Spec.describe s "WorldRule" $ do
     -- CR 704.5k: "If two or more permanents have the supertype world, all
@@ -1444,7 +1445,7 @@ worldRuleSpec s registry =
       Spec.assertBool s (Maybe.isJust (worldSinceOf land stamped)) "world, and stamped"
       Spec.assertBool s (Maybe.isNothing (worldSinceOf land after)) "no longer world, so no longer stamped"
 
-sbaSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+sbaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 sbaSpec s =
   Spec.describe s "Sba" $ do
     Spec.it s "drew-from-empty loses" $
@@ -1474,7 +1475,7 @@ sbaSpec s =
 -- the recipient's card types and controller, and these two cases are where the whole
 -- record is written out, so they are what holds Parun.Engine.Event.damageEvent
 -- to filling them from the projection rather than leaving them blank.
-damageEventSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+damageEventSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageEventSpec s registry =
   Spec.describe s "DamageEvent" $ do
     Spec.it s "a blocked 2/1 trade emits both damage events" $ do
@@ -1508,7 +1509,7 @@ damageEventSpec s registry =
             [DamageEvent.MkDamageEvent a (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing (Just S.alice) (Set.fromList [Subtype.Goblin, Subtype.Warrior]) False (Set.singleton CardType.Creature) mempty (Set.singleton Color.Red) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker"))) (Just Zone.Battlefield) mempty Set.empty Nothing DamageKind.Combat]
         _ -> Spec.assertFailure s "fixture should have an attacker"
 
-deathtouchSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+deathtouchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 deathtouchSpec s registry =
   Spec.describe s "Deathtouch" $ do
     Spec.it s "CR 704.5h a 1/1 deathtoucher destroys a 3/3 it deals 1 to" $ do
@@ -1576,7 +1577,7 @@ assignedAlone thresholds power answer =
   Damage.wellFormedAssignment thresholds power answer
     && Damage.tiersCleared thresholds answer Set.empty answer
 
-assignmentLegalitySpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+assignmentLegalitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 assignmentLegalitySpec s =
   Spec.describe s "AssignmentLegality" $ do
     Spec.it s "under-assignment with no overflow is legal (power below lethal)" $
@@ -1795,7 +1796,7 @@ tramplingAnswer p = case p of
           [] -> toBlockers
   _ -> S.aggressiveAnswer p
 
-trampleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+trampleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 trampleSpec s registry =
   Spec.describe s "Trample" $ do
     Spec.it s "CR 702.19b a 3/3 trampler spills excess onto the defending player" $ do
@@ -1911,7 +1912,7 @@ dumpOntoFirstCreature p = case p of
       [] -> Map.empty
   _ -> S.aggressiveAnswer p
 
-departedBlockerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+departedBlockerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 departedBlockerSpec s registry =
   Spec.describe s "Departed blockers (#29)" $ do
     Spec.it s "CR 702.19d a trampler whose only blocker left assigns everything to the player" $ do
@@ -1973,13 +1974,14 @@ departedBlockerSpec s registry =
 -- `blocks` routes the whole board's blockers at the first attacker (or declines,
 -- for the control leg). The state is split at the SBA because S.settleSba is a
 -- plain GameState -> GameState, not a Game action.
-boltBlockerMidCombat :: Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+boltBlockerMidCombat :: (Stack.HasCallStack) => Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 boltBlockerMidCombat blocks bolt blocker gs =
   let aimedAtBlocker :: Prompt.Prompt r -> r
       aimedAtBlocker p = case p of
         Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature blocker))) sets
         Prompt.DeclareBlockers {} | not blocks -> Map.empty
         _ -> S.aggressiveAnswer p
+      declared :: GameState.GameState
       declared =
         S.runPure aimedAtBlocker gs $ do
           Combat.declareAttackers S.manaPerformer S.alice
@@ -2000,7 +2002,7 @@ boltBlockerMidCombat blocks bolt blocker gs =
 -- Both end at the same observable: the attacker assigns no combat damage at all
 -- (CR 510.1c), so the defending player takes nothing. Reading emptiness as
 -- unblocked -- the bug this group pins -- lets the attacker through instead.
-blockedStaysBlockedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+blockedStaysBlockedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 blockedStaysBlockedSpec s registry =
   Spec.describe s "Blocked stays blocked (CR 509.1h)" $ do
     Spec.it s "CR 510.1c a blocker Bolted after blocks are declared leaves the attacker blocked, so the defender takes nothing" $ do
@@ -2039,7 +2041,7 @@ killAttackerMidCombat victim gs =
     Event.destroy Settle.none Regenerability.Regenerable [victim]
     Monad.void (Damage.dealCombatDamage Settle.none)
 
-departedAttackerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+departedAttackerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 departedAttackerSpec s registry =
   Spec.describe s "Departed attackers (CR 510.1d)" $ do
     Spec.it s "CR 510.1d a blocker whose attacker was destroyed mid-combat assigns no combat damage" $ do
@@ -2127,7 +2129,7 @@ departedAttackerSpec s registry =
       Spec.assertEqWith s "no assignment names the departed attacker" (filter (\ev -> DamageEvent.target ev == Recipient.ToCreature attacker) assignedAfter) []
       Spec.assertEqWith s "and with alice still in the game the blocker's hit is assigned -- the filter is what did it" (fmap DamageEvent.amount (filter (\ev -> DamageEvent.target ev == Recipient.ToCreature attacker) assignedBefore)) [2]
 
-departedDefenderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+departedDefenderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 departedDefenderSpec s registry =
   Spec.describe s "Departed defender (CR 800.4e)" $ do
     Spec.it s "CR 800.4e no combat damage is assigned to a player who has left the game" $ do
@@ -2183,7 +2185,7 @@ departedDefenderSpec s registry =
       Spec.assertEqWith s "and with bob still in the game the same board assigns one hit -- the guard is what did it" (length assignedBefore) 1
       Spec.assertEqWith s "to bob" (fmap DamageEvent.target assignedBefore) [Recipient.ToPlayer S.bob]
 
-trampleDeathtouchSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+trampleDeathtouchSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 trampleDeathtouchSpec s registry =
   Spec.describe s "TrampleDeathtouch" $ do
     Spec.it s "CR 702.19b the control: plain trample into the same 3/3 spills nothing" $ do
@@ -2195,7 +2197,7 @@ trampleDeathtouchSpec s registry =
           after = S.settleSba (S.fightWith tramplingAnswer gs)
       Spec.assertEqWith s "bob untouched without deathtouch" (S.lifeOf S.bob after) (Just 20)
 
-m2cPropertySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+m2cPropertySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 m2cPropertySpec s registry =
   Spec.describe s "M2cProperties" $ do
     Spec.it s "a deathtoucher's victim with toughness > 0 is gone after the SBA" $ do
@@ -2254,7 +2256,7 @@ m2cPropertySpec s registry =
 -- trigger condition Filter that admits only creatures, and Corrosive Gale's
 -- sweep filter says HasCardType Creature. A planeswalker or a land therefore
 -- reaches this function's ToObject arm only from a direct call like these.
-damageRecipientSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+damageRecipientSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageRecipientSpec s registry =
   Spec.describe s "CR 120.1a which recipients damage can be dealt to" $ do
     Spec.it s "a generically named creature becomes CR 120.3e's creature recipient" $ do
@@ -2340,7 +2342,7 @@ damageRecipientSpec s registry =
       Spec.assertEqWith s "battle" (Damage.damageRecipient gs (Recipient.ToBattle battleId)) (Just (Recipient.ToBattle battleId))
       Spec.assertEqWith s "player" (Damage.damageRecipient gs (Recipient.ToPlayer S.bob)) (Just (Recipient.ToPlayer S.bob))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Damage" $ do
   damageSpec s registry
   damageRecipientSpec s registry
@@ -2384,7 +2386,7 @@ spec s registry = Spec.describe s "Parun.Engine.Damage" $ do
 -- that clause restricts an ATTACKING creature with protection, so nothing here
 -- makes either block illegal, and alice's attacker dying to the Apostle's own 2 is
 -- what says combat damage was really exchanged rather than the block refused.
-protectionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+protectionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 protectionSpec s registry = Spec.describe s "Protection" $ do
   Spec.it s "CR 702.16e a black attacker's combat damage to the Apostle is prevented, a red attacker's is not" $ do
     apostle <- S.printingOf s registry "Apostle of Purifying Light"
@@ -2439,7 +2441,7 @@ protectionSpec s registry = Spec.describe s "Protection" $ do
 -- The CR defines no term for the phrase -- rule 702.54a is the one place it is
 -- printed in the rules, as ordinary English -- so the citations here are rule
 -- 120.1 for what damage is dealt to and rule 608.2i for reading it back.
-dealtDamageThisTurnSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dealtDamageThisTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dealtDamageThisTurnSpec s registry =
   Spec.describe s "DealtDamageThisTurn" $ do
     -- Two IDENTICAL Hill Giants, so no characteristic separates them and only
@@ -2561,7 +2563,7 @@ dealtDamageThisTurnSpec s registry =
 -- CR 120.1 / 608.2i: Filter.DealtDamageTo, DealtDamageThisTurn's
 -- relation turned round -- the candidate DEALT the damage, and the party says
 -- to whom.
-dealtDamageToThisTurnSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dealtDamageToThisTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dealtDamageToThisTurnSpec s registry =
   Spec.describe s "DealtDamageTo" $ do
     -- Three Prodigal Sorcerers: two ping bob's 2/2 Brine Hag to death and the

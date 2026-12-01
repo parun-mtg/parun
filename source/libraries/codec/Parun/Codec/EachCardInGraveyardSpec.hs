@@ -1,6 +1,7 @@
 module Parun.Codec.EachCardInGraveyardSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.ZoneScope as ZoneScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EachCardInGraveyard" $ do
   -- CR 404.1, Gaea's Blessing's shape.
   Spec.it s "MkEachCardInGraveyard, both keys" $

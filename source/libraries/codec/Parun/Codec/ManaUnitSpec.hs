@@ -3,6 +3,7 @@ module Parun.Codec.ManaUnitSpec where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.Codec.ManaUnit as ManaUnit
 import qualified Parun.JsonCodec.Common as Common
@@ -22,7 +23,7 @@ import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.Subtype as Subtype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
   -- The mana almost every source makes: no tag, CR 500.5's ordinary retention,
   -- and CR 106.6's restriction absent.

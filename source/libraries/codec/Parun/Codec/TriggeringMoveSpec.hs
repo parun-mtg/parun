@@ -1,11 +1,12 @@
 module Parun.Codec.TriggeringMoveSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TriggeringMove as TriggeringMove
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TriggeringMove" $ do
   Spec.it s "Entering" $
     Common.assertCodec

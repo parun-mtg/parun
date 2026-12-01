@@ -1,5 +1,6 @@
 module Parun.Codec.AbilityViewSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AbilityView as AbilityView
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -8,7 +9,7 @@ import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.StackedAbility as StackedAbility
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityView" $ do
   Spec.it s "a known source" $
     Common.assertCodec s AbilityView.codec (AbilityView.MkAbilityView (Just (ObjectId.MkObjectId 5)) triggered) (" {\"source\":5," <> json <> "} ")

@@ -1,5 +1,6 @@
 module Parun.Codec.DiscardedSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Discarded as Discarded
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Discarded" $ do
   -- CR 702.29a's cycle, which is the case the cause field exists for: one act
   -- that must answer both "was a card discarded?" and "was it cycled?".

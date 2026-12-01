@@ -1,12 +1,13 @@
 module Parun.Codec.SetBasePowerToughnessSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SetBasePowerToughness" $ do
   -- CR 613.1g, layer 7b. Asymmetric on purpose: a swapped codec would round-trip an equal pair.
   Spec.it s "MkSetBasePowerToughness" $

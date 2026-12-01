@@ -1,11 +1,12 @@
 module Parun.EntropySpec where
 
 import qualified Data.ByteString as ByteString
+import qualified GHC.Stack as Stack
 import qualified Parun.Entropy as Entropy
 import qualified Parun.Entropy.Draw as Draw
 import qualified Parun.Spec as Spec
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Entropy" $ do
   Spec.describe s "seed" $ do
     Spec.it s "draws 32 bytes, different each time" $ do

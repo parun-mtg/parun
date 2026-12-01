@@ -1,9 +1,10 @@
 module Parun.Extra.IntegerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Spec as Spec
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Extra.Integer" $ do
   Spec.describe s "toDouble" $ do
     Spec.it s "converts exactly, either side of zero" $ do

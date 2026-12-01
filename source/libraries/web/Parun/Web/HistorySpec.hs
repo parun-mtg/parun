@@ -1,9 +1,12 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 module Parun.Web.HistorySpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.PlayerId as PlayerId
@@ -12,7 +15,7 @@ import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Html as Html
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.History" $ do
   Spec.describe s "codec" $ do
     Spec.it s "reads back the line it writes" $ do
@@ -102,6 +105,7 @@ spec s = Spec.describe s "Parun.Web.History" $ do
   Spec.describe s "row" $ do
     Spec.it s "says how it ended, the decks and who played them, its turn and date" $ do
       let page = Html.toText (History.row game [])
+          has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
       has "<span class=\"result lost\">Lost</span>"
       has "Ajani (M19)"

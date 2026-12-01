@@ -3,6 +3,7 @@ module Parun.Codec.DamageEventSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamageEvent as DamageEvent
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -19,7 +20,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
   -- A NONZERO toxic value, so the CR 702.164b rider round-trips rather than
   -- getting defaulted past, and CR 702.80b's wither bit set so it round-trips as

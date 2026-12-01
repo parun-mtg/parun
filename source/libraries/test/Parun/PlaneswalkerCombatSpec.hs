@@ -13,6 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import Parun.CombatEffectSpec (attackJaceAndBob, attackThePlaneswalker, blockAndWane, blockWithJace, creaturePlaneswalkerBoard, runToEndOfCombat, runToEndOfCombatWith, tapStateOf)
 import qualified Parun.Engine.Combat as Combat
@@ -88,7 +89,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 --
 -- Every leg hands over at the declare blockers step, so the block is declared before the type change lands, and stops at the
 -- end of combat step where CR 511.3 leaves the record live.
-creaturePlaneswalkerCombatSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+creaturePlaneswalkerCombatSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 creaturePlaneswalkerCombatSpec s registry = Spec.describe s "CreaturePlaneswalkerInCombat" $ do
   Spec.it s "CR 506.4d whole cards: a blocking Jace that stops being a creature is still a planeswalker that's being attacked" $ do
     jace <- S.printingOf s registry "Jace Beleren"
@@ -168,7 +169,7 @@ creaturePlaneswalkerCombatSpec s registry = Spec.describe s "CreaturePlaneswalke
 --
 -- Hanweir Garrison is the producer here: "Whenever this creature attacks,
 -- create two 1/1 red Human creature tokens that are tapped and attacking."
-putOntoBattlefieldAttackingSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+putOntoBattlefieldAttackingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 putOntoBattlefieldAttackingSpec s registry = Spec.describe s "PutOntoBattlefieldAttacking" $ do
   Spec.it s "CR 508.3a the tokens are attacking, and the attack trigger fired only for the Garrison" $ do
     -- THE discriminating case, and the one a naive implementation gets
@@ -229,7 +230,7 @@ announcementLog p = case p of
 announcementsFor :: GameState.GameState -> [(ObjectId.ObjectId, [AttackTarget.AttackTarget])]
 announcementsFor gs = State.execState (Engine.runGame announcementLog gs (Combat.declareAttackers S.manaPerformer S.alice)) []
 
-planeswalkerAttackSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+planeswalkerAttackSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 planeswalkerAttackSpec s registry = Spec.describe s "AttackingAPlaneswalker" $ do
   -- The pair that makes the announcement a choice: ONE board, two interpreters,
   -- two different games. An engine that answered CR 508.1b for the player could
@@ -351,7 +352,7 @@ pinnedAssignments recorded base answers p = case p of
 -- S.combatBoardOf puts Thrasta onto the battlefield without a zone change, so
 -- Quantity.EnteredThisTurn reads 0 and the CR 604.2 gate is shut. Parun.ConditionSpec
 -- is where the clause is proved.
-trampleOverPlaneswalkersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+trampleOverPlaneswalkersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalkers" $ do
   -- Replay.defaultAnswer with no blocker offered: all 7 onto Jace, the first
   -- gate, which is well formed and clears it, so nothing is asked again and
@@ -506,7 +507,7 @@ blockingAs blocks p = case p of
   Prompt.DeclareBlockers _ _ blockers _ -> Map.fromList (fmap (\(b, _) -> (b, blocks b)) blockers)
   _ -> S.aggressiveAnswer p
 
-sharedBlockerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sharedBlockerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedBlockerSpec s registry = Spec.describe s "SharedBlocker" $ do
   -- Panglacial Wurm (9/5 trample) and Thrasta (7/7 trample) into the 1/4 Guard, so
   -- both are past its bar and both are asked to divide -- a creature whose power
@@ -715,7 +716,7 @@ aimedAtObject oid p = case p of
 -- and no other text is in play. `bobsLand` and `carolsLand` are the ONE thing the
 -- two cases below differ in.
 splitDefenderJaceBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   String ->
@@ -739,7 +740,7 @@ splitDefenderJaceBoard s registry bobsLand carolsLand = do
 -- attacking creature from what that creature is attacking -- never off the head of
 -- the group. The planeswalker arm is what this proves; Parun.BattleSpec's own
 -- "CR 802.2a" pair is the battle arm's.
-splitDefenderSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+splitDefenderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 splitDefenderSpec s registry = Spec.describe s "SplitDefendingPlayer" $ do
   let blocks blocker wraith = Combat.legalBlockDeclaration S.carol (Map.singleton blocker (Set.singleton wraith))
       blockOf pid blocker attacker = Combat.legalBlockDeclaration pid (Map.singleton blocker (Set.singleton attacker))
@@ -805,7 +806,7 @@ splitDefenderSpec s registry = Spec.describe s "SplitDefendingPlayer" $ do
 -- Plain Pikers on every side, so no ability of the attacker refers to a
 -- defending player and the block is judged on CR 802.4a alone.
 removedJaceBlockBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   Bool ->
@@ -889,7 +890,7 @@ soulSnareAnswer snareId ability victim p = case p of
 --
 -- Returns the state, the Piker, Jace, bob's Snare and carol's Snare.
 soulSnareBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
@@ -922,7 +923,7 @@ soulSnareBoard s registry = do
 -- Snare is fired. CR 508.1b reads the attacked planeswalker's CONTROLLER, so bob's
 -- admits the Piker and carol's does not. An engine reading the OWNER answers both
 -- the other way round; one dropping the PlayerRelation answers both yes.
-soulSnareSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+soulSnareSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 soulSnareSpec s registry = Spec.describe s "SoulSnare" $ do
   Spec.it s "CR 508.1b whole card: Soul Snare reaches a creature attacking a planeswalker you CONTROL" $ do
     snare <- S.printingOf s registry "Soul Snare"
@@ -969,7 +970,7 @@ soulSnareSpec s registry = Spec.describe s "SoulSnare" $ do
 -- own triggered ability" has no falsifier there either. The Towershell is both:
 -- it returns on a turn its controller declares nothing, and the ability that
 -- must not fire is its own.
-towershellSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+towershellSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 towershellSpec s registry = Spec.describe s "MeanderingTowershell" $ do
   let boardWith theirs = do
         towershell <- S.printingOf s registry "Meandering Towershell"
@@ -1088,7 +1089,7 @@ atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameS
 atLife pid n gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   creaturePlaneswalkerCombatSpec s registry
   putOntoBattlefieldAttackingSpec s registry

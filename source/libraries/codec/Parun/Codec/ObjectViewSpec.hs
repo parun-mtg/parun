@@ -5,6 +5,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectView as ObjectView
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourceSpec
@@ -29,7 +30,7 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
   Spec.it s "a seen object" $
     Common.assertCodec

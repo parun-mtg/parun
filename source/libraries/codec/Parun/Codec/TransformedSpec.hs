@@ -2,6 +2,7 @@ module Parun.Codec.TransformedSpec where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.Transformed as Transformed
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +20,7 @@ import qualified Parun.Types.Transformed as Transformed
 -- case below. A substitution rather than a second literal: the two halves of an
 -- assertCodec have to describe the same record, and rebuilding the whole
 -- rendering by hand is how they come apart.
-noNamesJson :: String
+noNamesJson :: (Stack.HasCallStack) => String
 noNamesJson =
   Text.unpack
     ( Text.replace
@@ -28,7 +29,7 @@ noNamesJson =
         (Text.pack ProjectedCharacteristicsSpec.testCharacteristicsJson)
     )
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Transformed" $ do
   -- CR 701.27a, with CR 701.27f's characteristics: the whole projection of the
   -- permanent as it stood the instant the turn finished, Parun.Codec.Moved's

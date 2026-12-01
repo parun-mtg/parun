@@ -16,6 +16,7 @@
 module Parun.PopulateSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -43,7 +44,7 @@ choosingLast p = case p of
   Prompt.ChoosePermanent _ _ _ candidates _ _ -> NonEmpty.last candidates
   _ -> S.castAnswer p
 
-spec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Populate" $ do
   -- Two creature tokens of different printings, so WHICH one was copied is
   -- readable by name. The Ornithopter token is minted after the Piker, so it is

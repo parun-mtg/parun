@@ -4,6 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.SeatView as SeatView
 import qualified Parun.JsonCodec.Common as Common
@@ -18,7 +19,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.TeamId as TeamId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SeatView" $ do
   Spec.it s "every key" $
     Common.assertCodec

@@ -6,6 +6,7 @@ import qualified Data.Either as Either
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Play.Command.Config as Config
 import qualified Parun.Play.Command.Flag as Flag
 import qualified Parun.Play.Key as Key
@@ -17,7 +18,7 @@ import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayOptions as PlayOptions
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Play.Command.Config" $ do
   Spec.describe s "fromFlags" $ do
     Spec.it s "reads the decks, each seat the bot's" $

@@ -35,6 +35,7 @@ module Parun.DetainSpec where
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
@@ -71,7 +72,7 @@ detainAt victim p = case p of
 -- Alice's Azorius Arrester over the three-seat board, with bob's two twins
 -- already settled, its CR 603.6a trigger placed and resolved against the first of
 -- them. Returns (victim, control, state).
-arresterBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+arresterBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 arresterBoard s registry name = do
   arrester <- S.printingOf s registry "Azorius Arrester"
   printing <- S.printingOf s registry name
@@ -82,7 +83,7 @@ arresterBoard s registry name = do
 -- Arrester is standing there all the same. The paired control for every case
 -- below: same seats, same creatures, same phase, same Arrester -- only rule
 -- 701.35a is missing.
-undetainedBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+undetainedBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 undetainedBoard s registry name = do
   arrester <- S.printingOf s registry "Azorius Arrester"
   printing <- S.printingOf s registry name
@@ -137,7 +138,7 @@ activatableIds =
         _ -> Nothing
     )
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Detain" $ do
   attackSpec s registry
   blockSpec s registry
@@ -145,7 +146,7 @@ spec s registry = Spec.describe s "Detain" $ do
   durationSpec s registry
 
 -- CR 701.35a's first clause, through CR 508.1c.
-attackSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+attackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackSpec s registry = Spec.describe s "Attack" $ do
   Spec.it s "CR 701.35a a detained creature can't attack, and its undetained twin can" $ do
     (victim, control, resolved) <- arresterBoard s registry "Prodigal Sorcerer"
@@ -154,7 +155,7 @@ attackSpec s registry = Spec.describe s "Attack" $ do
     Spec.assertBool s (Combat.canAttack S.bob control gs) "its twin is still on it"
 
 -- CR 701.35a's second clause, through CR 509.1b.
-blockSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+blockSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blockSpec s registry = Spec.describe s "Block" $ do
   Spec.it s "CR 701.35a a detained creature can't block, and its undetained twin can" $ do
     (victim, control, resolved) <- arresterBoard s registry "Prodigal Sorcerer"
@@ -167,7 +168,7 @@ blockSpec s registry = Spec.describe s "Block" $ do
 
 -- CR 701.35a's third clause, at both of the windows an activated ability is
 -- offered through.
-activateSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+activateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 activateSpec s registry = Spec.describe s "Activate" $ do
   Spec.it s "CR 701.35a/602.2 a detained creature's non-mana ability is not offered, and its twin's is" $ do
     (victim, control, resolved) <- arresterBoard s registry "Prodigal Sorcerer"
@@ -200,7 +201,7 @@ activateSpec s registry = Spec.describe s "Activate" $ do
 -- ability". Three seats, so the case can tell that reading from "until the
 -- victim's controller's next turn" (bob, one handoff) and from "until the next
 -- turn" (carol, two).
-durationSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+durationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 durationSpec s registry = Spec.describe s "Duration" $ do
   Spec.it s "CR 701.35a the detain outlasts bob's turn and carol's, and ends at alice's" $ do
     (victim, control, resolved) <- arresterBoard s registry "Prodigal Sorcerer"

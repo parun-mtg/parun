@@ -1,5 +1,6 @@
 module Parun.Codec.CostKeywordSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostKeyword as CostKeyword
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostKeyword" $ do
   Spec.it s "Scavenge" $
     Common.assertCodec

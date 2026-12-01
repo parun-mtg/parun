@@ -15,6 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Decks as Decks
 import qualified Parun.Engine.Game as Game
@@ -24,13 +25,15 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 
-spec :: (MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
+spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
 spec s dataRoot registry = do
   -- Listed, not read: each case reads its own file.
   let root = Decks.rootIn dataRoot
@@ -92,6 +95,7 @@ spec s dataRoot registry = do
       either (pure . Left . Text.unpack) (fmap (Bifunctor.first Exception.displayException) . DeckList.parse registry) contents
     -- Six turns: each seat's opening, which a list that reads but does not
     -- play would not survive.
+    played :: (Stack.HasCallStack) => (PlayerId.PlayerId, Deck.Deck) -> (PlayerId.PlayerId, Deck.Deck) -> IO ()
     played seatOne seatTwo = do
       let matchup = seatOne NonEmpty.:| [seatTwo]
           (_, (timeline, _)) = RecordSpec.watched (Just 6) 1 GameSettings.plain RecordSpec.bots Map.empty matchup

@@ -1,5 +1,6 @@
 module Parun.Codec.BlockPermissionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BlockPermission as BlockPermission
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -20,7 +21,7 @@ import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BlockPermission" $ do
   -- Echo Circlet's shape (CR 301.5f): the equipped creature is the one that may
   -- block one creature more than CR 509.1a allows.

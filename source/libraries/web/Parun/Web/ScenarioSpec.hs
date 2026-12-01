@@ -5,6 +5,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified GHC.Stack as Stack
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Load as Load
@@ -24,12 +25,14 @@ import qualified Parun.Web.HistorySpec as HistorySpec
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Parun.Web.Scenario as Web.Scenario
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Scenario" $ do
-  let parsed = either (error . Text.unpack) id . Load.parse . Encoding.encodeUtf8 . Text.pack
+  let parsed :: (Stack.HasCallStack) => String -> Scenario.Type.Scenario
+      parsed = either (error . Text.unpack) id . Load.parse . Encoding.encodeUtf8 . Text.pack
       -- Two seats on a board, two positions on one turn.
       board = parsed "{\"description\":\"A board.\",\"board\":{\"active\":\"alice\",\"step\":\"BeginningOfCombat\",\"seats\":[{\"name\":\"alice\"},{\"name\":\"bob\"}]},\"timeline\":[{\"turn\":1,\"step\":\"BeginningOfCombat\",\"player\":\"alice\",\"check\":{\"Defenders\":{\"players\":[\"bob\"]}}},{\"turn\":1,\"step\":\"BeginningOfCombat\",\"player\":\"alice\",\"check\":{\"Defenders\":{\"players\":[\"bob\"]}}}]}"
       entrant label deck = Entrant.MkEntrant (Label.MkLabel (Text.pack label)) (fmap Text.pack deck) GraveyardOrder.Indifferent
+      dealt :: Scenario.Type.Scenario
       dealt = board {Scenario.Type.start = Start.FromDecks GameSettings.plain (NonEmpty.fromList [entrant "player1" ["Name: Elves", "20 Forest"], entrant "player2" ["20 Swamp"]]) Nothing}
       alice = PlayerId.MkPlayerId 0
       bob = PlayerId.MkPlayerId 1
@@ -57,7 +60,8 @@ spec s = Spec.describe s "Parun.Web.Scenario" $ do
 
   Spec.describe s "importedOf" $ do
     Spec.it s "keeps a downloaded game's file as a game imported: each seat a person's, in its last entry's turn, with no result" $ do
-      let imported = either (error . Text.unpack) (Web.Scenario.importedOf 5 60 (Text.pack "build")) (History.scenarioOf HistorySpec.scenario)
+      let imported :: History.Game
+          imported = either (error . Text.unpack) (Web.Scenario.importedOf 5 60 (Text.pack "build")) (History.scenarioOf HistorySpec.scenario)
       Spec.assertEqWith s "imported" (History.imported imported) True
       Spec.assertEqWith s "when" (History.key imported, History.offset imported, History.build imported) (Text.pack "5", 60, Text.pack "build")
       Spec.assertEqWith s "turn" (History.turns imported) 7

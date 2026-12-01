@@ -13,6 +13,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.GameEvent as GameEvent.Codec
 import qualified Parun.Codec.GameState as GameState.Codec
@@ -87,10 +88,10 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
-roundTrip :: (Applicative m, Eq a, Show a) => Spec.Spec m n -> String -> (a -> Value.Value) -> (Value.Value -> Either Text a) -> a -> m ()
+roundTrip :: (Stack.HasCallStack, Applicative m, Eq a, Show a) => Spec.Spec m n -> String -> (a -> Value.Value) -> (Value.Value -> Either Text a) -> a -> m ()
 roundTrip s label enc dec x = Spec.assertEqWith s label (dec (enc x)) (Right x)
 
-spec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 spec s registry corpus = Spec.describe s "Parun.Codec (integration)" $ do
   gameStateRoundTripSpec s registry corpus
   -- Keyword's own per-constructor coverage, including the payload-bearing
@@ -312,9 +313,10 @@ noZombiesOnBattlefield =
 -- The per-field shapes ARE pinned by literals, in the 110-odd Parun.Codec.XSpec
 -- modules. What these cases add is the one thing those cannot: that every field
 -- is carried, in a state the engine really built.
-gameStateRoundTripSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+gameStateRoundTripSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 gameStateRoundTripSpec s registry corpus = do
-  let roundTrips label gs = do
+  let roundTrips :: (Stack.HasCallStack) => String -> GameState.GameState -> IO ()
+      roundTrips label gs = do
         resolve <- corpusResolver s corpus
         let c = GameState.Codec.codec resolve
         Common.assertMatchesSchema s c gs
@@ -645,7 +647,7 @@ gameStateRoundTripSpec s registry corpus = do
 -- hands the answer in instead; this is that caller. Keyed by every face name,
 -- which is what Parun.Registry.index keys too, so a split card resolves under
 -- either half.
-corpusResolver :: Spec.Spec IO n -> [(FilePath, Either Text.Text Card.Type.Card)] -> IO (CardName.Type.CardName -> Maybe Card.Type.Card)
+corpusResolver :: (Stack.HasCallStack) => Spec.Spec IO n -> [(FilePath, Either Text.Text Card.Type.Card)] -> IO (CardName.Type.CardName -> Maybe Card.Type.Card)
 corpusResolver s corpus = do
   ps <- S.allPrintings s corpus
   let cards =

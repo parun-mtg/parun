@@ -11,6 +11,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
@@ -36,7 +37,7 @@ import qualified Parun.Types.Zone as Zone
 -- Secret Door's one activated ability, "{4}{U}: Venture into the dungeon.
 -- Activate only as a sorcery." Taken off the printing rather than rebuilt, so the
 -- case exercises the card file.
-ventureAbility :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+ventureAbility :: (Stack.HasCallStack) => Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ventureAbility printing = case concatMap Face.activatedAbilities (Card.faces (Printing.card printing)) of
   ab : _ -> ab
   [] -> error "Secret Door has no activated ability"
@@ -78,7 +79,7 @@ dungeonBoard island door dungeons lands =
       owned p = p {Player.dungeons = Set.fromList dungeonIds}
    in (doorId, g2 {GameState.players = Map.adjust owned S.alice (GameState.players g2)})
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Dungeon" $ do
   -- CR 309.4c: "each room ability is controlled by the player who owns the
   -- dungeon card", whoever's turn it is. alice's venture resolves on bob's turn,

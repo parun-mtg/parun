@@ -13,6 +13,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
@@ -65,7 +66,7 @@ withInvalidUtf8Corpus label action = do
 -- Takes the build itself rather than any IO action: fileRegistry's result is
 -- polymorphic in the lookup monad, and a case that only ever throws never
 -- settles it, so naming Registry IO here is what makes these calls unambiguous.
-expectException :: (Exception.Exception e, Eq e) => Spec.Spec IO n -> String -> e -> IO (Registry.Registry IO) -> IO ()
+expectException :: (Stack.HasCallStack, Exception.Exception e, Eq e) => Spec.Spec IO n -> String -> e -> IO (Registry.Registry IO) -> IO ()
 expectException s label expected action = do
   result <- Exception.try action
   case result of
@@ -74,7 +75,7 @@ expectException s label expected action = do
 
 -- The problems an InvalidCorpus carries, for the cases that assert on their
 -- content: the lookup or enumeration that reached them must answer one.
-problemsOf :: Spec.Spec IO n -> String -> IO (Either InvalidCorpus.InvalidCorpus a) -> IO [String]
+problemsOf :: (Stack.HasCallStack) => Spec.Spec IO n -> String -> IO (Either InvalidCorpus.InvalidCorpus a) -> IO [String]
 problemsOf s label action = do
   result <- action
   case result of
@@ -90,7 +91,7 @@ found = fmap (fmap Maybe.isJust)
 faceNames :: Card.Type.Card -> [CardName.CardName]
 faceNames = fmap Face.name . NonEmpty.toList . Card.Type.faces
 
-spec :: (Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> n ()
 spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   Spec.it s "a card loads by its real name" $ do
     piker <- S.pikerJson dataRoot
@@ -134,7 +135,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- once per occurrence, which would read as the card claiming the name twice.
   Spec.it s "a name whose words recur in its file's name reaches that file once" $ do
     waxWane <- S.waxWaneJson dataRoot
-    let recurring = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax Wane\"") waxWane
+    let recurring :: Text.Text
+        recurring = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax Wane\"") waxWane
     Spec.assertBool s (recurring /= waxWane) "the fixture's back face was actually renamed"
     withCorpus "recurring" [("wax-wax-wane.json", recurring)] $ \_ registry -> do
       byWord <- found (Registry.named registry "Wax")
@@ -250,7 +252,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- (Parun.PreparationSpec's Seed Suture case).
   Spec.it s "CR 723.4 a name two cards hold only as an alternative is no card's" $ do
     aviator <- S.aviatorJson dataRoot
-    let other = Text.replace (Text.pack "\"name\": \"Encouraging Aviator\"") (Text.pack "\"name\": \"Other Aviator\"") aviator
+    let other :: Text.Text
+        other = Text.replace (Text.pack "\"name\": \"Encouraging Aviator\"") (Text.pack "\"name\": \"Other Aviator\"") aviator
     Spec.assertBool s (other /= aviator) "the fixture's front face was actually renamed"
     withCorpus "shared-alternative" [("encouraging-aviator-jump.json", aviator), ("other-aviator-jump.json", other)] $ \_ registry -> do
       byShared <- Registry.named registry "Jump"
@@ -265,7 +268,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- that offends a lint must not be a card file parun ships.
   Spec.it s "a lookup reaching a card that repeats a face name fails, naming it" $ do
     waxWane <- S.waxWaneJson dataRoot
-    let selfRepeating = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax\"") waxWane
+    let selfRepeating :: Text.Text
+        selfRepeating = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax\"") waxWane
     withCorpus "self-repeating" [("wax-wane.json", selfRepeating)] $ \root registry -> do
       problems <- problemsOf s "self-repeating" (Registry.named registry "Wax")
       Spec.assertBool s (any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the file: " <> show problems)
@@ -289,7 +293,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- formatting changes under it.
   Spec.it s "CR 400.1 a lookup reaching a card dividing a shared zone between players fails" $ do
     nightmare <- S.nightmareJson dataRoot
-    let divided =
+    let divided :: Text.Text
+        divided =
           Text.replace
             (Text.pack "\"value\": \"AnyPlayer\"")
             (Text.pack "\"value\": \"You\"")

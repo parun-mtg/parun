@@ -1,12 +1,13 @@
 module Parun.Codec.MentoredSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Mentored as Mentored
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Mentored" $ do
   -- CR 702.134a. BOTH keys are an ObjectId, so the fixture names them
   -- differently on purpose: only an asymmetric case catches a codec that

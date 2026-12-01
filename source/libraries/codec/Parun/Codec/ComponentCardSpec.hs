@@ -1,5 +1,6 @@
 module Parun.Codec.ComponentCardSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ComponentCard as ComponentCard
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -9,7 +10,7 @@ import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ComponentCard" $ do
   Spec.it s "a bare printing" $
     Common.assertCodec

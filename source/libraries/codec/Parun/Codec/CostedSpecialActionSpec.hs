@@ -1,12 +1,13 @@
 module Parun.Codec.CostedSpecialActionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction.Type
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostedSpecialAction" $ do
   Spec.it s "Unlock" $
     Common.assertCodec

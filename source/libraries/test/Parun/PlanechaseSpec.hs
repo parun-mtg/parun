@@ -16,6 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import Parun.CastProhibitionSpec (playEveryLand)
 import qualified Parun.Engine.Action as Action
@@ -99,7 +100,7 @@ import qualified Parun.Types.TurnMarker as TurnMarker
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
   -- CR 103.7 through the whole of Setup.newGame: after the opening hands, the
   -- starting player's top planar card is face up and the rest stay in the deck.
@@ -781,7 +782,7 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
 
 -- CR 901.14, Grand Melee Planechase: eight seats unless said, range 1 and two
 -- turn markers, at seats 0 and 4 (CR 807.2a, 807.4b), seat 0's turn worked.
-grandMeleeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+grandMeleeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 grandMeleeSpec s registry = Spec.describe s "CR 901.14" $ do
   -- CR 901.14a through the whole of Setup.newGame, seated at random (CR
   -- 807.3): each marker holder's top plane is face up, theirs to control.
@@ -967,7 +968,7 @@ registersOf n gs
 -- seat named bringing a planar deck stacked in the order named, top first,
 -- twenty Forests in every library, and each marker holder's starting plane face
 -- up under their marker (CR 901.14a). No opening hands.
-meleePlanarBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
+meleePlanarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
 meleePlanarBoard s registry n seats = do
   forest <- S.printingOf s registry "Forest"
   planar <- traverse (\(pid, order) -> (\planes -> (pid, Map.fromSet (const 1) (Set.fromList planes))) <$> traverse (S.printingOf s registry) order) seats
@@ -989,7 +990,7 @@ meleePlanarBoard s registry n seats = do
 --
 -- Every board has The Caldaia face up, six Mountains and the creature in
 -- alice's hand, so a negative cannot be a shortage.
-carrySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+carrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 carrySpec s registry = Spec.describe s "CR 400.7b" $ do
   Spec.it s "CR 400.7b a Hill Giant cast for The Caldaia's blitz has haste, is sacrificed at the end step and draws; hard-cast it does neither" $ do
     (giantId, board) <- caldaiaBoard s registry "Hill Giant" []
@@ -1049,7 +1050,7 @@ carrySpec s registry = Spec.describe s "CR 400.7b" $ do
 
 -- alice on turn with The Caldaia face up, six Mountains, `creature` and a
 -- Mountain to discard in hand, and `others` on her battlefield.
-caldaiaBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> [String] -> m (ObjectId.ObjectId, GameState.GameState)
+caldaiaBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> [String] -> m (ObjectId.ObjectId, GameState.GameState)
 caldaiaBoard s registry creature others = do
   mountain <- S.printingOf s registry "Mountain"
   card <- S.printingOf s registry creature
@@ -1076,7 +1077,7 @@ paying wanted p = case p of
   _ -> S.identityAnswer p
 
 -- Cast `oid` for alice paying `wanted`, and resolve it.
-castPaying :: [ManaSymbol.ManaSymbol] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castPaying :: (Stack.HasCallStack) => [ManaSymbol.ManaSymbol] -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castPaying wanted oid gs = S.runPure (paying wanted) (S.runPure (paying wanted) gs (S.cast S.alice oid)) (Stack.resolveTop >> Engine.settleForPriority)
 
 -- `n` steps on from the precombat main phase, attacking with everything: eight
@@ -1102,7 +1103,7 @@ velociraptorProwl = Keyword.Prowl (Cost.Type.MkCost (Just (ManaCost.MkManaCost [
 
 -- alice's five Islands, and Path of the Enigma and two Forests in her hand, in
 -- her main phase.
-enigmaBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> m (ObjectId.ObjectId, GameState.GameState)
+enigmaBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> m (ObjectId.ObjectId, GameState.GameState)
 enigmaBoard s registry gs = do
   island <- S.printingOf s registry "Island"
   forest <- S.printingOf s registry "Forest"
@@ -1148,7 +1149,7 @@ cardName = Just . CardName.MkCardName . Text.pack
 -- A two-player board with alice's planar deck stacked in the order named, top
 -- first, the top one face up (CR 103.7), and twenty Forests in each library.
 -- No opening hands are drawn, so both hands are empty.
-planarBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
+planarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
 planarBoard s registry order = do
   forest <- S.printingOf s registry "Forest"
   planes <- traverse (S.printingOf s registry) order
@@ -1162,7 +1163,7 @@ planarBoard s registry order = do
 -- A board seated in the order named, each seat's planar deck stacked in the
 -- order named, top first, and `starter`'s top card face up (CR 103.7). Twenty
 -- Forests in each library; no opening hands.
-seatedPlanarBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
+seatedPlanarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
 seatedPlanarBoard s registry starter seats = do
   forest <- S.printingOf s registry "Forest"
   decks <- traverse (\(pid, order) -> (\planes -> (pid, (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))})) <$> traverse (S.printingOf s registry) order) seats
@@ -1176,7 +1177,7 @@ seatedPlanarBoard s registry starter seats = do
 -- named and each seat bringing the planar cards named, the communal deck stacked
 -- in `order`, top first, and `starter`'s turn-up face up (CR 103.7). Twenty
 -- Forests in each library; no opening hands.
-communalBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> [String] -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
+communalBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> [String] -> [(PlayerId.PlayerId, [String])] -> m GameState.GameState
 communalBoard s registry starter order seats = do
   forest <- S.printingOf s registry "Forest"
   decks <- traverse (\(pid, brought) -> (\planes -> (pid, (Deck.fromCards (Map.singleton forest 20)) {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromSet (const 1) (Set.fromList planes))})) <$> traverse (S.printingOf s registry) brought) seats
@@ -1233,7 +1234,7 @@ rolling n p = case p of
 -- Spatial Merging's board: alice on Tazeem rolls the Planeswalker symbol and
 -- encounters Spatial Merging, answering its bottom arrangement of the two
 -- revealed phenomena reversed.
-spatialMerging :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+spatialMerging :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 spatialMerging s registry = do
   board <- planarBoard s registry ["Tazeem", "Spatial Merging", "Mutual Epiphany", "Panopticon", "Fixed Point in Time", "The Dining Car", "Orzhova"]
   let answer :: Prompt.Prompt r -> r
@@ -1245,7 +1246,7 @@ spatialMerging s registry = do
 -- Interplanar Tunnel's board: alice on Tazeem rolls the Planeswalker symbol
 -- and encounters Interplanar Tunnel, choosing Panopticon from among the
 -- revealed planes and answering the random order reversed.
-interplanarTunnel :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+interplanarTunnel :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 interplanarTunnel s registry = do
   board <- planarBoard s registry ["Tazeem", "Interplanar Tunnel", "Orzhova", "Mutual Epiphany", "Grixis", "Panopticon", "Fixed Point in Time", "Naya", "Akoum", "Unyaro"]
   let nameOf oid = fmap Face.name (Game.faceOf oid board)
@@ -1278,7 +1279,7 @@ rollAndResolve n gs = S.runPure (rolling n) gs (Planechase.roll S.manaPerformer 
 -- for the most point counters creates three Treasure tokens and draws three
 -- cards. Then remove all point counters from each player. / Whenever Chaos
 -- ensues, proliferate for each Pirate you control."
-raidersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+raidersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 raidersSpec s registry = Spec.describe s "Raiders' Allegiance" $ do
   -- Four seats; alice's Goblin Piker deals combat damage to bob and carol and
   -- noncombat damage to dave, then her second main phase begins.
@@ -1366,7 +1367,7 @@ raidersSpec s registry = Spec.describe s "Raiders' Allegiance" $ do
 -- (Panopticon), "When you planeswalk away from" (Orzhova, CR 603.10g's
 -- look-back) and "until a player planeswalks" (Agyrem). Oracle text checked on
 -- Scryfall, 2026-10-17.
-planeswalkSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+planeswalkSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
   -- Panopticon: "When you planeswalk to Panopticon, draw a card." alice rolls
   -- the Planeswalker symbol off Academy at Tolaria West; the pair is Panopticon

@@ -46,6 +46,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Card as Card
@@ -130,7 +131,7 @@ aimedAmong recipients p = case p of
 -- copy's {U} and combat about to start. The Piker is Jump's target and is
 -- otherwise inert: it never attacks, and nothing else on the board grants
 -- anything.
-aviatorDuel :: Board.Board
+aviatorDuel :: (Stack.HasCallStack) => Board.Board
 aviatorDuel =
   S.duel
     S.beginningOfCombat
@@ -146,12 +147,12 @@ aviatorDuel =
 attackScript :: Seq.Seq Timed.Timed
 attackScript = S.turn 1 [S.on S.declareAttackers S.alice (S.attack [S.aliasRef "aviator"])]
 
-aliasOrFail :: (Monad m) => Spec.Spec m n -> Staged.Staged -> String -> m ObjectId.ObjectId
+aliasOrFail :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Staged.Staged -> String -> m ObjectId.ObjectId
 aliasOrFail s built name = case Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built) of
   Nothing -> Spec.assertFailure s ("the board omitted the " <> name <> " alias")
   Just oid -> pure oid
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Preparation" $ do
   -- CR 723.4: "in every zone, a preparation card has only its normal
   -- characteristics." Stricter than either sibling layout -- CR 716.4 and CR

@@ -1,6 +1,7 @@
 module Parun.Codec.DamageTriggerSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamageTrigger as DamageTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -14,7 +15,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageTrigger" $ do
   -- Spirit Link's host: any kind, any recipient, so no defaulted key.
   Spec.it s "the defaults write no key" $

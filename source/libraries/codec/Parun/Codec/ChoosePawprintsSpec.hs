@@ -3,13 +3,14 @@ module Parun.Codec.ChoosePawprintsSpec where
 import qualified Data.Either as Either
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChoosePawprints as ChoosePawprints
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChoosePawprints" $ do
   -- CR 700.2i (data/cards/season-of-loss.json).
   Spec.it s "MkChoosePawprints" $

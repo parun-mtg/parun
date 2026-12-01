@@ -60,6 +60,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
@@ -137,7 +138,7 @@ joinedName = CardName.MkCardName (Text.pack "Roaring Furnace//Steaming Sauna")
 --
 -- Returns the Room's id in alice's hand.
 setUp ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -309,7 +310,7 @@ activateKeys keys keysId answer gs =
   let activated = snd (Engine.runGamePure answer gs (Activate.activateAbility S.alice keysId (lockAbility keys)))
    in resolveAll (settle (snd (Engine.runGamePure answer activated Stack.resolveTop)))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Room" $ do
   -- CR 709.5's first words are "Some split cards are permanent cards with a
   -- single shared type line", so off the battlefield a Room is CR 709.4's split

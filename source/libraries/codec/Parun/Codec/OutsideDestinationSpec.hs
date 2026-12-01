@@ -1,11 +1,12 @@
 module Parun.Codec.OutsideDestinationSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.OutsideDestination as OutsideDestination
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.OutsideDestination" $ do
   Spec.it s "Hand" $
     Common.assertCodec

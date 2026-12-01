@@ -2,6 +2,7 @@ module Parun.Codec.GameSettingsSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GameSettings as GameSettings
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -15,7 +16,7 @@ import qualified Parun.Types.RuleFamily as RuleFamily
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.GameSettings" $ do
   -- CR 103: a two-player game, which uses no option at all -- CR 800.2's
   -- options being ones a multiplayer game adds.

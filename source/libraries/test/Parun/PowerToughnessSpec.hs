@@ -40,6 +40,7 @@ import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Game as Game
@@ -96,7 +97,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PowerToughness" $ do
   Spec.it s "CR 604.3 the seed carries the CDA as QUANTITIES, with the printed star substituted" $ do
     -- CR 707.2a: a copy acquires the ABILITY, so what the seed (and therefore
@@ -517,7 +518,7 @@ spec s registry = Spec.describe s "Parun.Engine.PowerToughness" $ do
 -- by an ability, so CR 305.7 leaves the numbers alone and rule 208.5 never
 -- reaches it. Its 2 is also the one number on this board that no other
 -- assertion's expected value could be confused with.
-ashayaBloodMoonSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+ashayaBloodMoonSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ashayaBloodMoonSpec s registry = Spec.describe s "Ashaya, Soul of the Wild under Blood Moon" $ do
   -- The fixture's live half: with the CDA intact Ashaya counts five lands --
   -- three Mountains, herself, and the Piker she animated -- so a 5/5 here is
@@ -532,7 +533,7 @@ ashayaBloodMoonSpec s registry = Spec.describe s "Ashaya, Soul of the Wild under
 -- Ashaya's ability names: they pay Blood Moon's {2}{R}, and being BASIC they
 -- are the half of the board Blood Moon does not touch.
 ashayaBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -573,7 +574,7 @@ ashayaBoard s registry = do
 -- there, exactly as it does for a set holding a member with no value -- which is
 -- why the case below reads the board before and after rather than trusting one
 -- state.
-witheringComparisonSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+witheringComparisonSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 witheringComparisonSpec s registry = Spec.describe s "CR 208.5 inside the layer fold" $ do
   -- The fixture's live half. No creature alice controls is a Mountain yet -- they
   -- are Forests, by Ashaya's second sentence -- so the count is over nothing,
@@ -608,7 +609,7 @@ witheringComparisonSpec s registry = Spec.describe s "CR 208.5 inside the layer 
 --
 -- Returns Blood Moon, Ashaya, the Giant, bob's Piker and the board.
 witheringBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -642,7 +643,7 @@ witheringBoard s registry = do
 -- The Piker is the guard against an anthem that pumps nothing: it is under the
 -- same Blood Moon, its 2/1 is printed rather than defined, and 3/2 is a pair no
 -- other permanent on this board wears.
-gloriousAnthemAshayaSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+gloriousAnthemAshayaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gloriousAnthemAshayaSpec s registry = Spec.describe s "Glorious Anthem on Ashaya under Blood Moon" $ do
   -- The fixture's live half: before Blood Moon her characteristic-defining
   -- ability is intact, counting three Mountains, herself and the Piker, and the
@@ -656,7 +657,7 @@ gloriousAnthemAshayaSpec s registry = Spec.describe s "Glorious Anthem on Ashaya
 -- ashayaBoard plus Glorious Anthem on the battlefield. Returns Blood Moon,
 -- Ashaya, the Piker and the board.
 anthemAshayaBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -695,7 +696,7 @@ anthemAshayaBoard s registry = do
 -- CR 613.8a clause (b) is what orders the two: applying the anthem changes what
 -- the comparison does to the Piker, so the anthem goes first and the comparison
 -- reads her pumped power.
-witheringAnthemSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+witheringAnthemSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 witheringAnthemSpec s registry = Spec.describe s "CR 208.5 mid-fold under an anthem" $ do
   -- The fixture's live half. Alice's four lands (three Mountains and Ashaya
   -- herself, a Forest by her own second sentence) make her a 4/4, and the anthem
@@ -722,7 +723,7 @@ witheringAnthemSpec s registry = Spec.describe s "CR 208.5 mid-fold under an ant
 --
 -- Returns Blood Moon, Ashaya, bob's Piker and the board.
 witheringAnthemBoard ::
-  (Monad m) =>
+  (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
   Registry.Registry m ->
   m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -756,7 +757,7 @@ witheringAnthemBoard s registry = do
 -- by pumping the wrong creature.
 --
 -- The cast trigger on the same card is Parun.TriggerSpec's.
-handOfThePraetorsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+handOfThePraetorsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 handOfThePraetorsSpec s registry = Spec.describe s "Hand of the Praetors" $ do
   -- THE case, and the "other" half beside it: the Elf grows and the Hand, which
   -- also has infect and is also a creature alice controls, does not grow itself.
@@ -809,7 +810,7 @@ handOfThePraetorsSpec s registry = Spec.describe s "Hand of the Praetors" $ do
 --
 -- The counter half of the same entry rewrite is Shimatsu the Bloodcloaked's, in
 -- data/scenarios/replacement/.
-woodElementalSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+woodElementalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 woodElementalSpec s registry = Spec.describe s "Wood Elemental" $ do
   -- CR 604.3: a characteristic-defining ability functions in all zones, so the
   -- card in hand has a power and a toughness to report -- and no number of
@@ -844,7 +845,7 @@ newestNamed wanted gs =
 -- Count over Scope.InHistory SpellCast, read live by CR 604.2. bob's cast is on
 -- the log beside alice's first, so an engine counting every caster's spells
 -- reads 4/4 before alice's second.
-brightspearZealotSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+brightspearZealotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 brightspearZealotSpec s registry =
   Spec.describe s "Brightspear Zealot" . Spec.it s "CR 604.2 +2/+0 once YOU have cast two spells this turn, and an opponent's cast is not one" $ do
     zealot <- S.printingOf s registry "Brightspear Zealot"
@@ -896,7 +897,7 @@ brightspearZealotSpec s registry =
 -- differently than a continuous effect from a static ability") is the rule that
 -- keeps the two apart, and the observable difference -- the bonus comes BACK --
 -- is data/scenarios/power-toughness/cr-613-1d-a-convincing-mirage-d-forest-stops-being-one-and-the-pump-stops-with-it.json.
-kirdApeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+kirdApeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 kirdApeSpec s registry = Spec.describe s "Kird Ape" $ do
   -- Both halves of the clause on one board, with a permanent ENTERING between the
   -- two assertions. Asserting only the second half would pass for an engine that
@@ -934,7 +935,7 @@ kirdApeSpec s registry = Spec.describe s "Kird Ape" $ do
 -- "you" and Knight of Grace's names no player at all, so the Count's filter is
 -- bare and its InZone scope (CR 400.1's shared battlefield, with Relative AnyPlayer) does
 -- all the sweeping.
-knightOfGraceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+knightOfGraceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 knightOfGraceSpec s registry = Spec.describe s "Knight of Grace" $ do
   -- Both halves of the clause on one board, with the black permanent ENTERING
   -- between the two assertions (Kird Ape's first case's rationale): asserting only
@@ -974,7 +975,7 @@ knightOfGraceSpec s registry = Spec.describe s "Knight of Grace" $ do
 -- one board: each Knight is the other's condition, and a filter transcribed from
 -- the mirror without the swap reads the Malice as a 3/2 on the board where it
 -- stands alone.
-knightOfMaliceSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+knightOfMaliceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 knightOfMaliceSpec s registry = Spec.describe s "Knight of Malice" $ do
   Spec.it s "CR 604.2 a 2/2 with no white permanent, and a 3/2 once ANY player controls one" $ do
     malice <- S.printingOf s registry "Knight of Malice"
@@ -997,7 +998,7 @@ knightOfMaliceSpec s registry = Spec.describe s "Knight of Malice" $ do
 --
 -- The card's second line, the CR 603.6 from-anywhere graveyard trigger, is
 -- Parun.TriggerSpec's half.
-serraAvatarSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+serraAvatarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 serraAvatarSpec s registry = Spec.describe s "Serra Avatar" $ do
   -- CR 707.2a again, for the reason Tarmogoyf's seed test above states: what the
   -- seed holds must be the unevaluated quantity, not a number frozen at entry.
@@ -1026,7 +1027,7 @@ serraAvatarSpec s registry = Spec.describe s "Serra Avatar" $ do
 -- The magnitude is a Quantity.ManaCount, which counts a MANA POOL rather than a
 -- zone: CR 400.1 lists seven zones and the pool is none of them, and CR 106.4
 -- gives it its own existence attached to a player.
-omnathSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+omnathSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 omnathSpec s registry = Spec.describe s "Omnath, Locus of Mana" $ do
   Spec.it s "CR 613.4c an empty pool adds nothing, so Omnath is its printed 1/1" $ do
     omnath <- S.printingOf s registry "Omnath, Locus of Mana"
@@ -1134,7 +1135,7 @@ tapAll oids gs = List.foldl' (\g oid -> S.runPure S.identityAnswer g (S.tapForMa
 -- -- all players rather than the opponents gives 20, the least rather than the
 -- greatest gives 7, a sum gives 17, and rounding down gives 10 where the card
 -- gives 11.
-malignusSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+malignusSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 malignusSpec s registry = Spec.describe s "Malignus" $ do
   -- CR 707.2a, the Tarmogoyf and Serra Avatar seed tests' reason: what the seed
   -- holds is the unevaluated quantity, so a copy acquires the ability rather
@@ -1244,7 +1245,7 @@ exiledNamed name gs =
   let matches oid = maybe False (\f -> Face.name f == CardName.MkCardName (Text.pack name)) (Game.faceOf oid gs)
    in filter matches (Set.toList (GameState.exile gs))
 
-ingesterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ingesterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ingesterSpec s registry = Spec.describe s "Phyrexian Ingester" $ do
   -- THE PROVING CASE. Power and toughness are asserted together and take
   -- DIFFERENT amounts, and the assertion runs on the finished projection rather
@@ -1315,7 +1316,7 @@ picksSecondCard p = case p of
 -- Its third ability, "whenever this creature deals combat damage, you may
 -- sacrifice it. If you do, you may cast the exiled card without paying its mana
 -- cost", is TriggerCondition.DealsDamage over a CR 118.12 pay gate.
-livingLoreSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+livingLoreSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 livingLoreSpec s registry = Spec.describe s "Living Lore" $ do
   -- CR 510.1c: a blocked Living Lore deals its combat damage to its blocker
   -- alone, and that fires the third ability. Silent Arbiter (1/5) survives the
@@ -1331,7 +1332,7 @@ livingLoreSpec s registry = Spec.describe s "Living Lore" $ do
 
 -- Living Lore enters exiling a lone Day of Judgment (a 4/4), then attacks bob,
 -- whose Silent Arbiter blocks it; `decision` answers the sacrifice.
-livingLoreCombat :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> PaymentDecision.PaymentDecision -> m GameState.GameState
+livingLoreCombat :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PaymentDecision.PaymentDecision -> m GameState.GameState
 livingLoreCombat s registry decision = do
   livingLore <- S.printingOf s registry "Living Lore"
   island <- S.printingOf s registry "Island"
@@ -1372,7 +1373,7 @@ livingLoreCombat s registry decision = do
 -- CR 608.2f sweep, the Ghoul moved first, so the Bear is still in the graveyard
 -- while the Ghoul's exile is offered. The answerer takes every card offered, so
 -- an offer that wrongly held the Bear would exile it.
-suturedGhoulSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+suturedGhoulSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 suturedGhoulSpec s registry = Spec.describe s "Sutured Ghoul" $ do
   Spec.it s "CR 614.13a a creature card entering beside it is no candidate for its exile" $ do
     ghoul <- S.printingOf s registry "Sutured Ghoul"
@@ -1430,7 +1431,7 @@ boxesOfNamed name gs = fmap (`S.powerToughnessOf` gs) (Scenario.namedObjects Exi
 -- cr-701-10c-107-1b-doubling-a-power-below-zero-modifies-it-downwards is that
 -- branch, and cr-107-1b-plus-x-where-x-is-a-power-below-zero-adds-zero the
 -- floored X beside it.
-unleashFurySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+unleashFurySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 unleashFurySpec s registry = Spec.describe s "Unleash Fury" $ do
   -- THE PROVING CASE, and the reason an anthem is on the board: the power
   -- doubled is the one the layer fold has already produced, not the printed box.
@@ -1468,7 +1469,7 @@ unleashFurySpec s registry = Spec.describe s "Unleash Fury" $ do
 -- Filter.IsAttachedTo Evaluated's producers: a CR 613.4c pump whose count is of
 -- what is attached to EACH creature it affects, not to its own source. Oracle
 -- text re-fetched from Scryfall 2026-09-29 for all four.
-attachedToEachSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attachedToEachSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attachedToEachSpec s registry = Spec.describe s "attached to it" $ do
   -- Bruenor Battlehammer {2}{R}{W} 5/3: "Each creature you control gets +2/+0
   -- for each Equipment attached to it." Golem-Skin Gauntlets: "Equipped creature

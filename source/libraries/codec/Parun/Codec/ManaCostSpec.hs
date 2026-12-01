@@ -1,5 +1,6 @@
 module Parun.Codec.ManaCostSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaCost" $ do
   Spec.it s "MkManaCost" $
     Common.assertCodec

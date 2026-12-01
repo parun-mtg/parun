@@ -7,6 +7,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
 import qualified Parun.Engine.Expiry as Expiry
@@ -86,7 +87,7 @@ settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority
 settleAndResolve :: GameState.GameState -> GameState.GameState
 settleAndResolve gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Event" $ do
   Spec.it s "CR 614: with Rest in Peace out, a creature sent to the graveyard is exiled" $ do
     restInPeace <- S.printingOf s registry "Rest in Peace"

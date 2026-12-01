@@ -6,6 +6,7 @@
 module Parun.Codec.AttackCostSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackCost as AttackCost
 import qualified Parun.Codec.AttackCostScope as AttackCostScope
 import qualified Parun.Codec.PerCreature as PerCreature
@@ -38,7 +39,7 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackCost" $ do
   -- The subject is every creature, since only a creature can be declared as an
   -- attacker, and the cost is ONE attacker's share (CR 508.1h totals them).

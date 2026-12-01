@@ -1,5 +1,6 @@
 module Parun.Codec.DeclarationTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -15,7 +16,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DeclarationTrigger" $ do
   -- Boggart Prankster's "whenever you attack".
   Spec.it s "no count writes no key" $

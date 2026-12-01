@@ -1,11 +1,12 @@
 module Parun.Codec.DiscardWaySpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DiscardWay as DiscardWay
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DiscardWay as DiscardWay
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DiscardWay" $ do
   Spec.it s "Cycled" $
     Common.assertCodec

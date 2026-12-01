@@ -7,6 +7,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Replay as Replay
@@ -25,7 +26,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Driver" $ do
   Spec.it s "each seat's prompts reach that seat's answerer, and chance reaches the fallback" $ do
     matchup <- S.redRed (S.printingOf s registry)

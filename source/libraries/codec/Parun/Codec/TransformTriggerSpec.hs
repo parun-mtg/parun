@@ -1,5 +1,6 @@
 module Parun.Codec.TransformTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TransformTrigger as TransformTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TransformTrigger" $ do
   Spec.it s "writes no key for the defaults" $
     Common.assertCodec s TransformTrigger.codec TransformTrigger.defaultValue " {} "

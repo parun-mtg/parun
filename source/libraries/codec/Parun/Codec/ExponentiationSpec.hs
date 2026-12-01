@@ -1,6 +1,7 @@
 module Parun.Codec.ExponentiationSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Exponentiation as Exponentiation
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
@@ -15,7 +16,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (Exponentiation.Exponentiation Quantity.Quantity)
 codec = Exponentiation.codec Quantity.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Exponentiation" $ do
   -- CR 107.1: Mathemagics' 2 to the X.
   Spec.it s "MkExponentiation" $

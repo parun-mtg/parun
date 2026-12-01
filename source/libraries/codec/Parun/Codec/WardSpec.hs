@@ -1,6 +1,7 @@
 module Parun.Codec.WardSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Ward as Ward
 import qualified Parun.JsonCodec.Codec as Codec
@@ -24,7 +25,7 @@ import qualified Parun.Types.Ward as Ward
 codec :: Codec.Codec (Ward.Ward Keyword.Keyword)
 codec = Ward.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Ward" $ do
   -- CR 702.21a: a printed cost, so perEach is Nothing and stays off the wire.
   Spec.it s "MkWard" $

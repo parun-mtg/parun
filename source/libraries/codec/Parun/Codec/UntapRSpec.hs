@@ -1,5 +1,6 @@
 module Parun.Codec.UntapRSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Effect as Effect
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
@@ -13,7 +14,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.UntapR" $ do
   -- CR 122.1d: every untap.
   Spec.it s "MkUntapR (any untap)" $

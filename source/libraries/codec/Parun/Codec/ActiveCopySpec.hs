@@ -2,6 +2,7 @@ module Parun.Codec.ActiveCopySpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveCopy as ActiveCopy
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -12,7 +13,7 @@ import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveCopy" $ do
   -- Mirrorweave's row, over two subjects. `source` and the two subjects are all
   -- distinct ObjectIds, so a swap cannot pass; "until end of turn" arms CR

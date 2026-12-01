@@ -1,6 +1,7 @@
 module Parun.Codec.EntryRestrictionSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryRestriction as EntryRestriction
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.EntryRestriction as EntryRestriction
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryRestriction" $ do
   -- Grafdigger's Cage's first sentence (CR 400.4a / CR 101.2), spelled exactly as
   -- data/cards/grafdiggers-cage.json spells it: the two origin zones are what

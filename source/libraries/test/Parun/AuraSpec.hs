@@ -33,6 +33,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -127,7 +128,7 @@ aimedAtObject oid p = case p of
 -- and CR 704.5n's detach-rather-than-bury state-based action; see #193. The
 -- Reattach group below is the same keyword action aimed the other way, at a
 -- permanent the effect TARGETS rather than at its own source.
-equipmentSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+equipmentSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 equipmentSpec s registry = Spec.describe s "Equipment" $ do
   -- CR 301.5a: "The creature an Equipment is attached to is called the
   -- 'equipped creature'." CR 301.5f makes the phrase name a creature and not
@@ -419,7 +420,7 @@ equipmentSpec s registry = Spec.describe s "Equipment" $ do
 -- The Arbor is left UNTAPPED and is never tapped by any case below: Darksteel
 -- Garrison's own "whenever fortified land becomes tapped" trigger would
 -- otherwise fire and put a second object on the stack.
-fortifyBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+fortifyBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 fortifyBoard s registry = do
   forest <- S.printingOf s registry "Forest"
   dryadArbor <- S.printingOf s registry "Dryad Arbor"
@@ -466,7 +467,7 @@ protectionFromArtifacts = Keyword.Protection Protection.MkProtection {Protection
 -- protection from artifacts until end of turn.", same fetch) is the grant. The
 -- Garrison is a colorless artifact, so "artifacts" is the one quality of it a
 -- printed card can name.
-fortificationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fortificationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fortificationSpec s registry = Spec.describe s "Fortification" $ do
   -- CR 702.67a: "Fortify is an activated ability of Fortification cards.
   -- 'Fortify [cost]' means '[Cost]: Attach this Fortification to target land you
@@ -535,7 +536,7 @@ aimAt oid p = case p of
 -- CR 704.5p, the sibling of CR 704.5n above: 704.5n asks whether the HOST is
 -- still legal, and this asks whether the attached permanent may be attached to
 -- anything at all. Both detach and leave the permanent on the battlefield.
-unattachableSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+unattachableSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 unattachableSpec s registry = Spec.describe s "Unattachable" $ do
   -- CR 704.5p, first sentence: "If a battle or creature is attached to an
   -- object or player, it becomes unattached and remains on the battlefield."
@@ -670,7 +671,7 @@ unattachableSpec s registry = Spec.describe s "Unattachable" $ do
 -- BOTH halves of an enchant-player Aura: the Pool.Players enchant slot, which
 -- Face.enchant could already express, and a static ability whose affected set is
 -- reached THROUGH the enchanted player (Affected.AttachedPlayerControls).
-enchantPlayerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+enchantPlayerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 enchantPlayerSpec s registry = Spec.describe s "EnchantPlayer" $ do
   -- The affected set is DYNAMIC in its controller half, which is what makes it
   -- a set rather than a list of ids: CR 613.1b applies control changes in
@@ -798,7 +799,7 @@ enchantPlayerSpec s registry = Spec.describe s "EnchantPlayer" $ do
 -- than resolving as an Aura spell, so the first card to reach CR 303.4f's host
 -- choice in Parun.Engine.Event.changeZoneAttaching. Its effect is Rise of the Dark
 -- Realms' shape one card type over.
-replenishSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+replenishSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 replenishSpec s registry =
   let -- Eight Plains for a {3}{W} sorcery -- twice its cost, so a payment that taps
       -- one source at a time cannot fail for reasons of its own, on both boards
@@ -1065,7 +1066,7 @@ replenishSpec s registry =
 -- one opponent and the Aura enchants him; with it, he has protection from her,
 -- so nothing is legal and CR 303.4g leaves the card where it was. Judged as
 -- bob's, the Aura would go onto alice in both, and CR 704.5m would bury it.
-crimeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+crimeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 crimeSpec s registry =
   let crime = CardName.MkCardName (Text.pack "Crime")
       punishment = CardName.MkCardName (Text.pack "Punishment")
@@ -1119,7 +1120,7 @@ crimeSpec s registry =
           Spec.assertBool s (not (Set.member bearsId (GameState.battlefield after))) "Grizzly Bears is destroyed"
           Spec.assertBool s (Set.member mammothId (GameState.battlefield after)) "War Mammoth is not"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Aura" $ do
   auraSpec s registry
   equipmentSpec s registry
@@ -1210,7 +1211,7 @@ aimAtOffered oid p = case p of
 -- opcode that moves an Aura already on the battlefield, which the Auras unit left
 -- unbuilt. Crown of the Ages is the proving card -- "{4}, {T}: Attach target Aura
 -- attached to a creature to another creature".
-reattachSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+reattachSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 reattachSpec s registry = Spec.describe s "Reattach" $ do
   -- CR 303.4b through the target slot: "target Aura ATTACHED TO A CREATURE"
   -- is Pool.Permanents narrowed by `And [HasSubtype Aura, AttachedTo (HasCardType
@@ -1305,7 +1306,7 @@ reattachSpec s registry = Spec.describe s "Reattach" $ do
 -- which is the backstop for a card that does NOT say it: the Crown offers a
 -- creature its Aura may not enchant and the move then fails, where Aura Graft may
 -- not offer one at all. The pair of cards is what keeps the two apart.
-auraGraftSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+auraGraftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraGraftSpec s registry = Spec.describe s "AuraGraft" $ do
   -- "target Aura THAT'S ATTACHED TO A PERMANENT" (CR 601.2c), spelled
   -- `And [HasSubtype Aura, AttachedTo (And [])]` -- the TRIVIAL nest, which is
@@ -1387,7 +1388,7 @@ auraGraftSpec s registry = Spec.describe s "AuraGraft" $ do
 -- CR 109.5 is the rule the composition rests on: "you" inside the nest is the
 -- player who ACTIVATED the ability, not the host's own controller and not the
 -- Aura's, so the nest is evaluated against the host's view and the OUTER context.
-miracleWorkerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+miracleWorkerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 miracleWorkerSpec s registry = Spec.describe s "MiracleWorker" $ do
   -- The target slot, read off the printed ability. BOTH Auras are alice's and both
   -- hosts are creatures, so the only axis that varies is the HOST's controller --
@@ -1470,7 +1471,7 @@ miracleWorkerSpec s registry = Spec.describe s "MiracleWorker" $ do
         -- The cost was really paid rather than the activation silently failing.
         Spec.assertEqWith s "and the Worker is tapped" (fmap Object.tapped (Game.lookupObject workerId settled)) (Just TapState.Tapped)
 
-auraSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+auraSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraSpec s registry = Spec.describe s "Aura" $ do
   -- CR 608.2b: an Aura spell is the first PERMANENT spell in this pool that
   -- can be countered on resolution. Before this task, Stack sent every
@@ -1675,7 +1676,7 @@ auraSpec s registry = Spec.describe s "Aura" $ do
 -- enchantment's ability and then watches rule 702.16d refuse the artifact. The
 -- state-based half below covers the same sentence from the other side, and
 -- fortificationSpec's is its Fortification half.
-attachRestrictionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+attachRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
   -- CR 301.5b's last sentence, at the MOVE: "if an effect attempts to attach an
   -- Equipment to an object that can't be equipped by it, the Equipment doesn't
@@ -1910,7 +1911,7 @@ handNames pid gs = Maybe.mapMaybe (fmap S.nameOf . flip Game.cardOf gs) (Game.zo
 -- creature at all, and then one, because what it measures is whether CR 601.2c
 -- leaves the bestow candidate on offer. Which host the choice falls on is not its
 -- question -- the cases above own that -- so one creature is enough there.
-bestowSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bestowSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bestowSpec s registry = Spec.describe s "Bestow" $ do
   -- THE discriminating pair the issue asks for: the spell's own card types and
   -- subtypes WHILE IT IS ON THE STACK. A shortcut that folded the Aura-ness in at
@@ -2199,7 +2200,7 @@ payingPrinted = castingFor [theRed]
 theRed :: ManaSymbol.ManaSymbol
 theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
 
-licidSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+licidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 licidSpec s registry = Spec.describe s "Licid" $ do
   -- The discrimination against (Modification.LoseAllAbilities Nothing), which is the arm
   -- that already existed: the two agree about the ability that was REMOVED and
@@ -2407,7 +2408,7 @@ licidBoard island piker licid =
 -- THE TWO COUNTS ARE UNEQUAL AND ODD -- three Forests and seven Islands -- so
 -- each leg exercises both roundings and no pair of numbers coincides: +1/+2 on a
 -- 2/1 Piker is 3/3, and +3/+4 is 5/5.
-auraTextChangeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+auraTextChangeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraTextChangeSpec s registry = Spec.describe s "AuraTextChange" $ do
   -- The control for data/scenarios/aura/cr-400-7a-hacking-the-aura-spell-leaves-the-permanent.json:
   -- the same board and the same Aura, no Magical Hack.
@@ -2420,7 +2421,7 @@ auraTextChangeSpec s registry = Spec.describe s "AuraTextChange" $ do
 -- STACK; the Hack is then cast at the Aura SPELL and resolved; only then does the
 -- Aura resolve and enter attached (CR 303.4). Returns the Piker's id and the
 -- final state.
-aspectChain :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, GameState.GameState)
+aspectChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, GameState.GameState)
 aspectChain s registry hack = do
   forest <- S.printingOf s registry "Forest"
   island <- S.printingOf s registry "Island"
@@ -2470,7 +2471,7 @@ targetingOnly oid p = case p of
 -- the Germ a 0/0 that CR 704.5f buries, and leaves the Rebel and the Hero at
 -- their printed sizes rather than their equipped ones. The three rules print
 -- three different sizes, so no case can pass on another's numbers.
-equipmentTokenSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+equipmentTokenSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 equipmentTokenSpec s registry = Spec.describe s "EquipmentToken" $ do
   Spec.it s "CR 702.92a whole card: Flayer Husk mints a 0/0 black Phyrexian Germ and equips it in the same resolution, so a 1/1 lives" $ do
     husk <- S.printingOf s registry "Flayer Husk"
@@ -2644,7 +2645,7 @@ announcingNone p = case p of
 -- after that pass cannot tell "never created" from "created and buried". So the
 -- trigger is resolved with Stack.resolveTop alone and the tokens counted there;
 -- the settled board is read afterwards, where the attached token must still stand.
-auraTokenSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+auraTokenSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraTokenSpec s registry =
   let combatStep = Phase.Combat CombatStep.BeginningOfCombat
       -- CR 603.2b's record this trigger matches, written by hand rather than by
@@ -2717,7 +2718,7 @@ auraTokenSpec s registry =
 -- owner's graveyard it is sacrificed into are two different players. Between
 -- the Aura entering and its trigger resolving it enchants a graveyard card,
 -- which CR 303.4c / 704.5m must not bury: settleSba runs in that window.
-animateDeadSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+animateDeadSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
   let setUp = do
         swamp <- S.printingOf s registry "Swamp"
@@ -2782,7 +2783,7 @@ animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
 -- Foriysian Brigade ("another"). Only then bob's Hill Giant and Berserkers of
 -- Blood Ridge, the two receivers the ruling admits -- two, so the choice is
 -- really asked.
-groupAttachSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+groupAttachSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 groupAttachSpec s registry =
   let -- Targets FILTERED out of the offer, never built; the destination by INDEX.
       spinnersAnswer :: ObjectId.ObjectId -> (NonEmpty.NonEmpty ObjectId.ObjectId -> ObjectId.ObjectId) -> Prompt.Prompt r -> r
@@ -2905,7 +2906,7 @@ groupAttachSpec s registry =
 -- (Armory Automaton, Thorin), a destination read off the trigger's event
 -- (Super-Soldier Serum), and a gated clause (Battlefield Improvisation). Oracle
 -- text re-fetched from Scryfall 2026-09-27 for all four.
-groupAttachCardsSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+groupAttachCardsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 groupAttachCardsSpec s registry =
   let settle :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
       settle answer gs = S.runPure answer gs Engine.settleForPriority
@@ -3080,7 +3081,7 @@ groupAttachCardsSpec s registry =
 -- Pacifism and Wild Growth (enchant land), so the hand choice is a real prompt
 -- too. A test-local answerer, since no scenario move answers ChooseOptional or
 -- ChooseCardInHand.
-auraSwapSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+auraSwapSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraSwapSpec s registry =
   let answer :: ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       answer wanted wrongHost p = case p of
@@ -3204,7 +3205,7 @@ auraSwapSpec s registry =
 -- activated and resolved. Returns the Wings, the board the Evolution left, and,
 -- when the Wings still have their one ability there, the Piker, the two Auras,
 -- the two named cards, every ChooseCardInHand offer in order, and the board.
-textChangedSwap :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> (String, String) -> (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState, Maybe (ObjectId.ObjectId, (ObjectId.ObjectId, ObjectId.ObjectId), (ObjectId.ObjectId, ObjectId.ObjectId), [[ObjectId.ObjectId]], GameState.GameState))
+textChangedSwap :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> (String, String) -> (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState, Maybe (ObjectId.ObjectId, (ObjectId.ObjectId, ObjectId.ObjectId), (ObjectId.ObjectId, ObjectId.ObjectId), [[ObjectId.ObjectId]], GameState.GameState))
 textChangedSwap s registry (firstName, secondName) (from, to) = do
   wings <- S.printingOf s registry "Arcanum Wings"
   island <- S.printingOf s registry "Island"
@@ -3260,7 +3261,7 @@ textChangedSwap s registry (firstName, secondName) (from, to) = do
 -- `owner`, controlled by alice), the Wolves, and Pacifism and Wild Growth in
 -- alice's hand. Returns the Piker, the Wolves, the Wings, Pacifism, Wild Growth
 -- and the board.
-auraSwapBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+auraSwapBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 auraSwapBoard s registry owner = do
   wings <- S.printingOf s registry "Arcanum Wings"
   island <- S.printingOf s registry "Island"

@@ -1,5 +1,6 @@
 module Parun.Codec.KeywordDesignatorSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.JsonCodec.Codec as Codec
@@ -9,7 +10,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.KeywordDesignator" $ do
   let codec = KeywordDesignator.codec Keyword.codec
   -- CR 702.29a: the family, which is what Fluctuator's "cycling abilities you

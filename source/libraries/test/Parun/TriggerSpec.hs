@@ -13,7 +13,6 @@
 
 module Parun.TriggerSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -23,6 +22,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
@@ -117,7 +117,7 @@ outcastBoard barbarianOutcast swamp swamps =
   S.addPermanent barbarianOutcast S.alice (S.landsInPlay swamp swamps)
 
 -- alice casts Tidal Wave off three Islands and lets it resolve.
-castWave :: Printing.Printing -> Printing.Printing -> GameState.GameState
+castWave :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> GameState.GameState
 castWave tidalWave island =
   let resolveAll g = snd (Engine.runGamePure S.identityAnswer g Engine.priorityLoop)
       (gs, oid) = S.handOne tidalWave (S.landsInPlay island 3)
@@ -144,7 +144,7 @@ delayedFrom events gs =
    in fst (S.runPureWith S.identityAnswer gs (Event.delayedPending grouped gs))
 
 -- CR 608.2i: the log records; it is never emptied by a reader.
-logSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+logSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 logSpec s registry =
   Spec.describe s "EventLog" $ do
     -- CR 400.7 / 603.2g: a zone change appends a Moved event carrying the
@@ -216,7 +216,7 @@ logSpec s registry =
       Spec.assertEqWith s "the log was cleared afterwards" (TurnRegisters.events (GameState.turn after)) Seq.empty
 
 -- CR 603.2b / 603.6a: a step begins, and EVERY permanent is checked.
-scanSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+scanSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 scanSpec s registry =
   Spec.describe s "Scan" $ do
     Spec.it s "CR 603.2b running a step records that it began, on the active player's turn" $ do
@@ -341,7 +341,7 @@ scanSpec s registry =
       Spec.assertEqWith s "sources in ascending ObjectId order" (fmap PendingTrigger.source triggers) (fmap TriggerSource.OfObject [ghoul1, ghoul2])
 
 -- CR 701.21: sacrificing is its own keyword action -- NOT a destruction.
-sacrificeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sacrificeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sacrificeSpec s registry =
   Spec.describe s "Sacrifice" $ do
     Spec.it s "CR 701.21a a sacrificed permanent goes to its owner's graveyard" $ do
@@ -426,7 +426,7 @@ sacrificeSpec s registry =
 -- The firing half is
 -- data/scenarios/trigger/cr-603-10a-mayhem-devil-fires-on-a-sacrifice-including-its.json;
 -- this group keeps its three-seat board.
-mayhemDevilSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mayhemDevilSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mayhemDevilSpec s registry =
   let -- Answers every target slot with `who`.
       aimAt :: PlayerId.PlayerId -> Prompt.Prompt r -> r
@@ -534,7 +534,7 @@ mayhemDevilSpec s registry =
 -- this creature", reads the OTHER object the same event names: CR 603.10a's
 -- departed permanent, whose graveyard incarnation CR 111.7 has already ended and
 -- which only CR 608.2h still answers for. The token/nontoken pair below proves it.
-prowlingGeistcatcherSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+prowlingGeistcatcherSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 prowlingGeistcatcherSpec s registry =
   let -- alice's Geistcatcher, TWO same-named Pikers on the battlefield and a
       -- THIRD already in her graveyard. The graveyard copy is what makes the
@@ -695,7 +695,7 @@ prowlingGeistcatcherSpec s registry =
 -- "When you control no Swamps, sacrifice this creature." CR 603.8's own example
 -- shape ("a player controlling no permanents of a particular card type"), chosen
 -- by the rulebook to illustrate the rule.
-stateTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+stateTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 stateTriggerSpec s registry =
   let triggerIds gs = filter (isTriggerObject gs) (TurnRegisters.stack (GameState.turn gs))
       isTriggerObject gs oid = case Game.lookupObject oid gs of
@@ -851,7 +851,7 @@ stateTriggerSpec s registry =
 -- Scryfall's only ruling on the card is the design in one sentence: the count
 -- "includes creature tokens ... as well as creatures put into a graveyard before
 -- Khabál Ghoul entered the battlefield."
-historySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+historySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 historySpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       beginEndStep gs =
@@ -968,7 +968,7 @@ historySpec s registry =
 -- reaches for Event.destroy at. Everything downstream of the record -- the trigger,
 -- the quantity, the counters -- is the card's own, driven through the real scan and
 -- the real resolution.
-spinesplitterSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spinesplitterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spinesplitterSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       -- The ACTIVE player's end step, so that after the handoffs below this is the
@@ -1045,7 +1045,7 @@ spinesplitterSpec s registry =
 -- Spinesplitter count narrowed to CR 510.2's combat damage. Three seats, the
 -- damage dealt by Tymna through Damage.applyDamage, and every board differing
 -- only in which damage was combat damage; alice always pays.
-tymnaSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+tymnaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tymnaSpec s registry =
   let postcombat = Phase.PostcombatMain
       beginPostcombat gs =
@@ -1091,7 +1091,7 @@ tymnaSpec s registry =
 -- ability over either main phase, armed in alice's precombat main: that main
 -- phase has already begun, so it waits for the postcombat one. Three seats;
 -- combat damage to bob and to alice herself, noncombat damage to carol.
-stampedeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+stampedeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 stampedeSpec s registry =
   let resolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
       postcombat = Phase.PostcombatMain
@@ -1140,7 +1140,7 @@ stampedeSpec s registry =
 -- delayed ability -- "it" must survive the resolution that armed it. Synthetic
 -- Deferred Rally joins it for a shape Tidal Wave cannot reach: a delayed ability
 -- with an intervening "if".
-delayedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+delayedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 delayedSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       -- Stamp an expiry onto every armed delayed ability, so the CR 603.7b
@@ -1304,7 +1304,7 @@ delayedSpec s registry =
 -- group through ObjectRef.InSlot, which is what makes the binding a general
 -- reference rather than Sacrifice's private channel. "They" and "them" are the
 -- same two tokens, named by two different opcodes in one resolution.
-tokenGroupReadSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+tokenGroupReadSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tokenGroupReadSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
       warriors gs = filter (\oid -> Set.member Subtype.Warrior (Projection.subtypesOf oid gs)) (Set.toList (GameState.battlefield gs))
@@ -1360,7 +1360,7 @@ tokenGroupReadSpec s registry =
 --
 -- The token is authored with FLYING only. Printing haste on its face would make
 -- every assertion below pass with the grant deleted entirely.
-singleTokenSlotReadSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+singleTokenSlotReadSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 singleTokenSlotReadSpec s registry =
   let thopters gs = filter (\oid -> Set.member Subtype.Thopter (Projection.subtypesOf oid gs)) (Set.toList (GameState.battlefield gs))
       -- alice, active, sitting in her own beginning of combat step with the
@@ -1447,7 +1447,7 @@ singleTokenSlotReadSpec s registry =
 -- CR 603.3b: Game.permute's guard and the APNAP walk across seats. The
 -- two-trigger centerpiece, where the order changes the answer, is
 -- data/scenarios/trigger/cr-608-2h-sacrificing-first-makes-the-ghoul-count-the-token.json.
-orderingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+orderingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 orderingSpec s registry =
   Spec.describe s "TriggerOrdering" $ do
     -- M-1 (review): permute's reject-not-repair guard, pinned directly. A
@@ -1503,7 +1503,7 @@ orderingSpec s registry =
 -- collision is reachable from the pool: Palace Jailer crowns its controller, and
 -- Khabál Ghoul triggers "at the beginning of each end step", so one player's end
 -- step fires her Ghoul's trigger and the monarch's inherent draw in one batch.
-monarchOrderingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+monarchOrderingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 monarchOrderingSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       beginEndStep gs =
@@ -1615,7 +1615,7 @@ monarchOrderingSpec s registry =
 -- Sarcomancy {B} Enchantment: "When this enchantment enters, create a 2/2 black
 -- Zombie creature token. At the beginning of your upkeep, if there are no Zombies
 -- on the battlefield, this enchantment deals 1 damage to you."
-interveningSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+interveningSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 interveningSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       beginUpkeep gs =
@@ -1695,7 +1695,7 @@ interveningSpec s registry =
 -- Bird Maiden ({2}{R} Creature -- Human Bird 1/2) and Aven Squire ({1}{W} Creature
 -- -- Bird Soldier 1/1) are the two hosts, so the two boards differ in the host's
 -- COLOUR and in nothing else.
-enchantedHostTriggerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+enchantedHostTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 enchantedHostTriggerSpec s registry =
   let settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
       resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
@@ -1743,7 +1743,7 @@ zombieTokenOf sarcomancy pikerFallback =
 -- difference" miss ten and are caught: a flat draw of ten ends on fourteen, a
 -- draw of the hand size ends on eight, and a draw of one ends on five. The
 -- boards differ in the HAND alone -- same seats, same permanent, same library.
-tenRingsDrawSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+tenRingsDrawSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 tenRingsDrawSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       beginEndStep gs =
@@ -1791,7 +1791,7 @@ tenRingsDrawSpec s registry =
 -- about the entering creature, so these cases isolate the trigger CONDITION;
 -- its "another" is Filter.Not Filter.IsSource inside the condition's own
 -- Filter, never a second exclusion mechanism (#163).
-permanentEntersSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+permanentEntersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 permanentEntersSpec s registry =
   let anyCreature = Filter.Type.HasCardType CardType.Creature
       anotherCreature = Filter.Type.And [anyCreature, Filter.Type.Not Filter.Type.IsSource]
@@ -1863,7 +1863,7 @@ permanentEntersSpec s registry =
 -- would leave the entry armed past it and fire the return on the FOLLOWING turn
 -- of alice's -- a turn the card does not name -- which is what the second case
 -- here discriminates.
-towershellSkipSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+towershellSkipSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 towershellSkipSpec s registry = Spec.describe s "DelayedOnsetSkipped" $ do
   let boardOf = do
         towershell <- S.printingOf s registry "Meandering Towershell"
@@ -1876,10 +1876,7 @@ towershellSkipSpec s registry = Spec.describe s "DelayedOnsetSkipped" $ do
       -- phase leaves none, which is CR 614.6's "if an event is replaced, it never
       -- happens" -- and is why this is read before the turn ends, since
       -- Engine.handoffTurn clears the log.
-      combatStepsOf pid gs = do
-        GameEvent.StepBegan (StepBegan.MkStepBegan ph@(Phase.Combat _) who) <- S.eventsOf gs
-        Monad.guard (who == pid)
-        pure ph
+      combatStepsOf pid gs = [ph | GameEvent.StepBegan (StepBegan.MkStepBegan ph@(Phase.Combat _) who) <- S.eventsOf gs, who == pid]
   -- THE PROVING CASE. bob's Dignitary, cast on turn 2, takes alice's turn-3
   -- combat phase away -- so the declare attackers step the return watches for
   -- never happens on the one turn "your next turn" named, and CR 603.7a's "other
@@ -1967,7 +1964,7 @@ runToTurnStep turn phase answer gs0 =
 -- one trigger in each and is asked nothing at all, so the answerer is inert. That
 -- is why the recorded prompt list is expected EMPTY rather than merely free of
 -- mixed batches: CR 603.3b's own-order choice is offered inside a pass.
-secondPlacementPassSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+secondPlacementPassSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 secondPlacementPassSpec s registry =
   let boardOf benalia boon =
         let (sagaId, base) = S.addPermanent benalia S.alice (Setup.emptyGame S.bothPlayers)
@@ -2029,7 +2026,7 @@ secondPlacementPassSpec s registry =
 -- puts the entering trigger on the stack before chapter III, so the stack from
 -- the top reads Chronicle, Saga, Chronicle. Classifying by the whole ability
 -- instead would put both Chronicle triggers in the second pass, above the Saga.
-matchedClausePassSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+matchedClausePassSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 matchedClausePassSpec s registry =
   let -- Answers CR 603.3b's ordering prompt with the Chronicle's entries placed
       -- first, recording every batch it was offered.
@@ -2099,7 +2096,7 @@ matchedClausePassSpec s registry =
 -- Warden is on top and resolves first -- which is why the Saga is still on the
 -- battlefield for it to return. secondPlacementPassSpec above proves that
 -- ordering directly.
-chronicleWardenSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+chronicleWardenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 chronicleWardenSpec s registry =
   let benaliaName = CardName.MkCardName (Text.pack "History of Benalia")
       namesIn zone pid gs =
@@ -2162,7 +2159,7 @@ chronicleWardenSpec s registry =
 -- Relative AnyPlayer gives (16, 16, 16), sweeping up the seat that paid. Nothing else
 -- on the board changes a life total, and no seat drops near zero, so no
 -- state-based action moves the reading between the resolution and the read.
-maulerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+maulerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 maulerSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
       -- alice's own end step: the trigger's scope is @Relative You@
@@ -2241,7 +2238,7 @@ maulerSpec s registry =
 --
 -- alice attacks with two Goblin Pikers and a Hill Giant, so each chosen type
 -- draws a distinct number of cards: Goblin 2, Giant 1, Elf 0.
-kindredDiscoverySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+kindredDiscoverySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 kindredDiscoverySpec s registry =
   Spec.it s "CR 607.2d Kindred Discovery draws for each attacker of the type it chose" $ do
     discovery <- S.printingOf s registry "Kindred Discovery"
@@ -2259,7 +2256,7 @@ kindredDiscoverySpec s registry =
     Spec.assertEqWith s "having chosen Giant, the attacking Hill Giant draws one" (drawn Subtype.Giant) 1
     Spec.assertEqWith s "having chosen Elf, no attacker is of the type and nothing is drawn" (drawn Subtype.Elf) 0
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   kindredDiscoverySpec s registry
   logSpec s registry

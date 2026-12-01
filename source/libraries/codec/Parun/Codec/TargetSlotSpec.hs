@@ -2,6 +2,7 @@ module Parun.Codec.TargetSlotSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TargetSlot as TargetSlot
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -26,7 +27,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- a filtered pool, and the Not IsSource conjunct carrying the printed "another"
 -- (#163). The count key is omitted for every one-target slot, which is what
 -- keeps the corpus unrewritten.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
   Spec.it s "a required spec: bare pool" $
     Common.assertCodec

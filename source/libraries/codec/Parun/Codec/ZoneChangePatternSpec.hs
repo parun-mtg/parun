@@ -1,5 +1,6 @@
 module Parun.Codec.ZoneChangePatternSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
   -- Rest in Peace: any object that would be put into a graveyard from
   -- anywhere. Both narrowing fields are at their defaults, so neither reaches

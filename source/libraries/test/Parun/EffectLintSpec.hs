@@ -30,6 +30,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Parun.CardSpec (Framing (SourceHostFramed), MintedKind (MintedEmblem), anyFace, anyFaceOrMinted, cardAuthoredEffects, cardFilters, cardReplacementEffects, cardResolutionEffects, copyTargetsRefs, delayedDeclarations, durationConditions, effectFilters, effectMintedFaces, effectWithNested, enchantSlots, entryMembers, faceModals, frame, framedSlotsReadSingly, grantedActivatedAbilities, grantedModifications, grantedReplacements, grantedTriggeredAbilities, instantLine, mintedFaces, mintedFacesTagged, objectRefFilters, oneEffectTrigger, oneFaced, overFaces, replacementEffectRiders, restrictionFilters, spellLine, triggerConditionFilters, triggerConditionSlots, vanillaFace, youDraw)
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.CastOffer as CastOffer
@@ -2133,8 +2134,7 @@ mintedOwn :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Ty
 mintedOwn effect = Set.fromList $ do
   e <- effectWithNested effect
   (_, face) <- effectMintedFaces e
-  (SourceHostFramed, f) <- cardFilters face
-  pure f
+  [g | (SourceHostFramed, g) <- cardFilters face]
 
 -- The SourceHostFramed filters a face's resolution effects reach through the
 -- Filter traversal, each effect's minted faces subtracted from that effect's own
@@ -2155,7 +2155,7 @@ viaFilters card =
         (cardResolutionEffects card)
     )
 
-effectLintSpec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+effectLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 208.1 / 208.2: a printed power or toughness box holds a number, or a value
   -- including a star. The type permits any Quantity there, and a computed one
@@ -2504,8 +2504,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         -- clause leg clashesIn folds in below.
         slotsReadSinglyIn refs = do
           ref <- refs
-          (slot, SlotArity.One) <- Map.toList (Resolve.playerRefSlots ref)
-          pure slot
+          [k | (k, SlotArity.One) <- Map.toList (Resolve.playerRefSlots ref)]
         -- The reading side's fifth carrier: a NUMBER. Resolve.quantitySlots'
         -- SlotArity.One entries are exactly the Quantity.AgainstSlot arms, which
         -- aim an inner number at the object a slot names and so reach
@@ -2524,7 +2523,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
         readSinglyInQuantities effects = do
           effect <- effects
           quantity <- effectQuantities effect
-          (slot, SlotArity.One) <- Map.toList (Resolve.quantitySlots quantity)
+          slot <- [k | (k, SlotArity.One) <- Map.toList (Resolve.quantitySlots quantity)]
           [slot | Just slot /= dealerOf effect]
         dealerOf effect = case effect of
           Effect.DealDamage damage -> DealDamage.dealer damage
@@ -3088,8 +3087,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let viaRefs card = Set.fromList $ do
           (_, ref) <- concatMap effectObjectRefs (cardResolutionEffects card)
-          (SourceHostFramed, f) <- frame SourceHostFramed (objectRefFilters ref)
-          pure f
+          [g | (SourceHostFramed, g) <- frame SourceHostFramed (objectRefFilters ref)]
         offenders = filter (anyFace (\card -> viaFilters card /= viaRefs card) . Printing.card) ps
     Spec.assertEqWith s "the two ObjectRef traversals agree" (fmap (S.nameOf . Printing.card) offenders) []
     -- The subtraction is PER EFFECT, and this is what says so. Both sides are
@@ -4647,7 +4645,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (null slots)) "Nurturing Pixie binds its unrevealed return"
     Spec.assertBool s (hiddenMoveCountOffendsIn (cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
 
-spec :: (Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
 spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
   effectLintSpec s registry corpus
 

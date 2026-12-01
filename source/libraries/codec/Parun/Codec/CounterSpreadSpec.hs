@@ -1,11 +1,12 @@
 module Parun.Codec.CounterSpreadSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterSpread as CounterSpread
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterSpread as CounterSpread
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterSpread" $ do
   Spec.it s "FromOne" $
     Common.assertCodec

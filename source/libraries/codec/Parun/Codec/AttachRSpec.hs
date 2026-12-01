@@ -1,6 +1,7 @@
 module Parun.Codec.AttachRSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttachR as AttachR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -13,7 +14,7 @@ import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttachR" $ do
   -- Dinosaur Headdress's "as this Equipment becomes attached to a creature,
   -- choose an exiled creature card used to craft this Equipment".

@@ -2,11 +2,12 @@ module Parun.Uri.QuerySpec where
 
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString.Char8 as Char8
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Builder as Builder
 import qualified Parun.Spec as Spec
 import qualified Parun.Uri.Query as Query
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Uri.Query" $ do
   let render = Builder.toString . Query.render . fmap (Bifunctor.bimap Char8.pack Char8.pack)
       parse = fmap (Bifunctor.bimap Char8.unpack Char8.unpack) . Query.parse . Char8.pack

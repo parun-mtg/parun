@@ -1,5 +1,6 @@
 module Parun.Codec.GrantCopyCastSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.GrantCopyCast as GrantCopyCast
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.GrantCopyCast" $ do
   -- Every default elided: CR 109.5's "you", the printed colours, no recopy.
   Spec.it s "defaults elided" $

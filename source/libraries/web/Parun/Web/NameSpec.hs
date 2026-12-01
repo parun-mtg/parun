@@ -1,10 +1,11 @@
 module Parun.Web.NameSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Web.Name as Name
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Name" $ do
   Spec.describe s "roster" $ do
     Spec.it s "holds one name per letter, in order" $ do

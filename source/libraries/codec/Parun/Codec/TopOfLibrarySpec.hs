@@ -2,6 +2,7 @@ module Parun.Codec.TopOfLibrarySpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TopOfLibrary as TopOfLibrary
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -14,7 +15,7 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TopOfLibrary" $ do
   -- CR 401.2's ordered pile read from its head (CR 121.1). Act on Impulse's
   -- literal three.

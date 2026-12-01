@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Parun.Engine.Trigger over zone changes: the graveyard, exile and command
 -- zones, entering and leaving the battlefield, and CR 603.10a's look-back at
@@ -16,6 +17,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -274,7 +276,7 @@ gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers 
 -- "When you cycle this card, target creature gains flying until end of turn".
 -- The trigger is mandatory and its effect is Serpent's Gift's exact shape, so
 -- the only new thing any test below can be passing on is the trigger itself.
-cyclingTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cyclingTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cyclingTriggerSpec s registry =
   Spec.describe s "CyclingTrigger" $ do
     -- The discriminating twin, and the reason CR 702.29c needs an event of its
@@ -346,7 +348,7 @@ cyclingTriggerSpec s registry =
 -- 113.6k is what keeps her battlefield-only dies trigger from seeing the very
 -- death that buried her. The Bloodghast case after it offers the same source to
 -- an EARLIER event than the card's departure, one that is not its arrival.
-graveyardTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+graveyardTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardTriggerSpec s registry =
   let namesIn zone pid gs =
         Set.fromList (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone pid gs))
@@ -418,7 +420,7 @@ graveyardTriggerSpec s registry =
 -- shuffled even if there are no objects in that set". The set is empty when the
 -- graveyard is emptied in response, and the library named by the effect is then
 -- the only thing left saying which library to shuffle (#558).
-gaeasBlessingSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+gaeasBlessingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gaeasBlessingSpec s registry =
   let -- CR 701.24a leaves a shuffle observable only through the order it
       -- produces, so the interpreter REVERSES it (Parun.TargetSpec's Riftsweeper cases,
@@ -502,7 +504,7 @@ gaeasBlessingSpec s registry =
 -- implementation that sacrificed unconditionally passes the first, one that
 -- never sacrificed passes the second, and only declining a payment alice could
 -- have made tells "she was asked" from "she was charged".
-droughtUpkeepSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+droughtUpkeepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 droughtUpkeepSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       beginUpkeep gs =
@@ -548,7 +550,7 @@ droughtUpkeepSpec s registry =
           Spec.assertBool s (not (S.onBattlefield droughtId after)) "Drought was sacrificed"
           Spec.assertEqWith s "with both Plains still untapped" (S.tappedCount S.alice after) 0
 
-graveyardEffectZoneTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+graveyardEffectZoneTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardEffectZoneTriggerSpec s registry =
   let squeeName = CardName.MkCardName (Text.pack "Squee, Goblin Nabob")
       upkeep = Phase.Beginning BeginningStep.Upkeep
@@ -619,7 +621,7 @@ graveyardEffectZoneTriggerSpec s registry =
 -- The dies half is exempted to the battlefield; the upkeep half is not, and
 -- functions only in the graveyard. The graveyard leg is the one an
 -- ability-wide exemption loses.
-anyOfEffectZoneTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+anyOfEffectZoneTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 anyOfEffectZoneTriggerSpec s registry =
   let nabobName = CardName.MkCardName (Text.pack "Synthetic Homing Nabob")
       upkeep = Phase.Beginning BeginningStep.Upkeep
@@ -685,7 +687,7 @@ anyOfEffectZoneTriggerSpec s registry =
 --
 -- The trigger's gathering and resolution, and the other seat's end step, are
 -- scenarios under data/scenarios/zone-trigger.
-commandZoneTriggerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+commandZoneTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 commandZoneTriggerSpec s registry =
   let catName = CardName.MkCardName (Text.pack "Cat Token")
       cats gs = length (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just catName) (Set.toList (GameState.battlefield gs)))
@@ -723,7 +725,7 @@ commandZoneTriggerSpec s registry =
 --
 -- Three seats, and only alice's hand decides: bob's and carol's are empty on
 -- both boards, so a scan reading "you" as any player would fire on the negative.
-emblemStateTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+emblemStateTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 emblemStateTriggerSpec s registry =
   let settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
       -- alice's Idol activated and resolved, optionally with one card in her hand.
@@ -776,7 +778,7 @@ emblemStateTriggerSpec s registry =
 -- CR 113.6k puts the ability in the graveyard, exactly as it does Narcomoeba's
 -- above, and for a nearer reason: this condition can never trigger with its
 -- bearer on the battlefield, however the card got to the graveyard.
-serraAvatarSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+serraAvatarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 serraAvatarSpec s registry =
   let avatarName = CardName.MkCardName (Text.pack "Serra Avatar")
       namesIn zone pid gs =
@@ -863,7 +865,7 @@ serraAvatarSpec s registry =
 --     sentence rather than by the Filter: a permanent put into a graveyard is
 --     not among the objects that exist immediately after the event that put it
 --     there.
-planarVoidSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+planarVoidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 planarVoidSpec s registry =
   let namesIn zone pid gs =
         Set.fromList (Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone pid gs))
@@ -946,7 +948,7 @@ planarVoidSpec s registry =
 -- the time the scan runs, the Traveler is a card in a graveyard with a fresh id
 -- (CR 400.7) and nothing is on the battlefield to find -- which is what makes
 -- the token appearing at all the discriminating assertion here.
-diesTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+diesTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 diesTriggerSpec s registry =
   let -- alice: one Mountain (Lightning Bolt's {R}), a Doomed Traveler in play,
       namesIn zone pid gs =
@@ -1031,7 +1033,7 @@ diesTriggerSpec s registry =
 -- neither. Both are needed -- admitting the whole batch passes the first and
 -- answers the second 2 -- and the first is asserted for BOTH object-id orders,
 -- since that is what makes it a test of the rule rather than of the id minting.
-permanentDiesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+permanentDiesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 permanentDiesSpec s registry =
   let anotherCreatureYouControl =
         Filter.Type.And
@@ -1203,7 +1205,7 @@ permanentDiesSpec s registry =
 -- cannot see either half of "other creatures YOU CONTROL", since once the batch is
 -- deduped to one trigger, admitting an extra dying creature changes no counter.
 -- Each is the first board with exactly one thing changed.
-permanentsDieSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+permanentsDieSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 permanentsDieSpec s registry =
   let -- The distinct EventGroups the log's battlefield-to-graveyard moves carry.
       -- The precondition every case below rests on: were the deaths not one group,
@@ -1372,7 +1374,7 @@ permanentsDieSpec s registry =
 -- rather than the counters lands in a zone that case does not accept. The
 -- count-of-1 board is the otherwise branch and the count-of-2 board the printed
 -- boundary.
-merenEndStepSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+merenEndStepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 merenEndStepSpec s registry =
   let experienceOf = S.playerCounterOf PlayerCounterKind.Experience
       pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
@@ -1502,7 +1504,7 @@ merenEndStepSpec s registry =
 -- conditions must not be conflated, so the card that prints "dies" must stay
 -- silent for exactly the event that fires the card that prints "leaves the
 -- battlefield".
-leavesBattlefieldSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+leavesBattlefieldSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 leavesBattlefieldSpec s registry =
   let -- alice: one Mountain (Lightning Bolt's {R}), the creature the caller
       -- names in play, and the Bolt in hand. S.identityAnswer targets the least
@@ -2624,7 +2626,7 @@ paysFor who p = case p of
 -- CR 603.6c narrowed to one destination, a CR 603.10a look-back. Each board moves
 -- the bearer off the battlefield by the one door every destroy, sacrifice and
 -- exile goes through, then drains the stack.
-selfPutFromBattlefieldIntoSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfPutFromBattlefieldIntoSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfPutFromBattlefieldIntoSpec s registry =
   let -- Oketra's "you may" taken; S.identityAnswer declines it.
       exercises :: Prompt.Prompt r -> r
@@ -2636,11 +2638,13 @@ selfPutFromBattlefieldIntoSpec s registry =
          in if null (TurnRegisters.stack (GameState.turn placed)) then placed else drain (S.runPure exercises placed Stack.resolveTop)
       -- Five Swamps in the owner's library, so "third from the top" is not the
       -- middle read from either end.
+      moveOff :: (Stack.HasCallStack) => String -> PlayerId.PlayerId -> PlayerId.PlayerId -> Zone.Zone -> m GameState.GameState
       moveOff printingName owner controller zone = do
         swamp <- S.printingOf s registry "Swamp"
         card <- S.printingOf s registry printingName
         let (oid, g1) = S.addPermanent card owner (S.landsInPlay swamp 1)
             g2 = if owner == controller then g1 else S.giveControl oid controller g1
+            g3 :: GameState.GameState
             g3 = iterate (snd . S.addLibraryCard swamp owner) g2 !! 5
             (_, moved) = S.runPureWith S.identityAnswer g3 (Event.changeZoneReturning Settle.none oid zone)
         pure (drain moved)
@@ -2666,7 +2670,7 @@ selfPutFromBattlefieldIntoSpec s registry =
           Spec.assertEqWith s "CR 401.7 the exiled Oketra is third from the top" (depthOf "God-Eternal Oketra" S.alice exiled) (Just 2)
           Spec.assertEqWith s "CR 700.4 so is the one that died" (depthOf "God-Eternal Oketra" S.alice died) (Just 2)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   cyclingTriggerSpec s registry
   graveyardTriggerSpec s registry

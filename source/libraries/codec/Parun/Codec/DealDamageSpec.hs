@@ -3,6 +3,7 @@ module Parun.Codec.DealDamageSpec where
 import qualified Data.Either as Either
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DealDamage as DealDamage
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +20,7 @@ import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DealDamage" $ do
   -- CR 120.1: this much damage to the objects or players the one clause names,
   -- from the resolving object's own source (CR 113.7) when no dealer is written.

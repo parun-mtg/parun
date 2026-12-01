@@ -5,6 +5,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Char as Char
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
@@ -39,10 +40,10 @@ initial = MkConfig {patterns = [], timeout = Nothing, seed = Nothing, json = Not
 
 -- | The config the flags ask for, each in turn over 'initial'; throws at the
 -- first whose argument is no good.
-fromFlags :: (Catch.MonadThrow m) => [Flag.Flag] -> m Config
+fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> m Config
 fromFlags = Monad.foldM applyFlag initial
 
-applyFlag :: (Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
+applyFlag :: (Stack.HasCallStack, Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag = case flag of
   Flag.Data d -> pure config {dataRoot = DataRoot.MkDataRoot d}
   Flag.FailFast b -> pure config {failFast = b}
@@ -53,7 +54,8 @@ applyFlag config flag = case flag of
   Flag.Seed k -> maybe (invalid $ "not a seed: " <> k) (\x -> pure config {seed = Just x}) . Key.fromHex $ Text.pack k
   Flag.Timeout d -> maybe (invalid $ "not a duration: " <> d) (\n -> pure config {timeout = Just n}) $ duration d
   where
-    invalid problem = Catch.throwM $ InvalidOption.MkInvalidOption problem
+    invalid :: (Stack.HasCallStack, Catch.MonadThrow m1) => String -> m1 a
+    invalid problem = Stack.withFrozenCallStack (Catch.throwM $ InvalidOption.MkInvalidOption problem)
 
 -- | A duration in microseconds: a count of seconds, or of the unit it ends in.
 duration :: String -> Maybe Natural

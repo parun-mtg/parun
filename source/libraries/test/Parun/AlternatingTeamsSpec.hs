@@ -7,6 +7,7 @@ module Parun.AlternatingTeamsSpec where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.AlternatingTeams as AlternatingTeams
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry
@@ -20,7 +21,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s _ = Spec.describe s "AlternatingTeams" $ do
   -- CR 811.3: four seats, two teams. Alternating is accepted and switches the
   -- variant on; the same players with each team side by side are refused.

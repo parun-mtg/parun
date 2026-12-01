@@ -1,5 +1,6 @@
 module Parun.Codec.ClassLevelChangeSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ClassLevelChange as ClassLevelChange
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.ObjectId as ObjectId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ClassLevelChange" $ do
   -- CR 717.2a's crossing: a level set from 1 straight to 3 crosses "becomes level
   -- 2" and "becomes level 3" at once, which neither level alone can say. BEFORE

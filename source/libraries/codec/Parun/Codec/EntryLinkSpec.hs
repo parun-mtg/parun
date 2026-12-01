@@ -1,5 +1,6 @@
 module Parun.Codec.EntryLinkSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryLink as EntryLink
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryLink" $ do
   Spec.it s "MkEntryLink, the source's own abilities" $
     Common.assertCodec

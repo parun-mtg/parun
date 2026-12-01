@@ -1,6 +1,7 @@
 module Parun.Codec.SetClassLevelSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SetClassLevel as SetClassLevel
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SetClassLevel" $ do
   -- CR 717.2a: "[Cost]: This Class's level becomes N."
   Spec.it s "MkSetClassLevel, both keys" $

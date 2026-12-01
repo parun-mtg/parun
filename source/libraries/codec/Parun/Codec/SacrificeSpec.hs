@@ -1,6 +1,7 @@
 module Parun.Codec.SacrificeSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Sacrifice as Sacrifice
 import qualified Parun.JsonCodec.Codec as Codec
@@ -20,7 +21,7 @@ import qualified Parun.Types.Subtype as Subtype
 codec :: Codec.Codec (Sacrifice.Sacrifice Keyword.Keyword)
 codec = Sacrifice.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Sacrifice" $ do
   -- CR 701.21a: Fireblast's two Mountains. The count is HOW MANY, matched exactly.
   Spec.it s "MkSacrifice" $

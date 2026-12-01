@@ -2,6 +2,7 @@ module Parun.Codec.SpellWasCastSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.SpellWasCast as SpellWasCast
 import qualified Parun.JsonCodec.Common as Common
@@ -22,7 +23,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
   -- CR 601.2i, with the stack object's characteristics as of the cast.
   Spec.it s "MkSpellWasCast, every key" $

@@ -4,6 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TriggeredAbility as TriggeredAbility
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -75,7 +76,7 @@ fromJson = Codec.decode codec
 
 -- One constructor, so three cases: both states of CR 603.4's `intervening`
 -- field, and every field left at its default.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
   Spec.it s "MkTriggeredAbility, Sarcomancy's zombie-token trigger (no intervening if)" $
     Common.assertJsonCodec

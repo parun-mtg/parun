@@ -1,3 +1,5 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 module Parun.Web.EndingSpec where
 
 import qualified Data.Foldable as Foldable
@@ -5,6 +7,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.GameSettings as GameSettings
@@ -17,11 +20,12 @@ import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Log as Log
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Ending" $ do
   Spec.describe s "verdictOf" $ do
     Spec.it s "CR 104.2c: a team's win is each member's, and names the team at a shared screen" $ do
       let teams = Teams.MkTeams (Map.fromList [(PlayerId.MkPlayerId k, TeamId.MkTeamId n) | (k, n) <- [(0, 0), (1, 0), (2, 1), (3, 1)]])
+          gs :: GameState.GameState
           gs = Setup.gameWith GameSettings.plain {GameSettings.teams = teams} (NonEmpty.fromList (fmap PlayerId.MkPlayerId [0 .. 3]))
           won :: Either () (Result.Result, GameState.GameState)
           won = Right (Result.TeamWon (TeamId.MkTeamId 1), gs)
@@ -36,6 +40,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
       Spec.assertEqWith s "the other" (fmap fst [Ending.leftEarly 2 outOfTime two (Just one), Ending.leftEarly 2 outOfTime two Nothing]) [Ending.MkWon, Ending.MkWonBy one]
     Spec.it s "keeps why the game ended under the headline of each seat's ending (#9819)" $ do
       let shown told shared' = let (verdict', said') = Ending.leftEarly 2 outOfTime two told in Html.toText (Ending.view False ending {Ending.verdict = verdict', Ending.said = said', Ending.shared = shared'})
+          has :: (Stack.HasCallStack) => Text.Text -> String -> m ()
           has page piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) (Text.unpack page)
       has (shown (Just two) False) "<h1>You lose</h1><p>Player 2 ran out of time.</p></section>"
       has (shown (Just one) False) "<h1>You win!</h1><p>Player 2 ran out of time.</p></section>"
@@ -53,6 +58,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
   Spec.describe s "view" $ do
     Spec.it s "says how the game ended once, offers a rematch, a new game and the replay, and lists the log newest first, as play does" $ do
       let page = Html.toText (Ending.view True ending)
+          has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
       has "<section class=\"verdict won\"><h1>You win!</h1><p>Player 2 conceded.</p></section>"
       has ">Rematch</button>"
@@ -81,7 +87,9 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
 
     Spec.it s "names a shared screen's winner and every seat, taking no seat's side, and says whose log it shows" $ do
       let page = Html.toText (Ending.view True ending {Ending.verdict = Ending.MkWonBy bot, Ending.said = [Text.pack "Player 2 wins.", Text.pack "Player 1 conceded."], Ending.shared = True})
+          has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
+          hasNot :: (Stack.HasCallStack) => String -> m ()
           hasNot piece = Spec.assertBool s (not (Text.isInfixOf (Text.pack piece) page)) piece
           bot = PlayerId.MkPlayerId 1
       has "<section class=\"verdict won\"><h1>Player 2 wins!</h1><p>Player 1 conceded.</p></section>"
@@ -108,6 +116,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
 
     Spec.it s "charts each seat's life and tells the game's numbers" $ do
       let page = Html.toText (Ending.view True ending)
+          has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
       -- Life 20 to 17 to 0 for the bot over a chart 120 high whose floor is 0.
       has "<polyline class=\"life-line seat-1\" points=\"0,0 160,18 320,120\""

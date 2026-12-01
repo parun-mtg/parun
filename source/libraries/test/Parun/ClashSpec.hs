@@ -23,6 +23,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Stack as Stack
@@ -71,7 +72,7 @@ casting p = case p of
   Prompt.ChooseTargets _ _ _ sets -> S.preferring ((==) (Just S.carol) . Recipient.playerOf) sets
   _ -> S.castAnswer p
 
-spec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Clash" $ do
   -- What carol, who clashed with nobody, sees of the two revealed cards at her
   -- discard prompt, after alice bottomed hers and bob kept his on top. Pulling

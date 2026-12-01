@@ -5,6 +5,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Key as Key.Type
@@ -18,12 +19,13 @@ import qualified Parun.Web.Navigate as Navigate
 import qualified Parun.Web.Replay as Replay
 import qualified Parun.Web.Route as Route
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Navigate" $ do
   let cast = Replay.MkScenario (Text.pack "rules/601 cast")
       deck = Text.pack "saved/Elves"
       branch = Link.playedOn cast 3 (PlayerId.MkPlayerId 1)
       kept origin = Link.MkSaved (Key.Type.UnsafeKey (Seq.fromList [1, 2, 3, 4, 5, 6, 7, 8])) origin Map.empty [] Nothing
+      dealt :: Link.Origin
       dealt = Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(deck, Text.pack "20 Forest\n")]) [] Map.empty GameSettings.plain Nothing)
 
   Spec.describe s "nextOf" $ do
@@ -82,14 +84,16 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
 
   Spec.describe s "matchup" $ do
     Spec.it s "seats your deck, then each bot's, inviting no one" $ do
-      let shown = Navigate.matchup (NonEmpty.fromList [deck, Text.pack "Bot one", Text.pack "Bot two"])
+      let shown :: Lobby.Lobby
+          shown = Navigate.matchup (NonEmpty.fromList [deck, Text.pack "Bot one", Text.pack "Bot two"])
       Spec.assertEqWith s "yours" (Lobby.mine shown) (Just deck)
       Spec.assertEqWith s "theirs" (Lobby.theirs shown) [Just (Text.pack "Bot one"), Just (Text.pack "Bot two")]
       Spec.assertEqWith s "invites" (Map.keys (Lobby.invites shown)) []
 
   Spec.describe s "afterHome" $ do
     Spec.it s "leads each choice to its screen, a replay from its start" $ do
-      let decks = NonEmpty.fromList [deck, Text.pack "Bot"]
+      let decks :: NonEmpty.NonEmpty Text.Text
+          decks = NonEmpty.fromList [deck, Text.pack "Bot"]
       Monad.forM_
         [ (Home.MkNewGame (Just deck), Navigate.MkToLobby (Just deck)),
           (Home.MkBuildDeck, Navigate.MkToBuilder Nothing Navigate.MkToHome),

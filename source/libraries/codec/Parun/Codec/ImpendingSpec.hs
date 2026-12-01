@@ -1,5 +1,6 @@
 module Parun.Codec.ImpendingSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Impending as Impending
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -18,7 +19,7 @@ import qualified Parun.Types.ManaType as ManaType
 codec :: Codec.Codec (Impending.Impending Keyword.Keyword)
 codec = Impending.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Impending" $ do
   -- CR 702.176a: Overlord of the Mistmoors' "Impending 4--{2}{W}{W}".
   Spec.it s "MkImpending" $

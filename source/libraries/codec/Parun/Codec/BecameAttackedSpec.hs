@@ -1,5 +1,6 @@
 module Parun.Codec.BecameAttackedSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BecameAttacked as BecameAttacked
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.BecameAttacked as BecameAttacked
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BecameAttacked" $ do
   -- CR 508.3e's pair: who declared, and what they sent creatures at.
   Spec.it s "MkBecameAttacked, every key" $

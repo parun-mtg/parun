@@ -1,5 +1,6 @@
 module Parun.Codec.ManaSymbolSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaSymbol as ManaSymbol
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -10,7 +11,7 @@ import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
   Spec.it s "Generic" $
     Common.assertCodec

@@ -1,6 +1,7 @@
 module Parun.Codec.LentKeywordSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LentKeyword as LentKeyword
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -9,7 +10,7 @@ import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LentKeyword as LentKeyword
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LentKeyword" $ do
   Spec.it s "with every field" $
     Common.assertCodec

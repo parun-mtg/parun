@@ -10,6 +10,7 @@
 module Parun.LimitSpec where
 
 import qualified Data.Map.Strict as Map
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Limit as Limit
 import qualified Parun.Engine.Setup as Setup
@@ -35,7 +36,7 @@ activating asked = case Asked.prompt asked of
     | otherwise -> Action.Pass
   p -> S.identityAnswer p
 
-spec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Limit" $ do
   Spec.it s "a player at the object limit is offered only Pass, so a loop they would repeat forever stops there" $ do
     alarm <- S.printingOf s registry "Intruder Alarm"

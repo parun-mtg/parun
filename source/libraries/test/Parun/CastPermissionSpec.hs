@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import Parun.CastProhibitionSpec (equipBoard, flashBoard, flashOnOwnTurn, isActivateOf, isPlay, orreryScopeBoard, playEveryLand)
 import qualified Parun.Engine.Action as Action
@@ -91,7 +92,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- boolean-plus-one, because both readings answer "two". Azusa's three is what
 -- separates them, and the two of them together answer four, which separates a
 -- SUM from a maximum.
-extraLandDropsSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+extraLandDropsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 extraLandDropsSpec s registry =
   Spec.describe s "ExtraLandDrops" $ do
     -- CR 604.2: the grant is re-read from the battlefield on every look, so
@@ -118,7 +119,7 @@ extraLandDropsSpec s registry =
       Spec.assertEqWith s "the allowance is back to one" (PlayerEffect.landPlaysAllowed S.alice gone) (Just 1)
       Spec.assertEqWith s "and CR 305.2b refuses a third" (filter isPlay (Action.legalActions S.alice gone)) []
 
-vedalkenOrrerySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+vedalkenOrrerySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 vedalkenOrrerySpec s registry =
   Spec.describe s "VedalkenOrrery" $ do
     -- The control. Without it, every refusal below would also be true of a board
@@ -228,7 +229,7 @@ vedalkenOrrerySpec s registry =
       Spec.assertBool s (not (any (isActivateOf equipment) (Action.legalActions S.alice board))) "still not offered"
       Spec.assertBool s (any (isActivateOf onOwnTurn) (Action.legalActions S.alice ownBoard)) "and still offered on her own turn"
 
-sigardasAidSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sigardasAidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sigardasAidSpec s registry =
   Spec.describe s "SigardasAid" $ do
     -- The control, flashBoard's: without it every refusal below would also be
@@ -325,7 +326,7 @@ sigardasAidSpec s registry =
 -- with mana value 4 or greater as though they had flash." Protean Hydra ({X}{G})
 -- is mana value 1 in hand (CR 202.3e), so only X can bring it under the grant.
 -- flashBoard's ten Forests keep mana from being why a cast fails.
-untimelyAlurenSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+untimelyAlurenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 untimelyAlurenSpec s registry =
   let board withAluren = do
         forest <- S.printingOf s registry "Forest"
@@ -345,7 +346,7 @@ untimelyAlurenSpec s registry =
 -- its CR 601.2e re-check reaches it. Synthetic Glacial Blessing lets alice cast
 -- from her library while searching; it is bob's turn, so every window a flash
 -- permission could open is shut and only the exception lets the card through.
-searchIsUntimedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+searchIsUntimedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 searchIsUntimedSpec s registry =
   let board land card grant = do
         lands <- S.printingOf s registry land
@@ -418,7 +419,7 @@ willBoard swamp will signInBlood =
       )
 
 -- The same board with the Will cast and resolved.
-willResolved :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+willResolved :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 willResolved willId gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs (S.cast S.alice willId)) Stack.resolveTop
 
 -- CR 601.3 / Yawgmoth's Will {2}{B} Sorcery: "Until end of turn, you may play
@@ -435,7 +436,7 @@ willResolved willId gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer 
 -- naming the caster's own graveyard. The last case here is the play half; the
 -- unrestricted producer of that arm is Crucible of Worlds, in its own group
 -- below.
-yawgmothsWillSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+yawgmothsWillSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 yawgmothsWillSpec s registry =
   let board = do
         swamp <- S.printingOf s registry "Swamp"
@@ -537,7 +538,7 @@ playing wanted action = case action of
 -- static ability of a battlefield permanent, PlayerScope.Related You, and nothing else on
 -- the card -- where Yawgmoth's Will above grants the same arm from the stored CR
 -- 611.2c carrier with a duration on it.
-crucibleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+crucibleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 crucibleSpec s registry =
   let board present = do
         swamp <- S.printingOf s registry "Swamp"
@@ -682,7 +683,7 @@ hordeBoard forest horde elves rampant top present =
 --
 -- "Play with the top card of your library revealed" is proven by
 -- data/scenarios/visibility/cr-401-5-standing-grant-garruk-s-horde-shows-its-controller-s-top-card-to-everyone.json.
-garruksHordeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+garruksHordeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 garruksHordeSpec s registry =
   let board top present = do
         forest <- S.printingOf s registry "Forest"
@@ -828,7 +829,7 @@ futureSightBoard swamp mountain forest island plains sight present =
 -- narrowing Parun.Engine.Cast.pileCandidates states has to be read by
 -- Parun.Engine.Action.playableLands too. The land ONE CARD DOWN is what tells that
 -- narrowing from the permission itself.
-futureSightSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+futureSightSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 futureSightSpec s registry =
   let board present = do
         swamp <- S.printingOf s registry "Swamp"
@@ -956,7 +957,7 @@ johannBoard forest fog granting =
 -- The producer of PermissionLimit.OnceEachTurn, and the budgeted twin of Future
 -- Sight below it: one CR 601.3 permission naming the top of a library, told from
 -- the unlimited one by how many casts a turn it is good for.
-johannSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+johannSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 johannSpec s registry =
   let board granting = do
         forest <- S.printingOf s registry "Forest"
@@ -1000,7 +1001,7 @@ johannSpec s registry =
 -- replacement to be. CR 615.12's clause is proved in Parun.ReplacementSpec's
 -- "Spider-Punk (CR 615.12)" group instead, where a Mending Hands shield gives it
 -- something to defeat.
-spiderPunkSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+spiderPunkSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiderPunkSpec s registry =
   Spec.describe s "SpiderPunk" $ do
     -- CR 113.6g's carrier is untouched, which is what keeps the two apart:
@@ -1067,7 +1068,7 @@ damageToTheMonarch attacker gs =
       withEvent = S.withEvents [GameEvent.DamageDealt dmg] gs
    in S.runPure S.identityAnswer (S.runPure S.identityAnswer withEvent Engine.settleForPriority) Engine.priorityLoop
 
-jaredSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+jaredSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 jaredSpec s registry =
   let board = do
         jared <- S.printingOf s registry "Jared Carthalion, True Heir"
@@ -1190,7 +1191,7 @@ askedOf pid gs =
         }
     )
 
-voidWinnowerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+voidWinnowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 voidWinnowerSpec s registry =
   Spec.describe s "VoidWinnower" $ do
     -- CR 601.3a's quality-bearing prohibition on the axis a NAME cannot answer:
@@ -1296,7 +1297,7 @@ oppressiveRaysBoard rays brothers mountain n =
           }
       )
 
-oppressiveRaysSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+oppressiveRaysSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 oppressiveRaysSpec s registry =
   Spec.describe s "OppressiveRays" $ do
     -- CR 118.3's offer gate, reached at an activation by CR 602.2b, asked of both
@@ -1378,7 +1379,7 @@ scoutsWarningBoard plains warning secondCard =
 -- REAL priority loop -- CR 601.2a's move and Parun.Engine.Expiry.arm's
 -- Duration.UntilUsed -> Expiry.WhenUsed both run, so the stored grant this
 -- proves is the card's own resolution and not a hand-built stand-in.
-scoutsWarningResolved :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
+scoutsWarningResolved :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
 scoutsWarningResolved plains warning secondCard =
   let (warningId, secondId, before) = scoutsWarningBoard plains warning secondCard
       resolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
@@ -1403,7 +1404,7 @@ busyStack gs =
 -- reach; Mountain beside it is a land the grant's HasCardType Creature
 -- criterion refuses, and Goblin Piker is an ordinary creature SPELL, proving
 -- CR 601.1a's other half -- casting is playing too.
-scoutsWarningSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+scoutsWarningSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 scoutsWarningSpec s registry =
   Spec.describe s "ScoutsWarning" $ do
     -- The control: outside the sorcery-speed window with no grant in force,
@@ -1552,7 +1553,7 @@ paragonBoard forest buried held paragon =
 -- The producer of PermissionVerb.Play and PermissionLimit.OnceEachOfYourTurns,
 -- and of CR 611.3d's rider through Affected.PlayedThisWay. Llanowar Elves is the
 -- permanent spell and a Forest the land, both under the mana value.
-serraParagonSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+serraParagonSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 serraParagonSpec s registry =
   let board buried held withParagon = do
         forest <- S.printingOf s registry "Forest"
@@ -1624,7 +1625,7 @@ serraParagonSpec s registry =
               Spec.assertEqWith s "and alice gained 2 life" (S.lifeOf S.alice after) (fmap (+ 2) (S.lifeOf S.alice gs))
             arrived -> Spec.assertFailure s ("expected one arrival, got " <> show arrived)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   extraLandDropsSpec s registry
   vedalkenOrrerySpec s registry
@@ -1659,7 +1660,7 @@ spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
 -- +1/+1 counters. Exiled: her Pouncing Cheetah (flash) linked to the Dissident,
 -- her second Cheetah linked to nothing, and bob's Cheetah linked to the
 -- Dissident. Her hand holds a third Cheetah.
-dawnhandSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dawnhandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dawnhandSpec s registry =
   Spec.describe s "DawnhandDissident" $ do
     Spec.it s "CR 607.2a only her own cards exiled with it are reached" $ do
@@ -1689,7 +1690,7 @@ dawnhandVigilance = CounterKind.Keyword Keyword.Vigilance
 -- +1/+1 count and whose turn it is (alice holding priority on it with an empty
 -- stack). Answers the linked Cheetah, the unlinked one, bob's linked one, the
 -- one in her hand, the Piker and the Giant.
-dawnhandBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> PlayerId.PlayerId -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+dawnhandBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Natural -> PlayerId.PlayerId -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 dawnhandBoard s registry giantPlusOne active = do
   dissident <- S.printingOf s registry "Dawnhand Dissident"
   cheetah <- S.printingOf s registry "Pouncing Cheetah"
@@ -1750,7 +1751,7 @@ castLinkedAnswering wanted answer p = case p of
 -- THE BOARD: alice's Urianger, an Ornithopter on top of her library, and her
 -- Memnite exiled FACE UP and linked to Urianger, which is the control: it shows
 -- the permission reached the caster, so a refusal of the hidden card is the look.
-uriangerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+uriangerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 uriangerSpec s registry =
   Spec.describe s "UriangerAugurelt" $ do
     Spec.it s "CR 601.3f the player who looked may cast the face-down card she exiled" $ do
@@ -1823,7 +1824,7 @@ uriangerSpec s registry =
 -- (exiling the top copy face down) and Play Arcanum active. Answers the exiled
 -- copy, the hand copy and the board, alice holding priority in her main phase
 -- on an empty stack.
-uriangerPlayBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Int -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+uriangerPlayBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Int -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 uriangerPlayBoard s registry name mountains = do
   urianger <- S.printingOf s registry "Urianger Augurelt"
   card <- S.printingOf s registry name
@@ -1863,7 +1864,7 @@ isPlayOf oid action = case action of
 -- Treason on Urianger on their own turn and activates Play Arcanum. Answers the
 -- face-down Ornithopter, the face-up Memnite, Urianger, and the board with
 -- `caster` holding priority on an empty stack.
-uriangerBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+uriangerBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 uriangerBoard s registry caster = do
   urianger <- S.printingOf s registry "Urianger Augurelt"
   ornithopter <- S.printingOf s registry "Ornithopter"

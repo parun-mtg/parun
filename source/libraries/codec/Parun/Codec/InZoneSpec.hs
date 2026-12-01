@@ -2,6 +2,7 @@ module Parun.Codec.InZoneSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.InZone as InZone
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -16,7 +17,7 @@ import qualified Parun.Types.Zone as Zone
 decodes :: String -> Bool
 decodes = Either.isRight . (\t -> Common.parse (Text.pack t) >>= Codec.decode InZone.codec)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.InZone" $ do
   -- CR 400.1: the battlefield is shared, so Relative AnyPlayer is what most counts say.
   Spec.it s "MkInZone, both keys" $

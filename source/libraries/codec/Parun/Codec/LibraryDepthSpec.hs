@@ -1,11 +1,12 @@
 module Parun.Codec.LibraryDepthSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LibraryDepth as LibraryDepth
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LibraryDepth" $ do
   -- Calim, Djinn Emperor's "seventh from the top".
   Spec.it s "FromTop" $

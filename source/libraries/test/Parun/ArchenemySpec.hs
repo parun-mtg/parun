@@ -13,6 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Engine as Engine
@@ -47,7 +48,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Archenemy" $ do
   -- CR 904.3 / 904.4 / 904.5 through the whole of Setup.newGame: the scheme
   -- deck starts in the command zone, face down, and its owner at 40 life.
@@ -165,7 +166,7 @@ upTo n step =
 
 -- A two-player board with alice's scheme deck stacked in the order named, top
 -- first, and twenty Forests in each library. No opening hands are drawn.
-schemeBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
+schemeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
 schemeBoard s registry order = do
   forest <- S.printingOf s registry "Forest"
   schemes <- traverse (S.printingOf s registry) order

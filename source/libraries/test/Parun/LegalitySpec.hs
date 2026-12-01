@@ -12,6 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Legality as Legality
@@ -36,31 +37,32 @@ import qualified Parun.Types.StickerSheet as StickerSheet
 import qualified Parun.Types.Violation as Violation
 
 -- A deck and a sideboard, each as (name, count) pairs.
-deckOf :: Spec.Spec IO n -> Registry.Registry IO -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO Deck.Deck
+deckOf :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO Deck.Deck
 deckOf s registry main side = do
-  let section entries = fmap (Map.fromListWith (+)) (traverse (\(name, count) -> fmap (\p -> (p, count)) (S.printingOf s registry name)) entries)
+  let section :: (Stack.HasCallStack, Num a) => [(String, a)] -> IO (Map.Map Printing.Printing a)
+      section entries = fmap (Map.fromListWith (+)) (traverse (\(name, count) -> fmap (\p -> (p, count)) (S.printingOf s registry name)) entries)
   cards <- section main
   sideboard <- section side
   pure (Deck.fromCards cards) {Deck.sideboard = sideboard}
 
 -- The violations a deck raises under a rule family with no pool, in a game
 -- not for ante.
-violations :: Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
+violations :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
 violations s registry family = violationsIn s registry GameSettings.plain (Format.MkFormat family Nothing Set.empty) noTable
 
-violationsIn :: Spec.Spec IO n -> Registry.Registry IO -> GameSettings.GameSettings -> Format.Format -> LegalityTable.LegalityTable -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
+violationsIn :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> GameSettings.GameSettings -> Format.Format -> LegalityTable.LegalityTable -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
 violationsIn s registry settings format table main side = fmap (Legality.check table settings format Nothing) (deckOf s registry main side)
 
 -- The violations a deck raises in a shipped format, by name, in a game not
 -- for ante.
-violationsNamed :: DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
+violationsNamed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
 violationsNamed dataRoot s registry name main side = do
   checker <- Legality.named dataRoot (Text.pack name)
   deck <- deckOf s registry main side
   either (Spec.assertFailure s . Text.unpack) (\known -> pure (known GameSettings.plain Nothing deck)) checker
 
 -- A deck and a sideboard led by the commanders named.
-ledBy :: Spec.Spec IO n -> Registry.Registry IO -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO Deck.Deck
+ledBy :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO Deck.Deck
 ledBy s registry commanders main side = do
   deck <- deckOf s registry main side
   named <- traverse (S.printingOf s registry) commanders
@@ -68,12 +70,12 @@ ledBy s registry commanders main side = do
 
 -- The violations a deck led by the commanders named raises under a rule
 -- family with no pool, in a game whose settings say nothing of Brawl.
-ledViolations :: Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
+ledViolations :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
 ledViolations s registry family commanders main side = fmap (Legality.check noTable GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing) (ledBy s registry commanders main side)
 
 -- The violations a deck led by the commanders named raises in a shipped
 -- format, by name, in a game whose settings say nothing of Brawl.
-ledViolationsNamed :: DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
+ledViolationsNamed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> [String] -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
 ledViolationsNamed dataRoot s registry name commanders main side = do
   checker <- Legality.named dataRoot (Text.pack name)
   deck <- ledBy s registry commanders main side
@@ -93,7 +95,7 @@ nameOf :: String -> CardName.CardName
 nameOf = CardName.MkCardName . Text.pack
 
 -- The committed sticker sheets, in collector-number order.
-committedSheets :: DataRoot.DataRoot -> Spec.Spec IO n -> IO [StickerSheet.StickerSheet]
+committedSheets :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> IO [StickerSheet.StickerSheet]
 committedSheets dataRoot s = do
   let root = StickerSheets.rootIn dataRoot
   loaded <- StickerSheets.loadRoot root
@@ -102,20 +104,21 @@ committedSheets dataRoot s = do
 
 -- The violations a deck bringing these sheets raises under a rule family with
 -- no pool, in a game not for ante.
-withSheets :: Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [(String, Natural.Natural)] -> [StickerSheet.StickerSheet] -> IO [Violation.Violation]
+withSheets :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [(String, Natural.Natural)] -> [StickerSheet.StickerSheet] -> IO [Violation.Violation]
 withSheets s registry family main sheets = do
   deck <- deckOf s registry main []
   pure (Legality.check noTable GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.stickerSheets = Seq.fromList sheets})
 
 -- The violations a deck bringing these supplementary decks and this vanguard
 -- raises under a rule family with no pool, in a game with these settings.
-withSideDecks :: Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> GameSettings.GameSettings -> Deck.Deck -> [(SideDeck.SideDeck, [(String, Natural.Natural)])] -> Maybe String -> IO [Violation.Violation]
+withSideDecks :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> GameSettings.GameSettings -> Deck.Deck -> [(SideDeck.SideDeck, [(String, Natural.Natural)])] -> Maybe String -> IO [Violation.Violation]
 withSideDecks s registry family settings deck piles vanguard = fmap (Legality.check noTable settings (Format.MkFormat family Nothing Set.empty) Nothing) (supplied s registry deck piles vanguard)
 
 -- A deck bringing the supplementary decks and the vanguard named.
-supplied :: Spec.Spec IO n -> Registry.Registry IO -> Deck.Deck -> [(SideDeck.SideDeck, [(String, Natural.Natural)])] -> Maybe String -> IO Deck.Deck
+supplied :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> Deck.Deck -> [(SideDeck.SideDeck, [(String, Natural.Natural)])] -> Maybe String -> IO Deck.Deck
 supplied s registry deck piles vanguard = do
-  let section entries = fmap (Map.fromListWith (+)) (traverse (\(name, count) -> fmap (\p -> (p, count)) (S.printingOf s registry name)) entries)
+  let section :: (Stack.HasCallStack, Num a) => [(String, a)] -> IO (Map.Map Printing.Printing a)
+      section entries = fmap (Map.fromListWith (+)) (traverse (\(name, count) -> fmap (\p -> (p, count)) (S.printingOf s registry name)) entries)
   held <- traverse (traverse section) piles
   brought <- traverse (S.printingOf s registry) vanguard
   pure deck {Deck.sideDecks = Map.fromList held, Deck.vanguard = brought}
@@ -131,7 +134,7 @@ otherTen = fmap (\name -> (name, 1)) ["Inys Haen", "Prime Minister's Cabinet Roo
 copies :: String -> Natural.Natural -> Violation.Violation
 copies name count = Violation.TooManyCopies Nothing (CardName.MkCardName (Text.pack name)) count 4
 
-spec :: (Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> Registry.Registry Identity.Identity -> n ()
 spec s dataRoot registry reference = Spec.describe s "Parun.Legality" $ do
   Spec.it s "CR 100.2a: five Grizzly Bears in a constructed deck are one too many" $ do
     found <- violations s registry RuleFamily.Constructed [("Grizzly Bears", 5), ("Mountain", 55)] []

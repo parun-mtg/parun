@@ -4,6 +4,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Clause as Clause
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -63,7 +64,7 @@ fromJson = Codec.decode codec
 -- `condition` gate when present, CR 118.12's `ifTaken` naming one clause and
 -- naming two, CR 608.2d's `orElse` branch when present, and every field
 -- defaulted at once.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Clause" $ do
   Spec.it s "MkClause with one effect" $
     Common.assertJsonCodec

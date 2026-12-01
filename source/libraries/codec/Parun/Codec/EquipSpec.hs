@@ -1,6 +1,7 @@
 module Parun.Codec.EquipSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Equip as Equip
 import qualified Parun.Codec.EquipTarget as EquipTarget
 import qualified Parun.Codec.Keyword as Keyword
@@ -22,7 +23,7 @@ import qualified Parun.Types.Subtype as Subtype
 codec :: Codec.Codec (Equip.Equip Keyword.Keyword)
 codec = Equip.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Equip" $ do
   -- CR 702.6a: plain equip, so quality is Nothing and the target is elided.
   Spec.it s "MkEquip" $

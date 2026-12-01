@@ -1,11 +1,12 @@
 module Parun.Uri.FragmentSpec where
 
 import qualified Data.ByteString.Builder as Builder
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Builder as Builder
 import qualified Parun.Spec as Spec
 import qualified Parun.Uri.Fragment as Fragment
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Uri.Fragment" $ do
   let encode = Builder.toString . Fragment.encode . Builder.stringUtf8
 

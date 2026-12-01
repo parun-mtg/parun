@@ -2,6 +2,7 @@ module Parun.Codec.PreventAllDamageSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PreventAllDamage as PreventAllDamage
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -23,7 +24,7 @@ import qualified Parun.Types.Subtype as Subtype
 codec :: Codec.Codec (PreventAllDamage.PreventAllDamage Text.Text)
 codec = PreventAllDamage.codec Common.text
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PreventAllDamage" $ do
   -- CR 615.1's shield naming no kind and carrying no CR 615.5 clause -- Selfless
   -- Squire's. Every optional key is elided.

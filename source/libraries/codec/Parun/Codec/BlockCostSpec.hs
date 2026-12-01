@@ -4,6 +4,7 @@
 -- what is proved here is this object's own three keys.
 module Parun.Codec.BlockCostSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.BlockCost as BlockCost
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -30,7 +31,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BlockCost" $ do
   -- Oppressive Rays: the subject is what the Aura is attached to, and the cost is
   -- ONE blocker's share (CR 509.1d totals them).

@@ -1,11 +1,12 @@
 module Parun.Codec.EventGroupSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EventGroup as EventGroup
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EventGroup as EventGroup
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EventGroup" $ do
   Spec.it s "the first group" $
     Common.assertCodec s EventGroup.codec EventGroup.first " 0 "

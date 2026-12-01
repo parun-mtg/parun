@@ -1,12 +1,13 @@
 module Parun.Codec.CounterMotionSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CounterMotion as CounterMotion
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CounterMotion" $ do
   -- Exemplar of Light's "whenever you put".
   Spec.it s "Put" $

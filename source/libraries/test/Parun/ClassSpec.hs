@@ -46,8 +46,8 @@
 -- Stormchaser's Talent, BLB, and data/scenarios/class proves it.
 module Parun.ClassSpec where
 
-import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
@@ -73,7 +73,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Class" $ do
   topSectionSpec s registry
   sectionSpec s registry
@@ -118,7 +118,7 @@ totalManaCost pid oid printed gs = Cost.Type.mana (Cost.total pid oid (Cost.Type
 red :: ManaSymbol.ManaSymbol
 red = ManaSymbol.OfType (ManaType.Colored Color.Red)
 
-topSectionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+topSectionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 topSectionSpec s registry = Spec.describe s "Top text box section" $ do
   -- The gameplay-level assertion first, and it is the one the whole unit exists
   -- for: an opponent's spell is taxed on alice's turn and NOT on bob's own turn.
@@ -202,13 +202,7 @@ levelOf oid gs = Game.lookupObject oid gs >>= Object.classLevel
 -- enumeration a player is offered. Counts activations of one source, so the
 -- Plains' mana abilities and the Piker cannot be mistaken for one.
 barsOffered :: ObjectId.ObjectId -> GameState.GameState -> Int
-barsOffered oid gs =
-  length
-    ( do
-        Action.Type.Activate o _ <- Action.legalActions S.alice gs
-        Monad.guard (o == oid)
-        pure ()
-    )
+barsOffered oid gs = length [() | Action.Type.Activate o _ <- Action.legalActions S.alice gs, o == oid]
 
 -- Activate the first bar alice is OFFERED on this permanent and resolve it.
 -- Offered rather than merely present: CR 717.2a leaves every bar on the Class at
@@ -225,7 +219,7 @@ gainLevel oid gs = case [ability | Action.Type.Activate o ability <- Action.lega
 
 -- CR 717.2a's static half: "As long as this Class is level N or greater, it has
 -- [abilities]."
-sectionSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+sectionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sectionSpec s registry = Spec.describe s "Level bar section" $ do
   -- The two readings this case must tell apart: a level-gated section that is off
   -- until the level is gained, and one that is simply always on. The Piker's
@@ -248,7 +242,7 @@ atLevel oid level gs =
 
 -- CR 717.2a's activated half: "[Cost]: This Class's level becomes N. Activate only
 -- if this Class is level N-1 and only as a sorcery."
-ladderSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ladderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ladderSpec s registry = Spec.describe s "Level bar activation" $ do
   -- One bar at a time, in order, and then nothing. The falsifier for a missing
   -- "only if this Class is level N-1" is the last entry: with no such clause the
@@ -259,6 +253,7 @@ ladderSpec s registry = Spec.describe s "Level bar activation" $ do
     plains <- S.printingOf s registry "Plains"
     piker <- S.printingOf s registry "Goblin Piker"
     let (classId, _, gs) = board paladinClass plains piker
+        climb :: (Stack.HasCallStack) => Int -> GameState.GameState
         climb n = iterate (gainLevel classId) gs !! n
     Spec.assertEqWith
       s
@@ -314,7 +309,7 @@ ladderSpec s registry = Spec.describe s "Level bar activation" $ do
 -- moves a number; and the audit moves POWER only, so a modification landing on
 -- both axes could not pass for it. No land is on the board, so nothing but the
 -- Class can carry an activated ability of any kind.
-barsHadSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+barsHadSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 barsHadSpec s registry = Spec.describe s "Bars the Class has" $ do
   Spec.it s "CR 717.2a / CR 602.1 a Class has its level bars at every level, activatable or not" $ do
     audit <- S.printingOf s registry "Synthetic Ability Audit"
@@ -364,10 +359,11 @@ auditBoard audit paladinClass piker level =
 -- alice's only mana is the granted ability on five creatures: Shivan Dragon and
 -- four Goblin Pikers. Shivan Dragon's firebreathing costs {R}, and the
 -- Mountain board differs from the other in that one land and nothing else.
-sorcererBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+sorcererBoard :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 sorcererBoard sorcererClass shivan piker =
   let (classId, withClass) = S.addPermanent sorcererClass S.alice (Setup.emptyGame S.bothPlayers)
       (shivanId, withShivan) = S.addPermanent shivan S.alice withClass
+      withPikers :: GameState.GameState
       withPikers = iterate (snd . S.addPermanent piker S.alice) withShivan !! 4
    in ( classId,
         shivanId,
@@ -381,7 +377,7 @@ sorcererBoard sorcererClass shivan piker =
           }
       )
 
-gainClassLevelSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+gainClassLevelSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gainClassLevelSpec s registry = Spec.describe s "Gaining a Class level" $ do
   -- The creatures' mana refuses an activation no class level bar indicates;
   -- the Mountain board is the control.

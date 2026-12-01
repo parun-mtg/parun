@@ -31,6 +31,7 @@ module Parun.StationSpec where
 
 import qualified Data.List as List
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Combat as Combat
@@ -117,13 +118,13 @@ isArtifact oid gs = Set.member CardType.Artifact (Projection.cardTypesOf oid gs)
 sizeOf :: ObjectId.ObjectId -> GameState.GameState -> (Maybe Integer, Maybe Integer)
 sizeOf oid gs = (Projection.powerOf oid gs, Projection.toughnessOf oid gs)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Station" $ do
   stationAbilitySpec s registry
   striationSpec s registry
 
 -- CR 702.184a's ability: its cost, its effect, and CR 722.4's "at all times".
-stationAbilitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+stationAbilitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 stationAbilitySpec s registry = Spec.describe s "StationAbility" $ do
   -- CR 702.184a's "another". At twelve counters the Frigate is an untapped creature
   -- alice controls -- every word of the criterion but that one -- so if "another"
@@ -186,7 +187,7 @@ stationAbilitySpec s registry = Spec.describe s "StationAbility" $ do
       [True, True, True]
 
 -- CR 722.2's striations, and CR 722.2c's zones.
-striationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+striationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 striationSpec s registry = Spec.describe s "Striation" $ do
   -- CR 722.2c. The Frigate prints its 3/5 inside the 12+ striation, so the box is
   -- that static ability's and not the card's: in a hand there is nothing to read.

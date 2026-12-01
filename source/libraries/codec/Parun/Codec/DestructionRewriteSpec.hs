@@ -2,6 +2,7 @@ module Parun.Codec.DestructionRewriteSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.DestructionRewrite as DestructionRewrite
 import qualified Parun.Codec.Effect as Effect
@@ -16,7 +17,7 @@ import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DestructionRewrite" $ do
   Spec.it s "Regenerate" $
     Common.assertCodec

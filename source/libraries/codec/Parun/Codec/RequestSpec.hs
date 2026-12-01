@@ -1,6 +1,7 @@
 module Parun.Codec.RequestSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
 import qualified Parun.Codec.QuestionSpec as QuestionSpec
 import qualified Parun.Codec.Request as Request
@@ -8,7 +9,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Request as Request
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Request" $ do
   Spec.it s "every key" $
     Common.assertCodec

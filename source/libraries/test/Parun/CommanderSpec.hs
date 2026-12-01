@@ -72,6 +72,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Action as Action
@@ -172,7 +173,7 @@ tappedCount :: GameState.GameState -> Int
 tappedCount gs =
   length (filter (\oid -> fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped) (Set.toList (GameState.battlefield gs)))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Commander" $ do
   designationSpec s registry
   castSpec s registry
@@ -193,7 +194,7 @@ spec s registry = Spec.describe s "Parun.Engine.Commander" $ do
   chosenColorSpec s registry
 
 -- CR 903.4: a card's colour identity, read off its printing.
-colorIdentitySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+colorIdentitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 colorIdentitySpec s registry = Spec.describe s "Color identity" $ do
   Spec.it s "CR 903.4 the colours of the mana symbols in a card's mana cost and rules text" $ do
     garland <- S.printingOf s registry "Garland, Royal Kidnapper"
@@ -222,7 +223,7 @@ namedIn printing zone gs =
   [oid | oid <- Map.keys (GameState.objects gs), Game.zoneOf oid gs == Just zone, fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing))]
 
 -- CR 903.4b / 607.2p: the colour chosen for a commander before the game.
-chosenColorSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+chosenColorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 chosenColorSpec s registry = Spec.describe s "Chosen color" $ do
   -- Alice designates a Piper chosen blue and bob's library holds the same
   -- printing undesignated, so only the designation can tell them apart. Hers
@@ -256,7 +257,7 @@ chosenColorSpec s registry = Spec.describe s "Chosen color" $ do
     Spec.assertEqWith s "no choice, no colour" (Commander.colorIdentity piper) Set.empty
     Spec.assertEqWith s "chosen green" (Commander.colorIdentity piper {Printing.chosenColor = Just Color.Green}) (Set.singleton Color.Green)
 
-designationSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+designationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 designationSpec s registry = Spec.describe s "Designation" $ do
   -- CR 903.6: "at the start of the game, each player puts their commander from
   -- their deck face up into the command zone", and CR 903.3's designation is
@@ -479,7 +480,7 @@ designationSpec s registry = Spec.describe s "Designation" $ do
     Spec.assertEqWith s "and nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice (binned unstated))) 0
     Spec.assertEqWith s "setup: a commander in each command zone on both boards, and an empty library for the redirect to fill" (fmap (length . inCommandZone) [stating, unstated], length (Game.zoneMembers Zone.Library S.alice stating)) ([2, 2], 0)
 
-castSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 castSpec s registry = Spec.describe s "Cast" $ do
   -- CR 903.8's first sentence: "a player may cast a commander they own from the
   -- command zone". The command zone is not a castable zone for anything else, so
@@ -534,7 +535,7 @@ castSpec s registry = Spec.describe s "Cast" $ do
           entered -> Spec.assertFailure s ("expected one permanent to enter, got " <> show entered)
       (commanders, offers) -> Spec.assertFailure s ("expected one commander and one face-down offer, got " <> show (commanders, offers))
 
-taxSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+taxSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 taxSpec s registry = Spec.describe s "Tax" $ do
   -- CR 903.8's second sentence, at zero: the FIRST cast from the command zone has
   -- no previous cast to pay for, so it costs the printed {3}{R} and nothing more.
@@ -600,7 +601,7 @@ asCommanderCard printing place gs =
 -- bob each command a Jedit Ojanen; she has cast hers once, and then comes to own
 -- bob's (as Bronze Tablet would, CR 407.3). Casting his from the command zone
 -- costs her nothing extra, and hers still costs {2}.
-taxPerCardSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+taxPerCardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 taxPerCardSpec s registry = Spec.describe s "Tax" $ do
   Spec.it s "CR 903.8 another deck's copy of the commander is not taxed by her own casts" $ do
     jedit <- S.printingOf s registry "Jedit Ojanen"
@@ -613,7 +614,7 @@ taxPerCardSpec s registry = Spec.describe s "Tax" $ do
         Spec.assertEqWith s "and her own still costs {2} more" (Commander.tax S.alice hers after) 2
       _ -> Spec.assertFailure s "expected a Jedit in each command zone"
 
-partnerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+partnerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 partnerSpec s registry = Spec.describe s "Partner" $ do
   -- CR 702.124h: "you may designate two legendary cards as your commander rather
   -- than one if each of them has partner", and CR 702.124b starts both in the
@@ -698,7 +699,7 @@ partnerSpec s registry = Spec.describe s "Partner" $ do
     Spec.assertEqWith s "at 7 life, so CR 704.5a is not what killed him either" (S.lifeOf S.bob lethal) (Just 7)
     Spec.assertEqWith s "and it was his tally that reached it, not Akiri's" (List.sort (tallyFrom S.alice S.bob lethal)) [11, 22]
 
-partnerTextSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+partnerTextSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 partnerTextSpec s registry = Spec.describe s "Partner text" $ do
   -- CR 702.124i: "each of them has the same 'partner—[text]' ability", and CR
   -- 702.124b starts both in the command zone.
@@ -726,7 +727,7 @@ partnerTextSpec s registry = Spec.describe s "Partner text" $ do
     Spec.assertEqWith s "CR 702.124f: plain partner is not this one, so Bjorna beside Akiri designates neither" (commandZoneNames (board [bjorna, akiri])) []
     Spec.assertEqWith s "control leg: Bjorna named alone still is (CR 903.3)" (commandZoneNames (board [bjorna])) [S.nameOf (Printing.card bjorna)]
 
-partnerWithSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+partnerWithSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 partnerWithSpec s registry = Spec.describe s "Partner with" $ do
   -- CR 702.124j: "each has a 'partner with [name]' ability with the other's
   -- name", and CR 702.124b starts both in the command zone.
@@ -758,7 +759,7 @@ partnerWithSpec s registry = Spec.describe s "Partner with" $ do
     Spec.assertEqWith s "CR 702.124f: plain partner is not this one, so Silvar beside Akiri designates neither" (commandZoneNames (board [silvar, akiri])) []
     Spec.assertEqWith s "control leg: Silvar named alone still is (CR 903.3)" (commandZoneNames (board [silvar])) [S.nameOf (Printing.card silvar)]
 
-backgroundSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+backgroundSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 backgroundSpec s registry = Spec.describe s "Choose a Background" $ do
   -- CR 702.124k: "you may designate two cards as your commander rather than one
   -- if one of them is this card and the other is a legendary Background
@@ -854,7 +855,7 @@ backgroundSpec s registry = Spec.describe s "Choose a Background" $ do
     Spec.assertEqWith s "another creature alice controls enters with the commander's counter" (arrival elves (withWilson [wilson])) (Just 1)
     Spec.assertEqWith s "negative leg: beside an undesignated Wilson it enters with none" (arrival elves (withWilson [akiri])) (Just 0)
 
-doctorsCompanionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+doctorsCompanionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 doctorsCompanionSpec s registry = Spec.describe s "Doctor's companion" $ do
   -- CR 702.124m: "you may designate two legendary creature cards as your
   -- commander rather than one if one of them is this card and the other is a
@@ -943,7 +944,7 @@ doctorsCompanionSpec s registry = Spec.describe s "Doctor's companion" $ do
 -- {1}{U} twice over -- so once one ninjutsu has resolved, a second unblocked
 -- attacker and the mana for a second activation are still there, and only the
 -- zone the ninja is in can withhold it.
-ninjutsuAttack :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+ninjutsuAttack :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 ninjutsuAttack s registry = do
   piker <- S.printingOf s registry "Goblin Piker"
   island <- S.printingOf s registry "Island"
@@ -979,7 +980,7 @@ declaredAttack gs =
 -- is not the hand. The same road for both cards, so the pair below differs in the
 -- card alone; CR 702.49d asks only where the card is, not whether it is a
 -- commander.
-ninjaIn :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Zone.Zone -> m (ObjectId.ObjectId, GameState.GameState)
+ninjaIn :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Zone.Zone -> m (ObjectId.ObjectId, GameState.GameState)
 ninjaIn s registry name zone = do
   printing <- S.printingOf s registry name
   board <- ninjutsuAttack s registry
@@ -1003,7 +1004,7 @@ ninjutsuIn oid gs = case Activatable.abilitiesFor oid gs of
      in Just (resolved, fmap describe arrived)
   _ -> Nothing
 
-ninjutsuSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ninjutsuSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ninjutsuSpec s registry = Spec.describe s "Commander ninjutsu" $ do
   -- The real Commander road: Yuriko designated by Setup.createDeck and so started
   -- in the command zone (CR 903.6), and Shimatsu ({3}{R}, mana value 4) on top
@@ -1136,7 +1137,7 @@ tallyFrom owner victim gs =
 statusOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Status.Status
 statusOf pid gs = fmap Player.status (Map.lookup pid (GameState.players gs))
 
-commanderDamageSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+commanderDamageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 commanderDamageSpec s registry = Spec.describe s "CommanderDamage" $ do
   -- CR 903.10a counts COMBAT damage, so the same commander dealing the same
   -- twenty-one points outside combat tallies nothing -- and the victim, at the
@@ -1178,7 +1179,7 @@ brawlDesignating commander =
       deck = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton commander 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
    in S.runPure S.identityAnswer brawling (Setup.createDeck S.alice deck)
 
-brawlSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+brawlSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 brawlSpec s registry = Spec.describe s "Brawl" $ do
   -- CR 903.12c adds "(b) a planeswalker card" to the three kinds CR 903.3 allows,
   -- and that is the whole of rule 903.12c's difference from rule 903.3. The same
@@ -1240,7 +1241,7 @@ outOfCommandZone gs = case inCommandZone gs of
               GameState.objects = Map.insert new dead (Map.delete oid (GameState.objects gs1))
             }
 
-subgameSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+subgameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 subgameSpec s registry = Spec.describe s "Subgame" $ do
   -- CR 730.2c: "as a subgame of a Commander game starts, each player moves their
   -- commander from the main-game command zone (if it's there) to the subgame
@@ -1332,7 +1333,7 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     Spec.assertEqWith s "both are back in the main-game command zone" (fmap (\oid -> fmap Object.owner (Game.lookupObject oid after)) (inCommandZone after)) [Just S.alice, Just S.bob]
     Spec.assertEqWith s "and neither was funnelled into a library" (length (Game.zoneMembers Zone.Library S.alice after) + length (Game.zoneMembers Zone.Library S.bob after)) 0
 
-restartSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+restartSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 restartSpec s registry = Spec.describe s "Restart" $ do
   -- CR 728.5a: "in a Commander game, a commander that has been exempted from the
   -- procedure that restarts the game won't begin the new game in the command
@@ -1406,7 +1407,7 @@ commanderPrintingsOf gs pl =
 -- with Reality Ripple, and alice concedes: CR 800.4a exiles it while phased out,
 -- which records no Moved (CR 702.26b). The next state-based action check still
 -- offers bob the return, and declining leaves it in exile.
-departureSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+departureSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 departureSpec s registry = Spec.describe s "Departure" $ do
   Spec.it s "CR 903.9a/702.26n a phased-out commander exiled by a departure is offered the command zone" $ do
     swamp <- S.printingOf s registry "Swamp"

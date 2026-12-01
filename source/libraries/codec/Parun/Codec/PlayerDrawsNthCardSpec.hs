@@ -1,5 +1,6 @@
 module Parun.Codec.PlayerDrawsNthCardSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TurnScope as TurnScope
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
   -- Underworld Dreams' shape read from the other side: WHICH draw of the turn
   -- fires the ability, not how many cards are drawn.

@@ -9,6 +9,7 @@ module Parun.SeatingSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.AlternatingTeams as AlternatingTeams
 import qualified Parun.Engine.Emperor as Emperor
 import qualified Parun.Engine.Engine as Engine
@@ -29,7 +30,7 @@ import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Seating" $ do
   -- CR 806.3: three seats on no team, bob's and carol's drawn at random as the
   -- last candidate, sit alice, carol, bob, and carol takes the next turn. A

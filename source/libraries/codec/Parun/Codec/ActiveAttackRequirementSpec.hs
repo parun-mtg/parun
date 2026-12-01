@@ -1,5 +1,6 @@
 module Parun.Codec.ActiveAttackRequirementSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveAttackRequirement as ActiveAttackRequirement
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Timestamp as Timestamp
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveAttackRequirement" $ do
   -- CR 508.1d, Alluring Siren's row. `source` and `attacker` are both ObjectIds
   -- and hold different ids, so the two cannot be swapped silently; CR 514.2's

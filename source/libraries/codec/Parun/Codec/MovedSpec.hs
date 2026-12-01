@@ -2,6 +2,7 @@ module Parun.Codec.MovedSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Moved as Moved
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +20,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Moved" $ do
   -- CR 400.7's move, with a NEW id on arrival -- the shape that makes the two
   -- ObjectId keys inside the ZoneChange distinguishable.

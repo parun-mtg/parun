@@ -1,5 +1,6 @@
 module Parun.Codec.PhasedOutSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PhasedOut as PhasedOut
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.TapState as TapState
 
 -- | Each arm under a DIFFERENT seat, so an encoder that wrote a constant tag
 -- with the right payload, or the right tag with a constant payload, fails.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PhasedOut" $ do
   -- CR 702.26a: phased out under that player, and phasing in during their next
   -- untap step.

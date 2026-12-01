@@ -1,6 +1,7 @@
 module Parun.Codec.ManaAdditionSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaAddition as ManaAddition
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -20,7 +21,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.WhenSpent as WhenSpent
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
   -- CR 109.5's unwritten "you": Llanowar Elves' "Add {G}" names nobody, so the
   -- key is absent from the wire in both directions.

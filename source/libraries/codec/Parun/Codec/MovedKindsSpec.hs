@@ -1,5 +1,6 @@
 module Parun.Codec.MovedKindsSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MovedKinds as MovedKinds
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MovedKinds" $ do
   -- Fate Transfer's "move all counters": no kind and no count, so the tag is the
   -- whole of it.

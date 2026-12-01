@@ -19,6 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Activatable as Activatable
@@ -136,7 +137,7 @@ mainPhaseForAlice gs =
 
 -- `card` in alice's graveyard on her main phase, beside `lands` copies of `land`,
 -- carrying Eldrazi Guacamole Tightrope's permission sticker.
-tightropeBoard :: DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Int -> String -> IO (ObjectId.ObjectId, GameState.GameState)
+tightropeBoard :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Int -> String -> IO (ObjectId.ObjectId, GameState.GameState)
 tightropeBoard dataRoot s registry land lands card = do
   let root = StickerSheets.rootIn dataRoot
   loaded <- StickerSheets.loadRoot root
@@ -174,7 +175,7 @@ committedSheets dataRoot = do
   pure (Maybe.mapMaybe (\n -> Map.lookup (Text.pack n) byName) ["Night Brushwagg Ringmaster", "Slimy Burrito Illusion", "Contortionist Otter Storm", "Ancestral Hot Dog Minotaur"])
 
 -- One Oracle line, "{TK}{TK} — rest", as its ticket count and its rest.
-ticketLine :: Text.Text -> (Natural, Text.Text)
+ticketLine :: (Stack.HasCallStack) => Text.Text -> (Natural, Text.Text)
 ticketLine line =
   let (cost, rest) = Text.breakOn (Text.pack " \8212 ") line
    in (Natural.length (drop 1 (Text.splitOn (Text.pack "{TK}") cost)), Text.drop 3 rest)
@@ -316,7 +317,7 @@ placingRef x onto ref p = case p of
 -- alice casts Pin Collection with X = `x` and everything resolves under
 -- `placingRef x Nothing ref`; the permanent it became, the board and what was
 -- offered.
-castPin :: Printing.Printing -> Natural -> StickerRef.StickerRef -> GameState.GameState -> (Maybe ObjectId.ObjectId, GameState.GameState, Offers)
+castPin :: (Stack.HasCallStack) => Printing.Printing -> Natural -> StickerRef.StickerRef -> GameState.GameState -> (Maybe ObjectId.ObjectId, GameState.GameState, Offers)
 castPin pin x ref gs0 =
   let (card, board) = S.addHandCard pin S.alice (mainPhaseForAlice gs0)
       ((_, after), offers) = State.runState (Engine.runGame (placingRef x Nothing ref) board (S.cast S.alice card >> drain)) (MkOffers [] [] 0)
@@ -434,7 +435,7 @@ printedKick keyword = case keyword of
 
 -- alice casts `card` under `kicking kicks ref`, then everything resolves: the
 -- board as the cast ends, the board after, and the ChooseStickerOrNone asks.
-castKicking :: (Keyword.Keyword -> Natural) -> Maybe StickerRef.StickerRef -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, GameState.GameState, Int)
+castKicking :: (Stack.HasCallStack) => (Keyword.Keyword -> Natural) -> Maybe StickerRef.StickerRef -> ObjectId.ObjectId -> GameState.GameState -> (GameState.GameState, GameState.GameState, Int)
 castKicking kicks ref card gs =
   let ((_, cast), asked) = State.runState (Engine.runGame (kicking kicks ref) gs (S.cast S.alice card)) 0
       ((_, resolved), asked') = State.runState (Engine.runGame (kicking kicks ref) cast drain) asked
@@ -497,7 +498,7 @@ mutateKicked candidates =
         Nothing -> 0
    in Maybe.fromMaybe (Cost.firstOffered candidates) (List.find ((== 2) . whites) candidates)
 
-spec :: (Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> n ()
 spec s dataRoot registry = Spec.describe s "Sticker" $ do
   Spec.it s "CR 107.17 Blorbian Buddy's {G}, {T} gets alice a ticket counter" $ do
     buddy <- S.printingOf s registry "Blorbian Buddy"

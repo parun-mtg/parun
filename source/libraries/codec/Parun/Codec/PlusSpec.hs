@@ -1,5 +1,6 @@
 module Parun.Codec.PlusSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Plus as Plus
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
@@ -13,7 +14,7 @@ import qualified Parun.Types.Quantity as Quantity
 codec :: Codec.Codec (Plus.Plus Quantity.Quantity)
 codec = Plus.codec Quantity.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Plus" $ do
   -- CR 208.2: a printed 1+*. Asymmetric on purpose -- both halves are a Quantity, so a swapped codec would round-trip an equal pair.
   Spec.it s "MkPlus" $

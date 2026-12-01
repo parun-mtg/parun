@@ -1,6 +1,7 @@
 module Parun.Codec.ArrivalSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Arrival as Arrival
 import qualified Parun.Codec.ArrivalEnd as ArrivalEnd
 import qualified Parun.JsonCodec.Common as Common
@@ -11,7 +12,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Arrival" $ do
   Spec.it s "a melded pair at the bottom of a library" $
     Common.assertCodec

@@ -1,6 +1,7 @@
 module Parun.Codec.QuestionSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Question as Question
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as Reply
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Question" $ do
   Spec.it s "every key" $ Common.assertCodec s Question.codec testQuestion testQuestionJson
   -- CR 724.1: a choice the seat makes for a player it controls.

@@ -3,6 +3,7 @@ module Parun.Codec.StickerSheetSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.StickerSheet as StickerSheet
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -33,7 +34,7 @@ minotaur =
       StickerSheet.oracleText = Nothing
     }
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.StickerSheet" $ do
   Spec.it s "decodes a sheet" $ do
     v <- Common.assertJson s " {\"number\":23,\"name\":\"Ancestral Hot Dog Minotaur\",\"names\":[\"Ancestral\",\"Hot Dog\",\"Minotaur\"],\"art\":3,\"abilities\":[{\"tickets\":2,\"keywords\":[{\"type\":\"Afflict\",\"value\":2}]},{\"tickets\":3,\"keywords\":[{\"type\":\"Flying\"}]}],\"powerToughness\":[{\"tickets\":2,\"power\":1,\"toughness\":4},{\"tickets\":5,\"power\":8,\"toughness\":6}]} "

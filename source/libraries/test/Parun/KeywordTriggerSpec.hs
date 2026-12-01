@@ -14,6 +14,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
@@ -79,7 +80,7 @@ import qualified Parun.Types.Zone as Zone
 -- ability, so it is minted by Parun.Engine.Keyword and gathered by the same
 -- Parun.Engine.Event.Trigger.eventTriggers scan a printed trigger goes through, with the damaged
 -- player carried across in the reserved Binding.triggerPlayer slot.
-poisonousSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+poisonousSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 poisonousSpec s registry =
   let -- Hang `n` Auras off `host`, each owned by alice. Attached directly rather
       -- than cast: the cast path is proved once, by the whole-card test below.
@@ -189,7 +190,7 @@ poisonousSpec s registry =
 -- and reads the exile zone by NAME. That is what tells "the top card" apart from
 -- "a card": an implementation that exiled the bottom, or two, or the wrong
 -- player's, puts a different name in exile rather than the same one.
-ingestSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+ingestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 ingestSpec s registry =
   let -- addLibraryCard puts each card ON TOP, so the deeper card is added first
       -- and `top` ends up as CR 401.2's head.
@@ -246,7 +247,7 @@ ingestSpec s registry =
 -- attacking creature. THREE SEATS is what makes that assertable -- at two
 -- players "the defending player" and "the attacker's one opponent" are the same
 -- player, so an implementation that bound the wrong one would pass.
-annihilatorSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+annihilatorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 annihilatorSpec s registry =
   let -- alice fields Slivdrazi Monstrosity and a Slaughter Drone; bob and carol
       -- each field a Goblin Piker and a Mountain.
@@ -298,7 +299,7 @@ annihilatorSpec s registry =
 --
 -- Hero of Bladehold's two attack triggers, one CR 603.3b ordering choice, are
 -- scenarios under data/scenarios/keyword-trigger/.
-battleCrySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+battleCrySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 battleCrySpec s _ =
   Spec.describe s "BattleCry" $ do
     -- CR 702.91b: "If a creature has multiple instances of battle cry, each
@@ -336,7 +337,7 @@ battleCrySpec s _ =
 -- control that the cast really happened. THREE seats, carol being the one that
 -- is neither the caster nor the ability's controller: at two players "the caster
 -- is not you" and "the caster is that one opponent" are the same sentence.
-prowessSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+prowessSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 prowessSpec s _ =
   Spec.describe s "Prowess" $ do
     -- CR 702.108b, asked of the mint. Through play, by the scenarios
@@ -355,7 +356,7 @@ prowessSpec s _ =
 -- creatures, it gains first strike until end of turn", is the card, and the only
 -- one that can reach the condition on its own text: the permission it prints is
 -- what lets the count get to two.
-selfBlocksAtLeastSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfBlocksAtLeastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksAtLeastSpec s registry =
   let blockEverything :: ObjectId.ObjectId -> Prompt.Prompt r -> r
       blockEverything blocker p = case p of
@@ -399,7 +400,7 @@ selfBlocksAtLeastSpec s registry =
 --
 -- The blocker is BOB's, since CR 509.1 has the defending player declare blocks,
 -- so every life total below is read off the defending seat.
-selfBlocksSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfBlocksSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksSpec s registry =
   let -- Attacks with everything and declines every block. aggressiveAnswer's
       -- control leg: the same game with CR 509.1's declaration switched off, and
@@ -440,7 +441,7 @@ selfBlocksSpec s registry =
 -- Every reading is
 -- taken at the COMBAT DAMAGE step, before damage is dealt, so a death there is
 -- the trigger's (CR 509.2a) and never combat's.
-selfBlocksCreatureSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfBlocksCreatureSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksCreatureSpec s registry =
   let noBlocks :: Prompt.Prompt r -> r
       noBlocks p = case p of
@@ -592,7 +593,7 @@ selfBlocksCreatureSpec s registry =
 -- and same seat, differing only in colour, so a leg that stops firing stopped on
 -- the Filter. Every reading is taken at the COMBAT DAMAGE step, before damage is
 -- dealt, so 3 -> 5 is the trigger's and never combat's.
-selfBlocksOneOrMoreSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfBlocksOneOrMoreSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksOneOrMoreSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -651,7 +652,7 @@ selfBlocksOneOrMoreSpec s registry =
 -- grant observable without depending on how a damage assignment is split: one
 -- power kills a 3/3 only under CR 704.5h. Seifer never joins the combat on
 -- either side, the condition being a bystander's.
-creatureBecomesBlockedByAtLeastSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+creatureBecomesBlockedByAtLeastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 creatureBecomesBlockedByAtLeastSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -839,7 +840,7 @@ creatureBecomesBlockedByAtLeastSpec s registry =
 -- payload names nothing about the blockers, so these cases isolate the
 -- CONDITION. The gain lands on the ATTACKING seat (alice), which is the seat
 -- combat damage never moves here, so every number below is the trigger's alone.
-selfBecomesBlockedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfBecomesBlockedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBecomesBlockedSpec s registry =
   let noBlocks :: Prompt.Prompt r -> r
       noBlocks p = case p of
@@ -889,7 +890,7 @@ selfBecomesBlockedSpec s registry =
 -- alice's library is stocked, or the draw would find nothing and CR 121.4 would
 -- lose her the game -- leaving the leg that is supposed to show a card in hand
 -- showing 0 for a reason that is not the trigger.
-selfAttacksUnblockedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selfAttacksUnblockedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfAttacksUnblockedSpec s registry =
   let -- Attacks `who` with everything and lets them block with everything.
       attacking :: PlayerId.PlayerId -> Prompt.Prompt r -> r
@@ -973,7 +974,7 @@ selfAttacksUnblockedSpec s registry =
 -- 4 again, and then the Goblin Piker at 2, which ends it. Think Twice sits under
 -- the Piker and is never reached, which is how the walk's stopping is visible at
 -- all.
-cascadeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cascadeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cascadeSpec s registry = Spec.describe s "Cascade" $ do
   -- CR 702.85c: each instance triggers separately, so the mint is one ability per
   -- instance, poisonous' reading. The falsifier is a roster that mints it once.
@@ -1034,7 +1035,7 @@ cascadeSpec s registry = Spec.describe s "Cascade" $ do
 -- everything would put them on the battlefield for free. Think Twices sit under
 -- the four and are never revealed, which is how the reveal's DEPTH is visible at
 -- all.
-rippleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+rippleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rippleSpec s registry =
   let -- The library, stocked bottom first (S.addLibraryCard puts each card ON
       -- TOP), under two Swamps for the printed {1}{B} and four cards in bob's
@@ -1158,7 +1159,7 @@ rippleSpec s registry =
 -- the storm trigger. Two copies is right. A count of alice's spells alone, or a
 -- single copy whatever the count, makes one; a this-turn tally read at
 -- resolution makes three. Each leaves bob at a different life total.
-stormSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+stormSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 stormSpec s _ = Spec.describe s "Storm" $ do
   Spec.it s "CR 702.40a storm is minted for a spell on the stack and nowhere else" $ do
     Spec.assertEqWith s "the stack roster mints it" (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Storm 1)) [Keyword.storm]
@@ -1174,7 +1175,7 @@ stormSpec s _ = Spec.describe s "Storm" $ do
 -- Six Mountains: the printed {1}{R} and the replicate cost twice. Three damage to
 -- bob is the original plus TWO copies; one copy whatever the count leaves him at
 -- 18, and no trigger at all at 19.
-replicateSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+replicateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 replicateSpec s registry = Spec.describe s "Replicate" $ do
   Spec.it s "CR 702.56a replicate's trigger is minted for a spell on the stack and nowhere else" $ do
     let keyword = Keyword.Type.Replicate (Cost.MkCost Nothing [])
@@ -1256,7 +1257,7 @@ replicateSpec s registry = Spec.describe s "Replicate" $ do
 -- Two boards differing in ONE answer: bob's Hill Giant is a 3/3, so the printed
 -- 2 leaves it standing and the copy's second 2 kills it. Alice's sacrifice is
 -- Jedit Ojanen, a 5/5, so no number in the board coincides with another.
-casualtySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+casualtySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 casualtySpec s registry = Spec.describe s "Casualty" $ do
   Spec.it s "CR 702.153a casualty's trigger is minted for a spell on the stack and nowhere else" $ do
     let keyword = Keyword.Type.Casualty (Casualty.MkCasualty (Just 2) Set.empty Nothing)
@@ -1345,7 +1346,7 @@ casualtySpec s registry = Spec.describe s "Casualty" $ do
 -- data/scenarios/cast "cr-702-175b" pair states the order prompt; this group
 -- answers it with S.identityAnswer, so a wrong trigger count reaches the token
 -- count instead of stopping at the prompt.
-offspringSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+offspringSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 offspringSpec s registry = Spec.describe s "Offspring" $ do
   Spec.it s "CR 702.175b two offspring {2} on Coruscation Mage make one token per instance paid" $ do
     mage <- S.printingOf s registry "Coruscation Mage"
@@ -1386,7 +1387,7 @@ offspringSpec s registry = Spec.describe s "Offspring" $ do
 -- and rule 702.69a does not count those. Two copies, so bob draws three cards
 -- and loses three life; a count of every card put into a graveyard makes it five
 -- and no trigger at all makes it one.
-gravestormSpec :: (Monad m) => Spec.Spec m n -> n ()
+gravestormSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 gravestormSpec s = Spec.describe s "Gravestorm" $ do
   Spec.it s "CR 702.69a gravestorm is minted for a spell on the stack and nowhere else" $ do
     Spec.assertEqWith s "the stack roster mints it" (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Gravestorm 1)) [Keyword.gravestorm]
@@ -1404,7 +1405,7 @@ gravestormSpec s = Spec.describe s "Gravestorm" $ do
 -- libraries of Swamps so the mill adds none: which card each resolution returns
 -- is then forced, and WHOSE graveyard was consulted is the whole of what the
 -- board says.
-demonstrateSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+demonstrateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 demonstrateSpec s _ = Spec.describe s "Demonstrate" $ do
   Spec.it s "CR 702.144a demonstrate is minted for a spell on the stack and nowhere else" $ do
     Spec.assertEqWith s "the stack roster mints it" (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Demonstrate 1)) [Keyword.demonstrate]
@@ -1422,7 +1423,7 @@ demonstrateSpec s _ = Spec.describe s "Demonstrate" $ do
 -- untapped GREEN Giant Spider, which the cost's colour clause must keep out of
 -- the offer. Burn Trail is red, so "share a color with it" is a question the
 -- board can answer both ways.
-conspireSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+conspireSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 conspireSpec s _ = Spec.describe s "Conspire" $ do
   Spec.it s "CR 702.78a conspire's trigger is minted for a spell on the stack and nowhere else" $ do
     Spec.assertEqWith s "the stack roster mints one" (length (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Conspire 1))) 1
@@ -1570,7 +1571,7 @@ cloneOf gs =
 -- in Engine.startStep, so a fixture that only recorded CR 603.2b's event
 -- would leave every permanent at ControlClock.Gained and each leg below would
 -- pass for the wrong reason.
-echoSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+echoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 echoSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       -- `pid`'s upkeep step, whole: CR 603.2b's event, the turn-based actions,
@@ -1706,7 +1707,7 @@ echoSpec s registry =
 -- names, no exception -- so the pair is what a gameplay test can reach at all.
 --
 -- THREE SEATS, so "target opponent" and "you" cannot collapse onto one player.
-exploitSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+exploitSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exploitSpec s registry =
   let -- Declines rule 702.110a's "may" and answers nothing else, so the negative
       -- leg differs from the positive one in exactly that answer.
@@ -1801,7 +1802,7 @@ exploitSpec s registry =
 --
 -- The champion'd Merfolk is BOB's card under alice's control, so rule 702.72a's
 -- "under its owner's control" cannot collapse onto the controller that exiled it.
-championSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+championSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 championSpec s registry =
   let prophetsName = CardName.MkCardName $ Text.pack "Wanderwine Prophets"
       abolisherName = CardName.MkCardName $ Text.pack "Razorfin Abolisher"
@@ -1923,7 +1924,7 @@ championSpec s registry =
 -- the grant reached the PAIR rather than every creature alice controls -- and
 -- being a second candidate, it also keeps rule 702.95a's choice a real one rather
 -- than a prompt the engine could elide.
-soulbondSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+soulbondSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 soulbondSpec s registry =
   let wolfirName = CardName.MkCardName $ Text.pack "Wolfir Silverheart"
       giantName = CardName.MkCardName $ Text.pack "Hill Giant"
@@ -2078,7 +2079,7 @@ soulbondSpec s registry =
               Spec.assertEqWith s "CR 509.1b and it can block beside the Clone and not beside the Giant" (fmap (Combat.canBlock S.alice lumberknotId) [withClone, withGiantPartner]) [True, False]
             other -> Spec.assertFailure s ("expected the Clone as alice's one new permanent, got " <> show (length other))
 
-graftSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+graftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graftSpec s registry =
   let newestOnBattlefield name gs =
         Maybe.listToMaybe (reverse (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just name) (Game.zoneMembers Zone.Battlefield S.alice gs)))
@@ -2234,7 +2235,7 @@ graftSpec s registry =
 -- the target of a spell or ability, sacrifice it.'") copy the Archpriest, and
 -- Clone copies the Duplicate: CR 702.165c's copy exceptions, none of which
 -- backup grants. Giant Growth is what targets the Image's grant.
-backupSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+backupSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 backupSpec s registry =
   let pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
       giantName = CardName.MkCardName (Text.pack "Hill Giant")
@@ -2562,7 +2563,7 @@ backupSpec s registry =
 -- extort, so nothing else on the card can move a life total.
 --
 -- Its gameplay legs are data/scenarios/keyword-trigger/cr-702-101a-*.json.
-extortSpec :: (Monad m) => Spec.Spec m n -> n ()
+extortSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 extortSpec s = Spec.describe s "Extort" $ do
   -- CR 702.101b: "If a permanent has multiple instances of extort, each
   -- triggers separately." Asked of the mint, as prowess' 702.108b is: no
@@ -2584,7 +2585,7 @@ extortSpec s = Spec.describe s "Extort" $ do
 -- Boil, {3}{R} Instant, is the four-mana spell and Trumpet Blast, {2}{R}, the
 -- three-mana one. Neither moves anything an assertion here reads: nobody here
 -- controls an Island and nobody is attacking.
-incrementSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+incrementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 incrementSpec s _ =
   Spec.describe s "Increment" $ do
     -- CR 702.191b: "If a creature has multiple instances of increment, each
@@ -2604,7 +2605,7 @@ incrementSpec s _ =
 -- nothing but recover is under test.
 --
 -- Its gameplay legs are data/scenarios/keyword-trigger/cr-702-59a-*.json.
-recoverSpec :: (Monad m) => Spec.Spec m n -> n ()
+recoverSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 recoverSpec s = Spec.describe s "Recover" $ do
   -- The roster, asked directly: rule 702.59a states no per-instance clause,
   -- so the graveyard mint reads the DISTINCT keywords and a card holding
@@ -2619,7 +2620,7 @@ recoverSpec s = Spec.describe s "Recover" $ do
 -- one key held twice, which no board in data/cards/ reaches (Frie, Displaced
 -- in Time, is absent); the printed-plus-granted board is
 -- data/scenarios/suspend/cr-113-2c-two-suspends-on-one-card-each-tick-down-and-each-offer-the-cast.json.
-suspendSpec :: (Monad m) => Spec.Spec m n -> n ()
+suspendSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 suspendSpec s = Spec.describe s "Suspend" $ do
   Spec.it s "CR 113.2c a suspend held twice mints two pairs" $ do
     let granted = Keyword.Type.Suspend Nothing
@@ -2627,7 +2628,7 @@ suspendSpec s = Spec.describe s "Suspend" $ do
     Spec.assertEqWith s "held once is one pair" (Keyword.exileTriggeredAbilitiesOf (Map.singleton granted 1)) pair
     Spec.assertEqWith s "held twice is two" (Keyword.exileTriggeredAbilitiesOf (Map.singleton granted 2)) (pair <> pair)
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   cascadeSpec s registry
   rippleSpec s registry

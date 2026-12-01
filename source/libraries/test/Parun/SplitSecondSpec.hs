@@ -40,6 +40,7 @@
 module Parun.SplitSecondSpec where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
@@ -59,7 +60,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "SplitSecond" $ do
   castSpec s registry
   activateSpec s registry
@@ -112,7 +113,7 @@ board mountain suddenShock lightningBolt prodigal =
 
 -- alice casts one of her cards and the triggers settle onto the stack. The one
 -- difference between every pair of boards below is WHICH card this is given.
-after :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+after :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 after oid gs = S.runPure S.identityAnswer gs (S.cast S.alice oid >> Engine.settleForPriority)
 
 isCast :: A.Action -> Bool
@@ -187,7 +188,7 @@ isManaAbility action = case action of
 castOf :: ObjectId.ObjectId -> Printing.Printing -> A.Action
 castOf oid printing = A.Cast oid (S.printingName printing) Facing.FaceUp
 
-castSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 castSpec s registry =
   Spec.describe s "casting" $ do
     -- The pair that carries the whole rule. Both boards hold one instant on the
@@ -235,7 +236,7 @@ castSpec s registry =
       Spec.assertEqWith s "control: with an ordinary spell on the stack the Wurm is offered" (length (Cast.castableWhileSearching Nothing S.alice bolted)) 1
       Spec.assertEqWith s "split second takes the offer away" (Cast.castableWhileSearching Nothing S.alice shocked) []
 
-activateSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+activateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 activateSpec s registry =
   Spec.describe s "activating" $ do
     -- CR 702.61a's second limb. Prodigal Sorcerer's "{T}: deal 1 damage to any
@@ -252,7 +253,7 @@ activateSpec s registry =
       Spec.assertEqWith s "control: the Sorcerer's ability is offered" (length (activationsOf bolted)) 1
       Spec.assertEqWith s "split second takes it away" (activationsOf shocked) []
 
-stillAllowedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+stillAllowedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 stillAllowedSpec s registry =
   Spec.describe s "what CR 702.61b leaves alone" $ do
     -- "Players may activate mana abilities": the count is unchanged, not merely
@@ -286,7 +287,7 @@ stillAllowedSpec s registry =
       Spec.assertEqWith s "with it, prowess is on the stack above the spell" (length (TurnRegisters.stack (GameState.turn armed))) 2
       Spec.assertBool s (fmap (\oid -> Game.isAbility oid armed) (take 1 (TurnRegisters.stack (GameState.turn armed))) == [True]) "and the ability is the top object"
 
-durationSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+durationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 durationSpec s registry =
   -- CR 702.61a's "as long as this spell is on the stack". Nothing is stored, so
   -- resolving the spell lifts the restriction with nothing to unwind.
@@ -321,7 +322,7 @@ data ShadowBoard = MkShadowBoard
 -- `withShadow` decides only whether Shadow the Hedgehog is on the battlefield,
 -- which is the second pair the group needs: artifact mana alone must not grant
 -- anything.
-shadowBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m ShadowBoard
+shadowBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m ShadowBoard
 shadowBoard s registry withShadow = do
   mountain <- S.printingOf s registry "Mountain"
   islandPrinting <- S.printingOf s registry "Island"
@@ -363,10 +364,10 @@ paysWith wanted p = case p of
   _ -> S.identityAnswer p
 
 -- alice casts Ancestral Recall off the named land, and the triggers settle.
-castRecall :: ObjectId.ObjectId -> ShadowBoard -> GameState.GameState
+castRecall :: (Stack.HasCallStack) => ObjectId.ObjectId -> ShadowBoard -> GameState.GameState
 castRecall source b = S.runPure (paysWith source) (shadowState b) (S.cast S.alice (recall b) >> Engine.settleForPriority)
 
-grantedFromOutsideSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+grantedFromOutsideSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 grantedFromOutsideSpec s registry =
   -- CR 702.61a granted from OUTSIDE the spell: Shadow the Hedgehog's "each spell
   -- you cast has split second if mana from an artifact was spent to cast it" is a

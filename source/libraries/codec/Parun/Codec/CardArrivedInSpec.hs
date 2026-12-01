@@ -1,13 +1,14 @@
 module Parun.Codec.CardArrivedInSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CardArrivedIn as CardArrivedIn
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CardArrivedIn" $ do
   -- The default: "from anywhere", which is the only shape the pool wrote before
   -- Dimir Strandcatcher, so the key is absent from the wire form rather than

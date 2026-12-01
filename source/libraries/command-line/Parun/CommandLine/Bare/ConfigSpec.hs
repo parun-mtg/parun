@@ -2,13 +2,14 @@ module Parun.CommandLine.Bare.ConfigSpec where
 
 import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.CommandLine.Bare.Config as Config
 import qualified Parun.CommandLine.Bare.Flag as Flag
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DataRoot as DataRoot
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.CommandLine.Bare.Config" $ do
   Spec.describe s "fromFlags" $ do
     Spec.it s "reads the positional arguments" $

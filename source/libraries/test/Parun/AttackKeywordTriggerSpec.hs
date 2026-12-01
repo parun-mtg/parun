@@ -13,6 +13,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
@@ -93,7 +94,7 @@ import qualified Parun.Types.TurnRole as TurnRole
 --
 -- Readings of power and toughness are taken at the COMBAT DAMAGE step, after the
 -- trigger has resolved in the declare blockers step and before damage is dealt.
-frenzySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+frenzySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 frenzySpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -203,7 +204,7 @@ frenzySpec s registry =
 --
 -- Every reading is taken at the COMBAT DAMAGE step, before damage is dealt, so
 -- the pump is read directly rather than through what survives combat.
-exaltedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+exaltedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exaltedSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -280,7 +281,7 @@ exaltedSpec s registry =
 -- Every reading is taken at the COMBAT DAMAGE step, after the trigger has
 -- resolved in the declare attackers step and before damage is dealt, so the
 -- counter is read directly rather than through what survives combat.
-mentorSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mentorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mentorSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -391,7 +392,7 @@ mentorSpec s registry =
 -- mentors it, and the Giant attacking ALONE triggers rule 702.134a all the same and
 -- mentors nothing, rule 702.134a's target having to be an attacking creature. The
 -- two boards are the same board; only the attackers differ.
-mentorsTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+mentorsTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mentorsTriggerSpec s registry =
   let board mine = do
         ours <- mapM (S.printingOf s registry) mine
@@ -503,7 +504,7 @@ mentorsTriggerSpec s registry =
 --
 -- Readings are taken at the DECLARE BLOCKERS step, one step after the trigger
 -- resolves, so the counter is read before combat damage can move anything.
-trainingSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+trainingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 trainingSpec s _ =
   Spec.describe s "Training" $ do
     -- The same multiplicity asserted of the MINT, as mentor's and flanking's
@@ -536,7 +537,7 @@ trainingSpec s _ =
 -- keyword arrives here through the card's own Create -- codec-parsed card data,
 -- never a hand-built face -- and the Falcon beside it is the control, a creature
 -- of the same size and controller with no decayed.
-decayedSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+decayedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 decayedSpec s registry =
   let settleFor gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
       resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
@@ -575,7 +576,7 @@ decayedSpec s registry =
 -- would admit alice's own; the answerer below takes the LOWEST-numbered legal
 -- target of each slot, and alice's Moon is added before bob's and bob's before
 -- carol's, so either mistake takes a different permanent rather than passing.
-trygonPredatorSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+trygonPredatorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 trygonPredatorSpec s registry =
   let plan :: Prompt.Prompt r -> r
       plan p = case p of
@@ -652,7 +653,7 @@ trygonPredatorSpec s registry =
 -- controller changes. A creature can only ever deal combat damage to a player who
 -- is its controller's opponent, so the nullary condition admits exactly the
 -- printed events.
-questingBeastSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+questingBeastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 questingBeastSpec s registry =
   let plan :: Prompt.Prompt r -> r
       plan p = case p of
@@ -702,7 +703,7 @@ questingBeastSpec s registry =
 -- damager's controller (alice) and a bystanding opponent (bob) are three
 -- different hands -- and three cards apiece makes "discarded once" (two left)
 -- distinguishable from "discarded twice" (one) and from "not at all" (three).
-larcenySpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+larcenySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 larcenySpec s registry =
   let plan :: Prompt.Prompt r -> r
       plan p = case p of
@@ -743,7 +744,7 @@ larcenySpec s registry =
 -- The answerer DECLINES to block throughout. That is what makes every positive
 -- reading a claim about CR 509.1c: the block that happens is the one the rules
 -- force, never one the interpreter asked for.
-provokeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+provokeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 provokeSpec s registry =
   let atBlockers :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
       atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers)
@@ -829,7 +830,7 @@ provokeSpec s registry =
 -- are a pair: the same Piker leaves the battlefield before the trigger resolves
 -- either way, and the only difference is the numbers the record filed for it --
 -- its own 2/1 when damage killed it, 0/0 when a shrink did.
-evolveSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+evolveSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 evolveSpec s registry =
   let settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
       resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
@@ -952,7 +953,7 @@ evolveSpec s registry =
 -- The ENTRANT is Llanowar Augur 0/3: it beats the Krasis' 2 toughness and nothing
 -- else, so the Krasis evolves. Goblin Piker 2/1 is the entrant that does not,
 -- which the self-scope case below turns on.
-krasisSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+krasisSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 krasisSpec s registry =
   let settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
       resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
@@ -999,7 +1000,7 @@ krasisSpec s registry =
           Spec.assertEqWith s "the Raptor did evolve" (plusOnes raptor after) 1
           Spec.assertEqWith s "the Krasis did not" (plusOnes krasis after) 0
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   frenzySpec s registry
   exaltedSpec s registry

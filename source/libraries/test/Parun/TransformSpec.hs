@@ -60,6 +60,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activatable as Activatable
@@ -188,7 +189,7 @@ sweep = sweepFrom S.noSource
 -- real Aang, back face up, and bob's Clone of it both trigger, and both players
 -- answer yes. Hers turns over and pays out: she gains 4 and deals 4 to bob.
 -- Bob's can't turn over, so he gains nothing and deals nothing to alice.
-masterOfElementsCloneSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+masterOfElementsCloneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 masterOfElementsCloneSpec s registry = Spec.describe s "Aang, Master of Elements" $ do
   Spec.it s "CR 608.2d a Clone of Aang, Master of Elements is not offered the transform" $ do
     aang <- S.printingOf s registry "Avatar Aang"
@@ -225,7 +226,7 @@ masterOfElementsCloneSpec s registry = Spec.describe s "Aang, Master of Elements
     Spec.assertEqWith s "the Clone copied Aang, Master of Elements" (fmap (`Projection.namesOf` after) (Game.zoneMembers Zone.Battlefield S.bob after)) [Set.singleton (CardName.MkCardName (Text.pack "Aang, Master of Elements"))]
     Spec.assertEqWith s "alice's Aang turned back to Avatar Aang" (Projection.namesOf aangId after) (Set.singleton (CardName.MkCardName (Text.pack "Avatar Aang")))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Transform" $ do
   masterOfElementsCloneSpec s registry
   enterTransformedSpec s registry
@@ -527,7 +528,7 @@ precombatMainOf pid gs =
 -- flying, and every one of those readings belongs to that face alone: the front
 -- face is a Saga enchantment with no power, no toughness, no flying and no
 -- creature type. A case that passed with the FRONT face up would fail every line.
-enterTransformedSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+enterTransformedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 enterTransformedSpec s registry = Spec.describe s "Entering the battlefield transformed" $ do
   Spec.it s "CR 712.11a a Saga returned transformed comes back as its back face" $ do
     moths <- S.printingOf s registry "Befriending the Moths"
@@ -726,7 +727,7 @@ zoneNames zone gs =
 -- fixture, since the Thallid is neither daybound nor nightbound: see the
 -- nightfall case at the foot of this group, which is what proves the record on
 -- that road rather than fencing it.
-transformTriggerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+transformTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 transformTriggerSpec s registry = Spec.describe s "TransformsInto" $ do
   -- CR 701.27g from the event's side: the second resolution is IGNORED, so it is
   -- not an event and nothing triggers on it. Eight Forests put both activations
@@ -843,7 +844,7 @@ transformTriggerSpec s registry = Spec.describe s "TransformsInto" $ do
 -- The Cult itself is a creature the sweep names, and CR 701.27d leaves it alone:
 -- it is not double-faced, so no event is recorded for it. Were one recorded, the
 -- Cult is a Human and the filter would decline it anyway.
-bystanderTransformSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bystanderTransformSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bystanderTransformSpec s registry = Spec.describe s "TransformsIntoWatched" $ do
   -- The rule's own case. Aang is a Human on the face it turns FROM and not one on
   -- the face it turns INTO, so a match reading the pre-transform characteristics
@@ -955,7 +956,7 @@ bystanderTransformSpec s registry = Spec.describe s "TransformsIntoWatched" $ do
 -- thing the two differ in: the Heirloom is on the battlefield either way, Ratchet
 -- turns over either way, and the CR 117.5 scan sees an unattached Equipment
 -- either way.
-equippedTransformSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+equippedTransformSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 equippedTransformSpec s registry = Spec.describe s "EquippedCreatureTransforms" $ do
   Spec.it s "CR 603.10 / 704.5n the Heirloom turns over though the unattach beat the scan" $ do
     heirloom <- S.printingOf s registry "Neglected Heirloom"
@@ -1004,9 +1005,10 @@ hostOf oid gs = Game.lookupObject oid gs >>= Object.attachedTo
 -- `pid` casts that spell and it resolves. CR 601.2i files the SpellWasCast the
 -- last-turn tally is folded from; resolving keeps the stack empty so the upkeep
 -- step below has only the trigger on it.
-castAndResolve :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+castAndResolve :: (Stack.HasCallStack) => PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 castAndResolve pid oid gs =
-  let cast = S.runPure S.castAnswer gs (S.cast pid oid)
+  let cast :: GameState.GameState
+      cast = S.runPure S.castAnswer gs (S.cast pid oid)
    in S.runPure S.castAnswer cast Stack.resolveTop
 
 -- CR 603.2b / 603.4: Daybreak Ranger // Nightfall Predator's two upkeep triggers,
@@ -1022,7 +1024,7 @@ castAndResolve pid oid gs =
 -- Fog is the spell cast throughout: {G}, an instant, targetless, and its only
 -- effect is a combat-damage replacement on a board that never reaches combat. So
 -- "bob cast a spell" is the only thing a cast contributes.
-spellsCastLastTurnSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+spellsCastLastTurnSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spellsCastLastTurnSpec s registry = Spec.describe s "SpellsCast at LastTurn" $ do
   -- The log the four reads above rest on, asserted at the state level: the
   -- handoff keeps the outgoing log, whose fold counts PER SEAT, and CR 502.2's
@@ -1094,7 +1096,7 @@ racerBoard ratchet gs =
 -- battlefield tapped" -- IS transcribed, so the card is now whole: nothing on
 -- either face is elided. data/scenarios/transform/ is what proves it. More than
 -- meets the eye {1}{W} is transcribed too; see moreThanMeetsTheEyeSpec.
-convertSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+convertSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 convertSpec s registry = Spec.describe s "Convert" $ do
   -- THE proving case. CR 701.28a: "To convert a permanent, turn it so that its
   -- other face is up."
@@ -1197,7 +1199,7 @@ anglerBack = CardName.MkCardName (Text.pack "Hook-Haunt Drifter")
 -- TWO ISLANDS, which pay the disturb {1}{U} and the printed {1}{U} alike: the two
 -- costs are equal on this printing, deliberately, so mana cannot be what tells
 -- the graveyard cast from the hand cast and the FACE has to be.
-disturbSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+disturbSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 disturbSpec s registry = Spec.describe s "Disturb" $ do
   Spec.it s "CR 702.146a from her graveyard alice may cast only the transformed half, and it arrives with its back face up" $ do
     angler <- S.printingOf s registry "Baithook Angler"
@@ -1315,7 +1317,7 @@ disturbSpec s registry = Spec.describe s "Disturb" $ do
 -- action-list assertion is the one that reads that -- without it the two
 -- played-out casts below would pass on Parun.Engine.Cast.castSpell being handed a
 -- face name directly, which no player ever does.
-moreThanMeetsTheEyeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+moreThanMeetsTheEyeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 moreThanMeetsTheEyeSpec s registry = Spec.describe s "MoreThanMeetsTheEye" $ do
   Spec.it s "CR 702.162a / 712.8a Ratchet cast converted costs {1}{W} and arrives with its back face up" $ do
     ratchet <- S.printingOf s registry "Ratchet, Field Medic"

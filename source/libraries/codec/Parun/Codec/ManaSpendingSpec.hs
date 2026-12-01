@@ -1,5 +1,6 @@
 module Parun.Codec.ManaSpendingSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaSpending as ManaSpending
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ProductionTag as ProductionTag
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaSpending" $ do
   Spec.it s "AsProduced" $
     Common.assertCodec

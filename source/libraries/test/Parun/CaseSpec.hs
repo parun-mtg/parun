@@ -43,6 +43,7 @@ module Parun.CaseSpec where
 import qualified Data.List as List
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
@@ -77,7 +78,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Case" $ do
   reductionSpec s registry
   pilferedProofSpec s registry
@@ -113,7 +114,7 @@ solvedness oid gs = maybe False (Set.member Designation.Solved . Object.designat
 -- The Case's first clause, which is not a CR 720 rule at all -- ordinary printed
 -- text, and the same PlayerEffect.ModifyCost Baral, Chief of Compliance
 -- prints. Here to prove the transcription rather than the capability.
-reductionSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+reductionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 reductionSpec s registry = Spec.describe s "The cost reduction" $ do
   -- Two boards differing in exactly one thing: whether the Case is on the
   -- battlefield. One Island either way, so an unreduced {1}{U} is unaffordable
@@ -138,7 +139,7 @@ reductionSpec s registry = Spec.describe s "The cost reduction" $ do
 -- both branches off one card: CR 702.168b lists a 2/2 with ward {2} and no
 -- subtypes, so it is NOT a Detective as it enters and IS one as CR 702.168d
 -- turns it face up.
-pilferedProofSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+pilferedProofSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pilferedProofSpec s registry = Spec.describe s "Case of the Pilfered Proof" $ do
   -- CR 708.7's branch. THE ASSERTION IS BY OBJECT IDENTITY and against three
   -- permanents, because a partial fix has two other places to put the counter:
@@ -245,7 +246,7 @@ enteredOne before after =
 -- Case of the Gorgon's Kiss, MKM 79: its entry trigger and CR 702.169b's static
 -- reading of "Solved --" as a type-changing effect. Its to-solve count is proven
 -- against a melded permanent in data/scenarios/meld/'s CR 713.8e cases.
-gorgonsKissSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+gorgonsKissSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gorgonsKissSpec s registry = Spec.describe s "Case of the Gorgon's Kiss" $ do
   -- CR 720.3a's three creature cards, then CR 702.169b's "as long as this Case
   -- is solved": a 4/4 Gorgon creature with deathtouch and lifelink, still an

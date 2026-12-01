@@ -1,5 +1,6 @@
 module Parun.Codec.ManaSpentSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaSpent as ManaSpent
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -10,7 +11,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Subtype as Subtype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaSpent" $ do
   Spec.it s "Total" $
     Common.assertCodec s ManaSpent.codec ManaSpent.Total " {\"type\":\"Total\"} "

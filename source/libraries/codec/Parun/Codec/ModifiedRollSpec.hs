@@ -1,5 +1,6 @@
 module Parun.Codec.ModifiedRollSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ModifiedRoll as ModifiedRoll
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -16,7 +17,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ModifiedRoll" $ do
   -- CR 706.2 as Clam-I-Am prints it, and the wire form
   -- data/cards/clam-i-am.json writes: a six-sided die that came up a 3.

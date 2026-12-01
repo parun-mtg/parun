@@ -1,5 +1,6 @@
 module Parun.Codec.LimitUnlessSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LimitUnless as LimitUnless
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LimitUnless" $ do
   -- "limit" and not "affected": a bound names no blocker, and the key set is
   -- what tells a reader of the card file which payload shape this is.

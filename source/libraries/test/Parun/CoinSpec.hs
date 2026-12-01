@@ -1,5 +1,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 
 -- Covers: CR 705 FLIPPING A COIN -- Parun.Types.FlipCoin (both of its tallies),
 -- Parun.Types.CoinReading, Parun.Engine.Coin, Parun.Engine.Event.flipOneCoin and
@@ -36,6 +37,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Setup as Setup
@@ -58,7 +60,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Coin" $ do
   faceReadingSpec s registry
   missesSpec s registry
@@ -97,7 +99,7 @@ atIndex xs fallback i = Maybe.fromMaybe fallback (Maybe.listToMaybe (drop i xs))
 -- a role.
 --
 -- Three lands, exactly both costs: two Mountains and an Island.
-oddsBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+oddsBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 oddsBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
   island <- S.printingOf s registry "Island"
@@ -170,7 +172,7 @@ boltName = CardName.MkCardName (Text.pack "Lightning Bolt")
 oddsName :: CardName.CardName
 oddsName = CardName.MkCardName (Text.pack "Odds")
 
-faceReadingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+faceReadingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 faceReadingSpec s registry = Spec.describe s "FlipCoin read for its face (CR 705.2)" $ do
   Spec.it s "CR 705.2 an effect that cares only about the face reads the face" $ do
     board <- oddsBoard s registry
@@ -218,7 +220,7 @@ faceReadingSpec s registry = Spec.describe s "FlipCoin read for its face (CR 705
 -- The Beast enters via S.entersWithTrigger rather than a cast: its six mana buy
 -- nothing here, and the trigger placed off the hand-built enters event is the
 -- same ability a cast would place.
-mutalithBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+mutalithBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 mutalithBoard s registry = do
   beast <- S.printingOf s registry "Mutalith Vortex Beast"
   maiden <- S.printingOf s registry "Bird Maiden"
@@ -244,7 +246,7 @@ afterMutalith faces board =
       run g game = snd (State.evalState (Engine.runGame (mutalithAnswer faces) g game) 0)
    in S.settleSba (run (run board (Engine.placePendingTriggers [])) Stack.resolveTop)
 
-missesSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+missesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 missesSpec s registry = Spec.describe s "FlipCoin tallies the flips lost (CR 705.2)" $ do
   Spec.it s "CR 705.2 a lost flip reaches its loser and a won one does not" $ do
     board <- mutalithBoard s registry
@@ -308,7 +310,7 @@ missesSpec s registry = Spec.describe s "FlipCoin tallies the flips lost (CR 705
 -- CR 608.2c: each branch of Game of Chaos is two instructions in written order,
 -- so two events, and CR 603.4's board for the first does not hold the second.
 -- The log is the read: life totals can't show it and no pool trigger's "if" does.
-chaosSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+chaosSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 chaosSpec s registry = Spec.describe s "Game of Chaos's life changes (CR 608.2c)" $ do
   let declining :: CoinFace.CoinFace -> Prompt.Prompt r -> r
       declining face p = case p of
@@ -324,6 +326,7 @@ chaosSpec s registry = Spec.describe s "Game of Chaos's life changes (CR 608.2c)
               GameEvent.LifeLost _ -> Just (LoggedEvent.group logged)
               _ -> Nothing
         pure (Maybe.mapMaybe lifeChange (Foldable.toList (TurnRegisters.events (GameState.turn after))))
+      twoEvents :: (Stack.HasCallStack) => CoinFace.CoinFace -> m ()
       twoEvents face = do
         groups <- groupsAfter face
         Spec.assertEqWith s "one life change each, in groups of their own" (length groups, Set.size (Set.fromList groups)) (2, 2)

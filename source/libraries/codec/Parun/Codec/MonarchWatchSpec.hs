@@ -1,5 +1,6 @@
 module Parun.Codec.MonarchWatchSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.MonarchWatch as MonarchWatch
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -7,7 +8,7 @@ import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.MonarchWatch" $ do
   -- CR 726: the watch is armed and nothing has happened yet.
   Spec.it s "a watch nothing has satisfied" $

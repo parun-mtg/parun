@@ -5,6 +5,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -90,7 +91,7 @@ sampleSnapshot =
       PC.flipped = Nothing
     }
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Engine.Binding" $ do
   Spec.it s "fromChoices projects a slot's chosen target" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")

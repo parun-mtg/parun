@@ -1,6 +1,7 @@
 module Parun.Codec.TeamsSpec where
 
 import qualified Data.Map.Strict as Map
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Teams as Teams
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Teams" $ do
   -- CR 102.4: a game that is not played between teams.
   Spec.it s "no teams" $

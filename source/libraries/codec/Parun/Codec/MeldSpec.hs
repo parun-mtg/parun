@@ -1,6 +1,7 @@
 module Parun.Codec.MeldSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Meld as Meld
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -19,7 +20,7 @@ import qualified Parun.Types.TapState as TapState
 cardCodec :: Codec.Codec Text.Text
 cardCodec = Common.text
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Meld" $ do
   -- CR 701.42a's two halves: which cards are melded -- the slot Hanweir
   -- Battlements' own exile bound (CR 400.7j) -- and the combined back face the

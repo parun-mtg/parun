@@ -3,10 +3,11 @@ module Parun.ZeptoSpec where
 import qualified Control.Applicative as Applicative
 import qualified Data.Char as Char
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
 import qualified Parun.Zepto as Zepto
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Zepto" $ do
   let run :: Zepto.Parser a -> String -> Maybe a
       run p = Zepto.parseMaybe p . Text.pack

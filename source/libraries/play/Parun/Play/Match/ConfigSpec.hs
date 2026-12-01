@@ -7,6 +7,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine.Completion as Completion
 import qualified Parun.CommandLine.Completion.Reply as Reply
 import qualified Parun.Play.Key as Key
@@ -22,7 +23,7 @@ import qualified Parun.Types.Playout as Playout
 import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SearchMethod as SearchMethod
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Play.Match.Config" $ do
   Spec.describe s "command" $ do
     Spec.it s "completes a value to every name its flag reads, in every seat and in one" $

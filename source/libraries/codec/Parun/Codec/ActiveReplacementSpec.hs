@@ -4,6 +4,7 @@ import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ActiveReplacement as ActiveReplacement
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -62,7 +63,7 @@ effect =
 effectJson :: String
 effectJson = "{\"type\":\"ZoneChangeR\",\"value\":{\"matching\":{\"whenDestination\":\"Graveyard\"},\"destination\":\"Exile\"}}"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ActiveReplacement" $ do
   -- CR 614.3: the row most installers write -- no printed clause, no CR 615.5
   -- rider, and no CR 603.7c slot snapshot. `origin` is Other, which is CR

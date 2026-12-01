@@ -1,5 +1,6 @@
 module Parun.Codec.AgainstLastCardExiledWithSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
@@ -16,7 +17,7 @@ import qualified Parun.Types.Quantity as Quantity
 codec :: Codec.Codec (AgainstLastCardExiledWith.AgainstLastCardExiledWith Quantity.Quantity)
 codec = AgainstLastCardExiledWith.codec Quantity.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AgainstLastCardExiledWith" $ do
   -- Which linked card to aim at, then what to read off it.
   Spec.it s "MkAgainstLastCardExiledWith" $

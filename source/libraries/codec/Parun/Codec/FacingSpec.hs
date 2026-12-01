@@ -1,12 +1,13 @@
 module Parun.Codec.FacingSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Facing as Facing
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Facing" $ do
   Spec.it s "FaceUp" $
     Common.assertCodec s Facing.codec Facing.FaceUp " {\"type\":\"FaceUp\"} "

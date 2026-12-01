@@ -2,6 +2,7 @@ module Parun.Codec.PreventNextDamageSpec where
 
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PreventNextDamage as PreventNextDamage
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -24,7 +25,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (PreventNextDamage.PreventNextDamage Text.Text)
 codec = PreventNextDamage.codec Common.text
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PreventNextDamage" $ do
   -- CR 615.7's shield naming no kind and carrying no CR 615.5 clause, which is
   -- Mending Hands: both optional keys are elided rather than written out.

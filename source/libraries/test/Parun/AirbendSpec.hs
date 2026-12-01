@@ -26,6 +26,7 @@ module Parun.AirbendSpec where
 
 import qualified Data.List as List
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
@@ -74,9 +75,10 @@ board plains mountain giant lesson mountains =
    in (victim, twin, spare, spell, g5)
 
 -- alice casts the Lesson at the victim and it resolves.
-airbent :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+airbent :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 airbent victim spell gs =
-  let cast = S.runPure (aimedAt victim) gs (S.cast S.alice spell)
+  let cast :: GameState.GameState
+      cast = S.runPure (aimedAt victim) gs (S.cast S.alice spell)
    in S.runPure (aimedAt victim) cast Stack.resolveTop
 
 -- Hand this player the turn, so CR 302.1's timing lets them cast a creature. STATED rather than run, Parun.DetainSpec's combat posture: nothing
@@ -112,7 +114,7 @@ untappedNamedFor pid printing gs =
           && fmap S.nameOf (Game.cardOf oid gs) == Just (S.printingName printing)
    in length (filter untapped (Game.zoneMembers Zone.Battlefield pid gs))
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Airbend" $ do
   Spec.it s "CR 701.65a the airbent permanent is exiled, and the one beside it is not" $ do
     plains <- S.printingOf s registry "Plains"

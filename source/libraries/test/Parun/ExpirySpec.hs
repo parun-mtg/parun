@@ -24,6 +24,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Condition as Condition
@@ -142,7 +143,7 @@ effectWith expiry gs =
 armGs :: GameState.GameState
 armGs = Setup.emptyGame S.bothPlayers
 
-armSpec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+armSpec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 armSpec s = Spec.describe s "Arm" $ do
   Spec.it s "CR 514.2 an until-end-of-turn duration arms to AtCleanup" $
     Spec.assertEqWith s "armed" (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.UntilEndOfTurn armGs) (Just Expiry.Type.AtCleanup)
@@ -156,7 +157,7 @@ armSpec s = Spec.describe s "Arm" $ do
   Spec.it s "CR 611.2a / 109.5 'until the end of your next turn' bakes the controller AND the turn" $
     Spec.assertEqWith s "armed" (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.UntilEndOfYourNextTurn armGs) (Just (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn S.alice 1)))
 
-handoffSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+handoffSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 handoffSpec s = Spec.describe s "DropAtTurnOf" $ do
   Spec.it s "CR 611.2a an AtTurnOf effect ends as that player's turn begins, not before" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
@@ -244,7 +245,7 @@ handoff gs = S.runPure S.identityAnswer gs Engine.handoffTurn
 -- CR 611.2a's OTHER phrasing, swept at the cleanup step rather than at the
 -- handoff. Stated against the AtTurnOf cases above, which are the reading this
 -- one is not: every case here names the turn AtTurnOf would have ended on.
-endOfNextTurnSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+endOfNextTurnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
   -- THE case that separates the two readings. An AtTurnOf effect created on
   -- alice's own turn also survives here, so the assertion below is what makes
@@ -309,7 +310,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
 -- names. A reader that asks only whether the row was swept sees it from the
 -- moment it is stored, and data/scenarios/combat/'s CR 611.2a Wall of Dust
 -- scenarios are where that is observable at the gameplay level.
-windowSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+windowSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 windowSpec s = Spec.describe s "DuringTurnOf" $ do
   Spec.it s "CR 611.2a the window is shut on the arming turn and on every turn before the one it names" $ do
     let gs0 = S.threePlayerGame
@@ -357,7 +358,7 @@ windowSpec s = Spec.describe s "DuringTurnOf" $ do
     Spec.assertEqWith s "and the sweep that ends an AtTurnOf row keeps this one" (length (StoredEffects.continuousEffects (GameState.stored bobsTurn))) 1
     Spec.assertBool s (Expiry.begun bobsTurn window) "with its window now open"
 
-cleanupSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cleanupSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cleanupSpec s registry = Spec.describe s "DropAtCleanup" $ do
   Spec.it s "CR 514.2 cleanup drops an AtCleanup continuous effect and keeps a Never one" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
@@ -406,7 +407,7 @@ board piker warMammoth =
       (targetId, gs2) = S.addPermanent warMammoth S.bob gs1
    in (srcId, targetId, whileEffect srcId targetId S.alice gs2)
 
-conditionalSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+conditionalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalSpec s registry = Spec.describe s "Conditional" $ do
   Spec.it s "CR 611.2b YouControlSource holds while the source is controlled" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -526,7 +527,7 @@ masterThiefThreeWay darksteelMyr masterThief =
 --
 -- The fourth way this duration ends is not a ruling but CR 702.26f, and lives in
 -- Parun.PhasingSpec: the Thief phases out, so the count can no longer see it.
-masterThiefSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+masterThiefSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 masterThiefSpec s registry = Spec.describe s "MasterThief" $ do
   Spec.it s "CR 611.2b it works: the ETB resolves and control of the artifact changes" $ do
     darksteelMyr <- S.printingOf s registry "Darksteel Myr"
@@ -668,7 +669,7 @@ monarchSettle gs = S.runPure S.identityAnswer gs Engine.settleForPriority
 monarchResolveAll :: GameState.GameState -> GameState.GameState
 monarchResolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
 
-monarchSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+monarchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 monarchSpec s registry = Spec.describe s "Monarch" $ do
   Spec.it s "CR 726.2 the monarch draws at the beginning of their own end step" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -804,7 +805,7 @@ garlandCondition =
 -- THREE SEATS throughout. On two, the crowned player, the ability's one opponent
 -- and whoever wears the crown at any later moment are one seat, and no assertion
 -- below could tell a right answer from three wrong ones.
-garlandSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+garlandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 garlandSpec s registry = Spec.describe s "GarlandRoyalKidnapper" $ do
   -- THE proving test: the crown lands on bob, the ability takes HIS creature,
   -- and the stored duration names him outright rather than the slot it was
@@ -872,7 +873,7 @@ hagBoardWith hag printing =
 -- Hag of Inner Weakness {2}{B} Creature -- Hag Warlock 2/2: "At the beginning of
 -- your upkeep, target creature an opponent controls gets -2/-1 until your next
 -- turn." No Gatherer rulings exist, so these derive from CR 611.2a and CR 514.2.
-hagSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+hagSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hagSpec s registry = Spec.describe s "HagOfInnerWeakness" $ do
   Spec.it s "CR 613.4c it works: the opponent's 3/3 becomes 1/2" $ do
     hag <- S.printingOf s registry "Hag of Inner Weakness"
@@ -1057,7 +1058,7 @@ animateStep gs = S.runPure animateAnswer gs Engine.runStep
 -- The card is the producer for BOTH halves -- Duration.UntilEndOfCombat and
 -- ActivationRestriction.DuringPhase's whole-phase window -- which is why the two
 -- landed together.
-untilEndOfCombatSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+untilEndOfCombatSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 untilEndOfCombatSpec s registry = Spec.describe s "UntilEndOfCombat" $ do
   -- CR 500.5a: "Effects that last 'until end of combat' expire at the end of the
   -- combat PHASE, not at the beginning of the end of combat step." So the
@@ -1202,7 +1203,7 @@ permissionOn oid gs = fmap ExilePlayPermission.player (Game.lookupObject oid gs 
 -- turn, exile the top card of your library. Until end of combat on your next
 -- turn, you may play that card." The pool's one duration of "until end of
 -- combat" armed outside a combat phase.
-cannonadeSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cannonadeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cannonadeSpec s registry = Spec.describe s "BrazenCannonade" $ do
   Spec.it s "CR 611.2a the duration arms against the controller and the current turn" $
     Spec.assertEqWith
@@ -1288,7 +1289,7 @@ cannonadeSpec s registry = Spec.describe s "BrazenCannonade" $ do
 -- reference buys: one Effect.ForEach over the slot the single exile bound
 -- grants bob the permission on one card and alice on the other, the grant and
 -- its Duration reading each card's owner through the loop's own slot.
-suspendAggressionBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+suspendAggressionBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 suspendAggressionBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
   plains <- S.printingOf s registry "Plains"
@@ -1323,7 +1324,7 @@ suspendAggressionBoard s registry = do
       resolved
     )
 
-suspendAggressionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+suspendAggressionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 suspendAggressionSpec s registry = Spec.describe s "SuspendAggression" $ do
   -- The proving case. Turn 3 is alice's and is played out with nothing cast, so
   -- the card bob plays is played on HIS next turn and not on the caster's.
@@ -1426,18 +1427,19 @@ aimedAtObject oid p = case p of
 --
 -- Dovin is CAST rather than placed: CR 306.5b's replacement is what puts the
 -- five loyalty counters on him, and the -1 cannot be paid without one.
-dovinBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+dovinBoard :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 dovinBoard = dovinBoardAimedAt const
 
 -- dovinBoard with the -1's target chosen by a function of (bob's Piker, alice's
 -- own Piker), so the filter case below can aim at a permanent the printed clause
 -- does not admit without a second board.
-dovinBoardAimedAt :: (ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId) -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+dovinBoardAimedAt :: (Stack.HasCallStack) => (ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId) -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 dovinBoardAimedAt pick plains piker warMammoth dovin =
   let (shielded, gs1) = S.addPermanent piker S.bob (S.landsInPlay plains 3)
       (control, gs2) = S.addPermanent warMammoth S.bob gs1
       (attacker, gs3) = S.addPermanent piker S.alice gs2
       (gs4, handId) = S.handOne dovin gs3
+      cast :: GameState.GameState
       cast = S.runPure S.identityAnswer gs4 (do S.cast S.alice handId; Stack.resolveTop)
       -- CR 400.7 mints a new object as the spell moves, so the planeswalker is
       -- the id the battlefield gained rather than the one that was in hand.
@@ -1449,7 +1451,7 @@ dovinBoardAimedAt pick plains piker warMammoth dovin =
         [] -> cast
    in (shielded, control, attacker, activated)
 
-dovinSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+dovinSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dovinSpec s registry = Spec.describe s "DovinHandOfControl" $ do
   let withBoard act = do
         plains <- S.printingOf s registry "Plains"
@@ -1605,7 +1607,7 @@ spiderBoard island piker warMammoth spider =
 stockLibrary :: Printing.Printing -> GameState.GameState -> GameState.GameState
 stockLibrary printing gs = List.foldl' (\g _ -> snd (S.addLibraryCard printing S.alice g)) gs [1 .. 4 :: Int]
 
-oldFatSpiderSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+oldFatSpiderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 oldFatSpiderSpec s registry = Spec.describe s "OldFatSpiderCantSeeMe" $ do
   let withBoard act = do
         island <- S.printingOf s registry "Island"
@@ -1651,7 +1653,7 @@ poolSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 poolSize pid gs = case Game.poolOf pid gs of
   Mana.Type.MkMana units -> length units
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Expiry" $ do
   armSpec s
   cleanupSpec s registry
@@ -1680,7 +1682,7 @@ spec s registry = Spec.describe s "Parun.Engine.Expiry" $ do
 -- price is what the offer later quotes. What arming DOES decide is the seat: CR
 -- 109.5's "you" for an activated ability is the player who activated it, so it is
 -- baked once here rather than re-read off the source's controller.
-whenPaidSpec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+whenPaidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 whenPaidSpec s = Spec.describe s "WhenPaid" $ do
   Spec.it s "CR 611.2a / 116.2c a pay-to-end duration arms to WhenPaid, carrying the price and CR 109.5's seat" $ do
     Spec.assertEqWith
@@ -1731,7 +1733,7 @@ blueOfferTo pid = PaidExpiry.MkPaidExpiry pid blueCost S.noSource
 -- naming an id nothing answers to. Expiry.Perpetual is the mark
 -- Parun.Engine.Event.perpetuate looks for, and the reason it is not Expiry.Never
 -- is IDENTITY rather than lifetime -- whenPaidSpec's reason above.
-perpetualSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+perpetualSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 perpetualSpec s registry = Spec.describe s "Perpetual" $ do
   Spec.it s "a perpetual duration arms to an expiry no sweep of the turn's structure ends" $ do
     let armed = effectWith Expiry.Type.Perpetual (Setup.emptyGame S.bothPlayers)

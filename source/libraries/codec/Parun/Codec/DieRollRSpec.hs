@@ -1,5 +1,6 @@
 module Parun.Codec.DieRollRSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DieRollR as DieRollR
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.DieRollR as DieRollR
 import qualified Parun.Types.DieRollRewrite as DieRollRewrite
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DieRollR" $ do
   -- CR 706.6: Pixie Guide.
   Spec.it s "MkDieRollR" $

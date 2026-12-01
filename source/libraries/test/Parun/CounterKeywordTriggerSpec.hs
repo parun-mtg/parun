@@ -12,6 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate as Activate
@@ -84,7 +85,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
-renownSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+renownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 renownSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -138,7 +139,7 @@ renownSpec s registry =
 -- The DESIGNATION is what the last case turns on. Valeron Wardens watches the same
 -- condition with Renowned, so a matcher that compared only the event's SHAPE would
 -- draw alice a card when her Colossus became monstrous.
-arborColossusSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+arborColossusSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 arborColossusSpec s registry =
   let monstrousness oid gs = fmap (Set.member Designation.Monstrous . Object.designations) (Game.lookupObject oid gs)
       plusOnes = S.counterOf CounterKind.PlusOnePlusOne
@@ -215,7 +216,7 @@ arborColossusSpec s registry =
 -- the X back TWICE, for the token count and for the tokens' own box:
 -- data/scenarios/counter-keyword-trigger/cr-701-37c-monstrosity-2-makes-two-2-2-hydras.json.
 -- Kept here is the second activation, whose recorded X no card reads back.
-hydraBroodmasterSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+hydraBroodmasterSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hydraBroodmasterSpec s registry =
   let hydraToken = CardName.MkCardName (Text.pack "Hydra Token")
       -- CR 701.37c's record itself, read off the permanent rather than inferred
@@ -280,7 +281,7 @@ hydraBroodmasterSpec s registry =
 -- Vanishing 2 rather than a larger printing (Calciderm's 4) because two is the
 -- smallest N that tells the two triggers apart: the first upkeep must remove one
 -- and NOT sacrifice, the second must do both.
-vanishingSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+vanishingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 vanishingSpec s _ =
   Spec.describe s "Vanishing" $ do
     -- CR 702.63c: "if a permanent has multiple instances of vanishing, each
@@ -310,7 +311,7 @@ vanishingSpec s _ =
 -- numberless vanishing, and a CR 208.2a characteristic-defining power and
 -- toughness equal to the time counters on it. data/scenarios/counter-keyword-trigger
 -- drives it whole.
-numberlessVanishingSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+numberlessVanishingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 numberlessVanishingSpec s _ =
   Spec.describe s "Vanishing" $ do
     -- The mint itself, spelled out for vanishingSpec's reason. Rule 702.63b
@@ -347,7 +348,7 @@ numberlessVanishingSpec s _ =
 -- or keep it alive, so every number below is fading's own. Fading 2 for
 -- vanishing's reason -- two is the smallest N that puts a counted-down upkeep
 -- between the entry and the sacrifice.
-fadingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fadingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fadingSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       -- vanishingSpec's, and the same reasons: one upkeep for `pid`, run to the
@@ -447,7 +448,7 @@ isPayResponse response = case response of
 -- SEEDED with two age counters against a board that has had none, modularSpec's
 -- device: with an unseeded pile every number below would equal the number of
 -- upkeeps run, and an engine reading the wrong one would still be green.
-cumulativeUpkeepSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+cumulativeUpkeepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cumulativeUpkeepSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       -- vanishingSpec's, and the same reasons: one upkeep for `pid`, run to the
@@ -579,7 +580,7 @@ cumulativeUpkeepSpec s registry =
 -- Murder does the killing, counterLookBackSpec's reason: a 0/0 body plus counters
 -- makes lethal damage a different number per leg, and CR 701.8a's destroy does
 -- not care.
-modularSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+modularSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 modularSpec s registry =
   let plusOnes = S.counterOf CounterKind.PlusOnePlusOne
       -- Rule 702.43a's "you may", exercised. S.identityAnswer declines it, which
@@ -810,7 +811,7 @@ modularSpec s registry =
 -- Every reading is taken at the COMBAT DAMAGE step, before damage is dealt (CR
 -- 509.2a puts these triggers on the stack in the declare blockers step), so the
 -- -1/-1 is read directly rather than through what survives combat.
-flankingSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+flankingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 flankingSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -878,7 +879,7 @@ flankingSpec s registry =
 -- against this group tripped the power/toughness assertion above them first --
 -- and what they fence is the TIMING: a pump that landed after CR 510's damage
 -- would leave both creatures where an unpumped Guard does.
-bushidoSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bushidoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bushidoSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -938,7 +939,7 @@ bushidoSpec s registry =
 -- Afflict 1 is the only N a card in this pool puts on a board, so no case below
 -- can tell the keyword's N from a hardcoded 1. The mint inequality in the last
 -- case is what does, and it is there for that and no other reason.
-afflictSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+afflictSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 afflictSpec s _ =
   Spec.describe s "Afflict" $ do
     -- CR 603.2 through CR 508.5: the becomes-blocked event carries the
@@ -977,7 +978,7 @@ afflictSpec s _ =
 -- permanents: a creature that attacked only a planeswalker attacked no opponent.
 -- The split declaration, where the bonus is 2, is
 -- data/scenarios/counter-keyword-trigger/cr-702-121a-attacking-both-opponents-makes-wings-of-the-guard-3-3.json.
-meleeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+meleeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 meleeSpec s _ =
   Spec.describe s "Melee" $ do
     -- CR 702.121b: two instances are two abilities, so two triggers and two
@@ -998,7 +999,7 @@ meleeSpec s _ =
 --
 -- Life totals are all distinct except where a tie is the point, so no reading of
 -- the rule produces the same board twice.
-dethroneSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+dethroneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 dethroneSpec s _ =
   Spec.describe s "Dethrone" $ do
     -- CR 702.105b: two instances are two abilities, so two triggers and two
@@ -1024,7 +1025,7 @@ dethroneSpec s _ =
 -- Every reading but the last is taken at the COMBAT DAMAGE step, before damage is
 -- dealt -- CR 509.2a puts the trigger on the stack in the declare blockers step,
 -- so the bonus is already applied there.
-rampageSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+rampageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rampageSpec s registry =
   let board mine theirs = do
         ours <- mapM (S.printingOf s registry) mine
@@ -1071,7 +1072,7 @@ rampageSpec s registry =
           Spec.assertEqWith s "and once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Rampage 2) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Rampage 2)) [Keyword.rampage 2])
           Spec.assertBool s (Keyword.rampage 1 /= Keyword.rampage 2) "and the two differ, so N is in the ability"
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
   bushidoSpec s registry
   flankingSpec s registry

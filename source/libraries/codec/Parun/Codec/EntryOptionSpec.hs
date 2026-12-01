@@ -1,6 +1,7 @@
 module Parun.Codec.EntryOptionSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EntryOption as EntryOption
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -11,7 +12,7 @@ import qualified Parun.Types.Subtype as Subtype
 -- CR 208.2b / 614.1c: one of the shapes an as-enters choice offers. EntryOption
 -- has one constructor, so both shapes ride one case -- a plain option and one
 -- carrying a nonempty keyword set.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EntryOption" $ do
   Spec.it s "MkEntryOption round-trips with an empty keyword set" $
     Common.assertCodec

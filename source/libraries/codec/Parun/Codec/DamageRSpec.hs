@@ -1,6 +1,7 @@
 module Parun.Codec.DamageRSpec where
 
 import qualified Data.Sequence as Seq
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.DamageR as DamageR
 import qualified Parun.Codec.Effect as Effect
@@ -13,7 +14,7 @@ import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.Filter as Filter
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamageR" $ do
   -- CR 615.1: Fog prevents all combat damage.
   Spec.it s "MkDamageR" $

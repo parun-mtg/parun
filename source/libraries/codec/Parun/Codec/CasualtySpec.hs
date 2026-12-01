@@ -1,6 +1,7 @@
 module Parun.Codec.CasualtySpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Casualty as Casualty
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -8,7 +9,7 @@ import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Supertype as Supertype
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Casualty" $ do
   -- CR 702.153a: casualty N with no rider writes the amount alone.
   Spec.it s "MkCasualty" $

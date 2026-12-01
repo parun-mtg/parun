@@ -9,6 +9,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.BotSpec as BotSpec
 import qualified Parun.Play.Command as Command
@@ -22,7 +23,7 @@ import qualified Parun.Types.Generator as Generator
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.MatchOptions as MatchOptions
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Meta" $ do
   Spec.it s "a meta file names each deck with its share, 1 when unsaid" $ do
     Spec.assertEqWith s "meta" (Command.parseMeta (Text.pack "# a meta\n3 decks/red.txt\n\nblue deck.txt\n")) (Right ((3, Text.pack "decks/red.txt") NonEmpty.:| [(1, Text.pack "blue deck.txt")]))

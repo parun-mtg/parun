@@ -1,11 +1,12 @@
 module Parun.Codec.EndingStepSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EndingStep as EndingStep
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.EndingStep as EndingStep
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EndingStep" $ do
   Spec.it s "EndStep" $
     Common.assertCodec

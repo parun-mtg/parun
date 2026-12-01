@@ -1,8 +1,11 @@
+{-# LANGUAGE ScopedTypeVariables #-}
+
 module Parun.Codec.AttackedSubjectSpec where
 
 import qualified Data.Either as Either
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AttackedSubject as AttackedSubject
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -12,7 +15,7 @@ import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttackedSubject" $ do
   Spec.it s "Related" $
     Common.assertCodec s AttackedSubject.codec (AttackedSubject.Related PlayerRelation.You (Set.singleton AttackTargetKind.OfPlayer)) " {\"type\":\"Related\",\"value\":{\"relation\":\"You\"}} "
@@ -28,6 +31,7 @@ spec s = Spec.describe s "Parun.Codec.AttackedSubject" $ do
     Common.assertCodec s AttackedSubject.codec AttackedSubject.Source " {\"type\":\"Source\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s AttackedSubject.codec
   where
+    rejects :: (Stack.HasCallStack) => String -> m ()
     rejects json =
       Spec.assertBool
         s

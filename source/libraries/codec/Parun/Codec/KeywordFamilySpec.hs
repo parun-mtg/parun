@@ -1,5 +1,6 @@
 module Parun.Codec.KeywordFamilySpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.KeywordFamily as KeywordFamily
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -7,7 +8,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.KeywordFamily" $ do
   Spec.it s "Hexproof" $
     Common.assertCodec

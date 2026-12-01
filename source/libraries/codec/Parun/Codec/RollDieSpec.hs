@@ -1,6 +1,7 @@
 module Parun.Codec.RollDieSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.RollDie as RollDie
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -13,7 +14,7 @@ import qualified Parun.Types.RollEnd as RollEnd
 import qualified Parun.Types.RollExtreme as RollExtreme
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollDie" $ do
   -- CR 706.1a's N, and the slot CR 706.4's later text reads the result from.
   -- The instruction prints no modifier here, so the field is elided.

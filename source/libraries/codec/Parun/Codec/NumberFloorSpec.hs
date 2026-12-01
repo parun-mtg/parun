@@ -1,11 +1,12 @@
 module Parun.Codec.NumberFloorSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.NumberFloor as NumberFloor
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.NumberFloor as NumberFloor.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.NumberFloor" $ do
   Spec.it s "HighBid" $
     Common.assertCodec s NumberFloor.codec NumberFloor.Type.HighBid " \"HighBid\" "

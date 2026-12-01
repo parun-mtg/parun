@@ -10,6 +10,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -20,7 +21,7 @@ import qualified Parun.Test.Display as Display
 import qualified Parun.Test.Runner as Runner
 import qualified Parun.Types.Key as Key.Type
 
-spec :: (Monad n) => Spec.Spec IO n -> n ()
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Test.Runner" $ do
   Spec.describe s "runner" $ do
     Spec.it s "joins a case's groups and name with dots" $ do

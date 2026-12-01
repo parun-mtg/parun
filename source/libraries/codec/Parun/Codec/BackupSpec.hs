@@ -1,6 +1,7 @@
 module Parun.Codec.BackupSpec where
 
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Backup as Backup
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
@@ -14,7 +15,7 @@ import qualified Parun.Types.Keyword as Keyword
 codec :: Codec.Codec (Backup.Backup Keyword.Keyword)
 codec = Backup.codec Keyword.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Backup" $ do
   -- CR 702.165a: backup printed first, so nothing sits above it.
   Spec.it s "MkBackup with nothing above" $

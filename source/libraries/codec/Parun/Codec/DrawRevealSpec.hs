@@ -1,12 +1,13 @@
 module Parun.Codec.DrawRevealSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DrawReveal as DrawReveal
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.DrawReveal as DrawReveal
 import qualified Parun.Types.RevealObligation as RevealObligation
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DrawReveal" $ do
   -- Rowen's "the first card you draw each turn".
   Spec.it s "MkDrawReveal, both keys" $

@@ -5,6 +5,7 @@ module Parun.ReversalSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Reversal as Reversal
@@ -22,7 +23,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Reversal" $ do
   withoutAnnouncementSpec s registry
 
@@ -31,15 +32,16 @@ spec s registry = Spec.describe s "Parun.Engine.Reversal" $ do
 -- field a real transition touches, and this one moves objects, both zones, the
 -- stack, the log, the taps, the pool and the counters; a field it forgot shows
 -- up here and in no hand-built triple.
-transition :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, GameState.GameState)
+transition :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, GameState.GameState)
 transition s registry = do
   piker <- S.printingOf s registry "Goblin Piker"
   mountain <- S.printingOf s registry "Mountain"
   let (began, spell) = S.handOne piker (S.landsInPlay mountain 3)
+      cast :: GameState.GameState
       cast = S.runPure S.castAnswer began (S.cast S.alice spell)
   pure (began, S.runPure S.castAnswer cast Stack.resolveTop)
 
-withoutAnnouncementSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+withoutAnnouncementSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 withoutAnnouncementSpec s registry = Spec.describe s "withoutAnnouncement" $ do
   -- The window's side alone. An announcement that wrote nothing leaves the state
   -- the window closed on untouched, which is what every caller that already

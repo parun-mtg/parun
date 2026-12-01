@@ -16,6 +16,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Cards as Cards
 import qualified Parun.Codec.ActiveReplacementSpec as ActiveReplacementSpec
@@ -131,7 +132,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Zone as Zone
 
-deckSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+deckSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 deckSpec s registry = Spec.describe s "Deck" $ do
   Spec.it s "the red deck is 60 cards" $ do
     deck <- Cards.redDeck (S.printingOf s registry)
@@ -223,12 +224,12 @@ deckSpec s registry = Spec.describe s "Deck" $ do
     gs <- setupState s registry
     Spec.assertEqWith s "chaos charms" (S.countByName (CardName.MkCardName $ Text.pack "Chaos Charm") S.alice gs) 4
 
-setupState :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+setupState :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 setupState s registry = do
   matchup <- S.redRed (S.printingOf s registry)
   pure (snd (Engine.runGamePure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame S.performer matchup)))
 
-setupSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+setupSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 setupSpec s registry = Spec.describe s "Setup" $ do
   Spec.it s "120 objects after setup" $ do
     gs <- setupState s registry
@@ -466,12 +467,12 @@ carrierRows gs =
 settingsOf :: Bool -> GameSettings.GameSettings
 settingsOf brawl = GameSettings.plain {GameSettings.brawl = brawl}
 
-greenBlackSetup :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+greenBlackSetup :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 greenBlackSetup s registry = do
   matchup <- S.greenBlack (S.printingOf s registry)
   pure (snd (Engine.runGamePure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.newGame S.performer matchup)))
 
-greenBlackSetupSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+greenBlackSetupSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 greenBlackSetupSpec s registry = Spec.describe s "GreenBlackSetup" $ do
   Spec.it s "alice's green deck deals 36 Forests" $ do
     gs <- greenBlackSetup s registry
@@ -559,7 +560,7 @@ resolveTriggers gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs E
 beastToken :: CardName.CardName
 beastToken = CardName.MkCardName (Text.pack "Beast Token")
 
-restartSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+restartSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
   Spec.it s "startGameFromCards: libraries are rebuilt from the existing owned cards, hands drawn" $ do
     -- alice and bob each own 8 cards, all currently on the battlefield. After
@@ -812,7 +813,7 @@ componentsOn oid gs = foldMap (fmap Game.printingOfComponent . Foldable.toList .
 sourcesOf :: [ObjectId.ObjectId] -> GameState.GameState -> [Source.Source]
 sourcesOf oids gs = Maybe.mapMaybe (fmap Object.source . (`Game.lookupObject` gs)) oids
 
-subgameSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+subgameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
   Spec.it s "CR 730.2: subgameStateFrom takes ONLY library cards; battlefield/hand do not enter" $ do
     -- alice owns 5 cards: 2 relocated to her library, 3 left on the battlefield.
@@ -1273,7 +1274,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
 
 -- CR 100.2d's supplementary decks of nontraditional cards across the two
 -- funnels: CR 728's restart (Karn Liberated) and CR 730's subgame (Shahrazad).
-supplementaryDeckSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+supplementaryDeckSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
   -- CR 901.15a / 103.3a through Setup.newGame: alice's Academy and bob's
   -- Tazeem make one communal deck, shuffled once as a whole, whose top card is
@@ -1375,7 +1376,7 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
 -- card) back in his sideboard at the start, beside a Mountain, and a game built
 -- again from cards offers it to him once more. Each case's two legs differ only
 -- in whether he takes the offer.
-sideboardConspiracySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+sideboardConspiracySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sideboardConspiracySpec s registry = Spec.describe s "conspiracies from the sideboard" $ do
   -- CR 728.1 / 728.1a then CR 103.1c: alice restarts with Karn Liberated, so
   -- she starts the new game unless bob puts Power Play in.
@@ -1424,7 +1425,7 @@ sideboardConspiracySpec s registry = Spec.describe s "conspiracies from the side
 -- CR 607.2n across the two funnels: alice's deck holds cards that exile before
 -- the shuffle, and her sideboard cards they could exile, in a limited game. A
 -- game built again from cards asks her again.
-pregameExileSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+pregameExileSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
   let restarting board = do
         karn <- S.printingOf s registry "Karn Liberated"
@@ -1503,7 +1504,7 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
 
 -- supplementaryBoard under this rule family, alice's deck with this many of the
 -- named card beside its Forests and her sideboard these.
-exileBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe RuleFamily.RuleFamily -> String -> Natural -> [(String, Natural)] -> m GameState.GameState
+exileBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe RuleFamily.RuleFamily -> String -> Natural -> [(String, Natural)] -> m GameState.GameState
 exileBoard s registry family name copies sideboard = do
   exiler <- S.printingOf s registry name
   held <- Monad.forM sideboard (\(card, n) -> fmap (\printing -> (printing, n)) (S.printingOf s registry card))
@@ -1543,7 +1544,7 @@ exiling pick answer asked =
         p -> pure (answer p)
 
 -- Ten Forests in each library, bob's sideboard Power Play and a Mountain.
-conspiracyBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+conspiracyBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 conspiracyBoard s registry = do
   powerPlay <- S.printingOf s registry "Power Play"
   mountain <- S.printingOf s registry "Mountain"
@@ -1594,11 +1595,11 @@ castAnswer p = case p of
 
 -- Ten Forests in each library and alice's and bob's decks adjusted, built
 -- without opening hands so a subgame's libraries are the whole ten.
-supplementaryBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> (Deck.Deck -> Deck.Deck) -> (Deck.Deck -> Deck.Deck) -> m GameState.GameState
+supplementaryBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> (Deck.Deck -> Deck.Deck) -> (Deck.Deck -> Deck.Deck) -> m GameState.GameState
 supplementaryBoard = supplementaryBoardWith GameSettings.plain
 
 -- supplementaryBoard, in a game started with these options.
-supplementaryBoardWith :: (Monad m) => GameSettings.GameSettings -> Spec.Spec m n -> Registry.Registry m -> (Deck.Deck -> Deck.Deck) -> (Deck.Deck -> Deck.Deck) -> m GameState.GameState
+supplementaryBoardWith :: (Stack.HasCallStack, Monad m) => GameSettings.GameSettings -> Spec.Spec m n -> Registry.Registry m -> (Deck.Deck -> Deck.Deck) -> (Deck.Deck -> Deck.Deck) -> m GameState.GameState
 supplementaryBoardWith settings s registry alices bobs = do
   forest <- S.printingOf s registry "Forest"
   let deck = Deck.fromCards (Map.singleton forest 10)
@@ -1610,7 +1611,7 @@ communalPlanes = GameSettings.plain {GameSettings.singlePlanarDeck = True}
 
 -- Alice's precombat main phase with priority, Shahrazad in hand and two Plains
 -- to cast it.
-withShahrazad :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> m GameState.GameState
+withShahrazad :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> m GameState.GameState
 withShahrazad s registry gs = do
   plains <- S.printingOf s registry "Plains"
   shahrazad <- S.printingOf s registry "Shahrazad"
@@ -1672,7 +1673,7 @@ recordAsked asked = do
       A.Cast {} -> True
       _ -> False
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Setup" $ do
   setupSpec s registry
   greenBlackSetupSpec s registry

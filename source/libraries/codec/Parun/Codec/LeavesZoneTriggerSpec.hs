@@ -1,5 +1,6 @@
 module Parun.Codec.LeavesZoneTriggerSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
@@ -12,7 +13,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LeavesZoneTrigger" $ do
   -- Oglor, Devoted Assistant's grant: "when this card leaves your graveyard".
   Spec.it s "writes only the zone left for the defaults" $

@@ -1,6 +1,7 @@
 module Parun.Codec.QuotientSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.Quotient as Quotient
 import qualified Parun.JsonCodec.Codec as Codec
@@ -17,7 +18,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (Quotient.Quotient Quantity.Quantity)
 codec = Quotient.codec Quantity.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Quotient" $ do
   -- CR 107.1a: Malignus' half, rounded up. Both operands are whole Quantities, so the recursion has to survive the trip on each.
   Spec.it s "MkQuotient" $

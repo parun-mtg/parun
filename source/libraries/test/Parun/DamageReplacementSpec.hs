@@ -16,6 +16,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Activate as Activate
@@ -92,7 +93,7 @@ import qualified Parun.Types.Zone as Zone
 --
 -- The numbers are all distinct -- shield 3, 5 at alice, 2 at her creature, 5 back
 -- at the attacker -- so no two readings of the rule land on the same board.
-divineDeflectionSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+divineDeflectionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 divineDeflectionSpec s registry = Spec.describe s "Divine Deflection (CR 615.7)" $ do
   -- THE case. One shield of 3 against 5 aimed at alice and 2 aimed at her
   -- creature, in one combat damage batch: a shield per recipient would prevent
@@ -173,7 +174,7 @@ divineDeflectionSpec s registry = Spec.describe s "Divine Deflection (CR 615.7)"
 -- The unbounded shield has no count, so CR 615.5's "the damage prevented this
 -- way" is per APPLICATION rather than a running total; the second case is what
 -- tells those two readings apart, and they answer 2 and 3.
-braceForImpactSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+braceForImpactSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 braceForImpactSpec s registry = Spec.describe s "Brace for Impact (CR 615.5)" $ do
   Spec.it s "an unbounded shield carries CR 615.5's rider" $ do
     plains <- S.printingOf s registry "Plains"
@@ -254,7 +255,7 @@ braceForImpactSpec s registry = Spec.describe s "Brace for Impact (CR 615.5)" $ 
 -- meet on one of them -- a "one counter per event" reading would answer 1, an
 -- unrun rider 0, and a Vigor-shaped "another creature you control" reading would
 -- have saved the Piker instead.
-stormwildCapridorSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+stormwildCapridorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 stormwildCapridorSpec s registry = Spec.describe s "Stormwild Capridor (CR 615.5)" $ do
   let hit kind src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing kind
@@ -328,7 +329,7 @@ stormwildCapridorSpec s registry = Spec.describe s "Stormwild Capridor (CR 615.5
 -- one is 3, and the shielded Dinosaur is a 4/4. Damage is settled through
 -- Damage.applyDamage rather than a resolution, so nothing has taken priority to
 -- run CR 704.3's check and a 4/4 with 5 marked on it is marked rather than dead.
-templeAltisaurSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+templeAltisaurSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -426,7 +427,7 @@ templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ 
 -- Numbers all distinct: the ceiling is 1, the first hit 3, the second 4, and both
 -- Slivers are 3/3, so damage is settled through Damage.applyDamage with no
 -- priority in between and CR 704.3 never runs.
-absorbSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+absorbSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -525,7 +526,7 @@ absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
 -- hit 5 and the floor 1. So the floored readings are 8 and 7, the unfloored ones
 -- 4 and 3, and a "prevent all" reading would leave 9 and 8; no two readings of
 -- the rule land on the same number.
-ajaniSteadfastSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+ajaniSteadfastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ajaniSteadfastSpec s registry = Spec.describe s "Ajani Steadfast (CR 114.4, CR 615.10)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -603,7 +604,7 @@ loyaltyAbility n answer printing walker gs =
 -- Numbers distinct: the Firebolt is 2, the counters are 2 because CR 615.5's
 -- "that many" says so, and Jared's 3/3 becomes 5/5. A "one counter per event"
 -- reading would answer 1 and an unrun rider 0.
-jaredCarthalionSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+jaredCarthalionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 jaredCarthalionSpec s registry = Spec.describe s "Jared Carthalion, True Heir (CR 604.2)" $ do
   -- alice holds `n` Firebolts over one Mountain apiece, bob's Jared is on the
   -- battlefield, and carol is the third seat. Jared is placed rather than cast,
@@ -670,7 +671,7 @@ jaredCarthalionSpec s registry = Spec.describe s "Jared Carthalion, True Heir (C
 -- 2-power source against a 2/2 so one number decides both the prevention and the
 -- lethality -- a 1-power source would leave the Lion alive under either
 -- implementation.
-glitteringLionSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+glitteringLionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 glitteringLionSpec s registry = Spec.describe s "Glittering Lion (CR 613.1f)" $ do
   let board = do
         plains <- S.printingOf s registry "Plains"
@@ -783,7 +784,7 @@ glitteringLionSpec s registry = Spec.describe s "Glittering Lion (CR 613.1f)" $ 
 -- reason: casting Mending Hands for real is what proves the card, while reaching
 -- a real two-attacker combat batch would mean driving a whole combat phase to
 -- produce a fixture these assertions read straight off.
-spiderPunkSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spiderPunkSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -886,7 +887,7 @@ spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
 -- removal decide the Tiger's LIFE -- a 5/4 survives 3 damage and the 4/3 the
 -- rider leaves does not -- so no reading of the rule meets another on it: an
 -- unrun rider leaves a live 5/4, and a rider run twice would leave a 3/2.
-phantomTigerSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+phantomTigerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phantomTigerSpec s registry = Spec.describe s "Phantom Tiger (CR 615.12)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -996,7 +997,7 @@ choosersAsked gs batch =
 -- shield on both creatures -- so every event addressed to either creature has
 -- two applicable effects that differ, and both controllers owe a CR 616.1
 -- choice. Answers the state, alice's creature and bob's.
-doubledAndShielded :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
+doubledAndShielded :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 doubledAndShielded plains piker furnace mendingHands =
   let base = S.landsInPlay plains 2
       (_, g1) = S.addPermanent furnace S.alice base
@@ -1044,7 +1045,7 @@ allocateShield furnace src p = case p of
 -- The DAMAGE BATCH is hand-built and the SPELLS are not, for mendingHandsSpec's
 -- reason -- and here the batch's ORDER is the input under test, which only a
 -- hand-built batch can state.
-apnapSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+apnapSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 apnapSpec s registry = Spec.describe s "APNAP (CR 616.1)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -1173,7 +1174,7 @@ apnapSpec s registry = Spec.describe s "APNAP (CR 616.1)" $ do
 --
 -- The DAMAGE BATCHES are hand-built and the SPELL is not, for spiderPunkSpec's
 -- reason.
-excruciatorSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+excruciatorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 excruciatorSpec s registry = Spec.describe s "Excruciator (CR 615.12)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -1241,7 +1242,7 @@ excruciatorSpec s registry = Spec.describe s "Excruciator (CR 615.12)" $ do
 -- The DAMAGE BATCHES are hand-built and the SPELL is not, for spiderPunkSpec's
 -- reason: that is what lets a case name DamageKind.Combat without driving a
 -- whole combat phase to produce a fixture these assertions read straight off.
-questingBeastSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+questingBeastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
   let hit kind src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing kind
@@ -1303,7 +1304,7 @@ questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
 --
 -- The DAMAGE BATCH is hand-built and the SPELL is not, for mendingHandsSpec's
 -- reason.
-luminesceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+luminesceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 luminesceSpec s registry = Spec.describe s "Luminesce (CR 615.1, CR 609.7b)" $ do
   let hit src n = DamageEvent.MkDamageEvent src (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
@@ -1407,7 +1408,7 @@ luminesceSpec s registry = Spec.describe s "Luminesce (CR 615.1, CR 609.7b)" $ d
 -- only assigners of combat damage, so no rules-legal board separates the two
 -- readings. It is written because a hand-built batch like this one can name a
 -- Forest as a Combat source, and the card file should say what the card says.
-moonmistSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+moonmistSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
   let hit kind src n = DamageEvent.MkDamageEvent src (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing kind
       sources gs = fmap DamageEvent.source (S.damageEventsOf gs)
@@ -1461,7 +1462,7 @@ moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
 -- reason: casting the Squire for real is what proves the card, while reaching a
 -- two-attacker combat batch would mean driving a whole combat phase to produce a
 -- fixture these assertions read straight off.
-selflessSquireSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+selflessSquireSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -1672,7 +1673,7 @@ strikeAndSettleWith answer gs batch =
 -- choice of which applies is the only thing that differs between the branches;
 -- an implementation firing on any prevention at all passes the whole-card case
 -- and fails both of those.
-phyrexianVindicatorSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+phyrexianVindicatorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianVindicatorSpec s registry = Spec.describe s "Phyrexian Vindicator (CR 615.13)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -1773,7 +1774,7 @@ shieldedSource gs = case StoredEffects.replacements (GameState.stored gs) of
 -- Distinct amounts on the two events, so no life total below can be reached two
 -- ways: 20 - 5 + 2 is 17, 20 - 2 is 18, and the unfiltered reading's 20 - 2 + 5
 -- is 23.
-samiteMinistrationSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+samiteMinistrationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 samiteMinistrationSpec s registry = Spec.describe s "Samite Ministration (CR 615.9 / 615.13)" $ do
   -- The printed sentence names TWO colours, and a Filter that had dropped either
   -- disjunct would still pass the pair above. bob's red Goblin Piker on a board
@@ -1818,7 +1819,7 @@ samiteMinistrationSpec s registry = Spec.describe s "Samite Ministration (CR 615
 -- Distinct amounts throughout -- the Spider's 7 then 4, the Evangel's 2 -- so
 -- no life total below is reachable two ways: 20 - 2 - 4 is 14, 20 - 7 is 13, and
 -- the unbounded reading's 20 - 2 is 18 beside a 20 - 7 - 7 of 6.
-deflectingPalmSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+deflectingPalmSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 deflectingPalmSpec s registry = Spec.describe s "Deflecting Palm (CR 615.8 / 615.5)" $ do
   Spec.it s "CR 615.8 / 609.7a / 615.5 the shield eats one whole instance from the source it named, and the reflection hits that source's controller as part of the prevention" $ do
     plains <- S.printingOf s registry "Plains"
@@ -1853,7 +1854,7 @@ deflectingPalmSpec s registry = Spec.describe s "Deflecting Palm (CR 615.8 / 615
 -- the batch's 9; a second batch from the named source, so the gain happens
 -- once. 20 - 2 + 7 is 25, and 25 - 4 is 21; gaining the batch's total would
 -- reach 27, and a rider re-run on the second hit 25.
-reverseDamageSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+reverseDamageSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 reverseDamageSpec s registry = Spec.describe s "Reverse Damage (CR 615.8 / 615.5)" $ do
   Spec.it s "CR 615.5 alice gains the damage the shield prevented, once" $ do
     plains <- S.printingOf s registry "Plains"
@@ -1879,7 +1880,7 @@ reverseDamageSpec s registry = Spec.describe s "Reverse Damage (CR 615.8 / 615.5
 -- many cards"). Deflecting Palm's board, and the opposite answer about the
 -- stack: "When" is CR 603.1's trigger word, so the reflection waits on the stack
 -- after the batch, and carol is hit only once it resolves.
-newWayForwardSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+newWayForwardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 newWayForwardSpec s registry = Spec.describe s "New Way Forward (CR 615.8 / 615.13)" $ do
   Spec.it s "CR 615.13 the prevention triggers, and the trigger hits the named source's controller and draws that many" $ do
     plains <- S.printingOf s registry "Plains"
@@ -1907,7 +1908,7 @@ newWayForwardSpec s registry = Spec.describe s "New Way Forward (CR 615.8 / 615.
 -- {1}{W}{W}. If you don't, you lose the game." Its 2007-05-01 ruling: the
 -- delayed trigger is created whether or not any damage is prevented, so with no
 -- damage at all it is still armed.
-interventionPactSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+interventionPactSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 interventionPactSpec s registry = Spec.describe s "Intervention Pact (CR 615.8 / 615.5 / 603.7)" $ do
   Spec.it s "CR 615.5 / 603.7 the life comes back, and the upkeep trigger is armed whether or not anything is prevented" $ do
     spiderPrinting <- S.printingOf s registry "Giant Spider"
@@ -1968,7 +1969,7 @@ redirectRows gs = do
 -- be dealt to you this turn is dealt to target attacking creature instead." bob
 -- is the caster, because "you" is the redirect's controller and only the
 -- DEFENDING player is being dealt combat damage worth moving.
-turnTheTablesSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+turnTheTablesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 turnTheTablesSpec s registry = Spec.describe s "Turn the Tables (CR 614.9)" $ do
   let atCombatDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage)
       hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -2050,7 +2051,7 @@ orderedBy wanted p = case p of
 -- the wrong way round moves damage between two things the board tells apart
 -- only by id; bob's Piker is the source. alice's library is stocked for the
 -- card's second sentence.
-caromSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+caromSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 caromSpec s registry = Spec.describe s "Carom (CR 614.9, CR 615.7)" $ do
   let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
       amounts gs = List.sort (fmap DamageEvent.amount (S.damageEventsOf gs))
@@ -2094,7 +2095,7 @@ caromSpec s registry = Spec.describe s "Carom (CR 614.9, CR 615.7)" $ do
 -- Three seats, so bob can leave the game without ending it; carol's Piker is
 -- the source, so bob's leaving takes nothing of the board with him. alice casts
 -- it at X=2, from herself to bob.
-captainsManeuverSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+captainsManeuverSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 captainsManeuverSpec s registry = Spec.describe s "Captain's Maneuver (CR 614.9, CR 615.7)" $ do
   let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
       strike src recipient n g = S.runPure S.identityAnswer g (Damage.applyDamage Settle.none [hit src recipient n])
@@ -2155,7 +2156,7 @@ aimAliceToBobAtTwo p = case p of
 --
 -- The chosen source is omega, deliberately not the first candidate offered, so
 -- an engine that took the head would watch the wrong source.
-harmsWaySpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+harmsWaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 609.7a)" $ do
   let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
@@ -2324,7 +2325,7 @@ harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 60
 --
 -- Numbers all distinct -- 3 redirected, 4 to bob, 2 to the bystander -- so no two
 -- readings meet on one of them.
-pariahSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+pariahSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pariahSpec s registry = Spec.describe s "Pariah (CR 614.9)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -2412,7 +2413,7 @@ aimObjectWithX n oid p = case p of
 -- control on their OWN board differing in the SOURCE alone, and the middle one
 -- is itself the control for the RECIPIENT limb -- so none can pass on an engine
 -- that suppressed the whole class of preventions or redirections.
-lavaBurstSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+lavaBurstSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lavaBurstSpec s registry = Spec.describe s "Lava Burst (CR 615.12, CR 614.9)" $ do
   let hit src recipient n =
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty Nothing DamageKind.Noncombat
@@ -2490,7 +2491,7 @@ lavaBurstSpec s registry = Spec.describe s "Lava Burst (CR 615.12, CR 614.9)" $ 
 --   * ITS mana value versus the Paladin's. The Vampire's is 3 and the Paladin's
 --     is 5, so a LoseLife reading the trigger's own source rather than the
 --     returned permanent would take 5.
-queensBayPaladinSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+queensBayPaladinSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 queensBayPaladinSpec s registry = Spec.describe s "Queen's Bay Paladin (CR 122.1h)" $ do
   Spec.it s "CR 122.1h a permanent with a finality counter is exiled instead of dying" $ do
     paladin <- S.printingOf s registry "Queen's Bay Paladin"
@@ -2561,7 +2562,7 @@ queensBayPaladinSpec s registry = Spec.describe s "Queen's Bay Paladin (CR 122.1
 --
 -- A REAL untap step throughout (Engine.runTurnBasedActions at CR 502.3), not a
 -- direct call to the funnel.
-cryogenicStasisSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+cryogenicStasisSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cryogenicStasisSpec s registry = Spec.describe s "Cryogenic Stasis (CR 122.1d)" $ do
   -- alice is the active player, so CR 502.3's turn-based action is asked about
   -- the permanents she controls.
@@ -2621,7 +2622,7 @@ tapStateOf oid = fmap Object.tapped . Game.lookupObject oid
 -- hits simultaneous. Distinct numbers -- Armored Wolf-Rider 4/6, Catacomb
 -- Crocodile 3/7 -- so the summed reading (7 to one creature) kills either, and a
 -- record keeping one source leaves the other undamaged.
-comeuppanceSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+comeuppanceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 comeuppanceSpec s registry = Spec.describe s "Comeuppance (CR 615.5 / 615.13)" $ do
   Spec.it s "CR 615.5 one shield stopping two attackers deals each the damage prevented from it" $ do
     plains <- S.printingOf s registry "Plains"
@@ -2702,7 +2703,7 @@ comeuppanceSpec s registry = Spec.describe s "Comeuppance (CR 615.5 / 615.13)" $
 -- draws to the wrong player. Hand-built: one player's creatures attack (CR
 -- 506.2) and only the defending player's block (CR 509.1a), so no combat batch
 -- carries two controllers' damage to one creature outside a team game.
-swansOfBrynArgollSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+swansOfBrynArgollSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 swansOfBrynArgollSpec s registry = Spec.describe s "Swans of Bryn Argoll (CR 615.5)" $ do
   Spec.it s "CR 615.5 each source's controller draws for the damage prevented from that source" $ do
     plains <- S.printingOf s registry "Plains"
@@ -2730,7 +2731,7 @@ swansOfBrynArgollSpec s registry = Spec.describe s "Swans of Bryn Argoll (CR 615
 -- Two triggers each naming one creature would leave the same marked damage, so
 -- the count of resolved triggers is what tells the readings apart; the damage is
 -- what tells "both bound" from "one bound".
-judgmentOfAlexanderSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+judgmentOfAlexanderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 judgmentOfAlexanderSpec s registry = Spec.describe s "Judgment of Alexander (CR 615.13)" $ do
   Spec.it s "CR 615.13 one application over two attackers fires once, naming both" $ do
     plains <- S.printingOf s registry "Plains"
@@ -2761,7 +2762,7 @@ designateCommander oid gs = case Game.lookupObject oid gs of
         gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.insert identity (Player.commander p)}) (Object.owner obj) (GameState.players gs)}
   _ -> gs
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   divineDeflectionSpec s registry
   braceForImpactSpec s registry

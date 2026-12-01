@@ -3,11 +3,12 @@ module Parun.Play.KeySpec where
 import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Play.Key as Key
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Key as Key.Type
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Play.Key" $ do
   Spec.describe s "fromBytes" $ do
     Spec.it s "reads each four bytes as a little-endian word (RFC 8439 section 2.3.2)" $ do

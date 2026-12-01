@@ -22,6 +22,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Activate as Activate
@@ -64,7 +65,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Contraption" $ do
   assembleSpec s registry
   crankSpec s registry
@@ -127,7 +128,7 @@ plusCounters :: ObjectId -> GameState.GameState -> Integer
 plusCounters oid gs = maybe 0 (toInteger . Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
 
 -- The Unstable FAQ's assemble, by a player.
-assembleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+assembleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 assembleSpec s registry = Spec.describe s "Assemble" $ do
   Spec.it s "First Pick assembles Arms Depot onto the sprocket its caster chooses" $ do
     pick <- S.printingOf s registry "First Pick"
@@ -198,7 +199,7 @@ upkeep :: Game ()
 upkeep = Engine.runTurnBasedActions (Phase.Beginning BeginningStep.Upkeep) >> Engine.priorityLoop
 
 -- The Gatherer rulings' crank at the beginning of the upkeep.
-crankSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+crankSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 crankSpec s registry = Spec.describe s "Crank" $ do
   Spec.it s "the CRANK! counter moves from the third sprocket to the first, cranking Arms Depot there" $ do
     depot <- S.printingOf s registry "Arms Depot"
@@ -279,7 +280,7 @@ activateClock clock clockId = case Face.activatedAbilities (S.combinedFace clock
 
 -- Clock of DOOOOOOOOOOOOM!: the crank as an activated ability, per its
 -- 2018-01-19 rulings.
-clockSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+clockSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 clockSpec s registry = Spec.describe s "Clock of DOOOOOOOOOOOOM!" $ do
   Spec.it s "the Clock moves the CRANK! counter and cranks Arms Depot in the main phase" $ do
     clock <- S.printingOf s registry "Clock of DOOOOOOOOOOOOM!"
@@ -303,7 +304,7 @@ clockSpec s registry = Spec.describe s "Clock of DOOOOOOOOOOOOM!" $ do
     Spec.assertEqWith s "and the Clock was tapped for it" (fmap Object.tapped (Game.lookupObject clockId after)) (Just TapState.Tapped)
 
 -- Steamflogger Boss: its lord half and its replacement.
-bossSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bossSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bossSpec s registry = Spec.describe s "Steamflogger Boss" $ do
   Spec.it s "a Rigger alice controls assembles two Contraptions under the Boss, one without it" $ do
     boss <- S.printingOf s registry "Steamflogger Boss"
@@ -385,7 +386,7 @@ onSprocket :: Designation.Designation -> ObjectId -> GameState.GameState -> Game
 onSprocket sprocket oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.insert sprocket (Object.designations o)}) oid (GameState.objects gs)}
 
 -- The Unstable FAQ's reassemble.
-reassembleSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+reassembleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 reassembleSpec s registry = Spec.describe s "Reassemble" $ do
   Spec.it s "Cogmentor moves alice's Arms Depot onto another of her sprockets, where her next crank finds it" $ do
     cogmentor <- S.printingOf s registry "Cogmentor"
@@ -425,7 +426,7 @@ reassembleSpec s registry = Spec.describe s "Reassemble" $ do
     Spec.assertEqWith s "after the Nanny dealt bob 3 combat damage" (S.lifeOf S.bob after) (Just 17)
 
 -- The Unstable FAQ's scrapyard.
-scrapyardSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+scrapyardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 scrapyardSpec s registry = Spec.describe s "Scrapyard" $ do
   Spec.it s "a Contraption leaving the battlefield for the graveyard goes to the scrapyard" $ do
     depot <- S.printingOf s registry "Arms Depot"
@@ -461,7 +462,7 @@ scrapyardSpec s registry = Spec.describe s "Scrapyard" $ do
 
 -- The Contraption deck across CR 728's restart and CR 730's subgames, read as
 -- CR 728.2 and CR 730.2a / 730.5a read the Attraction deck.
-newGameSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+newGameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 newGameSpec s registry = Spec.describe s "A new game" $ do
   Spec.it s "CR 728.2 a restart puts every Contraption card back in its owner's Contraption deck" $ do
     depot <- S.printingOf s registry "Arms Depot"

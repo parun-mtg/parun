@@ -1,5 +1,6 @@
 module Parun.Codec.AgainstExiledPileSpec where
 
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
@@ -15,7 +16,7 @@ import qualified Parun.Types.Quantity as Quantity
 codec :: Codec.Codec (AgainstExiledPile.AgainstExiledPile Quantity.Quantity)
 codec = AgainstExiledPile.codec Quantity.codec
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AgainstExiledPile" $ do
   Spec.it s "MkAgainstExiledPile" $
     Common.assertCodec

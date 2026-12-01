@@ -19,6 +19,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified GHC.Stack as Stack
 import Numeric.Natural (Natural)
 import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
@@ -140,7 +141,7 @@ import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Question.Web
 import qualified Parun.Web.Replay as Replay
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "WebQuestion" $ do
   Spec.it s "a priority offering a land shows the board and a button per action, and a tap answers by index" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -1380,7 +1381,7 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 -- answers itself: each kind's first scenario, replayed to the stops about its
 -- first answer to the kind (a stop counts entries, not prompts, so a few
 -- either side).
-corpusSpec :: DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+corpusSpec :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "every kind of question the scenarios answer has a form" $ do
   let root = Load.rootIn dataRoot
   paths <- Load.listRoot root
@@ -1412,7 +1413,7 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "ever
 
 -- | CR 730.1a: a question a subgame raises says so, in its request and on
 -- the turn bar; the main game's does not.
-subgameSpec :: DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+subgameSpec :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 subgameSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "CR 730.1a a subgame's question is marked as one" $ do
   let root = Load.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/game/cr-730-1b-730-3-gameplay-alice-casts-a-subgame-spell-bob-decks-bob-loses-3.json")
@@ -1434,7 +1435,7 @@ subgameSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "CR 
 -- | The replay page (Parun.Web.Replay) at scenario positions: a subgame's
 -- (CR 730.1a), a turn's extra phase (CR 500.8) and a skipped one (CR
 -- 500.11) on the turn bar, and a card on an adventure in exile (CR 716.3d).
-replaySpec :: (Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+replaySpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s "replay" $ do
   Spec.it s "the log holds every turn before the position, as the live game's does" $ do
     let named = "lavaborn-muse-burns-an-opponent-with-two-or-fewer-cards"
@@ -1745,6 +1746,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         start = (inMain S.fourPlayerGame) {GameState.monarch = Just S.bob}
         held = start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.dave}}
         -- Each seat's section of carol's table, by its label, in page order.
+        sections :: (Stack.HasCallStack) => GameState.GameState -> [(Text.Text, Text.Text)]
         sections gs =
           [ (Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.breakOn label section))), section)
           | section <- drop 1 (Text.splitOn (Text.pack "<section class=\"seat ") (Html.toText (Board.view marks Map.empty (PlayerView.viewFor S.carol gs))))
@@ -1773,6 +1775,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         page = Html.toText (Board.view marks Map.empty (PlayerView.viewFor S.carol teamed))
         has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
         -- Each section opening, in page order, as far as its label.
+        openings :: [Text.Text]
         openings = [Text.takeWhile (/= '>') section | section <- drop 1 (Text.splitOn (Text.pack "<section class=\"seat ") page)]
     Spec.assertEqWith
       s
@@ -1785,11 +1788,11 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
 
 -- | The sheet's Oracle text (Card.oracle) of the one battlefield object named,
 -- as the stop's active player reads it.
-sheetText :: Spec.Spec IO n -> Registry.Registry IO -> Stop.Stop -> String -> IO [Text.Text]
+sheetText :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> Stop.Stop -> String -> IO [Text.Text]
 sheetText s registry stop name = sheetWhere s registry stop name (\board o -> Wording.nameOf board o == Text.pack name)
 
 -- | sheetText of the first battlefield object the predicate picks, described.
-sheetWhere :: Spec.Spec IO n -> Registry.Registry IO -> Stop.Stop -> String -> (PlayerView.Type.PlayerView -> ObjectView.ObjectView -> Bool) -> IO [Text.Text]
+sheetWhere :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> Stop.Stop -> String -> (PlayerView.Type.PlayerView -> ObjectView.ObjectView -> Bool) -> IO [Text.Text]
 sheetWhere s registry stop name picks = do
   let board = boardOf stop
   case filter (picks board) (PlayerView.Type.battlefield board) of
@@ -1801,7 +1804,7 @@ sheetWhere s registry stop name picks = do
 
 -- | The scenario named (beneath data/scenarios, less its extension) replayed
 -- to a position.
-replayed :: DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> IO Stop.Stop
+replayed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> IO Stop.Stop
 replayed dataRoot s registry name at = do
   let root = Load.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/" <> name <> ".json")
@@ -1850,12 +1853,12 @@ frameAt stop =
     }
 
 -- | The turn bar of the replay page at the stop.
-turnBarOf :: Stop.Stop -> Text.Text
+turnBarOf :: (Stack.HasCallStack) => Stop.Stop -> Text.Text
 turnBarOf stop = fst (Text.breakOn (Text.pack "<div class=\"play-area\"") (Html.toText (Replay.view (frameAt stop))))
 
 -- | The opening tag and the icon of the turn bar's phase a screen reader
 -- names so; Nothing where none is.
-phaseOf :: Stop.Stop -> String -> Maybe (Text.Text, Text.Text)
+phaseOf :: (Stack.HasCallStack) => Stop.Stop -> String -> Maybe (Text.Text, Text.Text)
 phaseOf stop full = do
   let page = Replay.view (frameAt stop)
   li <- Html.search (\node -> Text.pack "<li" `Text.isPrefixOf` Html.toText node && Html.spoken node == Text.pack full) page >>= \path -> Html.at path page
@@ -1863,7 +1866,7 @@ phaseOf stop full = do
   pure (Text.takeWhile (/= '>') markup <> Text.pack ">", Text.takeWhile (/= '"') (snd (Text.breakOnEnd (Text.pack "href=\"#") markup)))
 
 -- | The prompt kinds a scenario's text names in its answers.
-kindsIn :: Text.Text -> [Text.Text]
+kindsIn :: (Stack.HasCallStack) => Text.Text -> [Text.Text]
 kindsIn contents =
   [ Text.takeWhile (/= '"') (Text.drop 1 (Text.stripStart (Text.drop 1 (Text.stripStart rest))))
   | (_, found) <- Text.breakOnAll (Text.pack "\"prompt\"") contents,
@@ -1883,7 +1886,7 @@ picking request = Foldable.foldl' (\picked event -> case Question.Web.step reque
 
 -- | The questions only a game of three or more seats asks, each answered
 -- through its form in a scenario played on from a stop (Scenario.branch).
-multiplayerSpec :: (Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
+multiplayerSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 multiplayerSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s "multiplayer" $ do
   Spec.it s "CR 506.2a / 508.1b / 802.1 an attacker picks a planeswalker or a player among several defenders" $ do
     let named = "shark-shredders-creature-attacks-the-damaged-player-not-their-planeswalker"
@@ -1925,7 +1928,7 @@ multiplayerSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.descr
 -- its seat would, the reply read as the engine reads it; every other question
 -- declined (S.identityAnswer). The requests the page answered, and the game
 -- at the first other question after the last of them.
-playedThrough :: DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> String -> [[String]] -> IO ([Request.Request], GameState.GameState)
+playedThrough :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> String -> Natural -> String -> [[String]] -> IO ([Request.Request], GameState.GameState)
 playedThrough dataRoot s registry name at kind taps = do
   let root = Load.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/" <> name <> ".json")
@@ -1933,7 +1936,8 @@ playedThrough dataRoot s registry name at kind taps = do
   pending <- IORef.newIORef taps
   answered' <- IORef.newIORef Seq.empty
   after <- IORef.newIORef Nothing
-  let onward = Answerer.MkAnswerer $ \asked -> do
+  let onward :: Answerer.Answerer (Asked.Asked GameState.GameState) IO
+      onward = Answerer.MkAnswerer $ \asked -> do
         let prompt = Asked.prompt asked
         left <- IORef.readIORef pending
         case (Protocol.requestFor asked, left) of

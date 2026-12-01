@@ -1,12 +1,13 @@
 module Parun.Json.StringSpec where
 
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Builder as Builder
 import qualified Parun.Json.String as String
 import qualified Parun.Spec as Spec
 import qualified Parun.Zepto as Zepto
 
-spec :: (Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Json.String" $ do
   Spec.describe s "decode" $ do
     Spec.it s "succeeds with an empty string" $ do

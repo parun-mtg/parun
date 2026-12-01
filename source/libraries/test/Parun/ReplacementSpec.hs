@@ -19,6 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import Parun.DamageReplacementSpec (graveyardNames)
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Cast as Cast
@@ -108,7 +109,7 @@ import qualified Parun.Types.Zone as Zone
 -- slowdown. This group used to carry a five-second budget of its own, dropped
 -- with every other per-group budget in #3284: a hang fails at any figure, and
 -- the slowest case here runs 0.02s.
-spec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   -- P9: a pattern's permanent match runs through the lower Parun.Engine.Filter over
   -- the PROJECTED view, the same evaluator Parun.Engine.Cost narrows sacrifices with
@@ -555,16 +556,17 @@ blackKicker = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [Mana
 redKicker :: Cost.Type.Cost Keyword.Keyword
 redKicker = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Red)]), Cost.Type.components = []}
 
-castDegavolver :: Cost.Type.Cost Keyword.Keyword -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
+castDegavolver :: (Stack.HasCallStack) => Cost.Type.Cost Keyword.Keyword -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 castDegavolver wanted gs spellId =
-  let cast = snd (Engine.runGamePure (kicksOnly wanted) gs (S.cast S.alice spellId))
+  let cast :: GameState.GameState
+      cast = snd (Engine.runGamePure (kicksOnly wanted) gs (S.cast S.alice spellId))
    in snd (Engine.runGamePure (kicksOnly wanted) cast (Stack.resolveTop >> Engine.settleForPriority))
 
 -- The permanent's projected activated abilities: what it HAS, printed or granted.
 activatedOf :: ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 activatedOf oid gs = ProjectedCharacteristics.activatedAbilities (Projection.project oid gs)
 
-degavolverSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+degavolverSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 degavolverSpec s registry = Spec.describe s "Degavolver" $ do
   -- Every activated ability the permanent has is activated and resolved, then it
   -- is destroyed. Printed, it has none, so a grant that did not land leaves
@@ -667,7 +669,7 @@ atBob p = case p of
 -- gap: CR 117.3b gives the active player priority only AFTER a spell resolves,
 -- and CR 608.2g's last sentence forbids casting or activating anything during one.
 -- So the printed reading and this one agree on every board.
-galvanicBlastSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+galvanicBlastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 galvanicBlastSpec s registry =
   Spec.describe s "Galvanic Blast (CR 614.15)" $ do
     -- The discriminating twin of
@@ -763,7 +765,7 @@ surgeBoard mountain splitter surge firebolt artifacts =
         splitters
       )
 
-voltaicSurgeSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+voltaicSurgeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 voltaicSurgeSpec s registry =
   Spec.describe s "Synthetic Voltaic Surge (CR 614.1)" $ do
     let board artifacts = do
@@ -873,7 +875,7 @@ threeSeatSpecimenBoard island gatherSpecimens creature =
 -- made at CR 614.12a's moment (before the permanent enters). CR 616.1's chooser
 -- is a different question -- WHICH replacement to apply -- and this board never
 -- raises it, since each bucket holds one candidate.
-gatherSpecimensSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+gatherSpecimensSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 gatherSpecimensSpec s registry =
   Spec.describe s "Gather Specimens (CR 616.1b)" $ do
     -- CR 614.1d's filter is the card's own "a creature", and this is the leg that
@@ -963,7 +965,7 @@ kismetBoard land pikerPrinting kismet spell =
 -- only observable the split has, which is why it is what
 -- cr-616-1c-the-copy-bucket-outranks-kismet-s-so-no-order-is.json asserts; the
 -- case below is the discriminating twin that shows the recorder can see one.
-kismetSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+kismetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 kismetSpec s registry =
   Spec.describe s "Kismet (CR 616.1c/616.1d)" $ do
     -- The DISCRIMINATING TWIN: the same fixture and the same recorder, a spell
@@ -1002,7 +1004,7 @@ blastShape src ts =
 
 -- CR 614.1c's variable amount: "This creature enters with a number of +1/+1
 -- counters on it equal to the number of creature cards in all graveyards."
-undergrowthScavengerSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+undergrowthScavengerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 undergrowthScavengerSpec s registry =
   Spec.describe s "Undergrowth Scavenger (CR 614.1c)" $ do
     -- CR 614.12 / 608.2f: Scratch.enteredFrom, which lets the second
@@ -1032,7 +1034,7 @@ undergrowthScavengerSpec s registry =
 onBattlefieldNamed :: String -> GameState.GameState -> Int
 onBattlefieldNamed name = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack name)) S.alice
 
-fixedEntryCostSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+fixedEntryCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fixedEntryCostSpec s registry =
   Spec.describe s "Fixed entry costs across a batch (CR 614.12b)" $ do
     -- CR 614.1a's other branch: played from hand with no Swamp to sacrifice, the
@@ -1081,7 +1083,7 @@ fixedEntryCostSpec s registry =
 -- settles the board, putting `top` onto the battlefield. Wood Elemental's first
 -- answer is every Forest offered and each later one only the first Forest,
 -- pinned by id.
-festivalAfter :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
+festivalAfter :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
 festivalAfter s registry top = do
   storm <- S.printingOf s registry "Storm the Festival"
   forest <- S.printingOf s registry "Forest"
@@ -1186,7 +1188,7 @@ inAliceGraveyard printing gs =
 -- damage marked on it and destroy this Aura." A destruction replacement whose
 -- SOURCE is not the permanent whose destruction it replaces, which is what
 -- Parun.Engine.Replacement.scopes exists for.
-hyenaUmbraSpec :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+hyenaUmbraSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hyenaUmbraSpec s registry = Spec.describe s "Hyena Umbra (CR 702.89a)" $ do
   -- The pair on ONE board differs in exactly the keyword: two War Mammoths, one
   -- under Hyena Umbra (3/3 +1/+1 = a 4/4) and one under Unholy Strength (3/3
@@ -1233,7 +1235,7 @@ hyenaUmbraSpec s registry = Spec.describe s "Hyena Umbra (CR 702.89a)" $ do
 --
 -- Every number is distinct -- four library cards, a dredge of three, one card
 -- returned -- so no two readings land on the same count.
-darkblastSpec :: (Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+darkblastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
   Spec.it s "CR 702.52a dredging returns the card and mills three instead of drawing" $ do
     board <- dredgeBoard s registry 4
@@ -1264,7 +1266,7 @@ darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
 -- Alice's graveyard holding one Darkblast, and her library `n` basics of
 -- distinct names. Distinct names so a milled card cannot be mistaken for
 -- another, and basics so nothing in the library carries a row of its own.
-dredgeBoard :: (Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
+dredgeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m GameState.GameState
 dredgeBoard s registry n = do
   darkblast <- S.printingOf s registry "Darkblast"
   basics <- Monad.mapM (S.printingOf s registry) (take n ["Island", "Mountain", "Forest", "Plains"])
