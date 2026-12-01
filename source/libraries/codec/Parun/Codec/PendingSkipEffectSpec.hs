@@ -29,7 +29,8 @@ spec s = Spec.describe s "Parun.Codec.PendingSkipEffect" $ do
                 PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
                 PendingReplacementEffect.source = ObjectId.MkObjectId 3,
                 PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                PendingReplacementEffect.replaced = Nothing
+                PendingReplacementEffect.replaced = Nothing,
+                PendingReplacementEffect.amount = Nothing
               },
           PendingSkipEffect.extraTurns = [],
           PendingSkipEffect.turnMarkers = [],
@@ -49,7 +50,8 @@ spec s = Spec.describe s "Parun.Codec.PendingSkipEffect" $ do
                 PendingReplacementEffect.controller = PlayerId.MkPlayerId 1,
                 PendingReplacementEffect.source = ObjectId.MkObjectId 3,
                 PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                PendingReplacementEffect.replaced = Nothing
+                PendingReplacementEffect.replaced = Nothing,
+                PendingReplacementEffect.amount = Nothing
               },
           PendingSkipEffect.extraTurns = [],
           PendingSkipEffect.turnMarkers = [],

@@ -27,6 +27,7 @@ codec = Fields.object $ do
   source <- Fields.required "source" ObjectId.codec PendingReplacementEffect.source
   origin <- Fields.defaulted "origin" PendingOrigin.Ordinary PendingOrigin.codec PendingReplacementEffect.origin
   replaced <- Fields.defaulted "replaced" Nothing (Common.maybe Cause.codec) PendingReplacementEffect.replaced
+  amount <- Fields.defaulted "amount" Nothing (Common.maybe Common.natural) PendingReplacementEffect.amount
   pure
     PendingReplacementEffect.MkPendingReplacementEffect
       { PendingReplacementEffect.effects = effects,
@@ -34,5 +35,6 @@ codec = Fields.object $ do
         PendingReplacementEffect.controller = controller,
         PendingReplacementEffect.source = source,
         PendingReplacementEffect.origin = origin,
-        PendingReplacementEffect.replaced = replaced
+        PendingReplacementEffect.replaced = replaced,
+        PendingReplacementEffect.amount = amount
       }

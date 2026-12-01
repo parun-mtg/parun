@@ -3,6 +3,7 @@ module Parun.Types.PendingReplacementEffect where
 import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Effect as Effect
@@ -48,6 +49,10 @@ data PendingReplacementEffect = MkPendingReplacementEffect
     -- effects make takes (Parun.Engine.Resolve.Effect.runDamageRewriteEffect).
     -- See docs/decisions.md, "Which spell or ability causes a gain or a draw a
     -- replacement substitutes".
-    replaced :: Maybe Cause.Cause
+    replaced :: Maybe Cause.Cause,
+    -- | CR 614.6: the replaced event's amount, read as Binding.eventAmount while
+    -- the effects run (Soul-Scar Mage's "that many"); Nothing where the queuer
+    -- supplies none.
+    amount :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)
