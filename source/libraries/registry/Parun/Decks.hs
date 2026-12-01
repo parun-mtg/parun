@@ -10,16 +10,17 @@ import qualified Data.List as List
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Parun.Trustworthy.Directory as Directory
-import qualified Paths_parun as Paths
+import qualified Parun.Types.DataRoot as DataRoot
 
--- | The deck corpus's default root, Parun.Registry.defaultRoot's posture.
-defaultRoot :: IO FilePath
-defaultRoot = Paths.getDataFileName "decks"
+-- | The deck corpus's root beneath a data directory, Parun.Registry.rootIn's
+-- posture.
+rootIn :: DataRoot.DataRoot -> FilePath
+rootIn dataRoot = DataRoot.unwrap dataRoot <> "/decks"
 
 -- | Where the sets data/decks/sets holds are named and dated, which the web
 -- client's deck browser reads (Parun.Web.DeckBrowser.releasesOf).
-setsPath :: IO FilePath
-setsPath = Paths.getDataFileName "decks/sets.json"
+setsPath :: DataRoot.DataRoot -> FilePath
+setsPath dataRoot = rootIn dataRoot <> "/sets.json"
 
 -- | Every deck file beneath a root, ascending by path.
 listRoot :: FilePath -> IO [FilePath]

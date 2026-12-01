@@ -8,7 +8,8 @@ import qualified System.Console.GetOpt as GetOpt
 
 -- | One flag on the command line, its argument as given.
 data Flag
-  = FailFast Bool
+  = Data FilePath
+  | FailFast Bool
   | Help Bool
   | Json FilePath
   | List Bool
@@ -21,6 +22,7 @@ flags :: [GetOpt.OptDescr Flag]
 flags =
   [ GetOpt.Option "h" ["help"] (GetOpt.NoArg $ Help True) "print this usage and exit",
     GetOpt.Option [] ["no-help"] (GetOpt.NoArg $ Help False) "",
+    CommandLine.dataOption Data,
     GetOpt.Option "p" ["pattern"] (GetOpt.ReqArg Pattern "SUBSTRING") "run the cases whose path holds this; repeated, those matching any",
     GetOpt.Option [] ["timeout"] (GetOpt.ReqArg Timeout "DURATION") "fail a case still running after this long: seconds, or a number ending in ms, s, m or h",
     GetOpt.Option [] ["seed"] (GetOpt.ReqArg Seed "KEY") "the shuffle's key, 64 hexadecimal digits; drawn from the operating system when absent",

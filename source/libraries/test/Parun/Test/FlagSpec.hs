@@ -9,7 +9,7 @@ spec :: (Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Test.Flag" $ do
   Spec.describe s "fromArguments" $ do
     Spec.it s "reads each flag, in order, its argument as given" $
-      Spec.assertEq s (parsed ["-p", "a", "--pattern=b c", "-pd", "--seed", "x", "--timeout=2d", "--no-list"]) (Right [Flag.Pattern "a", Flag.Pattern "b c", Flag.Pattern "d", Flag.Seed "x", Flag.Timeout "2d", Flag.List False])
+      Spec.assertEq s (parsed ["-p", "a", "--pattern=b c", "-pd", "--seed", "x", "--timeout=2d", "--no-list", "--data", "dir"]) (Right [Flag.Pattern "a", Flag.Pattern "b c", Flag.Pattern "d", Flag.Seed "x", Flag.Timeout "2d", Flag.List False, Flag.Data "dir"])
     Spec.it s "reads nothing from nothing" $
       Spec.assertEq s (parsed []) (Right [])
     Spec.it s "refuses a positional argument" $

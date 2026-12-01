@@ -23,13 +23,14 @@ import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.JsonSchema.Validate as Validate
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Printing as Printing
 
-spec :: (MonadIO.MonadIO n) => Spec.Spec IO n -> n ()
-spec s = Spec.describe s "Parun.Cards" $ do
+spec :: (MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.DataRoot -> n ()
+spec s dataRoot = Spec.describe s "Parun.Cards" $ do
   -- Listed, not parsed: each case reads its own file, so building the test
   -- tree decodes nothing and a narrow -p pays for no corpus parse.
-  root <- MonadIO.liftIO Registry.defaultRoot
+  let root = Registry.rootIn dataRoot
   paths <- MonadIO.liftIO (Registry.listRoot root)
 
   -- Built once for the whole corpus rather than once per file: running the

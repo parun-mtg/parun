@@ -11,18 +11,18 @@ import qualified Parun.Codec.Scenario as Scenario
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Directory as Directory
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Scenario as Scenario.Type
-import qualified Paths_parun as Paths
 
--- | data/scenarios as cabal data-files, as Parun.Registry.defaultRoot finds
--- data/cards.
-defaultRoot :: IO FilePath
-defaultRoot = Paths.getDataFileName "scenarios"
+-- | The scenarios beneath a data directory, as Parun.Registry.rootIn finds
+-- its cards.
+rootIn :: DataRoot.DataRoot -> FilePath
+rootIn dataRoot = DataRoot.unwrap dataRoot <> "/scenarios"
 
--- | data/scenario-manifest.json, the scenarios worth looking at in the web
--- client's replay (Parun.Browser.Replay), by theme.
-manifestPath :: IO FilePath
-manifestPath = Paths.getDataFileName "scenario-manifest.json"
+-- | A data directory's scenario-manifest.json, the scenarios worth looking
+-- at in the web client's replay (Parun.Browser.Replay), by theme.
+manifestPath :: DataRoot.DataRoot -> FilePath
+manifestPath dataRoot = DataRoot.unwrap dataRoot <> "/scenario-manifest.json"
 
 -- | Each theme's scenarios, a name beneath the root less its extension.
 parseManifest :: ByteString.ByteString -> Either Text.Text (Map.Map Text.Text [Text.Text])
@@ -31,8 +31,8 @@ parseManifest = decodeWith (Common.textMap id Right (Common.list Common.text))
 -- | scenario-titles.json, each scenario's description by its name, which
 -- script/build-web.sh writes beside the manifest so the replay lists every
 -- scenario by its title without decoding each.
-titlesPath :: IO FilePath
-titlesPath = Paths.getDataFileName "scenario-titles.json"
+titlesPath :: DataRoot.DataRoot -> FilePath
+titlesPath dataRoot = DataRoot.unwrap dataRoot <> "/scenario-titles.json"
 
 -- | Each scenario's description, by a name beneath the root less its
 -- extension.

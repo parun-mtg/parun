@@ -42,6 +42,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
+import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DraftBooster as DraftBooster
@@ -62,7 +63,6 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Violation as Violation
-import qualified Paths_parun as Paths
 
 -- | Every violation of the format's rules and pool, for a game played with the
 -- settings given, from every rule: none stops at the first failure. A limited
@@ -433,10 +433,11 @@ basicLand card =
 -- | Everything wrong with a deck list, as lines a person can read: its bad
 -- lines, then its deck's violations of the format asked for or its header
 -- names, against the card pool given, in a game with `settings`' options
--- (CR 800.2), such as ante (CR 407.3). Beside them, the format checked.
-report :: GameSettings.GameSettings -> Maybe Text.Text -> Maybe CardPool -> DeckList.Listed -> IO (Maybe Text.Text, [Text.Text])
-report settings asked cardPool listed = do
-  (format, lines', violations) <- assess named settings asked cardPool listed
+-- (CR 800.2), such as ante (CR 407.3). Beside them, the format checked. The
+-- formats are those the data directory ships ('named').
+report :: DataRoot.DataRoot -> GameSettings.GameSettings -> Maybe Text.Text -> Maybe CardPool -> DeckList.Listed -> IO (Maybe Text.Text, [Text.Text])
+report dataRoot settings asked cardPool listed = do
+  (format, lines', violations) <- assess (named dataRoot) settings asked cardPool listed
   pure (format, lines' <> fmap explain violations)
 
 -- | 'report' with its violations unexplained, each format's check found by
@@ -479,12 +480,12 @@ namedCard violation = case violation of
   Violation.PregameExileCount written _ -> Just written
   Violation.PregameExileMismatch exiled _ -> Just exiled
 
--- | The fewest cards a deck of the shipped format a name means may hold
--- (RuleFamily.Engine.minimumDeckSize), and whether its commander counts
--- toward them (RuleFamily.Engine.designatesCommander); none for a name
--- meaning none.
-minimumFor :: Text.Text -> IO (Maybe (Natural.Natural, Bool))
-minimumFor name = either (const Nothing) (\format -> Just (RuleFamily.Engine.minimumDeckSize (Format.rules format), RuleFamily.Engine.designatesCommander (Format.rules format))) <$> shipped name
+-- | The fewest cards a deck of the format a name means that the data
+-- directory ships may hold (RuleFamily.Engine.minimumDeckSize), and whether
+-- its commander counts toward them (RuleFamily.Engine.designatesCommander);
+-- none for a name meaning none.
+minimumFor :: DataRoot.DataRoot -> Text.Text -> IO (Maybe (Natural.Natural, Bool))
+minimumFor dataRoot name = either (const Nothing) (\format -> Just (RuleFamily.Engine.minimumDeckSize (Format.rules format), RuleFamily.Engine.designatesCommander (Format.rules format))) <$> shipped dataRoot name
 
 -- | A violation as a line a person can read.
 explain :: Violation.Violation -> Text.Text
@@ -520,19 +521,19 @@ explain violation = Text.pack $ case violation of
       Just SideDeck.Planar -> "the planar deck"
       Just SideDeck.Scheme -> "the scheme deck"
 
--- | The check of the shipped format a name means, against the shipped table:
--- "constructed" and "limited" for the rules alone, "vintage" and the like with
--- a pool.
-named :: Text.Text -> IO (Either Text.Text Checker)
-named name = do
-  found <- shipped name
+-- | The check of the format a name means that the data directory ships,
+-- against its table: "constructed" and "limited" for the rules alone,
+-- "vintage" and the like with a pool.
+named :: DataRoot.DataRoot -> Text.Text -> IO (Either Text.Text Checker)
+named dataRoot name = do
+  found <- shipped dataRoot name
   case found of
     Left problem -> pure (Left problem)
-    Right format -> fmap (fmap (`checkerOf` format)) (tablePath >>= loadTable)
+    Right format -> fmap (fmap (`checkerOf` format)) (loadTable (tablePath dataRoot))
 
 -- | 'named' against a legality table already loaded.
-namedIn :: LegalityTable.LegalityTable -> Text.Text -> IO (Either Text.Text Checker)
-namedIn table name = fmap (fmap (checkerOf table)) (shipped name)
+namedIn :: DataRoot.DataRoot -> LegalityTable.LegalityTable -> Text.Text -> IO (Either Text.Text Checker)
+namedIn dataRoot table name = fmap (fmap (checkerOf table)) (shipped dataRoot name)
 
 -- | A format's check against a table ('check').
 checkerOf :: LegalityTable.LegalityTable -> Format.Format -> Checker
@@ -542,33 +543,33 @@ checkerOf table format settings = check table settings format
 -- against the card pool given.
 type Checker = GameSettings.GameSettings -> Maybe CardPool -> Deck.Deck -> [Violation.Violation]
 
--- | The shipped format a name means, or why there is none.
-shipped :: Text.Text -> IO (Either Text.Text Format.Format)
-shipped name = do
-  root <- formatsRoot
-  found <- loadFormat root name
+-- | The format a name means that the data directory ships, or why there is
+-- none.
+shipped :: DataRoot.DataRoot -> Text.Text -> IO (Either Text.Text Format.Format)
+shipped dataRoot name = do
+  found <- loadFormat (formatsRoot dataRoot) name
   pure $ case found of
     Nothing -> Left (Text.pack "not a format: " <> name)
     Just (Left problem) -> Left (name <> Text.pack ": " <> problem)
     Just (Right format) -> Right format
 
--- | Where the shipped legality table is.
-tablePath :: IO FilePath
-tablePath = Paths.getDataFileName "legalities.json"
+-- | Where a data directory's legality table is.
+tablePath :: DataRoot.DataRoot -> FilePath
+tablePath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.json"
 
 -- | The legality table a file holds.
 loadTable :: FilePath -> IO (Either Text.Text LegalityTable.LegalityTable)
 loadTable path = fmap (decodeWith LegalityTable.Codec.codec) (ByteString.readFile path)
 
--- | The directory the shipped formats are in, one file each.
-formatsRoot :: IO FilePath
-formatsRoot = Paths.getDataFileName "formats"
+-- | The directory a data directory's formats are in, one file each.
+formatsRoot :: DataRoot.DataRoot -> FilePath
+formatsRoot dataRoot = DataRoot.unwrap dataRoot <> "/formats"
 
--- | Every shipped format's name, in order; none while the formats are
--- absent, as they are in the browser until they load.
-shippedFormats :: IO [Text.Text]
-shippedFormats = do
-  root <- formatsRoot
+-- | The name of every format the data directory ships, in order; none while
+-- the formats are absent, as they are in the browser until they load.
+shippedFormats :: DataRoot.DataRoot -> IO [Text.Text]
+shippedFormats dataRoot = do
+  let root = formatsRoot dataRoot
   present <- Directory.doesDirectoryExist root
   files <- if present then Directory.listDirectory root else pure []
   pure (List.sort [name | file <- files, Just name <- [Text.stripSuffix (Text.pack ".json") (Text.pack file)]])
@@ -576,10 +577,10 @@ shippedFormats = do
 -- | CR 100.2a / 100.2b: every shipped format a deck is built for ahead of
 -- time, in order: 'shippedFormats' but a drafted one's, whose deck comes from
 -- its draft (RuleFamily.Engine.drafted), and one that does not load.
-builtFormats :: IO [Text.Text]
-builtFormats = do
-  names <- shippedFormats
-  found <- traverse shipped names
+builtFormats :: DataRoot.DataRoot -> IO [Text.Text]
+builtFormats dataRoot = do
+  names <- shippedFormats dataRoot
+  found <- traverse (shipped dataRoot) names
   pure [name | (name, Right format) <- zip names found, not (RuleFamily.Engine.drafted (Format.rules format))]
 
 -- | The format a name means, the file of that name under a formats root:

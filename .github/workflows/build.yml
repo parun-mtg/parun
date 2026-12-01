@@ -102,8 +102,8 @@ jobs:
       # ldd exits nonzero on a binary that loads no shared library.
       - run: "! ldd artifact/parun"
       - run: "! grep --quiet __gmp artifact/parun"
-      # Platform-independent, so built once. A downloaded binary finds the data
-      # through the parun_datadir variable, the sdist's data directory.
+      # Platform-independent, so built once. A downloaded binary reads the
+      # sdist's data directory (`--data`).
       - run: |
           $MUSL cabal sdist --output-directory artifact
           artifact/parun schema > artifact/schema.json

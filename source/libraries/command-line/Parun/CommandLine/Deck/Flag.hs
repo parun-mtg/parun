@@ -9,7 +9,8 @@ import qualified System.Console.GetOpt as GetOpt
 
 -- | One flag on the command line, its argument as given.
 data Flag
-  = Format String
+  = Data FilePath
+  | Format String
   | Help Bool
   | Pool FilePath
   deriving (Eq, Show)
@@ -18,6 +19,7 @@ flags :: [GetOpt.OptDescr Flag]
 flags =
   [ GetOpt.Option "h" ["help"] (GetOpt.NoArg $ Help True) "print this usage and exit",
     GetOpt.Option [] ["no-help"] (GetOpt.NoArg $ Help False) "",
+    CommandLine.dataOption Data,
     GetOpt.Option [] ["format"] (GetOpt.ReqArg Format "FORMAT") "check the deck against this format's rules and pool; the list's header's when absent",
     GetOpt.Option [] ["pool"] (GetOpt.ReqArg Pool "FILE") "the deck list of the card pool a limited deck is built from"
   ]

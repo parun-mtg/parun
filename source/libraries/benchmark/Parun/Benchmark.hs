@@ -16,6 +16,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
 import Numeric.Natural (Natural)
+import qualified Parun.Benchmark.Config as Config
 import qualified Parun.Benchmark.Harness as Harness
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Decks as Decks
@@ -525,10 +526,11 @@ decisionIn registry deck =
 main :: IO ()
 main = do
   config <- Harness.configured
-  root <- Registry.defaultRoot
+  let dataRoot = Config.dataRoot config
+      root = Registry.rootIn dataRoot
+      decks = Decks.rootIn dataRoot
   registry <- Registry.fileRegistry root
-  reference <- Registry.loadRoot root >>= Registry.defaultRegistry
-  decks <- Decks.defaultRoot
+  reference <- Registry.loadRoot root >>= Registry.defaultRegistry dataRoot
   temper <- Command.load reference (decks <> "/sets/10e/kamahls-temper.txt") >>= either (Exception.throwIO . userError . show) (pure . DeckList.deck)
   decided <- decisionIn reference temper
   deck <- loadRedDeck registry
