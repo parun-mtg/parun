@@ -425,8 +425,15 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "the Militia cast, one land tapped at most, in every seed, by the tree" treed (Just (True, 1) <$ treed)
 
   Spec.it s "CR 117.3d the search bot passes in its end step rather than activate Drudge Skeletons' regeneration for nothing, flat or by an information-set tree" $ do
-    asked <- skeletonsAtEnd s registry
+    asked <- atEndWith s registry ["Swamp", "Drudge Skeletons"]
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+    Monad.forM_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+      taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
+      Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
+
+  Spec.it s "CR 514.2 the search bot passes in its end step rather than tap its creatures to pump Llanowar Behemoth until end of turn, a playout cut off within the turn, flat or by an information-set tree" $ do
+    asked <- atEndWith s registry ["Llanowar Behemoth", "Grizzly Bears"]
+    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 10, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
     Monad.forM_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
       taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
       Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
@@ -845,14 +852,14 @@ militiaOnThreeLands s registry = do
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice NonEmpty.:| [bob]) S.alice S.precombatMain)
   pure gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just S.alice}}
 
--- Alice's priority decision in her end step, a Swamp and Drudge Skeletons
--- untapped and her hand empty, Bob with no permanents: regenerating changes
--- nothing a playout scores.
-skeletonsAtEnd :: forall m n. (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
-skeletonsAtEnd s registry = do
+-- Alice's priority decision in her end step, `permanents` untapped and her
+-- hand empty, Bob with no permanents, an activation offered: activating
+-- changes nothing a playout scores.
+atEndWith :: forall m n. (Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m (Asked.Asked GameState.GameState Action.Action)
+atEndWith s registry permanents = do
   let cards :: [String] -> [Placement.Placement]
       cards = fmap S.cardSetup
-      alice = (S.battlefield S.alice (cards ["Swamp", "Drudge Skeletons"])) {Seat.library = Seq.fromList (cards (replicate 5 "Swamp"))}
+      alice = (S.battlefield S.alice (cards permanents)) {Seat.library = Seq.fromList (cards (replicate 5 "Swamp"))}
       bob = (S.battlefield S.bob []) {Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   built <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice NonEmpty.:| [bob]) S.alice (Phase.Ending EndingStep.EndStep))
   let gs = built {GameState.turn = (GameState.turn built) {TurnRegisters.priority = Just S.alice}}
@@ -864,7 +871,7 @@ skeletonsAtEnd s registry = do
             pid == S.alice,
             any (\action -> case action of Action.Activate {} -> True; _ -> False) menu ->
               pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
-        _ -> Spec.assertFailure s "Alice is asked to act, the regeneration offered"
+        _ -> Spec.assertFailure s "Alice is asked to act, an activation offered"
   first (State.runStateT Engine.resumePriority gs)
 
 -- The rest of Alice's turn played on from `gs`'s priority decision

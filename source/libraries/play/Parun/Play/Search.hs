@@ -27,6 +27,7 @@ import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Cost as Engine.Cost
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event as Event
+import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Mana as Engine.Mana
 import qualified Parun.Engine.Modal as Engine.Modal
@@ -1257,10 +1258,14 @@ evaluate weights pid gs =
       none = Features.MkFeatures 0 0 0 0 0 0
    in weighed Weights.ours pid - maybe 0 maximum (NonEmpty.nonEmpty [weighed Weights.theirs other | other <- Map.keys position, other /= pid])
 
--- | Every player's 'features' in `gs`, the board projected once.
+-- | Every player's 'features' in `played` as it stands once this turn's effects
+-- end (CR 514.2), the board projected once: an effect lasting the turn
+-- scores only by what it did while it lasted. Parun.SearchSpec's Llanowar
+-- Behemoth is the proof.
 featuresOfAll :: GameState.GameState -> Map.Map PlayerId.PlayerId Features.Features
-featuresOfAll gs =
-  let board = Projection.projectAll gs
+featuresOfAll played =
+  let gs = Expiry.dropAtCleanup played
+      board = Projection.projectAll gs
       grants = Projection.View.controlGrants gs
    in Map.mapWithKey (\pid _ -> features board grants pid gs) (GameState.players gs)
 
