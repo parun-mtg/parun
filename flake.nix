@@ -187,7 +187,6 @@
               pkgs.coreutils
               pkgs.fzf
               pkgs.gh
-              pkgs.ghcid
               pkgs.git
               pkgs.haskellPackages.hasktags
               pkgs.hlint

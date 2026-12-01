@@ -43,7 +43,7 @@ while read -r name url; do overrides+=(--override-input "$name" "$url"); done < 
   inputs($lock.root; []) | $lock.nodes[.[1]].locked as $l | select($l.type == "github")
   | "\(.[0] | join("/")) https://github.com/\($l.owner)/\($l.repo)/archive/\($l.rev).tar.gz"' flake.lock)
 shell() { nix develop --no-write-lock-file "${overrides[@]}" . --command bash -c "$1"; }
-shell 'for tool in ghc cabal cabal-gild hooky hlint ormolu ghcid nixfmt \
+shell 'for tool in ghc cabal cabal-gild hooky hlint ormolu nixfmt \
   wasm32-wasi-ghc wasm32-wasi-cabal wasm-opt wasmtime node; do
   ln -sf "$(dirname "$(command -v "$tool")")"/* /usr/local/bin/; done'
 
@@ -55,7 +55,6 @@ benchmarks: True
 flags: +pedantic
 ignore-project: False
 jobs: 4
-multi-repl: True
 tests: True
 
 program-options
