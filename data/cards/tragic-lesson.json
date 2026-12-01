@@ -15,6 +15,7 @@
         }
       ],
       "name": "Tragic Lesson",
+      "oracleText": "Draw two cards. Then discard a card unless you return a land you control to its owner's hand.",
       "spell": {
         "modes": [
           {
