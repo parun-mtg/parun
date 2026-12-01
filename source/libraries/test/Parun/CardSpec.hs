@@ -2725,8 +2725,14 @@ reservedDeclarations = Set.intersection reservedSlots . declaredTargetSlots
 -- Parun.Engine.Resolve.Effect.applyEffect the resolution carriers do, so a MoveToZone in
 -- one that names CR 113.7's `self` as the incarnation it minted would overwrite
 -- the very binding Parun.Engine.Resolve.Effect.performHandAction stamped, mid-action.
+--
+-- So are TriggeredAbility.fixed's slots, written where Event.eventBindings
+-- writes as the ability triggers.
 ownBoundSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
-ownBoundSlots card = Resolve.definedSlots (cardResolutionEffects card <> concat (handActions card))
+ownBoundSlots card =
+  Set.union
+    (Resolve.definedSlots (cardResolutionEffects card <> concat (handActions card)))
+    (Set.fromList (fmap BindAmount.slot (concatMap TriggeredAbility.fixed (Face.triggeredAbilities card <> Foldable.toList (Face.delayedAbilities card)))))
 
 -- The same, over the card's own face AND every face it mints --
 -- declaredTargetSlots' recursion, for the same reason.
@@ -8527,6 +8533,18 @@ lintSpec s registry corpus = Spec.describe s "Lint" $ do
       "a ChoosePlayer bound to thatPlayer is caught, and the real card binds no reserved slot"
       (fmap reservedBindings (faceOf misnamed), fmap reservedBindings (faceOf json))
       (Right (Set.singleton Binding.triggerPlayer), Right Set.empty)
+  -- A slot TriggeredAbility.fixed binds as the ability triggers lands where
+  -- Event.eventBindings writes, so naming it `thatMuch` would overwrite the
+  -- event's amount outright. Imminent Doom's own slot, renamed.
+  Spec.it s "the lint itself catches a fixed amount bound to a reserved slot" $ do
+    json <- S.committedJson "imminent-doom.json"
+    let misnamed = Text.replace (Text.pack "\"doomCounters\"") (Text.pack "\"thatMuch\"") json
+        faceOf text = either (Left . Text.unpack) (Right . Card.combined) (Registry.parseCard (TextEncoding.encodeUtf8 text))
+    Spec.assertEqWith
+      s
+      "a fixed amount bound to thatMuch is caught, and the real card binds no reserved slot"
+      (fmap reservedBindings (faceOf misnamed), fmap reservedBindings (faceOf json))
+      (Right (Set.singleton Binding.eventAmount), Right Set.empty)
   -- Both sweeps above range over a face's MINTED cards as well as the face
   -- itself, and this is what proves that half. CR 111.3 makes the abilities a
   -- token's creator defines "functionally equivalent to the characteristic

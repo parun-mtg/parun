@@ -3009,7 +3009,7 @@ activatedAbilityChildren c (ActivatedAbility.MkActivatedAbility cost costChoices
 
 -- | A triggered ability's children.
 triggeredAbilityChildren :: (Applicative f) => AbilityChildren card ability effect f -> TriggeredAbility.TriggeredAbility card ability -> f (TriggeredAbility.TriggeredAbility card ability)
-triggeredAbilityChildren c (TriggeredAbility.MkTriggeredAbility condition modal intervening checked name limit functionsFrom stamp) =
+triggeredAbilityChildren c (TriggeredAbility.MkTriggeredAbility condition modal intervening checked name limit functionsFrom stamp fixed) =
   TriggeredAbility.MkTriggeredAbility
     <$> abilityTrigger c condition
     <*> abilityModal c modal
@@ -3019,6 +3019,7 @@ triggeredAbilityChildren c (TriggeredAbility.MkTriggeredAbility condition modal 
     <*> abilityLimit c limit
     <*> pure functionsFrom
     <*> traverse (abilityKeyword c) stamp
+    <*> traverse (\(BindAmount.MkBindAmount amount named) -> BindAmount.MkBindAmount <$> abilityQuantity c amount <*> abilitySlot c named) fixed
 
 -- | A static ability's children.
 staticAbilityChildren :: (Applicative f) => AbilityChildren card ability effect f -> StaticAbility.StaticAbility ability -> f (StaticAbility.StaticAbility ability)

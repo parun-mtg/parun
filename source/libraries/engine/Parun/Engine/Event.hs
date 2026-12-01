@@ -52,7 +52,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Dice as Dice
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
 import Parun.Engine.Event.Match (matchesAt)
-import Parun.Engine.Event.Trigger (Standing, battlefieldCandidates, delayedArmed, delayedPending, eventTriggers, eventTriggersGiven, interveningHolds, isReflexive, participants, reflexiveFiring, standingOf, stateTriggers)
+import Parun.Engine.Event.Trigger (Standing, asTriggered, battlefieldCandidates, delayedArmed, delayedPending, eventTriggers, eventTriggersGiven, interveningHolds, isReflexive, participants, reflexiveFiring, standingOf, stateTriggers)
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -14231,7 +14231,7 @@ gatherTriggers grouped boards gs = do
   -- for the entry's controller, and every prompt goes through Game.ask. The
   -- other two gatherers stay pure and are merged in here.
   (fromDelayed, surviving) <- delayedPending grouped gs
-  pure (filter (interveningHolds gs) (eventTriggers grouped gs) <> stateTriggers boards gs <> fromDelayed, surviving)
+  pure (Maybe.mapMaybe (asTriggered gs) (eventTriggers grouped gs) <> stateTriggers boards gs <> fromDelayed, surviving)
 
 -- | CR 603.3b: the abilities a round of GameEvent.AbilityTriggered records fires,
 -- for Parun.Engine.Engine.reactions to fold into the same batch.
@@ -14245,7 +14245,7 @@ reactionTriggers events gs = reactionTriggersGiven Nothing (standingOf gs) event
 
 -- `reactionTriggers` over Trigger.eventTriggersGiven's `scope` and `standing`.
 reactionTriggersGiven :: Maybe (Set.Set ObjectId) -> Standing -> [LoggedEvent.LoggedEvent] -> GameState -> [PendingTrigger]
-reactionTriggersGiven scope standing events gs = filter (interveningHolds gs) (eventTriggersGiven scope standing events gs)
+reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (asTriggered gs) (eventTriggersGiven scope standing events gs)
 
 -- CR 704.5v's "the source of an ability that has triggered": the objects an
 -- ability has triggered from since the last scan, before any of it is placed.

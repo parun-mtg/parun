@@ -4047,14 +4047,15 @@ poolSlot pool = case pool of
     ZoneScope.BoundPlayer _ -> Map.empty
 
 -- Every slot a TRIGGERED ability reads: each mode's (modeSlots), its shared
--- clauses', and its CR 603.4 intervening "if"'s. CR 805.4d's "refers to that
--- player" is asked of it.
+-- clauses', its CR 603.4 intervening "if"'s, and its fixed amounts'. CR
+-- 805.4d's "refers to that player" is asked of it.
 triggeredAbilitySlots :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName SlotArity
 triggeredAbilitySlots ability =
   joinSlots
     ( maybe Map.empty conditionSlots (TriggeredAbility.intervening ability)
         : modeSlots (Mode.MkMode {Mode.clauses = Modal.shared (TriggeredAbility.modal ability), Mode.targetSlots = Map.empty})
-        : fmap modeSlots (Foldable.toList (Modal.modes (TriggeredAbility.modal ability)))
+        : fmap (quantitySlots . BindAmount.quantity) (TriggeredAbility.fixed ability)
+          <> fmap modeSlots (Foldable.toList (Modal.modes (TriggeredAbility.modal ability)))
     )
 
 -- The quantities a conjure reads: its count, and a reference pick's bound

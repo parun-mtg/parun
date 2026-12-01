@@ -75,6 +75,7 @@ import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card.Type
@@ -321,6 +322,8 @@ modalCountsOffend modal =
 --     The same exemption every carrier takes.
 --   * payGateBound, the slot a CR 118.12 cost paid at resolution binds (Feed the
 --     Pack). Every carrier takes that one too.
+--   * TriggeredAbility.fixed's slots, bound as the ability triggers (CR 603.2,
+--     Imminent Doom's "that much").
 --   * the ability's own declared target slots (CR 601.2c / 700.2c) are the
 --     ordinary chosen targets -- the side modalSlotsOffend compares AGAINST, one
 --     MODE's at a time, so a mode reading a slot only another mode declares is
@@ -345,7 +348,8 @@ triggeredAbilityOffendsGiven armed inherited ability =
           Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility],
           Event.eventBindingSlots (TriggeredAbility.condition ability),
           Event.eventBindingSlotsSometimes (TriggeredAbility.condition ability),
-          payGateBound (TriggeredAbility.modal ability)
+          payGateBound (TriggeredAbility.modal ability),
+          Set.fromList (fmap BindAmount.slot (TriggeredAbility.fixed ability))
         ]
     )
     (TriggeredAbility.modal ability)

@@ -108,6 +108,7 @@ spec s = Spec.describe s "Parun.Codec.GrantedAbility" $ do
               TriggerLimit.Unlimited
               Set.empty
               Nothing
+              []
           )
       )
       " {\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"DealsDamage\",\"value\":{\"actor\":{\"type\":\"Self\"},\"kind\":\"Combat\",\"recipients\":[{\"type\":\"Player\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}]}},\"modal\":{\"modes\":[{}]}}} "

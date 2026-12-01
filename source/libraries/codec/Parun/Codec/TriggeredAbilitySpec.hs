@@ -12,6 +12,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
@@ -94,7 +95,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
             TriggeredAbility.name = Nothing,
             TriggeredAbility.limit = TriggerLimit.Unlimited,
             TriggeredAbility.functionsFrom = Set.empty,
-            TriggeredAbility.keyword = Nothing
+            TriggeredAbility.keyword = Nothing,
+            TriggeredAbility.fixed = []
           }
       )
       " {\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{\"clauses\":[{\"effects\":[{\"type\":\"Create\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Zombie Token\"}}]}]}]}} "
@@ -126,7 +128,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
             TriggeredAbility.name = Nothing,
             TriggeredAbility.limit = TriggerLimit.Unlimited,
             TriggeredAbility.functionsFrom = Set.empty,
-            TriggeredAbility.keyword = Nothing
+            TriggeredAbility.keyword = Nothing,
+            TriggeredAbility.fixed = []
           }
       )
       " {\"condition\":{\"type\":\"StepBegins\",\"value\":{\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}}},\"modal\":{\"modes\":[{\"clauses\":[{\"effects\":[{\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"you\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}}]}}]}]}]},\"intervening\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Count\",\"value\":{\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Battlefield\",\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Zombie\"},\"aggregation\":{\"type\":\"Members\"}}},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
@@ -154,7 +157,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
                   TriggeredAbility.name = Nothing,
                   TriggeredAbility.limit = TriggerLimit.Unlimited,
                   TriggeredAbility.functionsFrom = Set.empty,
-                  TriggeredAbility.keyword = Nothing
+                  TriggeredAbility.keyword = Nothing,
+                  TriggeredAbility.fixed = []
                 }
             ),
             ( AbilityName.MkAbilityName (Text.pack "each combat"),
@@ -171,7 +175,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
                   TriggeredAbility.name = Nothing,
                   TriggeredAbility.limit = TriggerLimit.Unlimited,
                   TriggeredAbility.functionsFrom = Set.empty,
-                  TriggeredAbility.keyword = Nothing
+                  TriggeredAbility.keyword = Nothing,
+                  TriggeredAbility.fixed = []
                 }
             )
           ]
@@ -197,7 +202,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
           TriggeredAbility.name = Nothing,
           TriggeredAbility.limit = TriggerLimit.Unlimited,
           TriggeredAbility.functionsFrom = Set.empty,
-          TriggeredAbility.keyword = Nothing
+          TriggeredAbility.keyword = Nothing,
+          TriggeredAbility.fixed = []
         }
       " {\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}} "
   -- CR 613.1f: the name a LoseNamedAbility removal joins to.
@@ -219,7 +225,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
           TriggeredAbility.name = Just (AbilityName.MkAbilityName (Text.pack "vigil")),
           TriggeredAbility.limit = TriggerLimit.Unlimited,
           TriggeredAbility.functionsFrom = Set.empty,
-          TriggeredAbility.keyword = Nothing
+          TriggeredAbility.keyword = Nothing,
+          TriggeredAbility.fixed = []
         }
       " {\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]},\"name\":\"vigil\"} "
   -- CR 113.6b: the zones an ability states it functions in.
@@ -241,7 +248,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
           TriggeredAbility.name = Nothing,
           TriggeredAbility.limit = TriggerLimit.Unlimited,
           TriggeredAbility.functionsFrom = Set.fromList [Zone.Library, Zone.Hand],
-          TriggeredAbility.keyword = Nothing
+          TriggeredAbility.keyword = Nothing,
+          TriggeredAbility.fixed = []
         }
       " {\"condition\":{\"type\":\"Enters\",\"value\":{}},\"functionsFrom\":[\"Library\",\"Hand\"],\"modal\":{\"modes\":[{}]}} "
   -- CR 603.2: "This ability triggers only if", checked when the event occurs
@@ -264,9 +272,33 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
           TriggeredAbility.name = Nothing,
           TriggeredAbility.limit = TriggerLimit.Unlimited,
           TriggeredAbility.functionsFrom = Set.empty,
-          TriggeredAbility.keyword = Nothing
+          TriggeredAbility.keyword = Nothing,
+          TriggeredAbility.fixed = []
         }
       " {\"checked\":\"OnTriggerOnly\",\"condition\":{\"type\":\"Enters\",\"value\":{}},\"intervening\":{\"type\":\"All\",\"value\":[]},\"modal\":{\"modes\":[{}]}} "
+  -- CR 603.2: an amount fixed as the ability triggers (Imminent Doom).
+  Spec.it s "a fixed amount carries its quantity and slot" $
+    Common.assertJsonCodec
+      s
+      toJson
+      fromJson
+      TriggeredAbility.MkTriggeredAbility
+        { TriggeredAbility.condition = TriggerCondition.Enters EntersTrigger.defaultValue,
+          TriggeredAbility.modal =
+            Modal.MkModal
+              (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
+              (ModeSelection.ChooseExactly 1)
+              ModeMemory.NoMemory
+              Seq.empty,
+          TriggeredAbility.intervening = Nothing,
+          TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
+          TriggeredAbility.name = Nothing,
+          TriggeredAbility.limit = TriggerLimit.Unlimited,
+          TriggeredAbility.functionsFrom = Set.empty,
+          TriggeredAbility.keyword = Nothing,
+          TriggeredAbility.fixed = [BindAmount.MkBindAmount (Quantity.Literal 2) (SlotName.MkSlotName (Text.pack "n"))]
+        }
+      " {\"condition\":{\"type\":\"Enters\",\"value\":{}},\"fixed\":[{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"slot\":\"n\"}],\"modal\":{\"modes\":[{}]}} "
   -- CR 702: the keyword whose rules minted the ability, round-tripped for an
   -- ability on the stack.
   Spec.it s "a minted ability carries its keyword" $
@@ -287,6 +319,7 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbility" $ do
           TriggeredAbility.name = Nothing,
           TriggeredAbility.limit = TriggerLimit.Unlimited,
           TriggeredAbility.functionsFrom = Set.empty,
-          TriggeredAbility.keyword = Just Keyword.Flying
+          TriggeredAbility.keyword = Just Keyword.Flying,
+          TriggeredAbility.fixed = []
         }
       " {\"condition\":{\"type\":\"Enters\",\"value\":{}},\"keyword\":{\"type\":\"Flying\"},\"modal\":{\"modes\":[{}]}} "
