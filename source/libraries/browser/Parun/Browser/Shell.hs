@@ -365,7 +365,7 @@ lobby shell initial said pending = do
           files <- Maybe.fromMaybe Map.empty <$> decksRead shell
           let invited = Lobby.invites current
               slot (i, name) = case Map.lookup i invited >>= Lobby.guestDeck of
-                Just (theirs, contents) -> pure (Just (theirs, contents))
+                Just contents -> pure (Just (Lobby.guestSeat i contents))
                 Nothing -> traverse (\(held, path) -> (,) held . Encoding.decodeUtf8Lenient <$> ByteString.readFile path) (name >>= \held -> (,) held <$> Map.lookup held files)
           mineFile <- traverse (\name -> traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Map.lookup name files)) (Lobby.mine current)
           seated <- traverse slot (zip [0 ..] others)
@@ -1033,9 +1033,9 @@ joinGame shell stage offer = do
     -- The deck chosen, sent to the host.
     hello current = do
       files <- Maybe.fromMaybe Map.empty . deckFiles <$> IORef.readIORef (loaded shell)
-      Monad.forM_ (Join.picked current >>= \name -> (,) name <$> Map.lookup name files) $ \(name, path) -> do
+      Monad.forM_ (Join.picked current >>= flip Map.lookup files) $ \path -> do
         contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-        Link.send hostChannel (Link.MkHello name contents)
+        Link.send hostChannel (Link.MkHello contents)
     -- The game as this seat, its log starting from what the host says it
     -- has seen, once the registry is built for the cards' text; then its
     -- ending, the channel kept open, until the host's
@@ -1050,16 +1050,16 @@ joinGame shell stage offer = do
         Left problem -> Browser.linkClose n >> notice shell [problem]
         Right reg -> do
           chosen <- IORef.newIORef Navigate.MkToHome
-          played <- Guest.play (page shell) (Identity.runIdentity . Interpreter.chosenCard reg) (level shell) hostChannel n (rejoin shell n Rejoin.guest) seat seen (leaveFor shell chosen (fmap Link.deck (Join.places current)))
+          played <- Guest.play (page shell) (Identity.runIdentity . Interpreter.chosenCard reg) (level shell) hostChannel n (rejoin shell n Rejoin.guest) seat seen (leaveFor shell chosen (Join.labels current))
           case played of
             Ending.MkAbandoned -> Browser.linkClose n >> IORef.readIORef chosen
             Ending.MkFinished ending -> do
               palette' <- palette <$> IORef.readIORef (loaded shell)
-              let placed place
-                    | Link.who place == Text.pack "You" = History.MkSeat History.MkYou (Link.deck place) (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current))
-                    | Link.bot place = History.MkSeat History.MkBot (Link.deck place) Nothing (Link.colours place)
-                    | otherwise = History.MkSeat History.MkPerson (Link.deck place) Nothing (Link.colours place)
-              kept <- remember shell (fmap placed (Join.places current)) played
+              let placed (place, deck)
+                    | Link.who place == Text.pack "You" = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current))
+                    | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place)
+                    | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place)
+              kept <- remember shell (fmap placed (zip (Join.places current) (Join.labels current))) played
               let back = Join.rematched current
                   ended closed = do
                     Browser.display (page shell) (endingScreen kept ending)

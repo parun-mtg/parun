@@ -432,10 +432,13 @@ nameOf text = Maybe.listToMaybe [named | line <- Text.lines text, Just (Just nam
 withName :: Text.Text -> Text.Text -> Text.Text
 withName named text
   | Text.null one = text
-  | otherwise = Text.unlines (Text.pack "Name: " <> one : kept)
+  | otherwise = Text.unlines (Text.pack "Name: " <> one : Text.lines (unnamed text))
   where
     one = Text.strip (Text.map (\c -> if c == '\n' || c == '\r' then ' ' else c) named)
-    kept = [line | line <- Text.lines text, not (isNameHeader (Text.strip line))]
+
+-- | The list without its "Name:" headers (nameOf).
+unnamed :: Text.Text -> Text.Text
+unnamed text = Text.unlines [line | line <- Text.lines text, not (isNameHeader (Text.strip line))]
 
 -- | Whether a line is a "Name:" header (nameOf), which names no card.
 isNameHeader :: Text.Text -> Bool

@@ -10,6 +10,8 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
+import qualified Parun.Extra.Int as Int
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -75,12 +77,23 @@ update event typed screen = case event of
 offered :: Join -> Seq.Seq Text.Text
 offered = Seq.filter Lobby.playable . DeckBrowser.decks . browser
 
--- | Your deck as the host holds it: the one chosen here, else the one the
--- host last said you play, as after a Rematch of a game rejoined.
+-- | Your deck as the host holds it: the one chosen here, by its name, else
+-- one the host last said you have chosen, as after a Rematch of a game
+-- rejoined, which the host never names.
 yourDeck :: Join -> Maybe Text.Text
 yourDeck screen = case picked screen of
-  Just name -> Just (snd (DeckBrowser.describe (DeckBrowser.titles (browser screen)) name))
-  Nothing -> List.find (/= Link.unchosen) [Link.deck p | p <- places screen, Link.who p == Text.pack "You"]
+  Just name -> Just (DeckBrowser.label (DeckBrowser.titles (browser screen)) name)
+  Nothing -> Text.pack "The deck you played" <$ List.find (\p -> Link.who p == Text.pack "You" && Link.deck p /= Link.MkChoosing) (places screen)
+
+-- | Each place's deck as this screen names it, in seat order: yours by its
+-- name here ('yourDeck'), every other by its seat (Link.deckLabel), since
+-- the host sends no deck's name.
+labels :: Join -> [Text.Text]
+labels screen =
+  [ if Link.who p == Text.pack "You" then Maybe.fromMaybe (Link.deckLabel pid Link.MkChoosing) (yourDeck screen) else Link.deckLabel pid (Link.deck p)
+  | (n, p) <- zip [0 :: Int ..] (places screen),
+    let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating n)
+  ]
 
 -- | The screen a Rematch returns to, still connected: the match-up just
 -- played, nobody ready, until the host tells it afresh, in the lobby.
@@ -93,14 +106,14 @@ isReady screen = Maybe.fromMaybe False (List.find ((== Text.pack "You") . Link.w
 
 view :: Join -> Html.Html Event
 view screen =
-  let place p =
+  let place (p, deck) =
         Element.el
           "li"
           ["place"]
           []
           ( [Element.el "span" ["slot-title"] [] [Element.text (Link.who p)]]
               <> [Element.el "span" ["chip", "bot"] [] [Element.string "Bot"] | Link.bot p]
-              <> [Element.el "span" ["slot-deck"] [] [Element.text (Link.deck p)]]
+              <> [Element.el "span" ["slot-deck"] [] [Element.text deck]]
               <> [Element.el "span" ["slot-ready"] [] [Element.string (if on then "Ready" else "Not ready")] | on <- Maybe.maybeToList (Link.ready p)]
           )
       option (label, value) = Element.el "li" ["place"] [] [Element.el "span" ["slot-title"] [] [Element.text label], Element.el "span" ["slot-deck"] [] [Element.text value]]
@@ -119,7 +132,7 @@ view screen =
             ( Text.pack "status",
               Element.el "section" ["join-status"] [Element.attr "aria-label" (Text.pack "Connection")] $
                 if connected screen
-                  then [Element.el "p" [] [] [Element.string "Connected to the host."], Element.el "ul" ["places"] [] (fmap place (places screen))] <> optionsList <> [readyButton]
+                  then [Element.el "p" [] [] [Element.string "Connected to the host."], Element.el "ul" ["places"] [] (fmap place (zip (places screen) (labels screen)))] <> optionsList <> [readyButton]
                   else case reply screen of
                     Nothing ->
                       [ Element.el "p" [] [] [Element.string (prompt (stage screen))],

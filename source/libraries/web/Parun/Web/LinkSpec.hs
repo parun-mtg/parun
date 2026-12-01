@@ -31,8 +31,8 @@ spec s = Spec.describe s "Parun.Web.Link" $ do
     Spec.it s "reads back every message as it was sent" $ do
       let request = Request.MkRequest Nothing (Question.MkQuestion (PlayerId.MkPlayerId 1) (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]) Nothing Nothing) (Just (Text.pack "expected Play or Draw")) 0
           messages =
-            [ Link.MkHello (Text.pack "saved/elves") (Text.pack "Format: constructed\n24 Forest\n36 Llanowar Elves\n"),
-              Link.MkMatchup [Link.MkPlace (Text.pack "Player 1") (Text.pack "Elves (Decks)") (Just True) False (Set.fromList [Color.Green, Color.White]), Link.MkPlace (Text.pack "You") (Text.pack "Choosing a deck") (Just False) False Set.empty, Link.MkPlace (Text.pack "Player 3") (Text.pack "Random deck") Nothing True Set.empty, Link.MkPlace (Text.pack "Player 4") (Text.pack "Random deck") Nothing False Set.empty] [(Text.pack "Play for ante", Text.pack "Yes"), (Text.pack "Attacks", Text.pack "Attack left")],
+            [ Link.MkHello (Text.pack "Format: constructed\n24 Forest\n36 Llanowar Elves\n"),
+              Link.MkMatchup [Link.MkPlace (Text.pack "Player 1") Link.MkChosen (Just True) False (Set.fromList [Color.Green, Color.White]), Link.MkPlace (Text.pack "You") Link.MkChoosing (Just False) False Set.empty, Link.MkPlace (Text.pack "Player 3") Link.MkRandom Nothing True Set.empty, Link.MkPlace (Text.pack "Player 4") Link.MkChosen Nothing False Set.empty] [(Text.pack "Play for ante", Text.pack "Yes"), (Text.pack "Attacks", Text.pack "Attack left")],
               Link.MkMatchup [] [],
               Link.MkReady True,
               Link.MkReady False,
@@ -52,8 +52,14 @@ spec s = Spec.describe s "Parun.Web.Link" $ do
           build = Text.pack "parun-0123456789abcdef.wasm"
       Spec.assertEq s (fmap (Link.decode build . Link.encode build) messages) (fmap Right messages)
 
+    Spec.it s "sends and reads a guest's list without its name" $ do
+      let sent = Link.encode (Text.pack "b") (Link.MkHello (Text.pack "Name: Secret Brew\n20 Forest\n"))
+          doctored = Text.pack "{\"type\":\"hello\",\"build\":\"b\",\"name\":\"Secret Brew\",\"list\":\"Name: Secret Brew\\n20 Forest\\n\"}"
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack "Secret") sent)) "none sent"
+      Spec.assertEqWith s "none read" (Link.decode (Text.pack "b") doctored) (Right (Link.MkHello (Text.pack "20 Forest\n")))
+
     Spec.it s "puts each message on one line" $ do
-      Spec.assertBool s (not (Text.any (== '\n') (Link.encode (Text.pack "b") (Link.MkHello (Text.pack "x") (Text.pack "1 Forest\n1 Island\n"))))) "one line"
+      Spec.assertBool s (not (Text.any (== '\n') (Link.encode (Text.pack "b") (Link.MkHello (Text.pack "1 Forest\n1 Island\n"))))) "one line"
 
   Spec.describe s "guest" $ do
     Spec.it s "gives the clocks a request comes with to the page answering it, and those a seat deciding comes with to the page shown it" $ do
