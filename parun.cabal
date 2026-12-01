@@ -38,7 +38,7 @@ flag pedantic
   manual: True
 
 common warnings
-  build-depends: base ^>={4.20.2, 4.21.1, 4.22.0}
+  build-depends: base ^>={4.20.2, 4.21.1, 4.22.0, 4.23.0}
   default-language: Haskell2010
   ghc-options:
     -Weverything
@@ -52,6 +52,12 @@ common warnings
     -Wno-missing-local-signatures
     -Wno-missing-role-annotations
     -Wno-prepositive-qualified-module
+
+  -- GHC 10, the Wasm build's, warns at every call that defaults to an empty
+  -- call stack, such as each assertion in the specs. Older GHCs reject the
+  -- flag.
+  if impl(ghc >=10)
+    ghc-options: -Wno-defaulted-callstack
 
   if flag(pedantic)
     ghc-options: -Werror
@@ -3036,7 +3042,7 @@ library trustworthy
     Parun.Trustworthy.Directory
 
   if arch(wasm32)
-    build-depends: ghc-experimental ^>=9.1003.0
+    build-depends: ghc-experimental ^>={9.1003.0, 10.100.0}
     hs-source-dirs: source/libraries/trustworthy-wasm
     -- cabal-gild: discover source/libraries/trustworthy-wasm
     exposed-modules:

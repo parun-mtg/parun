@@ -131,12 +131,26 @@
             ];
           };
 
-          # The GHC wasm backend, for the web client (#8007). Its flavour
-          # tracks the native GHC's major version, so both build one set of
-          # boot libraries.
+          # The GHC wasm backend, for the web client (#8007). The native
+          # flavour (GHC HEAD) is the only one with the native big-integer
+          # backend, keeping GMP (LGPL) out of parun.wasm; ghc-wasm-meta builds
+          # it for x86_64-linux only, so other systems fall back to a release
+          # flavour, which links GMP.
           wasm =
             let
               meta = ghc-wasm-meta.packages.${system};
+              native = system == "x86_64-linux";
+              # The native package wraps wasm32-wasi-ghc-9.*, a name GHC 10
+              # does not install, so its install dies.
+              ghc =
+                if native then
+                  meta.wasm32-wasi-ghc-native.overrideAttrs (old: {
+                    postInstall =
+                      builtins.replaceStrings [ "wasm32-wasi-ghc-9.*" ] [ "wasm32-wasi-ghc-[0-9]*" ]
+                        old.postInstall;
+                  })
+                else
+                  meta.wasm32-wasi-ghc-9_10;
             in
             pkgs.mkShell {
               # The WASI imports a page gives the module; script/build-web.sh
@@ -152,8 +166,8 @@
                 meta.binaryen
                 meta.nodejs
                 meta.wasi-sdk
-                meta.wasm32-wasi-cabal-9_10
-                meta.wasm32-wasi-ghc-9_10
+                (if native then meta.wasm32-wasi-cabal-native else meta.wasm32-wasi-cabal-9_10)
+                ghc
                 meta.wasmtime
               ];
             };
