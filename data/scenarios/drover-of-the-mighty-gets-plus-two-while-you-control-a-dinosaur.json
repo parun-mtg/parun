@@ -1,0 +1,39 @@
+{
+  "description": "CR 604.1, 611.3a, 613.4c: Drover of the Mighty gets +2/+2 only while its controller controls a Dinosaur; an opponent's Dinosaur does not count, and the bonus ends when the Dinosaur leaves",
+  "note": "Bob's Orazca Raptor is on the battlefield throughout and the Drover stays 1/1; alice's Raptor Companion makes it 3/3, and Shocking the Companion returns it to 1/1.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "WW",
+        "battlefield": [
+          { "card": "Drover of the Mighty", "label": "drover" },
+          { "card": "Mountain", "label": "m" }
+        ],
+        "hand": [
+          { "card": "Raptor Companion", "label": "companion" },
+          { "card": "Shock", "label": "shock" }
+        ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [ { "card": "Orazca Raptor", "label": "raptor" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$drover", "power": 1, "toughness": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$companion", "mana": [null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$drover", "power": 3, "toughness": 3 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shock", "targets": ["Raptor Companion"], "mana": ["$m"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Raptor Companion", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$drover", "power": 1, "toughness": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "$raptor", "power": 3, "toughness": 4 } } }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "description": "CR 115.1a, 601.2c, 120.3e: Dual Shot announces at most two of its candidate creatures as targets and deals 1 damage to each target while an untargeted creature takes none",
+  "note": "Three creatures with toughness above 1 so damage stays marked: alice's Vodalian Soldiers and bob's Hill Giant are targeted, bob's Grizzly Bears is not. The cast's target announcement offers all three creatures but at most two, and a second Dual Shot cast with no target resolves harmlessly (up to two allows zero).",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Vodalian Soldiers", "label": "soldiers" },
+          { "card": "Mountain", "label": "m" },
+          { "card": "Mountain", "label": "m2" }
+        ],
+        "hand": [ { "card": "Dual Shot", "label": "shot" }, { "card": "Dual Shot", "label": "shot2" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Hill Giant", "label": "giant" },
+          { "card": "Grizzly Bears", "label": "bears" }
+        ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "AnnounceTargets", "offer": { "source": "Dual Shot#2", "recipients": [["target", [["Creature", "$soldiers"], ["Creature", "$giant"], ["Creature", "$bears"]]]], "amounts": [["target", 2]] } } } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shot", "targets": ["$soldiers", "$giant"], "mana": ["$m", null] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Damage": { "object": "$giant", "damage": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Damage": { "object": "$soldiers", "damage": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Damage": { "object": "$bears", "damage": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Dual Shot", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$shot2", "targets": [], "mana": ["$m2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": ["Dual Shot#2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Dual Shot", "count": 2 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Damage": { "object": "$bears", "damage": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Damage": { "object": "$giant", "damage": 1 } } }
+  ]
+}

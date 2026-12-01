@@ -1,0 +1,35 @@
+{
+  "description": "CR 111.1, 111.4, 702.15b: Call to the Feast creates three 1/1 white Vampire creature tokens with lifelink, and one dealing combat damage gains its controller that much life",
+  "note": "Alice casts it on turn 1 and attacks bob with one token on turn 3, gaining 1 life from 16.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "life": 16,
+        "manaPool": "WWBB",
+        "hand": [ { "card": "Call to the Feast", "label": "feast" } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "life": 18,
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$feast" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Vampire Token", "count": 3 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "PowerToughness": { "object": "Vampire Token#3", "power": 1, "toughness": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Types": { "object": "Vampire Token#2", "types": ["Creature"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Subtypes": { "object": "Vampire Token", "subtypes": ["Vampire"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Colors", "object": "Vampire Token", "is": ["White"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Keywords": { "object": "Vampire Token#3", "keyword": { "type": "Lifelink" }, "count": 1 } } },
+    { "turn": 3, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["Vampire Token#2"] } },
+    { "turn": 3, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "bob", "life": 17 } } },
+    { "turn": 3, "step": "EndOfCombat", "player": "alice", "check": { "Life": { "player": "alice", "life": 17 } } }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "description": "CR 602.2, 115.1c, 118.3, 701.21a, 119.3: Blight Keeper's {7}{B}, {T}, sacrifice ability makes the target opponent (not its controller, not the other opponent) lose 4 life and its controller gain 4 life, and the Keeper goes to the graveyard as a cost",
+  "note": "Three seats so the targeted opponent is told apart from the other one; a target of alice herself is refused. Distinct starting lives.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "life": 15,
+        "manaPool": "BBBBBBBBB",
+        "battlefield": [ { "card": "Blight Keeper", "label": "keeper", "ready": true } ],
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "bob",
+        "life": 19,
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      },
+      {
+        "name": "carol",
+        "life": 18,
+        "library": [ { "card": "Island" }, { "card": "Island" }, { "card": "Island" } ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": { "Activate": { "object": "$keeper", "targets": ["$alice"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$keeper", "targets": ["$carol"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Blight Keeper", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "carol", "life": 18 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "carol", "life": 14 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "alice", "life": 19 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Life": { "player": "bob", "life": 19 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Battlefield", "card": "Blight Keeper", "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "ManaPool", "player": "alice", "is": [{"manaType":{"type":"Colored","value":"Black"},"tags":[],"retention":"Ordinary","restriction":null,"rider":null,"sourceChoices":null}] } } }
+  ]
+}
