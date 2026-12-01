@@ -55,7 +55,7 @@
     "step": "PrecombatMain"
   },
   "description": "Visage of Bolas: searching its library finds Nicol Bolas, the Deceiver, not another Nicol Bolas, and shuffles",
-  "note": "Nicol Bolas, God-Pharaoh is a decoy the name filter rejects (CR 701.23a); searching the library shuffles it.",
+  "note": "Nicol Bolas, God-Pharaoh is a decoy the name filter rejects (CR 701.23a). Searching the library shuffles it once: the search shuffles on its own, so a second, printed Shuffle clause would raise an unscheduled Shuffle prompt.",
   "timeline": [
     {
       "do": {
@@ -101,22 +101,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$m",
-            "$f",
-            "$pharaoh",
-            "$i"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "player": "alice",
       "refuse": {
         "Answer": {
@@ -135,6 +119,22 @@
           "prompt": "Search",
           "with": [
             "$deceiver"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$m",
+            "$f",
+            "$pharaoh",
+            "$i"
           ]
         }
       },
