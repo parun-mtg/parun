@@ -1510,11 +1510,16 @@ declaredThisTurn oid gs =
 -- battlefield blocking never "blocked", but the attacker was blocked by it (CR
 -- 509.3d).
 blocksThisTurn :: ViewOf -> ObjectId -> GameState -> [(BlockRole.BlockRole, Filter.View)]
-blocksThisTurn viewOf oid gs =
+blocksThisTurn viewOf oid gs = fmap (fmap (snapshotOverLive viewOf gs)) (blockPartnersThisTurn oid gs)
+
+-- `blocksThisTurn`'s blocks, each partner as the snapshot the block recorded,
+-- before it is laid over the live view.
+blockPartnersThisTurn :: ObjectId -> GameState -> [(BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)]
+blockPartnersThisTurn oid gs =
   let partnered event = case event of
         GameEvent.BecameBlocking b ->
-          [(BlockRole.Blocker, snapshotOverLive viewOf gs (BecameBlocking.attackerSnapshot b)) | BecameBlocking.blocker b == oid, BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield]
-            <> [(BlockRole.Attacker, snapshotOverLive viewOf gs (BecameBlocking.blockerSnapshot b)) | BecameBlocking.attacker b == oid]
+          [(BlockRole.Blocker, BecameBlocking.attackerSnapshot b) | BecameBlocking.blocker b == oid, BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield]
+            <> [(BlockRole.Attacker, BecameBlocking.blockerSnapshot b) | BecameBlocking.attacker b == oid]
         _ -> []
    in foldMap (partnered . LoggedEvent.event) (Turn.eventsThisTurn gs)
 

@@ -9,6 +9,7 @@ module Parun.ManaSourceSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -36,6 +37,7 @@ import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
+import qualified Parun.Engine.Turn as Turn
 import Parun.ManaSpec (alicePermanents, atLife, castFrom, optionOfTypes, paysColors, poolSize, poolUnits, prefersSource, recordingManaSources, theAbility)
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -52,8 +54,10 @@ import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
+import qualified Parun.Types.BecameBlocking as BecameBlocking
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
@@ -81,6 +85,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaRestriction as ManaRestriction
@@ -93,6 +98,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
@@ -102,6 +108,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
@@ -1833,6 +1840,35 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertEqWith s "the handoff cleared the log of the damage" (fmap damageLogged [apart, together]) [0, 0]
     Spec.assertEqWith s "and filed it under the finished turn" (fmap (length . Game.damageBeforeThisTurn) [apart, together]) [2, 2]
     Spec.assertEqWith s "the same damage still marked on each damaged Elf, either board" (fmap (`S.damageOf` apart) [elfA, elfB]) (fmap (`S.damageOf` together) [elfA, elfB])
+    Spec.assertBool s paid "the {G} was paid"
+    Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
+
+  -- CR 608.2i: two Elves that blocked the same Bears, one before bob's
+  -- Glorious Anthem arrived and one after. A partner is judged as it was at the
+  -- block (Count.blocksThisTurn, Time to Reflect's rulings), so a Filter on it
+  -- can tell the two apart though both name the Bears' id.
+  Spec.it s "CR 608.2i Elves that blocked the same Bears before and after it grew are candidates of their own" $ do
+    elf <- S.printingOf s registry "Llanowar Elves"
+    anthem <- S.printingOf s registry "Glorious Anthem"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (elves, plain) = elfBoard elf 3
+        (bear, ready) = S.addPermanent bears S.bob plain
+        (elfA, elfB) = case NonEmpty.toList elves of
+          a : b : _ -> (a, b)
+          _ -> (NonEmpty.head elves, NonEmpty.head elves)
+        block blocker = Combat.recordBecameBlocking (BecameBlocking.MkBecameBlocking blocker bear BlockProducer.Declared False Set.empty) blocker bear
+        grow = snd . S.addPermanent anthem S.bob
+        apart = block elfB (grow (block elfA ready))
+        together = grow (block elfB (block elfA ready))
+        (offers, paid, after) = greenWindow apart
+        (alike, _, _) = greenWindow together
+        partnerPowers gs = [PC.power (ObjectSnapshot.characteristics snapshot) | GameEvent.BecameBlocking b <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)), let snapshot = BecameBlocking.attackerSnapshot b]
+    Spec.assertEqWith s "asked once, with each blocking Elf a candidate of its own beside the untouched one" (fmap length offers) [3]
+    Spec.assertEqWith s "and having blocked the same Bears alike, the two are one candidate" (fmap length alike) [2]
+    -- The premises, after the assertions above.
+    Spec.assertEqWith s "the Bears was 2/2 at the first block and 3/3 at the second" (partnerPowers apart) [Just 2, Just 3]
+    Spec.assertEqWith s "and 2/2 at both on the other board" (partnerPowers together) [Just 2, Just 2]
+    Spec.assertEqWith s "the Anthem stands on both boards" (fmap (S.powerToughnessOf bear) [apart, together]) [Just (3, 3), Just (3, 3)]
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
