@@ -1,0 +1,22 @@
+{
+  "board": {"active": "bob", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "life": 17, "battlefield": [{"card": "Grizzly Bears", "label": "bears", "tapped": true}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}], "hand": [{"card": "Spidery Grasp", "label": "grasp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Air Elemental", "label": "air", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "description": "CR 701.26b / 613.4c / 702.17b / 509.1a Spidery Grasp untaps target creature, which gets +2/+4 and gains reach until end of turn",
+  "note": "alice's Grizzly Bears starts tapped on bob's turn, so only the untap lets it block; only reach lets it block bob's flying 4/4 Air Elemental; as a 4/6 it kills the Elemental and survives its 4 damage, and alice stays at 17. In alice's upkeep the Bears is 2/2 without reach again.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "bob", "do": {"Attack": ["$air"]}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Cast": {"object": "$grasp", "mana": ["$f1", "$f2", "$f3"], "targets": ["$bears"]}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Tapped": {"object": "$bears", "tapped": false}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"PowerToughness": {"object": "$bears", "power": 4, "toughness": 6}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "check": {"Keywords": {"object": "$bears", "keyword": {"type": "Reach"}, "count": 1}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"Block": {"$bears": ["$air"]}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "bob", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Air Elemental", "count": 1}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "bob", "check": {"Damage": {"object": "$bears", "damage": 4}}},
+    {"turn": 1, "step": "EndOfCombat", "player": "bob", "check": {"Life": {"player": "alice", "life": 17}}},
+    {"turn": 2, "step": "Upkeep", "player": "alice", "check": {"PowerToughness": {"object": "$bears", "power": 2, "toughness": 2}}},
+    {"turn": 2, "step": "Upkeep", "player": "alice", "check": {"Keywords": {"object": "$bears", "keyword": {"type": "Reach"}, "count": 0}}}
+  ]
+}

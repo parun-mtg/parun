@@ -1,0 +1,22 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "battlefield": [{"card": "Silent Artisan", "label": "artisan", "ready": true}, {"card": "Ancient Carp", "label": "carp", "ready": true}, {"card": "Plains", "label": "p1"}, {"card": "Plains", "label": "p2"}, {"card": "Plains", "label": "p3"}, {"card": "Plains", "label": "p4"}], "hand": [{"card": "Impeccable Timing", "label": "it1"}, {"card": "Impeccable Timing", "label": "it2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Pheres-Band Centaurs", "label": "centaurs"}, {"card": "Armored Cancrix", "label": "cancrix"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "description": "CR 115.1 / 120.3e / 506.2 Impeccable Timing deals 3 damage to target attacking or blocking creature, never to one doing neither",
+  "note": "alice attacks with the Silent Artisan and keeps the Ancient Carp home; bob blocks with the Pheres-Band Centaurs and keeps the Armored Cancrix back. The Carp and the Cancrix are refused; one Timing marks 3 on the attacking Artisan, the other 3 on the blocking Centaurs, each toughness above 3 so the damage stays marked.",
+  "timeline": [
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$artisan"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$centaurs": ["$artisan"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "refuse": {"Cast": {"object": "$it1", "mana": ["$p1", "$p2", null], "targets": ["$carp"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "refuse": {"Cast": {"object": "$it1", "mana": ["$p1", "$p2", null], "targets": ["$cancrix"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"Cast": {"object": "$it1", "mana": ["$p1", "$p2", null], "targets": ["$artisan"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Damage": {"object": "$artisan", "damage": 3}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": {"Cast": {"object": "$it2", "mana": ["$p3", "$p4"], "targets": ["$centaurs"]}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Damage": {"object": "$centaurs", "damage": 3}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Damage": {"object": "$carp", "damage": 0}}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "alice", "check": {"Damage": {"object": "$cancrix", "damage": 0}}}
+  ]
+}

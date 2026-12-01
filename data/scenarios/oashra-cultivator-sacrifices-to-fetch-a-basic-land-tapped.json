@@ -1,0 +1,21 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "GGG", "battlefield": [{"card": "Oashra Cultivator", "label": "cult", "ready": true}], "library": [{"card": "Tranquil Thicket", "label": "thicket"}, {"card": "Grizzly Bears", "label": "gb"}, {"card": "Forest", "label": "forest"}, {"card": "Swamp", "label": "swamp"}]},
+    {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "description": "CR 602.2 / 701.21a / 701.23a / 701.24a Oashra Cultivator pays {2}{G}, taps and sacrifices itself to search for a basic land card, put it onto the battlefield tapped, then shuffle",
+  "note": "The nonbasic Tranquil Thicket and the creature card Grizzly Bears are refused finds; one basic Forest enters tapped while the basic Swamp stays in the library, and the Cultivator is in the graveyard.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$cult", "ability": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Oashra Cultivator", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Answer": {"prompt": "Search", "with": ["$thicket"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Answer": {"prompt": "Search", "with": ["$gb"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Answer": {"prompt": "Search", "with": ["$forest", "$swamp"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Search", "with": ["$forest"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "Shuffle", "with": ["$swamp", "$thicket", "$gb"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Forest", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "Forest", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Zone", "player": "alice", "zone": "Library", "is": ["Swamp", "Tranquil Thicket", "Grizzly Bears"]}}}
+  ]
+}

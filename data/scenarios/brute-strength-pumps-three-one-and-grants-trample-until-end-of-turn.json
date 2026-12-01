@@ -1,0 +1,22 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "RR", "battlefield": [{"card": "Golden Bear", "label": "bear", "ready": true}], "hand": [{"card": "Brute Strength", "label": "brute"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "life": 18, "battlefield": [{"card": "Python", "label": "python"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "description": "CR 611.2a / 613.4c / 702.19b Brute Strength gives target creature +3/+1 and trample until end of turn",
+  "note": "The 4/3 Golden Bear becomes 7/4 with one trample and is blocked by the 3/2 Python: alice assigns lethal 2 to the Python and tramples 5 over to bob (18 to 13), and the Bear survives 3 damage only on its extra toughness. In bob's upkeep the Bear is 4/3 without trample again.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$brute", "targets": ["$bear"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$bear", "power": 7, "toughness": 4}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$bear", "keyword": {"type": "Trample"}, "count": 1}}},
+    {"turn": 1, "step": "DeclareAttackers", "player": "alice", "do": {"Attack": ["$bear"]}},
+    {"turn": 1, "step": "DeclareBlockers", "player": "bob", "do": {"Block": {"$python": ["$bear"]}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "do": {"AssignDamage": {"$python": 2, "$bob": 5}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "check": {"Life": {"player": "bob", "life": 13}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "check": {"Damage": {"object": "$bear", "damage": 3}}},
+    {"turn": 1, "step": "CombatDamage", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Python", "count": 1}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"PowerToughness": {"object": "$bear", "power": 4, "toughness": 3}}},
+    {"turn": 2, "step": "Upkeep", "player": "bob", "check": {"Keywords": {"object": "$bear", "keyword": {"type": "Trample"}, "count": 0}}}
+  ]
+}

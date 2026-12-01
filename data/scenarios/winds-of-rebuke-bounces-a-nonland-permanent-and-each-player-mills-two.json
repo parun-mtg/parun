@@ -1,0 +1,20 @@
+{
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [
+    {"name": "alice", "manaPool": "UU", "hand": [{"card": "Winds of Rebuke", "label": "winds"}], "library": [{"card": "Plains"}, {"card": "Plains"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "bob", "battlefield": [{"card": "Watchwolf", "label": "wolf"}, {"card": "Forest", "label": "forest"}], "library": [{"card": "Swamp"}, {"card": "Swamp"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+    {"name": "carol", "battlefield": [{"card": "Squire", "label": "squire"}], "library": [{"card": "Mountain"}, {"card": "Mountain"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+  ]},
+  "description": "CR 115.1 / 701.17a Winds of Rebuke returns target nonland permanent to its owner's hand, then each player mills two cards",
+  "note": "bob's Forest is refused as a target while two nonland permanents keep the choice real; the Watchwolf goes to bob's hand and carol's Squire stays. Three seats, each library topped by two cards of its own name over Islands, show every player, the caster and a non-target opponent included, mills exactly two.",
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Cast": {"object": "$winds", "targets": ["$forest"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$winds", "targets": ["$wolf"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Hand", "card": "Watchwolf", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Battlefield", "card": "Squire", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Forest", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Zone", "player": "alice", "zone": "Graveyard", "is": ["Plains", "Plains#2", "Winds of Rebuke"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Zone", "player": "bob", "zone": "Graveyard", "is": ["Swamp", "Swamp#2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Zone", "player": "carol", "zone": "Graveyard", "is": ["Mountain", "Mountain#2"]}}}
+  ]
+}
