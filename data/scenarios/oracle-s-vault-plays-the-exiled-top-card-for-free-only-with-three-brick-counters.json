@@ -1,0 +1,142 @@
+{
+  "description": "Oracle's Vault's first ability exiles the top card to play this turn and adds a brick counter; its second does so without paying the mana cost, only with three or more brick counters",
+  "note": "Two Vaults differing only in counters; the one with three exiles a Runeclaw Bear and it is cast with an empty pool.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "",
+        "battlefield": [
+          {
+            "card": "Oracle's Vault",
+            "label": "low",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "brick"
+                },
+                "value": 2
+              }
+            ]
+          },
+          {
+            "card": "Oracle's Vault",
+            "label": "full",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "brick"
+                },
+                "value": 3
+              }
+            ]
+          }
+        ],
+        "library": [
+          {
+            "card": "Runeclaw Bear",
+            "label": "top"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "object": "$low",
+          "ability": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$full",
+          "ability": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "Runeclaw Bear"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Battlefield",
+          "card": "Runeclaw Bear",
+          "count": 1
+        }
+      }
+    }
+  ]
+}
