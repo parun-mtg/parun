@@ -365,7 +365,7 @@ sample (MkPrior prior) memory viewer gs =
 -- | The search bot for its seat: each decision it searches, where it offers
 -- a choice ('searchable'), searched by the budget's 'SearchBudget.method'
 -- ('flat' or 'informationSet') over worlds dealt by 'worlds', at a
--- 'mistaken' decision the best below the best taken, where one is; every other
+-- 'mistaken' decision the best below the best taken, where one is ('slipping'); every other
 -- prompt answered by the random bot (Game.bot). It searches priority
 -- decisions ('options'), each action beside each 'Line' of answers to the
 -- CR 601.2b announcements, announced numbers of targets, choices of targets
@@ -931,13 +931,16 @@ backup value path (MkTree root range) =
    in MkTree (along path root) widened
 
 -- | The choice scored best, or at a 'mistaken' decision one of those scored
--- best below it, where one is; on a tie, the 'idle' one where it is among
--- them, else one at random. Parun.SearchSpec's Drudge Skeletons is the proof.
+-- best below it and no lower than the 'idle' one, where one is; on a tie,
+-- the 'idle' one where it is among them, else one at random.
+-- Parun.SearchSpec's Drudge Skeletons and own Boomerang are the proofs.
 slipping :: (Monad m, Ord s) => SearchBudget.SearchBudget -> (a -> Bool) -> NonEmpty.NonEmpty (s, a) -> State.StateT Generator.Type.Generator m a
 slipping budget resting scored = do
   let top = maximum (fmap fst scored)
+      passing = fmap maximum (NonEmpty.nonEmpty [total | (total, option) <- NonEmpty.toList scored, resting option])
+      above total = maybe True (total >=) passing
   slipped <- mistaken budget
-  let aim = if slipped then maybe top maximum (NonEmpty.nonEmpty [total | (total, _) <- NonEmpty.toList scored, total < top]) else top
+  let aim = if slipped then maybe top maximum (NonEmpty.nonEmpty [total | (total, _) <- NonEmpty.toList scored, total < top, above total]) else top
       tied = [option | (total, option) <- NonEmpty.toList scored, total == aim]
   case (List.find resting tied, NonEmpty.nonEmpty tied) of
     (Just option, _) -> pure option

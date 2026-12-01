@@ -438,12 +438,12 @@ spec s registry = Spec.describe s "Search" $ do
       taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
       Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
 
-  Spec.it s "CR 701.6a the search bot holding Counterspell does not counter its own Boomerang aimed at Bob's Grizzly Bears, flat or by an information-set tree" $ do
+  Spec.it s "CR 117.3d the search bot holding Counterspell passes rather than counter its own Boomerang aimed at Bob's Grizzly Bears, making a mistake at no decision or at every one, flat or by an information-set tree" $ do
     asked <- ownSpellOnStack s registry
-    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Polar, SearchBudget.mistakes = 0, SearchBudget.method = method}
-    Monad.forM_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
-      taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
-      Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
+    Monad.forM_ [(m, method) | m <- [0, 100], method <- [SearchMethod.Flat, SearchMethod.InformationSet]] $ \(mistakes, method) -> do
+      let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Polar, SearchBudget.mistakes = mistakes, SearchBudget.method = method}
+      taken <- traverse (searchedAt s budget Weights.neutral asked) [1 .. 8]
+      Spec.assertEqWith s ("a pass in every seed, " <> show (mistakes, method)) taken (Action.Pass <$ taken)
 
   Spec.it s "the search bot making a mistake at every decision takes the option scored next below the best: no attack on an opponent at 1 life who has nothing untapped" $ do
     (_, asked) <- openAttack s registry
@@ -887,7 +887,7 @@ atEndWith s registry permanents = do
 ownSpellOnStack :: forall m n. (Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
 ownSpellOnStack s registry = do
   gs <- castingAtLife s registry ["Boomerang", "Counterspell"] (replicate 4 "Island") 20
-  let named name gs' oid = Set.member (CardName.MkCardName (Text.pack name)) (ProjectedCharacteristics.names (Projection.project oid gs'))
+  let named name g oid = Set.member (CardName.MkCardName (Text.pack name)) (ProjectedCharacteristics.names (Projection.project oid g))
       go :: Int -> Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
       go left program = case program of
         Program.Then asked k
@@ -896,16 +896,15 @@ ownSpellOnStack s registry = do
               Prompt.Concede _ -> go (left - 1) (k Concession.Continues)
               Prompt.ChooseAction decider pid menu
                 | pid == S.alice,
-                  stacked <- TurnRegisters.stack (GameState.turn (Asked.game asked)),
-                  not (null stacked),
+                  any (named "Boomerang" (Asked.game asked)) (TurnRegisters.stack (GameState.turn (Asked.game asked))),
                   any isCast menu ->
                     pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
                 | pid == S.alice,
                   cast : _ <- [action | action@(Action.Cast oid _ _) <- menu, named "Boomerang" (Asked.game asked) oid] ->
                     go (left - 1) (k cast)
               Prompt.ChooseTargets _ _ _ slots ->
-                let bobs = Set.filter (\r -> maybe False (\oid -> Projection.View.controllerOf oid (Asked.game asked) == Just S.bob) (Recipient.objectOf r))
-                 in go (left - 1) (k (fmap (bobs . snd) slots))
+                let bobs = Set.filter (maybe False (\oid -> Projection.View.controllerOf oid (Asked.game asked) == Just S.bob) . Recipient.objectOf)
+                 in go (left - 1) (k (fmap (\(count, legal) -> Set.fromList (List.genericTake count (Set.toList (bobs legal)))) slots))
               prompt -> go (left - 1) (k (Replay.defaultAnswer prompt))
         _ -> Spec.assertFailure s "the game ended before Alice was asked to act"
   go 100 (State.runStateT Engine.resumePriority gs)
