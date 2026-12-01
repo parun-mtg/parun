@@ -1,0 +1,31 @@
+{
+  "description": "CR 603.5: Seasoned Marshal's target prompt lists its slot as optional, and the tap is declined as the trigger resolves",
+  "note": "The Marshal attacks; its trigger's target prompt marks \"target\" optional, alice targets bob's Gray Ogre, then declines the tap, so the Ogre stays untapped.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          { "card": "Seasoned Marshal", "label": "marshal", "ready": true }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          { "card": "Gray Ogre", "label": "ogre" },
+          { "card": "Hill Giant", "label": "giant" }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "Attack": ["$marshal"] } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "check": { "View": { "of": "Prompt", "is": { "kind": "ChooseTargets", "offer": { "source": "trigger of $marshal", "slots": [["target", [1, [["Creature", "$marshal"], ["Creature", "$ogre"], ["Creature", "$giant"]]]]], "optional": ["target"] } } } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseTargets": { "target": ["$ogre"] } } },
+    { "turn": 1, "step": "DeclareAttackers", "player": "alice", "do": { "ChooseOptional": "Declines" } },
+    { "turn": 1, "step": "DeclareBlockers", "player": "bob", "do": { "Block": {} } },
+    { "turn": 1, "step": "EndOfCombat", "player": "alice", "check": { "Tapped": { "object": "$ogre", "tapped": false } } }
+  ]
+}

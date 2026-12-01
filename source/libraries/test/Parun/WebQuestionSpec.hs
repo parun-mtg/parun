@@ -1178,6 +1178,14 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "Cancel withdraws" cancel (Just (Question.Web.MkAnswer withdrawal))
     Spec.assertBool s (not (Text.pack ">Cancel</button>" `Text.isInfixOf` Html.toText (Question.Web.view request Question.Web.blank))) "no Cancel without a withdrawal"
 
+  Spec.it s "CR 603.5 a slot only a may reads says its may is chosen as it resolves" $ do
+    let slot = R.Text (Text.pack "target")
+        offer optional = R.Object ([(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "slots", R.Array [R.Array [slot, R.Array [R.Number 1, R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]]]])] <> optional)
+        heading optional = Html.toText (Question.Web.view (asking (Text.pack "ChooseTargets") (offer optional)) Question.Web.blank)
+        said = Text.pack "<h2>Choose 1 target for object 9, whether to do it chosen as it resolves</h2>"
+    Spec.assertBool s (said `Text.isInfixOf` heading [(Text.pack "optional", R.Array [slot])]) "an optional slot says so"
+    Spec.assertBool s (not (said `Text.isInfixOf` heading [])) "a mandatory one does not"
+
   Spec.it s "CR 734.1 a number the seat announces offers a Cancel where the question carries a withdrawal" $ do
     let request = asking (Text.pack "ChooseKicker") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "least", R.Number 0), (Text.pack "greatest", R.Number 1)])
         withdrawal = R.Number 2
