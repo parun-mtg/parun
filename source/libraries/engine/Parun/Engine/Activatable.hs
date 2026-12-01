@@ -2,6 +2,8 @@ module Parun.Engine.Activatable where
 
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Const as Const
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -10,6 +12,7 @@ import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
@@ -45,6 +48,7 @@ import qualified Parun.Types.Card as Card
 import Parun.Types.Cost (Cost)
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.GameEvent as GameEvent
 import Parun.Types.GameState (GameState)
 import qualified Parun.Types.GameState as GameState
@@ -720,7 +724,8 @@ boundXs mCeiling floorX modal gs costXs
 -- CR 601.2b / 118.9 through CR 602.2b: the costs a player may announce for this
 -- activation -- its printed activation cost, once per way of paying the choices
 -- printed inside it (ActivatedAbility.costChoices), then each alternative an effect
--- offers in its place (Kíli the Resourceful's {0} for an equip cost), duplicates
+-- offers in place of the keyword's stated cost (Kíli the Resourceful's {0} for an
+-- equip cost), with the components the rule adds (ruleComponents), duplicates
 -- dropped. The gate offers the activation if any is payable, and
 -- Parun.Engine.Activate.activateAbility asks which one when two are. `effects`
 -- is the player's rows (PlayerEffect.applying), taken once per enumeration.
@@ -729,8 +734,21 @@ boundXs mCeiling floorX modal gs costXs
 costsFor :: [(RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId -> ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState -> [Cost Keyword]
 costsFor effects pid srcId ability gs =
   let printed = fmap (Cost.withManaCostsOf srcId gs) (Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
-      alternatives = fmap (\m -> Cost.Type.MkCost (Just m) []) (PlayerEffect.alternativeActivationCosts effects pid (ActivatedAbility.keyword ability) gs)
+      alternatives = fmap (\m -> Cost.Type.MkCost (Just m) (ruleComponents ability)) (PlayerEffect.alternativeActivationCosts effects pid (ActivatedAbility.keyword ability) gs)
    in ListUtils.nubOrd (printed <> alternatives)
+
+-- CR 702.29a: the components of a keyword ability's activation cost that follow
+-- the [cost] its keyword states -- cycling's discard, which New Perspectives'
+-- "pay {0} rather than pay cycling costs" keeps (its 2017-04-18 ruling). Equip
+-- adds none (CR 702.6a). Empty when the printed cost does not open with the
+-- stated one.
+ruleComponents :: ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [CostComponent.CostComponent Keyword]
+ruleComponents ability =
+  let printed = Cost.Type.components (ActivatedAbility.cost ability)
+      stated = foldMap (Const.getConst . Children.keywordChildren Children.keywordLeaves {Children.keywordCost = \c -> Const.Const [c]}) (ActivatedAbility.keyword ability)
+   in case stated of
+        cost : _ -> Maybe.fromMaybe [] (List.stripPrefix (Cost.Type.components cost) printed)
+        [] -> []
 
 -- CR 602.2/602.5: the ability is a member of the source's abilities
 -- (abilitiesFor), it is not a mana ability, the whole activation cost is payable
