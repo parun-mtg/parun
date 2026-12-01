@@ -54,36 +54,15 @@ Read `docs/` by section, on demand, never a whole doc "for context".
 `CONTRIBUTING.md` has the loop --- issue, branch, TDD, draft PR --- and applies
 to agents as written. What it doesn't say:
 
-- Before a fresh worktree's first build, run `script/warm-worktree.sh seed
-  <your worktree>`: it copies in the gitignored `cabal.project.local` (without
-  it `pedantic` and `-Werror` are off) and clones a finished `origin/main`
-  build, which `script/mutate.sh` shares. If it reports no
-  warm build, copy `cabal.project.local` from the primary checkout by
-  absolute path, as a command of its own, and build cold.
+- The gitignored `cabal.project.local`, which the cloud environment writes
+  (`docs/agents/cloud-environment.md`), turns on `pedantic` and `-Werror`; a
+  checkout without it builds without them.
 
-- Working in a worktree, NEVER `cd` to the primary checkout, not even to read:
-  the isolation guard redirects only `git`, so other edits land on the owner's
-  branch.
-
-- The isolation guard refuses a command whose text holds the bare word
-  `source`, a heredoc beside another command, or a `sed` expression carrying
-  parentheses, a pipe, a `;` or a `$`. Grep as `grep -rn X . --include='*.hs'`
-  or a quoted deeper path, run a heredoc as a command of its own, and give
-  `script/mutate.sh` its script as `@FILE` from your scratchpad.
-
-- Never `git stash`: every worktree shares one stash stack. Copy the file aside
-  and move it back.
-
-- Prefix every `cabal` call with `script/with-build-lock.sh`, test runs,
-  mutation loops and ad hoc scripts included: `script/with-build-lock.sh cabal
-  run -v0 parun -- test -p PATTERN`, never the built test binary. Kill a
-  wedged run by its own PID, never `pkill -f`. Never pipe `cabal` into `head`
-  or anything that closes the pipe early (it deadlocks holding a lock slot);
-  redirect to a file and read the file. While `script/mutate.sh` runs, run no
-  other build in that checkout and edit no source: both read the mutated tree.
-  A `-p` pattern is a case-sensitive substring of the test's dotted path
-  (`--list` prints what it selects without running it);
-  repeat `-p` to run the tests matching any.
+- Run tests through `cabal run -v0 parun -- test -p PATTERN`, never the built
+  test binary. While `script/mutate.sh` runs, run no other build in that
+  checkout and edit no source: both read the mutated tree. A `-p` pattern is a
+  case-sensitive substring of the test's dotted path (`--list` prints what it
+  selects without running it); repeat `-p` to run the tests matching any.
 
 - Derive against `origin/main`, not the working checkout: `git fetch`, then
   `git show origin/main:<path>` or a worktree cut from it. Grep for
@@ -116,10 +95,10 @@ to agents as written. What it doesn't say:
 - Mention no one: everything is posted as the owner, the only person on the
   project. Put any `@` or `#` not meant to link in a code span.
 
-- A change under `data/cards/` runs `script/with-build-lock.sh cabal run -v0
-  parun -- oracle`, which syncs the `data/oracle-unrendered/` markers, then the
-  tests `-p Parun.Ingest -p Parun.Engine.Card.Lint -p Parun.Cards` before the
-  push: the pool-wide checks no scenario reaches, which turn CI red most often.
+- A change under `data/cards/` runs `cabal run -v0 parun -- oracle`, which
+  syncs the `data/oracle-unrendered/` markers, then the tests `-p
+  Parun.Ingest -p Parun.Engine.Card.Lint -p Parun.Cards` before the push: the
+  pool-wide checks no scenario reaches, which turn CI red most often.
 
 - Mark the PR ready once the self-review's fixes are pushed and the tests
   your change reaches are green, report it, and stop: don't wait for CI,

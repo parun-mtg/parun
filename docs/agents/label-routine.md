@@ -27,8 +27,7 @@ Work that one issue, autonomously, to a merged PR.
 Start:
 
 - The time you noted is your start; the Cost line needs it.
-- Follow CLAUDE.md and CONTRIBUTING.md as written. The local-machine steps
-  don't apply here: no primary checkout and no warm build.
+- Follow CLAUDE.md and CONTRIBUTING.md as written.
 - If the issue names a set tracker or tells you to follow
   docs/agents/set-by-set.md, it is an orchestrated unit: its footer applies,
   and _scratch inputs are fetched per docs/agents/orchestrating.md, "Session
