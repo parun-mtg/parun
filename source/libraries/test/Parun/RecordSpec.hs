@@ -173,6 +173,29 @@ spec s registry = Spec.describe s "Record" $ do
     expected <- traverse fresh positions
     Spec.assertEqWith s "each position, stepped and fresh" stepped expected
 
+  -- A replay kept pauses every Scenario.markEvery entries it passes (#10657).
+  Spec.it s "a replay going back within a step goes on from a mark" $ do
+    matchup <- BotSpec.sevens s registry
+    let (_, timeline) = recorded bots matchup
+        scenario = saved matchup timeline
+        count = Natural.length timeline
+        half = count `div` 2
+        reached :: Either e Stop.Stop -> Either e GameState.GameState
+        reached = fmap Stop.state
+        fresh at = reached . snd <$> Scenario.replay registry Scenario.unkept (Just at) scenario
+    -- A fresh run marks the way to its stop, and one going on from a pause
+    -- marks the way past it.
+    (halfway, _) <- Scenario.replay registry Scenario.keeping (Just half) scenario
+    (held, _) <- Scenario.replay registry halfway (Just count) scenario
+    Spec.assertBool s (any (> half) (Map.keys (Scenario.keptMarks held))) "a mark past the pause gone on from"
+    -- With no step start or recent pause kept and no timeline to read, every
+    -- position is reached only by going on from a mark.
+    let marksOnly = held {Scenario.keptSteps = Map.empty, Scenario.keptPauses = []}
+    Monad.forM_ [1, half `div` 2, half - 1, half + 1, (half + count) `div` 2, count - 1] $ \at -> do
+      (_, went) <- Scenario.replay registry marksOnly (Just at) scenario {Scenario.Type.timeline = Seq.empty}
+      expected <- fresh at
+      Spec.assertEqWith s ("position " <> show at <> ", gone on from a mark and fresh") (reached went) expected
+
   Spec.it s "the replay's log read on from each turn's kept reads as the whole log read afresh" $ do
     matchup <- BotSpec.sevens s registry
     let (_, timeline) = recorded bots matchup

@@ -321,14 +321,17 @@ run registry = fmap (fmap Stop.state . snd) . replay registry unkept Nothing
 -- answers to when chosen, and every card once asked for them all; and,
 -- where kept, the start of each whole step a run reached (Driver.drive) by
 -- how many entries it had taken, the latest of each count, with the state
--- the run stood in there; and the runs paused at the last few stops, by
--- entries taken, the most recently paused or reached first (pausesKept).
+-- the run stood in there; the runs paused at the last few stops, by
+-- entries taken, the most recently paused or reached first (pausesKept);
+-- and a run paused in each span of `markEvery` entries any run passed, by
+-- entries taken (#10657).
 data Kept = MkKept
   { keptNames :: Map.Map CardName.CardName (Maybe Card.Card, Maybe (Face.Face Card.Card)),
     keptWhole :: Maybe [Card.Card],
     keepingSteps :: Bool,
     keptSteps :: Steps,
-    keptPauses :: [(Natural, Paused)]
+    keptPauses :: [(Natural, Paused)],
+    keptMarks :: Map.Map Natural Paused
   }
 
 -- | A replay paused at its stop: the stop, the run's state there, and the
@@ -339,6 +342,21 @@ data Paused = MkPausedAt Stop.Stop Rehearsal (Rehearsal -> Progress (Steps, Stop
 -- for the run going on ahead of it, and a couple for positions gone back to.
 pausesKept :: Int
 pausesKept = 4
+
+-- | How many entries apart a replay keeps a paused run (keptMarks), so a
+-- jump within a long step replays at most this many entries from the
+-- nearest one, not the whole step from its start.
+markEvery :: Natural
+markEvery = 32
+
+-- | The marks with the run paused after `taken` entries, unless one is
+-- kept in its span of markEvery entries already.
+marked :: Natural -> Paused -> Map.Map Natural Paused -> Map.Map Natural Paused
+marked taken paused marks =
+  let from = taken - taken `mod` markEvery
+   in case Map.lookupGE from marks of
+        Just (k, _) | k < from + markEvery -> marks
+        _ -> Map.insert taken paused marks
 
 -- | The start of each whole step a run reached, by entries taken: the
 -- step's state and the run's.
@@ -352,7 +370,7 @@ seatsOf scenario = case Scenario.start scenario of
 
 -- | Nothing kept, and nothing to keep: a single run.
 unkept :: Kept
-unkept = MkKept Map.empty Nothing False Map.empty []
+unkept = MkKept Map.empty Nothing False Map.empty [] Map.empty
 
 -- | Nothing kept yet, each step to be: the web client's replay.
 keeping :: Kept
@@ -378,7 +396,11 @@ keeping = unkept {keepingSteps = True}
 -- run is the one a later stop's run takes, and a run stopped at a position
 -- stops at the first entry it takes there. A halt on the way leaves it to
 -- the run from the step start. Parun.RecordSpec's "a replay going on from a
--- kept pause stops where a fresh one does" proves it.
+-- kept pause stops where a fresh one does" proves it. So does one paused
+-- on the way to an earlier stop (keptMarks): a run kept pauses at every
+-- markEvery entries it passes, which a later stop goes on from (#10657);
+-- Parun.RecordSpec's "a replay going back within a step goes on from a mark"
+-- proves it.
 replay :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
 replay registry kept stop scenario = maybe (fresh registry kept stop scenario) pure (stop >>= goOn kept)
 
@@ -388,21 +410,25 @@ replay registry kept stop scenario = maybe (fresh registry kept stop scenario) p
 goOn :: Kept -> Natural -> Maybe (Kept, Either Failure.ScenarioFailure Stop.Stop)
 goOn kept at = do
   let start = maybe 0 fst (Map.lookupLE at (keptSteps kept))
-      candidates = [(from, paused) | (from, paused) <- keptPauses kept, from <= at, from >= start]
+      candidates = [(from, paused) | (from, paused) <- keptPauses kept <> Maybe.maybeToList (Map.lookupLE at (keptMarks kept)), from <= at, from >= start]
   (from, MkPausedAt reached here rest) <- Maybe.listToMaybe (List.sortOn (Ord.Down . fst) candidates)
   let others = filter ((/= from) . fst) (keptPauses kept)
       remember taken paused = take pausesKept ((taken, paused) : others)
-      walk progress = case progress of
+      walk marks progress = case progress of
         MkPaused next there later
-          | entriesTaken there >= at -> Just (kept {keptSteps = stepsKept there, keptPauses = remember (entriesTaken there) (MkPausedAt next there later)}, Right next)
-          | otherwise -> walk (later there)
-        MkDone (finalSteps, final) -> Just (kept {keptSteps = finalSteps, keptPauses = others}, Right final)
+          | entriesTaken there >= at -> Just (kept {keptSteps = stepsKept there, keptPauses = remember (entriesTaken there) paused, keptMarks = marked (entriesTaken there) paused marks}, Right next)
+          | otherwise -> walk (marked (entriesTaken there) paused marks) (later there)
+          where
+            paused = MkPausedAt next there later
+        MkDone (finalSteps, final) -> Just (kept {keptSteps = finalSteps, keptPauses = others, keptMarks = marks}, Right final)
         MkHalted _ -> Nothing
   if from == at
     then Just (kept {keptPauses = remember from (MkPausedAt reached here rest)}, Right reached)
-    else walk (rest here {reference = Just (keptNames kept), catalogue = keptWhole kept, stepsKept = keptSteps kept})
+    else walk (keptMarks kept) (rest here {reference = Just (keptNames kept), catalogue = keptWhole kept, stepsKept = keptSteps kept})
 
--- | `replay` from the latest step start kept, else from the start.
+-- | `replay` from the latest step start kept, else from the start, a run
+-- kept pausing on the way at the first multiple of markEvery entries and at
+-- each entry after, to mark them (keptMarks).
 fresh :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
 fresh registry kept stop scenario = do
   staging <- case Scenario.start scenario of
@@ -416,6 +442,9 @@ fresh registry kept stop scenario = do
         Start.FromBoard _ -> stepBudget
         Start.FromDecks {} -> replayBudget
       resumed = maybe (Map.lookupMax steps) (`Map.lookupLE` steps) stop
+      -- The first multiple of markEvery at or after the step start resumed at.
+      boundary = let from = maybe 0 fst resumed in from + (markEvery - from `mod` markEvery) `mod` markEvery
+      pausing = if keepingSteps kept then fmap (min boundary) stop else stop
       keepStep gs = State.modify' $ \rehearsal -> rehearsal {stepsKept = if keepingSteps kept then Map.insert (entriesTaken rehearsal) (gs, rehearsal {stepsKept = Map.empty}) (stepsKept rehearsal) else stepsKept rehearsal, stepsDriven = stepsDriven rehearsal + 1}
       onward driven = Driver.drive [] scripted (budget - driven) (\gs -> keepStep gs >> finished gs)
       attempt whole known = do
@@ -424,20 +453,25 @@ fresh registry kept stop scenario = do
           Nothing -> do
             (board, opening) <- either (MkHalted . Failed) pure staging
             pure ((rehearsalOf (Scenario.timeline scenario) board) {replaying = fromDecks}, opening >>= onward 0)
-        (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, stopAt = stop, stepsKept = steps}
+        (reached, rehearsal) <- State.runStateT playing begin {reference = Just known, catalogue = whole, stopAt = pausing, stepsKept = steps}
         let final = Maybe.fromMaybe reached (ended rehearsal)
         either (MkHalted . Failed) pure (settle rehearsal final)
         State.evalStateT (mapM_ (expect Nothing final Nothing) (Scenario.final scenario)) rehearsal {depth = 0}
         pure (stepsKept rehearsal, Stop.MkEnded final)
-      fetching whole known =
-        let held taken = MkKept known whole (keepingSteps kept) taken (keptPauses kept)
-         in case attempt whole known of
+      fetching whole known = walking whole known (keptMarks kept) (attempt whole known)
+      -- The run on to its stop past the marks it pauses at first.
+      walking whole known marks progress =
+        let held taken = MkKept known whole (keepingSteps kept) taken (keptPauses kept) marks
+         in case progress of
               MkHalted (Fetching name) -> fetchInto registry name known >>= either (pure . (,) (held steps) . Left) (fetching whole)
               MkHalted Enumerating -> Registry.cards registry >>= either (pure . (,) (held steps) . Left . Failure.MkInvalidCorpus) (\every -> fetching (Just every) known)
               MkHalted (Failed failure) -> pure (held steps, Left failure)
-              MkPaused reached here rest ->
-                let paused = if keepingSteps kept then take pausesKept ((entriesTaken here, MkPausedAt reached here rest) : filter ((/= entriesTaken here) . fst) (keptPauses kept)) else []
-                 in pure ((held (stepsKept here)) {keptPauses = paused}, Right reached)
+              MkPaused reached here rest
+                | maybe False (entriesTaken here <) stop -> walking whole known (marked (entriesTaken here) (MkPausedAt reached here rest) marks) (rest here)
+                | otherwise ->
+                    let paused = if keepingSteps kept then take pausesKept ((entriesTaken here, MkPausedAt reached here rest) : filter ((/= entriesTaken here) . fst) (keptPauses kept)) else []
+                        marks' = if keepingSteps kept then marked (entriesTaken here) (MkPausedAt reached here rest) marks else marks
+                     in pure ((held (stepsKept here)) {keptPauses = paused, keptMarks = marks'}, Right reached)
               MkDone (finalSteps, final) -> pure (held finalSteps, Right final)
   fetching (keptWhole kept) (keptNames kept)
   where
