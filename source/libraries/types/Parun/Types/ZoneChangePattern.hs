@@ -1,7 +1,7 @@
 module Parun.Types.ZoneChangePattern where
 
 import qualified Parun.Types.ControllerRelation as ControllerRelation
-import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DiscardMatch as DiscardMatch
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -55,10 +55,10 @@ data ZoneChangePattern = MkZoneChangePattern
   { whenDestination :: Maybe Zone.Zone,
     whoseObject :: ControllerRelation.ControllerRelation,
     whatObject :: Filter.Filter Keyword.Keyword,
-    -- | CR 701.9a: admit only a discard of this cause -- Library of Leng's "if
-    -- an effect causes you to discard a card" is ByEffect, which its ruling
-    -- parts from a discard paid as a cost. Nothing admits any move.
-    whenDiscarded :: Maybe DiscardCause.DiscardCause,
+    -- | CR 701.9a: admit a move by the discard cause it carries -- Library of
+    -- Leng's `Only ByEffect`, Abandoned Sarcophagus's `Except
+    -- ToPayCyclingCost`. Nothing admits any move.
+    whenDiscarded :: Maybe DiscardMatch.DiscardMatch,
     -- | CR 609.1: admit only a move a spell or ability's effect makes, its
     -- controller in this relation to the candidate's "you" -- Obstinate
     -- Baloth's "a spell or ability an opponent controls causes". Nothing admits

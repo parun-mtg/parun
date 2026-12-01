@@ -826,6 +826,8 @@ library codec
     Parun.Codec.DiscardCauseSpec
     Parun.Codec.Discarded
     Parun.Codec.DiscardedSpec
+    Parun.Codec.DiscardMatch
+    Parun.Codec.DiscardMatchSpec
     Parun.Codec.DiscardSpec
     Parun.Codec.DiscardSubject
     Parun.Codec.DiscardSubjectSpec
@@ -3453,6 +3455,7 @@ library types
     Parun.Types.DiscardCards
     Parun.Types.DiscardCause
     Parun.Types.Discarded
+    Parun.Types.DiscardMatch
     Parun.Types.DiscardSubject
     Parun.Types.DiscardTally
     Parun.Types.DiscardTrigger

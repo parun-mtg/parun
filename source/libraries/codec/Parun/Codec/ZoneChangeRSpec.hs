@@ -9,6 +9,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DiscardMatch as DiscardMatch
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -83,7 +84,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangeR" $ do
                 { ZoneChangePattern.whenDestination = Just Zone.Graveyard,
                   ZoneChangePattern.whatObject = Filter.And [],
                   ZoneChangePattern.whoseObject = ControllerRelation.Related PlayerRelation.You,
-                  ZoneChangePattern.whenDiscarded = Just DiscardCause.ByEffect,
+                  ZoneChangePattern.whenDiscarded = Just (DiscardMatch.Only DiscardCause.ByEffect),
                   ZoneChangePattern.causedBy = Nothing,
                   ZoneChangePattern.duringResolution = False
                 },
@@ -96,7 +97,7 @@ spec s = Spec.describe s "Parun.Codec.ZoneChangeR" $ do
             ZoneChangeR.riders = Seq.empty
           }
       )
-      " {\"matching\":{\"whenDestination\":\"Graveyard\",\"whoseObject\":{\"type\":\"You\"},\"whenDiscarded\":\"ByEffect\"},\"destination\":\"Library\",\"position\":\"Top\",\"optional\":true} "
+      " {\"matching\":{\"whenDestination\":\"Graveyard\",\"whoseObject\":{\"type\":\"You\"},\"whenDiscarded\":{\"type\":\"Only\",\"value\":\"ByEffect\"}},\"destination\":\"Library\",\"position\":\"Top\",\"optional\":true} "
   -- CR 614.1a / 614.6: Kalitas, Traitor of Ghet's "instead exile that card and
   -- create a 2/2 black Zombie creature token".
   Spec.it s "MkZoneChangeR with a rider (Kalitas, Traitor of Ghet)" $

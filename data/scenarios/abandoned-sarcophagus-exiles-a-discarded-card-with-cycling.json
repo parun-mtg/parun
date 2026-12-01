@@ -1,0 +1,29 @@
+{
+  "description": "CR 614.1a, 701.9a, 702.29c: Abandoned Sarcophagus exiles a card with cycling discarded without being cycled, and nothing else",
+  "note": "Alice's Mind Rot makes her discard her last two cards. Boon of the Wish-Giver has cycling and wasn't cycled, so it is exiled; Grizzly Bears has no cycling and Mind Rot resolves into the graveyard, neither having cycling.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "BBB",
+        "battlefield": [{ "card": "Abandoned Sarcophagus" }],
+        "hand": [{ "card": "Mind Rot", "label": "rot" }, { "card": "Boon of the Wish-Giver" }, { "card": "Grizzly Bears" }],
+        "library": [{ "card": "Island" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Cast": { "object": "$rot", "targets": ["$alice"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Exile", "card": "Boon of the Wish-Giver", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Boon of the Wish-Giver", "count": 0 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Mind Rot", "count": 1 } } }
+  ]
+}

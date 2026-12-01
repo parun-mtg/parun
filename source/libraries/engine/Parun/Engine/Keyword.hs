@@ -4522,10 +4522,10 @@ graveyardReplacementsOf keywords =
 -- because rule 702.35a names one: it redirects the graveyard alone, so a discard
 -- some other effect has already sent elsewhere is not redirected again.
 --
--- The pattern states no CAUSE: ZoneChangePattern.whenDiscarded names ONE
--- discard cause, and rule 702.35a's reaches a discard of any, so what this row
--- actually intercepts is "would be put into a graveyard from a hand" rather than
--- rule 701.9a's discard. The row is gathered only while
+-- The pattern states no CAUSE: ZoneChangePattern.whenDiscarded admits or
+-- excludes ONE discard cause, and rule 702.35a's reaches a discard of any, so
+-- what this row actually intercepts is "would be put into a graveyard from a
+-- hand" rather than rule 701.9a's discard. The row is gathered only while
 -- its source is in a hand, which is what supplies the from-zone -- finality's
 -- argument in Parun.Engine.Projection.finalityOf.
 --

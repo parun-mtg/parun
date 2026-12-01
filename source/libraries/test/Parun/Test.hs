@@ -369,6 +369,7 @@ import qualified Parun.Codec.DieRollRewriteSpec
 import qualified Parun.Codec.DifferentInSpec
 import qualified Parun.Codec.DiscardCardsSpec
 import qualified Parun.Codec.DiscardCauseSpec
+import qualified Parun.Codec.DiscardMatchSpec
 import qualified Parun.Codec.DiscardSpec
 import qualified Parun.Codec.DiscardSubjectSpec
 import qualified Parun.Codec.DiscardTriggerSpec
@@ -1620,6 +1621,7 @@ spec s reference corpus = do
   Parun.Codec.DifferentInSpec.spec s
   Parun.Codec.DiscardCardsSpec.spec s
   Parun.Codec.DiscardCauseSpec.spec s
+  Parun.Codec.DiscardMatchSpec.spec s
   Parun.Codec.DiscardedSpec.spec s
   Parun.Codec.DiscardSpec.spec s
   Parun.Codec.DiscardSubjectSpec.spec s

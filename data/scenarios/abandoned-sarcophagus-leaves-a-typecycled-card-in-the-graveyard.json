@@ -1,0 +1,31 @@
+{
+  "description": "CR 702.29f: Abandoned Sarcophagus leaves a card discarded to pay a typecycling cost in the graveyard",
+  "note": "Alice islandcycles Lórien Revealed. Typecycling is cycling, so the card was cycled and stays in her graveyard rather than being exiled.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "U",
+        "battlefield": [{ "card": "Abandoned Sarcophagus" }],
+        "hand": [{ "card": "Lórien Revealed", "label": "lorien" }],
+        "library": [{ "card": "Forest", "label": "f1" }, { "card": "Island", "label": "found" }, { "card": "Forest", "label": "f2" }]
+      },
+      {
+        "name": "bob",
+        "library": [{ "card": "Island" }]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$lorien" } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Lórien Revealed", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "Search", "with": ["$found"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "Shuffle", "with": ["$f1", "$f2"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Hand", "card": "Island", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Graveyard", "card": "Lórien Revealed", "count": 1 } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Count": { "player": "alice", "zone": "Exile", "card": "Lórien Revealed", "count": 0 } } }
+  ]
+}
