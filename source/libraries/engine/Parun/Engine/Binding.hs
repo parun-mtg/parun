@@ -1137,9 +1137,10 @@ causingSource :: SlotName
 causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
 
 -- CR 614.1a / 614.6: the reserved slot under which the permanent whose
--- destruction a DestructionRewrite.RunEffects, or whose untap an
--- UntapRewrite.RunEffects, replaced is bound -- Crackling Emergence's "that
--- land", Edge of Malacol's "it". Not a target (nothing was chosen), so the same CR
+-- destruction a DestructionRewrite.RunEffects, whose untap an
+-- UntapRewrite.RunEffects, or whose being dealt damage a
+-- DamageRewrite.RunEffects replaced is bound -- Crackling Emergence's "that
+-- land", Edge of Malacol's "it", Soul-Scar Mage's "that creature". Not a target (nothing was chosen), so the same CR
 -- 608.2b posture and the same "no card's targetSlots may name it" sweep as
 -- `departedPermanent`.
 sparedPermanent :: SlotName

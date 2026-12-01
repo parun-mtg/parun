@@ -3623,7 +3623,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
-                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                                PendingReplacementEffect.amount = Nothing
                               }
                       }
                 }
@@ -5222,6 +5223,9 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- The row's SLOTS carry CR 601.2c's target forward, which is what makes
       -- "that creature" nameable at the event (Parun.Types.ActiveReplacement.slots).
+      -- A static row has none, so the event's object recipient goes under
+      -- Binding.sparedPermanent and its amount under Binding.eventAmount (CR
+      -- 614.6), Soul-Scar Mage's "that many -1/-1 counters on that creature".
       DamageRewrite.RunEffects effects -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         case ReplacementCandidate.controller candidate of
@@ -5239,11 +5243,13 @@ apply settle batch applied batchPrevented candidate event =
                           StoredEffects.pendingReplacementEffects (GameState.stored g)
                             Seq.|> PendingReplacementEffect.MkPendingReplacementEffect
                               { PendingReplacementEffect.effects = effects,
-                                PendingReplacementEffect.targets = ReplacementCandidate.slots candidate,
+                                PendingReplacementEffect.targets =
+                                  maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de)) (ReplacementCandidate.slots candidate),
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                                PendingReplacementEffect.amount = Just (DamageEvent.amount de)
                               }
                       }
                 }
@@ -5528,7 +5534,8 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.controller = pid,
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                   PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                  PendingReplacementEffect.replaced = replacedLoss
+                  PendingReplacementEffect.replaced = replacedLoss,
+                  PendingReplacementEffect.amount = Nothing
                 }
         State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) Seq.|> queued}})
         pure Nothing
@@ -5753,7 +5760,8 @@ apply settle batch applied batchPrevented candidate event =
                   PendingReplacementEffect.controller = pid,
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                   PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                  PendingReplacementEffect.replaced = replaced
+                  PendingReplacementEffect.replaced = replaced,
+                  PendingReplacementEffect.amount = Nothing
                 }
             queue g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) Seq.|> loss}}
         Monad.unless (any (`elem` Game.zoneMembers Zone.Hand pid after) arrived) (State.modify' queue)
@@ -5907,7 +5915,8 @@ apply settle batch applied batchPrevented candidate event =
                                   PendingReplacementEffect.controller = controller,
                                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                   PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                                  PendingReplacementEffect.replaced = replaced
+                                  PendingReplacementEffect.replaced = replaced,
+                                  PendingReplacementEffect.amount = Nothing
                                 }
                         }
                   }
@@ -6071,7 +6080,8 @@ apply settle batch applied batchPrevented candidate event =
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                             PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                            PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
+                            PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                            PendingReplacementEffect.amount = Nothing
                           }
                   }
             }
@@ -6104,7 +6114,8 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
+                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                                PendingReplacementEffect.amount = Nothing
                               }
                       }
                 }
@@ -6358,7 +6369,8 @@ apply settle batch applied batchPrevented candidate event =
                                     PendingReplacementEffect.controller = decider,
                                     PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                     PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                                    PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
+                                    PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                                    PendingReplacementEffect.amount = Nothing
                                   },
                               PendingSkipEffect.extraTurns = GameState.extraTurns gs,
                               PendingSkipEffect.turnMarkers = GameState.turnMarkers gs,
@@ -6505,7 +6517,8 @@ apply settle batch applied batchPrevented candidate event =
                             PendingReplacementEffect.controller = controller,
                             PendingReplacementEffect.source = oid,
                             PendingReplacementEffect.origin = PendingOrigin.AsTransforms,
-                            PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
+                            PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                            PendingReplacementEffect.amount = Nothing
                           }
                   }
             }
@@ -7683,7 +7696,8 @@ queueInstead candidate oid effects =
                         PendingReplacementEffect.controller = controller,
                         PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                         PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                        PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g)
+                        PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                        PendingReplacementEffect.amount = Nothing
                       }
               }
         }

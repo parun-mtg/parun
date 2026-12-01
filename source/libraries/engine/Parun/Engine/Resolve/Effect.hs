@@ -1056,6 +1056,10 @@ settleWith runSubgame =
 -- Crystal gains. The scenario
 -- firesong-and-sunspeaker-triggers-on-the-darkness-crystal-s-gain-for-a-fateful-absence-kill
 -- proves it.
+--
+-- The row's amount (PendingReplacementEffect.amount) is published as
+-- Binding.eventAmount through Scratch.ambientAmounts, runPreventionRider's
+-- channel, and restored after.
 runDamageRewriteEffect :: Game Result -> PendingReplacementEffect.PendingReplacementEffect -> Game ()
 runDamageRewriteEffect runSubgame pending = do
   gs <- State.get
@@ -1070,6 +1074,8 @@ runDamageRewriteEffect runSubgame pending = do
       frozen acquisitions g = g {GameState.scratch = (GameState.scratch g) {Scratch.replacementAcquisitions = acquisitions}}
       wasSubstituting = Scratch.substituting (GameState.scratch gs)
       substituting s g = g {GameState.scratch = (GameState.scratch g) {Scratch.substituting = s}}
+      wasAmbient = Scratch.ambientAmounts (GameState.scratch gs)
+      ambient a g = g {GameState.scratch = (GameState.scratch g) {Scratch.ambientAmounts = a}}
   -- CR 607.5: the effects read the source's links as the abilities it had as
   -- they began, so Olag, Ludevic's Hubris's counters, put after it becomes a
   -- copy, still count the cards exiled with it. data/scenarios/
@@ -1077,7 +1083,9 @@ runDamageRewriteEffect runSubgame pending = do
   -- is the proof.
   State.modify' (frozen (Map.insert src (Game.acquisitionOf src gs) outer))
   State.modify' (substituting (Map.alter (const (PendingReplacementEffect.replaced pending)) src wasSubstituting))
+  State.modify' (ambient (maybe id (Map.insert Binding.eventAmount) (PendingReplacementEffect.amount pending) wasAmbient))
   Monad.void (Event.payingOnResolution False (runCarrying runSubgame src (PendingReplacementEffect.controller pending) Map.empty targets (PendingReplacementEffect.effects pending)))
+  State.modify' (ambient wasAmbient)
   State.modify' (substituting wasSubstituting)
   State.modify' (frozen outer)
   Monad.when (PendingReplacementEffect.origin pending == PendingOrigin.AsTransforms) (State.modify' (Event.resampleTransformed src))
