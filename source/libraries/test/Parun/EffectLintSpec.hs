@@ -30,7 +30,8 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import Parun.CardSpec (Framing (SourceHostFramed), MintedKind (MintedEmblem), anyFace, anyFaceOrMinted, cardAuthoredEffects, cardFilters, cardReplacementEffects, cardResolutionEffects, copyTargetsRefs, delayedDeclarations, durationConditions, effectFilters, effectMintedFaces, effectWithNested, enchantSlots, entryMembers, faceModals, frame, framedSlotsReadSingly, grantedActivatedAbilities, grantedModifications, grantedReplacements, grantedTriggeredAbilities, instantLine, mintedFaces, mintedFacesTagged, objectRefFilters, oneEffectTrigger, oneFaced, overFaces, replacementEffectRiders, restrictionFilters, spellLine, triggerConditionFilters, triggerConditionSlots, vanillaFace, youDraw)
+import Parun.CardSpec (anyFace, anyFaceOrMinted, cardAuthoredEffects, cardFilters, cardReplacementEffects, cardResolutionEffects, copyTargetsRefs, delayedDeclarations, durationConditions, effectFilters, effectMintedFaces, effectWithNested, enchantSlots, entryMembers, faceModals, frame, framedSlotsReadSingly, grantedActivatedAbilities, grantedModifications, grantedReplacements, grantedTriggeredAbilities, instantLine, mintedFaces, mintedFacesTagged, objectRefFilters, oneEffectTrigger, oneFaced, overFaces, replacementEffectRiders, restrictionFilters, spellLine, triggerConditionFilters, triggerConditionSlots, vanillaFace, youDraw)
+import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Face as Face.Codec
@@ -2133,7 +2134,7 @@ mintedOwn :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Ty
 mintedOwn effect = Set.fromList $ do
   e <- effectWithNested effect
   (_, face) <- effectMintedFaces e
-  (SourceHostFramed, f) <- cardFilters face
+  (CardSpec.SourceHostFramed, f) <- cardFilters face
   pure f
 
 -- The SourceHostFramed filters a face's resolution effects reach through the
@@ -2149,7 +2150,7 @@ viaFilters card =
     ( fmap
         ( \effect ->
             Set.difference
-              (Set.fromList (Maybe.mapMaybe (\pair -> case pair of (SourceHostFramed, f) -> Just f; _ -> Nothing) (effectFilters effect)))
+              (Set.fromList (Maybe.mapMaybe (\pair -> case pair of (CardSpec.SourceHostFramed, f) -> Just f; _ -> Nothing) (effectFilters effect)))
               (mintedOwn effect)
         )
         (cardResolutionEffects card)
@@ -3088,7 +3089,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let viaRefs card = Set.fromList $ do
           (_, ref) <- concatMap effectObjectRefs (cardResolutionEffects card)
-          (SourceHostFramed, f) <- frame SourceHostFramed (objectRefFilters ref)
+          (CardSpec.SourceHostFramed, f) <- frame CardSpec.SourceHostFramed (objectRefFilters ref)
           pure f
         offenders = filter (anyFace (\card -> viaFilters card /= viaRefs card) . Printing.card) ps
     Spec.assertEqWith s "the two ObjectRef traversals agree" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4153,7 +4154,7 @@ effectLintSpec s registry corpus = Spec.describe s "Lint" $ do
           let printed = NonEmpty.toList (Card.Type.faces card)
               minted = concatMap mintedFacesTagged printed
            in any typeless printed
-                || any (\(kind, face) -> typeless face /= (kind == MintedEmblem)) minted
+                || any (\(kind, face) -> typeless face /= (kind == CardSpec.MintedEmblem)) minted
         offenders = filter (offends . Printing.card) ps
     Spec.assertEqWith s "only an emblem is typeless" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 306.5 / 306.5a: the other card-type biconditional, the Aura/enchant

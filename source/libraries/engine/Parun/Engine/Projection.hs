@@ -172,7 +172,8 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextWord as TextWord
-import Parun.Types.Timestamp (Timestamp (MkTimestamp))
+import Parun.Types.Timestamp (Timestamp)
+import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import Parun.Types.TriggeredAbility (TriggeredAbility)
@@ -2778,7 +2779,7 @@ setterPartsOf statics src aff gs =
             gAffected = aff,
             gLayer = Layer.Type,
             gLowest = Layer.Type,
-            gTimestamp = MkTimestamp 0,
+            gTimestamp = Timestamp.MkTimestamp 0,
             gDefining = False,
             gModification = m
           }
@@ -4431,7 +4432,7 @@ bestowedView oid gs =
       -- caller would hand it for an effect with no layer-3 predecessor.
       -- The object's own timestamp stands in for the grant's: no bestow part
       -- grants a player ability, the one arm that reads it.
-      stamp = maybe (MkTimestamp 0) Object.timestamp (Game.lookupObject oid gs)
+      stamp = maybe (Timestamp.MkTimestamp 0) Object.timestamp (Game.lookupObject oid gs)
       bestowed = List.foldl' (flip (applyModification (`copiableCharacteristics` gs) (fullView gs) oid stamp gs oid unitTypes (Affected.TheseObjects (Set.singleton oid)))) pc Keyword.bestowModifications
    in viewOfCharacteristics (fullView gs) oid bestowed (controllerOf oid gs) (countersOf oid gs) gs
 
