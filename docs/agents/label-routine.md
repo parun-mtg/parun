@@ -5,7 +5,7 @@ an issue; the label picks the model.
 
 | Label | Routine | Model |
 | --- | --- | --- |
-| `claude` | "Parun label (Opus)" (`trig_013io5KgRBG8BH5o7CeWWB7g`) | Opus |
+| `claude-opus` | "Parun label (Opus)" (`trig_013io5KgRBG8BH5o7CeWWB7g`) | Opus |
 | `claude-sonnet` | "Parun label (Sonnet)" (`trig_01ACgAj9AzaRu8UxypcQ9Vyk`) | Sonnet |
 
 Each routine's prompt is the bootstrap below, naming its own label. Everything
