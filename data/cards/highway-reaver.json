@@ -53,7 +53,9 @@
           "effect": {
             "type": "AlternativeActivationCost",
             "value": {
-              "cost": [],
+              "cost": {
+                "mana": []
+              },
               "grantedBy": {
                 "type": "OfFamily",
                 "value": "Unearth"

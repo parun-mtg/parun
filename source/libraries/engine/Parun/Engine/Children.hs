@@ -2374,8 +2374,8 @@ playerEffectChildren c effect = case effect of
   -- CR 601.3's limit counts the turn's casts.
   PlayerEffect.CantCastMoreThan criterion limit counted -> PlayerEffect.CantCastMoreThan <$> playerFilter c criterion <*> pure limit <*> pure counted <* playerLooksBack c HistoryRead.Casts
   PlayerEffect.ModifyCost modifier -> PlayerEffect.ModifyCost <$> costModifierChildren c modifier
-  PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost grantedBy onlyFirst cost) ->
-    fmap PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost <$> playerDesignator c grantedBy <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> pure cost)
+  PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost grantedBy criterion onlyFirst cost) ->
+    fmap PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost <$> playerDesignator c grantedBy <*> playerFilter c criterion <*> traverse (onlyFirstChildren c HistoryRead.Activations) onlyFirst <*> playerCost c cost)
   PlayerEffect.PlayAdditionalLands allowance ->
     PlayerEffect.PlayAdditionalLands <$> case allowance of
       LandAllowance.Additional extra -> LandAllowance.Additional <$> playerQuantity c extra

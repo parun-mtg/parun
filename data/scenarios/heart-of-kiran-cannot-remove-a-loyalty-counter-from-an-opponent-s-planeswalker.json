@@ -1,0 +1,58 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Heart of Kiran",
+            "label": "heart",
+            "ready": true
+          },
+          {
+            "card": "Air Response Unit",
+            "label": "unit",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Jace Beleren",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 3
+              }
+            ],
+            "label": "jace"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Heart of Kiran cannot remove a loyalty counter from an opponent's planeswalker",
+  "note": "The board of heart-of-kiran-s-alternative-pays-only-its-own-crew-cost with Jace Beleren under bob's control: the alternative's planeswalker is one alice controls, so neither crew cost is payable and neither crew is offered.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

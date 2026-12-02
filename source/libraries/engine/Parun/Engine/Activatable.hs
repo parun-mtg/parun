@@ -723,7 +723,8 @@ boundXs mCeiling floorX modal gs costXs
 -- activation -- its printed activation cost, once per way of paying the choices
 -- printed inside it (ActivatedAbility.costChoices), then each alternative an effect
 -- offers in place of the keyword's stated cost (Kíli the Resourceful's {0} for an
--- equip cost), with the components the rule adds (ruleComponents), duplicates
+-- equip cost, Heart of Kiran's loyalty counter for its crew cost), with the
+-- components the rule adds (ruleComponents) after its own, duplicates
 -- dropped. The gate offers the activation if any is payable, and
 -- Parun.Engine.Activate.activateAbility asks which one when two are. `effects`
 -- is the player's rows (PlayerEffect.applying), taken once per enumeration.
@@ -732,7 +733,7 @@ boundXs mCeiling floorX modal gs costXs
 costsFor :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 costsFor effects pid srcId ability gs =
   let printed = fmap (Cost.withManaCostsOf srcId gs) (Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))
-      alternatives = fmap (\m -> Cost.Type.MkCost (Just m) (ruleComponents ability)) (PlayerEffect.alternativeActivationCosts effects pid (ActivatedAbility.keyword ability) gs)
+      alternatives = fmap (\alternative -> alternative {Cost.Type.components = Cost.Type.components alternative <> ruleComponents ability}) (PlayerEffect.alternativeActivationCosts effects pid srcId (ActivatedAbility.keyword ability) gs)
    in ListUtils.nubOrd (printed <> alternatives)
 
 -- CR 702.29a: the components of a keyword ability's activation cost that follow
