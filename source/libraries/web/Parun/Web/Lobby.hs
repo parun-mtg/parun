@@ -55,6 +55,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayOptions as PlayOptions
 import qualified Parun.Types.PlayerId as PlayerId
@@ -1379,7 +1380,7 @@ seatsView lobby =
       <> concat
         [ Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]
             : case Map.lookup i (invites lobby) of
-              Just invite -> [inviteView i (Text.pack (slotLabel lobby (MkTheirs i))) (avatarOf (i + 1) (Element.string (show (i + 2)))) invite (teamMenu (i + 1) <> remove i)]
+              Just invite -> [inviteView (Name.naming (seatNames lobby)) i (Text.pack (slotLabel lobby (MkTheirs i))) (avatarOf (i + 1) (Element.string (show (i + 2)))) invite (teamMenu (i + 1) <> remove i)]
               Nothing -> case Map.lookup i (locals lobby) of
                 Just sitting -> [seat (MkTheirs i) (avatarOf (i + 1) (Element.string (if sitting == Link.MkYours then "Y" else show (i + 2)))) held (nameField (i + 1) : teamMenu (i + 1)) (remove i)]
                 Nothing -> [seat (MkTheirs i) (avatarOf (i + 1) (Icon.icon [] Icon.MkBot)) held (BotSettings.botView (show i) (MkDifficulty i) (MkPersona i) (botAt i (bots lobby)) : teamMenu (i + 1)) (remove i)]
@@ -1588,11 +1589,11 @@ detailView lobby =
 
 -- | A slot a player from another browser takes, under this label and
 -- avatar: the link to send them, the box their reply code goes in, and once
--- connected their deck and whether they are ready; the warning that the
--- host sees every card; and `extra`, the way to unseat it where there is
--- one.
-inviteView :: Int -> Text.Text -> Html.Html Event -> Invite -> [Html.Html Event] -> Html.Html Event
-inviteView i label avatar invite extra =
+-- connected their deck, by the seat as `called` names it, and whether they
+-- are ready; the warning that the host sees every card; and `extra`, the
+-- way to unseat it where there is one.
+inviteView :: Naming.Naming -> Int -> Text.Text -> Html.Html Event -> Invite -> [Html.Html Event] -> Html.Html Event
+inviteView called i label avatar invite extra =
   Element.el
     "div"
     ["lobby-seat", "invite"]
@@ -1608,7 +1609,7 @@ inviteView i label avatar invite extra =
               ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text label]]
                   <> [Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")] | connected invite]
               ),
-            Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text (maybe (Text.pack (if connected invite then "Choosing a deck\x2026" else "Not connected")) (const (Link.seatDeck (seatOf i))) (guestDeck invite))]],
+            Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text (maybe (Text.pack (if connected invite then "Choosing a deck\x2026" else "Not connected")) (const (Link.seatDeck called (seatOf i))) (guestDeck invite))]],
             Element.el "span" ["seat-note", "muted"] [] [Element.string (if connected invite then "Chooses their own deck" else "Invited from another browser")]
           ]
       ]
@@ -1672,10 +1673,10 @@ seatOf :: Int -> PlayerId.PlayerId
 seatOf i = PlayerId.MkPlayerId (Int.toNaturalSaturating i + 1)
 
 -- | The deck of the player invited to slot `i` as the host deals it, a
--- name and its list: keyed by the seat (Link.seatDeck), its list headed
--- so, since its own name never reached this browser.
+-- name and its list: keyed by the seat's number (Link.seatDeck), its list
+-- headed so, since its own name never reached this browser.
 guestSeat :: Int -> Text.Text -> (Text.Text, Text.Text)
-guestSeat i contents = let named = Link.seatDeck (seatOf i) in (named, DeckList.withName named contents)
+guestSeat i contents = let named = Link.seatDeck Wording.unnamed (seatOf i) in (named, DeckList.withName named contents)
 
 -- | A problem as a sentence begins.
 capitalised :: Text.Text -> Text.Text

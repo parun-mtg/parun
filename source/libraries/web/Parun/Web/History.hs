@@ -26,12 +26,15 @@ import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Scenario as Scenario
 import qualified Parun.Web.Card as Card
+import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Mana as Mana
+import qualified Parun.Web.Name as Name
 
 -- | A finished game as its lists show it.
 data Game = MkGame
@@ -50,6 +53,9 @@ data Game = MkGame
     said :: [Text.Text],
     -- | Every seat, in seat order.
     seats :: [Seat],
+    -- | The format its lists' headers name (Parun.DeckList.formatOf), if
+    -- known.
+    format :: Maybe Text.Text,
     -- | Whether it was imported from a scenario file rather than played
     -- here (#10658): it has no result, and each seat is a 'MkPerson'.
     imported :: Bool
@@ -65,7 +71,10 @@ data Seat = MkSeat
     -- | Its deck's name (Lobby.deckName), where this browser held it, to
     -- play it again.
     deckName :: Maybe Text.Text,
-    colours :: Set.Set Color.Color
+    colours :: Set.Set Color.Color,
+    -- | Its name (Parun.Web.Name): a listed one, or one typed here; none
+    -- where this browser was told none.
+    seatName :: Maybe Name.Name
   }
   deriving (Eq, Show)
 
@@ -95,8 +104,9 @@ codec = Fields.object $ do
   turns' <- Fields.required "turns" Common.natural turns
   said' <- Fields.required "said" (Common.list Common.text) said
   seats' <- Fields.required "seats" (Common.list seatCodec) seats
+  format' <- Fields.defaulted "format" Nothing (Common.maybe Common.text) format
   imported' <- Fields.defaulted "imported" False Common.boolean imported
-  pure (MkGame ended' offset' build' verdict' turns' said' seats' imported')
+  pure (MkGame ended' offset' build' verdict' turns' said' seats' format' imported')
 
 seatCodec :: Codec.Codec Seat
 seatCodec = Fields.object $ do
@@ -104,7 +114,9 @@ seatCodec = Fields.object $ do
   deck' <- Fields.required "deck" Common.text deck
   name' <- Fields.required "name" (Common.maybe Common.text) deckName
   colours' <- Fields.required "colours" (Common.set Codec.Color.codec) colours
-  pure (MkSeat who' deck' name' colours')
+  -- A summary kept before seats had names reads as one naming none.
+  called <- Fields.defaulted "seatName" Nothing (Common.maybe Common.text) (fmap Name.text . seatName)
+  pure (MkSeat who' deck' name' colours' (called >>= Name.chosen))
 
 -- | A game's summary as the page keeps it: one line.
 encode :: Game -> Text.Text
@@ -130,7 +142,7 @@ adding game games = splitAt cap (newestFirst (game : filter ((/= key game) . key
 -- | When the player last played each deck this browser holds, by its name
 -- (deckName): when the newest game they played it in ended.
 lastPlayed :: [Game] -> Map.Map Text.Text Integer
-lastPlayed games = Map.fromListWith max [(name, ended game) | game <- games, MkSeat MkYou _ (Just name) _ <- seats game]
+lastPlayed games = Map.fromListWith max [(name, ended game) | game <- games, MkSeat MkYou _ (Just name) _ _ <- seats game]
 
 newestFirst :: [Game] -> [Game]
 newestFirst = List.sortOn (Ord.Down . ended)
@@ -155,17 +167,17 @@ drift running game
 
 -- | The game a play keeps, with its scenario file, ended `at` milliseconds
 -- since the epoch, the clock `ahead` minutes ahead of UTC, on `build`,
--- between these seats, in the turn its trail last sampled (Ending.sampled):
--- one with a result, which a concession gives; none for one given up from
--- the home screen or stopped short.
-recordOf :: Integer -> Integer -> Text.Text -> [Seat] -> Ending.Played -> Maybe (Game, Text.Text)
-recordOf at ahead build' seats' played = case played of
+-- between these seats, in the turn its trail last sampled (Ending.sampled),
+-- under `format'`, if known: one with a result, which a concession gives;
+-- none for one given up from the home screen or stopped short.
+recordOf :: Integer -> Integer -> Text.Text -> [Seat] -> Maybe Text.Text -> Ending.Played -> Maybe (Game, Text.Text)
+recordOf at ahead build' seats' format' played = case played of
   Ending.MkAbandoned -> Nothing
   Ending.MkFinished ending
     | Ending.verdict ending == Ending.MkStopped -> Nothing
     | otherwise ->
         -- A trail is empty only where no board was ever seen: no turn began.
-        Just (MkGame at ahead build' (Ending.verdict ending) (maybe 0 fst (Maybe.listToMaybe (reverse (Ending.trail ending)))) (Ending.said ending) seats' False, Ending.scenario ending)
+        Just (MkGame at ahead build' (Ending.verdict ending) (maybe 0 fst (Maybe.listToMaybe (reverse (Ending.trail ending)))) (Ending.said ending) seats' format' False, Ending.scenario ending)
 
 -- | The label the game's scenario gives the player's seat (Command.labels).
 viewerLabel :: Game -> Maybe Text.Text
@@ -173,15 +185,19 @@ viewerLabel game = do
   at <- List.findIndex ((== MkYou) . who) (seats game)
   fmap Label.unwrap (Map.lookup (Command.idOf (Int.toNaturalSaturating at + 1)) (Command.labels (Natural.length (seats game))))
 
+-- | What the game called each seat: each named one by its name, the rest
+-- by their numbers.
+naming :: Game -> Naming.Naming
+naming = Name.naming . fmap seatName . seats
+
 -- | What the replay calls each seat, by the label the game's scenario gives
 -- it (Command.labels): what the game called it, "You" for the player's but
--- in a shared game, and "Player 2" by seat for any other, whoever played it.
---
--- Seat names are not implemented in a kept game (#10692).
+-- in a shared game, and any other by its name ('naming'), whoever played
+-- it.
 seatNames :: Game -> Map.Map Text.Text Text.Text
 seatNames game =
   let count = Natural.length (seats game)
-      named (n, seat) = (Label.unwrap <$> Map.lookup (Command.idOf n) (Command.labels count), if who seat == MkYou && not (shared game) then Text.pack "You" else Wording.player Wording.unnamed (Command.idOf n))
+      named (n, seat) = (Label.unwrap <$> Map.lookup (Command.idOf n) (Command.labels count), if who seat == MkYou && not (shared game) then Text.pack "You" else Wording.player (naming game) (Command.idOf n))
    in Map.fromList [(label, name) | (Just label, name) <- fmap named (zip [1 :: Natural.Type.Natural ..] (seats game))]
 
 -- | Whether another player played on this screen, so the game takes no
@@ -189,17 +205,8 @@ seatNames game =
 shared :: Game -> Bool
 shared = any ((== MkHere) . who) . seats
 
--- | Who played a seat, as a word.
-whoName :: Who -> String
-whoName w = case w of
-  MkYou -> "You"
-  MkBot -> "Bot"
-  MkPerson -> "Player"
-  MkHere -> "Player"
-
 -- | How the game ended for the player, as a word, or who won a shared
--- screen's game; "Imported" for one imported. Seat names are not
--- implemented in a kept game (#10692).
+-- screen's game, by its name ('naming'); "Imported" for one imported.
 outcome :: Game -> String
 outcome game
   | imported game = "Imported"
@@ -207,23 +214,20 @@ outcome game
       Ending.MkWon -> "Won"
       Ending.MkLost -> "Lost"
       Ending.MkDrawn -> "Draw"
-      Ending.MkWonBy pid -> Text.unpack (Wording.player Wording.unnamed pid) <> " won"
+      Ending.MkWonBy pid -> Text.unpack (Wording.player (naming game) pid) <> " won"
       Ending.MkTeamWonBy team -> Text.unpack (Wording.team team) <> " won"
       Ending.MkStopped -> "Stopped"
 
--- | The decks played, "Ajani (M19) vs Liliana (M19)".
-matchup :: Game -> Text.Text
-matchup = Text.intercalate (Text.pack " vs ") . fmap deck . seats
-
--- | Who played, "You vs Bot"; in a shared game, each person by seat,
--- "Player 1 vs Player 2". Seat names are not implemented in a kept game
--- (#10692).
-players :: Game -> Text.Text
-players game = Text.intercalate (Text.pack " vs ") (zipWith named [1 ..] (seats game))
-  where
-    named n seat
-      | shared game && who seat /= MkBot = Wording.player Wording.unnamed (Command.idOf n)
-      | otherwise = Text.pack (whoName (who seat))
+-- | The game's title, by its format, if known, and its players' names
+-- (Name.labels): "Commander game versus Lucas", "Game versus Lucas and
+-- Yuki"; a game taking no seat's side, shared or imported, is "between"
+-- them all.
+title :: Game -> Text.Text
+title game =
+  let called = Name.labels [(Wording.player Wording.unnamed (Command.idOf n), seatName seat) | (n, seat) <- zip [1 ..] (seats game)]
+      sided = not (shared game) && any ((== MkYou) . who) (seats game)
+      (word, named) = if sided then (" versus ", [label | (seat, label) <- zip (seats game) called, who seat /= MkYou]) else (" between ", called)
+   in maybe (Text.pack "Game") (\f -> DeckBrowser.formatTitle f <> Text.pack " game") (format game) <> Text.pack word <> Wording.listing named
 
 -- | When the game ended on the page's clock then: "21 Nov 2026, 14:05".
 date :: Game -> String
@@ -258,8 +262,8 @@ civil days =
       month = if mp < 10 then mp + 3 else mp - 9
    in (yoe + era * 400 + (if month <= 2 then 1 else 0), month, day)
 
--- | A game as a row of a list: how it ended, the decks and their colours,
--- who played, its last turn and its date, then `actions`.
+-- | A game as a row of a list: how it ended, its 'title', the decks and
+-- their colours, its last turn and its date, then `actions`.
 row :: Game -> [Html.Html msg] -> Html.Html msg
 row game actions =
   Element.el
@@ -271,8 +275,9 @@ row game actions =
         "div"
         ["game-row-text"]
         []
-        [ Element.el "span" ["game-row-matchup"] [] (List.intersperse (Element.el "span" ["versus"] [] [Element.string " vs "]) (fmap seatOf (seats game))),
-          Element.el "span" ["muted", "game-row-meta"] [] [Element.text (players game), Element.string (" \x00b7 Turn " <> show (turns game) <> " \x00b7 " <> date game)]
+        [ Element.el "span" ["game-row-title"] [] [Element.text (title game)],
+          Element.el "span" ["game-row-matchup"] [] (List.intersperse (Element.el "span" ["versus"] [] [Element.string " vs "]) (fmap seatOf (seats game))),
+          Element.el "span" ["muted", "game-row-meta"] [] [Element.string ("Turn " <> show (turns game) <> " \x00b7 " <> date game)]
         ],
       Element.el "div" ["game-row-actions"] [] actions
     ]

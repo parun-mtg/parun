@@ -66,7 +66,7 @@ spec s = Spec.describe s "Parun.Web.Scenario" $ do
       Spec.assertEqWith s "when" (History.key imported, History.offset imported, History.build imported) (Text.pack "5", 60, Text.pack "build")
       Spec.assertEqWith s "turn" (History.turns imported) 7
       Spec.assertEqWith s "said" (History.said imported) []
-      Spec.assertEqWith s "seats" (History.seats imported) [History.MkSeat History.MkPerson (Text.pack deck) Nothing Set.empty | deck <- ["player1", "player2"]]
+      Spec.assertEqWith s "seats" (History.seats imported) [History.MkSeat History.MkPerson (Text.pack deck) Nothing Set.empty Nothing | deck <- ["player1", "player2"]]
       Spec.assertEqWith s "views the first seat" (History.viewerLabel imported) Nothing
 
     Spec.it s "keeps a board's scenario with each seat as the board stands" $ do

@@ -14,6 +14,7 @@ import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Name as Name
 
 spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.History" $ do
@@ -33,6 +34,12 @@ spec s = Spec.describe s "Parun.Web.History" $ do
       Spec.assertEqWith s "imported" (History.decode (History.encode game {History.imported = True})) (Right game {History.imported = True})
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "imported") (History.encode game))) "unwritten when played here"
 
+    Spec.it s "reads back seats' names and the format, a name not listed or reserved as none, and a summary kept before them as naming none" $ do
+      Spec.assertEqWith s "round trip" (History.decode (History.encode named)) (Right named)
+      Spec.assertBool s (not (Text.isInfixOf (Text.pack "seatName") (History.encode game))) "unwritten where none"
+      let doctored = Text.replace (Text.pack "\"seatName\":\"Lucas\"") (Text.pack "\"seatName\":\"Player 2\"") (History.encode named)
+      Spec.assertEqWith s "reserved" (fmap (fmap History.seatName . History.seats) (History.decode doctored)) (Right [Just (Name.MkTyped (Text.pack "Morgan")), Nothing])
+
     Spec.it s "refuses a summary missing its verdict" $ do
       Spec.assertBool s (either (const True) (const False) (History.decode (Text.pack "{\"ended\":1}"))) "refused"
 
@@ -50,7 +57,8 @@ spec s = Spec.describe s "Parun.Web.History" $ do
 
   Spec.describe s "lastPlayed" $ do
     Spec.it s "dates each deck the player played by the newest game, a bot's deck not at all" $ do
-      Spec.assertEq s (History.lastPlayed [game, game {History.ended = 5}]) (Map.singleton (Text.pack "sets/m19/ajani") 1795266300000)
+      Spec.assertEqWith s "unnamed" (History.lastPlayed [game, game {History.ended = 5}]) (Map.singleton (Text.pack "sets/m19/ajani") 1795266300000)
+      Spec.assertEqWith s "seats named" (History.lastPlayed [named]) (Map.singleton (Text.pack "sets/m19/ajani") 1795266300000)
 
   Spec.describe s "loaded" $ do
     Spec.it s "reads the games kept newest first, forgetting a summary that does not read and any past the cap" $ do
@@ -67,7 +75,7 @@ spec s = Spec.describe s "Parun.Web.History" $ do
 
   Spec.describe s "recordOf" $ do
     let finished verdict = Ending.MkFinished (Ending.MkEnding verdict [Text.pack "Player 1 wins."] scenario Seq.empty (PlayerId.MkPlayerId 0) False [(1, []), (6, []), (7, [])])
-        recorded = History.recordOf 1795266300000 60 (Text.pack "build") (History.seats game)
+        recorded = History.recordOf 1795266300000 60 (Text.pack "build") (History.seats game) Nothing
     Spec.it s "keeps a game that ended with a result, in the turn its trail last sampled" $ do
       Spec.assertEqWith s "won" (fmap fst (recorded (finished Ending.MkWon))) (Just game {History.verdict = Ending.MkWon, History.turns = 7})
       Spec.assertEqWith s "the scenario" (fmap snd (recorded (finished Ending.MkDrawn))) (Just scenario)
@@ -83,13 +91,30 @@ spec s = Spec.describe s "Parun.Web.History" $ do
 
   Spec.describe s "seatNames" $ do
     Spec.it s "names each seat as the game did, whoever played it" $ do
-      let bots = game {History.seats = History.seats game <> [History.MkSeat History.MkBot (Text.pack "Vivien (M19)") Nothing Set.empty]}
-          guest = game {History.seats = History.MkSeat History.MkPerson (Text.pack "Vivien (M19)") Nothing Set.empty : History.seats game}
-          shared = bots {History.seats = take 1 (History.seats bots) <> [History.MkSeat History.MkHere (Text.pack "Vivien (M19)") Nothing Set.empty] <> drop 2 (History.seats bots)}
+      let bots = game {History.seats = History.seats game <> [History.MkSeat History.MkBot (Text.pack "Vivien (M19)") Nothing Set.empty Nothing]}
+          guest = game {History.seats = History.MkSeat History.MkPerson (Text.pack "Vivien (M19)") Nothing Set.empty Nothing : History.seats game}
+          shared = bots {History.seats = take 1 (History.seats bots) <> [History.MkSeat History.MkHere (Text.pack "Vivien (M19)") Nothing Set.empty Nothing] <> drop 2 (History.seats bots)}
       Spec.assertEqWith s "two seats" (History.seatNames game) (Map.fromList [(Text.pack "player1", Text.pack "You"), (Text.pack "player2", Text.pack "Player 2")])
       Spec.assertEqWith s "two bots" (History.seatNames bots) (Map.fromList [(Text.pack "player1", Text.pack "You"), (Text.pack "player2", Text.pack "Player 2"), (Text.pack "player3", Text.pack "Player 3")])
       Spec.assertEqWith s "a shared screen's" (History.seatNames shared) (Map.fromList [(Text.pack "player1", Text.pack "Player 1"), (Text.pack "player2", Text.pack "Player 2"), (Text.pack "player3", Text.pack "Player 3")])
+      Spec.assertEqWith s "named" (History.seatNames named) (Map.fromList [(Text.pack "player1", Text.pack "You"), (Text.pack "player2", Text.pack "Lucas")])
       Spec.assertEqWith s "a guest's" (History.seatNames guest) (Map.fromList [(Text.pack "player1", Text.pack "Player 1"), (Text.pack "player2", Text.pack "You"), (Text.pack "player3", Text.pack "Player 3")])
+
+  Spec.describe s "title" $ do
+    Spec.it s "names the format, if known, and the opponents by name, else by seat" $ do
+      let more = named {History.seats = History.seats named <> [seat "Yuki", seat "Theo"]}
+          seat name = History.MkSeat History.MkBot (Text.pack "Vivien (M19)") Nothing Set.empty (Name.listed (Text.pack name))
+      Spec.assertEqWith s "one" (History.title named) (Text.pack "Commander game versus Lucas")
+      Spec.assertEqWith s "unknown format, unnamed" (History.title game) (Text.pack "Game versus Player 2")
+      Spec.assertEqWith s "three" (History.title more {History.format = Nothing}) (Text.pack "Game versus Lucas, Yuki and Theo")
+      Spec.assertEqWith s "a guest's" (History.title named {History.seats = reverse (History.seats named)}) (Text.pack "Commander game versus Lucas")
+
+    Spec.it s "tells seats sharing a name apart by number, and names everyone in a game taking no side" $ do
+      let twice = named {History.seats = History.seats named <> [History.MkSeat History.MkBot (Text.pack "Vivien (M19)") Nothing Set.empty (Name.listed (Text.pack "Lucas"))]}
+          shared = named {History.seats = take 1 (History.seats named) <> [(History.seats named !! 1) {History.who = History.MkHere}]}
+      Spec.assertEqWith s "twice" (History.title twice) (Text.pack "Commander game versus Lucas (seat 2) and Lucas (seat 3)")
+      Spec.assertEqWith s "shared" (History.title shared) (Text.pack "Commander game between Morgan and Lucas")
+      Spec.assertEqWith s "imported" (History.title game {History.imported = True, History.seats = [seat {History.who = History.MkPerson} | seat <- History.seats game]}) (Text.pack "Game between Player 1 and Player 2")
 
   Spec.describe s "date" $ do
     Spec.it s "tells the day and time on the page's clock then" $ do
@@ -103,23 +128,28 @@ spec s = Spec.describe s "Parun.Web.History" $ do
       Spec.assertEqWith s "behind it, across a leap day" (History.fileName game {History.ended = 1709251140000, History.offset = -300}) (Text.pack "parun-game-2024-02-29-185900.json")
 
   Spec.describe s "row" $ do
-    Spec.it s "says how it ended, the decks and who played them, its turn and date" $ do
+    Spec.it s "says how it ended, its title, the decks, its turn and date" $ do
       let page = Html.toText (History.row game [])
           has :: (Stack.HasCallStack) => String -> m ()
           has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
       has "<span class=\"result lost\">Lost</span>"
       has "Ajani (M19)"
       has "Liliana (M19)"
-      has "You vs Bot \x00b7 Turn 9 \x00b7 21 Nov 2026, 14:05"
+      has "<span class=\"game-row-title\">Game versus Player 2</span>"
+      has ">Turn 9 \x00b7 21 Nov 2026, 14:05<"
 
     Spec.it s "says a game imported is one, not how it ended" $ do
       let page = Html.toText (History.row game {History.imported = True} [])
       Spec.assertBool s (Text.isInfixOf (Text.pack ">Imported</span>") page) (Text.unpack page)
 
     Spec.it s "names a shared screen's winner and players without taking a seat's side" $ do
-      let page = Html.toText (History.row game {History.verdict = Ending.MkWonBy (PlayerId.MkPlayerId 1), History.seats = History.seats game <> [History.MkSeat History.MkHere (Text.pack "Vivien (M19)") Nothing Set.empty]} [])
+      let page = Html.toText (History.row game {History.verdict = Ending.MkWonBy (PlayerId.MkPlayerId 1), History.seats = History.seats game <> [History.MkSeat History.MkHere (Text.pack "Vivien (M19)") Nothing Set.empty Nothing]} [])
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"result drawn\">Player 2 won</span>") page) (Text.unpack page)
-      Spec.assertBool s (Text.isInfixOf (Text.pack "Player 1 vs Bot vs Player 3 \x00b7 Turn 9") page) (Text.unpack page)
+      Spec.assertBool s (Text.isInfixOf (Text.pack "Game between Player 1, Player 2 and Player 3") page) (Text.unpack page)
+
+    Spec.it s "names a shared screen's winner by name" $ do
+      let page = Html.toText (History.row named {History.verdict = Ending.MkWonBy (PlayerId.MkPlayerId 1), History.seats = take 1 (History.seats named) <> [(History.seats named !! 1) {History.who = History.MkHere}]} [])
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"result drawn\">Lucas won</span>") page) (Text.unpack page)
 
 game :: History.Game
 game =
@@ -131,11 +161,17 @@ game =
       History.turns = 9,
       History.said = [Text.pack "Player 1 wins."],
       History.seats =
-        [ History.MkSeat History.MkYou (Text.pack "Ajani (M19)") (Just (Text.pack "sets/m19/ajani")) (Set.singleton Color.White),
-          History.MkSeat History.MkBot (Text.pack "Liliana (M19)") (Just (Text.pack "sets/m19/liliana")) (Set.singleton Color.Black)
+        [ History.MkSeat History.MkYou (Text.pack "Ajani (M19)") (Just (Text.pack "sets/m19/ajani")) (Set.singleton Color.White) Nothing,
+          History.MkSeat History.MkBot (Text.pack "Liliana (M19)") (Just (Text.pack "sets/m19/liliana")) (Set.singleton Color.Black) Nothing
         ],
+      History.format = Nothing,
       History.imported = False
     }
+
+-- The game under Commander, the player having typed a name and the bot
+-- holding a listed one.
+named :: History.Game
+named = game {History.format = Just (Text.pack "commander"), History.seats = zipWith (\seat name -> seat {History.seatName = name}) (History.seats game) [Name.chosen (Text.pack "Morgan"), Name.listed (Text.pack "Lucas")]}
 
 -- A scenario file whose last entry is on turn 7.
 scenario :: Text.Text

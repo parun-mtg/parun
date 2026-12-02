@@ -36,6 +36,7 @@ spec s = Spec.describe s "Parun.Web.Join" $ do
       let screen = (Join.update (Join.MkPick mine) Text.empty decked) {Join.places = [place "Player 1" (Just False) False, place "You" (Just False) False, (place "Player 3" Nothing True) {Link.deck = Link.MkRandom}, (place "Player 4" (Just False) False) {Link.deck = Link.MkChoosing}]}
       Spec.assertEq s (Join.labels screen) (fmap Text.pack ["Player 1's deck", "Mine", "Random deck", "Choosing a deck"])
       Spec.assertBool s (Text.isInfixOf (Text.pack "Player 1's deck") (Html.toText (Join.view screen {Join.connected = True}))) "shown"
+      Spec.assertEqWith s "by the seat's name" (take 1 (Join.labels screen {Join.places = (place "Player 1" (Just False) False) {Link.who = Just (Text.pack "Lucas")} : drop 1 (Join.places screen)})) [Text.pack "Lucas's deck"]
   Spec.describe s "names" $ do
     Spec.it s "names you as picked or typed, and calls your seat You whatever it is sent" $ do
       let named = Join.update Join.MkName (Text.pack "Maya") (Join.new Route.MkGathering)

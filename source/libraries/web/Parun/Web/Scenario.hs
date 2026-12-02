@@ -55,7 +55,7 @@ importedOf :: Integer -> Integer -> Text.Text -> Scenario.Type.Scenario -> Histo
 importedOf at ahead build scenario =
   let lastTurn = maybe 0 (When.turn . Timed.when) (Seq.lookup (Seq.length timeline - 1) timeline)
       timeline = Scenario.Type.timeline scenario
-   in History.MkGame at ahead build Ending.MkStopped lastTurn [] [History.MkSeat History.MkPerson deck Nothing Set.empty | deck <- placesOf Nothing scenario] True
+   in History.MkGame at ahead build Ending.MkStopped lastTurn [] [History.MkSeat History.MkPerson deck Nothing Set.empty Nothing | deck <- placesOf Nothing scenario] Nothing True
 
 -- | Each seat and the name the scenario gives it, in seating order.
 seatsOf :: Scenario.Type.Scenario -> [(PlayerId.PlayerId, Text.Text)]

@@ -214,10 +214,9 @@ follow shell next =
     Navigate.MkToPlayOn game -> playOnLobby shell game False >>= follow shell
     Navigate.MkToPlayedOn game -> playOnFrom shell game Map.empty Nothing >>= follow shell
     Navigate.MkToJoin stage code -> joinGame shell stage code >>= follow shell
-    -- Every link of a game picked up is down, so any number serves. Seat
-    -- names are not implemented in a game picked up (#10692).
+    -- Every link of a game picked up is down, so any number serves.
     Navigate.MkToRestore kept -> case Link.origin kept of
-      Link.MkLobby dealt -> play shell (Link.seats dealt) [] (Link.settings dealt) (Link.clock dealt) (Map.fromList [(i, i) | i <- Link.invited dealt]) (Link.locals dealt) (Just kept) >>= follow shell
+      Link.MkLobby dealt -> play shell (Link.seats dealt) (Link.names dealt) (Link.settings dealt) (Link.clock dealt) (Map.fromList [(i, i) | i <- Link.invited dealt]) (Link.locals dealt) (Just kept) >>= follow shell
       Link.MkReplayed game -> playOnFrom shell game Map.empty (Just kept) >>= follow shell
 
 -- | A new lobby with this deck yours, else the deck you chose last, if any.
@@ -828,7 +827,7 @@ play shell seats names settings clock invited here resuming = do
       -- Rematch leads to offers that.
       Monad.forM_ resuming $ \game -> IORef.writeIORef (opponent shell) (Link.bots game)
       bots <- IORef.readIORef (opponent shell)
-      Monad.when (Maybe.isNothing resuming) . Browser.keepGame $ Link.saved (build shell) (Link.MkSaved seed (Link.MkLobby (Link.MkDealt seats (Map.keys invited) here settings clock)) bots [] Nothing)
+      Monad.when (Maybe.isNothing resuming) . Browser.keepGame $ Link.saved (build shell) (Link.MkSaved seed (Link.MkLobby (Link.MkDealt seats names (Map.keys invited) here settings clock)) bots [] Nothing)
       parsed <- foldMap LazyMap.elems . cards <$> IORef.readIORef (loaded shell)
       ended <- Hotseat.game (page shell) reg parsed (tableOf shell) (level shell) bots (Hotseat.MkDealt settings (fmap (Bifunctor.first Text.unpack) seats)) names clock (PlayerId.MkPlayerId 0) Set.empty (remotes guests) (heeds guests) (Map.mapKeys Lobby.seatOf here) seed (foldMap Link.replies resuming) (resuming >>= Link.running) (\reply clocks -> Browser.keepReply (Link.savedReply (reply, clocks))) Browser.retractReply (Browser.keepRunning . Link.savedRunning) (decides guests) (tellAll guests) (leaveFor shell (Name.naming names) chosen [DeckBrowser.label (DeckBrowser.titleIn seat) name | seat@(name, _) <- NonEmpty.toList seats])
       Browser.forgetGame
@@ -837,14 +836,15 @@ play shell seats names settings clock invited here resuming = do
         Right Ending.MkAbandoned -> stopped [Text.pack "The host gave the game up."] >> IORef.readIORef chosen
         Right played@(Ending.MkFinished ending) -> do
           (named', listed') <- deckColouring shell
-          let seatOf' (i, seat@(name, contents))
-                | i == 0 = History.MkSeat History.MkYou (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name)
+          let seatOf' (i, (seat@(name, contents), called))
+                | i == 0 = History.MkSeat History.MkYou (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name) called
                 -- A guest's deck, which may share a name with another of
-                -- this browser's, is coloured by its own list.
-                | Map.member (i - 1) invited = History.MkSeat History.MkPerson (DeckBrowser.label (DeckBrowser.titleIn seat) name) Nothing (listed' contents)
-                | Just sitting <- Map.lookup (i - 1) here = History.MkSeat (if sitting == Link.MkHandedOver then History.MkHere else History.MkPerson) (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name)
-                | otherwise = History.MkSeat History.MkBot (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name)
-          kept <- remember shell (fmap seatOf' (zip [0 :: Int ..] (NonEmpty.toList seats))) played
+                -- this browser's, is coloured by its own list, and named
+                -- by its seat.
+                | Map.member (i - 1) invited = History.MkSeat History.MkPerson (Link.seatDeck (Name.naming names) (Lobby.seatOf (i - 1))) Nothing (listed' contents) called
+                | Just sitting <- Map.lookup (i - 1) here = History.MkSeat (if sitting == Link.MkHandedOver then History.MkHere else History.MkPerson) (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name) called
+                | otherwise = History.MkSeat History.MkBot (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name) called
+          kept <- remember shell (fmap seatOf' (zip [0 :: Int ..] (zip (NonEmpty.toList seats) (names <> repeat Nothing)))) (Foldable.asum (fmap (DeckList.formatOf . snd) seats)) played
           down <- downSeats guests
           let lost = [i | i <- Map.keys invited, Set.member (Lobby.seatOf i) down]
               go said = do
@@ -870,13 +870,13 @@ play shell seats names settings clock invited here resuming = do
 endingScreen :: Naming.Naming -> Maybe Text.Text -> Ending.Ending -> Html.Html Screen.Event
 endingScreen called kept = Bar.framed Screen.MkNav (Just Bar.MkPlay) . fmap Screen.MkEnding . Ending.view called (Maybe.isJust kept)
 
--- | Keeps a game this page played among these seats, once it is over with
--- a result (History.recordOf), dropping the oldest kept past the cap; the
--- key it is kept by, if it is.
-remember :: Shell -> [History.Seat] -> Ending.Played -> IO (Maybe Text.Text)
-remember shell seats played = do
+-- | Keeps a game this page played among these seats, under this format, if
+-- known, once it is over with a result (History.recordOf), dropping the
+-- oldest kept past the cap; the key it is kept by, if it is.
+remember :: Shell -> [History.Seat] -> Maybe Text.Text -> Ending.Played -> IO (Maybe Text.Text)
+remember shell seats format played = do
   (at, ahead) <- Browser.clock
-  Monad.forM (History.recordOf at ahead (build shell) seats played) $ \(game, scenario) -> do
+  Monad.forM (History.recordOf at ahead (build shell) seats format played) $ \(game, scenario) -> do
     (kept, dropped) <- History.adding game <$> IORef.readIORef (finished shell)
     Browser.keepPlayed (History.key game) (History.encode game) scenario
     mapM_ (Browser.forgetPlayed . History.key) dropped
@@ -1059,8 +1059,7 @@ joinGame shell stage offer = do
     -- Your name, where it is on the list, and the deck chosen, sent to the
     -- host.
     hello current = do
-      files <- Maybe.fromMaybe Map.empty . deckFiles <$> IORef.readIORef (loaded shell)
-      contents <- traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (Join.picked current >>= flip Map.lookup files)
+      contents <- maybe (pure Nothing) (deckText shell) (Join.picked current)
       Link.send hostChannel (Link.MkHello (Join.yourName current >>= Name.onWire) contents)
     -- The game as this seat, its log starting from what the host says it
     -- has seen, once the registry is built for the cards' text; then its
@@ -1081,11 +1080,13 @@ joinGame shell stage offer = do
             Ending.MkAbandoned -> Browser.linkClose n >> IORef.readIORef chosen
             Ending.MkFinished ending -> do
               palette' <- palette <$> IORef.readIORef (loaded shell)
-              let placed (place, deck)
-                    | Link.yours place = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current))
-                    | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place)
-                    | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place)
-              kept <- remember shell (fmap placed (zip (Join.places current) (Join.labels current))) played
+              -- The game's format, as your own deck's header names it.
+              format <- DeckList.formatOf . Maybe.fromMaybe Text.empty <$> maybe (pure Nothing) (deckText shell) (Join.picked current)
+              let placed (place, (deck, called))
+                    | Link.yours place = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current)) called
+                    | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place) called
+                    | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place) called
+              kept <- remember shell (fmap placed (zip (Join.places current) (zip (Join.labels current) (Join.seatNames current)))) format played
               let back = Join.rematched current
                   ended closed = do
                     Browser.display (page shell) (endingScreen (Name.naming (Join.seatNames current)) kept ending)
@@ -1258,10 +1259,10 @@ playOnFrom shell game invited resuming = opened shell (Link.replayed game) $ \re
 -- if it is one, and its scenario, handed on once loaded, a message shown
 -- meanwhile; else why either did not load. A scenario is titled from its
 -- description and described by its rules citation (Web.Replay.titled); a
--- game finished here waits on no scenarios, and is described by a note
--- where another build played it (History.drift); how it ended waits for
--- the replay's end (Replay.viewer); one imported keeps its file's
--- description.
+-- game finished here is titled by its format and players (History.title),
+-- waits on no scenarios, and is described by a note where another build
+-- played it (History.drift); how it ended waits for the replay's end
+-- (Replay.viewer); one imported keeps its file's description.
 opened :: Shell -> Web.Replay.Source -> (Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> IO Navigate.Next) -> IO Navigate.Next
 opened shell source continue = do
   Browser.display (page shell) (message ["Loading the cards\x2026"])
@@ -1282,8 +1283,8 @@ opened shell source continue = do
           (Nothing, _) -> notice shell [Text.pack "That game is no longer kept here."]
           (_, Left problem) -> notice shell [Text.pack "The game kept does not decode:", problem]
           (Just g, Right scenario)
-            | History.imported g -> continue reg (History.matchup g) (Just g) scenario
-            | otherwise -> continue reg (History.matchup g) (Just g) scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (build shell) g)}
+            | History.imported g -> continue reg (History.title g) (Just g) scenario
+            | otherwise -> continue reg (History.title g) (Just g) scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (build shell) g)}
 
 -- | Why a game could not be played, until the player goes home.
 notice :: Shell -> [Text.Text] -> IO Navigate.Next

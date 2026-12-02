@@ -96,14 +96,16 @@ yourDeck screen = case picked screen of
   Nothing -> Text.pack "The deck you played" <$ List.find (\p -> Link.yours p && Link.deck p /= Link.MkChoosing) (places screen)
 
 -- | Each place's deck as this screen names it, in seat order: yours by its
--- name here ('yourDeck'), every other by its seat (Link.deckLabel), since
--- the host sends no deck's name.
+-- name here ('yourDeck'), every other by its seat as 'seatNames' names it
+-- (Link.deckLabel), since the host sends no deck's name.
 labels :: Join -> [Text.Text]
 labels screen =
-  [ if Link.yours p then Maybe.fromMaybe (Link.deckLabel pid Link.MkChoosing) (yourDeck screen) else Link.deckLabel pid (Link.deck p)
+  [ if Link.yours p then Maybe.fromMaybe (Link.deckLabel called pid Link.MkChoosing) (yourDeck screen) else Link.deckLabel called pid (Link.deck p)
   | (n, p) <- zip [0 :: Int ..] (places screen),
     let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating n)
   ]
+  where
+    called = Name.naming (seatNames screen)
 
 -- | Each place's name, in seat order: yours as this screen gives it
 -- ('yourName'), every other's as the host tells it (Link.who).
