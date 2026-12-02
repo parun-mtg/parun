@@ -69,7 +69,7 @@ data Seat = MkSeat
     -- asked while unanswered, which the next carries
     -- (Web.Question.replaced); none since a hand-off.
     onScreen :: Maybe (Maybe Request.Request, Web.Question.Screen),
-    -- | What the page calls each seat (#10659).
+    -- | What the page calls each seat (Web.Name.naming).
     names :: Naming.Naming
   }
 

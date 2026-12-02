@@ -1215,8 +1215,9 @@ offered lobby = if choosing lobby == MkMine then decks lobby else opponents lobb
 shown :: Lobby -> [Text.Text]
 shown lobby = DeckBrowser.shown (offered lobby) (browser lobby)
 
--- | A seat's name, as the game will call it (Parun.Play.Wording.player):
--- "You", else "Player 2" by its seat, whoever plays it.
+-- | A seat's name, as the game calls an unnamed one
+-- (Parun.Play.Wording.player): "You", else "Player 2" by its seat, whoever
+-- plays it.
 seatName :: Slot -> String
 seatName slot = case slot of
   MkMine -> "You"
