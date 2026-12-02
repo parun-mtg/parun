@@ -1027,14 +1027,17 @@ main.home .recent-games,
   min-width: 0;
 }
 
-.game-row-matchup {
+.game-row-title {
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.game-row-matchup {
   overflow-wrap: anywhere;
 }
 
 .game-row-matchup .versus {
   color: var(--muted);
-  font-weight: 400;
 }
 
 .game-row-deck .pips {

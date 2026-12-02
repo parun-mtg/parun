@@ -748,6 +748,8 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "the list heard" (Lobby.guestDeck =<< Map.lookup 0 (Lobby.invites heard)) (Just (Text.pack "20 Forest\n"))
       Spec.assertBool s (not (any secret [Text.pack (show heard), Html.toText (Lobby.view heard), Text.pack (show (Lobby.placesFor (const Set.empty) (const Set.empty) 0 heard))])) "the name nowhere"
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"seat-deck-name\">Player 2's deck</span>") (Html.toText (Lobby.view heard))) "the seat card naming it by the seat"
+      let lucas = either (const connected) (\told -> Lobby.heard 0 told connected) (Link.decode (Text.pack "b") (Text.replace (Text.pack "Secret Brew") (Text.pack "Lucas") line))
+      Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"seat-deck-name\">Lucas's deck</span>") (Html.toText (Lobby.view lucas))) "by the seat's name"
       Spec.assertEqWith s "dealt by the seat" (Lobby.guestSeat 0 (Text.pack "20 Forest\n")) (Text.pack "Player 2's deck", Text.pack "Name: Player 2's deck\n20 Forest\n")
 
     Spec.it s "starts once every player invited is connected and ready, waiting on no deck of theirs" $ do

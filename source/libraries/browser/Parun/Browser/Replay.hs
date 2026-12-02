@@ -67,8 +67,8 @@ data Exit
 -- finished here, `played`, else the first), replayed afresh at each
 -- position the page goes to, each told to `moved`, until the page leaves
 -- it, stepping on by itself while played, until the end; a game finished
--- here names each seat by who played it (History.seatNames), and says how
--- it ended at the end; a scenario names each by its number, and its lines
+-- here names each seat by who played it (History.seatNames) and by its
+-- name (History.naming), and says how it ended at the end; a scenario names each by its number, and its lines
 -- name each as the table does (Web.Replay.tableNames). The state at each
 -- position a turn begins is kept once reached, and the log each seat read
 -- through it once read, for the log of every later position
@@ -77,8 +77,6 @@ data Exit
 -- While no tap waits, the runs go on ahead a few positions at a time, so a
 -- later position is kept before it is asked for; a step's taps
 -- queued while the engine works add up to one move.
---
--- Seat names are not implemented in a replay (#10692).
 viewer :: Browser.Page Screen.Event -> (Natural.Type.Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> Natural.Type.Natural -> IO Exit
 viewer page moved registry name played scenario given = do
   kept <- IORef.newIORef Map.empty
@@ -88,10 +86,11 @@ viewer page moved registry name played scenario given = do
   let count = Natural.length (Scenario.Type.timeline scenario)
       labelled = Web.Scenario.seatsOf scenario
       names = foldMap History.seatNames played
-      seats = Web.Replay.seatsNamed Wording.unnamed names labelled
+      called = maybe Wording.unnamed History.naming played
+      seats = Web.Replay.seatsNamed called names labelled
       -- A game finished here names its seats by who played them; a
       -- scenario's lines name them as the table does to the seat viewed as.
-      lineNames viewing = if Maybe.isJust played then names else Web.Replay.tableNames Wording.unnamed viewing labelled
+      lineNames viewing = if Maybe.isJust played then names else Web.Replay.tableNames called viewing labelled
       seen = played >>= History.viewerLabel
       lookUp = Identity.runIdentity . Interpreter.chosenCard registry
       starts = Web.Replay.turnStarts (Foldable.toList (Scenario.Type.timeline scenario))
@@ -137,12 +136,12 @@ viewer page moved registry name played scenario given = do
           Just through -> pure through
           Nothing -> do
             state <- stateAt s
-            let through = maybe logged (Web.Replay.readOn Wording.unnamed logged . pure . PlayerView.Engine.viewFor viewing) state
+            let through = maybe logged (Web.Replay.readOn called logged . pure . PlayerView.Engine.viewFor viewing) state
             through <$ IORef.modifyIORef' logs (Map.insert (viewing, s) through)
       go playing at stop viewing reading = do
         earlier <- earlierOf viewing at
         let frame = (Web.Scenario.frameOf lookUp (lineNames viewing) name scenario seats count playing at stop viewing reading) {Web.Replay.earlier = earlier, Web.Replay.outcome = outcome, Web.Replay.kept = fmap History.key played}
-        Browser.display page . fmap Screen.MkReplay $ Web.Replay.view Wording.unnamed frame
+        Browser.display page . fmap Screen.MkReplay $ Web.Replay.view called frame
         (tapped, value) <- awaiting
         let moveTo target = if target == at then go playing at stop viewing Nothing else reach target >>= \next -> go (playing && target < count) target next viewing Nothing
             readingOf object pinned = do

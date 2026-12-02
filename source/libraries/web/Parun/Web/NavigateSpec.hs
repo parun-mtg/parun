@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
       branch = Link.playedOn cast 3 (PlayerId.MkPlayerId 1)
       kept origin = Link.MkSaved (Key.Type.UnsafeKey (Seq.fromList [1, 2, 3, 4, 5, 6, 7, 8])) origin Map.empty [] Nothing
       dealt :: Link.Origin
-      dealt = Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(deck, Text.pack "20 Forest\n")]) [] Map.empty GameSettings.plain Nothing)
+      dealt = Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(deck, Text.pack "20 Forest\n")]) [] [] Map.empty GameSettings.plain Nothing)
 
   Spec.describe s "nextOf" $ do
     Spec.it s "plays a replay on from its lobby, the host at the first seat" $ do

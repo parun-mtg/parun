@@ -152,18 +152,18 @@ placeLabels places =
       Nothing -> label
       Just (n, crowned) -> label <> Text.pack ", " <> Wording.team (TeamId.MkTeamId n) <> Text.pack (if crowned then ", emperor" else "")
 
--- | Another browser's deck as this one names it: by its seat, never by
--- what its player wrote.
-seatDeck :: PlayerId.PlayerId -> Text.Text
-seatDeck pid = Wording.player Wording.unnamed pid <> Text.pack "'s deck"
+-- | Another browser's deck as this one names it: by its seat, as `called`
+-- names the seat, never by what its player wrote.
+seatDeck :: Naming.Naming -> PlayerId.PlayerId -> Text.Text
+seatDeck called pid = Wording.player called pid <> Text.pack "'s deck"
 
 -- | A place's deck as the guest is shown it, the place seating `pid`:
--- another's by its seat ('seatDeck').
-deckLabel :: PlayerId.PlayerId -> Deck -> Text.Text
-deckLabel pid d = case d of
+-- another's by its seat, as `called` names it ('seatDeck').
+deckLabel :: Naming.Naming -> PlayerId.PlayerId -> Deck -> Text.Text
+deckLabel called pid d = case d of
   MkChoosing -> Text.pack "Choosing a deck"
   MkRandom -> Text.pack "Random deck"
-  MkChosen -> seatDeck pid
+  MkChosen -> seatDeck called pid
 
 -- | A message as a line, stamped with the build that sends it.
 encode :: Text.Text -> Message -> Text.Text
@@ -481,13 +481,14 @@ fillingFromToken token = case Text.unpack <$> Text.splitOn (Text.pack "-") token
   _ -> Nothing
 
 -- | A game dealt from the lobby: each seat's deck as a label and its list's
--- text (the host's first), the bots' slots players were invited to, those
--- played on the host's screen and how, the options the game is played with
--- (CR 800.2) but its format, which its lists' headers name, and the
--- minutes each seat a person plays has on its clock (Parun.Web.Clock), if
--- timed.
+-- text (the host's first), each seat's name (Parun.Web.Name), if any, the
+-- bots' slots players were invited to, those played on the host's screen
+-- and how, the options the game is played with (CR 800.2) but its format,
+-- which its lists' headers name, and the minutes each seat a person plays
+-- has on its clock (Parun.Web.Clock), if timed.
 data Dealt = MkDealt
   { seats :: NonEmpty.NonEmpty (Text.Text, Text.Text),
+    names :: [Maybe Name.Name],
     invited :: [Int],
     locals :: Map.Map Int Sitting,
     settings :: GameSettings.GameSettings,
@@ -517,6 +518,7 @@ saved build game =
         MkLobby dealt ->
           let slots sitting = Value.array [Value.integer (toInteger i) | (i, how) <- Map.toList (locals dealt), how == sitting]
            in [ Value.pair "seats" (Value.array (fmap seat (NonEmpty.toList (seats dealt)))),
+                Value.pair "names" (Value.array (fmap (maybe Value.null (Value.text . Name.text)) (names dealt))),
                 Value.pair "invited" (Value.array (fmap (Value.integer . toInteger) (invited dealt))),
                 Value.pair "locals" (slots MkHandedOver),
                 Value.pair "yours" (slots MkYours),
@@ -612,10 +614,11 @@ unsaved build kept = case Text.lines kept of
     dealt header = do
       listed <- Common.field "seats" header >>= Common.asArray >>= traverse seat
       decks <- maybe (Left (Text.pack "no seats")) Right (NonEmpty.nonEmpty listed)
+      called <- Common.field "names" header >>= Codec.decode (Common.list (Common.maybe Common.text))
       let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger >=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
       slots <- slotsAt "invited"
       handed <- slotsAt "locals"
       played <- slotsAt "yours"
       options <- Common.field "settings" header >>= Codec.decode Codec.GameSettings.codec
       timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
-      pure (MkLobby (MkDealt decks slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
+      pure (MkLobby (MkDealt decks (fmap (>>= Name.chosen) called) slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
