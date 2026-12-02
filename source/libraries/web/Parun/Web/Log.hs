@@ -16,6 +16,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Moved as Moved
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerId as PlayerId
@@ -49,19 +50,19 @@ data Weight
 -- entries) moved past them: the rest of last turn's, where the seat last read during it,
 -- then a heading for this turn and its entries, those the turn's log holds
 -- from before the first turn (CR 103) under a heading of their own.
-unseen :: Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
-unseen seen view =
+unseen :: Naming.Naming -> Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
+unseen naming seen view =
   let mark = (PlayerView.viewer view, PlayerView.game view)
       turn = PlayerView.turn view
       entries = PlayerView.witnessed view
       before = pregame view
       (opening, played) = List.genericSplitAt before entries
       -- This turn's entries from the nth on, its heading where the turn began.
-      from n = told view (List.genericDrop n opening) <> [MkTurn turn (PlayerView.active view) | PlayerView.begun view, n <= before] <> told view (List.genericDrop (n `less` before) played)
+      from n = told naming view (List.genericDrop n opening) <> [MkTurn turn (PlayerView.active view) | PlayerView.begun view, n <= before] <> told naming view (List.genericDrop (n `less` before) played)
       missed = case Map.lookup mark seen of
         Just (t, n)
           | t == turn -> from n
-          | t + 1 == turn -> told view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
+          | t + 1 == turn -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
         _ -> [MkPregame | before > 0 || not (PlayerView.begun view)] <> from 0
    in (Map.insert mark (turn, Natural.length entries) seen, missed)
   where
@@ -90,15 +91,15 @@ appended logged later = case (Seq.viewr logged, later) of
 
 -- | The entries as Wording.events tells them, each run of minor or major
 -- ones told together so draws still group.
-told :: PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Entry]
-told view logged =
+told :: Naming.Naming -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Entry]
+told naming view logged =
   let reader = Just (PlayerView.viewer view)
       tell run = case run of
-        first : _ -> concatMap (entries (minor first)) (Wording.runs reader view run)
+        first : _ -> concatMap (entries (minor first)) (Wording.runs naming reader view run)
         [] -> []
       entries weight run = case Wording.manaRun view run of
         Just (pid, sources) -> [MkMana pid sources]
-        Nothing -> fmap (MkEvent weight) (Wording.sentences reader view run)
+        Nothing -> fmap (MkEvent weight) (Wording.sentences naming reader view run)
    in concatMap tell (List.groupBy (\a b -> minor a == minor b) logged)
 
 -- | Minor: a resolving spell's move off the stack, which the board shows as
@@ -110,12 +111,12 @@ minor logged = case LoggedEvent.event logged of
 
 -- | The entries' sentences, for the end of the game and the newest-first
 -- summary; headings as "Turn 5: Player 2".
-sentence :: PlayerId.PlayerId -> Entry -> Text.Text
-sentence viewer entry = case entry of
+sentence :: Naming.Naming -> PlayerId.PlayerId -> Entry -> Text.Text
+sentence naming viewer entry = case entry of
   MkPregame -> Text.pack "Before the first turn"
-  MkTurn n active -> Text.pack ("Turn " <> show n <> ": ") <> (if active == viewer then Text.pack "your turn" else Wording.player active <> Text.pack "'s turn")
+  MkTurn n active -> Text.pack ("Turn " <> show n <> ": ") <> (if active == viewer then Text.pack "your turn" else Wording.player naming active <> Text.pack "'s turn")
   MkEvent _ t -> t
-  MkMana pid sources -> Wording.gotMana (Just viewer) pid sources
+  MkMana pid sources -> Wording.gotMana naming (Just viewer) pid sources
 
 -- | The entries less each heading with no event under it: a turn nothing
 -- has happened in yet, or one whose events a cut left out.
@@ -133,12 +134,12 @@ isTurn entry = case entry of
 -- | An entry as a list item; where `linked` names the objects the seat can
 -- read and what tapping one sends, each name in the entry becomes a link
 -- to that object's sheet.
-item :: PlayerId.PlayerId -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg) -> Bool -> Entry -> Html.Html msg
-item viewer linked fresh entry = case entry of
-  MkPregame -> Element.el "li" ["turn"] [] [Element.text (sentence viewer entry)]
-  MkTurn _ _ -> Element.el "li" ["turn"] [] [Element.text (sentence viewer entry)]
+item :: Naming.Naming -> PlayerId.PlayerId -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg) -> Bool -> Entry -> Html.Html msg
+item naming viewer linked fresh entry = case entry of
+  MkPregame -> Element.el "li" ["turn"] [] [Element.text (sentence naming viewer entry)]
+  MkTurn _ _ -> Element.el "li" ["turn"] [] [Element.text (sentence naming viewer entry)]
   MkEvent w t -> said (w == MkMinor) t
-  MkMana _ _ -> said False (sentence viewer entry)
+  MkMana _ _ -> said False (sentence naming viewer entry)
   where
     said isMinor t = Element.el "li" (["fresh" | fresh] <> ["minor" | isMinor]) [] (maybe (Mana.rich t) (\(known, reading) -> linking known reading t) linked)
 
@@ -147,14 +148,14 @@ item viewer linked fresh entry = case entry of
 -- entries left out (headed); `linked` says by an
 -- entry's position here what its names link to (item), `lit` by its place
 -- whether it is fresh.
-grouped :: PlayerId.PlayerId -> (Int -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg)) -> (Int -> Bool) -> Seq.Seq (Int, Entry) -> Html.Html msg
-grouped viewer linked lit entries =
+grouped :: Naming.Naming -> PlayerId.PlayerId -> (Int -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg)) -> (Int -> Bool) -> Seq.Seq (Int, Entry) -> Html.Html msg
+grouped naming viewer linked lit entries =
   let numbered = headed (\(_, _, e) -> e) (Foldable.toList (Seq.mapWithIndex (\j (i, e) -> (j, i, e)) entries))
       -- Runs each starting at a heading, the first perhaps without one.
       runs = List.groupBy (\_ (_, _, e) -> not (isTurn e)) numbered
       heading e = case e of
-        MkPregame -> [Element.el "h3" ["log-turn-heading"] [] [Element.text (sentence viewer e)]]
-        MkTurn n active -> [Element.el "h3" ["log-turn-heading"] [] [Element.text (Text.pack ("Turn " <> show n <> " \x00b7 ") <> (if active == viewer then Text.pack "You" else Wording.player active))]]
+        MkPregame -> [Element.el "h3" ["log-turn-heading"] [] [Element.text (sentence naming viewer e)]]
+        MkTurn n active -> [Element.el "h3" ["log-turn-heading"] [] [Element.text (Text.pack ("Turn " <> show n <> " \x00b7 ") <> (if active == viewer then Text.pack "You" else Wording.player naming active))]]
         MkEvent _ _ -> []
         MkMana _ _ -> []
       run items = case items of
@@ -162,7 +163,7 @@ grouped viewer linked lit entries =
           [ ( Text.pack (show i),
               Element.el "section" ["log-turn"] [] $
                 heading first
-                  <> [Element.keyed "ul" ["log-list"] [] [(Text.pack (show i'), item viewer (linked j) (lit i') e) | (j, i', e) <- items, not (isTurn e)]]
+                  <> [Element.keyed "ul" ["log-list"] [] [(Text.pack (show i'), item naming viewer (linked j) (lit i') e) | (j, i', e) <- items, not (isTurn e)]]
             )
           ]
         [] -> []
@@ -200,5 +201,5 @@ newestFirst entries =
    in Foldable.fold (fmap ordered turns)
 
 -- | The events among the entries, oldest first, to the viewer.
-events :: PlayerId.PlayerId -> Seq.Seq Entry -> [Text.Text]
-events viewer = fmap (sentence viewer) . filter (not . isTurn) . Foldable.toList
+events :: Naming.Naming -> PlayerId.PlayerId -> Seq.Seq Entry -> [Text.Text]
+events naming viewer = fmap (sentence naming viewer) . filter (not . isTurn) . Foldable.toList

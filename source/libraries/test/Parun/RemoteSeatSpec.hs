@@ -30,6 +30,7 @@ import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -157,7 +158,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "a whole game with a player on the host's screen: the lobby's options seat no bot there, and the screen is handed between the seats" $ do
     (outcome, inOrder, options) <- onOneScreen s registry
     let seats = fmap (Question.seat . Request.question) inOrder
-        handed = fmap (Html.content . Question.Web.handOff) (handedOver (Set.singleton S.alice) inOrder)
+        handed = fmap (Html.content . Question.Web.handOff Wording.unnamed) (handedOver (Set.singleton S.alice) inOrder)
     Spec.assertBool s (case outcome of Right (Result.Won _, _) -> True; _ -> False) ("finished: " <> show (fmap fst outcome))
     Spec.assertEqWith s "both seats asked on the one page" (ListUtils.nubOrd seats) [S.alice, S.bob]
     Spec.assertBool s (any (Text.isPrefixOf (Text.pack "Pass the screen to Player 2 to ")) handed && any (Text.isPrefixOf (Text.pack "Pass the screen to Player 1 to ")) handed) "handed each way, saying what is waiting"
@@ -166,7 +167,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "a whole goldfish game, both seats played by the one person at the screen: never handed over, each question naming its seat" $ do
     (outcome, inOrder, _) <- onOneScreen s registry
     let seats = fmap (Question.seat . Request.question) inOrder
-        named seat = [Html.content (Question.Web.view request Question.Web.blank {Question.Web.naming = True}) | request <- inOrder, Question.seat (Request.question request) == seat]
+        named seat = [Html.content (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.seatNamed = True}) | request <- inOrder, Question.seat (Request.question request) == seat]
     Spec.assertBool s (case outcome of Right (Result.Won _, _) -> True; _ -> False) ("finished: " <> show (fmap fst outcome))
     Spec.assertEqWith s "both seats asked on the one page" (ListUtils.nubOrd seats) [S.alice, S.bob]
     Spec.assertEqWith s "no hand-off" (length (handedOver (Set.fromList [S.alice, S.bob]) inOrder)) 0
@@ -187,7 +188,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "the game stops" (fmap fst outcome) (Left (Text.pack "end of input"))
     Spec.assertEqWith s "Player 2 out of time" (Clock.out after) (Just S.bob)
     Spec.assertEqWith s "each seat charged its own time" (Clock.left after, Clock.running after) (Map.fromList [(S.alice, 120), (S.bob, 0)], Nothing)
-    Spec.assertEqWith s "lost to Player 1" (fmap (fst . Ending.leftEarly 2 (Text.pack "ran out of time") S.bob . Just) [S.alice, S.bob]) [Ending.MkWon, Ending.MkLost]
+    Spec.assertEqWith s "lost to Player 1" (fmap (fst . Ending.leftEarly Wording.unnamed 2 (Text.pack "ran out of time") S.bob . Just) [S.alice, S.bob]) [Ending.MkWon, Ending.MkLost]
 
   Spec.it s "CR 104.3a / 800.4 a whole game of three on the clocks: Player 2's running out at its priority takes it out of the game, which plays on to a result" $ do
     matchup <- BotSpec.bears s registry
@@ -319,7 +320,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         Spec.assertBool s (fmap fst (Seq.lookup (Seq.length (Ending.sampledLives before) - 1) (Ending.sampledLives before)) > Just 1) "setup: the guest rejoins past turn 1"
       other -> Spec.assertBool s False ("the guest is sent again: " <> show other)
     -- The host's ending holds the game from its start (#9663).
-    told <- State.execStateT (Link.send (channel S.bob) (Link.MkEnd (Link.ending Ending.MkLost [] Text.empty S.bob False outcome (Map.findWithDefault Ending.unseen S.bob (hostSeen wire))))) wire
+    told <- State.execStateT (Link.send (channel S.bob) (Link.MkEnd (Link.ending Wording.unnamed Ending.MkLost [] Text.empty S.bob False outcome (Map.findWithDefault Ending.unseen S.bob (hostSeen wire))))) wire
     case Map.lookup S.bob (ended told) of
       Just (Link.MkEnded ending) -> do
         Spec.assertEqWith s "the guest's life chart starts on turn 1" (firstTurn (Ending.trail ending)) (Just 1)
@@ -373,7 +374,7 @@ wholeGame s matchup guests = do
   (outcome, wire) <- State.runStateT (hosted guests matchup) (MkWire Map.empty Map.empty Map.empty Map.empty 0 [] Map.empty Map.empty [] Map.empty Map.empty Map.empty)
   case outcome of
     Right (Result.Won _, _) -> do
-      let endingOf g = Link.ending Ending.MkStopped [Text.pack "over"] Text.empty g False outcome (Map.findWithDefault Ending.unseen g (hostSeen wire))
+      let endingOf g = Link.ending Wording.unnamed Ending.MkStopped [Text.pack "over"] Text.empty g False outcome (Map.findWithDefault Ending.unseen g (hostSeen wire))
       told <- State.execStateT (Monad.forM_ guests $ \g -> Link.send (channel g) (Link.MkEnd (endingOf g))) wire
       Spec.assertEqWith s "each guest is told how it ended" (ended told) (Map.fromList [(g, Link.MkEnded (endingOf g)) | g <- guests])
       -- The game ends on something no request follows: a guest's ending
@@ -551,7 +552,7 @@ page which request = State.modify' (\w -> w {asked = Map.insertWith (flip (<>)) 
 
 -- What each seat saw, with this view seen by its seat.
 seenBy :: PlayerView.PlayerView -> Map.Map PlayerId.PlayerId Ending.Seen -> Map.Map PlayerId.PlayerId Ending.Seen
-seenBy shown = Map.alter (Just . Ending.see shown . Maybe.fromMaybe Ending.unseen) (PlayerView.viewer shown)
+seenBy shown = Map.alter (Just . Ending.see Wording.unnamed shown . Maybe.fromMaybe Ending.unseen) (PlayerView.viewer shown)
 
 seen :: Request.Request -> (PlayerId.PlayerId, Maybe PlayerId.PlayerId)
 seen request = (Question.seat (Request.question request), fmap PlayerView.viewer (Request.view request))

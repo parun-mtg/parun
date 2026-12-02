@@ -29,6 +29,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Record as Record
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Reply as ScenarioReply
@@ -207,8 +208,8 @@ spec s registry = Spec.describe s "Record" $ do
           (kept, stop) <- Scenario.replay registry before (Just at) scenario
           pure (kept, views <> either (const []) (\reached -> [PlayerView.viewFor S.alice (Stop.state reached)]) stop)
     (_, views) <- Monad.foldM visit (Scenario.keeping, []) (Replay.turnStarts (Foldable.toList timeline) <> [Natural.length timeline])
-    let whole = Replay.logOf views
-    Spec.assertEqWith s "the log" (snd (Foldable.foldl' (\logged v -> Replay.readOn logged [v]) Replay.unread views)) whole
+    let whole = Replay.logOf Wording.unnamed views
+    Spec.assertEqWith s "the log" (snd (Foldable.foldl' (\logged v -> Replay.readOn Wording.unnamed logged [v]) Replay.unread views)) whole
     Spec.assertBool s (Seq.length whole > length views) "more entries than turns"
 
   Spec.it s "CR 404.3: a seat arranging its graveyard is asked again on replay" $ do

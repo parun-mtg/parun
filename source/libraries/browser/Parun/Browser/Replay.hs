@@ -77,6 +77,8 @@ data Exit
 -- While no tap waits, the runs go on ahead a few positions at a time, so a
 -- later position is kept before it is asked for; a step's taps
 -- queued while the engine works add up to one move.
+--
+-- Seat names are not implemented in a replay (#10692).
 viewer :: Browser.Page Screen.Event -> (Natural.Type.Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> Natural.Type.Natural -> IO Exit
 viewer page moved registry name played scenario given = do
   kept <- IORef.newIORef Map.empty
@@ -86,10 +88,10 @@ viewer page moved registry name played scenario given = do
   let count = Natural.length (Scenario.Type.timeline scenario)
       labelled = Web.Scenario.seatsOf scenario
       names = foldMap History.seatNames played
-      seats = Web.Replay.seatsNamed names labelled
+      seats = Web.Replay.seatsNamed Wording.unnamed names labelled
       -- A game finished here names its seats by who played them; a
       -- scenario's lines name them as the table does to the seat viewed as.
-      lineNames viewing = if Maybe.isJust played then names else Web.Replay.tableNames viewing labelled
+      lineNames viewing = if Maybe.isJust played then names else Web.Replay.tableNames Wording.unnamed viewing labelled
       seen = played >>= History.viewerLabel
       lookUp = Identity.runIdentity . Interpreter.chosenCard registry
       starts = Web.Replay.turnStarts (Foldable.toList (Scenario.Type.timeline scenario))
@@ -135,12 +137,12 @@ viewer page moved registry name played scenario given = do
           Just through -> pure through
           Nothing -> do
             state <- stateAt s
-            let through = maybe logged (Web.Replay.readOn logged . pure . PlayerView.Engine.viewFor viewing) state
+            let through = maybe logged (Web.Replay.readOn Wording.unnamed logged . pure . PlayerView.Engine.viewFor viewing) state
             through <$ IORef.modifyIORef' logs (Map.insert (viewing, s) through)
       go playing at stop viewing reading = do
         earlier <- earlierOf viewing at
         let frame = (Web.Scenario.frameOf lookUp (lineNames viewing) name scenario seats count playing at stop viewing reading) {Web.Replay.earlier = earlier, Web.Replay.outcome = outcome, Web.Replay.kept = fmap History.key played}
-        Browser.display page . fmap Screen.MkReplay $ Web.Replay.view frame
+        Browser.display page . fmap Screen.MkReplay $ Web.Replay.view Wording.unnamed frame
         (tapped, value) <- awaiting
         let moveTo target = if target == at then go playing at stop viewing Nothing else reach target >>= \next -> go (playing && target < count) target next viewing Nothing
             readingOf object pinned = do

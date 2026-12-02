@@ -7,6 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -30,13 +31,13 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Replay" $ do
   Spec.describe s "view" $ do
     Spec.it s "steps back only past the start and on only before the end" $ do
-      let page at = Html.toText . Replay.view $ frame {Replay.position = at}
+      let page at = Html.toText . Replay.view Wording.unnamed $ frame {Replay.position = at}
           off :: (Stack.HasCallStack) => String -> Natural.Natural -> Bool
           off label at = Text.isInfixOf (Text.pack "disabled=\"\"") . Text.takeWhile (/= '>') . snd . Text.breakOn (Text.pack ("aria-label=\"" <> label <> "\"")) $ page at
       Spec.assertEq s (fmap (\label -> (off label 0, off label 3)) ["First position", "Previous turn", "Previous position", "Next position", "Next turn", "Last position"]) [(True, False), (True, False), (True, False), (False, True), (False, True), (False, True)]
 
     Spec.it s "steps a turn at a time, to the turn's first position or the end" $ do
-      let tapped label at = let page = Replay.view frame {Replay.position = at} in step label page >>= \path -> Html.handler (Text.pack "click") path page
+      let tapped label at = let page = Replay.view Wording.unnamed frame {Replay.position = at} in step label page >>= \path -> Html.handler (Text.pack "click") path page
           going label at =
             tapped label at >>= \event -> case event of
               Replay.MkStep way -> Just (Replay.stepTo (Replay.turns frame) (Replay.positions frame) at way)
@@ -54,7 +55,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "the ends" (from 3 [Replay.MkToEnd], from 3 [Replay.MkToStart]) (6, 0)
 
     Spec.it s "tells its steps apart: an icon over a word, and a tooltip saying where each goes" $ do
-      let page at = Replay.view frame {Replay.position = at, Replay.turns = [0, 2, 4], Replay.positions = 6}
+      let page at = Replay.view Wording.unnamed frame {Replay.position = at, Replay.turns = [0, 2, 4], Replay.positions = 6}
           shown label at = Maybe.fromMaybe (Text.empty, Nothing) $ do
             path <- step label (page at)
             node <- Html.at path (page at)
@@ -72,18 +73,18 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertBool s (not (Text.any (`elem` "\x23EE\x23EA\x25C0\x25B6\x23E9\x23ED") (Html.toText (page 3)))) "no media glyphs, which some browsers draw as emoji"
 
     Spec.it s "says where the run stands, and why it stopped short" $ do
-      let page = Html.toText . Replay.view $ frame {Replay.position = 1, Replay.failure = Just (Text.pack "the entry was never reached")}
+      let page = Html.toText . Replay.view Wording.unnamed $ frame {Replay.position = 1, Replay.failure = Just (Text.pack "the entry was never reached")}
       Spec.assertBool s (Text.isInfixOf (Text.pack ">Step 1 of 3<") page) "position"
       Spec.assertBool s (Text.isInfixOf (Text.pack "role=\"alert\">the entry was never reached") page) "failure"
 
     Spec.it s "sends a step's way and a seat when tapped" $ do
-      let page = Replay.view frame {Replay.position = 1}
+      let page = Replay.view Wording.unnamed frame {Replay.position = 1}
           tapped name label = Html.labelled (Text.pack name) (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
           stepped label = step label page >>= \path -> Html.handler (Text.pack "click") path page
       Spec.assertEq s (stepped "Next position", stepped "Previous position", tapped "button" "Player 2") (Just (Replay.MkStep Replay.MkStepOn), Just (Replay.MkStep Replay.MkStepBack), Just (Replay.MkSeat (PlayerId.MkPlayerId 1)))
 
     Spec.it s "plays itself until the end, marking the page for page.js to step it" $ do
-      let page playing at = Replay.view frame {Replay.playing = playing, Replay.position = at}
+      let page playing at = Replay.view Wording.unnamed frame {Replay.playing = playing, Replay.position = at}
           tapped label playing at = step label (page playing at) >>= \path -> Html.handler (Text.pack "click") path (page playing at)
           marked playing at = Text.isInfixOf (Text.pack "<main class=\"game replay autoplaying\"") (Html.toText (page playing at))
           off :: (Stack.HasCallStack) => String -> Natural.Natural -> Bool
@@ -94,19 +95,19 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "nothing to play at the end" (off "Play" 1, off "Play" 3) (False, True)
 
     Spec.it s "names each seat to view as by its name and the name the table gives it" $ do
-      let page = Html.toText (Replay.view frame)
+      let page = Html.toText (Replay.view Wording.unnamed frame)
       Spec.assertBool s (Text.isInfixOf (Text.pack ">Player 1 (You)</button>") page) "the seat viewed as"
       Spec.assertBool s (Text.isInfixOf (Text.pack ">Player 2</button>") page) "another"
-      Spec.assertBool s (Text.isInfixOf (Text.pack ">You</button>") (Html.toText (Replay.view frame {Replay.seats = [(PlayerId.MkPlayerId 0, Text.pack "You")]}))) "a name the table shares"
+      Spec.assertBool s (Text.isInfixOf (Text.pack ">You</button>") (Html.toText (Replay.view Wording.unnamed frame {Replay.seats = [(PlayerId.MkPlayerId 0, Text.pack "You")]}))) "a name the table shares"
 
     Spec.it s "names a scenario's seats as the table does, never by their labels" $ do
-      Spec.assertEqWith s "to view as" (Replay.seatsNamed Map.empty labelled) [(PlayerId.MkPlayerId 0, Text.pack "Player 1"), (PlayerId.MkPlayerId 1, Text.pack "Player 2")]
-      Spec.assertEqWith s "a game's names" (Replay.seatsNamed (Map.singleton (Text.pack "alice") (Text.pack "You")) labelled) [(PlayerId.MkPlayerId 0, Text.pack "You"), (PlayerId.MkPlayerId 1, Text.pack "Player 2")]
-      let line viewed = Replay.lineOf (Replay.tableNames (PlayerId.MkPlayerId viewed) labelled) True Nothing (Timed.MkTimed (When.MkWhen 3 Phase.PrecombatMain (Label.MkLabel (Text.pack "alice")) 0) Nothing (Entry.Do Move.Pass))
+      Spec.assertEqWith s "to view as" (Replay.seatsNamed Wording.unnamed Map.empty labelled) [(PlayerId.MkPlayerId 0, Text.pack "Player 1"), (PlayerId.MkPlayerId 1, Text.pack "Player 2")]
+      Spec.assertEqWith s "a game's names" (Replay.seatsNamed Wording.unnamed (Map.singleton (Text.pack "alice") (Text.pack "You")) labelled) [(PlayerId.MkPlayerId 0, Text.pack "You"), (PlayerId.MkPlayerId 1, Text.pack "Player 2")]
+      let line viewed = Replay.lineOf (Replay.tableNames Wording.unnamed (PlayerId.MkPlayerId viewed) labelled) True Nothing (Timed.MkTimed (When.MkWhen 3 Phase.PrecombatMain (Label.MkLabel (Text.pack "alice")) 0) Nothing (Entry.Do Move.Pass))
       Spec.assertEqWith s "in a line, to the seat viewed as" (line 0, line 1) (Text.pack "Turn 3 \x00b7 Precombat main \x00b7 You pass", Text.pack "Turn 3 \x00b7 Precombat main \x00b7 Player 1 passes")
 
     Spec.it s "offers to play on from the position, its seats filled in the lobby, and to go back to the list" $ do
-      let page = Replay.view frame {Replay.position = 1, Replay.viewer = PlayerId.MkPlayerId 1}
+      let page = Replay.view Wording.unnamed frame {Replay.position = 1, Replay.viewer = PlayerId.MkPlayerId 1}
           tapped label = Html.labelled (Text.pack "button") (Text.pack label) page >>= \path -> Html.handler (Text.pack "click") path page
       Spec.assertEqWith s "play on" (tapped "Play on from here") (Just Replay.MkBranch)
       Spec.assertEqWith s "back" (tapped "All replays") (Just Replay.MkBack)
@@ -114,26 +115,26 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "Play on with") (Html.toText page))) "no seats to fill"
 
     Spec.it s "offers a game finished here to download, and no scenario" $ do
-      let tapped f = let page = Replay.view f in Html.labelled (Text.pack "button") (Text.pack "Download") page >>= \path -> Html.handler (Text.pack "click") path page
+      let tapped f = let page = Replay.view Wording.unnamed f in Html.labelled (Text.pack "button") (Text.pack "Download") page >>= \path -> Html.handler (Text.pack "click") path page
       Spec.assertEqWith s "a game" (tapped frame {Replay.kept = Just (Text.pack "3")}) (Just (Replay.MkDownload (Text.pack "3")))
       Spec.assertEqWith s "a scenario" (tapped frame) Nothing
 
     Spec.it s "says the entry in a line, and nothing as the engine writes it" $ do
-      let page = Html.toText . Replay.view $ frame {Replay.entryLine = Just (Text.pack "Turn 1 \x00b7 Untap \x00b7 a library is shuffled")}
+      let page = Html.toText . Replay.view Wording.unnamed $ frame {Replay.entryLine = Just (Text.pack "Turn 1 \x00b7 Untap \x00b7 a library is shuffled")}
       Spec.assertBool s (Text.isInfixOf (Text.pack "<p class=\"entry-line\">Turn 1 \x00b7 Untap \x00b7 a library is shuffled</p>") page) "line"
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "<details") page)) "no details"
 
     Spec.it s "says how the game ended only at the end" $ do
-      let page at = Html.toText (Replay.view frame {Replay.position = at, Replay.outcome = Text.pack "You win."})
+      let page at = Html.toText (Replay.view Wording.unnamed frame {Replay.position = at, Replay.outcome = Text.pack "You win."})
       Spec.assertEqWith s "shown" (fmap (Text.isInfixOf (Text.pack ">You win.<") . page) [0, 2, 3]) [False, False, True]
 
     Spec.it s "names the seat asked elsewhere without the question's kind" $ do
-      let page = Html.toText (Replay.view frame {Replay.question = Just (request 1 "ChooseAction" (Reply.Array []))})
+      let page = Html.toText (Replay.view Wording.unnamed frame {Replay.question = Just (request 1 "ChooseAction" (Reply.Array []))})
       Spec.assertBool s (Text.isInfixOf (Text.pack ">Waiting on Player 2.</p>") page) "waiting"
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "ChooseAction") page)) "no kind"
 
     Spec.it s "draws the question asked of the seat viewed as, and nothing in it answers" $ do
-      let shown = Replay.view frame {Replay.question = Just (request 0 "DeclareMulligan" (Reply.Object []))}
+      let shown = Replay.view Wording.unnamed frame {Replay.question = Just (request 0 "DeclareMulligan" (Reply.Object []))}
           page = Html.toText shown
           recorded :: Text.Text
           recorded = fst (Text.breakOn (Text.pack "</section>") (snd (Text.breakOn (Text.pack "<section class=\"recorded\"") page)))
@@ -285,7 +286,7 @@ frame =
   Replay.MkFrame
     { Replay.name = Text.pack "a-scenario",
       Replay.description = Text.pack "what it shows",
-      Replay.seats = Replay.seatsNamed Map.empty labelled,
+      Replay.seats = Replay.seatsNamed Wording.unnamed Map.empty labelled,
       Replay.viewer = PlayerId.MkPlayerId 0,
       Replay.position = 0,
       Replay.positions = 3,

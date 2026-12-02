@@ -81,6 +81,7 @@ import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganOffer as MulliganOffer
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
@@ -159,7 +160,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith
       s
       "logged for Player 1"
-      (snd (Log.unseen Map.empty (PlayerView.viewFor S.alice gs)))
+      (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor S.alice gs)))
       [ Log.MkPregame,
         Log.MkEvent Log.MkMajor (Text.pack "Your library is shuffled."),
         Log.MkEvent Log.MkMajor (Text.pack "You draw 7 cards."),
@@ -167,12 +168,12 @@ spec s registry = Spec.describe s "Play" $ do
       ]
     -- Turn 1 begins at its first step (Turn.pregame), under its own heading.
     let opening = PlayerView.viewFor S.alice gs
-        (marks, _) = Log.unseen Map.empty opening
+        (marks, _) = Log.unseen Wording.unnamed Map.empty opening
         logged = inOneGroup [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice), GameEvent.Drew (Drew.MkDrew S.alice 1)]
         begun = opening {PlayerView.Type.begun = True, PlayerView.Type.witnessed = PlayerView.Type.witnessed opening <> logged}
         drawn = [Log.MkTurn 1 S.alice, Log.MkEvent Log.MkMajor (Text.pack "You draw a card.")]
-    Spec.assertEqWith s "read on into turn 1" (snd (Log.unseen marks begun)) drawn
-    Spec.assertEqWith s "read first in turn 1" (snd (Log.unseen Map.empty begun)) (take 4 (snd (Log.unseen Map.empty opening)) <> drawn)
+    Spec.assertEqWith s "read on into turn 1" (snd (Log.unseen Wording.unnamed marks begun)) drawn
+    Spec.assertEqWith s "read first in turn 1" (snd (Log.unseen Wording.unnamed Map.empty begun)) (take 4 (snd (Log.unseen Wording.unnamed Map.empty opening)) <> drawn)
 
   Spec.it s "CR 103.5 the web client's log tells its own seat's mulligans to it as You" $ do
     matchup <- BotSpec.bears s registry
@@ -184,7 +185,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith
       s
       "logged for Player 1"
-      (Log.events S.alice (Seq.fromList (snd (Log.unseen Map.empty (PlayerView.viewFor S.alice gs)))))
+      (Log.events Wording.unnamed S.alice (Seq.fromList (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor S.alice gs)))))
       [ Text.pack "Your library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
         Text.pack "You draw 7 cards.",
@@ -221,7 +222,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith
       s
       "told to Player 1"
-      (Wording.events (Just S.alice) view (PlayerView.Type.witnessed view))
+      (Wording.events Wording.unnamed (Just S.alice) view (PlayerView.Type.witnessed view))
       [ Text.pack "You scry.",
         Text.pack "Player 2 scries.",
         Text.pack "You search your library.",
@@ -235,7 +236,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith
       s
       "told to nobody, as the line protocol"
-      (Wording.events Nothing view (PlayerView.Type.witnessed view))
+      (Wording.events Wording.unnamed Nothing view (PlayerView.Type.witnessed view))
       [ Text.pack "Player 1 scries.",
         Text.pack "Player 2 scries.",
         Text.pack "Player 1 searches their library.",
@@ -246,6 +247,17 @@ spec s registry = Spec.describe s "Play" $ do
         Text.pack "Player 2 puts 2 poison counters on Player 1.",
         Text.pack "Player 1 loses 2 life."
       ]
+    let named = Naming.MkNaming (Map.fromList [(S.alice, Text.pack "Zoe"), (S.bob, Text.pack "Maya")])
+    Spec.assertEqWith
+      s
+      "told to Player 1, each other seat by its name"
+      (take 2 (drop 6 (Wording.events named (Just S.alice) view (PlayerView.Type.witnessed view))))
+      [Text.pack "You put 1 poison counter on yourself.", Text.pack "Maya puts 2 poison counters on you."]
+    Spec.assertEqWith
+      s
+      "told to nobody, every seat by its name"
+      (take 2 (drop 6 (Wording.events named Nothing view (PlayerView.Type.witnessed view))))
+      [Text.pack "Zoe puts 1 poison counter on Zoe.", Text.pack "Maya puts 2 poison counters on Zoe."]
 
   Spec.it s "CR 701.3a / 702.51a / 122.1 each logged entry is told with its subject, a token as created and a move to the stack as nothing" $ do
     gs <- started s registry
@@ -302,7 +314,7 @@ spec s registry = Spec.describe s "Play" $ do
     case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] bots (S.seeded 1) Map.empty matchup) of
       Right (Result.Won winner, gs) ->
         let loser = if winner == S.alice then S.bob else S.alice
-         in Spec.assertEq s (Wording.departures Nothing gs) [Wording.player loser <> Text.pack " lost the game: drew from an empty library."]
+         in Spec.assertEq s (Wording.departures Wording.unnamed Nothing gs) [Wording.player Wording.unnamed loser <> Text.pack " lost the game: drew from an empty library."]
       outcome -> Spec.assertBool s False ("won: " <> show (fmap fst outcome))
 
   Spec.it s "the goldfish never casts a spell or plays a land" $ do
@@ -328,20 +340,20 @@ spec s registry = Spec.describe s "Play" $ do
     let bots :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
         bots = Map.singleton S.alice (Game.bot (S.fixtureRegistry []))
     case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] bots (S.seeded 1) Map.empty alone) of
-      Right (Result.Drawn, gs) -> Spec.assertEq s (Wording.departures Nothing gs) [Wording.player S.alice <> Text.pack " lost the game: drew from an empty library."]
+      Right (Result.Drawn, gs) -> Spec.assertEq s (Wording.departures Wording.unnamed Nothing gs) [Wording.player Wording.unnamed S.alice <> Text.pack " lost the game: drew from an empty library."]
       outcome -> Spec.assertBool s False ("drawn: " <> show (fmap fst outcome))
 
   Spec.it s "CR 704.5 a player who lost is told by every state-based action they met" $ do
     let board = Setup.emptyGame S.bothPlayers
         dying player = player {Player.life = -2, Player.counters = Map.singleton PlayerCounterKind.Poison 10}
         settled = S.settleSba board {GameState.players = Map.adjust dying S.alice (GameState.players board), GameState.drewFromEmpty = Set.singleton S.bob}
-    Spec.assertEq s (Wording.departures Nothing settled) [Text.pack "Player 1 lost the game: life total -2 and 10 poison counters.", Text.pack "Player 2 lost the game: drew from an empty library."]
-    Spec.assertEqWith s "to the loser" (Wording.departures (Just S.alice) settled) [Text.pack "You lost the game: life total -2 and 10 poison counters.", Text.pack "Player 2 lost the game: drew from an empty library."]
+    Spec.assertEq s (Wording.departures Wording.unnamed Nothing settled) [Text.pack "Player 1 lost the game: life total -2 and 10 poison counters.", Text.pack "Player 2 lost the game: drew from an empty library."]
+    Spec.assertEqWith s "to the loser" (Wording.departures Wording.unnamed (Just S.alice) settled) [Text.pack "You lost the game: life total -2 and 10 poison counters.", Text.pack "Player 2 lost the game: drew from an empty library."]
 
   Spec.it s "CR 104.3a CR 104.3e a concession and an effect's loss are told apart" $ do
     let board = Setup.emptyGame S.bothPlayers
         left = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.alice >> Departure.leaveGame Departure.Type.Lost S.bob)
-    Spec.assertEq s (Wording.departures Nothing left) [Text.pack "Player 1 conceded.", Text.pack "Player 2 lost the game to an effect."]
+    Spec.assertEq s (Wording.departures Wording.unnamed Nothing left) [Text.pack "Player 1 conceded.", Text.pack "Player 2 lost the game to an effect."]
 
   Spec.it s "CR 800.4a the permanents a losing player takes with them are told without an object number" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -360,10 +372,10 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith s "told to Player 1, one" (departing (told (PlayerView.viewFor S.alice (leavesAs S.carol board)))) [Text.pack "A permanent leaves the game."]
 
   Spec.it s "CR 104.2a a win is told to its reader as the board names the seat" $
-    Spec.assertEq s (fmap (\reader -> Wording.result reader (Result.Won S.alice)) [Nothing, Just S.alice, Just S.bob]) [Text.pack "Player 1 wins.", Text.pack "You win.", Text.pack "Player 1 wins."]
+    Spec.assertEq s (fmap (\reader -> Wording.result Wording.unnamed reader (Result.Won S.alice)) [Nothing, Just S.alice, Just S.bob]) [Text.pack "Player 1 wins.", Text.pack "You win.", Text.pack "Player 1 wins."]
 
   Spec.it s "CR 104.2c a team's win names the team" $
-    Spec.assertEq s (Wording.result Nothing (Result.TeamWon (TeamId.MkTeamId 1))) (Text.pack "Team 2 wins.")
+    Spec.assertEq s (Wording.result Wording.unnamed Nothing (Result.TeamWon (TeamId.MkTeamId 1))) (Text.pack "Team 2 wins.")
 
   Spec.it s "CR 201.4 / 201.4a a name chosen over the line is refused, saying why, unless the reference holds it and the choice allows it" $ do
     reference <- mapM (S.cardOf s registry) ["Forest", "Goblin Piker"]
@@ -465,7 +477,7 @@ inOneGroup = fmap (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0))
 
 -- Every entry the view says its seat witnessed, as sentences.
 told :: PlayerView.Type.PlayerView -> [Text.Text]
-told view = Wording.events Nothing view (Wording.witnessed view)
+told view = Wording.events Wording.unnamed Nothing view (Wording.witnessed view)
 
 otherSeat :: Natural.Natural -> Natural.Natural
 otherSeat n = if n == 1 then 2 else 1
@@ -567,7 +579,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     case outcome of
       Right (Result.Won winner, gs) -> do
         Spec.assertBool s (winner /= S.bob) "a seat still playing wins"
-        Spec.assertEqWith s "Player 2 conceded" (filter (Text.isPrefixOf (Text.pack "Player 2")) (Wording.departures Nothing gs)) [Text.pack "Player 2 conceded."]
+        Spec.assertEqWith s "Player 2 conceded" (filter (Text.isPrefixOf (Text.pack "Player 2")) (Wording.departures Wording.unnamed Nothing gs)) [Text.pack "Player 2 conceded."]
         Spec.assertBool s (maybe False (< TurnRegisters.turnNumber (GameState.turn gs)) left) ("the others played on past the turn it left in: " <> show (left, TurnRegisters.turnNumber (GameState.turn gs)))
       _ -> Spec.assertBool s False ("the game has a winner: " <> show (fmap fst outcome))
     Spec.assertBool s (any (\t -> Timed.entry t == Entry.Do Move.Concede && When.player (Timed.when t) == Map.findWithDefault (Label.MkLabel Text.empty) S.bob (Command.labels 3)) (Scenario.timeline recorded)) "its recording holds the concession"

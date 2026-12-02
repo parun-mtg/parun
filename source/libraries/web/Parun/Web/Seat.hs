@@ -15,6 +15,7 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
@@ -67,15 +68,18 @@ data Seat = MkSeat
     -- | The screen last drawn, asking or watching, with the request it
     -- asked while unanswered, which the next carries
     -- (Web.Question.replaced); none since a hand-off.
-    onScreen :: Maybe (Maybe Request.Request, Web.Question.Screen)
+    onScreen :: Maybe (Maybe Request.Request, Web.Question.Screen),
+    -- | What the page calls each seat (#10659).
+    names :: Naming.Naming
   }
 
 -- | The page's state before its first request line, facing the seat it
 -- plays and playing only that one, no one else at the screen, no seat
 -- timed, at that auto-pass level, the seat having read what was `seen` already: a
--- rejoining guest's game before its page reloaded (Link.MkStart).
-newSeat :: PlayerId.PlayerId -> Ending.Seen -> Web.Question.Level -> Seat
-newSeat seat seen initial = MkSeat (Just seat) (Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (Map.singleton seat (Seq.length (Ending.loggedFor seat seen))) Map.empty Map.empty Web.Clock.none Nothing
+-- rejoining guest's game before its page reloaded (Link.MkStart), calling
+-- the seats as `called` names them.
+newSeat :: Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> Web.Question.Level -> Seat
+newSeat called seat seen initial = MkSeat (Just seat) (Set.singleton seat) False Map.empty initial Map.empty Set.empty Nothing seen (Map.singleton seat (Seq.length (Ending.loggedFor seat seen))) Map.empty Map.empty Web.Clock.none Nothing called
 
 -- | The entries a seat has read so far, oldest first.
 loggedFor :: PlayerId.PlayerId -> Seat -> Seq.Seq Log.Entry
@@ -88,7 +92,7 @@ freshOf seat state = Int.toNaturalSaturating (Seq.length (loggedFor seat state) 
 -- | The page's state with the entries of the view its seat has not read yet
 -- logged for that seat.
 witness :: PlayerView.PlayerView -> Seat -> Seat
-witness view state = state {sighted = Ending.see view (sighted state)}
+witness view state = state {sighted = Ending.see (names state) view (sighted state)}
 
 -- | The page's state with the request kept as the last its seat was asked,
 -- newer than the board it saw stand before.
@@ -112,10 +116,10 @@ current state = do
     Just (shown, depth) -> Just (Request.MkRequest (Just shown) (Question.MkQuestion seat Text.empty R.Null Nothing Nothing) Nothing depth)
     Nothing -> Map.lookup seat (latest state)
 
--- | Whether the screen names the seat it shows (Web.Question.naming): the
+-- | Whether the screen names the seat it shows (Web.Question.seatNamed): the
 -- person at it plays that seat and another, or it is handed between people.
-naming :: PlayerId.PlayerId -> Seat -> Bool
-naming seat state = handed state || (Set.size (yours state) > 1 && Set.member seat (yours state))
+seatNamed :: PlayerId.PlayerId -> Seat -> Bool
+seatNamed seat state = handed state || (Set.size (yours state) > 1 && Set.member seat (yours state))
 
 -- | Card `object`'s text as the request's board shows it, `pinned` if
 -- tapped rather than previewed.
@@ -141,4 +145,4 @@ reread r state = state {onScreen = Just (fmap (\screen -> screen {Web.Question.r
 -- | The screen a seat watches the board `shown` with: its log, the level
 -- it plays at, and these clocks.
 watchedScreen :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerId.PlayerId -> Seat -> [Web.Clock.Face] -> PlayerView.PlayerView -> Web.Question.Screen
-watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.naming = naming seat state, Web.Question.clocks = shownClocks}
+watchedScreen lookUp seat state shownClocks shown = Web.Question.blank {Web.Question.logged = loggedFor seat state, Web.Question.fresh = freshOf seat state, Web.Question.level = level state, Web.Question.written = Web.Card.written lookUp shown, Web.Question.seatNamed = seatNamed seat state, Web.Question.clocks = shownClocks}

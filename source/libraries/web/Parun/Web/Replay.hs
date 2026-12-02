@@ -23,6 +23,7 @@ import qualified Parun.Types.Answer as Answer
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.Move as Move
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerId as PlayerId
@@ -217,21 +218,21 @@ data Frame = MkFrame
 -- | The page for a frame: the table, and beside it the replay's controls.
 -- The table only opens sheets: the question recorded at the position is
 -- shown, not answered (stop).
-view :: Frame -> Html.Html Event
-view frame =
+view :: Naming.Naming -> Frame -> Html.Html Event
+view naming frame =
   let asked = question frame >>= \r -> if Question.seat (Request.question r) == viewer frame then Just r {Request.view = board frame} else Nothing
-      logged = snd (readOn (earlier frame) (Maybe.maybeToList (board frame)))
+      logged = snd (readOn naming (earlier frame) (Maybe.maybeToList (board frame)))
    in Element.el "main" (["game", "replay"] <> ["autoplaying" | playing frame && position frame < positions frame]) [] $
-        foldMap (\b -> [Board.turnBar [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
-          <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view readOnly (written frame) b]) (board frame))]
-          <> foldMap (Board.hand readOnly) (board frame)
-          <> Web.Question.side (Text.pack "Replay") (controls frame <> stop frame asked) (reading frame) (sheet frame) (fmap (fmap MkTable) (Web.Question.logView (board frame) (viewer frame) Web.Question.blank {Web.Question.logged = logged}))
+        foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
+          <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming readOnly (written frame) b]) (board frame))]
+          <> foldMap (Board.hand naming readOnly) (board frame)
+          <> Web.Question.side (Text.pack "Replay") (controls naming frame <> stop naming frame asked) (reading frame) (sheet naming frame) (fmap (fmap MkTable) (Web.Question.logView naming (board frame) (viewer frame) Web.Question.blank {Web.Question.logged = logged}))
 
 -- | The log through the last of these views, oldest first, as the live
 -- game's keeps it (Parun.Browser.Hotseat): each turn's entries under its
 -- heading, the turn before each view read from its last turn's.
-logOf :: [PlayerView.PlayerView] -> Seq.Seq Log.Entry
-logOf = snd . readOn unread
+logOf :: Naming.Naming -> [PlayerView.PlayerView] -> Seq.Seq Log.Entry
+logOf naming = snd . readOn naming unread
 
 -- | A log read: how far the seat has read each game's (Log.unseen), and its
 -- entries, oldest first.
@@ -243,8 +244,8 @@ unread = (Map.empty, Seq.empty)
 
 -- | The log read on through these views, oldest first, from `logged`: a
 -- replay keeps each turn's, so a later position reads only its own view.
-readOn :: Logged -> [PlayerView.PlayerView] -> Logged
-readOn = List.foldl' (\(seen, logged) v -> let (moved, later) = Log.unseen seen v in (moved, Log.appended logged later))
+readOn :: Naming.Naming -> Logged -> [PlayerView.PlayerView] -> Logged
+readOn naming = List.foldl' (\(seen, logged) v -> let (moved, later) = Log.unseen naming seen v in (moved, Log.appended logged later))
 
 -- | Every tile opens its sheet, and no seat may be tapped.
 readOnly :: Board.Marks Event
@@ -280,8 +281,8 @@ capitalised t = maybe t (\(c, rest) -> Text.cons (Char.toUpper c) rest) (Text.un
 -- way to let it play itself, or pause it; the ways to play on, to download
 -- a game finished here and to leave; and the seats to view as, each by its name and, where the table
 -- names it otherwise, that name.
-controls :: Frame -> [Html.Html Event]
-controls frame =
+controls :: Naming.Naming -> Frame -> [Html.Html Event]
+controls naming frame =
   let at = position frame
       count = positions frame
       starts = Set.fromList (turns frame)
@@ -367,15 +368,15 @@ controls frame =
           [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "View as")]
           [ Element.el "button" ["on" | pid == viewer frame] [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if pid == viewer frame then "true" else "false")), Element.on "click" (MkSeat pid)] [Element.text (if label == table then label else label <> Text.pack " (" <> table <> Text.pack ")")]
           | (pid, label) <- seats frame,
-            let table = tableName frame pid
+            let table = tableName naming frame pid
           ]
       ]
 
 -- | What the run does at the position: the entry it takes, in a line, then
 -- the question it answers there (drawn dead for the seat asked, since a
 -- replay only watches), or why it stopped.
-stop :: Frame -> Maybe Request.Request -> [Html.Html Event]
-stop frame asked =
+stop :: Naming.Naming -> Frame -> Maybe Request.Request -> [Html.Html Event]
+stop naming frame asked =
   [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text problem] | problem <- Maybe.maybeToList (failure frame)]
     <> [Element.el "p" ["entry-line"] [] [Element.text l] | l <- Maybe.maybeToList (entryLine frame)]
     <> case (question frame, asked) of
@@ -384,32 +385,32 @@ stop frame asked =
             "section"
             ["recorded"]
             [Element.attr "inert" Text.empty, Element.attr "aria-label" (Text.pack "The question as asked")]
-            (Element.el "p" ["recorded-note"] [] [Element.string "The question as asked:"] : fmap Html.inert (Web.Question.form r (written frame) Set.empty Nothing Text.empty))
+            (Element.el "p" ["recorded-note"] [] [Element.string "The question as asked:"] : fmap Html.inert (Web.Question.form naming r (written frame) Set.empty Nothing Text.empty))
         ]
       (Just r, Nothing) -> [Element.el "p" ["waiting"] [] [Element.text (Text.pack "Waiting on " <> seatName frame (Question.seat (Request.question r)) <> Text.pack ".")]]
       (Nothing, Nothing) -> []
 
 -- | A seat's name as the table shows it to the seat viewed as: "You" for
 -- that seat, else its number (Parun.Web.Board.name).
-tableName :: Frame -> PlayerId.PlayerId -> Text.Text
-tableName frame = nameTo (viewer frame)
+tableName :: Naming.Naming -> Frame -> PlayerId.PlayerId -> Text.Text
+tableName naming frame = nameTo naming (viewer frame)
 
 -- | A seat's name as the table shows it to the seat `viewed`.
-nameTo :: PlayerId.PlayerId -> PlayerId.PlayerId -> Text.Text
-nameTo viewed pid = if pid == viewed then Text.pack "You" else Board.name pid
+nameTo :: Naming.Naming -> PlayerId.PlayerId -> PlayerId.PlayerId -> Text.Text
+nameTo naming viewed pid = if pid == viewed then Text.pack "You" else Board.name naming pid
 
 -- | Each seat by the name `names` gives its label, else by its number
 -- (Parun.Web.Board.name), never by the label a scenario writes.
-seatsNamed :: Map.Map Text.Text Text.Text -> [(PlayerId.PlayerId, Text.Text)] -> [(PlayerId.PlayerId, Text.Text)]
-seatsNamed names labelled = [(pid, Map.findWithDefault (Board.name pid) label names) | (pid, label) <- labelled]
+seatsNamed :: Naming.Naming -> Map.Map Text.Text Text.Text -> [(PlayerId.PlayerId, Text.Text)] -> [(PlayerId.PlayerId, Text.Text)]
+seatsNamed naming names labelled = [(pid, Map.findWithDefault (Board.name naming pid) label names) | (pid, label) <- labelled]
 
 -- | Each seat's label, mapped to its name as the table shows it to the seat
 -- `viewed` (nameTo): what a scenario's entry lines call it (lineOf).
-tableNames :: PlayerId.PlayerId -> [(PlayerId.PlayerId, Text.Text)] -> Map.Map Text.Text Text.Text
-tableNames viewed labelled = Map.fromList [(label, nameTo viewed pid) | (pid, label) <- labelled]
+tableNames :: Naming.Naming -> PlayerId.PlayerId -> [(PlayerId.PlayerId, Text.Text)] -> Map.Map Text.Text Text.Text
+tableNames naming viewed labelled = Map.fromList [(label, nameTo naming viewed pid) | (pid, label) <- labelled]
 
 seatName :: Frame -> PlayerId.PlayerId -> Text.Text
-seatName frame pid = maybe (Wording.player pid) snd (List.find ((== pid) . fst) (seats frame))
+seatName frame pid = maybe (Wording.player Wording.unnamed pid) snd (List.find ((== pid) . fst) (seats frame))
 
 -- | The positions at which a turn begins: the first entry's, and each
 -- entry's whose turn differs from the entry's before it.
@@ -494,11 +495,11 @@ thirdPerson phrase =
    in conjugated <> rest
 
 -- | The sheet of a card read.
-sheet :: Frame -> Card.Reading -> Maybe (Html.Html Event)
-sheet frame r = do
+sheet :: Naming.Naming -> Frame -> Card.Reading -> Maybe (Html.Html Event)
+sheet naming frame r = do
   b <- board frame
   o <- Wording.recalled b (Card.object r)
-  pure (Card.sheet (written frame) b o r [] (MkTable Web.Question.MkClose))
+  pure (Card.sheet naming (written frame) b o r [] (MkTable Web.Question.MkClose))
 
 -- | The replays screen, laid out as the Decks screen is: its heading, the
 -- games finished here and the scenarios as tabs, then the list shown.

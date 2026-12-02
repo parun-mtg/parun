@@ -44,6 +44,7 @@ import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.Phase as Phase
@@ -375,7 +376,7 @@ data Screen = MkScreen
     -- | Whether the screen names the seat it shows, on the turn bar and
     -- in the prompt: the person at it plays several seats, or it is handed
     -- between people (handsOver).
-    naming :: Bool,
+    seatNamed :: Bool,
     -- | Every timed seat's clock, on the turn bar (Parun.Web.Clock).
     clocks :: [Clock.Face],
     -- | What is typed into a long choice's filter (MkFilter).
@@ -406,22 +407,22 @@ replaced old new screen =
 -- | The page for a request: the turn bar, the table with each tile marked
 -- for what tapping it does, and beside it the question with its answers,
 -- the card being read and the log.
-view :: Request.Request -> Screen -> Html.Html Event
-view request screen =
-  table request screen (autoPass (level screen)) (barControls True (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues request (selected screen) (focus screen)) $
-    foldMap (pure . eyebrow) (Request.view request)
-      <> turnBegun (viewerOf request) screen
+view :: Naming.Naming -> Request.Request -> Screen -> Html.Html Event
+view naming request screen =
+  table naming request screen (autoPass (level screen)) (barControls True (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
+    foldMap (pure . eyebrow naming) (Request.view request)
+      <> turnBegun naming (viewerOf request) screen
       <> [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] (Mana.rich problem) | problem <- Maybe.maybeToList (Request.problem request)]
-      <> [Element.el "p" ["playing"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're playing " <> Wording.player (Question.seat (Request.question request)) <> Text.pack ".")] | naming screen]
-      <> [Element.el "p" ["controlling"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're deciding for " <> Wording.player p <> Text.pack ", whom you control.")] | p <- Maybe.maybeToList (Question.for (Request.question request))]
-      <> form request (written screen) (selected screen) (focus screen) (query screen)
+      <> [Element.el "p" ["playing"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're playing " <> Wording.player naming (Question.seat (Request.question request)) <> Text.pack ".")] | seatNamed screen]
+      <> [Element.el "p" ["controlling"] [Element.attr "role" (Text.pack "note")] [Html.text (Text.pack "You're deciding for " <> Wording.player naming p <> Text.pack ", whom you control.")] | p <- Maybe.maybeToList (Question.for (Request.question request))]
+      <> form naming request (written screen) (selected screen) (focus screen) (query screen)
 
 -- | The newest turn begun since the seat last decided, unless it never has:
 -- passing for the seat can carry it into the next turn, which this says
 -- before its next tap.
-turnBegun :: PlayerId.PlayerId -> Screen -> [Html.Html msg]
-turnBegun viewer screen =
-  [ Element.el "p" ["nudge", "turned"] [Element.attr "role" (Text.pack "status")] [Element.text (Text.pack ("Turn " <> show n <> " began. It's ") <> (if active == viewer then Text.pack "your" else Wording.player active <> Text.pack "'s") <> Text.pack " turn.")]
+turnBegun :: Naming.Naming -> PlayerId.PlayerId -> Screen -> [Html.Html msg]
+turnBegun naming viewer screen =
+  [ Element.el "p" ["nudge", "turned"] [Element.attr "role" (Text.pack "status")] [Element.text (Text.pack ("Turn " <> show n <> " began. It's ") <> (if active == viewer then Text.pack "your" else Wording.player naming active <> Text.pack "'s") <> Text.pack " turn.")]
   | total > newest,
     Log.MkTurn n active : _ <- [reverse (filter Log.isTurn (Foldable.toList (Seq.drop (total - newest) (logged screen))))]
   ]
@@ -431,9 +432,9 @@ turnBegun viewer screen =
 
 -- | Once blocks are declared, each attacker and the creatures blocking it,
 -- or that it is unblocked (CR 509.1h), a line each.
-combatPairs :: PlayerView.PlayerView -> [Html.Html msg]
-combatPairs shown =
-  [ nudge (Wording.choosable shown attacker <> maybe (Text.pack " is unblocked.") blockedBy (Map.lookup attacker (PlayerView.blockers shown)))
+combatPairs :: Naming.Naming -> PlayerView.PlayerView -> [Html.Html msg]
+combatPairs naming shown =
+  [ nudge (Wording.choosable naming shown attacker <> maybe (Text.pack " is unblocked.") blockedBy (Map.lookup attacker (PlayerView.blockers shown)))
   | PlayerView.phase shown > Phase.Combat CombatStep.DeclareAttackers,
     PlayerView.phase shown <= Phase.Combat CombatStep.EndOfCombat,
     attacker <- Map.keys (PlayerView.attackers shown)
@@ -442,13 +443,13 @@ combatPairs shown =
     -- CR 509.1h: still blocked once every blocker is removed from combat.
     blockedBy bs
       | Set.null bs = Text.pack " is blocked."
-      | otherwise = Text.pack " is blocked by " <> Wording.listing (fmap (lowered . Wording.choosable shown) (Set.toList bs)) <> Text.pack "."
+      | otherwise = Text.pack " is blocked by " <> Wording.listing (fmap (lowered . Wording.choosable naming shown) (Set.toList bs)) <> Text.pack "."
     lowered t = maybe t (Text.pack "your " <>) (Text.stripPrefix (Text.pack "Your ") t)
 
 -- | Above a prompt, whose turn it is and its step, in the turn's colour
 -- while it is the seat's.
-eyebrow :: PlayerView.PlayerView -> Html.Html msg
-eyebrow board = Element.el "p" (["eyebrow", "moment"] <> ["yours" | Board.yours board]) [] [Element.text (Board.moment board)]
+eyebrow :: Naming.Naming -> PlayerView.PlayerView -> Html.Html msg
+eyebrow naming board = Element.el "p" (["eyebrow", "moment"] <> ["yours" | Board.yours board]) [] [Element.text (Board.moment naming board)]
 
 -- | The page while the game goes on without the seat: a request it was not
 -- asked (Hotseat answers it), or the last it was while another browser's
@@ -462,33 +463,33 @@ eyebrow board = Element.el "p" (["eyebrow", "moment"] <> ["yours" | Board.yours 
 -- 104.3a): at once where that decides the game (decisive), else at its next
 -- priority. Nothing unless the screen faces (the first) the
 -- seat asked, since the board shows that seat's hidden cards.
-watching :: Maybe PlayerId.PlayerId -> [PlayerId.PlayerId] -> Bool -> Request.Request -> Screen -> Maybe (Html.Html Event)
-watching facing deciding conceded request screen = do
+watching :: Naming.Naming -> Maybe PlayerId.PlayerId -> [PlayerId.PlayerId] -> Bool -> Request.Request -> Screen -> Maybe (Html.Html Event)
+watching naming facing deciding conceded request screen = do
   Monad.guard $ facing == Just (Question.seat (Request.question request))
   let -- CR 800.4a: a seat that left the game has nothing left to concede.
       left = any (\b -> any (\seat -> SeatView.player seat == PlayerView.viewer b && SeatView.status seat /= Status.Playing) (PlayerView.seats b)) (Request.view request)
       status = case (deciding, Request.view request) of
-        (_ : _, _) -> waitingOn deciding <> (if conceded && not left && not (decisive request) then " You concede when you next have priority." else "")
+        (_ : _, _) -> waitingOn naming deciding <> (if conceded && not left && not (decisive request) then " You concede when you next have priority." else "")
         (_, Just b)
           | not (PlayerView.begun b) -> "Waiting for the game to begin\x2026"
           | not (null (PlayerView.stack b)) -> "Resolving\x2026"
-          | PlayerView.active b /= PlayerView.viewer b -> Text.unpack (Wording.player (PlayerView.active b)) <> " is taking their turn\x2026"
+          | PlayerView.active b /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
-  pure . table shown screen (autoPass (level screen)) (if null deciding then barControls False Nothing else barControls True (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (\o -> Card.MkCue [] (MkRead (ObjectView.object o)) Nothing) (const Nothing)) $
-    foldMap (pure . eyebrow) (Request.view request) <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
+  pure . table naming shown screen (autoPass (level screen)) (if null deciding then barControls False Nothing else barControls True (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (\o -> Card.MkCue [] (MkRead (ObjectView.object o)) Nothing) (const Nothing)) $
+    foldMap (pure . eyebrow naming) (Request.view request) <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
 -- players if none is named.
-waitingOn :: [PlayerId.PlayerId] -> String
-waitingOn deciding = case deciding of
+waitingOn :: Naming.Naming -> [PlayerId.PlayerId] -> String
+waitingOn naming deciding = case deciding of
   [] -> "Waiting for the other players\x2026"
-  _ -> "Waiting for " <> List.intercalate " or " (fmap (Text.unpack . Wording.player) deciding) <> " to decide\x2026"
+  _ -> "Waiting for " <> List.intercalate " or " (fmap (Text.unpack . Wording.player naming) deciding) <> " to decide\x2026"
 
 -- | The seat the board shows, on the turn bar, where the screen names it.
-seatChip :: Bool -> PlayerView.PlayerView -> [Html.Html msg]
-seatChip named board =
-  [ Element.el "span" ["seat-chip", "seat-" <> show (mod (PlayerId.unwrap (PlayerView.viewer board)) 6)] [Element.attr "title" (Text.pack "The seat this screen shows")] [Html.text (Wording.player (PlayerView.viewer board))]
+seatChip :: Naming.Naming -> Bool -> PlayerView.PlayerView -> [Html.Html msg]
+seatChip naming named board =
+  [ Element.el "span" ["seat-chip", "seat-" <> show (mod (PlayerId.unwrap (PlayerView.viewer board)) 6)] [Element.attr "title" (Text.pack "The seat this screen shows")] [Html.text (Wording.player naming (PlayerView.viewer board))]
   | named
   ]
 
@@ -536,17 +537,17 @@ viewerOf request = maybe (Question.seat (Request.question request)) PlayerView.v
 -- auto-pass control, the clocks and the controls given, the table, the
 -- hand, and the side column (side); the objects linked to the card read
 -- marked on the table (Board.linking).
-table :: Request.Request -> Screen -> Html.Html Event -> [Html.Html Event] -> Board.Marks Event -> [Html.Html Event] -> Html.Html Event
-table request screen passing controls given prompt =
+table :: Naming.Naming -> Request.Request -> Screen -> Html.Html Event -> [Html.Html Event] -> Board.Marks Event -> [Html.Html Event] -> Html.Html Event
+table naming request screen passing controls given prompt =
   let board = Request.view request
       marks = case (board, reading screen) of
         (Just b, Just r) -> Board.linking b (Card.object r) given
         _ -> given
    in Element.el "main" ["game"] [] $
-        foldMap (\b -> [Board.turnBar [passing] (seatChip (naming screen) b <> subgameChip (Request.depth request) <> Clock.view (viewerOf request) (naming screen) (clocks screen) <> controls) b]) board
-          <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view marks (written screen) b]) board)]
-          <> foldMap (Board.hand marks) board
-          <> side (Text.pack "Your decision") prompt (reading screen) (\r -> board >>= \b -> sheetFor request (written screen) b marks r) (logView board (viewerOf request) screen)
+        foldMap (\b -> [Board.turnBar naming [passing] (seatChip naming (seatNamed screen) b <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
+          <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written screen) b]) board)]
+          <> foldMap (Board.hand naming marks) board
+          <> side (Text.pack "Your decision") prompt (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logView naming board (viewerOf request) screen)
 
 -- | The side column, top to bottom: the prompt, labelled; the card tapped,
 -- which on a phone opens over the table instead (style.css); and the log.
@@ -570,14 +571,14 @@ side label prompt opened sheetOf entries =
 -- (style.css). Each turn is
 -- under its own heading, newest first, the entries since the seat last
 -- decided lit; nothing while the log is empty.
-logView :: Maybe PlayerView.PlayerView -> PlayerId.PlayerId -> Screen -> [Html.Html Event]
-logView board viewer screen =
+logView :: Naming.Naming -> Maybe PlayerView.PlayerView -> PlayerId.PlayerId -> Screen -> [Html.Html Event]
+logView naming board viewer screen =
   let entries = Seq.mapWithIndex (,) (logged screen)
       newest = Natural.toIntSaturating (fresh screen)
       total = Seq.length (logged screen)
       unread = Seq.length (Seq.filter (not . Log.isTurn) (Seq.drop (total - newest) (logged screen)))
       -- The newest entries link their cards; older ones stay plain text.
-      listed limit = Log.grouped viewer (\j -> if j < 60 then linksOf board else Nothing) (>= total - newest) (Seq.take limit (Log.newestFirst entries))
+      listed limit = Log.grouped naming viewer (\j -> if j < 60 then linksOf board else Nothing) (>= total - newest) (Seq.take limit (Log.newestFirst entries))
    in [ Element.el
           "section"
           ["log-pane"]
@@ -603,8 +604,8 @@ logView board viewer screen =
 
 -- | The sheet for the card being read, with what the seat may do with it
 -- now: its actions, or picking it.
-sheetFor :: Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Board.Marks Event -> Card.Reading -> Maybe (Html.Html Event)
-sheetFor request texts board marks r = do
+sheetFor :: Naming.Naming -> Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Board.Marks Event -> Card.Reading -> Maybe (Html.Html Event)
+sheetFor naming request texts board marks r = do
   o <- Wording.recalled board (Card.object r)
   let cue = Board.object marks o
       actions = case Card.tap cue of
@@ -613,7 +614,7 @@ sheetFor request texts board marks r = do
         MkAnswer reply -> [primary (MkAnswer reply) (Text.pack "Use")]
         MkFocus g -> [primary (MkFocus g) (Text.pack "Block with this")]
         _ -> []
-  pure (Card.sheet texts board o r actions MkClose)
+  pure (Card.sheet naming texts board o r actions MkClose)
 
 -- | Each object's actions in a ChooseAction offer, by index and label;
 -- every copy of a card in hand its own, though the prompt lists one
@@ -638,8 +639,8 @@ actionLabel texts shown option = Offer.actionName shown $ case (option, Protocol
 -- a card the seat may act with is lit and opens its sheet; a payment's
 -- sources pay when tapped; an option of a picker toggles when tapped, where
 -- it is offered once; every other tile opens its sheet.
-cues :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Maybe Natural.Type.Natural -> Board.Marks Event
-cues request chosen focused =
+cues :: Naming.Naming -> Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Maybe Natural.Type.Natural -> Board.Marks Event
+cues naming request chosen focused =
   let question = Request.question request
       offer = Question.offer question
       -- Lit: a card with an action besides a mana ability, which every
@@ -649,8 +650,8 @@ cues request chosen focused =
         kind | kind `elem` ["ChooseManaSource", "ChooseExtraManaSource"] -> Map.fromList [(oid, source) | (source, _) <- foldMap (Maybe.mapMaybe Offer.manaSource) (Protocol.field "sources" offer >>= Protocol.arrayOf), Just oid <- [Offer.objectOf source]]
         _ -> Map.empty
       offered :: [(Natural.Type.Natural, Natural.Type.Natural, R.Reply)]
-      offered = case picker request of
-        Just chooser | Maybe.isNothing (ordering request), Maybe.isNothing (piles request) -> [(g, i, option) | (g, group) <- zip [0 ..] (groups chooser), (i, (option, _)) <- zip [0 ..] (options group)]
+      offered = case picker naming request of
+        Just chooser | Maybe.isNothing (ordering naming request), Maybe.isNothing (piles request) -> [(g, i, option) | (g, group) <- zip [0 ..] (groups chooser), (i, (option, _)) <- zip [0 ..] (options group)]
         _ -> []
       once f = Map.mapMaybe (\xs -> case xs of [x] -> Just x; _ -> Nothing) (Map.fromListWith (<>) [(k, [(g, i)]) | (g, i, option) <- offered, Just k <- [f option]])
       objects = once (\option -> Monad.mplus (Offer.objectOf option) (Offer.recipientObject option))
@@ -714,14 +715,14 @@ blockOffer offer = do
 -- saying what the seat is asked (asking) and whom it decides for while it
 -- controls them (CR 724.1); the settings at the top right, as every other
 -- screen has them.
-handOff :: Request.Request -> Html.Html Event
-handOff request =
+handOff :: Naming.Naming -> Request.Request -> Html.Html Event
+handOff naming request =
   Element.el
     "main"
     ["handoff"]
     []
     [ Element.el "div" ["handoff-bar"] [] [Bar.settingsButton Icon.MkGear "Settings" Nothing Nothing],
-      Element.el "p" [] [] [Html.text $ Text.pack "Pass the screen to " <> Wording.player seat <> Text.pack " to " <> asking (Question.kind (Request.question request)) <> foldMap (\p -> Text.pack ", deciding for " <> Wording.player p) (Question.for (Request.question request)) <> Text.pack "."],
+      Element.el "p" [] [] [Html.text $ Text.pack "Pass the screen to " <> Wording.player naming seat <> Text.pack " to " <> asking (Question.kind (Request.question request)) <> foldMap (\p -> Text.pack ", deciding for " <> Wording.player naming p) (Question.for (Request.question request)) <> Text.pack "."],
       primary MkReady $ Text.pack "Ready"
     ]
   where
@@ -780,12 +781,12 @@ atPriority :: Request.Request -> Bool
 atPriority request = Question.kind (Request.question request) == Text.pack "ChooseAction" && Maybe.isNothing (Question.for (Request.question request))
 
 -- | What an event does, the options picked so far being `picked`.
-step :: Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Event -> Text.Text -> Outcome
-step request picked event typed = case event of
+step :: Naming.Naming -> Request.Request -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Event -> Text.Text -> Outcome
+step naming request picked event typed = case event of
   MkAnswer reply -> MkReplied reply
   MkToggle g i
     -- An item placed is taken out again, those after it moving up.
-    | Just _ <- ordering request ->
+    | Just _ <- ordering naming request ->
         let placed = fmap snd (Set.toAscList picked)
          in MkPicking . Set.fromList . zip [0 ..] $ if i `elem` placed then filter (/= i) placed else placed <> [i]
     -- A card put where it is taken out again; put in the other pile, it
@@ -796,12 +797,12 @@ step request picked event typed = case event of
             kept = if (g, i) `elem` placed then others else others <> [(g, i)]
          in MkPicking $ Set.fromList [(n * 2 + p, j) | (n, (p, j)) <- zip [0 ..] kept]
     | Set.member (g, i) picked -> MkPicking $ Set.delete (g, i) picked
-    | Just True <- exclusive <$> (picker request >>= \chooser -> Maybe.listToMaybe (List.genericDrop g (groups chooser))) -> MkPicking . Set.insert (g, i) $ Set.filter ((/= g) . fst) picked
+    | Just True <- exclusive <$> (picker naming request >>= \chooser -> Maybe.listToMaybe (List.genericDrop g (groups chooser))) -> MkPicking . Set.insert (g, i) $ Set.filter ((/= g) . fst) picked
     | otherwise -> MkPicking $ Set.insert (g, i) picked
   -- What is not placed follows what is, in the order offered: an ordering's
   -- items last, a pile's cards on top below those placed there.
   MkSubmit
-    | Just (_, items) <- ordering request ->
+    | Just (_, items) <- ordering naming request ->
         let placed = fmap snd (Set.toAscList picked)
          in MkReplied . R.Array . fmap (R.Number . toInteger) $ placed <> filter (`notElem` placed) [0 .. Natural.length items - 1]
     | Just (_, from) <- piles request ->
@@ -809,7 +810,7 @@ step request picked event typed = case event of
             rest = [j | j <- [0 .. Natural.length from - 1], j `notElem` fmap snd placed]
             pile js = R.Array (fmap (List.genericIndex from) js)
          in MkReplied $ R.Array [pile [j | (k, j) <- placed, odd k], pile ([j | (k, j) <- placed, even k] <> rest)]
-  MkSubmit -> case picker request of
+  MkSubmit -> case picker naming request of
     Just chooser ->
       let chosen = [[reply | (i, (reply, _)) <- zip [0 ..] (options group), Set.member (g, i) picked] | (g, group) <- zip [0 ..] (groups chooser)]
           wrong = [(group, Natural.length picks) | (group, picks) <- zip (groups chooser) chosen, Natural.length picks < least group || Natural.length picks > most group]
@@ -864,11 +865,11 @@ bounds group
 -- piles (CR 700.3), a set from an offer's "among" that picks no option twice,
 -- an amount per item of an offer's "amounts", mana to spend, and combat
 -- damage divided (CR 510.1c).
-picker :: Request.Request -> Maybe Picker
-picker request = do
+picker :: Naming.Naming -> Request.Request -> Maybe Picker
+picker naming request = do
   shown <- Request.view request
   let named :: [R.Reply] -> [(R.Reply, Text.Text)]
-      named = fmap (\option -> (option, Offer.listedName shown option))
+      named = fmap (\option -> (option, Offer.listedName naming shown option))
       every items = (0, Natural.length items)
       -- Cards to pick from, in a stated order (arranged).
       cards heading' labelled least' most' = let (sorted, note) = arranged shown labelled in MkGroup heading' sorted least' most' False note
@@ -885,7 +886,7 @@ picker request = do
       blockers <- blockOffer offer
       pure $
         MkPicker
-          [uncurry (MkGroup (Offer.listedName shown blocker <> Text.pack " blocks") (named blockable)) (every blockable) False Nothing | (blocker, blockable) <- blockers]
+          [uncurry (MkGroup (Offer.listedName naming shown blocker <> Text.pack " blocks") (named blockable)) (every blockable) False Nothing | (blocker, blockable) <- blockers]
           (\chosen -> Right $ R.Array [R.Array [blocker, R.Array blocked] | ((blocker, _), blocked) <- zip blockers chosen, not (null blocked)])
           (Text.pack "Block")
     "ChooseTargets" -> do
@@ -896,7 +897,7 @@ picker request = do
         MkPicker
           [ let legal = Offer.bySeat shown offered
                 n = min wanted (Natural.length legal)
-             in MkGroup (Text.pack "Choose " <> Wording.count n "target" <> Text.pack " for " <> Offer.objectName shown source <> foldMap (\t -> Text.pack " (" <> Wording.spaced t <> Text.pack ")") (Monad.mfilter (/= Text.pack "target") (Offer.textOf slot)) <> (if elem slot optional then Text.pack ", whether to do it chosen as it resolves" else Text.empty)) [(option, asSeat shown (Offer.recipientPlayer option) (Offer.targetName shown legal option)) | option <- legal] n n False Nothing
+             in MkGroup (Text.pack "Choose " <> Wording.count n "target" <> Text.pack " for " <> Offer.objectName shown source <> foldMap (\t -> Text.pack " (" <> Wording.spaced t <> Text.pack ")") (Monad.mfilter (/= Text.pack "target") (Offer.textOf slot)) <> (if elem slot optional then Text.pack ", whether to do it chosen as it resolves" else Text.empty)) [(option, asSeat naming shown (Offer.recipientPlayer option) (Offer.targetName naming shown legal option)) | option <- legal] n n False Nothing
           | (slot, wanted, offered) <- slots
           ]
           (\chosen -> Right $ R.Array [R.Array [slot, R.Array picks] | ((slot, _, _), picks) <- zip slots chosen])
@@ -915,7 +916,7 @@ picker request = do
       let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
       pure $
         MkPicker
-          [MkGroup (asSeat shown (Offer.recipientPlayer target) (Offer.recipientName shown target)) [(R.Number (toInteger n), Text.pack (show n)) | n <- [1 .. total]] 1 1 True Nothing | target <- targets]
+          [MkGroup (asSeat naming shown (Offer.recipientPlayer target) (Offer.recipientName naming shown target)) [(R.Number (toInteger n), Text.pack (show n)) | n <- [1 .. total]] 1 1 True Nothing | target <- targets]
           ( \chosen ->
               let given = [n | [R.Number n] <- chosen]
                in if sum given == toInteger total && all (\ps -> List.sort given == List.sort (fmap toInteger ps)) parts
@@ -929,7 +930,7 @@ picker request = do
       let players = fmap fst totals
       pure $
         MkPicker
-          [MkGroup (if Offer.playerOf p == Just (PlayerView.viewer shown) then Text.pack "You take the life total of" else Offer.playerName p <> Text.pack " takes the life total of") [(giver, asSeat shown (Offer.playerOf giver) (Offer.playerName giver) <> Text.pack (" (" <> show life <> ")")) | (giver, life) <- totals] 1 1 True Nothing | p <- players]
+          [MkGroup (if Offer.playerOf p == Just (PlayerView.viewer shown) then Text.pack "You take the life total of" else Offer.playerName naming p <> Text.pack " takes the life total of") [(giver, asSeat naming shown (Offer.playerOf giver) (Offer.playerName naming giver) <> Text.pack (" (" <> show life <> ")")) | (giver, life) <- totals] 1 1 True Nothing | p <- players]
           ( \chosen ->
               let givers = concat chosen
                in if length givers == length players && all (`elem` givers) players
@@ -956,7 +957,7 @@ picker request = do
       count <- Protocol.field "count" offer >>= Protocol.naturalOf
       pure $
         MkPicker
-          [MkGroup (Offer.listedName shown creature) [(R.Number (toInteger k), Text.pack ("Pile " <> show k)) | k <- [1 .. count]] 1 1 True Nothing | creature <- from]
+          [MkGroup (Offer.listedName naming shown creature) [(R.Number (toInteger k), Text.pack ("Pile " <> show k)) | k <- [1 .. count]] 1 1 True Nothing | creature <- from]
           (\chosen -> Right (R.Array [R.Array [creature | (creature, [R.Number k']) <- zip from chosen, k' == toInteger k] | k <- [1 .. count]]))
           (Text.pack "Done")
     _
@@ -967,7 +968,7 @@ picker request = do
               -- An option the offer names under "names" (a mode's text, a card
               -- outside the game) by that name.
               names = foldMap (fmap Offer.textOf) (Protocol.field "names" offer >>= Protocol.arrayOf) <> repeat Nothing
-          pure $ MkPicker [cards (Maybe.fromMaybe (capitalized (Question.kind question)) (headingOf shown request)) [(option, Maybe.fromMaybe (Offer.optionName shown option) name) | (option, name) <- zip among names] least' most'] (Right . R.Array . concat) (Text.pack "Done")
+          pure $ MkPicker [cards (Maybe.fromMaybe (capitalized (Question.kind question)) (headingOf shown request)) [(option, Maybe.fromMaybe (Offer.optionName naming shown option) name) | (option, name) <- zip among names] least' most'] (Right . R.Array . concat) (Text.pack "Done")
     -- An amount per item the offer lists, each within its range and in all
     -- within the offer's bounds (Protocol.amountsFit).
     _
@@ -975,8 +976,8 @@ picker request = do
           let leaves = Protocol.amountLeaves caps
               entries = foldMap (fmap Just) (Protocol.field "entries" offer >>= Protocol.arrayOf) <> repeat Nothing
               stepName key = case key of
-                Left i -> maybe (Text.pack ("Item " <> show (i + 1))) (Offer.optionName shown) (Monad.join (Maybe.listToMaybe (List.genericDrop i entries)))
-                Right k -> Offer.amountKeyName shown k
+                Left i -> maybe (Text.pack ("Item " <> show (i + 1))) (Offer.optionName naming shown) (Monad.join (Maybe.listToMaybe (List.genericDrop i entries)))
+                Right k -> Offer.amountKeyName naming shown k
           pure $
             MkPicker
               [MkGroup (maybe Text.empty stepName (Maybe.listToMaybe (reverse path))) [(R.Number (toInteger n), Text.pack (show n)) | n <- [0 .. cap]] 0 1 True Nothing | (path, cap) <- leaves]
@@ -995,7 +996,7 @@ picker request = do
       let amounts = [(R.Number $ toInteger n, Text.pack $ show n) | n <- [0 .. total]]
       pure $
         MkPicker
-          [MkGroup (asSeat shown (Offer.recipientPlayer recipient) (Offer.recipientName shown recipient) <> (if threshold > 0 then Text.pack (" (lethal " <> show threshold <> ")") else Text.empty)) amounts 1 1 True Nothing | (recipient, threshold) <- lethal]
+          [MkGroup (asSeat naming shown (Offer.recipientPlayer recipient) (Offer.recipientName naming shown recipient) <> (if threshold > 0 then Text.pack (" (lethal " <> show threshold <> ")") else Text.empty)) amounts 1 1 True Nothing | (recipient, threshold) <- lethal]
           ( \chosen ->
               let given = [n | [R.Number n] <- chosen]
                in if sum given == toInteger total
@@ -1031,18 +1032,18 @@ amounted request =
 -- | What a question orders, first to last, answered as a permutation of its
 -- items' indices (Parun.Engine.Game.permute): triggered abilities put on the
 -- stack at once (CR 603.3b), and any offer listing an "order".
-ordering :: Request.Request -> Maybe (Text.Text, [Text.Text])
-ordering request = do
+ordering :: Naming.Naming -> Request.Request -> Maybe (Text.Text, [Text.Text])
+ordering naming request = do
   shown <- Request.view request
   case Text.unpack (Question.kind question) of
     "OrderTriggers" -> (,) (Text.pack "Order your triggered abilities, first to last. The last resolves first.") . fmap (Offer.triggerName shown) <$> Protocol.arrayOf offer
     -- CR 404.3: the cards going to the graveyard together, from the new top down.
-    "ArrangeGraveyardArrivals" -> (,) (Text.pack "These cards go to your graveyard together. Order them from the new top down.") . fmap (Offer.listedName shown) <$> (Protocol.field "from" offer >>= Protocol.arrayOf)
+    "ArrangeGraveyardArrivals" -> (,) (Text.pack "These cards go to your graveyard together. Order them from the new top down.") . fmap (Offer.listedName naming shown) <$> (Protocol.field "from" offer >>= Protocol.arrayOf)
     _ -> do
       items <- Protocol.field "order" offer >>= Protocol.arrayOf
       let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
           -- CR 601.2h: a cost's components as Oracle text prints each.
-          named = if Question.kind question == Text.pack "OrderCostComponents" then Offer.componentName self else Offer.optionName shown
+          named = if Question.kind question == Text.pack "OrderCostComponents" then Offer.componentName self else Offer.optionName naming shown
       pure (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ", first to last: " <> Offer.orderNote (Question.kind question) offer <> Text.pack ".", fmap named items)
   where
     question = Request.question request
@@ -1071,8 +1072,8 @@ capitalized kind = case Text.uncons (Wording.spaced kind) of
 
 -- | Whether the request has no form of its own, and is answered by a reply
 -- typed as JSON.
-answersTyped :: Request.Request -> Bool
-answersTyped request = fmap Html.toText (form request Map.empty Set.empty Nothing Text.empty) == fmap Html.toText (typedReply request)
+answersTyped :: Naming.Naming -> Request.Request -> Bool
+answersTyped naming request = fmap Html.toText (form naming request Map.empty Set.empty Nothing Text.empty) == fmap Html.toText (typedReply request)
 
 -- | The offer shown as it is sent, and a field for a reply typed as JSON.
 typedReply :: Request.Request -> [Html.Html Event]
@@ -1084,11 +1085,11 @@ typedReply request =
   where
     question = Request.question request
 
-form :: Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Maybe Natural.Type.Natural -> Text.Text -> [Html.Html Event]
-form request texts picked focused typed = case Text.unpack (Question.kind question) of
+form :: Naming.Naming -> Request.Request -> Map.Map ObjectId.ObjectId [Text.Text] -> Set.Set (Natural.Type.Natural, Natural.Type.Natural) -> Maybe Natural.Type.Natural -> Text.Text -> [Html.Html Event]
+form naming request texts picked focused typed = case Text.unpack (Question.kind question) of
   "PlayOrDraw" -> heading "Play first or draw?" : [button (MkAnswer option) (Offer.tagName word) | option@(R.Text word) <- Foldable.fold (Protocol.arrayOf offer)]
   -- CR 103.1: among three or more seats, the seat to take the first turn.
-  "ChooseStarter" -> heading "Who takes the first turn?" : [button (MkAnswer option) (if option == R.Text (Text.pack (show (PlayerId.unwrap (Question.seat question)))) then Text.pack "You" else Offer.playerName option) | option <- Foldable.fold (Protocol.arrayOf offer)]
+  "ChooseStarter" -> heading "Who takes the first turn?" : [button (MkAnswer option) (if option == R.Text (Text.pack (show (PlayerId.unwrap (Question.seat question)))) then Text.pack "You" else Offer.playerName naming option) | option <- Foldable.fold (Protocol.arrayOf offer)]
   "DeclareMulligan" ->
     heading ("Keep this hand, or mulligan?" <> foldMap (\n -> " A mulligan puts " <> Text.unpack (Wording.count n "card") <> " on the bottom.") (Protocol.field "bottom" offer >>= Protocol.naturalOf))
       : [primary (MkAnswer . R.Text $ Text.pack "Keep") (Text.pack "Keep"), button (MkAnswer . R.Text $ Text.pack "Mulligan") (Text.pack "Mulligan")]
@@ -1115,7 +1116,7 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
               | not settled = "Respond, or pass to let the top of the stack resolve."
               -- CR 509: standard stops here to show the blocks (blocksShown).
               | PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers, not (Map.null (PlayerView.blockers shown)) = "Blocks are declared. Respond, or pass to go on to combat damage."
-              | Just p <- controlled, yours = Text.unpack (Wording.player p) <> "'s turn, which you control. Play something for them, or pass to move on."
+              | Just p <- controlled, yours = Text.unpack (Wording.player naming p) <> "'s turn, which you control. Play something for them, or pass to move on."
               | yours = "Your turn. Play something, or pass to move on."
               | otherwise = "Their turn. Respond, or pass."
             -- Unspent mana empties as the step ends (CR 106.4, 500.5) unless
@@ -1133,7 +1134,7 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
               [Element.el "h3" ["subhead"] [] [Element.string title'] | not (null lapsing), not (null group)]
                 <> [Element.el "div" ["actions"] [] [button (MkAnswer $ R.Number i) (actionLabel texts shown option) | (i, option) <- group] | not (null group)]
          in heading prompt
-              : combatPairs shown
+              : combatPairs naming shown
                 <> nudges
                 <> actionGroup "Gone once you pass or end the turn" lapsing
                 <> actionGroup "Still yours after you pass" kept
@@ -1164,7 +1165,7 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
          in Html.element (Text.pack "h2") [] (Mana.rich $ foldMap (\whole -> Text.pack "Paying " <> Wording.manaCost whole <> need <> Text.pack ". ") cost <> Text.pack (if kind == "ChooseManaSource" then "Choose a source." else "The cost is covered. Activate another source, or pay now."))
               : [primary MkAuto (Text.pack "Pay automatically") | Maybe.isJust (auto request), not (oneTap shown offer sources)]
                 -- Sources the seat can't tell apart are one button, for the first.
-                <> [button (MkAnswer source) (label <> many count) | (source : _, label, count) <- collapsed (const True) [(source, Offer.listedName shown source <> makes yields) | (source, yields) <- sources]]
+                <> [button (MkAnswer source) (label <> many count) | (source : _, label, count) <- collapsed (const True) [(source, Offer.listedName naming shown source <> makes yields) | (source, yields) <- sources]]
                 -- CR 734.1: where stopping takes the cast back, it is its Cancel.
                 <> [ if kind /= "ChooseManaSource"
                        then primary (MkAnswer R.Null) (Text.pack "Pay now")
@@ -1177,10 +1178,10 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
           ( Text.unpack $
               if kind == "ChooseOptional"
                 then foldMap (Offer.objectName shown) (Protocol.field "source" offer) <> Text.pack ": use its optional effect?"
-                else Text.pack "That action was reversed. Reverse the mana ability of " <> Text.intercalate (Text.pack " and ") (foldMap (fmap (Offer.listedName shown)) (Protocol.field "sources" offer >>= Protocol.arrayOf)) <> Text.pack " too?"
+                else Text.pack "That action was reversed. Reverse the mana ability of " <> Text.intercalate (Text.pack " and ") (foldMap (fmap (Offer.listedName naming shown)) (Protocol.field "sources" offer >>= Protocol.arrayOf)) <> Text.pack " too?"
           )
           -- The cards an optional effect asked right after a look is about.
-          : [looking shown looked (const Nothing) | kind == "ChooseOptional", Just (looked, True) <- [latestLook shown]]
+          : [looking naming shown looked (const Nothing) | kind == "ChooseOptional", Just (looked, True) <- [latestLook shown]]
             <> [button (MkAnswer . R.Text $ Text.pack tag) (Text.pack label) | (tag, label) <- [("Exercises", "Yes"), ("Declines", "No")]]
   kind
     | Just shown <- Request.view request,
@@ -1207,7 +1208,7 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
                 )
                 <> [Element.el "div" ["passes"] [] [cancel withdrawal] | Just withdrawal <- [Question.withdraw question]]
   _
-    | Just (title', items) <- ordering request ->
+    | Just (title', items) <- ordering naming request ->
         Html.element (Text.pack "h2") [] (Mana.rich title')
           : [ let place = List.find ((== i) . snd) (Set.toList picked)
                in pressable [] [] (pressedIf (Maybe.isJust place)) (MkToggle 0 i) (Mana.rich (foldMap (\(k, _) -> Text.pack (show (k + 1) <> ". ")) place <> label))
@@ -1229,7 +1230,7 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
                     (MkToggle p j)
                     [Element.text (label <> (if on then foldMap (\(_, n) -> Text.pack (" " <> show n)) (at j) else Text.empty))]
             row j card =
-              let name = Offer.listedName shown card
+              let name = Offer.listedName naming shown card
                in Element.el
                     "div"
                     ["amount-row"]
@@ -1248,22 +1249,22 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
     | Just shown <- Request.view request,
       Just (asked, yes, no) <- yesOrNo shown request ->
         Html.element (Text.pack "h2") [] (Mana.rich asked)
-          : fmap nudge (if kind == "ChooseToPay" then filter (not . Text.isPrefixOf (Text.pack "Cost:")) (Offer.told shown Text.empty offer) else [])
+          : fmap nudge (if kind == "ChooseToPay" then filter (not . Text.isPrefixOf (Text.pack "Cost:")) (Offer.told naming shown Text.empty offer) else [])
             <> [Element.el "div" ["passes"] [] [primary (MkAnswer (R.Text (Text.pack (fst yes)))) (Text.pack (snd yes)), button (MkAnswer (R.Text (Text.pack (fst no)))) (Text.pack (snd no))]]
   kind
     | Just shown <- Request.view request,
-      Just (options', name) <- Monad.mplus (fmap (\o -> (o, Offer.optionName shown)) (Protocol.field "options" offer >>= Protocol.arrayOf)) (fmap (\o -> (o, \option -> asSeat shown (Offer.playerOf option) (Offer.playerName option))) (Protocol.field "players" offer >>= Protocol.arrayOf)) ->
+      Just (options', name) <- Monad.mplus (fmap (\o -> (o, Offer.optionName naming shown)) (Protocol.field "options" offer >>= Protocol.arrayOf)) (fmap (\o -> (o, \option -> asSeat naming shown (Offer.playerOf option) (Offer.playerName naming option))) (Protocol.field "players" offer >>= Protocol.arrayOf)) ->
         let entries = foldMap (fmap Just) (Protocol.field "entries" offer >>= Protocol.arrayOf) <> repeat Nothing
             -- CR 706.4: what each result carries, in the options' order.
             carries = foldMap (fmap Just) (Protocol.field "carries" offer >>= Protocol.arrayOf) <> repeat Nothing
             -- CR 309.4: a room by its place in the dungeon, topmost first.
             label option (entry, carry)
               | kind == "ChooseRoom", Just n <- Protocol.naturalOf option = Text.pack ("Room " <> show (n + 1))
-              | Just carried <- carry = Offer.resultName shown (Maybe.fromMaybe option entry) carried
-              | otherwise = maybe (name option) (Offer.entryName shown) entry
+              | Just carried <- carry = Offer.resultName naming shown (Maybe.fromMaybe option entry) carried
+              | otherwise = maybe (name option) (Offer.entryName naming shown) entry
             (labelled, sorting') = arranged shown [(option, label option entry) | (option, entry) <- zip options' (zip entries carries)]
          in Html.element (Text.pack "h2") [] (Mana.rich $ Maybe.fromMaybe (capitalized (Question.kind question) <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" offer) <> Text.pack ".") (headingOf shown request))
-              : foldMap (\among -> [looking shown among (`lookup` [(oid, option) | option <- options', Just oid <- [Offer.objectOf option]])]) (amongCards shown (fmap fst labelled))
+              : foldMap (\among -> [looking naming shown among (`lookup` [(oid, option) | option <- options', Just oid <- [Offer.objectOf option]])]) (amongCards shown (fmap fst labelled))
                 <> fmap nudge (Maybe.maybeToList sorting')
                 -- Cards the seat can't tell apart share a button, for the first.
                 <> let choices = [(MkAnswer option, named' <> many count) | (option : _, named', count) <- collapsed (Maybe.isJust . Offer.objectOf) labelled]
@@ -1273,15 +1274,15 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
       Just shown <- Request.view request ->
         let count = Set.size picked
          in [ heading "Declare attackers: choose the creatures to attack with.",
-              Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) [(i, Offer.listedName shown option) | (i, option) <- zip [0 ..] attackers]),
+              Element.el "div" ["actions"] [] (toggles Nothing 0 (Natural.length attackers) [(i, Offer.listedName naming shown option) | (i, option) <- zip [0 ..] attackers]),
               Element.el "div" ["passes"] [] $
                 [primary MkSubmit (Text.pack (if count == 0 then "No attack" else "Attack with " <> show count))]
                   <> [shortcut [] "A" (MkAnswer (R.Array attackers)) (Text.pack "Attack with all") | count < length attackers]
             ]
   kind
-    | amounted request || kind `elem` ["ChooseRedistribution", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (all ((<= 12) . length . options) . groups) (picker request)),
+    | amounted request || kind `elem` ["ChooseRedistribution", "DividePiles"] || (kind == "ChooseWordSwap" && maybe False (all ((<= 12) . length . options) . groups) (picker naming request)),
       Just shown <- Request.view request,
-      Just chooser <- picker request ->
+      Just chooser <- picker naming request ->
         let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
             named key = foldMap (Offer.objectName shown) (Protocol.field key offer)
             for' = if Text.null self then Text.empty else Text.pack " for " <> self
@@ -1302,11 +1303,11 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
             inAll = case totalBounds offer of
               b | Text.null b -> Text.empty
               b -> Text.pack "," <> b
-            context = if Maybe.isJust (Protocol.field "amounts" offer) then filter (\line -> not (any ((`Text.isPrefixOf` line) . Text.pack) ["Off:", "Onto:"])) (Offer.told shown self offer) else []
+            context = if Maybe.isJust (Protocol.field "amounts" offer) then filter (\line -> not (any ((`Text.isPrefixOf` line) . Text.pack) ["Off:", "Onto:"])) (Offer.told naming shown self offer) else []
             -- Nested amounts (a kind of counter on each permanent) under a
             -- heading per permanent.
             sections = case Protocol.field "amounts" offer of
-              Just caps -> [case path of Right k : _ : _ -> Just (Offer.amountKeyName shown k); _ -> Nothing | (path, _) <- Protocol.amountLeaves caps]
+              Just caps -> [case path of Right k : _ : _ -> Just (Offer.amountKeyName naming shown k); _ -> Nothing | (path, _) <- Protocol.amountLeaves caps]
               Nothing -> []
             sectionOf g = Monad.join (Maybe.listToMaybe (drop g sections))
             row g group =
@@ -1329,11 +1330,11 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
     | Just shown <- Request.view request,
       Just (asked, labels) <- indexed shown request ->
         Html.element (Text.pack "h2") [] (Mana.rich asked)
-          : fmap nudge (if kind == "ChooseCost" then Offer.told shown (foldMap (Offer.objectName shown) (Protocol.field "source" offer)) offer else [])
+          : fmap nudge (if kind == "ChooseCost" then Offer.told naming shown (foldMap (Offer.objectName shown) (Protocol.field "source" offer)) offer else [])
             <> [Element.el "div" ["actions"] [] [button (MkAnswer (R.Number i)) label | (i, label) <- zip [0 ..] labels]]
             <> [Element.el "div" ["passes"] [] [cancel withdrawal] | Just withdrawal <- [Question.withdraw question]]
   "DeclareBlockers"
-    | Just chooser <- picker request ->
+    | Just chooser <- picker naming request ->
         heading "Declare blockers: choose a creature of yours, then the attacker it blocks."
           : concat
             [ ( if focused == Just g
@@ -1345,7 +1346,7 @@ form request texts picked focused typed = case Text.unpack (Question.kind questi
             ]
             <> [primary MkSubmit (Text.pack (if Set.null picked then "No blocks" else "Block"))]
   _
-    | Just chooser <- picker request ->
+    | Just chooser <- picker naming request ->
         -- One box per screen: the first group too long for a button each
         -- filters through it, any later one shows them all.
         let boxed = Maybe.listToMaybe [g | (g, group) <- zip [0 :: Natural.Type.Natural ..] (groups chooser), length (collapsed (const True) (options group)) > comboPast]
@@ -1603,22 +1604,22 @@ amongCards shown options' = do
 
 -- | Cards as tiles beside a question: each answering with the reply given
 -- for it, the rest opening their sheets.
-looking :: PlayerView.PlayerView -> [ObjectId.ObjectId] -> (ObjectId.ObjectId -> Maybe R.Reply) -> Html.Html Event
-looking shown oids answer =
+looking :: Naming.Naming -> PlayerView.PlayerView -> [ObjectId.ObjectId] -> (ObjectId.ObjectId -> Maybe R.Reply) -> Html.Html Event
+looking naming shown oids answer =
   Element.el
     "div"
     ["seen", "among"]
     []
-    [ Card.tile shown (Card.MkCue (["choosable" | Maybe.isJust (answer oid)]) (maybe (MkRead oid) MkAnswer (answer oid)) (Just (MkPeek oid, MkUnpeek, MkRead oid))) o
+    [ Card.tile naming shown (Card.MkCue (["choosable" | Maybe.isJust (answer oid)]) (maybe (MkRead oid) MkAnswer (answer oid)) (Just (MkPeek oid, MkUnpeek, MkRead oid))) o
     | oid <- oids,
       Just o <- [Wording.recalled shown oid]
     ]
 
 -- | A label naming a player, the seat itself named as its table names it
 -- (Parun.Web.Board's seats): "You (20 life)", not "Player 1 (20 life)".
-asSeat :: PlayerView.PlayerView -> Maybe PlayerId.PlayerId -> Text.Text -> Text.Text
-asSeat shown who label = case who of
-  Just p | p == PlayerView.viewer shown, Just rest <- Text.stripPrefix (Wording.player p) label -> Text.pack "You" <> rest
+asSeat :: Naming.Naming -> PlayerView.PlayerView -> Maybe PlayerId.PlayerId -> Text.Text -> Text.Text
+asSeat naming shown who label = case who of
+  Just p | p == PlayerView.viewer shown, Just rest <- Text.stripPrefix (Wording.player naming p) label -> Text.pack "You" <> rest
   _ -> label
 
 -- | A word of information beside a question, which answers nothing.

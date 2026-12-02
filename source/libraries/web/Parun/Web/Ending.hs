@@ -21,6 +21,7 @@ import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Result as Result
@@ -94,15 +95,15 @@ verdictOf told outcome = case outcome of
 -- the game, Parun.Web.Question.decisive): lost for that seat, won for the
 -- other of two, and stopped for the rest; and what is said of it, a won or
 -- lost game's result first, as `said` holds it.
-leftEarly :: Natural.Natural -> Text.Text -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> (Verdict, [Text.Text])
-leftEarly count why leaver told =
+leftEarly :: Naming.Naming -> Natural.Natural -> Text.Text -> PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> (Verdict, [Text.Text])
+leftEarly naming count why leaver told =
   let others = [p | n <- [1 .. count], let p = Command.idOf n, p /= leaver]
-      left = Wording.player leaver <> Text.pack " " <> why <> Text.pack "."
+      left = Wording.player naming leaver <> Text.pack " " <> why <> Text.pack "."
       stopped = Text.pack "The game stopped: " <> left
    in case others of
-        [winner] -> (maybe (MkWonBy winner) (\r -> if r == winner then MkWon else MkLost) told, [Wording.result told (Result.Won winner), left])
+        [winner] -> (maybe (MkWonBy winner) (\r -> if r == winner then MkWon else MkLost) told, [Wording.result naming told (Result.Won winner), left])
         _
-          | told == Just leaver -> (MkLost, [Wording.acts told leaver "loses" <> Text.pack ".", stopped])
+          | told == Just leaver -> (MkLost, [Wording.acts naming told leaver "loses" <> Text.pack ".", stopped])
           | otherwise -> (MkStopped, [stopped])
 
 -- | How a game the page played came out.
@@ -155,9 +156,9 @@ unseen = MkSeen Map.empty Map.empty Seq.empty
 
 -- | What was seen, with the entries of the view its seat has not read yet
 -- logged for that seat, and each seat's life sampled.
-see :: PlayerView.PlayerView -> Seen -> Seen
-see shown seen =
-  let (moved, unread) = Log.unseen (marks seen) shown
+see :: Naming.Naming -> PlayerView.PlayerView -> Seen -> Seen
+see naming shown seen =
+  let (moved, unread) = Log.unseen naming (marks seen) shown
       now = [(SeatView.player seat, SeatView.life seat) | seat <- PlayerView.seats shown]
    in MkSeen moved (Map.alter (Just . flip Log.appended unread . Maybe.fromMaybe Seq.empty) (PlayerView.viewer shown) (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen))
 
@@ -176,15 +177,15 @@ reader ending = if shared ending then Nothing else Just (viewer ending)
 
 -- | The ending, offering the game's replay where it was kept among the
 -- replays (`kept`).
-view :: Bool -> Ending -> Html.Html Event
-view kept ending =
+view :: Naming.Naming -> Bool -> Ending -> Html.Html Event
+view naming kept ending =
   let -- The headline says the result, so the lines under it leave it out
       -- (said holds it first), but for why play stopped.
       (headline, tone, told) = case verdict ending of
         MkWon -> ("You win!", "won", drop 1 (said ending))
         MkLost -> ("You lose", "lost", drop 1 (said ending))
         MkDrawn -> ("A draw", "drawn", drop 1 (said ending))
-        MkWonBy pid -> (Text.unpack (Wording.player pid) <> " wins!", "won", drop 1 (said ending))
+        MkWonBy pid -> (Text.unpack (Wording.player naming pid) <> " wins!", "won", drop 1 (said ending))
         MkTeamWonBy team -> (Text.unpack (Wording.team team) <> " wins!", "won", drop 1 (said ending))
         MkStopped -> ("Game over", "stopped", said ending)
       won = case verdict ending of
@@ -210,21 +211,21 @@ view kept ending =
                      <> [Element.button [] MkWatchReplay [Element.string "Watch replay"] | kept]
                  ),
                Element.el "h2" [] [] [Element.string "How it went"],
-               summary (reader ending) (trail ending),
+               summary naming (reader ending) (trail ending),
                -- A shared screen's log is the seat the page plays's, so its
                -- "You" is that seat.
-               Element.el "h2" [] [] [Element.string (if shared ending then "Game log, as " <> Text.unpack (Wording.player (viewer ending)) <> " saw it" else "Game log")],
+               Element.el "h2" [] [] [Element.string (if shared ending then "Game log, as " <> Text.unpack (Wording.player naming (viewer ending)) <> " saw it" else "Game log")],
                -- Newest first under each turn's heading, as the log reads
                -- during play (Log.grouped).
-               Element.el "section" ["game-log"] [] [Log.grouped (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
+               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
              ]
 
 -- | Each seat's life through the game as a line chart, its scale, its turns
 -- and each seat's final life written on it, and the numbers it tells: turns
 -- played, and each seat's final and lowest life and biggest single loss;
 -- the seat `me` called "You", its line bolder.
-summary :: Maybe PlayerId.PlayerId -> [(Natural.Natural, [(PlayerId.PlayerId, Integer)])] -> Html.Html msg
-summary me samples =
+summary :: Naming.Naming -> Maybe PlayerId.PlayerId -> [(Natural.Natural, [(PlayerId.PlayerId, Integer)])] -> Html.Html msg
+summary naming me samples =
   let seats = ListUtils.nubOrd (concatMap (fmap fst . snd) samples)
       lifeOf pid sample = Maybe.fromMaybe 0 (lookup pid (snd sample))
       lives = [lifeOf pid sample | sample <- samples, pid <- seats]
@@ -238,7 +239,7 @@ summary me samples =
       count = length samples
       x i = if count <= 1 then 0 else div (toInteger i * width) (toInteger (count - 1))
       y life = height - div ((life - lo) * height) (max 1 (hi - lo))
-      name pid = if Just pid == me then Text.pack "You" else Wording.player pid
+      name pid = if Just pid == me then Text.pack "You" else Wording.player naming pid
       -- Each seat its own colour, by its seat; the viewer's line drawn bolder.
       hue pid = ["seat-" <> show (mod (PlayerId.unwrap pid) 6)] <> ["you" | Just pid == me]
       line pid =

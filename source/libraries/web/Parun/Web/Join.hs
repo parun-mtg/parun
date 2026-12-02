@@ -105,6 +105,11 @@ labels screen =
     let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating n)
   ]
 
+-- | Each place's name, in seat order: yours as this screen gives it
+-- ('yourName'), every other's as the host tells it (Link.who).
+seatNames :: Join -> [Maybe Name.Name]
+seatNames screen = [if Link.yours p then yourName screen else Link.who p >>= Name.listed | p <- places screen]
+
 -- | The screen a Rematch returns to, still connected: the match-up just
 -- played, nobody ready, until the host tells it afresh, in the lobby.
 rematched :: Join -> Join

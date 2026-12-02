@@ -3,11 +3,15 @@
 -- leaves it.
 module Parun.Web.Name where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Naming as Naming
+import qualified Parun.Types.PlayerId as PlayerId
 
 -- | A seat's name.
 data Name
@@ -100,6 +104,17 @@ labels seats =
     key = Text.toCaseFold . text
     counts :: Map.Map Text.Text Int
     counts = Map.fromListWith (+) [(key name, 1) | name <- Maybe.mapMaybe snd seats]
+
+-- | What a game calls each of these seats, in seat order: each named one
+-- by its label ('labels'), the rest left to their numbers.
+naming :: [Maybe Name] -> Naming.Naming
+naming seats =
+  Naming.MkNaming
+    (Map.fromList [(PlayerId.MkPlayerId n, label) | (n, Just _, label) <- zip3 [0 :: Natural.Natural ..] seats (labels (fmap ((,) Text.empty) seats))])
+
+-- | A name as another browser may be told it ('onWire'), as a name.
+wired :: Name -> Maybe Name
+wired = listed Monad.<=< onWire
 
 -- | The listed names no seat of these holds.
 free :: [Maybe Name] -> [Text.Text]

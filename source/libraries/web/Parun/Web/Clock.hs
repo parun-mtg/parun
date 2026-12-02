@@ -19,6 +19,7 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
@@ -148,15 +149,15 @@ shownTime seconds =
    in show m <> ":" <> (if sec < 10 then "0" else "") <> show sec
 
 -- | The clocks on the turn bar of a screen showing `viewer`'s board, its
--- own called "You" unless the screen names its seat (Web.Question.naming).
-view :: PlayerId.PlayerId -> Bool -> [Face] -> [Html.Html msg]
-view viewer naming shown =
+-- own called "You" unless the screen names its seat (Web.Question.seatNamed).
+view :: Naming.Naming -> PlayerId.PlayerId -> Bool -> [Face] -> [Html.Html msg]
+view naming viewer seatNamed shown =
   [ Element.el
       "span"
       (["clock"] <> ["running" | Maybe.isJust (ends face)] <> ["low" | remaining face < 60])
       ([Element.attr "role" (Text.pack "timer"), Element.attr "title" (if yours then Text.pack "Your clock" else who <> Text.pack "'s clock")] <> foldMap (\e -> [Element.attr "data-ends" (Text.pack (show e))]) (ends face))
       [Element.el "span" ["clock-who"] [] [Html.text who], Element.el "span" ["clock-time"] [] [Element.string (shownTime (remaining face))]]
   | face <- shown,
-    let yours = owner face == viewer && not naming
-        who = if yours then Text.pack "You" else Wording.player (owner face)
+    let yours = owner face == viewer && not seatNamed
+        who = if yours then Text.pack "You" else Wording.player naming (owner face)
   ]

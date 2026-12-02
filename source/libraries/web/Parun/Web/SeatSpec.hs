@@ -9,9 +9,14 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.PlayerViewSpec as PlayerViewSpec
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerId as PlayerId
@@ -21,6 +26,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Ending as Ending
+import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Seat as Seat
 
@@ -28,7 +34,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Seat" $ do
   let you = PlayerId.MkPlayerId 0
       them = PlayerId.MkPlayerId 1
-      fresh = Seat.newSeat you Ending.unseen Web.Question.MkStandard
+      fresh = Seat.newSeat Wording.unnamed you Ending.unseen Web.Question.MkStandard
       -- The view logs a heading for its turn, unread by a new seat.
       shown = PlayerViewSpec.testView
       -- An object only the board shows.
@@ -49,16 +55,21 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       Spec.assertEqWith s "current" (Seat.current fresh) Nothing
 
     Spec.it s "counts what was seen already as read" $ do
-      let rejoined = Seat.newSeat you (Ending.see shown Ending.unseen) Web.Question.MkStandard
+      let rejoined = Seat.newSeat Wording.unnamed you (Ending.see Wording.unnamed shown Ending.unseen) Web.Question.MkStandard
       Spec.assertEqWith s "logged" (Seq.length (Seat.loggedFor you rejoined)) 1
       Spec.assertEqWith s "fresh" (Seat.freshOf you rejoined) 0
 
   Spec.describe s "witness" $ do
     Spec.it s "logs the view's unread entries for its seat, fresh since it last answered" $ do
       let seen = Seat.witness shown fresh
-      Spec.assertEqWith s "logged" (Seat.loggedFor you seen) (Ending.loggedFor you (Ending.see shown Ending.unseen))
+      Spec.assertEqWith s "logged" (Seat.loggedFor you seen) (Ending.loggedFor you (Ending.see Wording.unnamed shown Ending.unseen))
       Spec.assertEqWith s "fresh" (Seat.freshOf you seen) 1
       Spec.assertEqWith s "others" (Seat.freshOf them seen) 0
+
+    Spec.it s "tells what it logs by the seats' names" $ do
+      let lost = shown {PlayerView.witnessed = PlayerView.witnessed shown <> [LoggedEvent.MkLoggedEvent EventGroup.first (GameEvent.LostTheGame them)]}
+          named = Seat.newSeat (Naming.MkNaming (Map.singleton them (Text.pack "Maya"))) you Ending.unseen Web.Question.MkStandard
+      Spec.assertBool s (elem (Log.MkEvent Log.MkMajor (Text.pack "Maya loses the game.")) (Seat.loggedFor you (Seat.witness lost named))) "by name"
 
   Spec.describe s "current" $ do
     Spec.it s "shows the request last asked" $ do
@@ -78,12 +89,12 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
     Spec.it s "shows nothing kept for another seat" $ do
       Spec.assertEq s (Seat.current (Seat.stand them board 0 (Seat.keepAsked (asking them (Just shown)) fresh))) Nothing
 
-  Spec.describe s "naming" $ do
+  Spec.describe s "seatNamed" $ do
     Spec.it s "names the seat only where the screen is handed or plays more than one" $ do
-      Spec.assertEqWith s "alone" (Seat.naming you fresh) False
-      Spec.assertEqWith s "handed" (Seat.naming you fresh {Seat.handed = True}) True
-      Spec.assertEqWith s "two" (Seat.naming you fresh {Seat.yours = Set.fromList [you, them]}) True
-      Spec.assertEqWith s "not played here" (Seat.naming them fresh {Seat.yours = Set.fromList [you, PlayerId.MkPlayerId 2]}) False
+      Spec.assertEqWith s "alone" (Seat.seatNamed you fresh) False
+      Spec.assertEqWith s "handed" (Seat.seatNamed you fresh {Seat.handed = True}) True
+      Spec.assertEqWith s "two" (Seat.seatNamed you fresh {Seat.yours = Set.fromList [you, them]}) True
+      Spec.assertEqWith s "not played here" (Seat.seatNamed them fresh {Seat.yours = Set.fromList [you, PlayerId.MkPlayerId 2]}) False
 
   Spec.describe s "readingOf" $ do
     Spec.it s "reads a card the request's board shows, pinned if tapped" $ do
@@ -121,7 +132,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       Spec.assertEqWith s "logged" (Web.Question.logged screen) (Seat.loggedFor you seen)
       Spec.assertEqWith s "fresh" (Web.Question.fresh screen) 1
       Spec.assertEqWith s "level" (Web.Question.level screen) Web.Question.MkAutoPass
-      Spec.assertEqWith s "naming" (Web.Question.naming screen) True
+      Spec.assertEqWith s "seatNamed" (Web.Question.seatNamed screen) True
       Spec.assertEqWith s "written" (Web.Question.written screen) (Web.Card.written lookUp board)
 
   Spec.describe s "keepAsked" $ do

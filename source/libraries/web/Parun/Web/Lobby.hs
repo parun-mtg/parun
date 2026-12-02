@@ -1252,7 +1252,7 @@ waiting lobby = case blocking lobby of
 -- (Parun.Play.Wording.player).
 invitedName :: Lobby -> Int -> String
 invitedName lobby i
-  | Maybe.isJust (playingOn lobby) = Text.unpack (Wording.player (PlayerId.MkPlayerId (Int.toNaturalSaturating i)))
+  | Maybe.isJust (playingOn lobby) = Text.unpack (Wording.player Wording.unnamed (PlayerId.MkPlayerId (Int.toNaturalSaturating i)))
   | otherwise = slotLabel lobby (MkTheirs i)
 
 -- | Whether Start, or Ready with players invited, may be pressed.
@@ -1317,7 +1317,7 @@ playOnView lobby table =
                   "span"
                   ["seat-head"]
                   []
-                  ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text (Wording.player pid)]]
+                  ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text (Wording.player Wording.unnamed pid)]]
                       <> [Element.el "span" ["chip", "choosing"] [] [Element.string "You"] | yours]
                       <> [Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")] | Just invite <- [invited], connected invite]
                   ),
@@ -1340,7 +1340,7 @@ playOnView lobby table =
                   ]
                     <> [BotSettings.botView ("play-on-" <> show place) (MkDifficulty place) (MkPersona place) (level, style) | Link.MkFilledByBot level style <- [filling]]
                     <> foldMap (inviteSteps place) invited
-                    <> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> Wording.player pid)] [Element.string "Take this seat"]] | Maybe.isNothing invited]
+                    <> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> Wording.player Wording.unnamed pid)] [Element.string "Take this seat"]] | Maybe.isNothing invited]
 
 -- | The menu of each seat's time on its clock (Clock.choices).
 clockMenu :: Lobby -> Html.Html Event

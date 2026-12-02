@@ -2,7 +2,9 @@ module Parun.Web.NameSpec where
 
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Web.Name as Name
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -29,6 +31,12 @@ spec s = Spec.describe s "Parun.Web.Name" $ do
     Spec.it s "names each seat, telling two of one name apart by their seats" $ do
       let named = Just . Name.MkListed . Text.pack
       Spec.assertEq s (Name.labels [(Text.pack "You", Nothing), (Text.pack "Player 2", named "Maya"), (Text.pack "Player 3", Just (Name.MkTyped (Text.pack "maya"))), (Text.pack "Player 4", named "Zoe")]) (fmap Text.pack ["You", "Maya (seat 2)", "maya (seat 3)", "Zoe"])
+  Spec.describe s "naming" $ do
+    Spec.it s "calls each named seat by its label, leaving the rest to their numbers" $ do
+      let seats = [Just (Name.MkTyped (Text.pack "Jo")), Nothing, Just (Name.MkListed (Text.pack "Maya")), Just (Name.MkListed (Text.pack "Maya"))]
+          players = fmap PlayerId.MkPlayerId [0 .. 3]
+      Spec.assertEqWith s "named" (fmap (Wording.player (Name.naming seats)) players) (fmap Text.pack ["Jo", "Player 2", "Maya (seat 3)", "Maya (seat 4)"])
+      Spec.assertEqWith s "as another browser is told" (fmap (Wording.player (Name.naming (fmap (>>= Name.wired) seats))) players) (fmap Text.pack ["Player 1", "Player 2", "Maya (seat 3)", "Maya (seat 4)"])
   Spec.describe s "drawn" $ do
     Spec.it s "draws a listed name no seat holds" $ do
       let held = [Just (Name.MkListed (Text.pack "Aaron")), Nothing, Just (Name.MkTyped (Text.pack "ben"))]
