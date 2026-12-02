@@ -2596,14 +2596,16 @@ castFromQuiet ungated gs = not (PlayerEffect.anyCastFromRow gs) && not (any (Pro
 -- CR 304.1 / 601.3: is `oid` a card in a zone only a CastFrom row opens to
 -- `pid` -- a hand `pid` does not own, or a library (permittedFrom's library
 -- arm) -- on a board where no permission can? Decided without projecting it,
--- as unpermittedInGraveyard decides a graveyard card (#9687, #10761):
+-- as unpermittedInGraveyard decides a graveyard card (#9687):
 -- castFromQuiet rules every such row out, and a card printing no static or
 -- player ability on any face, with no copy stamp (CR 707.2), adds none under
 -- any proposal. permittedOutside needs such a row too, or the copy-cast
 -- stand-in the card is not. False wherever any of that fails, leaving the
 -- card to `castable`. Parun.CastRestrictionSpec's "#9687 bob's card is ruled
--- out for alice unprojected until the grant" proves it, and its Sen Triplets
--- cases that the grant still opens the card.
+-- out for alice unprojected until the grant" proves it for a hand, and its
+-- Sen Triplets cases that the grant still opens the card;
+-- Parun.CastPermissionSpec's "CR 601.3 the same sentence's cast half reaches
+-- the top card" proves both for a library under Future Sight.
 unpermittedRowGated :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 unpermittedRowGated pid gs =
   let quiet = castFromQuiet (Projection.gatherUngated gs) gs

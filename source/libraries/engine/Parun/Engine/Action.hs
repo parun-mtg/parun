@@ -219,7 +219,7 @@ legalActions pid = fst . legalMenu pid
 -- the same per-state sweeps. The menu stays lazy: the second answer probes
 -- the land plays and CR 605.3a's mana abilities before the hand-wide
 -- castability walk, so a grant whose player holds an untapped mana source
--- learns it has a choice without casting-checking its hand (#10761).
+-- learns it has a choice without casting-checking its hand.
 legalMenu :: PlayerId.PlayerId -> GameState.GameState -> ([Action.Action], Bool)
 legalMenu pid gs =
   let -- CR 305.3: "a player can't play a land, for any reason, if it isn't their

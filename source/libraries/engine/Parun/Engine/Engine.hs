@@ -1786,6 +1786,7 @@ priorityDecision trail = do
                           settled = if offersAChoice then Fragmented.settle here trail else trail
                           (refused, refusedCompletions) = if offersAChoice then Fragmented.forbidden here gs p settled else (Set.empty, Set.empty)
                           menu = if Set.null refused then actions else filter (\action -> Set.notMember (Fragmented.choiceKey here action) refused) actions
+                          -- Unnarrowed, the menu is the probe's.
                           narrowedChoice
                             | Set.null refused = offersAChoice
                             | otherwise = case menu of
