@@ -3,6 +3,7 @@
 module Parun.Benchmark.Flag where
 
 import qualified Control.Monad.Catch as Catch
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
 import qualified System.Console.GetOpt as GetOpt
 
@@ -28,7 +29,7 @@ usage = GetOpt.usageInfo "usage: parun bench [OPTION...]" flags
 
 -- | The flags on a command line; throws at its first argument, unknown option
 -- or option missing its argument.
-fromArguments :: (Catch.MonadThrow m) => [String] -> m [Flag]
+fromArguments :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> m [Flag]
 fromArguments arguments = do
   (fs, positional) <- CommandLine.options flags arguments
   fs <$ CommandLine.positionals [] (Just 0) positional

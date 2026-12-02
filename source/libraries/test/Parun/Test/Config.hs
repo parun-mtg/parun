@@ -11,6 +11,7 @@ import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Play.Key as Key
 import qualified Parun.Test.Flag as Flag
 import qualified Parun.Types.DataRoot as DataRoot
@@ -55,7 +56,7 @@ applyFlag config flag = case flag of
   Flag.Timeout d -> maybe (invalid $ "not a duration: " <> d) (\n -> pure config {timeout = Just n}) $ duration d
   where
     invalid :: (Stack.HasCallStack, Catch.MonadThrow m1) => String -> m1 a
-    invalid problem = Stack.withFrozenCallStack (Catch.throwM $ InvalidOption.MkInvalidOption problem)
+    invalid problem = Exception.Extra.throw $ InvalidOption.MkInvalidOption problem
 
 -- | A duration in microseconds: a count of seconds, or of the unit it ends in.
 duration :: String -> Maybe Natural.Natural

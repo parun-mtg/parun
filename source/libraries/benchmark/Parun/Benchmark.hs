@@ -2,7 +2,6 @@
 
 module Parun.Benchmark where
 
-import qualified Control.Exception as Exception
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
@@ -16,6 +15,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Benchmark.Config as Config
 import qualified Parun.Benchmark.Harness as Harness
@@ -29,6 +29,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Play.Game
@@ -134,15 +135,15 @@ castableCount shared land anthem spell n =
 -- The benchmark is at IO and has no spec record to fold a failure into, so an
 -- unloadable card is an exception. Parun.Support.printingOf is the spec-side
 -- adapter for the same Parun.Cards deck lists.
-fetchOrThrow :: Registry.Registry IO -> String -> IO Printing.Printing
+fetchOrThrow :: (Stack.HasCallStack) => Registry.Registry IO -> String -> IO Printing.Printing
 fetchOrThrow registry name = do
   result <- Registry.named registry name
   case result of
-    Left corpus -> Exception.throwIO corpus
-    Right Nothing -> Exception.throwIO (userError ("no such card: " <> name))
+    Left corpus -> Exception.Extra.throw corpus
+    Right Nothing -> Exception.Extra.throw (userError ("no such card: " <> name))
     Right (Just card) -> pure (Printing.ofCard card)
 
-loadRedDeck :: Registry.Registry IO -> IO Deck.Deck
+loadRedDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadRedDeck registry = do
   mountain <- fetchOrThrow registry "Mountain"
   piker <- fetchOrThrow registry "Goblin Piker"
@@ -181,7 +182,7 @@ loadRedDeck registry = do
 -- damage cycle on essentially every one of those 108 turns -- nothing ever
 -- dies, so combat never tapers off the way it does against the red mirror's
 -- 1/2 Bird Maidens, which gang-block and kill the lead attacker.
-loadControlDeck :: Registry.Registry IO -> IO Deck.Deck
+loadControlDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadControlDeck registry = do
   island <- fetchOrThrow registry "Island"
   myr <- fetchOrThrow registry "Darksteel Myr"
@@ -211,7 +212,7 @@ loadControlDeck registry = do
 -- same way: 4 and 4 at the end here, 5 and 3 there, because each Control Magic
 -- that resolves steals one. That drift is the Aura's own doing and is part of
 -- what the pair measures, not a flaw in the control.
-loadNoAuraDeck :: Registry.Registry IO -> IO Deck.Deck
+loadNoAuraDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadNoAuraDeck registry = do
   island <- fetchOrThrow registry "Island"
   myr <- fetchOrThrow registry "Darksteel Myr"
@@ -272,7 +273,7 @@ loadNoAuraDeck registry = do
 -- out on turn 14, and the battlefields differ only by the four permanents the
 -- statics themselves are -- 21 here against 17 there, both boards carrying the
 -- same 10 Forests, 3 Swamps and 4 Darksteel Myr.
-loadDependentDeck :: Registry.Registry IO -> IO Deck.Deck
+loadDependentDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadDependentDeck registry = do
   ashaya <- fetchOrThrow registry "Ashaya, Soul of the Wild"
   myr <- fetchOrThrow registry "Darksteel Myr"
@@ -290,7 +291,7 @@ loadDependentDeck registry = do
 -- costs together with what the board costs. Deck size holds the game length
 -- fixed (both deck out on turn 14) and the land count holds the workload fixed
 -- (10 Forests and 3 Swamps across the two seats either way).
-loadIndependentDeck :: Registry.Registry IO -> IO Deck.Deck
+loadIndependentDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadIndependentDeck registry = do
   myr <- fetchOrThrow registry "Darksteel Myr"
   forest <- fetchOrThrow registry "Forest"
@@ -411,7 +412,7 @@ differentNamesCount behold hinata named n = legalActionsIn [behold] [hinata] (Li
 {-# NOINLINE differentNamesCount #-}
 
 -- Forty vanilla creature cards, no two sharing a name.
-loadDistinctCreatures :: Registry.Registry IO -> IO [Printing.Printing]
+loadDistinctCreatures :: (Stack.HasCallStack) => Registry.Registry IO -> IO [Printing.Printing]
 loadDistinctCreatures registry =
   traverse
     (fetchOrThrow registry)
@@ -465,7 +466,7 @@ loadDistinctCreatures registry =
 -- here first: "short" is one mana past the board's thirteen, "far short" far
 -- past it, and "off colour" a third blue. "payable" is the control, stopping at
 -- the first board that pays.
-loadPluralBoard :: Registry.Registry IO -> IO [Printing.Printing]
+loadPluralBoard :: (Stack.HasCallStack) => Registry.Registry IO -> IO [Printing.Printing]
 loadPluralBoard registry = do
   ogre <- fetchOrThrow registry "Treasonous Ogre"
   drum <- fetchOrThrow registry "Springleaf Drum"
@@ -477,7 +478,7 @@ loadPluralBoard registry = do
 -- What a claim-blind relaxation could not refuse: it counted the Drum's mana on
 -- top of all eight Elves', where the Drum's tap takes one of them, so a {9}
 -- walked every board until the relaxation counted the objects claims contend for.
-loadDrumBoard :: Registry.Registry IO -> IO [Printing.Printing]
+loadDrumBoard :: (Stack.HasCallStack) => Registry.Registry IO -> IO [Printing.Printing]
 loadDrumBoard registry = do
   drum <- fetchOrThrow registry "Springleaf Drum"
   elves <- fetchOrThrow registry "Llanowar Elves"
@@ -509,7 +510,7 @@ seeded :: Word.Word32 -> Generator.Generator
 seeded n = Play.Generator.fromKey (Key.UnsafeKey (Seq.fromList (n : replicate 7 0)))
 
 -- The game at that decision.
-decisionIn :: Registry.Registry Identity.Identity -> Deck.Deck -> IO GameState.GameState
+decisionIn :: (Stack.HasCallStack) => Registry.Registry Identity.Identity -> Deck.Deck -> IO GameState.GameState
 decisionIn registry deck =
   let lifted = Registry.hoist Trans.lift registry
       capture = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
@@ -519,9 +520,9 @@ decisionIn registry deck =
               Play.Game.stop (Text.pack "found")
         _ -> Answerer.unwrap (Play.Game.bot lifted) asked
       taken = snd (Identity.runIdentity (State.runStateT (Play.Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (seeded 3) Map.empty (Command.seated 1 (deck :| [deck]))) Nothing))
-   in maybe (Exception.throwIO (userError "no decision from turn 3 on")) pure taken
+   in maybe (Exception.Extra.throw (userError "no decision from turn 3 on")) pure taken
 
-main :: IO ()
+main :: (Stack.HasCallStack) => IO ()
 main = do
   config <- Harness.configured
   let dataRoot = Config.dataRoot config
@@ -529,7 +530,7 @@ main = do
       decks = Decks.rootIn dataRoot
   registry <- Registry.fileRegistry root
   reference <- Registry.loadRoot root >>= Registry.defaultRegistry dataRoot
-  temper <- Command.load reference (decks <> "/sets/10e/kamahls-temper.txt") >>= either (Exception.throwIO . userError . show) (pure . DeckList.deck)
+  temper <- Command.load reference (decks <> "/sets/10e/kamahls-temper.txt") >>= either (Exception.Extra.throw . userError . show) (pure . DeckList.deck)
   decided <- decisionIn reference temper
   deck <- loadRedDeck registry
   controlDeck <- loadControlDeck registry

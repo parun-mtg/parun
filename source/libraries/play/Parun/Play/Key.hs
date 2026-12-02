@@ -2,7 +2,6 @@
 -- given as 64 hexadecimal digits, and shown as one.
 module Parun.Play.Key where
 
-import qualified Control.Exception as Exception
 import Data.Bits ((.&.), (.|.))
 import qualified Data.Bits as Bits
 import qualified Data.ByteString as ByteString
@@ -10,19 +9,21 @@ import Data.Sequence ((<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import qualified Numeric
 import qualified Parun.Entropy as Entropy
 import qualified Parun.Exceptions.EntropyUnavailable as EntropyUnavailable
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Word8 as Word8
 import qualified Parun.Types.Key as Key
 
 -- | A key from the operating system's entropy.
-fresh :: IO Key.Key
+fresh :: (Stack.HasCallStack) => IO Key.Key
 fresh = do
   bytes <- Entropy.seed
   case fromBytes bytes of
     Just key -> pure key
-    Nothing -> Exception.throwIO (EntropyUnavailable.MkEntropyUnavailable (Text.pack "not a key"))
+    Nothing -> Exception.Extra.throw (EntropyUnavailable.MkEntropyUnavailable (Text.pack "not a key"))
 
 -- | Thirty-two bytes as a key, each four a little-endian word (RFC 8439
 -- section 2.3); Nothing for any other length.

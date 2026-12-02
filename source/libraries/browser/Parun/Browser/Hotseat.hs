@@ -16,11 +16,13 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Interpreter as Interpreter
 import qualified Parun.Play.Command as Command
@@ -120,7 +122,7 @@ data Start
 -- loses to a reload: how it came out, or why it could not start, taking
 -- no seat's side where another person plays at this screen
 -- (Link.MkHandedOver).
-game :: Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> [Maybe Name.Name] -> Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Set.Set PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> Protocol.Exchange IO) -> Map.Map PlayerId.PlayerId (Int, IO Bool) -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(R.Reply, Link.Banks)] -> Maybe Web.Clock.Kept -> (R.Reply -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> IO ()) -> (Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
+game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> [Maybe Name.Name] -> Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Set.Set PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> Protocol.Exchange IO) -> Map.Map PlayerId.PlayerId (Int, IO Bool) -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(R.Reply, Link.Banks)] -> Maybe Web.Clock.Kept -> (R.Reply -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> IO ()) -> (Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
 game page registry cards table levelRef bots start names clock host goldfish remotes heeds locals seed stored running kept retract keepRunning decides tell leave = do
   let people = Set.insert host (Map.keysSet remotes <> Map.keysSet locals)
       called = Name.naming names
@@ -181,7 +183,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             keep reply = banks >>= kept reply
             -- A seat conceding where that decides the game ends it at once.
             concedeAs :: PlayerId.PlayerId -> IO a
-            concedeAs seat = IORef.writeIORef concededRef (Just seat) >> Exception.throwIO (Command.MkConceded seat)
+            concedeAs seat = IORef.writeIORef concededRef (Just seat) >> Exception.Extra.throw (Command.MkConceded seat)
             -- A game dealt here asks a seat leaving at a priority its
             -- concession question again (Command.rewinding), and each
             -- asked after it, the replies kept since, its own among them,
@@ -197,7 +199,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
               leaves seat
               (run, _) <- IORef.readIORef runRef
               Monad.replicateM_ (length (filter (`Set.notMember` goldfish) (dropWhile (/= seat) run))) retract
-              Exception.throwIO (Command.MkLeaving seat)
+              Exception.Extra.throw (Command.MkLeaving seat)
             -- A seat conceding while `request` is pending leaves at once
             -- where that decides the game or the game rewinds at a
             -- priority, else not (False).
@@ -310,7 +312,7 @@ keepingLevel levelRef seatRef run = run `Exception.finally` (IORef.readIORef sea
 -- the seat is asked, given the board the question shows. A concession that
 -- leaves at once where it can (Web.Question.MkConceded) goes to `concede`,
 -- and answers nothing where it did, else passes.
-exchange :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
+exchange :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
 exchange lookUp page seatRef leave concede request = do
   fmap (fmap Right) $ do
     Monad.forM_ (Request.view request) $ IORef.modifyIORef' seatRef . Seat.witness
@@ -407,7 +409,7 @@ exchange lookUp page seatRef leave concede request = do
           left <- leave (Request.view pending)
           case left of
             MkResume -> asking pending picked reading focus typed
-            MkAbandon -> Exception.throwIO MkAbandonedGame
+            MkAbandon -> Exception.Extra.throw MkAbandonedGame
         Screen.MkQuestion e -> case Web.Question.step (Seat.names state) pending picked e value of
           Web.Question.MkReplied answered -> do
             Monad.when (e == Web.Question.MkAuto) . IORef.modifyIORef' seatRef $ \s -> s {Seat.paying = Map.insert asked pending (Seat.paying s)}
@@ -454,7 +456,7 @@ facesOf state = do
 
 -- | Runs `decide`, waiting on another browser's seat, the page meanwhile
 -- live (watcher), a concession given to `concede`.
-awaiting :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> IO a -> IO a
+awaiting :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> IO a -> IO a
 awaiting lookUp page seatRef leave concede deciders decide = do
   let (draw, tap) = watcher lookUp page seatRef leave concede deciders
   draw
@@ -468,7 +470,7 @@ awaiting lookUp page seatRef leave concede deciders decide = do
 -- `leave`, and a concession is
 -- kept for that seat's next concession question (exchange) and given to
 -- `concede` at once.
-watcher :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> (IO (), (Screen.Event, Text.Text) -> IO ())
+watcher :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> (IO (), (Screen.Event, Text.Text) -> IO ())
 watcher lookUp page seatRef leave concede deciders = (draw, tap)
   where
     draw = do
@@ -494,7 +496,7 @@ watcher lookUp page seatRef leave concede deciders = (draw, tap)
         -- giving the game up unwinds it (game).
         Screen.MkQuestion Web.Question.MkHome -> do
           left <- leave (Seat.current state >>= Request.view)
-          Monad.when (left == MkAbandon) (Exception.throwIO MkAbandonedGame)
+          Monad.when (left == MkAbandon) (Exception.Extra.throw MkAbandonedGame)
         _ -> pure ()
       draw
 
@@ -513,7 +515,7 @@ data Breath = MkBreath
 -- bot, and each tap taken is handled as while another browser's seat
 -- decides (watcher), a concession given to `concede`, and each guest heard
 -- (Browser.hearNow).
-breathing :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> IORef.IORef (Maybe Breath) -> IO ()
+breathing :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> IORef.IORef (Maybe Breath) -> IO ()
 breathing lookUp page seatRef leave concede breathRef = do
   now <- Clock.getMonotonicTime
   thinking <- IORef.readIORef breathRef

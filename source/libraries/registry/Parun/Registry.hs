@@ -26,7 +26,6 @@
 -- looking a card up.
 module Parun.Registry where
 
-import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.List as List
@@ -36,11 +35,13 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
+import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.PrintingTable as PrintingTable.Codec
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Slug as Slug
@@ -93,13 +94,13 @@ rootIn dataRoot = DataRoot.unwrap dataRoot <> "/cards"
 -- and the sheets its sticker-sheets does. Taking the cards loaded lets a
 -- caller that also reads them, the test suite's lints, share each file's one
 -- parse with it.
-defaultRegistry :: (Applicative m) => DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> IO (Registry m)
+defaultRegistry :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> IO (Registry m)
 defaultRegistry dataRoot loaded = do
   let root = rootIn dataRoot
       path = printingsPath dataRoot
   table <- loadPrintings path
   sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
-  let failing (file, problem) = ioError (userError (file <> ": " <> Text.unpack problem))
+  let failing (file, problem) = Exception.Extra.throw (userError (file <> ": " <> Text.unpack problem))
   known <- either (curry failing path) pure table
   bySlug <- either failing pure (sheetsBySlug sheets)
   pure (registryOver root loaded) {printings = known, stickerSheets = bySlug}
@@ -115,7 +116,7 @@ printingsPath dataRoot = DataRoot.unwrap dataRoot <> "/printings.json"
 
 -- The registry parun ships, its cards read from the data directory
 -- ('defaultRegistry' over 'loadRoot').
-loadDefault :: (Applicative m) => DataRoot.DataRoot -> IO (Registry m)
+loadDefault :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> IO (Registry m)
 loadDefault dataRoot = loadRoot (rootIn dataRoot) >>= defaultRegistry dataRoot
 
 -- The printing table a file holds.
@@ -132,11 +133,11 @@ loadPrintings path = do
 -- The root is checked before anything else because a mistyped --cards-dir
 -- otherwise surfaces as N identical failures, one per card, instead of one
 -- clear failure at startup (#167).
-fileRegistry :: (Applicative m) => FilePath -> IO (Registry m)
+fileRegistry :: (Stack.HasCallStack, Applicative m) => FilePath -> IO (Registry m)
 fileRegistry root = do
   exists <- Directory.doesDirectoryExist root
   if not exists
-    then Exception.throwIO MissingRoot.MkMissingRoot {MissingRoot.path = root}
+    then Exception.Extra.throw MissingRoot.MkMissingRoot {MissingRoot.path = root}
     else fmap (registryOver root) (loadRoot root)
 
 -- A registry over the cards 'loadRoot' read from a root, parsed only as far as

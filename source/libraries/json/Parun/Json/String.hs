@@ -59,10 +59,10 @@ decodeCodePoint = do
   if Ord.between 0xd800 0xdbff hi
     then do
       lo <- Zepto.string (Text.pack "\\u") *> decodeHex
-      Monad.unless (Ord.between 0xdc00 0xdfff lo) $ fail "invalid low surrogate"
+      Monad.unless (Ord.between 0xdc00 0xdfff lo) $ Zepto.failure "invalid low surrogate"
       pure . Char.chr $ 0x10000 + ((hi - 0xd800) * 0x400) + (lo - 0xdc00)
     else do
-      Monad.when (Ord.between 0xdc00 0xdfff hi) $ fail "unpaired low surrogate"
+      Monad.when (Ord.between 0xdc00 0xdfff hi) $ Zepto.failure "unpaired low surrogate"
       pure $ Char.chr hi
 
 decodeHex :: Zepto.Parser Int

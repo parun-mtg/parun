@@ -25,12 +25,14 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Engine.Game
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -78,7 +80,7 @@ import qualified System.Exit as Exit
 import qualified System.IO as IO
 import qualified Text.Read as Read
 
-main :: [String] -> IO ()
+main :: (Stack.HasCallStack) => [String] -> IO ()
 main arguments = do
   config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry Config.fromFlags >>= CommandLine.withData Config.help Config.dataRoot)
   Monad.forM_ (NonEmpty.nonEmpty (Config.decks config)) $ \paths -> do
@@ -213,7 +215,7 @@ poolOf table format cards = do
 
 -- | `parun play`'s game ('game'), its result said, its seed drawn where none
 -- is given and said, and its scenario saved where asked.
-play :: Protocol.Exchange IO -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> IO ()
+play :: (Stack.HasCallStack) => Protocol.Exchange IO -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> IO ()
 play send options prior registry settings decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (PlayOptions.seed options)
@@ -236,7 +238,7 @@ play send options prior registry settings decks = do
 -- has one, and otherwise given to `kept` ('answerer'), its search waiting
 -- on `breathe` at each step and timed by 'timed' at the think limit.
 -- `watchers` see every prompt too.
-game :: Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
+game :: (Stack.HasCallStack) => Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
 game client send stored kept watchers breathe options prior registry settings decks seed = do
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
@@ -260,7 +262,9 @@ game client send stored kept watchers breathe options prior registry settings de
       let observers = [Record.recording (labels count) (Game.underneath . IORef.modifyIORef' entries . flip (|>)), Search.remembering (IORef.modifyIORef' memories), asking (\_ gs depth -> Game.underneath (IORef.writeIORef pending (Just (gs, depth))))] <> watchers
           interrupted e = case e of
             Exception.UserInterrupt -> pure (Left (Text.pack "interrupted"))
-            _ -> Exception.throwIO e
+            -- Not implemented: keeping e's own context, which needs base's
+            -- rethrowIO, absent from 9.10's (#10731).
+            _ -> Exception.Extra.throw e
           conceded (MkConceded pid) = do
             asked <- IORef.readIORef pending
             Monad.forM_ asked $ \(gs, depth) -> IORef.modifyIORef' entries (|> Record.conceding (labels count) gs depth pid)

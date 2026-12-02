@@ -3,6 +3,7 @@
 module Parun.CommandLine.Scenario.Flag where
 
 import qualified Control.Monad.Catch as Catch
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
 import qualified System.Console.GetOpt as GetOpt
 
@@ -27,5 +28,5 @@ usage = GetOpt.usageInfo "usage: parun scenario [OPTION...] FILE..." flags
 
 -- | The flags on a command line, and its positional arguments; throws at its
 -- first unknown option.
-fromArguments :: (Catch.MonadThrow m) => [String] -> m ([Flag], [String])
+fromArguments :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> m ([Flag], [String])
 fromArguments = CommandLine.options flags

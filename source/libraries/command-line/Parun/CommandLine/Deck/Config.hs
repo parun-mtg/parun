@@ -5,6 +5,7 @@ import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
@@ -30,7 +31,7 @@ initial = MkConfig {format = Nothing, pool = Nothing, file = Nothing, dataRoot =
 -- | The config the flags ask for, each in turn over 'initial', reading the
 -- deck list's file from the positional arguments; throws at the first flag
 -- whose argument is no good, a missing file or an extra argument.
-fromFlags :: (Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
+fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
 fromFlags fs positional = do
   config <- Monad.foldM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals ["FILE"] (Just 1) positional

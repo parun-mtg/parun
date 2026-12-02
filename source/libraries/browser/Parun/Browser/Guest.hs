@@ -11,6 +11,7 @@ import qualified Data.IORef as IORef
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
 import qualified Parun.Browser as Browser
 import qualified Parun.Browser.Hotseat as Hotseat
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -38,7 +39,7 @@ import qualified Parun.Web.Seat as Seat
 -- how it came out. Once the channel closes, `rejoin` connects it anew, and
 -- the game goes on as the host asks again; it stops where `rejoin` does not
 -- connect.
-play :: Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp levelRef channel link rejoin called seat seen leave = do
   seatRef <- IORef.newIORef . Seat.newSeat called seat seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Hotseat.MkAbandonedGame -> pure Ending.MkAbandoned) $ do

@@ -15,6 +15,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.StickerSheets as StickerSheets
@@ -43,7 +44,7 @@ import qualified Parun.Types.Subtype as Subtype
 withPool :: (Stack.HasCallStack) => DataRoot.DataRoot -> String -> (Registry.Registry IO -> IO a) -> IO a
 withPool dataRoot label action = do
   sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
-  bySlug <- either (\(file, problem) -> Stack.withFrozenCallStack (ioError (userError (file <> ": " <> Text.unpack problem)))) pure (Registry.sheetsBySlug sheets)
+  bySlug <- either (\(file, problem) -> Exception.Extra.throw (userError (file <> ": " <> Text.unpack problem))) pure (Registry.sheetsBySlug sheets)
   piker <- S.pikerJson dataRoot
   waxWane <- S.waxWaneJson dataRoot
   angel <- S.committedJson dataRoot angelFile

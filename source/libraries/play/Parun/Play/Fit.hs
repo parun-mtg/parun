@@ -15,6 +15,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
+import qualified GHC.Stack as Stack
 import qualified Numeric
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Weights as Weights.Codec
@@ -36,7 +37,7 @@ import qualified System.Exit as Exit
 import qualified System.IO as IO
 import qualified Text.Read as Read
 
-main :: [String] -> IO ()
+main :: (Stack.HasCallStack) => [String] -> IO ()
 main arguments = do
   (flags, files) <- CommandLine.configured usage (helped . fst) (fromArguments arguments)
   contents <- traverse TextIO.readFile files
@@ -52,7 +53,7 @@ main arguments = do
 
 -- | The flags on a command line and the positions files it names; throws
 -- at an unknown option, or at no file unless the usage is asked for.
-fromArguments :: (Catch.MonadThrow m) => [String] -> m ([Flag], [FilePath])
+fromArguments :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> m ([Flag], [FilePath])
 fromArguments arguments = do
   (flags, files) <- CommandLine.options options arguments
   Monad.unless (helped flags) $ CommandLine.positionals ["POSITIONS"] Nothing files

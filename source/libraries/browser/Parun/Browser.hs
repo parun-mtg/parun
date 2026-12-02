@@ -15,6 +15,8 @@ import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Wasm as Prim
@@ -93,7 +95,7 @@ display page html = do
   applyJson $ Prim.toJSString json
 
 -- | The next event the shown view's handlers take, waiting for one.
-next :: Page msg -> IO (msg, Text.Text)
+next :: (Stack.HasCallStack) => Page msg -> IO (msg, Text.Text)
 next page = do
   queued <- IORef.atomicModifyIORef' (taken page) $ \events -> case Seq.viewl events of
     event :< rest -> (rest, Just event)
@@ -102,7 +104,7 @@ next page = do
 
 -- | The next chunk arrived, else the next tap, else what a data channel
 -- said, waiting for any.
-nextInput :: Page msg -> IO (Input msg)
+nextInput :: (Stack.HasCallStack) => Page msg -> IO (Input msg)
 nextInput page = do
   collect page
   chunk <- IORef.atomicModifyIORef' (arrived page) $ \chunks -> case Seq.viewl chunks of
@@ -236,7 +238,7 @@ takeLinked page = do
 -- | What this data channel said first since last asked, waiting for it;
 -- what the others say stays for later, and each tap taken meanwhile goes to
 -- the handler 'meanwhile' gives, if any.
-nextLinked :: Page msg -> Int -> IO Linked
+nextLinked :: (Stack.HasCallStack) => Page msg -> Int -> IO Linked
 nextLinked page n = takeLinkedWith page ((== n) . link) >>= maybe waiting pure
   where
     waiting = do
@@ -288,7 +290,7 @@ gather page = do
 
 -- | Data channel `n` as one end of a link (Parun.Web.Link), each message
 -- stamped with this build and one from another build refused.
-channel :: Page msg -> Text.Text -> Int -> Link.Channel IO
+channel :: (Stack.HasCallStack) => Page msg -> Text.Text -> Int -> Link.Channel IO
 channel page build n = Link.MkChannel (linkSend n . Link.encode build) receive
   where
     receive = do
@@ -341,7 +343,7 @@ takeQueued page wanted = do
 
 -- | Each event taken that no one has waited for yet given to `handle`, in
 -- the order taken, without waiting.
-drain :: Page msg -> ((msg, Text.Text) -> IO ()) -> IO ()
+drain :: (Stack.HasCallStack) => Page msg -> ((msg, Text.Text) -> IO ()) -> IO ()
 drain page handle = do
   queued <- pending page
   Monad.when queued (next page >>= handle >> drain page handle)
@@ -361,7 +363,7 @@ dispatch page event path value = do
     _ -> pure ()
 
 -- | Waits for the next tap or chunk without taking it.
-idle :: Page msg -> IO ()
+idle :: (Stack.HasCallStack) => Page msg -> IO ()
 idle = waitOn
 
 -- | Waiting given up at the deadline 'within' set.
@@ -427,20 +429,20 @@ hearNow page = do
 -- set has passed, before or after, and (Interrupted) where the data
 -- channel 'heeding' names said something, each channel heard (hearing)
 -- read meanwhile.
-waitOn :: Page msg -> IO ()
+waitOn :: (Stack.HasCallStack) => Page msg -> IO ()
 waitOn page = expire >> wait >> expire
   where
     expire = do
       deadline <- IORef.readIORef (due page)
       now <- Clock.getMonotonicTime
-      Monad.when (any (now >=) deadline) (Exception.throwIO MkExpired)
+      Monad.when (any (now >=) deadline) (Exception.Extra.throw MkExpired)
       hearNow page
       heed <- IORef.readIORef (heeded page)
       holding <- IORef.readIORef (held page)
       Monad.forM_ heed $ \n -> Monad.unless holding $ do
         gather page
         said' <- any ((== n) . link) <$> IORef.readIORef (heard page)
-        Monad.when said' (Exception.throwIO MkInterrupted)
+        Monad.when said' (Exception.Extra.throw MkInterrupted)
 
 -- | Waits until 'wake' is called: the waiting thread is suspended, and the
 -- page goes on. The import's result is a thunk, forced here.

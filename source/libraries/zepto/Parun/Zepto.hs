@@ -45,15 +45,11 @@ instance Monad Parser where
     MkDone x rest -> run (f x) rest
   {-# INLINE (>>=) #-}
 
-instance MonadFail Parser where
-  fail m = MkParser $ \t -> MkFailed $ MkFailure t m
-  {-# INLINE fail #-}
-
 -- | '<|>' always backtracks: the right parser starts where the left one did.
 -- When both fail, the failure that read further is kept, so the position
 -- reported is the deepest one reached.
 instance Applicative.Alternative Parser where
-  empty = fail "no alternative"
+  empty = failure "no alternative"
   p <|> q = MkParser $ \t -> case run p t of
     MkFailed e1 -> case run q t of
       MkFailed e2 -> MkFailed $ furthest e1 e2
@@ -64,6 +60,12 @@ instance Applicative.Alternative Parser where
   some p = (:) <$> p <*> Applicative.many p
 
 instance Monad.MonadPlus Parser
+
+-- | Fails with the message, consuming nothing. Not 'MonadFail', whose 'fail'
+-- takes a call stack a parser's expected failure has no use for.
+failure :: String -> Parser a
+failure m = MkParser $ \t -> MkFailed $ MkFailure t m
+{-# INLINE failure #-}
 
 -- | The later of two failures, by how little input each left; the first on a
 -- tie, so a chain of alternatives ending in 'Applicative.empty' keeps a

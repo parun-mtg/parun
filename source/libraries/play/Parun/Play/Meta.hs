@@ -12,12 +12,14 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Completion.Command
 import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Key as Key
@@ -38,7 +40,7 @@ import qualified Parun.Types.Weights as Weights
 import qualified System.Console.GetOpt as GetOpt
 import qualified System.IO as IO
 
-main :: [String] -> IO ()
+main :: (Stack.HasCallStack) => [String] -> IO ()
 main arguments = do
   config <- CommandLine.configured usage Config.help (fromArguments arguments >>= CommandLine.withData Config.help Config.dataRoot)
   Monad.forM_ (metaAndDecks (Config.files config)) $ \(metaPath, paths) -> do
@@ -55,10 +57,10 @@ main arguments = do
 -- | What a command line asks for, as `parun match`'s does
 -- ('Config.fromFlags') under 'flags'; throws as that does, and at no games
 -- to play.
-fromArguments :: (Catch.MonadThrow m) => [String] -> m Config.Config
+fromArguments :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> m Config.Config
 fromArguments arguments = do
   config <- CommandLine.options flags arguments >>= uncurry (Config.fromFlags ["META", "DECK"] (Just 3))
-  config <$ Monad.when (not (Config.help config) && MatchOptions.games (Config.options config) == 0) (Catch.throwM (InvalidOption.MkInvalidOption "no games to play"))
+  config <$ Monad.when (not (Config.help config) && MatchOptions.games (Config.options config) == 0) (Exception.Extra.throw (InvalidOption.MkInvalidOption "no games to play"))
 
 -- | The meta file and the decks a command line's positional arguments name.
 metaAndDecks :: [FilePath] -> Maybe (FilePath, NonEmpty.NonEmpty FilePath)
@@ -82,7 +84,7 @@ command = (Completion.Command.new "meta" flags) {Completion.Command.values = Com
 -- | Plays every version against every deck of the meta under `format`,
 -- saying how each game ended on standard error, then the report on standard
 -- output.
-run :: MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> NonEmpty.NonEmpty (Text.Text, Deck.Deck) -> NonEmpty.NonEmpty (Natural.Type.Natural, (Text.Text, Deck.Deck)) -> IO ()
+run :: (Stack.HasCallStack) => MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> NonEmpty.NonEmpty (Text.Text, Deck.Deck) -> NonEmpty.NonEmpty (Natural.Type.Natural, (Text.Text, Deck.Deck)) -> IO ()
 run options searchers prior registry format versions meta = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)

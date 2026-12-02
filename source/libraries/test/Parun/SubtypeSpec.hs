@@ -15,6 +15,7 @@ import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -136,4 +137,4 @@ rulesText :: (Stack.HasCallStack) => DataRoot.DataRoot -> IO Text.Text
 rulesText dataRoot = do
   let root = Registry.rootIn dataRoot
   bytes <- ByteString.readFile (root <> "/../comprehensive-rules.txt")
-  either (Stack.withFrozenCallStack (fail . show)) pure (Encoding.decodeUtf8' bytes)
+  either (Exception.Extra.throw . userError . show) pure (Encoding.decodeUtf8' bytes)

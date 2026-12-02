@@ -4,6 +4,7 @@ module Parun.CommandLine.Translate.Config where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
@@ -31,7 +32,7 @@ initial = MkConfig {sources = Nothing, out = Nothing, set = Nothing, names = [],
 -- | The config the flags ask for, each in turn over 'initial', reading the
 -- two files and then the names from the positional arguments; throws when
 -- a file is missing.
-fromFlags :: (Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
+fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
 fromFlags fs positional = do
   config <- Monad.foldM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals ["MTGISH", "CANDIDATES"] Nothing positional

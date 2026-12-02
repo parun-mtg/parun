@@ -29,7 +29,7 @@ import qualified Parun.Types.Printing as Printing
 
 -- A registry over a throwaway corpus, handing the case both the root (for the
 -- one case that removes a file from it) and the registry itself.
-withCorpus :: String -> [(FilePath, Text.Text)] -> (FilePath -> Registry.Registry IO -> IO a) -> IO a
+withCorpus :: (Stack.HasCallStack) => String -> [(FilePath, Text.Text)] -> (FilePath -> Registry.Registry IO -> IO a) -> IO a
 withCorpus label files action =
   S.withCorpusDir label files (\dir -> Registry.fileRegistry dir >>= action dir)
 
@@ -37,7 +37,7 @@ withCorpus label files action =
 -- withCorpus cannot express a file containing invalid UTF-8, since Text.Text
 -- cannot hold one. This exercises Registry.parseCard's decodeUtf8' failure
 -- branch, otherwise unreached by any case here.
-withInvalidUtf8Corpus :: String -> (FilePath -> Registry.Registry IO -> IO a) -> IO a
+withInvalidUtf8Corpus :: (Stack.HasCallStack) => String -> (FilePath -> Registry.Registry IO -> IO a) -> IO a
 withInvalidUtf8Corpus label action = do
   tmp <- Directory.getTemporaryDirectory
   let dir = tmp <> "/parun-registry-spec-" <> label

@@ -9,11 +9,13 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Play.Command.Flag as Flag
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Opponent as Opponent
@@ -42,7 +44,7 @@ initial = MkConfig {options = PlayOptions.none, decks = [], dataRoot = CommandLi
 -- argument is no good, fewer than two decks, a seat past the last, or a
 -- seat nobody plays. Each `--level` and `--persona` is read once every
 -- `--bot` is, so it may come before the seat it names.
-fromFlags :: (Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
+fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
 fromFlags fs positional = do
   let (botFlags, otherFlags) = List.partition isBotFlag fs
   config <- Monad.foldM applyFlag initial (otherFlags <> botFlags)
@@ -51,12 +53,12 @@ fromFlags fs positional = do
   Monad.unless (help config) $ do
     CommandLine.positionals ["DECK", "DECK"] Nothing positional
     Monad.forM_ (List.find (> count) (Maybe.maybeToList (PlayOptions.first o) <> Set.toList (Map.keysSet (PlayOptions.bots o) <> PlayOptions.arrangesGraveyard o))) $ \n ->
-      Catch.throwM (InvalidOption.MkInvalidOption ("not a seat: " <> show n))
+      Exception.Extra.throw (InvalidOption.MkInvalidOption ("not a seat: " <> show n))
     Monad.forM_ (unplayed o count) $ \n ->
-      Catch.throwM (InvalidOption.MkInvalidOption ("seat " <> show n <> " has no player: name it with --bot, or speak the line protocol with --json"))
+      Exception.Extra.throw (InvalidOption.MkInvalidOption ("seat " <> show n <> " has no player: name it with --bot, or speak the line protocol with --json"))
   pure config {decks = positional}
 
-applyFlag :: (Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
+applyFlag :: (Stack.HasCallStack, Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag = case flag of
   Flag.ArrangeGraveyard s -> seatNamed s >>= \n -> set o {PlayOptions.arrangesGraveyard = Set.insert n (PlayOptions.arrangesGraveyard o)}
   Flag.Bot s -> seatNamed s >>= \n -> set o {PlayOptions.bots = Map.insert n PlayOptions.bot (PlayOptions.bots o)}
@@ -81,7 +83,7 @@ applyFlag config flag = case flag of
     perBot s parse = case break (== '=') s of
       (prefix, '=' : value) -> do
         n <- seatNamed prefix
-        Monad.unless (Map.member n (PlayOptions.bots o)) $ Catch.throwM (InvalidOption.MkInvalidOption ("seat " <> show n <> " is not the bot's: name it with --bot"))
+        Monad.unless (Map.member n (PlayOptions.bots o)) $ Exception.Extra.throw (InvalidOption.MkInvalidOption ("seat " <> show n <> " is not the bot's: name it with --bot"))
         update <- parse value
         set o {PlayOptions.bots = Map.adjust update n (PlayOptions.bots o)}
       _ -> parse s >>= \update -> set o {PlayOptions.bots = Map.map update (PlayOptions.bots o)}
@@ -95,7 +97,7 @@ isBotFlag flag = case flag of
   _ -> False
 
 -- | The seat a flag's argument names, from 1.
-seatNamed :: (Catch.MonadThrow m) => String -> m Natural.Natural
+seatNamed :: (Stack.HasCallStack, Catch.MonadThrow m) => String -> m Natural.Natural
 seatNamed s = CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (>= 1) (Read.readMaybe s))
 
 -- | The first seat of so many that nobody plays: one not the bot's, in a game

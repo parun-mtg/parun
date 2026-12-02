@@ -4,6 +4,7 @@
 module Parun.CommandLine.Bare.Flag where
 
 import qualified Control.Monad.Catch as Catch
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
 import qualified System.Console.GetOpt as GetOpt
 
@@ -31,5 +32,5 @@ usage options name positional = GetOpt.usageInfo (unwords $ ["usage: parun", nam
 
 -- | The flags on a command line under these options, and its positional
 -- arguments; throws at its first unknown option.
-fromArguments :: (Catch.MonadThrow m) => [GetOpt.OptDescr Flag] -> [String] -> m ([Flag], [String])
+fromArguments :: (Stack.HasCallStack, Catch.MonadThrow m) => [GetOpt.OptDescr Flag] -> [String] -> m ([Flag], [String])
 fromArguments = CommandLine.options

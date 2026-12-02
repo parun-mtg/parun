@@ -3,6 +3,7 @@ module Parun.CommandLine.Scenario.Config where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Catch as Catch
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
 import qualified Parun.CommandLine.Completion.Value as Value
@@ -26,7 +27,7 @@ initial = MkConfig {perturb = False, files = [], dataRoot = CommandLine.defaultD
 
 -- | The config the flags ask for, each in turn over 'initial', reading the
 -- files from the positional arguments; throws when there is none.
-fromFlags :: (Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
+fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [Flag.Flag] -> [String] -> m Config
 fromFlags fs positional = do
   config <- Monad.foldM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals ["FILE"] Nothing positional
