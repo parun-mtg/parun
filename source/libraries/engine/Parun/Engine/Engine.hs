@@ -1767,17 +1767,14 @@ priorityDecision trail = do
                       let decider = Decide.deciderFor p gs
                           -- A host limit narrows the menu before anything
                           -- reads it (Limit.offered).
-                          actions = Limit.offered offering (Action.legalActions p offering)
-                      -- CR 104.4b: a menu that is only Pass offers no
-                      -- optional action, so it does not break a loop of
-                      -- mandatory actions -- still ASKED, just not RECORDED
-                      -- as a choice. Matched two-deep rather than `length
-                      -- actions > 1`: Action.legalActions is lazy, so taking
-                      -- the length would force the whole spine at every
-                      -- grant -- a 70% slowdown on Parun.ReplaySpec.
-                      let offersAChoice = case actions of
-                            _ : _ : _ -> True
-                            _ -> False
+                          (actions, offersAChoice) = Limit.offered offering (Action.legalMenu p offering)
+                          -- CR 104.4b: a menu that is only Pass offers no
+                          -- optional action, so it does not break a loop of
+                          -- mandatory actions -- still ASKED, just not
+                          -- RECORDED as a choice. Asked of legalMenu's probe,
+                          -- not the menu's length: the menu is lazy, and
+                          -- forcing its spine at every grant cost a 70%
+                          -- slowdown on Parun.ReplaySpec.
                           -- CR 733.3: a fragmented loop narrows the named
                           -- player's menu, and refuses the completions
                           -- an activation on it may not repeat, asked only
@@ -1789,9 +1786,11 @@ priorityDecision trail = do
                           settled = if offersAChoice then Fragmented.settle here trail else trail
                           (refused, refusedCompletions) = if offersAChoice then Fragmented.forbidden here gs p settled else (Set.empty, Set.empty)
                           menu = if Set.null refused then actions else filter (\action -> Set.notMember (Fragmented.choiceKey here action) refused) actions
-                          narrowedChoice = case menu of
-                            _ : _ : _ -> True
-                            _ -> False
+                          narrowedChoice
+                            | Set.null refused = offersAChoice
+                            | otherwise = case menu of
+                                _ : _ : _ -> True
+                                _ -> False
                       answered <-
                         if offersAChoice && narrowedChoice
                           then Game.choose (Prompt.ChooseAction decider p menu)

@@ -213,7 +213,15 @@ playedObject action = case action of
   _ -> Nothing
 
 legalActions :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action]
-legalActions pid gs =
+legalActions pid = fst . legalMenu pid
+
+-- | legalActions' menu, and whether it offers anything beyond Pass, asked of
+-- the same per-state sweeps. The menu stays lazy: the second answer probes
+-- the land plays and CR 605.3a's mana abilities before the hand-wide
+-- castability walk, so a grant whose player holds an untapped mana source
+-- learns it has a choice without casting-checking its hand (#10761).
+legalMenu :: PlayerId.PlayerId -> GameState.GameState -> ([Action.Action], Bool)
+legalMenu pid gs =
   let -- CR 305.3: "a player can't play a land, for any reason, if it isn't their
       -- turn." The one conjunct of CR 116.2a's window that CR 702.8a does NOT
       -- lift, which is why it is asked here, per PLAYER, while the phase and the
@@ -450,7 +458,10 @@ legalActions pid gs =
       -- Parun.ManaSpec's "the menu carries one activation per untapped source" is
       -- the proof.
       manaAbilityActivations = fmap Action.ActivateManaAbility manaSources
-   in Action.Pass : lands <> spells <> turnUps <> unlocks <> discards <> ignores <> endings <> laterPayments <> sorcerySpeedActions <> lifeForMana <> plots <> foretells <> suspends <> companions <> planarRolls <> conspiracies <> shownDieRerolls <> activations <> manaAbilityActivations
+      groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
+      -- The same groups, cheapest first: only their emptiness is read.
+      probed = lands : manaAbilityActivations : groups
+   in (Action.Pass : concat groups, not (all null probed))
 
 -- | The actions of `offered` passing priority may give up: legal now, with
 -- the stack empty, and not in the next step of this turn that grants
