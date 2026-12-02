@@ -1,0 +1,59 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Heart of Kiran",
+            "label": "heart",
+            "ready": true
+          },
+          {
+            "card": "Air Response Unit",
+            "label": "unit",
+            "ready": true
+          },
+          {
+            "card": "Jace Beleren",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 3
+              }
+            ],
+            "label": "jace"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Heart of Kiran's alternative pays only its own crew cost",
+  "note": "No creature, so only the alternative can pay a crew cost: Heart of Kiran's crew is offered and Air Response Unit's is not, since the alternative is for Heart of Kiran's crew cost alone.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $heart",
+            "Activate $jace 0",
+            "Activate $jace 1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

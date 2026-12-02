@@ -77,6 +77,7 @@ import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostChange as CostChange
@@ -2439,16 +2440,20 @@ nthCast pid source criterion oid gs (TurnOrdinal.MkTurnOrdinal scope n) =
         && countIs n (castMatching pid source criterion gs) earlier
 
 -- CR 118.9 through CR 602.2b: the costs `pid` may pay RATHER THAN the stated
--- cost of an ability stamped `stamp` -- Kíli the Resourceful's {0} for "the
--- equip cost of the first equip ability you activate each turn".
+-- cost of an ability of `srcId` stamped `stamp` -- Kíli the Resourceful's {0}
+-- for "the equip cost of the first equip ability you activate each turn", Heart
+-- of Kiran's loyalty counter for its own crew cost. The criterion is matched
+-- against `srcId` as activationCostAdjustmentsGiven matches a cost modifier's.
 -- Offered at CR 601.2b by Parun.Engine.Activatable.costsFor; CR 118.9d's
 -- increases and reductions then apply to whichever is chosen. `effects` is
 -- `applying pid gs`, which an enumeration takes once for every ability (#6483).
-alternativeActivationCosts :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [ManaCost.ManaCost]
-alternativeActivationCosts effects pid stamp gs =
+alternativeActivationCosts :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe Keyword.Type.Keyword -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
+alternativeActivationCosts effects pid srcId stamp gs =
   let offered (source, effect) = case effect of
-        PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost granted onlyFirst amount) ->
-          if any (Keyword.designates granted) stamp && maybe True (nthActivation pid source (Filter.Type.And []) ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing} Nothing gs . firstOf) onlyFirst
+        PlayerEffect.AlternativeActivationCost (AlternativeActivationCost.MkAlternativeActivationCost granted criterion onlyFirst amount) ->
+          if any (Keyword.designates granted) stamp
+            && matchesObjectFrom source criterion srcId gs
+            && maybe True (nthActivation pid source criterion ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just granted, ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing} Nothing gs . firstOf) onlyFirst
             then Just amount
             else Nothing
         _ -> Nothing

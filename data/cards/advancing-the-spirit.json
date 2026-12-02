@@ -21,7 +21,9 @@
           "effect": {
             "type": "AlternativeActivationCost",
             "value": {
-              "cost": [],
+              "cost": {
+                "mana": []
+              },
               "grantedBy": {
                 "type": "OfKeyword",
                 "value": {

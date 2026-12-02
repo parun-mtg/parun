@@ -83,6 +83,7 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AloneUnless as AloneUnless
+import qualified Parun.Types.AlternativeActivationCost as AlternativeActivationCost
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
@@ -4513,7 +4514,10 @@ playerEffectFilters playerEffect = case playerEffect of
         CostChange.Add addition -> concatMap costComponentFilters (CostAddition.components addition)
         CostChange.Increase _ -> []
         CostChange.Reduce _ -> []
-  PlayerEffect.AlternativeActivationCost _ -> []
+  -- The criterion names the ability's SOURCE PERMANENT, a cost modifier's
+  -- framing; the cost's components are a printed component's.
+  PlayerEffect.AlternativeActivationCost alternative ->
+    AlternativeActivationCost.criterion alternative : concatMap costComponentFilters (Cost.Type.components (AlternativeActivationCost.cost alternative))
   PlayerEffect.CantCastSpells -> []
   PlayerEffect.CantActivateAbilities f _ -> [f]
   PlayerEffect.CantCastMoreThan f _ _ -> [f]
