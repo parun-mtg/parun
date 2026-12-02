@@ -12,6 +12,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
 import qualified GHC.Stats as Stats
 import qualified Numeric.Natural as Natural
 import qualified Parun.Benchmark.Config as Config
@@ -81,7 +82,7 @@ selected config benchmark = null (Config.patterns config) || any (`Text.isInfixO
 
 -- | What the command line asks for, or the exit refusing it
 -- ('CommandLine.configured'), read before any benchmark's input is.
-configured :: IO Config.Config
+configured :: (Stack.HasCallStack) => IO Config.Config
 configured = do
   arguments <- Environment.getArgs
   CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= Config.fromFlags >>= CommandLine.withData Config.help Config.dataRoot)

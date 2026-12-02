@@ -18,6 +18,7 @@ import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
@@ -59,7 +60,7 @@ import qualified Parun.Types.Weights as Weights.Type
 import qualified Parun.Weights as Weights
 import qualified System.IO as IO
 
-main :: [String] -> IO ()
+main :: (Stack.HasCallStack) => [String] -> IO ()
 main arguments = do
   config <- CommandLine.configured Flag.usage Config.help (Flag.fromArguments arguments >>= uncurry (Config.fromFlags ["DECK", "DECK"] (Just 2)) >>= CommandLine.withData Config.help Config.dataRoot)
   Foldable.for_ (pair (Config.files config)) $ \(one, two) -> do
@@ -98,7 +99,7 @@ priorOf dataRoot registry options = Maybe.fromMaybe (pure Search.known) (Command
 
 -- | Plays the games one after another under `format`, saying how each ended
 -- on standard error, then the tally on standard output.
-match :: MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> (Deck.Deck, Deck.Deck) -> IO ()
+match :: (Stack.HasCallStack) => MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> (Deck.Deck, Deck.Deck) -> IO ()
 match options searchers prior registry format decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)

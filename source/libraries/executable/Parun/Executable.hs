@@ -158,7 +158,7 @@ completeCommand index typed = case Read.readMaybe index of
 
 -- | `parun deck`: its command line read (Parun.CommandLine.Deck.Config), then
 -- 'deck'.
-deckCommand :: [String] -> IO ()
+deckCommand :: (Stack.HasCallStack) => [String] -> IO ()
 deckCommand arguments = do
   config <- CommandLine.configured Deck.Flag.usage Deck.Config.help (Deck.Flag.fromArguments arguments >>= uncurry Deck.Config.fromFlags >>= CommandLine.withData Deck.Config.help Deck.Config.dataRoot)
   Foldable.for_ (Deck.Config.file config) $ deck (Deck.Config.dataRoot config) (Deck.Config.format config) (Deck.Config.pool config)
@@ -177,7 +177,7 @@ deckCommand arguments = do
 -- every bad line, and not written back. A limited deck is checked against the
 -- card pool a second list holds (Parun.Legality.fromPool), whose bad lines are
 -- reported too.
-deck :: DataRoot.DataRoot -> Maybe Text.Text -> Maybe FilePath -> FilePath -> IO ()
+deck :: (Stack.HasCallStack) => DataRoot.DataRoot -> Maybe Text.Text -> Maybe FilePath -> FilePath -> IO ()
 deck dataRoot format poolPath path = do
   registry <- Registry.loadDefault dataRoot
   listed <- readDeckList registry path
@@ -208,21 +208,21 @@ readDeckList registry path = do
 
 -- | `parun ingest`: its command line read (Parun.CommandLine.Bare.Config),
 -- then 'ingest'.
-ingestCommand :: [String] -> IO ()
+ingestCommand :: (Stack.HasCallStack) => [String] -> IO ()
 ingestCommand arguments = do
   config <- bare "ingest" "FILE" ["FILE"] (Just 1) arguments
   Foldable.traverse_ (ingest (Bare.Config.dataRoot config)) . Maybe.listToMaybe $ Bare.Config.arguments config
 
 -- | `parun oracle`: its command line read (Parun.CommandLine.Bare.Config),
 -- then 'oracle'.
-oracleCommand :: [String] -> IO ()
+oracleCommand :: (Stack.HasCallStack) => [String] -> IO ()
 oracleCommand arguments = bare "oracle" "" [] (Just 0) arguments >>= oracle . Bare.Config.dataRoot
 
 -- | The config of a command taking no option but the usage's and `--data`
 -- ('Bare.Flag.reading'), under the usage of its name and positional arguments
 -- ('Bare.Flag.usage'), those checked against the names required and the most
 -- allowed; or the exit refusing it.
-bare :: String -> String -> [String] -> Maybe Natural.Natural -> [String] -> IO Bare.Config.Config
+bare :: (Stack.HasCallStack) => String -> String -> [String] -> Maybe Natural.Natural -> [String] -> IO Bare.Config.Config
 bare name positional required most arguments = CommandLine.configured (Bare.Flag.usage Bare.Flag.reading name positional) Bare.Config.help (Bare.Flag.fromArguments Bare.Flag.reading arguments >>= uncurry (Bare.Config.fromFlags required most) >>= CommandLine.withData Bare.Config.help Bare.Config.dataRoot)
 
 -- | Reads script/ingest/candidates.jq's reduction of MTGJSON's AtomicCards and
@@ -301,7 +301,7 @@ oracle dataRoot = do
 
 -- | `parun translate`: its command line read
 -- (Parun.CommandLine.Translate.Config), then 'translate'.
-translateCommand :: [String] -> IO ()
+translateCommand :: (Stack.HasCallStack) => [String] -> IO ()
 translateCommand arguments = do
   config <- CommandLine.configured Translate.Flag.usage Translate.Config.help (Translate.Flag.fromArguments arguments >>= uncurry Translate.Config.fromFlags >>= CommandLine.withData Translate.Config.help Translate.Config.dataRoot)
   Foldable.for_ (Translate.Config.sources config) $ \(mtgish, candidates) ->
@@ -527,7 +527,7 @@ scenarioSchema =
 -- | `parun scenario`: its command line read
 -- (Parun.CommandLine.Scenario.Config), then 'scenario', 'perturbed' under
 -- `--perturb`.
-scenarioCommand :: [String] -> IO ()
+scenarioCommand :: (Stack.HasCallStack) => [String] -> IO ()
 scenarioCommand arguments = do
   config <- CommandLine.configured Scenario.Flag.usage Scenario.Config.help (Scenario.Flag.fromArguments arguments >>= uncurry Scenario.Config.fromFlags >>= CommandLine.withData Scenario.Config.help Scenario.Config.dataRoot)
   scenario (Scenario.Config.dataRoot config) (if Scenario.Config.perturb config then perturbed else plainly) (Scenario.Config.files config)
@@ -536,7 +536,7 @@ scenarioCommand arguments = do
 -- one line each: the first way to drive the engine that is not the test suite.
 -- `after` says what else to report of a file that ran clean. Exits 1 if any
 -- did not decode, did not run clean, or `after` reported a failure.
-scenario :: DataRoot.DataRoot -> (Registry.Registry IO -> Scenario.Type.Scenario -> IO [(Text.Text, Bool)]) -> [FilePath] -> IO ()
+scenario :: (Stack.HasCallStack) => DataRoot.DataRoot -> (Registry.Registry IO -> Scenario.Type.Scenario -> IO [(Text.Text, Bool)]) -> [FilePath] -> IO ()
 scenario dataRoot after paths = do
   registry <- Registry.loadDefault dataRoot
   outcomes <- mapM (runOne after registry) paths

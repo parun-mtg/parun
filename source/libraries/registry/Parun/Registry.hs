@@ -116,7 +116,7 @@ printingsPath dataRoot = DataRoot.unwrap dataRoot <> "/printings.json"
 
 -- The registry parun ships, its cards read from the data directory
 -- ('defaultRegistry' over 'loadRoot').
-loadDefault :: (Applicative m) => DataRoot.DataRoot -> IO (Registry m)
+loadDefault :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> IO (Registry m)
 loadDefault dataRoot = loadRoot (rootIn dataRoot) >>= defaultRegistry dataRoot
 
 -- The printing table a file holds.

@@ -15,6 +15,7 @@ import qualified Data.IORef as IORef
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
@@ -77,7 +78,7 @@ data Exit
 -- While no tap waits, the runs go on ahead a few positions at a time, so a
 -- later position is kept before it is asked for; a step's taps
 -- queued while the engine works add up to one move.
-viewer :: Browser.Page Screen.Event -> (Natural.Type.Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> Natural.Type.Natural -> IO Exit
+viewer :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (Natural.Type.Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> Natural.Type.Natural -> IO Exit
 viewer page moved registry name played scenario given = do
   kept <- IORef.newIORef Map.empty
   logs <- IORef.newIORef Map.empty

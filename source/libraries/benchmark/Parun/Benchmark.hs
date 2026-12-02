@@ -143,7 +143,7 @@ fetchOrThrow registry name = do
     Right Nothing -> Exception.Extra.throw (userError ("no such card: " <> name))
     Right (Just card) -> pure (Printing.ofCard card)
 
-loadRedDeck :: Registry.Registry IO -> IO Deck.Deck
+loadRedDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadRedDeck registry = do
   mountain <- fetchOrThrow registry "Mountain"
   piker <- fetchOrThrow registry "Goblin Piker"
@@ -182,7 +182,7 @@ loadRedDeck registry = do
 -- damage cycle on essentially every one of those 108 turns -- nothing ever
 -- dies, so combat never tapers off the way it does against the red mirror's
 -- 1/2 Bird Maidens, which gang-block and kill the lead attacker.
-loadControlDeck :: Registry.Registry IO -> IO Deck.Deck
+loadControlDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadControlDeck registry = do
   island <- fetchOrThrow registry "Island"
   myr <- fetchOrThrow registry "Darksteel Myr"
@@ -212,7 +212,7 @@ loadControlDeck registry = do
 -- same way: 4 and 4 at the end here, 5 and 3 there, because each Control Magic
 -- that resolves steals one. That drift is the Aura's own doing and is part of
 -- what the pair measures, not a flaw in the control.
-loadNoAuraDeck :: Registry.Registry IO -> IO Deck.Deck
+loadNoAuraDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadNoAuraDeck registry = do
   island <- fetchOrThrow registry "Island"
   myr <- fetchOrThrow registry "Darksteel Myr"
@@ -273,7 +273,7 @@ loadNoAuraDeck registry = do
 -- out on turn 14, and the battlefields differ only by the four permanents the
 -- statics themselves are -- 21 here against 17 there, both boards carrying the
 -- same 10 Forests, 3 Swamps and 4 Darksteel Myr.
-loadDependentDeck :: Registry.Registry IO -> IO Deck.Deck
+loadDependentDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadDependentDeck registry = do
   ashaya <- fetchOrThrow registry "Ashaya, Soul of the Wild"
   myr <- fetchOrThrow registry "Darksteel Myr"
@@ -291,7 +291,7 @@ loadDependentDeck registry = do
 -- costs together with what the board costs. Deck size holds the game length
 -- fixed (both deck out on turn 14) and the land count holds the workload fixed
 -- (10 Forests and 3 Swamps across the two seats either way).
-loadIndependentDeck :: Registry.Registry IO -> IO Deck.Deck
+loadIndependentDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadIndependentDeck registry = do
   myr <- fetchOrThrow registry "Darksteel Myr"
   forest <- fetchOrThrow registry "Forest"
@@ -412,7 +412,7 @@ differentNamesCount behold hinata named n = legalActionsIn [behold] [hinata] (Li
 {-# NOINLINE differentNamesCount #-}
 
 -- Forty vanilla creature cards, no two sharing a name.
-loadDistinctCreatures :: Registry.Registry IO -> IO [Printing.Printing]
+loadDistinctCreatures :: (Stack.HasCallStack) => Registry.Registry IO -> IO [Printing.Printing]
 loadDistinctCreatures registry =
   traverse
     (fetchOrThrow registry)
@@ -466,7 +466,7 @@ loadDistinctCreatures registry =
 -- here first: "short" is one mana past the board's thirteen, "far short" far
 -- past it, and "off colour" a third blue. "payable" is the control, stopping at
 -- the first board that pays.
-loadPluralBoard :: Registry.Registry IO -> IO [Printing.Printing]
+loadPluralBoard :: (Stack.HasCallStack) => Registry.Registry IO -> IO [Printing.Printing]
 loadPluralBoard registry = do
   ogre <- fetchOrThrow registry "Treasonous Ogre"
   drum <- fetchOrThrow registry "Springleaf Drum"
@@ -478,7 +478,7 @@ loadPluralBoard registry = do
 -- What a claim-blind relaxation could not refuse: it counted the Drum's mana on
 -- top of all eight Elves', where the Drum's tap takes one of them, so a {9}
 -- walked every board until the relaxation counted the objects claims contend for.
-loadDrumBoard :: Registry.Registry IO -> IO [Printing.Printing]
+loadDrumBoard :: (Stack.HasCallStack) => Registry.Registry IO -> IO [Printing.Printing]
 loadDrumBoard registry = do
   drum <- fetchOrThrow registry "Springleaf Drum"
   elves <- fetchOrThrow registry "Llanowar Elves"

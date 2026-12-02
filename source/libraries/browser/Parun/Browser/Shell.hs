@@ -22,6 +22,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
 import qualified Parun.Browser.Guest as Guest
@@ -156,7 +157,7 @@ data Woke
 
 -- | The page mounted, the home screen drawn at once, and the loop run; an
 -- exception that escapes is shown on the page.
-start :: IO ()
+start :: (Stack.HasCallStack) => IO ()
 start = do
   chosen <- maybe Web.Question.MkStandard (Maybe.fromMaybe Web.Question.MkStandard . Web.Question.levelNamed) <$> Environment.lookupEnv "parun_level"
   built <- maybe (Text.pack "unknown") Text.pack <$> Environment.lookupEnv "parun_build"
@@ -199,7 +200,7 @@ located :: Navigate.Next -> IO ()
 located = Browser.locate Browser.MkPush . Route.render . Navigate.routeOf
 
 -- | Goes where a screen led, and on from there.
-follow :: Shell -> Navigate.Next -> IO ()
+follow :: (Stack.HasCallStack) => Shell -> Navigate.Next -> IO ()
 follow shell next =
   located next >> case next of
     Navigate.MkToHome -> home shell Home.new >>= follow shell . Navigate.afterHome
@@ -231,7 +232,7 @@ framed section = Bar.framed Screen.MkNav (Just section)
 
 -- | The home screen, from this one, until it leads somewhere, listing the
 -- decks saved here as they are read.
-home :: Shell -> Home.Home -> IO Home.Outcome
+home :: (Stack.HasCallStack) => Shell -> Home.Home -> IO Home.Outcome
 home shell = go
   where
     go shown = do
@@ -261,7 +262,7 @@ home shell = go
 -- from here, then leads.
 -- A lobby with a game paused leads back to it, or abandons it (Navigate.MkToAbandoned)
 -- before it starts another.
-lobby :: Shell -> Lobby.Lobby -> [Browser.Linked] -> Maybe (Lobby.Event, Text.Text) -> IO Navigate.Next
+lobby :: (Stack.HasCallStack) => Shell -> Lobby.Lobby -> [Browser.Linked] -> Maybe (Lobby.Event, Text.Text) -> IO Navigate.Next
 lobby shell initial said pending = do
   need shell Loading.MkDecks
   need shell Loading.MkCards
@@ -415,7 +416,7 @@ listsOf = traverse (\(name, path) -> (,) name . Encoding.decodeUtf8Lenient <$> B
 -- typed, and the deck's name once saved: checked (Command.check) once the
 -- registry is built, `showing` the panel "Checking" meanwhile, then saved
 -- (rememberSaved); else the panel says why not.
-importDeck :: Shell -> (DeckBrowser.DeckBrowser -> IO ()) -> DeckBrowser.DeckBrowser -> IO (DeckBrowser.DeckBrowser, Maybe Text.Text)
+importDeck :: (Stack.HasCallStack) => Shell -> (DeckBrowser.DeckBrowser -> IO ()) -> DeckBrowser.DeckBrowser -> IO (DeckBrowser.DeckBrowser, Maybe Text.Text)
 importDeck shell showing current = case DeckBrowser.importing current of
   Nothing -> pure (current, Nothing)
   Just panel ->
@@ -536,7 +537,7 @@ deckColouring shell = do
 -- filling in as the decks and cards arrive, the selected deck's list read
 -- for its detail: a deck imported, renamed, duplicated or deleted here is
 -- saved or forgotten as the builder's are (rememberSaved, forgetSaved).
-decksScreen :: Shell -> Maybe Text.Text -> IO Navigate.Next
+decksScreen :: (Stack.HasCallStack) => Shell -> Maybe Text.Text -> IO Navigate.Next
 decksScreen shell chosen = do
   need shell Loading.MkDecks
   need shell Loading.MkCards
@@ -606,7 +607,7 @@ decksScreen shell chosen = do
 -- other as a copy): its cards indexed as they load, its list checked after
 -- each change once the registry is built, and saved as a lobby deck. Leaving
 -- with changes unsaved asks first.
-builder :: Shell -> Maybe Text.Text -> Navigate.Next -> IO Navigate.Next
+builder :: (Stack.HasCallStack) => Shell -> Maybe Text.Text -> Navigate.Next -> IO Navigate.Next
 builder shell deck back = do
   need shell Loading.MkDecks
   need shell Loading.MkCards
@@ -720,11 +721,11 @@ keepName shell name = do
     Browser.keepName (maybe Text.empty Name.text name)
 
 -- | One of these decks at random.
-randomOf :: Seq.Seq Text.Text -> IO (Maybe Text.Text)
+randomOf :: (Stack.HasCallStack) => Seq.Seq Text.Text -> IO (Maybe Text.Text)
 randomOf among = (`Seq.lookup` among) <$> randomBelow (Seq.length among)
 
 -- | A number from zero to one less than this, at random; zero for none.
-randomBelow :: Int -> IO Int
+randomBelow :: (Stack.HasCallStack) => Int -> IO Int
 randomBelow n = do
   key <- Key.fresh
   let roll = foldr (\w acc -> acc * 4294967296 + toInteger w) 0 (Key.unwrap key)
@@ -733,7 +734,7 @@ randomBelow n = do
 -- | The seats' lists as Start deals them (Lobby.planarDealt,
 -- Lobby.schemeDealt), each planar deck shuffled at random from the pool's
 -- planes and phenomena, and the archenemy's scheme deck from its schemes.
-sideDealtFor :: Shell -> Lobby.Lobby -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> IO (Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)))
+sideDealtFor :: (Stack.HasCallStack) => Shell -> Lobby.Lobby -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> IO (Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)))
 sideDealtFor shell current seats = do
   parsed <- Either.rights . foldMap LazyMap.elems . cards <$> IORef.readIORef (loaded shell)
   planar <- Lobby.planarDealt (Lobby.shuffledBy randomBelow) (Lobby.options current) (Maybe.mapMaybe Lobby.planarCardOf parsed) seats
@@ -742,7 +743,7 @@ sideDealtFor shell current seats = do
 -- | Each bot's deck, a bot left to a random one dealt from its
 -- 'Lobby.opponents' holding at least 'Lobby.fewestDealt' cards against
 -- yours.
-dealtFor :: Shell -> Lobby.Lobby -> IO [Maybe Text.Text]
+dealtFor :: (Stack.HasCallStack) => Shell -> Lobby.Lobby -> IO [Maybe Text.Text]
 dealtFor shell current = do
   yours <- maybe (pure 0) (deckSize shell) (Lobby.mine current)
   let keeps name = (>= Lobby.fewestDealt yours) <$> deckSize shell name
@@ -758,13 +759,13 @@ deckSize shell name = do
     Nothing -> maybe 0 Lobby.mainCount <$> deckText shell name
 
 -- | The deck files, once read; nothing if the decks failed to load.
-decksRead :: Shell -> IO (Maybe (Map.Map Text.Text FilePath))
+decksRead :: (Stack.HasCallStack) => Shell -> IO (Maybe (Map.Map Text.Text FilePath))
 decksRead shell = either (const Nothing) Just <$> untilBuilt shell quiet [Loading.MkDecks] (deckFiles <$> IORef.readIORef (loaded shell))
 
 -- | Waits, loading meanwhile, until the value is built, taps waiting,
 -- showing each change in what has loaded as `waiting` says; or why one of
 -- the needs it is built from did not load.
-untilBuilt :: Shell -> (Loading.Loading -> IO ()) -> [Loading.Need] -> IO (Maybe a) -> IO (Either Text.Text a)
+untilBuilt :: (Stack.HasCallStack) => Shell -> (Loading.Loading -> IO ()) -> [Loading.Need] -> IO (Maybe a) -> IO (Either Text.Text a)
 untilBuilt shell waiting needs built = do
   mapM_ (need shell) needs
   let go before = do
@@ -808,7 +809,7 @@ loadingScreen shell = Browser.display (page shell) . Loading.view
 -- with them goes back to the lobby on the match-up played (Lobby.rematch),
 -- their channels kept open and what they said meanwhile heard there, and a
 -- new game closes them.
-play :: Shell -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> [Maybe Name.Name] -> GameSettings.GameSettings -> Maybe Natural.Type.Natural -> Map.Map Int Int -> Map.Map Int Link.Sitting -> Maybe Link.Saved -> IO Navigate.Next
+play :: (Stack.HasCallStack) => Shell -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> [Maybe Name.Name] -> GameSettings.GameSettings -> Maybe Natural.Type.Natural -> Map.Map Int Int -> Map.Map Int Link.Sitting -> Maybe Link.Saved -> IO Navigate.Next
 play shell seats names settings clock invited here resuming = do
   let starting = Browser.display (page shell) (if Maybe.isJust resuming then message ["Picking the game up where it stopped\x2026"] else Hotseat.starting seats)
   starting
@@ -917,7 +918,7 @@ data Guests = MkGuests
 -- rejoining (rejoin) shown the match-up its
 -- action gives, every channel down at first where `resumed`, as in a game
 -- picked up, so each guest is asked to rejoin when next asked.
-guestsOver :: Shell -> Naming.Naming -> Map.Map PlayerId.PlayerId (Int, IO [Link.Place]) -> Bool -> IO Guests
+guestsOver :: (Stack.HasCallStack) => Shell -> Naming.Naming -> Map.Map PlayerId.PlayerId (Int, IO [Link.Place]) -> Bool -> IO Guests
 guestsOver shell called seated resumed = do
   down <- IORef.newIORef (if resumed then Map.keysSet seated else Set.empty)
   told <- IORef.newIORef Map.empty
@@ -971,7 +972,7 @@ tracked down i channel =
 -- given up. The host's page makes a new link at once, and again whenever
 -- the code pasted does not connect; the guest's makes its reply from the
 -- link pasted.
-rejoin :: Shell -> Int -> Rejoin.Rejoin -> IO Bool
+rejoin :: (Stack.HasCallStack) => Shell -> Int -> Rejoin.Rejoin -> IO Bool
 rejoin shell n initial = do
   before <- IORef.readIORef (Browser.shown (page shell))
   Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
@@ -998,7 +999,7 @@ rejoin shell n initial = do
 
 -- | A tap waiting, else what data channel `n` said, waiting for either; what
 -- the others say stays for later.
-awaitLink :: Shell -> Int -> IO Woke
+awaitLink :: (Stack.HasCallStack) => Shell -> Int -> IO Woke
 awaitLink shell n = do
   waiting <- Browser.pending (page shell)
   if waiting
@@ -1009,7 +1010,7 @@ awaitLink shell n = do
 -- 0 with the code the link carries: the player's deck chosen and sent
 -- unless the game is under way, the reply code made, and the match-up shown
 -- as the host tells it, until the game starts or the player goes home.
-joinGame :: Shell -> Route.Stage -> Text.Text -> IO Navigate.Next
+joinGame :: (Stack.HasCallStack) => Shell -> Route.Stage -> Text.Text -> IO Navigate.Next
 joinGame shell stage offer = do
   need shell Loading.MkDecks
   need shell Loading.MkCards
@@ -1111,7 +1112,7 @@ joinGame shell stage offer = do
 -- until the player resumes the game or gives it up for another, recorded
 -- in `chosen`, which the lobby asks about at its Start. What the game's data
 -- channels say meanwhile is kept for it (Browser.aside).
-leaveFor :: Shell -> Naming.Naming -> IORef.IORef Navigate.Next -> [Text.Text] -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave
+leaveFor :: (Stack.HasCallStack) => Shell -> Naming.Naming -> IORef.IORef Navigate.Next -> [Text.Text] -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave
 leaveFor shell called chosen played board = Browser.aside (page shell) (go paused)
   where
     paused = Home.new {Home.paused = Just (Home.pausedOn called played board)}
@@ -1136,7 +1137,7 @@ leaveFor shell called chosen played board = Browser.aside (page shell) (go pause
 -- | The replays screen, the scenarios fetched first, until a replay is
 -- opened and left for a game or the home screen: the games finished here,
 -- each to watch, play again, download or delete, deleting asked about first.
-replays :: Shell -> IO Navigate.Next
+replays :: (Stack.HasCallStack) => Shell -> IO Navigate.Next
 replays shell = do
   need shell Loading.MkScenarios
   let go shown = do
@@ -1190,7 +1191,7 @@ replays shell = do
 
 -- | The replay, once it and the cards have loaded, from this position until
 -- the page leaves it.
-replay :: Shell -> Web.Replay.Source -> Natural.Type.Natural -> IO Navigate.Next
+replay :: (Stack.HasCallStack) => Shell -> Web.Replay.Source -> Natural.Type.Natural -> IO Navigate.Next
 replay shell source at = opened shell source $ \reg title seen scenario -> do
   let moved = Browser.locate Browser.MkReplace . Route.render . Navigate.routeOf . Navigate.MkToReplay source
   exit <- Replay.viewer (page shell) moved reg title seen scenario at
@@ -1204,7 +1205,7 @@ replay shell source at = opened shell source $ \reg title seen scenario -> do
 -- progress set aside where `paused`, whose data channels a link needs
 -- (Lobby.abandons), so each seat invited is the default bot's; where it
 -- leads.
-playOnLobby :: Shell -> Link.PlayedOn -> Bool -> IO Navigate.Next
+playOnLobby :: (Stack.HasCallStack) => Shell -> Link.PlayedOn -> Bool -> IO Navigate.Next
 playOnLobby shell game paused = opened shell (Link.replayed game) $ \_ _ played scenario -> do
   let shown = (Lobby.playingOnFrom (if paused then Link.uninvited game else game) (Web.Scenario.placesOf played scenario)) {Lobby.paused = paused}
   mapM_ (\invite -> Browser.linkHost (Lobby.linkNumber invite) (Lobby.inviteStage shown)) (Lobby.invites shown)
@@ -1220,7 +1221,7 @@ playOnLobby shell game paused = opened shell (Link.replayed game) $ \_ _ played 
 -- game, that one. The game is kept until it is over (Link.saved), for a
 -- reload to pick up, every guest then asked to rejoin; it keeps how each
 -- seat is filled, so it keeps no lobby bots.
-playOnFrom :: Shell -> Link.PlayedOn -> Map.Map PlayerId.PlayerId Int -> Maybe Link.Saved -> IO Navigate.Next
+playOnFrom :: (Stack.HasCallStack) => Shell -> Link.PlayedOn -> Map.Map PlayerId.PlayerId Int -> Maybe Link.Saved -> IO Navigate.Next
 playOnFrom shell game invited resuming = opened shell (Link.replayed game) $ \reg _ played scenario -> do
   chosen <- IORef.newIORef Navigate.MkToHome
   key <- maybe Key.fresh (pure . Link.seed) resuming
@@ -1263,7 +1264,7 @@ playOnFrom shell game invited resuming = opened shell (Link.replayed game) $ \re
 -- waits on no scenarios, and is described by a note where another build
 -- played it (History.drift); how it ended waits for the replay's end
 -- (Replay.viewer); one imported keeps its file's description.
-opened :: Shell -> Web.Replay.Source -> (Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> IO Navigate.Next) -> IO Navigate.Next
+opened :: (Stack.HasCallStack) => Shell -> Web.Replay.Source -> (Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Scenario.Type.Scenario -> IO Navigate.Next) -> IO Navigate.Next
 opened shell source continue = do
   Browser.display (page shell) (message ["Loading the cards\x2026"])
   let needs = [Loading.MkCards, Loading.MkRules] <> [Loading.MkScenarios | Web.Replay.MkScenario _ <- [source]]
@@ -1287,7 +1288,7 @@ opened shell source continue = do
             | otherwise -> continue reg (History.title g) (Just g) scenario {Scenario.Type.description = Maybe.fromMaybe Text.empty (History.drift (build shell) g)}
 
 -- | Why a game could not be played, until the player goes home.
-notice :: Shell -> [Text.Text] -> IO Navigate.Next
+notice :: (Stack.HasCallStack) => Shell -> [Text.Text] -> IO Navigate.Next
 notice shell said = do
   Browser.display (page shell) . Element.el "main" ["message"] [] $
     [Element.el "p" [] [] [Element.text t] | t <- said] <> [Element.button ["primary"] (Screen.MkEnding Ending.MkNewGame) [Element.string "Home"]]
@@ -1301,7 +1302,7 @@ notice shell said = do
 -- | A tap waiting, else what a data channel said, else a chunk arrived,
 -- else one batch of loading work, else whatever comes next: a waiting tap
 -- is never kept behind work.
-await :: Shell -> IO Woke
+await :: (Stack.HasCallStack) => Shell -> IO Woke
 await shell = do
   waiting <- Browser.pending (page shell)
   if waiting
@@ -1323,7 +1324,7 @@ await shell = do
 
 -- | Folds in the chunks arrived, else does one batch of work and yields to
 -- the page; whether either happened.
-awaitWork :: Shell -> IO Bool
+awaitWork :: (Stack.HasCallStack) => Shell -> IO Bool
 awaitWork shell = do
   chunks <- Browser.arrivals (page shell)
   if not (null chunks)
@@ -1351,7 +1352,7 @@ need shell wanted = do
 -- | One batch of loading work, if any is ready to do: the deck list, the
 -- card list, eight decks' colours, or the registry, which goes before the
 -- colours once a game waits on it.
-work :: Shell -> IO Bool
+work :: (Stack.HasCallStack) => Shell -> IO Bool
 work shell = do
   now <- IORef.readIORef (loaded shell)
   let ready n = Loading.ready n (loading now)

@@ -8,6 +8,7 @@ import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Command
@@ -42,13 +43,13 @@ initial = MkConfig {options = MatchOptions.none, files = [], dataRoot = CommandL
 -- files from the positional arguments, checked against the names of those
 -- required and the most allowed ('CommandLine.positionals'); throws at the
 -- first flag whose argument is no good, a missing file or an extra argument.
-fromFlags :: (Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [Flag.Flag] -> [String] -> m Config
+fromFlags :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> Maybe Natural.Natural -> [Flag.Flag] -> [String] -> m Config
 fromFlags required most fs positional = do
   config <- Monad.foldM applyFlag initial fs
   Monad.unless (help config) $ CommandLine.positionals required most positional
   pure config {files = positional}
 
-applyFlag :: (Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
+applyFlag :: (Stack.HasCallStack, Catch.MonadThrow m) => Config -> Flag.Flag -> m Config
 applyFlag config flag = case flag of
   Flag.Candidates s -> perSeat "a number of candidate worlds" Read.readMaybe (\n b -> b {SearchBudget.candidates = n}) s
   Flag.Cutoff s -> perSeat "a number of prompts" Read.readMaybe (\n b -> b {SearchBudget.prompts = n}) s

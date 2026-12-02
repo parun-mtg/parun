@@ -40,7 +40,7 @@ import qualified Parun.Types.Weights as Weights
 import qualified System.Console.GetOpt as GetOpt
 import qualified System.IO as IO
 
-main :: [String] -> IO ()
+main :: (Stack.HasCallStack) => [String] -> IO ()
 main arguments = do
   config <- CommandLine.configured usage Config.help (fromArguments arguments >>= CommandLine.withData Config.help Config.dataRoot)
   Monad.forM_ (metaAndDecks (Config.files config)) $ \(metaPath, paths) -> do
@@ -84,7 +84,7 @@ command = (Completion.Command.new "meta" flags) {Completion.Command.values = Com
 -- | Plays every version against every deck of the meta under `format`,
 -- saying how each game ended on standard error, then the report on standard
 -- output.
-run :: MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> NonEmpty.NonEmpty (Text.Text, Deck.Deck) -> NonEmpty.NonEmpty (Natural.Type.Natural, (Text.Text, Deck.Deck)) -> IO ()
+run :: (Stack.HasCallStack) => MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> NonEmpty.NonEmpty (Text.Text, Deck.Deck) -> NonEmpty.NonEmpty (Natural.Type.Natural, (Text.Text, Deck.Deck)) -> IO ()
 run options searchers prior registry format versions meta = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)

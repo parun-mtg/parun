@@ -456,7 +456,7 @@ facesOf state = do
 
 -- | Runs `decide`, waiting on another browser's seat, the page meanwhile
 -- live (watcher), a concession given to `concede`.
-awaiting :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> IO a -> IO a
+awaiting :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> IO a -> IO a
 awaiting lookUp page seatRef leave concede deciders decide = do
   let (draw, tap) = watcher lookUp page seatRef leave concede deciders
   draw
@@ -515,7 +515,7 @@ data Breath = MkBreath
 -- bot, and each tap taken is handled as while another browser's seat
 -- decides (watcher), a concession given to `concede`, and each guest heard
 -- (Browser.hearNow).
-breathing :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> IORef.IORef (Maybe Breath) -> IO ()
+breathing :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> IORef.IORef (Maybe Breath) -> IO ()
 breathing lookUp page seatRef leave concede breathRef = do
   now <- Clock.getMonotonicTime
   thinking <- IORef.readIORef breathRef

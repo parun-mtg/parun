@@ -3,6 +3,7 @@
 module Parun.Play.Command.Flag where
 
 import qualified Control.Monad.Catch as Catch
+import qualified GHC.Stack as Stack
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.PlayOptions as PlayOptions
@@ -53,5 +54,5 @@ usage = GetOpt.usageInfo "usage: parun play [OPTION...] DECK DECK [DECK...]" fla
 
 -- | The flags on a command line, and its positional arguments; throws at its
 -- first unknown option or option missing its argument.
-fromArguments :: (Catch.MonadThrow m) => [String] -> m ([Flag], [String])
+fromArguments :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> m ([Flag], [String])
 fromArguments = CommandLine.options flags

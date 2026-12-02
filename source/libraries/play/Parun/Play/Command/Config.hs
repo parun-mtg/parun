@@ -97,7 +97,7 @@ isBotFlag flag = case flag of
   _ -> False
 
 -- | The seat a flag's argument names, from 1.
-seatNamed :: (Catch.MonadThrow m) => String -> m Natural.Natural
+seatNamed :: (Stack.HasCallStack, Catch.MonadThrow m) => String -> m Natural.Natural
 seatNamed s = CommandLine.orInvalid ("not a seat: " <> s) (Monad.mfilter (>= 1) (Read.readMaybe s))
 
 -- | The first seat of so many that nobody plays: one not the bot's, in a game
