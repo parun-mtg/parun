@@ -106,8 +106,10 @@ data Lobby = MkLobby
     -- place absent ('botAt').
     bots :: Map.Map Int (Difficulty.Difficulty, Persona.Persona),
     -- | Each seat's name (Parun.Web.Name) by its place at the table, yours
-    -- first: yours, each played on this screen, and each bot's, drawn
-    -- ('botsNamed'); an invited player's is its invite's ('guestName').
+    -- at 'yourPlace': yours, each played on this screen, and each bot's,
+    -- drawn ('botsNamed'); an invited player's is its invite's
+    -- ('guestName'). In a game played on, a name follows the host taking a
+    -- seat, and goes with its seat's filling ('renamed').
     naming :: Map.Map Int Name.Name,
     -- | Whether a game is in progress, set aside for this lobby, which
     -- starting another abandons.
@@ -144,10 +146,16 @@ data PlayOn = MkPlayOn
   deriving (Eq, Show)
 
 -- | A lobby to play on from a replay's position, seated so, each seat's
--- deck as `named` names it, and each seat filled by an invite given one
--- ('invitedFor').
+-- deck as `named` names it, each seat filled by an invite given one
+-- ('invitedFor'), and each seat named as it was, an invited one until its
+-- player says otherwise, by a listed name only.
 playingOnFrom :: Link.PlayedOn -> [Text.Text] -> Lobby
-playingOnFrom seated named = invitedFor new {playingOn = Just (MkPlayOn seated named)}
+playingOnFrom seated named =
+  let invitedAt place = Link.fillingAt seated (PlayerId.MkPlayerId (Int.toNaturalSaturating place)) == Link.MkFilledByInvite
+      called = Map.fromList [(place, name) | (place, Just name) <- zip [0 :: Int ..] (Link.seatNames seated)]
+      (theirNames, ours) = Map.partitionWithKey (\place _ -> invitedAt place) called
+      lobby = invitedFor new {playingOn = Just (MkPlayOn seated {Link.seatNames = []} named), naming = ours}
+   in lobby {invites = Map.mapWithKey (\place invite -> invite {guestName = Map.lookup place theirNames >>= Name.wired}) (invites lobby)}
 
 -- | A game played on with an invite for each seat but the host's that one
 -- fills, a new one taking 'nextLink' onward, and none for any other seat;
@@ -162,9 +170,31 @@ invitedFor lobby = case playingOn lobby of
         added = filter (`Map.notMember` kept) wanted
      in lobby {invites = kept <> Map.fromList (zip added (fmap newInvite [nextLink lobby ..])), nextLink = nextLink lobby + length added}
 
--- | The game to play on, with the lobby's clock; Nothing for a new game.
+-- | The game to play on, with the lobby's names and clock; Nothing for a
+-- new game.
 playedOn :: Lobby -> Maybe Link.PlayedOn
-playedOn lobby = (\table -> (begun table) {Link.minutes = clock (options lobby)}) <$> playingOn lobby
+playedOn lobby = (\table -> (begun table) {Link.seatNames = seatNames lobby, Link.minutes = clock (options lobby)}) <$> playingOn lobby
+
+-- | The place at the table of your seat: the first in a new game, the
+-- host's in a game played on.
+yourPlace :: Lobby -> Int
+yourPlace lobby = maybe 0 (Natural.toIntSaturating . PlayerId.unwrap . Link.host . begun) (playingOn lobby)
+
+-- | The names of a game played on whose seating went from `before` to
+-- `after`: each following the host to the seat it takes, the one there
+-- moving with its filling to the seat the host leaves; and one dropped
+-- where its seat's filling changes kind ('sameKind').
+renamed :: Link.PlayedOn -> Link.PlayedOn -> Map.Map Int Name.Name -> Map.Map Int Name.Name
+renamed before after =
+  let placeOf = Natural.toIntSaturating . PlayerId.unwrap
+      seat place = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
+      (left, taken) = (placeOf (Link.host before), placeOf (Link.host after))
+      moved place
+        | place == left = taken
+        | place == taken = left
+        | otherwise = place
+      kept place _ = place == taken || sameKind (Link.fillingAt before (seat (moved place))) (Link.fillingAt after (seat place))
+   in Map.filterWithKey kept . Map.mapKeys moved
 
 -- | The ways a seat but the host's of a game played on may be filled, each
 -- with its value and its label, a bot as the lobby's default one.
@@ -541,9 +571,9 @@ data Event
     -- played on at this place at the table, to the one whose name is
     -- chosen.
     MkPersona Int
-  | -- | Names the seat at this place at the table, yours first, as the value
-    -- typed or picked gives it (Parun.Web.Name.chosen), or unnames it: yours,
-    -- or one played on this screen ('nameable').
+  | -- | Names the seat at this place at the table as the value typed or
+    -- picked gives it (Parun.Web.Name.chosen), or unnames it: yours, or one
+    -- played on this screen ('nameable').
     MkName Int
   | -- | In a game played on, fills the seat at this place at the table as
     -- the value chosen names ('fillingChoices').
@@ -922,7 +952,10 @@ updated event typed lobby
       MkCancel -> fresh
       MkReplyCode _ -> fresh
       MkReady -> fresh
-      _ -> invitedFor lobby {playingOn = Just (seatedOn event typed table)}
+      MkName _ -> fresh
+      _ ->
+        let seated = seatedOn event typed table
+         in invitedFor lobby {playingOn = Just seated, naming = renamed (begun table) (begun seated) (naming lobby)}
   | otherwise = fresh
   where
     fresh = newGameUpdated event typed lobby
@@ -1013,36 +1046,66 @@ newGameUpdated event typed lobby = case event of
       | removable lobby i = lobby {bots = Map.insert i (f (botAt i (bots lobby))) (bots lobby)}
       | otherwise = lobby
 
--- | Whether the seat at this place at the table, yours first, is named
--- here: yours, or one played on this screen.
+-- | Whether the seat at this place at the table is named here: yours
+-- ('yourPlace'), or one played on this screen.
 nameable :: Lobby -> Int -> Bool
-nameable lobby place = place == 0 || Map.member (place - 1) (locals lobby)
-
--- | Each bot's seat named, of a new game, that has no name, each drawn by
--- `draw`, given how many there are to draw from, of the listed names no
--- other seat holds (Parun.Web.Name.drawn).
-botsNamed :: (Monad m) => (Int -> m Int) -> Lobby -> m Lobby
-botsNamed draw lobby
-  | Maybe.isJust (playingOn lobby) = pure lobby
-  | otherwise = Monad.foldM name lobby [i + 1 | i <- [0 .. length (theirs lobby) - 1], Map.notMember i (invites lobby), Map.notMember i (locals lobby), Map.notMember (i + 1) (naming lobby)]
+nameable lobby place = case playingOn lobby of
+  Nothing -> place == 0 || Map.member (place - 1) (locals lobby)
+  Just table -> place == yourPlace lobby || (inTable table place && isHere (Link.fillingAt (begun table) (PlayerId.MkPlayerId (Int.toNaturalSaturating place))))
   where
+    isHere filling = case filling of
+      Link.MkFilledHere _ -> True
+      _ -> False
+
+-- | Whether a game played on has a seat at this place at the table.
+inTable :: PlayOn -> Int -> Bool
+inTable table place = place >= 0 && place < length (places table)
+
+-- | Each bot's seat named, or the goldfish's in a game played on, that has
+-- no name, each drawn by `draw`, given how many there are to draw from, of
+-- the listed names no other seat holds (Parun.Web.Name.drawn).
+botsNamed :: (Monad m) => (Int -> m Int) -> Lobby -> m Lobby
+botsNamed draw lobby = Monad.foldM name lobby (filter (`Map.notMember` naming lobby) botPlaces)
+  where
+    botPlaces = case playingOn lobby of
+      Nothing -> [i + 1 | i <- [0 .. length (theirs lobby) - 1], Map.notMember i (invites lobby), Map.notMember i (locals lobby)]
+      Just table ->
+        [ place
+        | place <- [0 .. length (places table) - 1],
+          place /= yourPlace lobby,
+          case Link.fillingAt (begun table) (PlayerId.MkPlayerId (Int.toNaturalSaturating place)) of
+            Link.MkFilledByBot {} -> True
+            Link.MkFilledByGoldfish -> True
+            Link.MkFilledHere _ -> False
+            Link.MkFilledByInvite -> False
+        ]
     name current place = do
       let held = seatNames current
       r <- draw (length (Name.free held))
       pure (maybe current (\named -> current {naming = Map.insert place named (naming current)}) (Name.drawn r held))
 
--- | Each seat's name, by its place at the table, yours first, of a new
--- game: an invited player's their invite's, every other's 'naming'.
+-- | Each seat's name, by its place at the table: an invited player's their
+-- invite's, every other's 'naming'.
 seatNames :: Lobby -> [Maybe Name.Name]
-seatNames lobby = Map.lookup 0 (naming lobby) : [maybe (Map.lookup (i + 1) (naming lobby)) guestName (Map.lookup i (invites lobby)) | i <- [0 .. length (theirs lobby) - 1]]
+seatNames lobby = case playingOn lobby of
+  Nothing -> Map.lookup 0 (naming lobby) : [maybe (Map.lookup (i + 1) (naming lobby)) guestName (Map.lookup i (invites lobby)) | i <- [0 .. length (theirs lobby) - 1]]
+  Just table -> [maybe (Map.lookup place (naming lobby)) guestName (Map.lookup place (invites lobby)) | place <- [0 .. length (places table) - 1]]
 
--- | Each seat's label as the lobby shows it, of a new game, by its place at
--- the table, yours first: its name (Parun.Web.Name.labels), else its
--- 'seatName'.
+-- | Each seat's label as the lobby shows it, by its place at the table: its
+-- name (Parun.Web.Name.labels), else its 'seatName', or in a game played on
+-- its number (Parun.Play.Wording.player).
 seatLabels :: Lobby -> [Text.Text]
-seatLabels lobby = Name.labels (zip (fmap (Text.pack . seatName) (MkMine : fmap MkTheirs [0 .. length (theirs lobby) - 1])) (seatNames lobby))
+seatLabels lobby = Name.labels (zip fallbacks (seatNames lobby))
+  where
+    fallbacks = case playingOn lobby of
+      Nothing -> fmap (Text.pack . seatName) (MkMine : fmap MkTheirs [0 .. length (theirs lobby) - 1])
+      Just table -> [Wording.player Wording.unnamed (PlayerId.MkPlayerId (Int.toNaturalSaturating place)) | place <- [0 .. length (places table) - 1]]
 
--- | A seat's label as the lobby shows it ('seatLabels').
+-- | The label of the seat at this place at the table ('seatLabels').
+placeLabel :: Lobby -> Int -> Text.Text
+placeLabel lobby place = Maybe.fromMaybe (Wording.player Wording.unnamed (PlayerId.MkPlayerId (Int.toNaturalSaturating place))) (Maybe.listToMaybe (drop place (seatLabels lobby)))
+
+-- | A seat of a new game's label as the lobby shows it ('seatLabels').
 slotLabel :: Lobby -> Slot -> String
 slotLabel lobby slot =
   let place = case slot of
@@ -1133,15 +1196,12 @@ placesFor named listed i lobby
   | otherwise = newGamePlaces named listed i lobby
 
 -- | A game played on as the player invited to the seat at place `i` at the
--- table is shown it: each seat by its number, its deck chosen, uncoloured;
--- whether the host and each player invited is ready; and each seat a bot or
--- the goldfish plays marked a bot's.
---
--- Seat names (Parun.Web.Name) are not implemented in a game played on
--- (#10729).
+-- table is shown it: each seat with its name where it is on the list, its
+-- deck chosen, uncoloured; whether the host and each player invited is
+-- ready; and each seat a bot or the goldfish plays marked a bot's.
 playOnPlaces :: Int -> Lobby -> PlayOn -> [Link.Place]
 playOnPlaces i lobby table =
-  [ Link.MkPlace Nothing (place == i) Nothing Link.MkChosen readiness botted Set.empty
+  [ Link.MkPlace (wiredName lobby place) (place == i) Nothing Link.MkChosen readiness botted Set.empty
   | place <- [0 .. length (places table) - 1],
     let pid = PlayerId.MkPlayerId (Int.toNaturalSaturating place)
         hosting = pid == Link.host (begun table)
@@ -1157,19 +1217,22 @@ playOnPlaces i lobby table =
 -- | 'placesFor' a new game.
 newGamePlaces :: (Text.Text -> Set.Set Color.Color) -> (Text.Text -> Set.Set Color.Color) -> Int -> Lobby -> [Link.Place]
 newGamePlaces named listed i lobby =
-  Link.MkPlace (wire 0) False (onTeam 0) (maybe Link.MkChoosing (const Link.MkChosen) (mine lobby)) (Just (ready lobby)) False (foldMap named (mine lobby))
+  Link.MkPlace (wiredName lobby 0) False (onTeam 0) (maybe Link.MkChoosing (const Link.MkChosen) (mine lobby)) (Just (ready lobby)) False (foldMap named (mine lobby))
     : [ case Map.lookup j (invites lobby) of
-          Just invite -> Link.MkPlace (wire (j + 1)) (j == i) (onTeam (j + 1)) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
-          Nothing -> Link.MkPlace (wire (j + 1)) False (onTeam (j + 1)) (maybe Link.MkRandom (const Link.MkChosen) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
+          Just invite -> Link.MkPlace (wiredName lobby (j + 1)) (j == i) (onTeam (j + 1)) (maybe Link.MkChoosing (const Link.MkChosen) (guestDeck invite)) (Just (guestReady invite)) False (foldMap listed (guestDeck invite))
+          Nothing -> Link.MkPlace (wiredName lobby (j + 1)) False (onTeam (j + 1)) (maybe Link.MkRandom (const Link.MkChosen) held) Nothing (Map.notMember j (locals lobby)) (foldMap named held)
       | (j, held) <- zip [0 ..] (theirs lobby)
       ]
   where
-    -- A seat's name only where it is on the list: a typed one stays here.
-    wire place = Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))) >>= Name.onWire
     onTeam place
       | teamed lobby = Just (teamAt lobby place, crowned place)
       | otherwise = Nothing
     crowned place = Emperors.isEmperor (seatEmperors lobby) (Command.idOf (Int.toNaturalSaturating place + 1))
+
+-- | The name of the seat at this place at the table as an invited player
+-- is told it: only one on the list, a typed one staying here.
+wiredName :: Lobby -> Int -> Maybe Text.Text
+wiredName lobby place = Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))) >>= Name.onWire
 
 -- | The game's options as an invited player is told them, each a label and
 -- its value as 'optionsView' shows them: in a game played on, the clock, its
@@ -1249,12 +1312,12 @@ waiting lobby = case blocking lobby of
       | otherwise -> Just (invitedName lobby i <> " is not ready yet.")
     [] -> Nothing
 
--- | The name of the seat invite `i` takes: by its place in 'theirs'
+-- | The label of the seat invite `i` takes: by its place in 'theirs'
 -- ('slotLabel'), or in a game played on by its place at the table
--- (Parun.Play.Wording.player).
+-- ('placeLabel').
 invitedName :: Lobby -> Int -> String
 invitedName lobby i
-  | Maybe.isJust (playingOn lobby) = Text.unpack (Wording.player Wording.unnamed (PlayerId.MkPlayerId (Int.toNaturalSaturating i)))
+  | Maybe.isJust (playingOn lobby) = Text.unpack (placeLabel lobby i)
   | otherwise = slotLabel lobby (MkTheirs i)
 
 -- | Whether Start, or Ready with players invited, may be pressed.
@@ -1277,7 +1340,8 @@ newGameView lobby =
     ]
 
 -- | The lobby of a game played on: each seat the replay has, by its
--- number, with its deck; yours marked, and each other's filling, a bot's
+-- label ('placeLabel'), with its deck; yours marked, a name to give yours
+-- and each played here, and each other's filling, a bot's
 -- difficulty and persona, an invited player's link (inviteSteps) and
 -- whether they are ready, and the way to take it, but an invited player's;
 -- the clock, its only option, the others being the replay's; and Start, or
@@ -1287,7 +1351,8 @@ playOnView lobby table =
   Element.el "main" ["lobby", "new-game", "play-on"] [] . pure . Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
     [ Element.el "h1" [] [] [Element.string "Play on"],
       Element.el "p" ["muted"] [] [Element.string "From the replay's position, each seat with the deck it had there."],
-      Element.el "span" ["eyebrow"] [] [Element.string "At the table"]
+      Element.el "span" ["eyebrow"] [] [Element.string "At the table"],
+      nameList
     ]
       <> List.intersperse (Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]) (zipWith seat [0 ..] (places table))
       <> [ Element.el "fieldset" ["game-options"] [] [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"], clockMenu lobby],
@@ -1301,7 +1366,8 @@ playOnView lobby table =
           yours = pid == Link.host game
           filling = Link.fillingAt game pid
           field = Text.pack ("play-on-" <> show place)
-          avatar
+          avatar = maybe unnamed (Element.text . Name.initial) (Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))))
+          unnamed
             | yours = Element.string "Y"
             | otherwise = case filling of
                 Link.MkFilledByBot {} -> Icon.icon [] Icon.MkBot
@@ -1319,30 +1385,31 @@ playOnView lobby table =
                   "span"
                   ["seat-head"]
                   []
-                  ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text (Wording.player Wording.unnamed pid)]]
+                  ( [Element.el "span" ["avatar"] [] [avatar], Element.el "strong" ["seat-name"] [] [Element.text (placeLabel lobby place)]]
                       <> [Element.el "span" ["chip", "choosing"] [] [Element.string "You"] | yours]
                       <> [Element.el "span" ["chip"] [] [Element.string (if guestReady invite then "Ready \x2713" else "Not ready")] | Just invite <- [invited], connected invite]
                   ),
                 Element.el "span" ["seat-deck"] [] [Element.el "span" ["seat-deck-name"] [] [Element.text deck]]
               ]
-              : if yours
-                then []
-                else
-                  [ Element.el
-                      "div"
-                      ["seat-filling"]
-                      []
-                      [ Element.el "label" [] [Element.attr "for" field] [Element.string "Played by"],
-                        Element.el
-                          "select"
-                          ["deck-menu"]
-                          [Element.attr "id" field, Element.on "change" (MkFill place)]
-                          [Element.el "option" [] ([Element.attr "value" (Text.pack value)] <> [Element.attr "selected" Text.empty | sameKind kind filling]) [Element.string label] | (kind, (value, label)) <- fillingChoices]
-                      ]
-                  ]
-                    <> [BotSettings.botView ("play-on-" <> show place) (MkDifficulty place) (MkPersona place) (level, style) | Link.MkFilledByBot level style <- [filling]]
-                    <> foldMap (inviteSteps place) invited
-                    <> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> Wording.player Wording.unnamed pid)] [Element.string "Take this seat"]] | Maybe.isNothing invited]
+              : [seatNameField ("seat-name-" <> show place) (MkName place) (Map.lookup place (naming lobby)) | nameable lobby place]
+                <> if yours
+                  then []
+                  else
+                    [ Element.el
+                        "div"
+                        ["seat-filling"]
+                        []
+                        [ Element.el "label" [] [Element.attr "for" field] [Element.string "Played by"],
+                          Element.el
+                            "select"
+                            ["deck-menu"]
+                            [Element.attr "id" field, Element.on "change" (MkFill place)]
+                            [Element.el "option" [] ([Element.attr "value" (Text.pack value)] <> [Element.attr "selected" Text.empty | sameKind kind filling]) [Element.string label] | (kind, (value, label)) <- fillingChoices]
+                        ]
+                    ]
+                      <> [BotSettings.botView ("play-on-" <> show place) (MkDifficulty place) (MkPersona place) (level, style) | Link.MkFilledByBot level style <- [filling]]
+                      <> foldMap (inviteSteps place) invited
+                      <> [Element.el "div" ["seat-actions"] [] [Element.el "button" ["quiet", "take-seat"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkTakeSeat place), Element.attr "aria-label" (Text.pack "Take " <> placeLabel lobby place)] [Element.string "Take this seat"]] | Maybe.isNothing invited]
 
 -- | The menu of each seat's time on its clock (Clock.choices).
 clockMenu :: Lobby -> Html.Html Event

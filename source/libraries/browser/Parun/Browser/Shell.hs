@@ -268,7 +268,7 @@ lobby shell initial said pending = do
   styles <- IORef.readIORef (opponent shell)
   chosenOptions <- IORef.readIORef (gameOptions shell)
   saved <- IORef.readIORef (yourName shell)
-  heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions, Lobby.naming = Map.alter (\current -> Foldable.asum [current, saved]) 0 (Lobby.naming initial)} said
+  heard' <- Monad.foldM heardBy initial {Lobby.bots = styles, Lobby.options = chosenOptions, Lobby.naming = Map.alter (\current -> Foldable.asum [current, saved]) (Lobby.yourPlace initial) (Lobby.naming initial)} said
   go'' heard' Map.empty pending
   where
     -- A game played on is reached from the replays.
@@ -276,7 +276,7 @@ lobby shell initial said pending = do
     go' shown told = go'' shown told Nothing
     go'' shown told first = do
       current <- refreshed shell shown >>= Lobby.botsNamed randomBelow
-      keepName shell (Map.lookup 0 (Lobby.naming current))
+      keepName shell (Map.lookup (Lobby.yourPlace current) (Lobby.naming current))
       IORef.writeIORef (opponent shell) (Lobby.bots current)
       IORef.writeIORef (gameOptions shell) (Lobby.options current)
       -- A game played on holds no deck of yours.
@@ -1236,9 +1236,9 @@ playOnFrom shell game invited resuming = opened shell (Link.replayed game) $ \re
       -- A rejoining guest is told the seats as the lobby showed them.
       shown = Lobby.playingOnFrom game (Web.Scenario.placesOf played scenario)
       seatedBy pid = (Map.findWithDefault (Natural.toIntSaturating (PlayerId.unwrap pid)) pid invited, pure (Lobby.placesFor (const Set.empty) (const Set.empty) (Natural.toIntSaturating (PlayerId.unwrap pid)) shown))
-  guests <- guestsOver shell Wording.unnamed (Map.fromList [(pid, seatedBy pid) | (pid, Link.MkFilledByInvite) <- filled]) (Maybe.isJust resuming)
-  -- Seat names are not implemented in a game played on (#10729).
-  ended <- Hotseat.game (page shell) reg parsed (tableOf shell) (level shell) bots (Hotseat.MkBranched scenario (Link.position game)) [] (Link.minutes game) host goldfish (remotes guests) (heeds guests) locals key (foldMap Link.replies resuming) (resuming >>= Link.running) (\reply clocks -> Browser.keepReply (Link.savedReply (reply, clocks))) Browser.retractReply (Browser.keepRunning . Link.savedRunning) (decides guests) (tellAll guests) (leaveFor shell Wording.unnamed chosen (foldMap (fmap History.deck . History.seats) played))
+      called = Name.naming (Link.seatNames game)
+  guests <- guestsOver shell called (Map.fromList [(pid, seatedBy pid) | (pid, Link.MkFilledByInvite) <- filled]) (Maybe.isJust resuming)
+  ended <- Hotseat.game (page shell) reg parsed (tableOf shell) (level shell) bots (Hotseat.MkBranched scenario (Link.position game)) (Link.seatNames game) (Link.minutes game) host goldfish (remotes guests) (heeds guests) locals key (foldMap Link.replies resuming) (resuming >>= Link.running) (\reply clocks -> Browser.keepReply (Link.savedReply (reply, clocks))) Browser.retractReply (Browser.keepRunning . Link.savedRunning) (decides guests) (tellAll guests) (leaveFor shell called chosen (foldMap (fmap History.deck . History.seats) played))
   Browser.forgetGame
   let over said' = do
         let said = foldMap (Maybe.maybeToList . History.drift (build shell)) played <> said'
