@@ -2502,8 +2502,8 @@ castableSpells pid gs = castableSpellsGiven (Projection.controlGrants gs, Projec
 castableSpellsGiven :: ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpellsGiven shared pid gs =
   let buried = unpermittedInGraveyard gs
-      othersHand = unpermittedInOthersHand pid gs
-   in filter (\(oid, name, facing) -> castableGiven (Just shared) pid oid name facing gs) (castProposals (\oid -> not (buried oid || othersHand oid)) pid gs)
+      rowGated = unpermittedRowGated pid gs
+   in filter (\(oid, name, facing) -> castableGiven (Just shared) pid oid name facing gs) (castProposals (\oid -> not (buried oid || rowGated oid)) pid gs)
 
 -- Every cast castableSpells asks `castable` about, in castZones' order: each
 -- castable face of each card `among` admits in a zone this player could cast
@@ -2593,24 +2593,30 @@ unpermittedInGraveyard gs =
 castFromQuiet :: [Projection.Gathered] -> GameState.GameState -> Bool
 castFromQuiet ungated gs = not (PlayerEffect.anyCastFromRow gs) && not (any (Projection.grantsPlayerAbility . Projection.gModification) ungated)
 
--- CR 304.1 / 601.3: is `oid` a card in a hand `pid` does not own that no
--- permission can open to them on this board? Decided without projecting it,
--- as unpermittedInGraveyard decides a graveyard card (#9687): permittedFrom
--- opens another's hand only through a CastFrom row (castFromQuiet), and a card
--- printing no static or player ability on any face, with no copy stamp (CR
--- 707.2), adds none under any proposal. permittedOutside needs such a row too,
--- or the copy-cast stand-in the card is not. False wherever any of that
--- fails, leaving the card to `castable`. Parun.CastRestrictionSpec's "#9687
--- bob's card is ruled out for alice unprojected until the grant" proves it,
--- and its Sen Triplets cases that the grant still opens the card.
-unpermittedInOthersHand :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
-unpermittedInOthersHand pid gs =
+-- CR 304.1 / 601.3: is `oid` a card in a zone only a CastFrom row opens to
+-- `pid` -- a hand `pid` does not own, or a library (permittedFrom's library
+-- arm) -- on a board where no permission can? Decided without projecting it,
+-- as unpermittedInGraveyard decides a graveyard card (#9687):
+-- castFromQuiet rules every such row out, and a card printing no static or
+-- player ability on any face, with no copy stamp (CR 707.2), adds none under
+-- any proposal. permittedOutside needs such a row too, or the copy-cast
+-- stand-in the card is not. False wherever any of that fails, leaving the
+-- card to `castable`. Parun.CastRestrictionSpec's "#9687 bob's card is ruled
+-- out for alice unprojected until the grant" proves it for a hand, and its
+-- Sen Triplets cases that the grant still opens the card;
+-- Parun.CastPermissionSpec's "CR 601.3 the same sentence's cast half reaches
+-- the top card" proves both for a library under Future Sight.
+unpermittedRowGated :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
+unpermittedRowGated pid gs =
   let quiet = castFromQuiet (Projection.gatherUngated gs) gs
       printsNothing face = null (Face.staticAbilities face) && null (Face.playerAbilities face)
+      rowGated obj = case Object.zone obj of
+        Zone.Hand -> Object.owner obj /= pid
+        Zone.Library -> True
+        _ -> False
    in \oid -> case (Game.lookupObject oid gs, Game.cardOf oid gs) of
         (Just obj, Just card) ->
-          Object.zone obj == Zone.Hand
-            && Object.owner obj /= pid
+          rowGated obj
             && Maybe.isNothing (Game.copyStampOf obj)
             && Maybe.isNothing (Game.copyCastOf oid gs)
             && all printsNothing (Card.Type.faces card)

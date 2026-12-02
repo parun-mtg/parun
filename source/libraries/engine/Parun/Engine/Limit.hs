@@ -16,9 +16,10 @@ reached gs = Int.toNaturalSaturating (Map.size (GameState.objects gs)) >= Limits
 -- | A priority menu as the host's limits leave it: Pass alone once the game
 -- has `reached` its object limit, which refuses an action before it starts
 -- rather than stopping one halfway (see docs/decisions.md, "What a game does
--- at a host limit"). Parun.LimitSpec proves it.
-offered :: GameState.GameState -> [Action.Action] -> [Action.Action]
-offered gs actions = if reached gs then filter (== Action.Pass) actions else actions
+-- at a host limit"). Parun.LimitSpec proves it. Carries whether the menu
+-- offers anything beyond Pass (Parun.Engine.Action.legalMenu).
+offered :: GameState.GameState -> ([Action.Action], Bool) -> ([Action.Action], Bool)
+offered gs menu@(actions, _) = if reached gs then (filter (== Action.Pass) actions, False) else menu
 
 -- | A game under these limits rather than the ones it was built with.
 under :: Limits.Limits -> GameState.GameState -> GameState.GameState
