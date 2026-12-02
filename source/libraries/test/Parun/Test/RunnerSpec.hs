@@ -11,6 +11,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -57,7 +58,7 @@ spec s = Spec.describe s "Parun.Test.Runner" $ do
       cases <- collect . Spec.describe r "g" $ do
         Spec.it r "passes" $ pure ()
         Spec.it r "asserts" $ Spec.assertFailure r "boom"
-        Spec.it r "throws" $ ioError (userError "bang")
+        Spec.it r "throws" $ Exception.Extra.throw (userError "bang")
         Spec.it r "hangs" $ Concurrent.threadDelay 10000000
       sink <- IORef.newIORef []
       ran <- Runner.run (failuresInto sink) Config.initial {Config.timeout = Just 10000} (Foldable.toList cases)

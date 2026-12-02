@@ -16,6 +16,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Benchmark.Config as Config
 import qualified Parun.Benchmark.Harness as Harness
@@ -29,6 +30,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Play.Game
@@ -134,12 +136,12 @@ castableCount shared land anthem spell n =
 -- The benchmark is at IO and has no spec record to fold a failure into, so an
 -- unloadable card is an exception. Parun.Support.printingOf is the spec-side
 -- adapter for the same Parun.Cards deck lists.
-fetchOrThrow :: Registry.Registry IO -> String -> IO Printing.Printing
+fetchOrThrow :: (Stack.HasCallStack) => Registry.Registry IO -> String -> IO Printing.Printing
 fetchOrThrow registry name = do
   result <- Registry.named registry name
   case result of
-    Left corpus -> Exception.throwIO corpus
-    Right Nothing -> Exception.throwIO (userError ("no such card: " <> name))
+    Left corpus -> Exception.Extra.throw corpus
+    Right Nothing -> Exception.Extra.throw (userError ("no such card: " <> name))
     Right (Just card) -> pure (Printing.ofCard card)
 
 loadRedDeck :: Registry.Registry IO -> IO Deck.Deck
@@ -509,7 +511,7 @@ seeded :: Word.Word32 -> Generator.Generator
 seeded n = Play.Generator.fromKey (Key.UnsafeKey (Seq.fromList (n : replicate 7 0)))
 
 -- The game at that decision.
-decisionIn :: Registry.Registry Identity.Identity -> Deck.Deck -> IO GameState.GameState
+decisionIn :: (Stack.HasCallStack) => Registry.Registry Identity.Identity -> Deck.Deck -> IO GameState.GameState
 decisionIn registry deck =
   let lifted = Registry.hoist Trans.lift registry
       capture = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
@@ -519,9 +521,9 @@ decisionIn registry deck =
               Play.Game.stop (Text.pack "found")
         _ -> Answerer.unwrap (Play.Game.bot lifted) asked
       taken = snd (Identity.runIdentity (State.runStateT (Play.Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (seeded 3) Map.empty (Command.seated 1 (deck :| [deck]))) Nothing))
-   in maybe (Exception.throwIO (userError "no decision from turn 3 on")) pure taken
+   in maybe (Exception.Extra.throw (userError "no decision from turn 3 on")) pure taken
 
-main :: IO ()
+main :: (Stack.HasCallStack) => IO ()
 main = do
   config <- Harness.configured
   let dataRoot = Config.dataRoot config
@@ -529,7 +531,7 @@ main = do
       decks = Decks.rootIn dataRoot
   registry <- Registry.fileRegistry root
   reference <- Registry.loadRoot root >>= Registry.defaultRegistry dataRoot
-  temper <- Command.load reference (decks <> "/sets/10e/kamahls-temper.txt") >>= either (Exception.throwIO . userError . show) (pure . DeckList.deck)
+  temper <- Command.load reference (decks <> "/sets/10e/kamahls-temper.txt") >>= either (Exception.Extra.throw . userError . show) (pure . DeckList.deck)
   decided <- decisionIn reference temper
   deck <- loadRedDeck registry
   controlDeck <- loadControlDeck registry

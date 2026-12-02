@@ -15,6 +15,8 @@ import Data.Sequence (ViewL ((:<)), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Clock as Clock
+import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Wasm as Prim
@@ -427,20 +429,20 @@ hearNow page = do
 -- set has passed, before or after, and (Interrupted) where the data
 -- channel 'heeding' names said something, each channel heard (hearing)
 -- read meanwhile.
-waitOn :: Page msg -> IO ()
+waitOn :: (Stack.HasCallStack) => Page msg -> IO ()
 waitOn page = expire >> wait >> expire
   where
     expire = do
       deadline <- IORef.readIORef (due page)
       now <- Clock.getMonotonicTime
-      Monad.when (any (now >=) deadline) (Exception.throwIO MkExpired)
+      Monad.when (any (now >=) deadline) (Exception.Extra.throw MkExpired)
       hearNow page
       heed <- IORef.readIORef (heeded page)
       holding <- IORef.readIORef (held page)
       Monad.forM_ heed $ \n -> Monad.unless holding $ do
         gather page
         said' <- any ((== n) . link) <$> IORef.readIORef (heard page)
-        Monad.when said' (Exception.throwIO MkInterrupted)
+        Monad.when said' (Exception.Extra.throw MkInterrupted)
 
 -- | Waits until 'wake' is called: the waiting thread is suspended, and the
 -- page goes on. The import's result is a thunk, forced here.

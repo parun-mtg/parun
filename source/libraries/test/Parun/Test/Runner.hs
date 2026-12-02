@@ -28,6 +28,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Exceptions.AssertionFailed as AssertionFailed
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.JsonCodec.Codec as Codec
@@ -110,7 +111,7 @@ data Screen = MkScreen
 runner :: (Monad n) => Spec.Spec IO (Writer.WriterT (Seq.Seq Case) n)
 runner =
   Spec.MkSpec
-    { Spec.assertFailure = \m -> Exception.throwIO $ AssertionFailed.MkAssertionFailed (Text.pack m) Stack.callStack,
+    { Spec.assertFailure = \m -> Exception.Extra.throw $ AssertionFailed.MkAssertionFailed (Text.pack m) Stack.callStack,
       Spec.describe = \s -> Writer.censor (fmap (\c -> c {path = Text.pack s : path c})),
       Spec.it = \s a -> Writer.tell . Seq.singleton $ MkCase {path = [Text.pack s], action = a}
     }

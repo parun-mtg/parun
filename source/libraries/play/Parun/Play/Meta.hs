@@ -12,12 +12,14 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Data.Text.IO as TextIO
+import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.CommandLine.Completion.Command as Completion.Command
 import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Key as Key
@@ -55,10 +57,10 @@ main arguments = do
 -- | What a command line asks for, as `parun match`'s does
 -- ('Config.fromFlags') under 'flags'; throws as that does, and at no games
 -- to play.
-fromArguments :: (Catch.MonadThrow m) => [String] -> m Config.Config
+fromArguments :: (Stack.HasCallStack, Catch.MonadThrow m) => [String] -> m Config.Config
 fromArguments arguments = do
   config <- CommandLine.options flags arguments >>= uncurry (Config.fromFlags ["META", "DECK"] (Just 3))
-  config <$ Monad.when (not (Config.help config) && MatchOptions.games (Config.options config) == 0) (Catch.throwM (InvalidOption.MkInvalidOption "no games to play"))
+  config <$ Monad.when (not (Config.help config) && MatchOptions.games (Config.options config) == 0) (Exception.Extra.throw (InvalidOption.MkInvalidOption "no games to play"))
 
 -- | The meta file and the decks a command line's positional arguments name.
 metaAndDecks :: [FilePath] -> Maybe (FilePath, NonEmpty.NonEmpty FilePath)

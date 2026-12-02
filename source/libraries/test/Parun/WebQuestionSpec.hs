@@ -36,6 +36,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
@@ -1964,7 +1965,7 @@ playedThrough dataRoot s registry name at kind taps = do
             either (Spec.assertFailure s . Text.unpack) pure (Protocol.decodeAnswer prompt reply >>= Protocol.onOffer (Question.offer (Request.question request)) prompt)
           (_, []) -> do
             IORef.writeIORef after (Just (Asked.game asked))
-            Exception.throwIO MkPlayedThrough
+            Exception.Extra.throw MkPlayedThrough
           _ -> pure (S.identityAnswer prompt)
   ended <- Exception.try (Scenario.branch registry at onward scenario)
   done <- IORef.readIORef after

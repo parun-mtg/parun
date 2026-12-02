@@ -6,6 +6,7 @@ import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified GHC.Stack as Stack
 import qualified Parun.Exceptions.ShowHelp as ShowHelp
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Play.Key as Key
 import qualified Parun.Test.Config as Config
 import qualified Parun.Test.Display as Display
@@ -28,7 +29,7 @@ data Context = MkContext
 -- the usage instead.
 fromConfig :: (Stack.HasCallStack) => Config.Config -> IO Context
 fromConfig c = do
-  Monad.when (Config.help c) $ Exception.throwIO ShowHelp.MkShowHelp
+  Monad.when (Config.help c) $ Exception.Extra.throw ShowHelp.MkShowHelp
   k <- maybe Key.fresh pure $ Config.seed c
   terminal <- IO.hIsTerminalDevice IO.stdout
   actions <- Environment.lookupEnv "GITHUB_ACTIONS"

@@ -38,6 +38,7 @@ import qualified Parun.CommandLine.Translate.Flag as Translate.Flag
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
 import qualified Parun.Exceptions.UnexpectedArgument as UnexpectedArgument
+import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -137,11 +138,11 @@ overview name =
 
 -- | `parun completion`: its command line read (Parun.CommandLine.Bare.Config),
 -- then the shim of the shell it names (Parun.CommandLine.Completion.Shim).
-completionCommand :: [String] -> IO ()
+completionCommand :: (Stack.HasCallStack) => [String] -> IO ()
 completionCommand arguments = do
   config <- CommandLine.configured Shim.usage Bare.Config.help $ do
     config <- Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags ["SHELL"] (Just 1))
-    Monad.unless (Bare.Config.help config) . mapM_ (Exception.throwIO . InvalidOption.MkInvalidOption . ("not a shell, bash, zsh or fish: " <>)) $ filter (`notElem` fmap fst Shim.shells) (Bare.Config.arguments config)
+    Monad.unless (Bare.Config.help config) . mapM_ (Exception.Extra.throw . InvalidOption.MkInvalidOption . ("not a shell, bash, zsh or fish: " <>)) $ filter (`notElem` fmap fst Shim.shells) (Bare.Config.arguments config)
     pure config
   mapM_ putStr (Maybe.listToMaybe (Bare.Config.arguments config) >>= (`lookup` Shim.shells))
 
@@ -490,12 +491,12 @@ writeCard file = ByteString.writeFile file . Encoding.encodeUtf8 . Common.render
 
 -- | `parun schema`: its command line read (Parun.CommandLine.Bare.Config),
 -- then 'scenarioSchema' for a `scenario` argument and 'schema' for none.
-schemaCommand :: [String] -> IO ()
+schemaCommand :: (Stack.HasCallStack) => [String] -> IO ()
 schemaCommand arguments = do
   let usage = Bare.Flag.usage Bare.Flag.flags "schema" "[scenario]"
   config <- CommandLine.configured usage Bare.Config.help $ do
     config <- Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags [] (Just 1))
-    Monad.unless (Bare.Config.help config) $ mapM_ (Exception.throwIO . UnexpectedArgument.MkUnexpectedArgument) (filter (`notElem` schemaArguments) (Bare.Config.arguments config))
+    Monad.unless (Bare.Config.help config) $ mapM_ (Exception.Extra.throw . UnexpectedArgument.MkUnexpectedArgument) (filter (`notElem` schemaArguments) (Bare.Config.arguments config))
     pure config
   if null (Bare.Config.arguments config) then schema else scenarioSchema
 

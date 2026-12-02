@@ -82,4 +82,4 @@ spec s = Spec.describe s "Parun.Zepto" $ do
       Spec.assertEq s (Zepto.parse (Zepto.char 'a') Text.empty) $ Left "(line 1, column 1):\nunexpected end of input, expecting 'a'"
 
     Spec.it s "reports a failure's own message" $ do
-      Spec.assertEq s (Zepto.parse (Zepto.anyChar *> (fail "bad" :: Zepto.Parser ())) $ Text.pack "ab") $ Left "(line 1, column 2):\nbad"
+      Spec.assertEq s (Zepto.parse (Zepto.anyChar *> (Zepto.failure "bad" :: Zepto.Parser ())) $ Text.pack "ab") $ Left "(line 1, column 2):\nbad"

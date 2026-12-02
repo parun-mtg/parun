@@ -40,7 +40,7 @@ integerPart = do
       _ <- Zepto.anyChar
       d <- Zepto.peekChar
       case d of
-        Just e | Char.isDigit e -> Zepto.anyChar *> fail ("unexpected " <> show e <> " after a leading zero")
+        Just e | Char.isDigit e -> Zepto.anyChar *> Zepto.failure ("unexpected " <> show e <> " after a leading zero")
         _ -> pure $ Text.singleton '0'
     else Text.cons <$> Zepto.satisfy (Ord.between '1' '9') <*> Zepto.takeWhile Char.isDigit
 
