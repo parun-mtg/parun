@@ -16,10 +16,11 @@ snapshot. No unit edits a file another unit of the set also edits for
 bookkeeping: the set's doc, `docs/sets/<set>.md`, is written once, by the
 finish unit.
 
-The orchestrator dispatches a unit by applying a label to its issue, `claude`
-for an Opus session or `claude-sonnet` for a Sonnet one; the session that
-starts (its instructions are `docs/agents/label-routine.md`) opens the PR.
-The owner picks the model per run and unit kind; absent a pick, `claude`.
+The orchestrator dispatches a unit by applying a label to its issue,
+`claude-opus` for an Opus session or `claude-sonnet` for a Sonnet one; the
+session that starts (its instructions are `docs/agents/label-routine.md`)
+opens the PR.
+The owner picks the model per run and unit kind; absent a pick, `claude-opus`.
 The orchestrator owns the tracker, which only the census unit also writes (its
 snapshot), and the body of every unlabelled issue. A labelled issue's body
 belongs to its unit: nobody edits it after labelling.

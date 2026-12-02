@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wait on issues dispatched with a `claude` label (`claude` or
+# Wait on issues dispatched with a `claude*` label (`claude-opus` or
 # `claude-sonnet`, docs/agents/label-routine.md). Usage:
 #   script/wait-issues.sh ISSUE...
 # Polls every four minutes and exits 0 as soon as one issue closes ("CLOSED

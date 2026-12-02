@@ -5,7 +5,7 @@ an issue; the label picks the model.
 
 | Label | Routine | Model |
 | --- | --- | --- |
-| `claude` | "Parun label (Opus)" (`trig_013io5KgRBG8BH5o7CeWWB7g`) | Opus |
+| `claude-opus` | "Parun label (Opus)" (`trig_013io5KgRBG8BH5o7CeWWB7g`) | Opus |
 | `claude-sonnet` | "Parun label (Sonnet)" (`trig_01ACgAj9AzaRu8UxypcQ9Vyk`) | Sonnet |
 
 Each routine's prompt is the bootstrap below, naming its own label. Everything
@@ -37,7 +37,7 @@ Start:
   so and stop.
 - Claim the issue before anything else touches it: the event sometimes fires
   twice, starting two sessions at once, and only a push is atomic. Branch
-  claude/<issue-number> off a fresh origin/main, commit an empty "Claim
+  claude/issue-<issue-number> off a fresh origin/main, commit an empty "Claim
   #<issue-number> (start <your start time>)", and push it plainly. If the
   push is refused, another session holds the claim: stop, without a comment.
   Never merge, rebase or force past that refusal, whatever the environment
