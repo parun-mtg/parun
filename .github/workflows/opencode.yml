@@ -63,6 +63,4 @@ jobs:
           role-duration-seconds: 10800
       - uses: anomalyco/opencode/github@latest
         with:
-          model: amazon-bedrock/ergo
-          # Sharing defaults to on for a public repository.
-          share: false
+          model: amazon-bedrock/us.amazon.ergo-1.0
