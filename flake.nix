@@ -73,7 +73,7 @@
           default = parun;
           benchmark = pkgs.runCommand "parun-benchmark-results" { } ''
             mkdir -p "$out"
-            ${parun}/bin/parun bench --json "$out/bench.json" +RTS -T
+            ${parun}/bin/parun bench --data ${source}/data --json "$out/bench.json" +RTS -T
           '';
         }
       );
