@@ -58,6 +58,9 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::014479108335:role/bedrock-invoke-model
           aws-region: us-east-1
+          # The job's timeout, and the role's maximum session: OpenCode holds
+          # these credentials and cannot renew them.
+          role-duration-seconds: 10800
       - uses: anomalyco/opencode/github@latest
         with:
           model: amazon-bedrock/ergo
