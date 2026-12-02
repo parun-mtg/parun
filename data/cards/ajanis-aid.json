@@ -99,7 +99,10 @@
                           ]
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   }
                 ]
               }

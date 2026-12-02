@@ -107,6 +107,14 @@
     },
     {
       "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Answer": {
           "prompt": "ChooseSearchZones",
           "with": [
