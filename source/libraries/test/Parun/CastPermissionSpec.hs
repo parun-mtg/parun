@@ -902,6 +902,10 @@ futureSightSpec s registry =
               (withoutTop, withoutElves) = S.addLibraryCard elves S.alice without
           Spec.assertBool s (any (S.isCastOf withTop) (Action.legalActions S.alice withElves)) "the top card is offered as a cast"
           Spec.assertBool s (not (any (S.isCastOf withoutTop) (Action.legalActions S.alice withoutElves))) "and is not offered on the board without Future Sight"
+          -- #10761: castableSpells rules the card out unprojected there
+          -- (Cast.unpermittedRowGated), and only there.
+          Spec.assertEqWith s "without it the top card is ruled out unprojected" (Cast.unpermittedRowGated S.alice withoutElves withoutTop) True
+          Spec.assertEqWith s "with it the top card is left to castable" (Cast.unpermittedRowGated S.alice withElves withTop) False
 
 -- Cast whichever of these objects the engine offers, and pass otherwise. Pinned
 -- to a LIST of ids rather than to "whichever cast is offered", so a board that
