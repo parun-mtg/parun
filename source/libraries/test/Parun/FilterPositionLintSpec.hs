@@ -3179,6 +3179,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Cooped Up", 1), -- an activated exile of its host
         ("Sigarda's Imprisonment", 1), -- Cooped Up's wording
         ("De-evolve", 1), -- an upkeep trigger's exile of its host
+        ("Caught in the Brights", 1), -- a Vehicle-attacks trigger's exile of its host
         ("Waterknot", 1), -- Claustrophobia's wording
         ("Sleep Paralysis", 1), -- Claustrophobia's wording
         ("Capture Sphere", 1), -- Claustrophobia's wording
