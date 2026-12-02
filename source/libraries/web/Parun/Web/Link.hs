@@ -417,8 +417,8 @@ data Origin
 
 -- | A game played on from a replay's position, as its lobby seats it
 -- (Parun.Web.Lobby.PlayOn): the seat the host takes, how each other seat
--- is filled, and the minutes each seat a person plays has on its clock
--- (Parun.Web.Clock), if timed.
+-- is filled, each seat's name (Parun.Web.Name), if any, and the minutes
+-- each seat a person plays has on its clock (Parun.Web.Clock), if timed.
 data PlayedOn = MkPlayedOn
   { replayed :: Web.Replay.Source,
     position :: Natural.Type.Natural,
@@ -426,14 +426,16 @@ data PlayedOn = MkPlayedOn
     -- | Each seat but the host's; 'defaultFilling' where absent
     -- ('fillingAt').
     fillings :: Map.Map PlayerId.PlayerId Filling,
+    -- | By seat, as 'Dealt''s 'names'.
+    seatNames :: [Maybe Name.Name],
     minutes :: Maybe Natural.Type.Natural
   }
   deriving (Eq, Show)
 
 -- | A game played on from this position of this replay, the host at this
--- seat, every other filled by 'defaultFilling', untimed.
+-- seat, every other filled by 'defaultFilling', no seat named, untimed.
 playedOn :: Web.Replay.Source -> Natural.Type.Natural -> PlayerId.PlayerId -> PlayedOn
-playedOn source at seat = MkPlayedOn source at seat Map.empty Nothing
+playedOn source at seat = MkPlayedOn source at seat Map.empty [] Nothing
 
 -- | How a seat but the host's of a game played on is filled.
 data Filling
@@ -518,7 +520,7 @@ saved build game =
         MkLobby dealt ->
           let slots sitting = Value.array [Value.integer (toInteger i) | (i, how) <- Map.toList (locals dealt), how == sitting]
            in [ Value.pair "seats" (Value.array (fmap seat (NonEmpty.toList (seats dealt)))),
-                Value.pair "names" (Value.array (fmap (maybe Value.null (Value.text . Name.text)) (names dealt))),
+                Value.pair "names" (namesValue (names dealt)),
                 Value.pair "invited" (Value.array (fmap (Value.integer . toInteger) (invited dealt))),
                 Value.pair "locals" (slots MkHandedOver),
                 Value.pair "yours" (slots MkYours),
@@ -529,6 +531,7 @@ saved build game =
           [ Value.pair "replay" (Value.text (Route.render (Route.MkReplay Route.MkPlayingOn (replayed game') (position game')))),
             Value.pair "host" (Codec.encode Codec.PlayerId.codec (host game')),
             Value.pair "fillings" (Value.array [Value.object [Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat'), Value.pair "filling" (Value.text (fillingToken filling))] | (seat', filling) <- Map.toList (fillings game')]),
+            Value.pair "names" (namesValue (seatNames game')),
             Value.pair "clock" (Codec.encode (Common.maybe Common.natural) (minutes game'))
           ]
       header =
@@ -540,6 +543,11 @@ saved build game =
               <> begun
           )
    in Text.intercalate (Text.pack "\n") (Common.render header : fmap savedReply (replies game) <> foldMap (pure . savedRunning) (running game))
+
+-- | Each seat's name as a saved game keeps it, by seat, a typed one too,
+-- since the page keeps it.
+namesValue :: [Maybe Name.Name] -> Value.Value
+namesValue = Value.array . fmap (maybe Value.null (Value.text . Name.text))
 
 -- | A reply's line in a saved game, with the time banks then.
 savedReply :: (R.Reply, Banks) -> Text.Text
@@ -602,8 +610,9 @@ unsaved build kept = case Text.lines kept of
         Route.MkReplay Route.MkPlayingOn source at -> do
           seat' <- Common.field "host" header >>= Codec.decode Codec.PlayerId.codec
           filled <- Common.field "fillings" header >>= Common.asArray >>= traverse fillingOf
+          called <- namesOf header
           timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
-          pure (MkReplayed (MkPlayedOn source at seat' (Map.fromList filled) timed))
+          pure (MkReplayed (MkPlayedOn source at seat' (Map.fromList filled) called timed))
         _ -> Left (Text.pack "not a replay played on: " <> route)
     fillingOf value = do
       fields <- Common.asObject value
@@ -614,11 +623,12 @@ unsaved build kept = case Text.lines kept of
     dealt header = do
       listed <- Common.field "seats" header >>= Common.asArray >>= traverse seat
       decks <- maybe (Left (Text.pack "no seats")) Right (NonEmpty.nonEmpty listed)
-      called <- Common.field "names" header >>= Codec.decode (Common.list (Common.maybe Common.text))
+      called <- namesOf header
       let slotsAt name = Common.field name header >>= Common.asArray >>= traverse (Common.asInteger >=> maybe (Left (Text.pack "not a slot")) Right . Integer.toInt)
       slots <- slotsAt "invited"
       handed <- slotsAt "locals"
       played <- slotsAt "yours"
       options <- Common.field "settings" header >>= Codec.decode Codec.GameSettings.codec
       timed <- Common.field "clock" header >>= Codec.decode (Common.maybe Common.natural)
-      pure (MkLobby (MkDealt decks (fmap (>>= Name.chosen) called) slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
+      pure (MkLobby (MkDealt decks called slots (Map.fromList (fmap (\i -> (i, MkHandedOver)) handed <> fmap (\i -> (i, MkYours)) played)) options timed))
+    namesOf header = fmap (>>= Name.chosen) <$> (Common.field "names" header >>= Codec.decode (Common.list (Common.maybe Common.text)))

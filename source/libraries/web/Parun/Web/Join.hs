@@ -121,13 +121,12 @@ rematched screen = screen {connected = True, problem = Nothing, places = fmap (\
 isReady :: Join -> Bool
 isReady screen = Maybe.fromMaybe False (List.find Link.yours (places screen) >>= Link.ready)
 
--- | Whether the host should be told your name again: you are in a lobby
--- gathering a new game, and your seat there carries another name than the
--- one you would send, as after a Rematch, whose lobby the host builds anew.
---
--- Retelling in a game played on's lobby is not implemented (#10729).
+-- | Whether the host should be told your name again: you are in the host's
+-- lobby, of a new game or one played on, and your seat there carries another
+-- name than the one you would send, as after a Rematch or a game played on
+-- again, whose lobby the host builds anew.
 retell :: Join -> Bool
-retell screen = stage screen == Route.MkGathering && any (\p -> Link.yours p && Link.who p /= (yourName screen >>= Name.onWire)) (places screen)
+retell screen = stage screen `elem` [Route.MkGathering, Route.MkSeated] && any (\p -> Link.yours p && Link.who p /= (yourName screen >>= Name.onWire)) (places screen)
 
 view :: Join -> Html.Html Event
 view screen =
