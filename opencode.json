@@ -1,5 +1,0 @@
-{
-  "$schema": "https://opencode.ai/config.json",
-  "model": "amazon-bedrock/us.amazon.ergo-1.0",
-  "small_model": "amazon-bedrock/us.amazon.ergo-1.0"
-}
