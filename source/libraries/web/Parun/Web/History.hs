@@ -176,10 +176,12 @@ viewerLabel game = do
 -- | What the replay calls each seat, by the label the game's scenario gives
 -- it (Command.labels): what the game called it, "You" for the player's but
 -- in a shared game, and "Player 2" by seat for any other, whoever played it.
+--
+-- Seat names are not implemented in a kept game (#10692).
 seatNames :: Game -> Map.Map Text.Text Text.Text
 seatNames game =
   let count = Natural.length (seats game)
-      named (n, seat) = (Label.unwrap <$> Map.lookup (Command.idOf n) (Command.labels count), if who seat == MkYou && not (shared game) then Text.pack "You" else Wording.player (Command.idOf n))
+      named (n, seat) = (Label.unwrap <$> Map.lookup (Command.idOf n) (Command.labels count), if who seat == MkYou && not (shared game) then Text.pack "You" else Wording.player Wording.unnamed (Command.idOf n))
    in Map.fromList [(label, name) | (Just label, name) <- fmap named (zip [1 :: Natural.Type.Natural ..] (seats game))]
 
 -- | Whether another player played on this screen, so the game takes no
@@ -196,7 +198,8 @@ whoName w = case w of
   MkHere -> "Player"
 
 -- | How the game ended for the player, as a word, or who won a shared
--- screen's game; "Imported" for one imported.
+-- screen's game; "Imported" for one imported. Seat names are not
+-- implemented in a kept game (#10692).
 outcome :: Game -> String
 outcome game
   | imported game = "Imported"
@@ -204,7 +207,7 @@ outcome game
       Ending.MkWon -> "Won"
       Ending.MkLost -> "Lost"
       Ending.MkDrawn -> "Draw"
-      Ending.MkWonBy pid -> Text.unpack (Wording.player pid) <> " won"
+      Ending.MkWonBy pid -> Text.unpack (Wording.player Wording.unnamed pid) <> " won"
       Ending.MkTeamWonBy team -> Text.unpack (Wording.team team) <> " won"
       Ending.MkStopped -> "Stopped"
 
@@ -213,12 +216,13 @@ matchup :: Game -> Text.Text
 matchup = Text.intercalate (Text.pack " vs ") . fmap deck . seats
 
 -- | Who played, "You vs Bot"; in a shared game, each person by seat,
--- "Player 1 vs Player 2".
+-- "Player 1 vs Player 2". Seat names are not implemented in a kept game
+-- (#10692).
 players :: Game -> Text.Text
 players game = Text.intercalate (Text.pack " vs ") (zipWith named [1 ..] (seats game))
   where
     named n seat
-      | shared game && who seat /= MkBot = Wording.player (Command.idOf n)
+      | shared game && who seat /= MkBot = Wording.player Wording.unnamed (Command.idOf n)
       | otherwise = Text.pack (whoName (who seat))
 
 -- | When the game ended on the page's clock then: "21 Nov 2026, 14:05".

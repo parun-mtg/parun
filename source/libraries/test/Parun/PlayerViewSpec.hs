@@ -303,7 +303,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             (S.addCounter CounterKind.Loyalty 4 walker placed)
 
         gs = S.runPure S.identityAnswer staged (Activate.activateAbility S.alice walker minus)
-        stackFor pid = let view = PlayerView.viewFor pid gs in fmap (Wording.describe view) (PlayerView.Type.stack view)
+        stackFor pid = let view = PlayerView.viewFor pid gs in fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)
     Spec.assertEqWith s "bob reads its text" (stackFor S.bob) [Text.pack "Ajani Goldmane's ability \"[\8722\&1]: Put a +1/+1 counter on each creature you control and they gain vigilance until end of turn.\""]
   -- CR 601.2c: alice's Searing Spear, cast at bob's Goblin Piker, names its
   -- target to bob, in bob's view and as its stack entry is worded.
@@ -316,7 +316,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         gs = S.runPure (aimedAt ((== Just victim) . Recipient.objectOf)) staged (S.cast S.alice spell)
         view = PlayerView.viewFor S.bob gs
     Spec.assertEqWith s "bob is told the target" (fmap ObjectView.targets (PlayerView.Type.stack view)) [[Recipient.ToCreature victim]]
-    Spec.assertEqWith s "bob's wording names it" (fmap (Wording.describe view) (PlayerView.Type.stack view)) [Text.pack "Searing Spear targeting Goblin Piker"]
+    Spec.assertEqWith s "bob's wording names it" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Searing Spear targeting Goblin Piker"]
   -- CR 602.2b: alice's Prodigal Sorcerer's ability, aimed at bob, names bob,
   -- its source and its text as its stack entry is worded.
   Spec.it s "CR 602.2b an ability on the stack shows every seat its target" $ do
@@ -338,14 +338,14 @@ spec s registry = Spec.describe s "PlayerView" $ do
             )
         view = PlayerView.viewFor S.bob gs
     Spec.assertEqWith s "bob is told the target" (fmap ObjectView.targets (PlayerView.Type.stack view)) [[Recipient.ToPlayer S.bob]]
-    Spec.assertEqWith s "bob's wording names it" (fmap (Wording.describe view) (PlayerView.Type.stack view)) [Text.pack "Prodigal Sorcerer's ability \"{T}: Prodigal Sorcerer deals 1 damage to any target.\" targeting Player 2"]
+    Spec.assertEqWith s "bob's wording names it" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Prodigal Sorcerer's ability \"{T}: Prodigal Sorcerer deals 1 damage to any target.\" targeting Player 2"]
   Spec.it s "CR 400.2 / 407.2 a card in a player's ante shows in full to every seat" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, gs) = S.addObjectIn Zone.Ante piker S.alice (Setup.emptyGame S.bothPlayers)
         view = PlayerView.viewFor S.bob gs
         anted = foldMap SeatView.ante (seatOf S.alice view)
     Spec.assertEqWith s "bob sees alice's ante card face up" (fmap (fmap ProjectedCharacteristics.names . ObjectView.characteristics) anted) [Just (Set.singleton (S.printingName piker))]
-    Spec.assertEqWith s "bob's wording places it in her ante" (Wording.choosable view oid) (Text.pack "Player 1's Goblin Piker 2/1, in the ante")
+    Spec.assertEqWith s "bob's wording places it in her ante" (Wording.choosable Wording.unnamed view oid) (Text.pack "Player 1's Goblin Piker 2/1, in the ante")
   Spec.it s "CR 406.3 a card exiled face down shows its owner nothing of itself" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, placed) = S.addObjectIn Zone.Exile piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -387,7 +387,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         exiled pid gs = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid gs))
         reduced = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])
         line = Text.pack "Foretell cost: its mana cost reduced by {2}"
-        drawn gs = fmap (either (const False) (elem line) . Wording.details (const (Right Nothing)) (PlayerView.viewFor S.alice gs)) (exiled S.alice gs)
+        drawn gs = fmap (either (const False) (elem line) . Wording.details Wording.unnamed (const (Right Nothing)) (PlayerView.viewFor S.alice gs)) (exiled S.alice gs)
     Spec.assertEqWith s "the Giant was foretold" (fmap (fmap ProjectedCharacteristics.names . ObjectView.face) (exiled S.alice (foretold giant))) [Just (Set.singleton (S.printingName giant))]
     Spec.assertEqWith s "CR 702.143e alice sees the {2} the Devourer took off the Giant" (fmap ObjectView.foretellCostReduction (exiled S.alice (foretold giant))) [reduced]
     Spec.assertEqWith s "and her drawing names it" (drawn (foretold giant)) [True]
@@ -428,9 +428,9 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Just priestId -> do
         Monad.forM_ [S.alice, S.bob] $ \pid -> do
           let view = PlayerView.viewFor pid exiled
-              seat = Text.unpack (Wording.player pid) <> ": "
+              seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
               held = foldMap SeatView.exile (seatOf S.bob view)
-              sheet oid = foldMap (Web.Card.status Map.empty view) (List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view <> held))
+              sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty view) (List.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view <> held))
           Spec.assertEqWith s (seat <> "the Giant links to the Priest") (fmap ObjectView.links held) [Seq.singleton (ObjectLink.ExiledWith priestId)]
           Spec.assertBool s (all (elem (Text.pack "Exiled with Banisher Priest") . sheet . ObjectView.object) held && not (null held)) (seat <> "the Giant's sheet names the Priest")
           Spec.assertBool s (elem (Text.pack "Exiled with it: Hill Giant") (sheet priestId)) (seat <> "the Priest's sheet names the Giant")
@@ -474,7 +474,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Nothing -> Spec.assertFailure s "Windbrisk Heights should be on the battlefield"
       Just landId -> do
         let hidden pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid played))
-            sheet pid = foldMap (Web.Card.status Map.empty (PlayerView.viewFor pid played)) (List.find ((== landId) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor pid played)))
+            sheet pid = foldMap (Web.Card.status Wording.unnamed Map.empty (PlayerView.viewFor pid played)) (List.find ((== landId) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor pid played)))
         Spec.assertEqWith s "bob sees a face-down card" (fmap ObjectView.characteristics (hidden S.bob)) [Nothing]
         Spec.assertEqWith s "and its link to the land" (fmap ObjectView.links (hidden S.bob)) [Seq.singleton (ObjectLink.ExiledWith landId)]
         Spec.assertBool s (elem (Text.pack "Exiled with it: a face-down card") (sheet S.bob)) ("bob's sheet of the land: " <> show (sheet S.bob))
@@ -486,7 +486,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         (_, gs) = S.addPermanent prototype S.alice g1
         view = PlayerView.viewFor S.bob gs
         permanents = PlayerView.Type.battlefield view
-        lines' = foldMap (Either.fromRight [] . Wording.details (const (Right Nothing)) view) permanents
+        lines' = foldMap (Either.fromRight [] . Wording.details Wording.unnamed (const (Right Nothing)) view) permanents
     Spec.assertEqWith s "the web client's type lines" (List.sort (fmap Web.Card.fullType permanents)) (fmap Text.pack ["Artifact Creature \8212 Assembly-Worker", "Land \8212 Urza's Mine"])
     Spec.assertEqWith s "a play seat's type lines" (List.sort (filter (Text.isInfixOf (Text.pack "\8212")) lines')) (fmap Text.pack ["Artifact Creature \8212 Assembly-Worker", "Land \8212 Urza's Mine"])
   -- bob passes last, so a stale holder would read bob while alice answers.
@@ -685,7 +685,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     gs <- S.play s registry setup script S.priorityGame
     Monad.forM_ [S.alice, S.bob] $ \pid -> do
       let seen = witnessedBy pid gs
-          seat = Text.unpack (Wording.player pid) <> ": "
+          seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
       Spec.assertEqWith s (seat <> "CR 601.2a every cast, by its caster and name") [(SpellWasCast.player c, ProjectedCharacteristics.names (SpellWasCast.characteristics c)) | GameEvent.SpellCast c <- seen] (fmap (\n -> (S.alice, Set.singleton (CardName.MkCardName (Text.pack n)))) ["Mind Rot", "Volcanic Hammer", "Sacred Nectar"])
       Spec.assertEqWith s (seat <> "CR 701.9a both discards") [Discarded.player d | GameEvent.Discarded d <- seen] [S.bob, S.bob]
       Spec.assertEqWith s (seat <> "CR 404.2 both discarded cards landing face up") (Set.fromList [ProjectedCharacteristics.names (Moved.characteristics m) | GameEvent.Moved m <- seen, ZoneChange.from (Moved.change m) == Zone.Hand, ZoneChange.to (Moved.change m) == Zone.Graveyard]) (Set.fromList (fmap (Set.singleton . CardName.MkCardName . Text.pack) ["Hill Giant", "Grizzly Bears"]))
@@ -718,7 +718,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     gs <- S.play s registry setup script S.combatGame
     Monad.forM_ [S.alice, S.bob] $ \pid -> do
       let seen = witnessedBy pid gs
-          seat = Text.unpack (Wording.player pid) <> ": "
+          seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
           died = [ProjectedCharacteristics.names (Moved.characteristics m) | GameEvent.Moved m <- seen, ZoneChange.from (Moved.change m) == Zone.Battlefield, ZoneChange.to (Moved.change m) == Zone.Graveyard]
       Spec.assertEqWith s (seat <> "CR 508.1 both attackers, at bob") [AttackerDeclared.target a | GameEvent.AttackerDeclared a <- seen] [AttackTarget.OfPlayer S.bob, AttackTarget.OfPlayer S.bob]
       Spec.assertEqWith s (seat <> "CR 509.1 the block") (length [() | GameEvent.BecameBlocking _ <- seen]) 1
@@ -735,7 +735,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         script = S.turn 1 [S.on S.precombatMain S.alice (S.castAction (S.aliasRef "ebb") choices)]
     gs <- S.play s registry setup script S.priorityGame
     Monad.forM_ [S.alice, S.bob] $ \pid -> do
-      let seat = Text.unpack (Wording.player pid) <> ": "
+      let seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
       Spec.assertEqWith s (seat <> "CR 603.10a the giant, seen leaving") [ProjectedCharacteristics.names (Moved.characteristics m) | GameEvent.Moved m <- witnessedBy pid gs, ZoneChange.to (Moved.change m) == Zone.Library] [Set.singleton (CardName.MkCardName (Text.pack "Hill Giant"))]
       Spec.assertBool s (Text.pack "Hill Giant moves from the battlefield to Player 2's library." `elem` drawnFor pid gs) (seat <> "drawn")
   Spec.it s "CR 701.23a a search is logged as one line, not a line per card looked at" $ do
@@ -778,7 +778,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             ]
     gs <- S.play s registry setup script S.priorityGame
     Monad.forM_ [S.alice, S.bob] $ \pid -> do
-      let seat = Text.unpack (Wording.player pid) <> ": "
+      let seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
       Spec.assertEqWith s (seat <> "CR 400.2 the land, seen arriving") [ProjectedCharacteristics.names (Moved.characteristics m) | GameEvent.Moved m <- witnessedBy pid gs, ZoneChange.from (Moved.change m) == Zone.Library] [Set.singleton (CardName.MkCardName (Text.pack "Plains"))]
       Spec.assertBool s (Text.pack "Plains moves from Player 1's library to the battlefield." `elem` drawnFor pid gs) (seat <> "drawn")
     Spec.assertBool s (not ("Hill Giant" `List.isInfixOf` encodedFor S.bob gs)) "CR 701.23a the card alice saw searching reaches no part of bob's view"
@@ -873,7 +873,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     gs <- S.play s registry setup script S.priorityGame
     Monad.forM_ [S.alice, S.bob] $ \pid -> do
       let drawn = drawnFor pid gs
-          seat = Text.unpack (Wording.player pid) <> ": "
+          seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
       Spec.assertEqWith s (seat <> "every Plains, the one played this turn too") (length (filter (== died "Plains" "Player 1") drawn)) 5
       Spec.assertEqWith s (seat <> "bob's Forest") (length (filter (== died "Forest" "Player 2") drawn)) 1
       Spec.assertEqWith s (seat <> "the land play, once") (filter (Text.isInfixOf (Text.pack "Plains moves")) drawn <> filter (== Text.pack "Player 1 plays Plains.") drawn) [Text.pack "Player 1 plays Plains."]
@@ -889,7 +889,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertBool s ("Lava Axe" `List.isInfixOf` encodedFor S.alice gs) "the control: alice's own view names it, in her hand"
     Monad.forM_ [S.alice, S.bob] $ \pid -> do
       let seen = witnessedBy pid gs
-          seat = Text.unpack (Wording.player pid) <> ": "
+          seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
       Spec.assertEqWith s (seat <> "CR 121.1 alice drew") [Drew.player d | GameEvent.Drew d <- seen] [S.alice]
       Spec.assertEqWith s (seat <> "CR 401.2 the move from library to hand is no one's to witness") (length [() | GameEvent.Moved _ <- seen]) 0
       Spec.assertBool s (Text.pack "Player 1 draws a card." `elem` drawnFor pid gs) (seat <> "drawn")
@@ -903,7 +903,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         script = S.turn 1 [S.on S.precombatMain S.alice (Move.Cast (Casting.MkCasting (S.aliasRef "tracker") choices (Just True) Nothing))]
     gs <- S.play s registry setup script S.priorityGame
     Monad.forM_ [S.alice, S.bob] $ \pid ->
-      Spec.assertEqWith s (Text.unpack (Wording.player pid) <> ": CR 708.2a a nameless cast") [ProjectedCharacteristics.names (SpellWasCast.characteristics c) | GameEvent.SpellCast c <- witnessedBy pid gs] [Set.empty]
+      Spec.assertEqWith s (Text.unpack (Wording.player Wording.unnamed pid) <> ": CR 708.2a a nameless cast") [ProjectedCharacteristics.names (SpellWasCast.characteristics c) | GameEvent.SpellCast c <- witnessedBy pid gs] [Set.empty]
     Spec.assertBool s (not ("Ainok Tracker" `List.isInfixOf` encodedFor S.bob gs)) "CR 708.5 no name in bob's encoded view"
     Spec.assertBool s (Text.pack "Player 1 casts a face-down card." `elem` drawnFor S.bob gs) "drawn"
 
@@ -925,8 +925,8 @@ faceDownViews s tracker other gs zoneOf = do
   Spec.assertEqWith s "CR 708.5 bob may not" (card S.bob) [Nothing]
   Spec.assertEqWith s "CR 708.2 alice's permanent is the 2/2 all the same" (shown S.alice) [nameless]
   Spec.assertBool s (not (Text.unpack (CardName.unwrap name) `List.isInfixOf` rendered)) "no name in bob's encoded view"
-  Spec.assertEqWith s "bob's drawing" (fmap (Wording.describe (PlayerView.viewFor S.bob gs)) (viewOf S.bob)) [Text.pack "a face-down card 2/2"]
-  Spec.assertEqWith s "alice's drawing" (fmap (Wording.describe (PlayerView.viewFor S.alice gs)) (viewOf S.alice)) [Text.pack "a face-down card (Ainok Tracker) 2/2"]
+  Spec.assertEqWith s "bob's drawing" (fmap (Wording.describe Wording.unnamed (PlayerView.viewFor S.bob gs)) (viewOf S.bob)) [Text.pack "a face-down card 2/2"]
+  Spec.assertEqWith s "alice's drawing" (fmap (Wording.describe Wording.unnamed (PlayerView.viewFor S.alice gs)) (viewOf S.alice)) [Text.pack "a face-down card (Ainok Tracker) 2/2"]
   Spec.assertEqWith s "CR 708.5 bob's view does not move as the card behind it changes" (snd (leaks other gs)) []
 
 -- Each seat whose view moves when every object it may not see (CR 400.2) is
@@ -977,13 +977,13 @@ witnessedBy pid = fmap LoggedEvent.event . PlayerView.Type.witnessed . PlayerVie
 drawnFor :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
 drawnFor pid gs =
   let view = PlayerView.viewFor pid gs
-   in Maybe.mapMaybe (Wording.event Nothing view) (PlayerView.Type.witnessed view)
+   in Maybe.mapMaybe (Wording.event Wording.unnamed Nothing view) (PlayerView.Type.witnessed view)
 
 -- Wording.events's sentences for the seat, as its log tells them.
 loggedFor :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
 loggedFor pid gs =
   let view = PlayerView.viewFor pid gs
-   in Wording.events (Just pid) view (PlayerView.Type.witnessed view)
+   in Wording.events Wording.unnamed (Just pid) view (PlayerView.Type.witnessed view)
 
 -- A seat's view as its client receives it.
 encodedFor :: PlayerId.PlayerId -> GameState.GameState -> String

@@ -220,7 +220,7 @@ play send options prior registry settings decks = do
   (outcome, recorded) <- game (Text.pack "parun play") send (pure Nothing) (const (pure ())) [] (pure ()) options prior registry settings decks seed
   Monad.forM_ (PlayOptions.save options) (`save` recorded)
   case outcome of
-    Right (result, _) -> (if PlayOptions.json options then TextIO.hPutStrLn IO.stderr else TextIO.putStrLn) (Wording.result Nothing result)
+    Right (result, _) -> (if PlayOptions.json options then TextIO.hPutStrLn IO.stderr else TextIO.putStrLn) (Wording.result Wording.unnamed Nothing result)
     Left reason -> TextIO.hPutStrLn IO.stderr (Text.pack "Stopped: " <> reason <> Text.pack ".")
   TextIO.hPutStrLn IO.stderr (Text.pack "Seed " <> Key.toHex seed <> Text.pack ".")
 

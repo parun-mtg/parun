@@ -13,6 +13,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.SeatView as SeatView
@@ -101,13 +102,13 @@ new = MkHome Nothing Nothing [] []
 
 -- | A game between these decks, in seat order (DeckBrowser.label), paused
 -- at the board the question waiting showed, if any.
-pausedOn :: [Text.Text] -> Maybe PlayerView.PlayerView -> Paused
-pausedOn decks board = case board of
+pausedOn :: Naming.Naming -> [Text.Text] -> Maybe PlayerView.PlayerView -> Paused
+pausedOn naming decks board = case board of
   Nothing -> MkPaused Nothing []
   Just b ->
     MkPaused
       (Just (PlayerView.turn b))
-      [ (if p == PlayerView.viewer b then Text.pack "You" else Wording.player p, Maybe.listToMaybe (List.genericDrop (PlayerId.unwrap p) decks), SeatView.life s)
+      [ (if p == PlayerView.viewer b then Text.pack "You" else Wording.player naming p, Maybe.listToMaybe (List.genericDrop (PlayerId.unwrap p) decks), SeatView.life s)
       | s <- PlayerView.seats b,
         let p = SeatView.player s
       ]

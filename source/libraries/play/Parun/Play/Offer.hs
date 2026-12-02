@@ -52,6 +52,7 @@ import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerId as PlayerId
@@ -84,13 +85,13 @@ objectName :: PlayerView.PlayerView -> R.Reply -> Text.Text
 objectName view reply = maybe (Text.pack "something") (Wording.named view) (objectOf reply)
 
 -- | An object an offer lists, told apart from others of its name.
-listedName :: PlayerView.PlayerView -> R.Reply -> Text.Text
-listedName view reply = maybe (Text.pack "something") (Wording.choosable view) (objectOf reply)
+listedName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+listedName naming view reply = maybe (Text.pack "something") (Wording.choosable naming view) (objectOf reply)
 
 -- | A seat a listed offer names by its bare id, or declining as None.
-playerName :: R.Reply -> Text.Text
-playerName reply = case reply of
-  R.Text x -> maybe x Wording.player (playerOf reply)
+playerName :: Naming.Naming -> R.Reply -> Text.Text
+playerName naming reply = case reply of
+  R.Text x -> maybe x (Wording.player naming) (playerOf reply)
   _ -> Text.pack "None"
 
 -- | The seat a bare id names, as a listed offer and a player recipient
@@ -100,11 +101,11 @@ playerOf reply = case reply of
   R.Text x -> PlayerId.MkPlayerId <$> Read.readMaybe (Text.unpack x)
   _ -> Nothing
 
-recipientName :: PlayerView.PlayerView -> R.Reply -> Text.Text
-recipientName view reply = case reply of
+recipientName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+recipientName naming view reply = case reply of
   R.Array [R.Text tag, R.Text x]
-    | tag == Text.pack "Player" -> maybe x Wording.player (playerOf (R.Text x))
-    | otherwise -> listedName view (R.Text x)
+    | tag == Text.pack "Player" -> maybe x (Wording.player naming) (playerOf (R.Text x))
+    | otherwise -> listedName naming view (R.Text x)
   R.Array [R.Text tag, draw] | tag == Text.pack "Pile" -> pileName draw
   _ -> Text.pack "something"
 
@@ -137,29 +138,29 @@ capitalised t = maybe t (\(c, rest) -> Text.cons (Char.toUpper c) rest) (Text.un
 -- recipient or attack target as recipientName does, declining as None, an
 -- empty set (CR 700.3d's empty pile) as Nothing, and a word or number as
 -- itself.
-optionName :: PlayerView.PlayerView -> R.Reply -> Text.Text
-optionName view reply = case reply of
+optionName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+optionName naming view reply = case reply of
   R.Null -> Text.pack "None"
   R.Array [] -> Text.pack "Nothing"
   R.Number n -> Text.pack (show n)
   R.Text t
-    | Maybe.isJust (objectOf reply) -> listedName view reply
+    | Maybe.isJust (objectOf reply) -> listedName naming view reply
     | otherwise -> tagName t
-  R.Array [R.Text tag, _] | tag `elem` fmap Text.pack ["Player", "Planeswalker", "Battle"] -> recipientName view reply
-  R.Array xs -> Text.intercalate (Text.pack ", ") (fmap (optionName view) xs)
+  R.Array [R.Text tag, _] | tag `elem` fmap Text.pack ["Player", "Planeswalker", "Battle"] -> recipientName naming view reply
+  R.Array xs -> Text.intercalate (Text.pack ", ") (fmap (optionName naming view) xs)
   -- A damage event (Parun.Play.PromptOffer.damageEvent Protocol.namer).
   R.Object _
     | Just source <- Protocol.field "source" reply,
       Just target <- Protocol.field "target" reply,
       Just amount <- Protocol.field "amount" reply >>= Protocol.naturalOf ->
-        Text.concat [objectName view source, Text.pack (" deals " <> show amount <> " damage to "), recipientName view target]
+        Text.concat [objectName view source, Text.pack (" deals " <> show amount <> " damage to "), recipientName naming view target]
     -- A counter's kind, a mana type, or another tagged value by its tag.
     | Just kind <- decoded (Codec.CounterKind.codec Codec.Keyword.codec) reply -> Wording.counterName kind <> Text.pack " counter"
     | Just mana <- decoded Codec.ManaType.codec reply -> Text.pack "{" <> Wording.manaType mana <> Text.pack "}"
     -- A permission to cast (Parun.Codec.CastFromZone) by where it opens: CR
     -- 400.11's outside the game, a zone, or both.
     | Just places <- permissionPlaces reply -> Text.pack "from " <> Text.intercalate (Text.pack " or ") places
-    | Just tag <- Protocol.field "type" reply >>= textOf -> tagName tag <> foldMap (\value -> Text.pack " " <> optionName view value) (Protocol.field "value" reply)
+    | Just tag <- Protocol.field "type" reply >>= textOf -> tagName tag <> foldMap (\value -> Text.pack " " <> optionName naming view value) (Protocol.field "value" reply)
     -- A cost, as Oracle text prints it.
     | Maybe.isJust (Protocol.field "components" reply) -> candidateName Text.empty reply
   _ -> plainName reply
@@ -376,9 +377,9 @@ payerSeat view offer = do
 
 -- | A recipient as a target prompt lists it: as recipientName names it, and a
 -- pile numbered among the offer's piles where it holds several.
-targetName :: PlayerView.PlayerView -> [R.Reply] -> R.Reply -> Text.Text
-targetName view legal reply =
-  recipientName view reply <> life <> case (pileOf reply, piles) of
+targetName :: Naming.Naming -> PlayerView.PlayerView -> [R.Reply] -> R.Reply -> Text.Text
+targetName naming view legal reply =
+  recipientName naming view reply <> life <> case (pileOf reply, piles) of
     (Just pile, _ : _ : _) -> foldMap (\i -> Text.pack (" (pile " <> show (i + 1) <> ")")) (List.elemIndex pile piles)
     _ -> Text.empty
   where
@@ -461,25 +462,25 @@ orderNote kind offer = case Text.unpack kind of
 -- subtypes, an event as the log tells it, an object stating something as
 -- sourcedName names it, a roll modifier as modifierName does, an unwitnessed
 -- event (null) as unseen, and anything else as an option is named.
-entryName :: PlayerView.PlayerView -> R.Reply -> Text.Text
-entryName view entry
+entryName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+entryName naming view entry
   | Maybe.isJust (Protocol.field "action" entry) = actionName view entry
-  | Just place <- Protocol.field "place" entry = modifierName view entry place
+  | Just place <- Protocol.field "place" entry = modifierName naming view entry place
   | Just shape <- decoded Codec.EntryOption.codec entry =
       Text.intercalate (Text.pack ", ") (Text.pack (show (EntryOption.power shape) <> "/" <> show (EntryOption.toughness shape)) : concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)) <> fmap Subtype.subtypeWord (Set.toList (EntryOption.subtypes shape)))
   | Just event <- decoded Codec.GameEvent.codec entry =
-      Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
+      Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event naming Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
   | Maybe.isJust (Protocol.field "source" entry) = sourcedName Text.empty view entry
   | entry == R.Null = Text.pack "Something you did not see"
-  | otherwise = optionName view entry
+  | otherwise = optionName naming view entry
 
 -- | CR 706.2b: a roll modifier (Prompt.ChooseRollModifier's entry) by the
 -- object stating it, told apart from others of its name, and the die it
 -- reaches by its place in the roll, counted from 1, and its natural result;
 -- the whole roll where it names no die.
-modifierName :: PlayerView.PlayerView -> R.Reply -> R.Reply -> Text.Text
-modifierName view entry place =
-  let source = maybe (Text.pack "A rule") (listedName view) (Monad.mfilter (/= R.Null) (Protocol.field "source" entry))
+modifierName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> R.Reply -> Text.Text
+modifierName naming view entry place =
+  let source = maybe (Text.pack "A rule") (listedName naming view) (Monad.mfilter (/= R.Null) (Protocol.field "source" entry))
       reach = case (Protocol.naturalOf place, Protocol.field "result" entry >>= Protocol.naturalOf) of
         (Just at, Just result) -> Text.pack ("die " <> show (at + 1) <> ", showing " <> show result)
         _ -> Text.pack "the whole roll"
@@ -507,20 +508,20 @@ rerollQuestion self offer = do
 -- `carries` entry tells: who threw it, where another player did, each
 -- natural result and event it carries, an unwitnessed one as unseen, and the
 -- places of the roll's rerolls it carries.
-resultName :: PlayerView.PlayerView -> R.Reply -> R.Reply -> Text.Text
-resultName view result carry =
+resultName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> R.Reply -> Text.Text
+resultName naming view result carry =
   let seat = fmap PlayerId.MkPlayerId (Protocol.field "thrower" carry >>= textOf >>= Read.readMaybe . Text.unpack)
-      thrower = [Text.pack "thrown by " <> Wording.player pid | Just pid <- [seat], pid /= PlayerView.viewer view]
-      who pid = if pid == PlayerView.viewer view then Text.pack "you" else Wording.player pid
+      thrower = [Text.pack "thrown by " <> Wording.player naming pid | Just pid <- [seat], pid /= PlayerView.viewer view]
+      who pid = if pid == PlayerView.viewer view then Text.pack "you" else Wording.player naming pid
       event reply
         | reply == R.Null = Text.pack "something you did not see"
         | Just (GameEvent.DieResultSettled r) <- decoded Codec.GameEvent.codec reply,
           DieResult.reading r == RollReading.NaturalResult =
             who (DieResult.roller r) <> Text.pack (" rolled " <> show (DieResult.result r))
-        | otherwise = entryName view reply
+        | otherwise = entryName naming view reply
       rerolls = [Text.pack ("from the roll's reroll " <> show place) | Just places <- [Protocol.field "rerolls" carry >>= Protocol.arrayOf], Just place <- fmap Protocol.naturalOf places]
       notes = thrower <> foldMap (fmap event) (Protocol.field "events" carry >>= Protocol.arrayOf) <> rerolls
-   in optionName view result <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack "; ") notes <> Text.pack ")")
+   in optionName naming view result <> (if null notes then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack "; ") notes <> Text.pack ")")
 
 -- | An amount-per-item offer's shape with these amounts in amountLeaves'
 -- order, a map leaving out each key that takes none.
@@ -547,19 +548,19 @@ fillAmounts caps = fst . go caps
 
 -- | A key of an amount-per-item offer as the seat reads it: a counter's kind,
 -- a stored die result, a recipient, or as an option is named.
-amountKeyName :: PlayerView.PlayerView -> R.Reply -> Text.Text
-amountKeyName view key
+amountKeyName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
+amountKeyName naming view key
   | Just kind <- decoded (Codec.CounterKind.codec Codec.Keyword.codec) key = Wording.counterName kind <> Text.pack " counters"
   | Just result <- decoded Codec.StoredResult.codec key = Text.pack ("d" <> show (StoredResult.sides result) <> " showing " <> show (StoredResult.value result))
-  | R.Array [R.Text _, _] <- key = recipientName view key
-  | otherwise = optionName view key
+  | R.Array [R.Text _, _] <- key = recipientName naming view key
+  | otherwise = optionName naming view key
 
 -- | What a listed offer tells the seat beside its options, a line each, in
 -- the order the offer gives: a cost or mana as Oracle text prints it, a list of who
 -- did what as each beside its player, and anything else as an option is named.
 -- An empty list says nothing.
-told :: PlayerView.PlayerView -> Text.Text -> R.Reply -> [Text.Text]
-told view self offer = case offer of
+told :: Naming.Naming -> PlayerView.PlayerView -> Text.Text -> R.Reply -> [Text.Text]
+told naming view self offer = case offer of
   R.Object pairs ->
     [ label key <> Text.pack ": " <> value key reply
     | (key, reply) <- pairs,
@@ -576,9 +577,9 @@ told view self offer = case offer of
       | Just pairs <- Protocol.arrayOf reply,
         Just named <- mapM byPlayer pairs =
           Text.intercalate (Text.pack "; ") named
-      | otherwise = optionName view reply
+      | otherwise = optionName naming view reply
     byPlayer pair = case pair of
-      R.Array [player@(R.Text _), what] | Maybe.isNothing (objectOf player) -> Just (playerName player <> Text.pack ": " <> optionName view what)
+      R.Array [player@(R.Text _), what] | Maybe.isNothing (objectOf player) -> Just (playerName naming player <> Text.pack ": " <> optionName naming view what)
       _ -> Nothing
 
 -- | A value as an offer spells it.

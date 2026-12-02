@@ -98,6 +98,7 @@ import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganDeclared as MulliganDeclared
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
@@ -141,9 +142,13 @@ import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- | Seats are numbered from one on screen.
-player :: PlayerId.PlayerId -> Text.Text
-player pid = Text.pack ("Player " <> show (PlayerId.unwrap pid + 1))
+-- | A seat as the naming calls it, else by its number from one: "Player 1".
+player :: Naming.Naming -> PlayerId.PlayerId -> Text.Text
+player naming pid = Map.findWithDefault (Text.pack ("Player " <> show (PlayerId.unwrap pid + 1))) pid (Naming.unwrap naming)
+
+-- | No seat named, as the line protocol says them: each "Player N".
+unnamed :: Naming.Naming
+unnamed = Naming.MkNaming Map.empty
 
 -- | A team's name (CR 808.1), "Team 1" for the first, as the lobby names it.
 team :: TeamId.TeamId -> Text.Text
@@ -165,8 +170,8 @@ ordered view = List.sortOn (\o -> (Maybe.fromMaybe 0 (ObjectView.characteristics
 
 -- | An object's name, power and toughness, status, which ability it is (CR
 -- 113.7a), and what it targets (CR 601.2c / 602.2b / 603.3d).
-describe :: PlayerView.PlayerView -> ObjectView.ObjectView -> Text.Text
-describe view o =
+describe :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> Text.Text
+describe naming view o =
   let pt = do
         c <- ObjectView.characteristics o
         p <- ProjectedCharacteristics.power c
@@ -178,7 +183,7 @@ describe view o =
           <> [counters n kind | (kind, n) <- Map.toList (ObjectView.counters o), n > 0]
       targeting = case ObjectView.targets o of
         [] -> Text.empty
-        targets -> Text.pack " targeting " <> listing (fmap (recipientName view) targets)
+        targets -> Text.pack " targeting " <> listing (fmap (recipientName naming view) targets)
       which = foldMap (\text -> Text.pack " \"" <> text <> Text.pack "\"") (ObjectView.ability o >>= abilityText view)
    in nameOf view o <> Maybe.fromMaybe Text.empty pt <> (if null status then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") status <> Text.pack ")") <> which <> targeting
 
@@ -242,13 +247,13 @@ cardNames o = maybe (foldMap readable (ObjectView.characteristics o)) ProjectedC
 -- now, the card behind it when face down and the seat may look, a foretell
 -- cost it was given (CR 702.143e), its counters, and the printed Oracle text
 -- of the faces it is named for; or why the card data could not say.
-details :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerView.PlayerView -> ObjectView.ObjectView -> Either InvalidCorpus.InvalidCorpus [Text.Text]
-details lookUp view o = do
+details :: Naming.Naming -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> PlayerView.PlayerView -> ObjectView.ObjectView -> Either InvalidCorpus.InvalidCorpus [Text.Text]
+details naming lookUp view o = do
   looked <- traverse lookUp (Set.toList names)
   let faces = concatMap (filter ((`Set.member` names) . Face.name) . Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
       oracle f = [CardName.unwrap (Face.name f) <> Text.pack ":" | length faces > 1] <> foldMap Text.lines (Face.oracleText f)
   pure $
-    [describe view o]
+    [describe naming view o]
       <> foldMap characteristicLines (ObjectView.characteristics o)
       <> foldMap (\f -> Text.pack "Face down. You may look at it:" : characteristicLines f) (ObjectView.face o)
       <> foldMap (\amount -> [Text.pack "Foretell cost: its mana cost reduced by " <> manaCost amount]) (ObjectView.foretellCostReduction o)
@@ -376,16 +381,16 @@ named view oid = Maybe.fromMaybe (Text.pack ("object " <> show (ObjectId.unwrap 
 -- the battlefield or the stack, by its controller and its status (CR 108.4);
 -- in a graveyard, exile or the ante, by its owner and that zone; elsewhere by
 -- name.
-choosable :: PlayerView.PlayerView -> ObjectId.ObjectId -> Text.Text
-choosable view oid = case located view oid of
-  Just (Zone.Battlefield, o) -> whose (ObjectView.controller o) <> describe view o
-  Just (Zone.Stack, o) -> whose (ObjectView.controller o) <> describe view o <> Text.pack ", on the stack"
-  Just (Zone.Graveyard, o) -> whose (Just (ObjectView.owner o)) <> describe view o <> Text.pack ", in a graveyard"
-  Just (Zone.Exile, o) -> whose (Just (ObjectView.owner o)) <> describe view o <> Text.pack ", in exile"
-  Just (Zone.Ante, o) -> whose (Just (ObjectView.owner o)) <> describe view o <> Text.pack ", in the ante"
+choosable :: Naming.Naming -> PlayerView.PlayerView -> ObjectId.ObjectId -> Text.Text
+choosable naming view oid = case located view oid of
+  Just (Zone.Battlefield, o) -> whose (ObjectView.controller o) <> describe naming view o
+  Just (Zone.Stack, o) -> whose (ObjectView.controller o) <> describe naming view o <> Text.pack ", on the stack"
+  Just (Zone.Graveyard, o) -> whose (Just (ObjectView.owner o)) <> describe naming view o <> Text.pack ", in a graveyard"
+  Just (Zone.Exile, o) -> whose (Just (ObjectView.owner o)) <> describe naming view o <> Text.pack ", in exile"
+  Just (Zone.Ante, o) -> whose (Just (ObjectView.owner o)) <> describe naming view o <> Text.pack ", in the ante"
   _ -> named view oid
   where
-    whose = maybe Text.empty (\pid -> if pid == PlayerView.viewer view then Text.pack "Your " else player pid <> Text.pack "'s ")
+    whose = maybe Text.empty (\pid -> if pid == PlayerView.viewer view then Text.pack "Your " else player naming pid <> Text.pack "'s ")
 
 -- | The seat an object is listed under: its controller on the battlefield or
 -- the stack, else its owner (CR 108.4a).
@@ -414,32 +419,32 @@ located view oid =
 -- | A zone as an entry names it to its reader: a library, hand or graveyard
 -- by its owner where the entry knows them (CR 400.3), else as
 -- PromptOffer.zoneName does.
-ownedZone :: Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Zone.Zone -> Text.Text
-ownedZone reader owner z = case (owner, z) of
-  (Just p, Zone.Library) -> possessive reader p <> Text.pack " library"
-  (Just p, Zone.Hand) -> possessive reader p <> Text.pack " hand"
-  (Just p, Zone.Graveyard) -> possessive reader p <> Text.pack " graveyard"
+ownedZone :: Naming.Naming -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Zone.Zone -> Text.Text
+ownedZone naming reader owner z = case (owner, z) of
+  (Just p, Zone.Library) -> possessive naming reader p <> Text.pack " library"
+  (Just p, Zone.Hand) -> possessive naming reader p <> Text.pack " hand"
+  (Just p, Zone.Graveyard) -> possessive naming reader p <> Text.pack " graveyard"
   _ -> PromptOffer.zoneName z
 
 -- | A seat as a sentence's object, to the sentence's reader: "you" for the
 -- reader, else as `player` names it. The reader is the seat a sentence
 -- addresses, if any: the web client's viewer; nobody for the line protocol.
-objective :: Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Text.Text
-objective reader pid = if reader == Just pid then Text.pack "you" else player pid
+objective :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Text.Text
+objective naming reader pid = if reader == Just pid then Text.pack "you" else player naming pid
 
 -- | A seat's, to the sentence's reader: "your", else "Player 1's".
-possessive :: Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Text.Text
-possessive reader pid = if reader == Just pid then Text.pack "your" else player pid <> Text.pack "'s"
+possessive :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Text.Text
+possessive naming reader pid = if reader == Just pid then Text.pack "your" else player naming pid <> Text.pack "'s"
 
 -- | What a seat does, to the sentence's reader, the predicate given in the
 -- third person: "Player 1 casts", or "You cast" for the reader.
-acts :: Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> String -> Text.Text
-acts reader pid predicate = subject reader pid <> Text.pack " " <> conjugated reader pid predicate
+acts :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> String -> Text.Text
+acts naming reader pid predicate = subject naming reader pid <> Text.pack " " <> conjugated reader pid predicate
 
 -- | A seat as a sentence's subject, to the sentence's reader: "You", else as
 -- `player` names it.
-subject :: Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Text.Text
-subject reader pid = if reader == Just pid then Text.pack "You" else player pid
+subject :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Text.Text
+subject naming reader pid = if reader == Just pid then Text.pack "You" else player naming pid
 
 -- | A third-person predicate as said of the seat: its first word in the
 -- second person for the reader ("has" as "have", "draws" as "draw").
@@ -488,14 +493,14 @@ witnessed view = PlayerView.witnessedLastTurn view <> PlayerView.witnessed view
 
 -- | Witnessed entries as sentences to a reader (objective), each of
 -- `runs` told as one.
-events :: Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Text.Text]
-events reader view = concatMap (sentences reader view) . runs reader view
+events :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Text.Text]
+events naming reader view = concatMap (sentences naming reader view) . runs naming reader view
 
 -- | Witnessed entries as `kept` keeps them, a run of one player's draws,
 -- looks or mana abilities (those paying for a spell, CR 601.2g) together, and
 -- a run of objects leaving the game from one zone (CR 800.4a).
-runs :: Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [[LoggedEvent.LoggedEvent]]
-runs reader view = List.groupBy (\a b -> Maybe.isJust (runner a) && runner a == runner b) . kept . filter (Maybe.isJust . event reader view)
+runs :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [[LoggedEvent.LoggedEvent]]
+runs naming reader view = List.groupBy (\a b -> Maybe.isJust (runner a) && runner a == runner b) . kept . filter (Maybe.isJust . event naming reader view)
   where
     -- The player and the predicate a run of their entries shares, or the zone
     -- a run of departures shares.
@@ -508,18 +513,18 @@ runs reader view = List.groupBy (\a b -> Maybe.isJust (runner a) && runner a == 
 
 -- | One of `runs` as sentences to a reader: a run of draws, looks or mana
 -- abilities as one, anything else a sentence an entry.
-sentences :: Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Text.Text]
-sentences reader view run = case run of
-  _ | Just (pid, sources) <- manaRun view run -> [gotMana reader pid sources]
+sentences :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Text.Text]
+sentences naming reader view run = case run of
+  _ | Just (pid, sources) <- manaRun view run -> [gotMana naming reader pid sources]
   first : _ : _
     | Just (pid, predicate, what) <- together first ->
-        [acts reader pid predicate <> Text.pack " " <> what <> Text.pack "."]
+        [acts naming reader pid predicate <> Text.pack " " <> what <> Text.pack "."]
     -- CR 800.4a: what left with a departed player, gone from the view, by the
     -- names the seat saw them by, else counted.
     | GameEvent.LeftTheGame l <- LoggedEvent.event first ->
         let departed = maybe (count (List.genericLength run) (departedNoun (LeftTheGame.from l))) listing (traverse leftName run)
          in [departed <> Text.pack " leave the game."]
-  _ -> concatMap (\logged -> foldMap (: announced reader view logged) (event reader view logged)) run
+  _ -> concatMap (\logged -> foldMap (: announced naming reader view logged) (event naming reader view logged)) run
   where
     together logged = case LoggedEvent.event logged of
       GameEvent.Drew d -> Just (Drew.player d, "draws", count (List.genericLength run) "card")
@@ -540,15 +545,15 @@ departedNoun zone = if zone == Zone.Battlefield then "permanent" else "card"
 -- | A cast spell's (CR 601.2c) or activated ability's (CR 602.2b) targets, to
 -- a reader, a sentence each in the order announced: told after its cast or
 -- activation, logged once the spell becomes cast (CR 601.2i).
-announced :: Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> LoggedEvent.LoggedEvent -> [Text.Text]
-announced reader view logged = case LoggedEvent.event logged of
+announced :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> LoggedEvent.LoggedEvent -> [Text.Text]
+announced naming reader view logged = case LoggedEvent.event logged of
   GameEvent.SpellCast c -> toldOf (SpellWasCast.spell c) (PromptOffer.snapshotName (SpellWasCast.characteristics c))
   GameEvent.AbilityActivated a
     | Just ability <- AbilityWasActivated.ability a -> toldOf ability (named view (AbilityWasActivated.source a) <> Text.pack "'s ability")
   _ -> []
   where
     toldOf oid what =
-      [ Text.unwords [what, Text.pack "targets", recipientTo reader view (BecameTarget.targeted b)] <> Text.pack "."
+      [ Text.unwords [what, Text.pack "targets", recipientTo naming reader view (BecameTarget.targeted b)] <> Text.pack "."
       | GameEvent.BecameTarget b <- fmap LoggedEvent.event (witnessed view),
         BecameTarget.source b == oid,
         BecameTarget.kind b /= StackObjectKind.TriggeredAbility
@@ -567,8 +572,8 @@ manaRun view run = do
       _ -> Nothing
 
 -- | A player getting mana from these sources (manaRun), to a reader.
-gotMana :: Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> [Text.Text] -> Text.Text
-gotMana reader pid sources = acts reader pid "gets mana from" <> Text.pack " " <> listing sources <> Text.pack "."
+gotMana :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> [Text.Text] -> Text.Text
+gotMana naming reader pid sources = acts naming reader pid "gets mana from" <> Text.pack " " <> listing sources <> Text.pack "."
 
 -- | The entries a log tells, less those another entry beside them already
 -- tells or no seat acts on: a search's looks at the cards it searches (CR
@@ -612,18 +617,18 @@ kept = go Nothing Map.empty
 -- to the stack, a land play's, discard's or mill's move, a block's
 -- per-attacker records, a mana ability's tap and mana, told by its
 -- activation); to a reader, as objective says.
-event :: Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> LoggedEvent.LoggedEvent -> Maybe Text.Text
-event reader view logged = case LoggedEvent.event logged of
-  GameEvent.SpellCast c -> said [acts reader (SpellWasCast.player c) "casts", PromptOffer.snapshotName (SpellWasCast.characteristics c)]
+event :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> LoggedEvent.LoggedEvent -> Maybe Text.Text
+event naming reader view logged = case LoggedEvent.event logged of
+  GameEvent.SpellCast c -> said [acts naming reader (SpellWasCast.player c) "casts", PromptOffer.snapshotName (SpellWasCast.characteristics c)]
   GameEvent.AbilityActivated a
-    | isManaAbility a -> said [acts reader (AbilityWasActivated.player a) "gets mana from", name (AbilityWasActivated.source a)]
-    | otherwise -> said [acts reader (AbilityWasActivated.player a) "activates", name (AbilityWasActivated.source a) <> Text.pack "'s ability"]
-  GameEvent.LandPlayed l -> said [acts reader (LandPlayed.player l) "plays", name (LandPlayed.land l)]
+    | isManaAbility a -> said [acts naming reader (AbilityWasActivated.player a) "gets mana from", name (AbilityWasActivated.source a)]
+    | otherwise -> said [acts naming reader (AbilityWasActivated.player a) "activates", name (AbilityWasActivated.source a) <> Text.pack "'s ability"]
+  GameEvent.LandPlayed l -> said [acts naming reader (LandPlayed.player l) "plays", name (LandPlayed.land l)]
   GameEvent.AttackerDeclared a -> said [name (AttackerDeclared.attacker a), Text.pack "attacks", attacked (AttackerDeclared.target a)]
   GameEvent.BecameBlocking b -> said [name (BecameBlocking.blocker b), Text.pack "blocks", name (BecameBlocking.attacker b)]
   GameEvent.DamageDealt d -> said [name (DamageEvent.source d), Text.pack "deals", Text.pack (show (DamageEvent.amount d)), Text.pack "damage to", recipient (DamageEvent.target d)]
-  GameEvent.LifeLost l -> said [acts reader (LifeChange.player l) "loses", Text.pack (show (LifeChange.amount l)), Text.pack "life"]
-  GameEvent.LifeGained l -> said [acts reader (LifeChange.player l) "gains", Text.pack (show (LifeChange.amount l)), Text.pack "life"]
+  GameEvent.LifeLost l -> said [acts naming reader (LifeChange.player l) "loses", Text.pack (show (LifeChange.amount l)), Text.pack "life"]
+  GameEvent.LifeGained l -> said [acts naming reader (LifeChange.player l) "gains", Text.pack (show (LifeChange.amount l)), Text.pack "life"]
   GameEvent.Moved m
     | any (`Set.member` told view) (Moved.arrivals m) -> Nothing
     -- CR 601.2a: a spell's move to the stack begins its cast, which the
@@ -637,18 +642,18 @@ event reader view logged = case LoggedEvent.event logged of
     where
       -- CR 400.3: a library, hand or graveyard a card is in is its owner's.
       owner = Monad.mplus (fmap ObjectSnapshot.owner (Moved.arrived m)) (fmap (ObjectView.owner . snd) (located view (ZoneChange.object (Moved.change m))))
-      zoneOf = ownedZone reader owner
+      zoneOf = ownedZone naming reader owner
       from = ZoneChange.from (Moved.change m)
       to = ZoneChange.to (Moved.change m)
-  GameEvent.Discarded d -> said [acts reader (Discarded.player d) "discards", name (Discarded.card d)]
-  GameEvent.Milled m -> said [acts reader (Milled.player m) "mills", Text.intercalate (Text.pack ", ") (fmap name (Foldable.toList (Milled.cards m)))]
-  GameEvent.Drew d -> said [acts reader (Drew.player d) "draws a card"]
-  GameEvent.Revealed r -> said [acts reader (Revealed.player r) "reveals", PromptOffer.snapshotName (Revealed.characteristics r)]
-  GameEvent.Looked l -> said [acts reader (Looked.player l) "looks at", PromptOffer.snapshotName (Looked.characteristics l)]
+  GameEvent.Discarded d -> said [acts naming reader (Discarded.player d) "discards", name (Discarded.card d)]
+  GameEvent.Milled m -> said [acts naming reader (Milled.player m) "mills", Text.intercalate (Text.pack ", ") (fmap name (Foldable.toList (Milled.cards m)))]
+  GameEvent.Drew d -> said [acts naming reader (Drew.player d) "draws a card"]
+  GameEvent.Revealed r -> said [acts naming reader (Revealed.player r) "reveals", PromptOffer.snapshotName (Revealed.characteristics r)]
+  GameEvent.Looked l -> said [acts naming reader (Looked.player l) "looks at", PromptOffer.snapshotName (Looked.characteristics l)]
   GameEvent.SpellCountered c -> said [name (Countering.countered c), Text.pack "is countered"]
   GameEvent.MulliganDeclared d -> case MulliganDeclared.decision d of
-    MulliganDecision.Keep -> said [acts reader (MulliganDeclared.player d) "keeps"]
-    MulliganDecision.Mulligan -> said [acts reader (MulliganDeclared.player d) "mulligans, bottoming", count (MulliganDeclared.bottomCount d) "card"]
+    MulliganDecision.Keep -> said [acts naming reader (MulliganDeclared.player d) "keeps"]
+    MulliganDecision.Mulligan -> said [acts naming reader (MulliganDeclared.player d) "mulligans, bottoming", count (MulliganDeclared.bottomCount d) "card"]
   GameEvent.StepBegan {} -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.CardArrived {} -> Nothing
@@ -683,11 +688,11 @@ event reader view logged = case LoggedEvent.event logged of
     | BecameTarget.kind b == StackObjectKind.TriggeredAbility -> said [triggeredBy (BecameTarget.source b), Text.pack "targets", recipient (BecameTarget.targeted b)]
     | otherwise -> Nothing
   GameEvent.PermanentActed {} -> Nothing
-  GameEvent.PlayerActed a -> playerActed reader (PlayerActed.player a) (PlayerActed.action a)
+  GameEvent.PlayerActed a -> playerActed naming reader (PlayerActed.player a) (PlayerActed.action a)
   GameEvent.CountedAct d -> case CountedAct.action d of
-    PlayerAction.Discover -> said [acts reader (CountedAct.player d) "discovers", Text.pack (show (CountedAct.value d))]
-    PlayerAction.ScryToBottom -> said [acts reader (CountedAct.player d) "puts", Text.pack (show (CountedAct.value d)), Text.pack "scried cards on the bottom"]
-    action -> playerActed reader (CountedAct.player d) action
+    PlayerAction.Discover -> said [acts naming reader (CountedAct.player d) "discovers", Text.pack (show (CountedAct.value d))]
+    PlayerAction.ScryToBottom -> said [acts naming reader (CountedAct.player d) "puts", Text.pack (show (CountedAct.value d)), Text.pack "scried cards on the bottom"]
+    action -> playerActed naming reader (CountedAct.player d) action
   -- CR 702.26b / 702.26n: a phased-out card's arrival in exile, which no seat sees.
   GameEvent.ArrivedUnseen {} -> Nothing
   GameEvent.DamagePrevented p ->
@@ -695,21 +700,21 @@ event reader view logged = case LoggedEvent.event logged of
       [ Text.intercalate (Text.pack " and ") [Text.pack (show n <> " damage ") <> name source <> Text.pack " would deal to " <> recipient r | (source, toward) <- Map.toList (DamagePrevented.amounts p), (r, n) <- Map.toList toward],
         Text.pack "is prevented"
       ]
-  GameEvent.SpellCopied c -> said [acts reader (SpellWasCopied.player c) "copies", name (SpellWasCopied.copy c)]
-  GameEvent.BecameMonarch pid -> said [acts reader pid "becomes the monarch"]
-  GameEvent.TookInitiative pid -> said [acts reader pid "takes the initiative"]
+  GameEvent.SpellCopied c -> said [acts naming reader (SpellWasCopied.player c) "copies", name (SpellWasCopied.copy c)]
+  GameEvent.BecameMonarch pid -> said [acts naming reader pid "becomes the monarch"]
+  GameEvent.TookInitiative pid -> said [acts naming reader pid "takes the initiative"]
   GameEvent.Voted v -> said [ballot (Voted.ballot v)]
   GameEvent.VotesRevealed ballots -> said [Text.pack "The votes are revealed:", listing (fmap ballot (Foldable.toList ballots))]
-  GameEvent.ChoseSecretly c -> said [subject reader (SecretChoice.player (ChoseSecretly.choice c)), Text.pack "secretly", conjugated reader (SecretChoice.player (ChoseSecretly.choice c)) "chooses", Subtype.subtypeWord (SecretChoice.subtype (ChoseSecretly.choice c))]
-  GameEvent.ChoiceRevealed c -> said [acts reader (SecretChoice.player c) "reveals the chosen", Subtype.subtypeWord (SecretChoice.subtype c)]
-  GameEvent.Announced a -> said [acts reader (Announced.player a) "chooses", announcement (Announced.choice a), Text.pack "for", name (Announced.object a)]
+  GameEvent.ChoseSecretly c -> said [subject naming reader (SecretChoice.player (ChoseSecretly.choice c)), Text.pack "secretly", conjugated reader (SecretChoice.player (ChoseSecretly.choice c)) "chooses", Subtype.subtypeWord (SecretChoice.subtype (ChoseSecretly.choice c))]
+  GameEvent.ChoiceRevealed c -> said [acts naming reader (SecretChoice.player c) "reveals the chosen", Subtype.subtypeWord (SecretChoice.subtype c)]
+  GameEvent.Announced a -> said [acts naming reader (Announced.player a) "chooses", announcement (Announced.choice a), Text.pack "for", name (Announced.object a)]
   GameEvent.AbilityCountered c -> said [name (Countering.countered c), Text.pack "is countered"]
-  GameEvent.CountersPut c -> said [acts reader (CountersPlaced.putter c) "puts", counters (CountersPlaced.after c `less` CountersPlaced.before c) (CountersPlaced.kind c), Text.pack "on", name (CountersPlaced.object c)]
-  GameEvent.PlayerCountersPut c -> said [acts reader (PlayerCountersPlaced.putter c) "puts", count (PlayerCountersPlaced.after c `less` PlayerCountersPlaced.before c) (Char.toLower <$> show (PlayerCountersPlaced.kind c) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective reader (PlayerCountersPlaced.player c)]
+  GameEvent.CountersPut c -> said [acts naming reader (CountersPlaced.putter c) "puts", counters (CountersPlaced.after c `less` CountersPlaced.before c) (CountersPlaced.kind c), Text.pack "on", name (CountersPlaced.object c)]
+  GameEvent.PlayerCountersPut c -> said [acts naming reader (PlayerCountersPlaced.putter c) "puts", count (PlayerCountersPlaced.after c `less` PlayerCountersPlaced.before c) (Char.toLower <$> show (PlayerCountersPlaced.kind c) <> " counter"), Text.pack "on", if PlayerCountersPlaced.player c == PlayerCountersPlaced.putter c && reader == Just (PlayerCountersPlaced.putter c) then Text.pack "yourself" else objective naming reader (PlayerCountersPlaced.player c)]
   GameEvent.CountersRemoved c ->
     let n = CounterChange.before c `less` CounterChange.after c
      in said [counters n (CounterChange.kind c), Text.pack (if n == 1 then "is removed from" else "are removed from"), name (CounterChange.object c)]
-  GameEvent.HalfUnlocked h -> said [acts reader (HalfUnlocked.actor h) "unlocks", CardName.unwrap (HalfUnlocked.name h)]
+  GameEvent.HalfUnlocked h -> said [acts naming reader (HalfUnlocked.actor h) "unlocks", CardName.unwrap (HalfUnlocked.name h)]
   GameEvent.TurnedFaceUp t -> said [name (TurnedFaceUp.object t), Text.pack "is turned face up"]
   GameEvent.Transformed t -> said [name (Transformed.object t), Text.pack "transforms"]
   GameEvent.BecameDesignated d -> said [name (BecameDesignated.object d), designation (BecameDesignated.designation d)]
@@ -720,26 +725,26 @@ event reader view logged = case LoggedEvent.event logged of
   GameEvent.BecameCrewed c -> said [name (Crewing.vehicle c), Text.pack "becomes crewed"]
   GameEvent.Saddled c -> by (Saddling.saddledBy c) "saddles" "saddle" (Saddling.mount c)
   GameEvent.Enlisted e -> said [name (Enlisted.enlister e), Text.pack "enlists", name (Enlisted.enlisted e)]
-  GameEvent.PermanentSacrificed p -> said [acts reader (PermanentWasSacrificed.player p) "sacrifices", name (PermanentWasSacrificed.permanent p)]
-  GameEvent.ControlChanged c -> said [acts reader (ControlChanged.after c) "gains control of", name (ControlChanged.object c)]
-  GameEvent.VentureMarkerEntered v -> said [acts reader (VentureMarkerEntered.player v) "moves", their reader (VentureMarkerEntered.player v), Text.pack "venture marker in", name (VentureMarkerEntered.dungeon v)]
+  GameEvent.PermanentSacrificed p -> said [acts naming reader (PermanentWasSacrificed.player p) "sacrifices", name (PermanentWasSacrificed.permanent p)]
+  GameEvent.ControlChanged c -> said [acts naming reader (ControlChanged.after c) "gains control of", name (ControlChanged.object c)]
+  GameEvent.VentureMarkerEntered v -> said [acts naming reader (VentureMarkerEntered.player v) "moves", their reader (VentureMarkerEntered.player v), Text.pack "venture marker in", name (VentureMarkerEntered.dungeon v)]
   GameEvent.BecameAttached a -> said [name (BecameAttached.attachment a), Text.pack "becomes attached to", recipient (BecameAttached.host a)]
   GameEvent.BecameUnattached a -> said [name (BecameUnattached.attachment a), Text.pack "becomes unattached from", recipient (BecameUnattached.host a)]
   GameEvent.LeftTheGame l -> said [Maybe.fromMaybe (Text.pack ("A " <> departedNoun (LeftTheGame.from l))) (knownName view (LeftTheGame.object l)), Text.pack "leaves the game"]
-  GameEvent.LostTheGame pid -> said [acts reader pid "loses the game"]
-  GameEvent.ManifestedDread d -> said [acts reader (ManifestedDread.player d) "manifests dread"]
-  GameEvent.FacedDilemma d -> said [acts reader (FacedDilemma.player d) "faces a dilemma over", name (FacedDilemma.object d)]
-  GameEvent.CommittedCrime c -> said [acts reader (CommittedCrime.player c) "commits a crime with", name (CommittedCrime.object c)]
-  GameEvent.Expended e -> said [acts reader (Expended.player e) "has spent", Text.pack (show (Expended.after e)), Text.pack "mana on spells this turn"]
+  GameEvent.LostTheGame pid -> said [acts naming reader pid "loses the game"]
+  GameEvent.ManifestedDread d -> said [acts naming reader (ManifestedDread.player d) "manifests dread"]
+  GameEvent.FacedDilemma d -> said [acts naming reader (FacedDilemma.player d) "faces a dilemma over", name (FacedDilemma.object d)]
+  GameEvent.CommittedCrime c -> said [acts naming reader (CommittedCrime.player c) "commits a crime with", name (CommittedCrime.object c)]
+  GameEvent.Expended e -> said [acts naming reader (Expended.player e) "has spent", Text.pack (show (Expended.after e)), Text.pack "mana on spells this turn"]
   -- A roll is told by its result; its natural results beside it are not.
   GameEvent.DieResultSettled r -> case DieResult.reading r of
-    RollReading.FinalResult -> said [acts reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r))]
+    RollReading.FinalResult -> said [acts naming reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r))]
     RollReading.NaturalResult -> Nothing
-  GameEvent.RolledToVisit r -> said [acts reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r)), Text.pack "to visit", their reader (DieResult.roller r), Text.pack "Attractions"]
+  GameEvent.RolledToVisit r -> said [acts naming reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r)), Text.pack "to visit", their reader (DieResult.roller r), Text.pack "Attractions"]
   GameEvent.PlanarDieRolled r -> case PlanarDieRolled.face r of
-    Just f -> said [acts reader (PlanarDieRolled.roller r) "rolls", planarFace f, Text.pack "on the planar die"]
-    Nothing -> said [acts reader (PlanarDieRolled.roller r) "rerolls", Text.pack "the planar die"]
-  GameEvent.TurnedUpOffDeck t -> said [acts reader (TurnedUpOffDeck.player t) "turns up", name (TurnedUpOffDeck.card t), Text.pack "from", their reader (TurnedUpOffDeck.player t), sideDeck (TurnedUpOffDeck.deck t)]
+    Just f -> said [acts naming reader (PlanarDieRolled.roller r) "rolls", planarFace f, Text.pack "on the planar die"]
+    Nothing -> said [acts naming reader (PlanarDieRolled.roller r) "rerolls", Text.pack "the planar die"]
+  GameEvent.TurnedUpOffDeck t -> said [acts naming reader (TurnedUpOffDeck.player t) "turns up", name (TurnedUpOffDeck.card t), Text.pack "from", their reader (TurnedUpOffDeck.player t), sideDeck (TurnedUpOffDeck.deck t)]
   GameEvent.ChaosEnsued _ -> said [Text.pack "Chaos ensues"]
   GameEvent.DaytimeChanged Daytime.Day -> said [Text.pack "Night becomes day"]
   GameEvent.DaytimeChanged Daytime.Night -> said [Text.pack "Day becomes night"]
@@ -747,10 +752,10 @@ event reader view logged = case LoggedEvent.event logged of
   GameEvent.Plotted oid -> said [name oid, Text.pack "becomes plotted"]
   GameEvent.CoinFlipped c ->
     said
-      ( [acts reader (CoinFlipped.flipper c) "flips a coin"]
+      ( [acts naming reader (CoinFlipped.flipper c) "flips a coin"]
           <> foldMap (\won -> [Text.pack "and", conjugated reader (CoinFlipped.flipper c) (if won then "wins the flip" else "loses the flip")]) (CoinFlipped.won c)
       )
-  GameEvent.StickerPut p -> said [acts reader (StickerPut.placer p) "puts", sticker (StickerPut.kind p), Text.pack "on", name (StickerPut.object p)]
+  GameEvent.StickerPut p -> said [acts naming reader (StickerPut.placer p) "puts", sticker (StickerPut.kind p), Text.pack "on", name (StickerPut.object p)]
   where
     name = named view
     -- A triggered ability on the stack by its source, which outlasts it.
@@ -771,39 +776,39 @@ event reader view logged = case LoggedEvent.event logged of
       AnnouncedChoice.MkWord word -> word
       AnnouncedChoice.MkName named' -> CardName.unwrap named'
       AnnouncedChoice.MkCard card -> name card
-      AnnouncedChoice.MkPlayer pid -> objective reader pid
+      AnnouncedChoice.MkPlayer pid -> objective naming reader pid
     less a b = if a > b then a - b else 0
     by actors one many object =
       let names = fmap name (Set.toList actors)
        in said [listing names, Text.pack (if length names == 1 then one else many), name object]
     ballot b =
-      acts reader (Ballot.voter b) "votes for" <> Text.pack " " <> case Ballot.choice b of
+      acts naming reader (Ballot.voter b) "votes for" <> Text.pack " " <> case Ballot.choice b of
         BallotChoice.ForObject o -> PromptOffer.snapshotName (ObjectSnapshot.characteristics o)
         BallotChoice.ForWord w -> SlotName.unwrap w
         BallotChoice.ForPlayer pid
           | pid == Ballot.voter b && reader == Just pid -> Text.pack "yourself"
-          | otherwise -> objective reader pid
+          | otherwise -> objective naming reader pid
     attacked target = case target of
-      AttackTarget.OfPlayer pid -> objective reader pid
+      AttackTarget.OfPlayer pid -> objective naming reader pid
       AttackTarget.OfPlaneswalker oid -> name oid
       AttackTarget.OfBattle oid -> name oid
-    recipient = recipientTo reader view
+    recipient = recipientTo naming reader view
 
 -- | A player or object a damage event, an attachment or a target names, to
 -- a reader, as objective says.
-recipientTo :: Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> Recipient.Recipient -> Text.Text
-recipientTo reader view r = case r of
-  Recipient.ToPlayer pid -> objective reader pid
-  _ -> recipientName view r
+recipientTo :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerView.PlayerView -> Recipient.Recipient -> Text.Text
+recipientTo naming reader view r = case r of
+  Recipient.ToPlayer pid -> objective naming reader pid
+  _ -> recipientName naming view r
 
 -- | Whether an activation is of a mana ability (CR 605.1a).
 isManaAbility :: AbilityWasActivated.AbilityWasActivated -> Bool
 isManaAbility a = AbilityFacts.kind (AbilityWasActivated.facts a) == AbilityKind.ManaAbility
 
 -- | A player or object a damage event, an attachment or a target names.
-recipientName :: PlayerView.PlayerView -> Recipient.Recipient -> Text.Text
-recipientName view r = case r of
-  Recipient.ToPlayer pid -> player pid
+recipientName :: Naming.Naming -> PlayerView.PlayerView -> Recipient.Recipient -> Text.Text
+recipientName naming view r = case r of
+  Recipient.ToPlayer pid -> player naming pid
   Recipient.ToCreature oid -> named view oid
   Recipient.ToPlaneswalker oid -> named view oid
   Recipient.ToBattle oid -> named view oid
@@ -812,8 +817,8 @@ recipientName view r = case r of
 
 -- | A player action as a sentence, or nothing for a die roll (CR 706.1), whose
 -- DieResultSettled or PlanarDieRolled entries tell it.
-playerActed :: Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerAction.PlayerAction -> Maybe Text.Text
-playerActed reader pid action = case action of
+playerActed :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerAction.PlayerAction -> Maybe Text.Text
+playerActed naming reader pid action = case action of
   PlayerAction.Scry -> does "scries"
   PlayerAction.Surveil -> does "surveils"
   PlayerAction.Proliferate -> does "proliferates"
@@ -832,12 +837,12 @@ playerActed reader pid action = case action of
   PlayerAction.Firebend -> does "firebends"
   PlayerAction.CompleteDungeon -> does "completes a dungeon"
   -- Logged under the library's owner, who need not be the shuffler.
-  PlayerAction.Shuffle -> Just (if reader == Just pid then Text.pack "Your library is shuffled." else player pid <> Text.pack "'s library is shuffled.")
-  PlayerAction.SearchLibrary -> Just (acts reader pid "searches" <> Text.pack " " <> their reader pid <> Text.pack " library.")
+  PlayerAction.Shuffle -> Just (if reader == Just pid then Text.pack "Your library is shuffled." else player naming pid <> Text.pack "'s library is shuffled.")
+  PlayerAction.SearchLibrary -> Just (acts naming reader pid "searches" <> Text.pack " " <> their reader pid <> Text.pack " library.")
   PlayerAction.Discover -> does "discovers"
   PlayerAction.ScryToBottom -> does "puts scried cards on the bottom"
   where
-    does predicate = Just (acts reader pid predicate <> Text.pack ".")
+    does predicate = Just (acts naming reader pid predicate <> Text.pack ".")
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made
@@ -905,9 +910,9 @@ sticker k = Text.pack $ case k of
   StickerKind.Art -> "an art sticker"
 
 -- | How the game came out, to the sentence's reader.
-result :: Maybe PlayerId.PlayerId -> Result.Result -> Text.Text
-result reader r = case r of
-  Result.Won pid -> acts reader pid "wins" <> Text.pack "."
+result :: Naming.Naming -> Maybe PlayerId.PlayerId -> Result.Result -> Text.Text
+result naming reader r = case r of
+  Result.Won pid -> acts naming reader pid "wins" <> Text.pack "."
   Result.TeamWon t -> team t <> Text.pack " wins."
   Result.Drawn -> Text.pack "The game is a draw."
 
@@ -915,9 +920,9 @@ result reader r = case r of
 -- seating order: by conceding (CR 104.3a), a draw (CR 104.4), or losing, to
 -- each state-based action they meet (Sba.lossCauses) or, meeting none, to an
 -- effect (CR 104.3e).
-departures :: Maybe PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
-departures reader gs =
-  [ subject reader pid <> how pid departure p
+departures :: Naming.Naming -> Maybe PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
+departures naming reader gs =
+  [ subject naming reader pid <> how pid departure p
   | pid <- GameState.seating gs,
     Just p <- [Map.lookup pid (GameState.players gs)],
     Status.Departed departure <- [Player.status p]

@@ -41,6 +41,7 @@ import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Key as Key.Type
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
@@ -145,7 +146,7 @@ placeLabels places =
   zipWith
     onTeam
     places
-    (Name.labels [if yours p then (Text.pack "You", Nothing) else (Wording.player pid, who p >>= Name.listed) | (n, p) <- zip [0 :: Natural.Type.Natural ..] places, let pid = PlayerId.MkPlayerId n])
+    (Name.labels [if yours p then (Text.pack "You", Nothing) else (Wording.player Wording.unnamed pid, who p >>= Name.listed) | (n, p) <- zip [0 :: Natural.Type.Natural ..] places, let pid = PlayerId.MkPlayerId n])
   where
     onTeam p label = case team p of
       Nothing -> label
@@ -154,7 +155,7 @@ placeLabels places =
 -- | Another browser's deck as this one names it: by its seat, never by
 -- what its player wrote.
 seatDeck :: PlayerId.PlayerId -> Text.Text
-seatDeck pid = Wording.player pid <> Text.pack "'s deck"
+seatDeck pid = Wording.player Wording.unnamed pid <> Text.pack "'s deck"
 
 -- | A place's deck as the guest is shown it, the place seating `pid`:
 -- another's by its seat ('seatDeck').
@@ -340,8 +341,8 @@ seeing sent ask request = ask request <* mapM_ sent (Request.view request)
 -- | The ending of seat `seat`, from what it was shown, `seen`, and its view
 -- of the end (endView), the killing blow, say, taking no seat's side where
 -- `shared`.
-ending :: Ending.Verdict -> [Text.Text] -> Text.Text -> PlayerId.PlayerId -> Bool -> Either a (b, GameState.GameState) -> Ending.Seen -> Ending.Ending
-ending verdict said scenario seat shared outcome seen = Ending.endingOf verdict said scenario seat shared (maybe id Ending.see (endView seat outcome) seen)
+ending :: Naming.Naming -> Ending.Verdict -> [Text.Text] -> Text.Text -> PlayerId.PlayerId -> Bool -> Either a (b, GameState.GameState) -> Ending.Seen -> Ending.Ending
+ending naming verdict said scenario seat shared outcome seen = Ending.endingOf verdict said scenario seat shared (maybe id (Ending.see naming) (endView seat outcome) seen)
 
 -- | What a guest was last told, or shown by a request of its own: the seat
 -- deciding, and the game as the guest's seat saw it then (MkDeciding).

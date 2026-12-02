@@ -16,6 +16,7 @@ import qualified Parun.Browser.Hotseat as Hotseat
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Request as Request
@@ -28,7 +29,7 @@ import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
 
 -- | The game as seat `seat`, over `channel`, data channel `link`, to the
--- host: each request answered on the page at the auto-pass level kept in
+-- host, each seat called as `called` names it: each request answered on the page at the auto-pass level kept in
 -- `levelRef`, given up should the host say anything first (the game ended
 -- as the seat's time ran out, say), a card tapped showing its text through
 -- `lookUp`, the home screen through `leave`, a concession sent to the host
@@ -37,9 +38,9 @@ import qualified Parun.Web.Seat as Seat
 -- how it came out. Once the channel closes, `rejoin` connects it anew, and
 -- the game goes on as the host asks again; it stops where `rejoin` does not
 -- connect.
-play :: Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> PlayerId.PlayerId -> Ending.Seen -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
-play page lookUp levelRef channel link rejoin seat seen leave = do
-  seatRef <- IORef.newIORef . Seat.newSeat seat seen =<< IORef.readIORef levelRef
+play :: Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play page lookUp levelRef channel link rejoin called seat seen leave = do
+  seatRef <- IORef.newIORef . Seat.newSeat called seat seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Hotseat.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
     decidingRef <- IORef.newIORef Nothing

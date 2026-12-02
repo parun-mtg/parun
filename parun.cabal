@@ -3799,6 +3799,7 @@ library types
     Parun.Types.NameReading
     Parun.Types.NamesAre
     Parun.Types.NameStickerTest
+    Parun.Types.Naming
     Parun.Types.NewX
     Parun.Types.NextDamageInstance
     Parun.Types.NextDamageOutcome
