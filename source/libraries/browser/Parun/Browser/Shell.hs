@@ -870,12 +870,6 @@ play shell seats names settings clock invited here resuming = do
 endingScreen :: Naming.Naming -> Maybe Text.Text -> Ending.Ending -> Html.Html Screen.Event
 endingScreen called kept = Bar.framed Screen.MkNav (Just Bar.MkPlay) . fmap Screen.MkEnding . Ending.view called (Maybe.isJust kept)
 
--- | The list of this deck of the page's, by its name, if it holds it.
-deckText :: Shell -> Maybe Text.Text -> IO (Maybe Text.Text)
-deckText shell name = do
-  files <- Maybe.fromMaybe Map.empty . deckFiles <$> IORef.readIORef (loaded shell)
-  traverse (fmap Encoding.decodeUtf8Lenient . ByteString.readFile) (name >>= flip Map.lookup files)
-
 -- | Keeps a game this page played among these seats, under this format, if
 -- known, once it is over with a result (History.recordOf), dropping the
 -- oldest kept past the cap; the key it is kept by, if it is.
@@ -1065,7 +1059,7 @@ joinGame shell stage offer = do
     -- Your name, where it is on the list, and the deck chosen, sent to the
     -- host.
     hello current = do
-      contents <- deckText shell (Join.picked current)
+      contents <- maybe (pure Nothing) (deckText shell) (Join.picked current)
       Link.send hostChannel (Link.MkHello (Join.yourName current >>= Name.onWire) contents)
     -- The game as this seat, its log starting from what the host says it
     -- has seen, once the registry is built for the cards' text; then its
@@ -1087,7 +1081,7 @@ joinGame shell stage offer = do
             Ending.MkFinished ending -> do
               palette' <- palette <$> IORef.readIORef (loaded shell)
               -- The game's format, as your own deck's header names it.
-              format <- DeckList.formatOf . Maybe.fromMaybe Text.empty <$> deckText shell (Join.picked current)
+              format <- DeckList.formatOf . Maybe.fromMaybe Text.empty <$> maybe (pure Nothing) (deckText shell) (Join.picked current)
               let placed (place, (deck, called))
                     | Link.yours place = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current)) called
                     | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place) called
