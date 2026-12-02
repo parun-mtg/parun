@@ -7,7 +7,6 @@
 -- recording, and when a bot's decision clock runs out (Command.timed).
 module Parun.PlaySpec where
 
-import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.Except as Except
 import qualified Control.Monad.Trans.State.Strict as State

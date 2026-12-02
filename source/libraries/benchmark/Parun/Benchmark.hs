@@ -2,7 +2,6 @@
 
 module Parun.Benchmark where
 
-import qualified Control.Exception as Exception
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either

@@ -2,7 +2,6 @@
 -- generator. 'Draw.draw' is per platform, picked by @parun.cabal@.
 module Parun.Entropy where
 
-import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import qualified Data.Text as Text

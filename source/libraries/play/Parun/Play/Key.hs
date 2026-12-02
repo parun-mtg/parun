@@ -2,7 +2,6 @@
 -- given as 64 hexadecimal digits, and shown as one.
 module Parun.Play.Key where
 
-import qualified Control.Exception as Exception
 import Data.Bits ((.&.), (.|.))
 import qualified Data.Bits as Bits
 import qualified Data.ByteString as ByteString

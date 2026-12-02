@@ -1,7 +1,6 @@
 -- | Random bytes from @BCryptGenRandom@, on Windows.
 module Parun.Entropy.Draw where
 
-import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.Bits as Bits
 import qualified Data.ByteString as ByteString

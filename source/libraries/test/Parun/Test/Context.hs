@@ -2,7 +2,6 @@
 -- leaves to the run's surroundings.
 module Parun.Test.Context where
 
-import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified GHC.Stack as Stack
 import qualified Parun.Exceptions.ShowHelp as ShowHelp

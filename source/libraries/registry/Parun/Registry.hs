@@ -26,7 +26,6 @@
 -- looking a card up.
 module Parun.Registry where
 
-import qualified Control.Exception as Exception
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.List as List
