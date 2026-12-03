@@ -1013,6 +1013,11 @@ corpusSpec dataRoot s registry = Spec.describe s "Scenarios" $ do
   paths <- MonadIO.liftIO (Load.listRoot root)
   mapM_ (scenarioCase s registry) paths
 
+-- The scenario schema, built once for every case rather than once per case.
+scenarioSchema :: Define.Document
+scenarioSchema = Define.run (Codec.schema Codec.Scenario.codec)
+{-# NOINLINE scenarioSchema #-}
+
 scenarioCase :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> FilePath -> n ()
 scenarioCase s registry path =
   Spec.it s name $ do
@@ -1023,7 +1028,7 @@ scenarioCase s registry path =
       Left problem -> Spec.assertFailure s (path <> ": " <> show problem)
       Right contents -> case Common.parse contents of
         Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
-        Right value -> Spec.assertEqWith s (path <> ": matches the scenario schema") (Validate.validate (Define.run (Codec.schema Codec.Scenario.codec)) value) []
+        Right value -> Spec.assertEqWith s (path <> ": matches the scenario schema") (Validate.validate scenarioSchema value) []
     case Load.parse bytes of
       Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
       Right scenario -> do

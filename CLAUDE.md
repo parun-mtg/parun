@@ -64,6 +64,12 @@ to agents as written. What it doesn't say:
   case-sensitive substring of the test's dotted path (`--list` prints what it
   selects without running it); repeat `-p` to run the tests matching any.
 
+- Find performance work with `--profiling-detail=late` (`-fprof-late`), in its
+  own `--builddir`: `toplevel-functions` blocks inlining and inflates small hot
+  functions, and even `late` overstates some. Time a fix on an optimized,
+  unprofiled build. A fix that is neutral there still ships: clearing a
+  hotspot from the profile reveals the next.
+
 - Derive against `origin/main`, not the working checkout: `git fetch`, then
   `git show origin/main:<path>` or a worktree cut from it. Grep for
   identifiers; line numbers in issue bodies are stale.
