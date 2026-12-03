@@ -4350,6 +4350,13 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
 -- gates' job (Parun.Engine.Cost.canPay); all this picks is which resolution the
 -- mana is spent under.
 lifeNeeded :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
-lifeNeeded subject capacity spending pid cost gs = case payableResolutions subject capacity spending pid 0 0 [] cost gs of
+lifeNeeded subject capacity spending pid cost gs =
+  let (pcs, off) = Projection.projectBoard gs
+   in lifeNeededGiven subject capacity spending (Projection.controlGrants gs) pcs off pid cost gs
+
+-- `lifeNeeded` over the grant list, board and off-battlefield map the caller
+-- already took of this same `gs`.
+lifeNeededGiven :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
+lifeNeededGiven subject capacity spending grants pcs off pid cost gs = case payableResolutionsGiven subject spending (supplySourcesGiven capacity grants pcs off pid gs) pcs pid 0 0 [] cost gs of
   (_, _, life) : _ -> Just life
   [] -> Nothing
