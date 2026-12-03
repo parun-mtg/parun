@@ -2832,20 +2832,22 @@ castFlashGrant effect = case effect of
 -- offers rule 702.103a's choice as much as a printed one does.
 choiceCouldApply :: RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 choiceCouldApply src criterion oid gs =
-  let bestowable = not (null (Keyword.bestowCosts (Map.keysSet (Projection.keywordsOf oid gs))))
+  let here = Projection.project oid gs
+      bestowable = not (null (Keyword.bestowCosts (Map.keysSet (PC.keywords here))))
    in (bestowable && Filter.matches (contextFrom src oid gs) (Projection.bestowedView oid gs) criterion)
         || xCouldApply src criterion oid VariableChoice.Announced gs
-        || any (matchesObjectFrom src criterion oid) (prototypedReading oid gs)
+        || any (matchesObjectFrom src criterion oid) (prototypedReading here oid gs)
 
 -- CR 601.3e / 719.3a: the board a cast of `oid` as a prototyped spell is judged
 -- on, where its projection has prototype (CR 702.160a); none otherwise. A
 -- lookahead's board, for choiceCouldApply above, couldCastFrom below and
 -- Parun.Engine.Cast.cardGatesOk: Parun.Engine.Cast.proposedFor writes the same
--- stamp for the candidate that makes the choice.
-prototypedReading :: ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
-prototypedReading oid gs =
+-- stamp for the candidate that makes the choice. `here` is the card's
+-- Projection.project on `gs`.
+prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
+prototypedReading here oid gs =
   [ gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}
-  | not (null (Keyword.prototypes (Map.keysSet (Projection.keywordsOf oid gs))))
+  | not (null (Keyword.prototypes (Map.keysSet (PC.keywords here))))
   ]
 
 -- choiceCouldApply's X half: could some X the candidate lets its caster announce
@@ -2978,7 +2980,7 @@ outsideGrants pid gs =
 -- Parun.Engine.Cast.candidateInZone asks each candidate exactly, on its own
 -- board.
 couldCastFrom :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
-couldCastFrom pid zone oid gs = any (mayCastFrom pid zone oid) (gs : prototypedReading oid gs)
+couldCastFrom pid zone oid gs = any (mayCastFrom pid zone oid) (gs : prototypedReading (Projection.project oid gs) oid gs)
 
 -- The CR 601.3 CastFrom grant a player effect is, if it is one: the one
 -- exhaustive list castPermissionsFrom and anyCastFromRow read.
@@ -5217,19 +5219,24 @@ spendManaAsThoughFor pid subject gs = spendManaAsThoughForGiven (spendManaAsThou
 -- subject but a cast or an activation is.
 spendManaAsThoughForGiven :: [SpendManaAsThough.SpendManaAsThough] -> PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> GameState.GameState -> [SpendManaAsThough.SpendManaAsThough]
 spendManaAsThoughForGiven general pid subject gs = case subject of
-  PaymentSubject.Casting oid _ ->
-    let view = Projection.viewOfObject oid gs
-        namesSpell context clause = case SpendManaAsThough.scope clause of
-          SpendScope.EveryPayment -> True
-          SpendScope.Casting spell -> Filter.matches context view spell
-          SpendScope.Activating _ -> False
-     in [clause | (source, clause) <- spendManaAsThoughRows pid gs, namesSpell (contextFor (Just pid) source gs) clause]
-          <> filter (namesSpell (Filter.contextIn gs (Just pid) Nothing)) (PC.grantedSpendManaAsThough (Projection.project oid gs))
+  PaymentSubject.Casting oid _ -> spendManaAsThoughCasting (Projection.project oid gs) pid oid gs
   PaymentSubject.Activating oid _ named _ _ -> general <> spendManaAsThoughActivating (spendManaAsThoughRows pid gs) pid oid (Binding.acquiredSource =<< named) gs
   PaymentSubject.Unlocking {} -> general
   PaymentSubject.TurningFaceUp {} -> general
   PaymentSubject.Foretelling {} -> general
   PaymentSubject.ForNeither -> general
+
+-- spendManaAsThoughFor's clauses for a cast of `oid`, `here` being its
+-- Projection.project on `gs`.
+spendManaAsThoughCasting :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [SpendManaAsThough.SpendManaAsThough]
+spendManaAsThoughCasting here pid oid gs =
+  let view = Projection.viewOfObject oid gs
+      namesSpell context clause = case SpendManaAsThough.scope clause of
+        SpendScope.EveryPayment -> True
+        SpendScope.Casting spell -> Filter.matches context view spell
+        SpendScope.Activating _ -> False
+   in [clause | (source, clause) <- spendManaAsThoughRows pid gs, namesSpell (contextFor (Just pid) source gs) clause]
+        <> filter (namesSpell (Filter.contextIn gs (Just pid) Nothing)) (PC.grantedSpendManaAsThough here)
 
 -- CR 609.4b / 602.2b: the clauses among `rows` (spendManaAsThoughRows' own
 -- answer) naming an activation of an ability of `oid` lent by `lender`
