@@ -1,5 +1,5 @@
 {
-  "description": "CR 701.20a, 400.7, 108.3, 110.2: Dubious Challenge exiles up to two creature cards from the top ten of your library, shuffles, lets the target opponent choose one to put onto the battlefield under their control, and you put the rest onto the battlefield under yours",
+  "description": "CR 701.24, 400.7, 108.3, 110.2: Dubious Challenge exiles up to two creature cards from the top ten of your library, shuffles, lets the target opponent choose one to put onto the battlefield under their control, and you put the rest onto the battlefield under yours",
   "note": "Alice exiles Hill Giant and Grizzly Bears (leaving a Savannah Lions among the ten); bob takes the Giant, alice gets the Bears.",
   "board": {
     "active": "alice",

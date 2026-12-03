@@ -1,5 +1,5 @@
 {
-  "description": "CR 603.6a, 701.24 : Dukhara Scavenger's entering trigger may put a target artifact or creature card from your graveyard on top of your library",
+  "description": "CR 603.6a, 603.5: Dukhara Scavenger's entering trigger may put a target artifact or creature card from your graveyard on top of your library",
   "note": "Alice's Lightning Bolt is no legal target; her Grizzly Bears goes on top of the library when she exercises the may.",
   "board": {
     "active": "alice",
