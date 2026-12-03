@@ -1394,23 +1394,23 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 
 -- | Every kind of question the scenario corpus answers has a form of its own,
 -- none falling back to a reply typed as JSON or labelling an option in JSON,
--- but Concede, which the hotseat
--- answers itself: each kind's first scenario, replayed to the stops about its
+-- but Concede, which the hotseat answers itself: each kind's shortest
+-- scenario, as a rule the cheapest to replay, replayed to the stops about its
 -- first answer to the kind (a stop counts entries, not prompts, so a few
 -- either side).
 corpusSpec :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "every kind of question the scenarios answer has a form" $ do
   let root = Load.rootIn dataRoot
   paths <- Load.listRoot root
-  firsts <-
+  shortest <-
     Monad.foldM
       ( \found path -> do
           contents <- Encoding.decodeUtf8Lenient <$> ByteString.readFile path
-          pure (foldr (\kind -> Map.insertWith (\_ old -> old) kind path) found (kindsIn contents))
+          pure $! foldr (\kind -> Map.insertWith min kind (Text.length contents, path)) found (kindsIn contents)
       )
       Map.empty
       paths
-  found <- fmap concat . Monad.forM (Map.toList firsts) $ \(kind, path) -> do
+  found <- fmap concat . Monad.forM (Map.toList shortest) $ \(kind, (_, path)) -> do
     bytes <- ByteString.readFile path
     case (Load.parse bytes, Common.parse (Encoding.decodeUtf8Lenient bytes) >>= Codec.Reply.fromValue) of
       (Right scenario, Right raw) -> do
