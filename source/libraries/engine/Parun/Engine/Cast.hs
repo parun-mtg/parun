@@ -152,6 +152,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RevealCause as RevealCause
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotCount as SlotCount
@@ -2494,15 +2495,15 @@ castFacings oid face gs =
 -- AND ONE MORE FOR A HAND'S FUSE CARD, rule 702.102a's own permission, offered
 -- the same way for the same reason -- see `fusedProposals` below.
 castableSpells :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
-castableSpells pid gs = castableSpellsGiven (Projection.controlGrants gs, Projection.projectAll gs) pid gs
+castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (Projection.controlGrants gs, Projection.projectAll gs) pid gs
 
 -- castableSpells over ONE control-grant walk and one projection of `gs` for the
 -- whole enumeration (#435), which Action.legalActions shares with its other
 -- offers (#9709).
-castableSpellsGiven :: ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
-castableSpellsGiven shared pid gs =
-  let buried = unpermittedInGraveyard gs
-      rowGated = unpermittedRowGated pid gs
+castableSpellsGiven :: [PlayerEffect.PrintedRow] -> ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
+castableSpellsGiven printed shared pid gs =
+  let buried = unpermittedInGraveyard printed gs
+      rowGated = unpermittedRowGated printed pid gs
    in filter (\(oid, name, facing) -> castableGiven (Just shared) pid oid name facing gs) (castProposals (\oid -> not (buried oid || rowGated oid)) pid gs)
 
 -- Every cast castableSpells asks `castable` about, in castZones' order: each
@@ -2566,12 +2567,12 @@ castProposals among pid gs =
 -- proves the keyword half, "an anthem confined to the battlefield leaves a
 -- buried card unprojected" the reach, and "a buried static that functions only
 -- on the battlefield is ruled out unprojected" the statics.
-unpermittedInGraveyard :: GameState.GameState -> ObjectId.ObjectId -> Bool
-unpermittedInGraveyard gs =
+unpermittedInGraveyard :: [PlayerEffect.PrintedRow] -> GameState.GameState -> ObjectId.ObjectId -> Bool
+unpermittedInGraveyard printed gs =
   let ungated = Projection.gatherUngated gs
       opensNothing g = let l = Projection.layer (Projection.gModification g) in l == Layer.Color || (l >= Layer.CharacteristicPT && l <= Layer.SwitchPT)
       reached = Set.unions [Projection.candidatesFor (Projection.gAffected g) gs | g <- ungated, not (opensNothing g)]
-      quiet = castFromQuiet ungated gs
+      quiet = castFromQuiet printed ungated gs
       keywordsPermitNothing face =
         let keywords = Face.keywordSet face
          in null (Keyword.castingPermissionsOf (TypeLine.types (Face.typeLine face)) keywords) && null (Keyword.disturbCosts keywords)
@@ -2590,8 +2591,8 @@ unpermittedInGraveyard gs =
 -- grants a player ability that could carry one (CR 601.3, 613.10): the
 -- condition under which no permission opens a zone a player could not
 -- already cast from.
-castFromQuiet :: [Projection.Gathered] -> GameState.GameState -> Bool
-castFromQuiet ungated gs = not (PlayerEffect.anyCastFromRow gs) && not (any (Projection.grantsPlayerAbility . Projection.gModification) ungated)
+castFromQuiet :: [PlayerEffect.PrintedRow] -> [Projection.Gathered] -> GameState.GameState -> Bool
+castFromQuiet printed ungated gs = not (PlayerEffect.anyCastFromRow printed gs) && not (any (Projection.grantsPlayerAbility . Projection.gModification) ungated)
 
 -- CR 304.1 / 601.3: is `oid` a card in a zone only a CastFrom row opens to
 -- `pid` -- a hand `pid` does not own, or a library (permittedFrom's library
@@ -2606,9 +2607,9 @@ castFromQuiet ungated gs = not (PlayerEffect.anyCastFromRow gs) && not (any (Pro
 -- Sen Triplets cases that the grant still opens the card;
 -- Parun.CastPermissionSpec's "CR 601.3 the same sentence's cast half reaches
 -- the top card" proves both for a library under Future Sight.
-unpermittedRowGated :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
-unpermittedRowGated pid gs =
-  let quiet = castFromQuiet (Projection.gatherUngated gs) gs
+unpermittedRowGated :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
+unpermittedRowGated printed pid gs =
+  let quiet = castFromQuiet printed (Projection.gatherUngated gs) gs
       printsNothing face = null (Face.staticAbilities face) && null (Face.playerAbilities face)
       rowGated obj = case Object.zone obj of
         Zone.Hand -> Object.owner obj /= pid
@@ -3226,10 +3227,10 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
 -- reachable -- Exploration destroyed after the second land leaves an allowance
 -- of one against a tally of two. An allowance raised without bound (Naya's
 -- "any number") refuses nothing.
-landDropOpen :: PlayerId.PlayerId -> GameState.GameState -> Bool
-landDropOpen pid gs =
+landDropOpen :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> Bool
+landDropOpen effects pid gs =
   Turn.isActive gs pid
-    && all (Map.findWithDefault 0 pid (GameState.landsPlayed gs) <) (PlayerEffect.landPlaysAllowed pid gs)
+    && all (Map.findWithDefault 0 pid (GameState.landsPlayed gs) <) (PlayerEffect.landPlaysAllowed effects pid gs)
 
 -- CR 116.2a / 305.1: `pid` plays the land `oid`, as the face `mName` names.
 -- Legality is the caller's: Parun.Engine.Action.legalActions for the special
@@ -3280,8 +3281,9 @@ playedAsCopy :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game
 playedAsCopy offered pid oid = do
   learnPlayAsCopyCards pid
   gs <- State.get
-  let candidates = playAsCopyCandidates pid oid gs
-  case (offered, PlayerEffect.playAsCopyPermissions pid oid gs, Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
+  let effects = PlayerEffect.applying pid gs
+      candidates = playAsCopyCandidates effects pid oid gs
+  case (offered, PlayerEffect.playAsCopyPermissions effects pid oid gs, Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
     (False, (src, permission) : _, Just obj, Just card) -> do
       let itself = not (null (Game.landFacesOf obj card)) && not (PlayerEffect.prohibitsPlayingLand pid oid gs)
       taken <-
@@ -3309,14 +3311,14 @@ playedAsCopy offered pid oid = do
 --
 -- Narrowed, not drawn among all and refused: CR 734.1 reverses a play CR 101.2
 -- forbids, so a retry ends where the narrowed draw does.
-playAsCopyCandidates :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
-playAsCopyCandidates pid oid gs =
+playAsCopyCandidates :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
+playAsCopyCandidates effects pid oid gs =
   let known predicate = Map.toList (Map.findWithDefault Map.empty predicate (Bookkeeping.referenceCards (GameState.bookkeeping gs)))
       playable pc =
         let stamped = stampedAsCopy pc oid gs
          in not (PlayerEffect.prohibitsPlayingLand pid oid stamped) && landTimingOk pid oid Nothing stamped
    in [ (name, pc)
-      | predicate <- take 1 (playAsCopyFilters pid oid gs),
+      | predicate <- take 1 (playAsCopyFilters effects pid oid gs),
         (name, printingId) <- known predicate,
         let pc = Event.outsideSnapshot pid printingId gs,
         playable pc
@@ -3324,10 +3326,10 @@ playAsCopyCandidates pid oid gs =
 
 -- The filter each play-as-copy permission open to `pid` admits reference
 -- cards for `oid` by, Binding.playedLand's colors (CR 105.2) baked in.
-playAsCopyFilters :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
-playAsCopyFilters pid oid gs =
+playAsCopyFilters :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
+playAsCopyFilters effects pid oid gs =
   let colors = maybe Set.empty Filter.colors (Projection.fullView gs oid)
-   in [Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission) | (_, permission) <- PlayerEffect.playAsCopyPermissions pid oid gs]
+   in [Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission) | (_, permission) <- PlayerEffect.playAsCopyPermissions effects pid oid gs]
 
 -- CR 108.1: ask the interpreter, once per filter, for the reference cards a
 -- play-as-copy permission could make each card in `pid`'s hand a copy of,
@@ -3339,7 +3341,8 @@ playAsCopyFilters pid oid gs =
 learnPlayAsCopyCards :: PlayerId.PlayerId -> Game.Type.Game ()
 learnPlayAsCopyCards pid = do
   gs <- State.get
-  let unasked = Set.filter (`Map.notMember` Bookkeeping.referenceCards (GameState.bookkeeping gs)) (Set.fromList (concatMap (\oid -> playAsCopyFilters pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
+  let effects = PlayerEffect.applying pid gs
+      unasked = Set.filter (`Map.notMember` Bookkeeping.referenceCards (GameState.bookkeeping gs)) (Set.fromList (concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
   Monad.forM_ unasked $ \predicate -> do
     names <- Game.ask (Prompt.ReferenceCards predicate Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)

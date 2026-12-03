@@ -251,7 +251,7 @@ legalRecipientListGiven kind reader pools perspective unannounced bindings acqui
       -- answers blank. The scenarios with "gone" and "source" in their names prove
       -- each reader this view feeds.
       sourceView = Maybe.fromMaybe (Projection.viewOfObjectGiven pcs grants source gs) (Count.orLastKnown (Projection.fullViewGiven pcs grants gs) gs source)
-      rowsOf pid = playerRowsOf pools pid gs
+      rowsOf pid = Snapshot.playerRowsOf (board pools) pid gs
       -- CR 801.4's range, split from CR 109.5's "you": nobody's for a planar
       -- source (CR 801.18), which hexproof's `perspective` below still reads.
       reach = perspective >>= \you -> Plane.rangePerspective source you gs
@@ -712,7 +712,7 @@ poolHeldLastKnown pool view =
 -- NOT because the player half is cheap: PlayerEffect.applying forces
 -- Projection.abilityRemoval, a whole-board gather, the moment any permanent
 -- carries a player ability. `rowsOf` is the caller's per-player gather of those
--- rows -- Pools.playerRowsPool for an enumeration, so the walk is taken once per
+-- rows -- Snapshot.playerRows for an enumeration, so the walk is taken once per
 -- player rather than once per player candidate per slot.
 --
 -- EXHAUSTIVE over Recipient rather than routed through Recipient.objectOf: with
@@ -878,19 +878,13 @@ data Pools = MkPools
     playersAndPlaneswalkersPool :: Set.Set Recipient.Recipient,
     exilePool :: Set.Set Recipient.Recipient,
     antePool :: Set.Set Recipient.Recipient,
-    -- Not a pool of recipients: the CR 613.10/613.11 player rows `targetable`
-    -- reads for a PLAYER candidate, gathered once per player for the whole
-    -- enumeration rather than once per player candidate per slot. A list of
-    -- lazy pairs rather than a strict Map, so a slot that admits no player
-    -- gathers nothing.
-    playerRowsPool :: [(PlayerId.PlayerId, [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)])],
-    -- Not a pool of recipients either: the CR 101.2 targeting prohibitions in
-    -- force, which legalRecipientsGiven asks of every object candidate. Lazy
-    -- for the field above's reason.
+    -- Not a pool of recipients: the CR 101.2 targeting prohibitions in force,
+    -- which legalRecipientsGiven asks of every object candidate. Lazy, so a
+    -- slot that asks none gathers nothing.
     targetRestrictionRows :: [TargetRestriction.Row],
     -- Not a pool of recipients either: the CR 602.5 activation prohibitions in
     -- force (ActivationProhibition.gathered), which the activation gate asks of
-    -- every ability. Lazy for playerRowsPool's reason.
+    -- every ability. Lazy for targetRestrictionRows' reason.
     activationProhibitionRows :: [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)]
   }
 
@@ -920,17 +914,11 @@ poolsOf b gs =
         Set.union (playerRecipients gs) (planeswalkerRecipientsGiven pcs gs),
       exilePool = exileRecipients gs,
       antePool = anteRecipients gs,
-      playerRowsPool = fmap (\pid -> (pid, PlayerEffect.applying pid gs)) (Game.stillPlaying gs),
       targetRestrictionRows = TargetRestriction.rows gs,
       activationProhibitionRows = ActivationProhibition.gathered gs
     }
   where
     pcs = Snapshot.projected b
-
--- `pid`'s CR 613.10/613.11 player rows out of the pools, which a whole
--- enumeration shares; a player the pools do not list is gathered on the spot.
-playerRowsOf :: Pools -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]
-playerRowsOf pools pid gs = Maybe.fromMaybe (PlayerEffect.applying pid gs) (lookup pid (playerRowsPool pools))
 
 -- The pools of the whole board, projected at once.
 wholePools :: GameState.GameState -> Pools
