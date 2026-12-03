@@ -47,7 +47,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.12 / 119.5: Tree of Perdition's tap ability exchanges the target opponent's life total with its toughness, leaving its controller's and other opponents' life alone",
+  "description": "CR 701.12g: Tree of Perdition's tap ability exchanges the target opponent's life total with its toughness, leaving its controller's and other opponents' life alone",
   "note": "Bob at 7 and Carol at 11 make the exchange distinguishable from either player or any opponent: Bob's 7 becomes the Tree's toughness 13 swapped in, so Bob ends at 13 and the Tree at 0/7; Alice stays at 20 and Carol at 11.",
   "timeline": [
     {

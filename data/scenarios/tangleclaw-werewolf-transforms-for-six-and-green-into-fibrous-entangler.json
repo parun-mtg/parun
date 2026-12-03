@@ -35,7 +35,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.28a / 712.8d: Tangleclaw Werewolf's {6}{G} ability transforms it into Fibrous Entangler, a 4/6 Eldrazi Werewolf with vigilance",
+  "description": "CR 701.28a: Tangleclaw Werewolf's {6}{G} ability transforms it into Fibrous Entangler, a 4/6 Eldrazi Werewolf with vigilance",
   "note": "Before: 2/4 Werewolf Horror without vigilance. After the ability resolves: the back face's name, 4/6, vigilance and its Eldrazi Werewolf subtypes.",
   "timeline": [
     {

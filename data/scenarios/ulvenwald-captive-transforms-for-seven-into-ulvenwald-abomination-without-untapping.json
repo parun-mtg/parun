@@ -36,7 +36,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.28a / 712.8d: Ulvenwald Captive's {5}{G}{G} ability transforms it into the 4/6 Ulvenwald Abomination, which has no defender, and a transformed permanent stays tapped",
+  "description": "CR 701.28a: Ulvenwald Captive's {5}{G}{G} ability transforms it into the 4/6 Ulvenwald Abomination, which has no defender, and a transformed permanent stays tapped",
   "note": "The Captive starts tapped and its only activation is the transform, paid from the pool, so no mana ability is offered mid-payment. After resolution: the back face's name, 4/6, no defender, still tapped.",
   "timeline": [
     {
