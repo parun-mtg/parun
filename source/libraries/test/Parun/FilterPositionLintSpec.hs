@@ -2459,6 +2459,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Yenna, Redtooth Regent", 1), -- its ability's target slot, negated, at AnyPermanent excluding the candidate
         ("The End", 1), -- its search's filter, against its exiled target
         ("Test of Talents", 1), -- its search's filter, against its countered target
+        ("Secret Salvage", 1), -- its search's filter, against its exiled target
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Frostpyre Arcanist", 1), -- its search's filter, at AnyGraveyardCard
@@ -2816,6 +2817,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- The same in an enters trigger's slot, totalling the creature that
     -- entered: Clement, the Worrywort. The same in a copy's reference pick,
     -- totalling the creature that entered: Stonehewer Giant Avatar.
+    -- The same in a dies-or-artifact-leaves trigger's slot: Scrap Trawler.
     --
     -- At most, against power, in an enters trigger's slot counting your lands:
     -- Invasion of Lorwyn. At most, against the mana value, in a reflexive
@@ -2906,6 +2908,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Wishing Well", 1),
         ("Sidisi, Regent of the Mire", 1),
         ("Jackdaw Savior", 1),
+        ("Scrap Trawler", 1),
         ("Orah, Skyclave Hierophant", 1),
         ("Riveteers Ascendancy", 1),
         ("Clement, the Worrywort", 1),
