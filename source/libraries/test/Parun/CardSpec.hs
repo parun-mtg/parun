@@ -7216,7 +7216,7 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
   -- placement (Parun.Engine.Event.Match's admitsPlayerKind); a Self holder, a
   -- holder admitting no player, or a removal never fires. No printing writes
   -- one; the doctored Fabrication Modules prove the lint is not vacuous.
-  Spec.it s "CR 122.1 no card writes a player's counter kind on a trigger no player placement reaches" $ do
+  Spec.it s "no card writes a player's counter kind on a trigger no player placement reaches" $ do
     ps <- S.allPrintings s corpus
     fabrication <- S.printingOf s registry "Fabrication Module"
     let face = S.combinedFace fabrication
