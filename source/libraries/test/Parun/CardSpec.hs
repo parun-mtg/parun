@@ -18,6 +18,7 @@ module Parun.CardSpec where
 -- triggered ability's effects (Card.allEffects only reaches the spell).
 -- whole card written by somebody else and so an independent witness to the
 
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.List as List
@@ -214,6 +215,7 @@ import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterLossR as CounterLossR
+import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterPattern as CounterPattern
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.CounterR as CounterR
@@ -2101,6 +2103,23 @@ modeBranchesOffend mode =
                 || (not random && OrElse.count orElse /= 1)
                 || (random && (OrElse.villainous orElse || OrElse.chooser orElse /= PlayerRef.Relative PlayerRelation.You))
    in any offends indexed
+
+-- CR 603.2: the counter triggers a trigger condition holds, through AnyOf.
+counterTriggersOf :: TriggerCondition.TriggerCondition -> [CounterTrigger.CounterTrigger]
+counterTriggersOf condition = case condition of
+  TriggerCondition.CountersChange counterTrigger -> [counterTrigger]
+  TriggerCondition.AnyOf conditions -> concatMap counterTriggersOf conditions
+  _ -> []
+
+-- CR 122.1: does a counter trigger name a player's counter kind where no
+-- player placement can reach it -- a Self holder, a holder admitting no
+-- player, or a removal?
+playerKindUnreached :: CounterTrigger.CounterTrigger -> Bool
+playerKindUnreached counterTrigger = case CounterTrigger.kind counterTrigger of
+  Right _ -> False
+  Left _ -> case (CounterTrigger.motion counterTrigger, CounterTrigger.holder counterTrigger) of
+    (CounterMotion.Put _, CounterHolder.Permanent _ (Just _)) -> False
+    _ -> True
 
 -- CR 603.2h: does a "Do this only once each turn" name a clause one of its
 -- ability's modes lacks? Parun.Engine.Resolve spends the limit when the named
@@ -7191,6 +7210,30 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (any (\a -> TriggeredAbility.checked a == InterveningCheck.OnTriggerOnly) (triggers face) && not (offending face)) "Quakebringer's checked condition is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a check with no condition"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 122.1: a player's counter kind is put on a player alone, so a counter
+  -- trigger naming one on the Left watches a player-admitting holder's
+  -- placement (Parun.Engine.Event.Match's admitsPlayerKind); a Self holder, a
+  -- holder admitting no player, or a removal never fires. No printing writes
+  -- one; the doctored Fabrication Modules prove the lint is not vacuous.
+  Spec.it s "CR 122.1 no card writes a player's counter kind on a trigger no player placement reaches" $ do
+    ps <- S.allPrintings s corpus
+    fabrication <- S.printingOf s registry "Fabrication Module"
+    let face = S.combinedFace fabrication
+        triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
+        watched = concatMap (counterTriggersOf . TriggeredAbility.condition) . triggers
+        offending = any playerKindUnreached . watched
+        doctor g = face {Face.triggeredAbilities = [a {TriggeredAbility.condition = g (TriggeredAbility.condition a)} | a <- Face.triggeredAbilities face]}
+        rewrite g condition = case condition of
+          TriggerCondition.CountersChange counterTrigger -> TriggerCondition.CountersChange (g counterTrigger)
+          _ -> condition
+        selfHeld = rewrite (\t -> t {CounterTrigger.holder = CounterHolder.Self})
+        offenders = filter (anyFace offending . Printing.card) ps
+    Spec.assertBool s (any (Either.isLeft . CounterTrigger.kind) (watched face) && not (offending face)) "Fabrication Module's energy on its controller is accepted"
+    Spec.assertBool s (offending (doctor selfHeld)) "a Self holder is rejected"
+    Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.holder = CounterHolder.Permanent (Filter.Type.And []) Nothing})))) "a holder admitting no player is rejected"
+    Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.motion = CounterMotion.Removed})))) "a removal is rejected"
+    Spec.assertBool s (offending (doctor (\c -> TriggerCondition.AnyOf [selfHeld c]))) "one inside an AnyOf is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 701.46a: an adapting face writes Effect.Adapt, the one arm reading
   -- PlayerEffect.AdaptIgnoringCounters (Biomancer's Familiar), never a
