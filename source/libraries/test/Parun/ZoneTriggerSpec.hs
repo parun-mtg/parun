@@ -82,6 +82,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.ClassLevel as ClassLevel
@@ -148,6 +149,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -2076,9 +2078,13 @@ representativeEvents cond =
         -- as well as for the ordinary burial.
         --
         -- The event carries the cause the condition narrows to, so a devour row
-        -- (Kresh the Bloodbraided Avatar) is offered a sacrifice it admits.
+        -- (Kresh the Bloodbraided Avatar) is offered a sacrifice it admits, and
+        -- the cast a cast-keyword row names (Foul Emissary).
         TriggerCondition.PermanentSacrificed t ->
-          let sacrificed = GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed S.alice departed (Maybe.fromMaybe SacrificeCause.Ordinary (SacrificeTrigger.cause t)))
+          let underWay = case SacrificeTrigger.whileCasting t of
+                Just (KeywordDesignator.OfKeyword keyword) -> [CastUnderWay.MkCastUnderWay S.alice (Set.singleton keyword)]
+                _ -> []
+              sacrificed = GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed S.alice departed (Maybe.fromMaybe SacrificeCause.Ordinary (SacrificeTrigger.cause t)) underWay)
            in (buried, sacrificed) :| [noTable sacrificed]
         -- CR 603.3b's own event, and the only one this condition admits. The
         -- pair does NOT actually match here -- `departed` projects as no Saga on
@@ -2522,12 +2528,14 @@ everyTriggerCondition =
     -- one of them would go unseen if only one were listed. Vengeful Tracker
     -- prints the Opponent form and Mayhem Devil the AnyPlayer one. The
     -- OneOrMore row (Camellia, the Seedmiser) stamps a different set.
-    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And [])) Batching.EachOccurrence Nothing),
-    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.Opponent (Filter.Type.And [])) Batching.EachOccurrence Nothing),
-    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.AnyPlayer (Filter.Type.And [])) Batching.EachOccurrence Nothing),
-    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And [])) Batching.OneOrMore Nothing),
+    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And [])) Batching.EachOccurrence Nothing Nothing),
+    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.Opponent (Filter.Type.And [])) Batching.EachOccurrence Nothing Nothing),
+    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.AnyPlayer (Filter.Type.And [])) Batching.EachOccurrence Nothing Nothing),
+    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And [])) Batching.OneOrMore Nothing Nothing),
     -- CR 702.82b's "is devoured" (Kresh the Bloodbraided Avatar).
-    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And [])) Batching.EachOccurrence (Just SacrificeCause.Devour)),
+    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And [])) Batching.EachOccurrence (Just SacrificeCause.Devour) Nothing),
+    -- CR 601.2's "while casting a spell with [keyword]" (Foul Emissary).
+    TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.And [])) Batching.EachOccurrence Nothing (Just (KeywordDesignator.OfKeyword Keyword.Type.Flying))),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.SagaFinalChapter ChapterMoment.Triggers) PlayerRelation.You),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.SagaFinalChapter ChapterMoment.Resolves) PlayerRelation.You),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch WatchedAbility.CausedByOwnAttack PlayerRelation.You),

@@ -69,6 +69,7 @@ import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
@@ -2392,10 +2393,16 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
   --
   -- A narrowed cause is CR 702.82b's "is devoured" (Kresh the Bloodbraided
   -- Avatar): only the sacrifices a devour row made, which the event carries.
-  TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn relation f) _ cause) -> case event of
+  --
+  -- A cast keyword is CR 601.2's "while casting a spell with [keyword]" (Foul
+  -- Emissary): a spell the trigger's controller was casting as the sacrifice
+  -- happened, with that keyword then, whatever made the sacrifice -- the card's
+  -- ruling names Ashnod's Altar activated mid-cast.
+  TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn relation f) _ cause whileCasting) -> case event of
     GameEvent.PermanentSacrificed ev
       | PlayerRelation.holds (Game.teams gs) relation you (PermanentWasSacrificed.player ev),
-        all (== PermanentWasSacrificed.cause ev) cause ->
+        all (== PermanentWasSacrificed.cause ev) cause,
+        all (\designator -> any (\spell -> CastUnderWay.player spell == you && any (Keyword.designates designator) (CastUnderWay.keywords spell)) (PermanentWasSacrificed.whileCasting ev)) whileCasting ->
           let victim = PermanentWasSacrificed.permanent ev
            in case Projection.viewWithLastKnown victim gs victim of
                 Nothing -> False

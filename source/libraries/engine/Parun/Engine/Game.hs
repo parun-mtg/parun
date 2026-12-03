@@ -601,6 +601,7 @@ blankScratch =
       Scratch.rethrowRequested = False,
       Scratch.rerolling = Set.empty,
       Scratch.activating = [],
+      Scratch.casting = [],
       Scratch.replacementAcquisitions = Map.empty,
       Scratch.substituting = Map.empty
     }

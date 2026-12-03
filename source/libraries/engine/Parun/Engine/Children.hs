@@ -1835,7 +1835,7 @@ triggerConditionChildren c condition = case condition of
     CrewRole.Vehicle frequency -> fmap (TriggerCondition.Crews . CrewRole.Vehicle) (triggerFrequency c HistoryRead.Crews frequency)
     CrewRole.Crewer _ -> pure condition
     CrewRole.Enlister -> pure condition
-  TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause) -> fmap (\renamed -> TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger renamed batching cause)) (playerActsOnChildren c acts)
+  TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause whileCasting) -> fmap TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger <$> playerActsOnChildren c acts <*> pure batching <*> pure cause <*> traverse (triggerDesignator c) whileCasting)
   TriggerCondition.AbilityWatch _ -> pure condition
   TriggerCondition.PlayerBecomesMonarch _ -> pure condition
   TriggerCondition.LosesControl subject -> case subject of

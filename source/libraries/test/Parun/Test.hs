@@ -177,6 +177,7 @@ import qualified Parun.Codec.CastObligationSpec
 import qualified Parun.Codec.CastOfferSpec
 import qualified Parun.Codec.CastOriginSpec
 import qualified Parun.Codec.CastRepetitionSpec
+import qualified Parun.Codec.CastUnderWaySpec
 import qualified Parun.Codec.CastWindowSpec
 import qualified Parun.Codec.CastingPermissionSpec
 import qualified Parun.Codec.CastingRestrictionSpec
@@ -1939,6 +1940,7 @@ spec s dataRoot reference corpus = do
   Parun.Codec.TappedForManaTriggerSpec.spec s
   Parun.Codec.TappedPermanentSpec.spec s
   Parun.Codec.PermanentWasSacrificedSpec.spec s
+  Parun.Codec.CastUnderWaySpec.spec s
   Parun.Codec.PermissionCostSpec.spec s
   Parun.Codec.PermissionLimitSpec.spec s
   Parun.Codec.PermissionPoolSpec.spec s

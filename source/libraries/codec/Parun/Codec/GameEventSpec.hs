@@ -565,7 +565,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     Common.assertCodec
       s
       GameEvent.codec
-      (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 6) SacrificeCause.Ordinary))
+      (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 6) SacrificeCause.Ordinary []))
       " {\"type\":\"PermanentSacrificed\",\"value\":{\"player\":0,\"permanent\":6}} "
   -- CR 603.3b: the ability's source (CR 113.7), its controller as it triggered
   -- (CR 603.3a) and the condition that says which ability it was.

@@ -235,7 +235,7 @@ instructionSpec s registry = Spec.describe s "Instruction" $ do
     Spec.assertBool s (S.onBattlefield stolen after) "CR 101.3: the instruction is ignored"
     Spec.assertBool
       s
-      (notElem (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed S.alice stolen SacrificeCause.Ordinary)) (S.eventsOf after))
+      (notElem (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed S.alice stolen SacrificeCause.Ordinary [])) (S.eventsOf after))
       "and no sacrifice was recorded"
   -- The control leg, and the one that proves the case above is about the
   -- prohibition rather than about a trigger that never fires: the SAME board with
@@ -249,7 +249,7 @@ instructionSpec s registry = Spec.describe s "Instruction" $ do
     Spec.assertBool s (not (S.onBattlefield his after)) "bob sacrifices his own creature"
     Spec.assertBool
       s
-      (elem (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed S.bob his SacrificeCause.Ordinary)) (S.eventsOf after))
+      (elem (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed S.bob his SacrificeCause.Ordinary [])) (S.eventsOf after))
       "and the sacrifice was recorded"
 
 -- CR 305.7 as Parun.Engine.ObjectRestriction reads it, which is the gate

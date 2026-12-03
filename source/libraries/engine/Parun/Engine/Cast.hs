@@ -3281,7 +3281,9 @@ castSpellWith perform timed offered applied widened pid oid name facing = Event.
                  in PlayerEffect.prohibitsAtManaValue pid oid manaValue board
                       || not (PlayerEffect.admitsAtManaValue pid permission oid manaValue board)
                       || (timed && flashRefusedAt pid oid name candidate lapsed manaValue board)
-          castProposed perform spending pid oid sid face castFrom preparedFor keywordsBefore candidates spent permissions (riders sid) (candidateAllowed pid oid proposed) refusedAt (ownPlayPermission [Zone.Exile, Zone.Graveyard] offered pid oid held) before
+          -- CR 601.2: from here to CR 601.2i the spell is being cast
+          -- (Event.casting).
+          Event.casting pid sid (castProposed perform spending pid oid sid face castFrom preparedFor keywordsBefore candidates spent permissions (riders sid) (candidateAllowed pid oid proposed) refusedAt (ownPlayPermission [Zone.Exile, Zone.Graveyard] offered pid oid held) before)
 
 -- CR 305.2a / 305.3: whether `pid` may play a land at all now -- it is their
 -- turn, and the lands they have played this turn fall short of the lands they

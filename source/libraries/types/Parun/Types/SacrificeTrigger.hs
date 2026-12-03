@@ -1,6 +1,8 @@
 module Parun.Types.SacrificeTrigger where
 
 import qualified Parun.Types.Batching as Batching
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 
@@ -15,6 +17,11 @@ data SacrificeTrigger = MkSacrificeTrigger
     -- Unprinted: Just Ordinary, a trigger on every sacrifice but a devoured
     -- one. Parun.EffectLintSpec's "no card narrows a sacrifice trigger to
     -- ordinary sacrifices" keeps it out of card data.
-    cause :: Maybe SacrificeCause.SacrificeCause
+    cause :: Maybe SacrificeCause.SacrificeCause,
+    -- | CR 601.2: only a sacrifice made while the trigger's controller is
+    -- casting a spell with this rule-702 keyword (PermanentWasSacrificed.whileCasting)
+    -- -- Foul Emissary's "while casting a spell with emerge". Nothing for every
+    -- sacrifice.
+    whileCasting :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)
