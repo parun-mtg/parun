@@ -703,8 +703,8 @@ readsAnnouncedX spell pid oid cost gs =
 -- player holding seven Plains. Off Cost.spellKeywords, as castProposed reads it.
 payableCostAt :: Maybe (Seq.Seq ModeIndex.ModeIndex) -> Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAt modes x extra spending narrowing spell pid oid gs =
-  let pcs = Projection.projectAll gs
-   in payableCostAtGiven modes pcs (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Projection.controlGrants gs) pcs pid gs) x extra spending narrowing spell pid oid gs
+  let (pcs, off) = Projection.projectBoard gs
+   in payableCostAtGiven modes pcs (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Projection.controlGrants gs) pcs off pid gs) x extra spending narrowing spell pid oid gs
 
 -- `payableCost` with the board's projection and CR 601.2g supply sweep handed
 -- in, so an enumeration over a hand builds the projection once (#435).
@@ -2310,7 +2310,7 @@ castableUnderHeld shared pid oid name facing gs =
           && maybe False (\card -> length (Card.Type.faces card) == 1) (Game.cardOf oid gs)
       payable castFor among extra spending narrowing spell board cost = case shared of
         Just (grants, pcs, swept) ->
-          let own = Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid board)) grants pcs pid board
+          let own = Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid board)) grants pcs (Projection.projectOffBoard board) pid board
            in payableCostGiven among pcs (if sharesSweep castFor then Maybe.fromMaybe own swept else own) extra spending narrowing spell pid oid board cost
         Nothing -> payableCost among Nothing extra spending narrowing spell pid oid board cost
       -- CR 601.3, CR 601.2c and CR 601.2b, asked TOGETHER and per candidate,

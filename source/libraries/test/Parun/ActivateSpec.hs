@@ -4275,7 +4275,7 @@ hoistMixedBoard printings n =
 threadedGate :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> GameState.GameState -> Bool
 threadedGate pid oid ability gs =
   let board = Snapshot.whole gs
-   in Activatable.activatableGiven (Target.poolsOf board gs) (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) pid gs) pid oid ability gs
+   in Activatable.activatableGiven (Target.poolsOf board gs) (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) pid oid ability gs
 
 -- Action.legalActions' two ACTIVATION lists rebuilt out of the plain per-call
 -- wrappers, which hoist nothing: Activatable.activatable projects each object for

@@ -34,7 +34,7 @@ data Snapshot = MkSnapshot
     -- demand (Projection.projectGiven's fallback).
     projected :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics,
     -- Every object off the battlefield, each projected against one gather
-    -- when first read (Projection.projectEach, #6472).
+    -- when first read (Projection.projectOffBoard, #6472).
     offBoard :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics,
     grants :: [Projection.ControlGrant],
     -- Projection.viewsOf's answer, read off `projected` for a permanent.

@@ -2,6 +2,7 @@ module Parun.Engine.Action where
 
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewL ((:<)))
 import qualified Data.Sequence as Seq
@@ -39,6 +40,7 @@ import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -101,13 +103,14 @@ import qualified Parun.Types.Zone as Zone
 -- turned up first by CR 406.3a's Cast.turnedUpForPlay: a land exiled face down
 -- is face up by the time it is played.
 playableLands :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName)]
-playableLands pid gs = [(oid, mName) | (oid, mName, _) <- landPlays (PlayerEffect.applying pid gs) pid gs]
+playableLands pid gs = [(oid, mName) | (oid, mName, _) <- landPlays (Projection.projectOffBoard gs) (PlayerEffect.applying pid gs) pid gs]
 
 -- playableLands, each play saying whether it is made as a copy (True), whose
--- timing Cast.playAsCopyCandidates has already asked. `effects` is `pid`'s
--- PlayerEffect.applying list on `gs`.
-landPlays :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName, Bool)]
-landPlays effects pid gs =
+-- timing Cast.playAsCopyCandidates has already asked. `offBoard` is a
+-- Projection.projectOffBoard map of `gs`, and `effects` is `pid`'s
+-- PlayerEffect.applying list on it.
+landPlays :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName, Bool)]
+landPlays offBoard effects pid gs =
   let playable oid = case (Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
         (Just obj, Just card) ->
           let native =
@@ -156,11 +159,9 @@ landPlays effects pid gs =
       -- CR 601.3 / 305.1: per card too, the permission being an ability the
       -- card has where it lies (CastingPermission.PlayFromGraveyard), so it is
       -- read through the projection and a layer-6 removal takes it away.
-      -- Against ONE gather for the whole graveyard rather than one per card
-      -- (#6472).
+      -- Against `offBoard`'s ONE gather rather than one per card (#6472).
       graveyard = Game.zoneMembers Zone.Graveyard pid gs
-      buried = Projection.projectEach (Set.fromList graveyard) gs
-      fromGraveyard = filter (\oid -> PlayerEffect.mayPlayFromOwnGraveyard buried PermissionVerb.Play pid oid gs) graveyard
+      fromGraveyard = filter (\oid -> PlayerEffect.mayPlayFromOwnGraveyard offBoard PermissionVerb.Play pid oid gs) graveyard
       -- Every card here is open whichever land face it is played as.
       open = Set.fromList (fromHand <> fromGranted <> fromPermission <> fromMayhem <> fromGraveyard)
       -- CR 400.11: the cards outside the game Event.offerOutside stood in
@@ -240,7 +241,7 @@ legalMenu pid gs =
       -- timing is the copy's, asked by Cast.playAsCopyCandidates before
       -- playableLands offers it.
       landTimingOk (oid, mName, asCopy) = asCopy || Cast.landTimingOk pid oid (fmap (Game.resolveFace mName) (Game.cardOf oid gs)) (Cast.asPlayed oid mName gs)
-      lands = if canPlayLand then [Action.Play oid mName | play@(oid, mName, _) <- landPlays rows pid gs, landTimingOk play] else []
+      lands = if canPlayLand then [Action.Play oid mName | play@(oid, mName, _) <- landPlays offBoard rows pid gs, landTimingOk play] else []
       -- CR 709.3: one action per castable HALF, so choosing a half is choosing
       -- an action and the engine never asks which one. CR 702.37d adds one more
       -- per half with morph, for the same reason: casting face down is a second
@@ -418,12 +419,12 @@ legalMenu pid gs =
       -- each source's supplies with it (Mana.Sources), measured once for every
       -- ability whose cost has mana. The capacity carries a third, the one
       -- CR 118.3's read of a mana-eating route pays from (#9296).
-      capacity = Cost.manaActivationsFor grants (Target.activationProhibitionRows pools) rows pcs pid gs
-      manaSources = Cost.activationManaSourcesGiven capacity grants pcs rows pid gs
-      supplySources = Cost.supplyManaSourcesGiven capacity grants pcs pid gs
+      capacity = Cost.manaActivationsFor grants (Target.activationProhibitionRows pools) rows pcs offBoard pid gs
+      manaSources = Cost.activationManaSourcesGiven capacity grants pcs offBoard rows pid gs
+      supplySources = Cost.supplyManaSourcesGiven capacity grants pcs offBoard pid gs
       -- The same supply list is each cast's own wherever CR 601.2a's move
       -- leaves it as it is (Cast.castableUnderHeld).
-      castSupply = if Cost.castMoveQuiet rows grants pcs pid gs then Just supplySources else Nothing
+      castSupply = if Cost.castMoveQuiet rows grants pcs offBoard pid gs then Just supplySources else Nothing
       -- ONE set of base target pools for the whole enumeration, for the same
       -- reason: CR 115's candidate set for a Pool is a function of `gs` alone
       -- (Target.Pools), so building one per slot per ability walked the
