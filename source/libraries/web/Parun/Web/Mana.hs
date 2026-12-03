@@ -6,6 +6,7 @@ module Parun.Web.Mana where
 import qualified Data.Char as Char
 import qualified Data.Text as Text
 import qualified Numeric
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Web.Attribute as Attribute
@@ -20,7 +21,7 @@ rich t =
    in case Text.uncons rest of
         Nothing -> plain
         Just (opening, afterOpening) ->
-          let (inside, closing) = Text.breakOn (Text.singleton (if opening == '{' then '}' else ']')) afterOpening
+          let (inside, closing) = Text.Extra.breakOn (Text.singleton (if opening == '{' then '}' else ']')) afterOpening
               drawn = if opening == '{' then braced inside else loyalty inside
            in case drawn of
                 Just html | not (Text.null closing) -> plain <> [html] <> rich (Text.drop 1 closing)
@@ -147,7 +148,7 @@ drawing inside =
         Nothing | not (Text.null letters), Text.all Char.isDigit letters -> Just (plain (MkLetters letters))
         part -> part
       phyrexian letters = fmap (\(MkPart tint _) -> MkPart tint (MkMotif MkPhyrexian)) (coloured letters)
-   in case Text.splitOn (Text.pack "/") upper of
+   in case Text.Extra.splitOn (pure '/') upper of
         [one]
           | Just part <- coloured one -> MkWhole part
           | Just motif <- standalone one -> MkWhole (plain (MkMotif motif))
@@ -233,6 +234,6 @@ spoken inside =
         'H' : colour | Just _ <- coloured (Text.pack colour) -> Text.pack "half " <> word (Text.pack colour)
         _ -> part <> Text.pack " generic"
       choice = Text.intercalate (Text.pack " or ") . fmap word
-   in case reverse (Text.splitOn (Text.pack "/") (Text.toUpper inside)) of
+   in case reverse (Text.Extra.splitOn (pure '/') (Text.toUpper inside)) of
         p : colours@(_ : _) | p == Text.pack "P" -> Text.pack "Phyrexian " <> choice (reverse colours)
         parts -> choice (reverse parts)

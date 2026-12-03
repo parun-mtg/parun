@@ -6,6 +6,7 @@ module Parun.Web.Rejoin where
 
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 
@@ -56,7 +57,7 @@ update event value screen = case event of
 -- | The host's code in what the guest pasted: the link's fragment, or the
 -- code itself.
 offerIn :: Text.Text -> Text.Text
-offerIn = Text.strip . snd . Text.breakOnEnd (Text.pack "#") . Text.strip
+offerIn = Text.strip . snd . Text.Extra.breakOnEnd (Text.pack "#") . Text.strip
 
 view :: Rejoin -> Html.Html Event
 view screen =

@@ -57,6 +57,7 @@ import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as SubtypeEngine
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
@@ -8535,7 +8536,7 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a choice that binds a reserved slot" $ do
     json <- S.committedJson dataRoot "sirens-call.json"
     let misnamed :: Text.Text
-        misnamed = Text.replace (Text.pack "\"namedPlayer\"") (Text.pack "\"thatPlayer\"") json
+        misnamed = Text.Extra.replace ('"' :| "namedPlayer\"") (Text.pack "\"thatPlayer\"") json
         faceOf text = either (Left . Text.unpack) (Right . Card.combined) (Registry.parseCard (TextEncoding.encodeUtf8 text))
     Spec.assertEqWith
       s
@@ -8548,7 +8549,7 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a fixed amount bound to a reserved slot" $ do
     json <- S.committedJson dataRoot "imminent-doom.json"
     let misnamed :: Text.Text
-        misnamed = Text.replace (Text.pack "\"doomCounters\"") (Text.pack "\"thatMuch\"") json
+        misnamed = Text.Extra.replace ('"' :| "doomCounters\"") (Text.pack "\"thatMuch\"") json
         faceOf text = either (Left . Text.unpack) (Right . Card.combined) (Registry.parseCard (TextEncoding.encodeUtf8 text))
     Spec.assertEqWith
       s

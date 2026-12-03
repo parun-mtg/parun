@@ -1,12 +1,14 @@
 module Parun.Web.DecksSpec where
 
 import qualified Data.Either as Either
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
@@ -30,7 +32,7 @@ spec s = Spec.describe s "Parun.Web.Decks" $ do
     Spec.it s "puts My decks first and switches tab on a tap" $ do
       let page = Decks.view (screen Nothing)
           tabs :: [Text.Text]
-          tabs = Text.splitOn (Text.pack "role=\"tab\"") (Html.toText page)
+          tabs = Text.Extra.splitOn ('r' :| "ole=\"tab\"") (Html.toText page)
       Spec.assertEqWith s "order" (fmap (Text.isInfixOf (Text.pack "My decks")) (drop 1 tabs)) [True, False]
       Spec.assertEqWith s "tap" (tapping "Precons" (screen Nothing)) (Just (Decks.MkBrowse (DeckBrowser.MkShelf DeckBrowser.MkPrecons)))
 

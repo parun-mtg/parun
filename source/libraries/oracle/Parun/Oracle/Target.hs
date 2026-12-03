@@ -4,11 +4,13 @@ module Parun.Oracle.Target where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.AgainstSlot as AgainstSlot
@@ -194,15 +196,12 @@ amounts context q = case q of
     -- "for each artifact and/or creature card in your graveyard") or of
     -- permanents (Honored Dreyleader's "for each other Squirrel and/or Food you
     -- control").
-    let inclusive = [Text.replace orWord (Text.pack " and/or ") one | Text.isInfixOf orWord one]
-        orWord = Text.pack " or "
+    let inclusive = [replaced | let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") one, replaced /= one]
         -- Free: a plural instant-or-sorcery count reads "and" (Enigma Drake's
         -- power, Cosmic Epiphany's draw), and so may a singular one (Tribute
         -- to Urborg's "for each instant and sorcery card").
-        spells = Text.pack "instant or sorcery cards"
-        jointly = [Text.replace spells (Text.pack "instant and sorcery cards") many | Text.isInfixOf spells many]
-        spell = Text.pack "instant or sorcery card"
-        each' = [Text.replace spell (Text.pack "instant and sorcery card") one | Text.isInfixOf spell one]
+        jointly = [replaced | let replaced = Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and sorcery cards") many, replaced /= many]
+        each' = [replaced | let replaced = Text.Extra.replace ('i' :| "nstant or sorcery card") (Text.pack "instant and sorcery card") one, replaced /= one]
     fmap (\o -> MkAmount (ForEach 1 o) ms) (one : inclusive <> each') <> fmap (\m -> MkAmount (EqualTo (Text.pack "the number of " <> m)) ms) (many : jointly)
   Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal f) (Quantity.Count c)))
     | f > 1 -> do
@@ -449,8 +448,7 @@ object context determiner ref = case ref of
         text <- Filter.describe Filter.Plural permanent (Filter.merge p (Filter.MkPhrase [] [card] [from]))
         -- Free: kinds disjoined read "and" (Brilliant Restoration's "all
         -- artifact and enchantment cards").
-        let orWord = Text.pack " or "
-            jointly = [Text.replace orWord (Text.pack " and ") text | Text.isInfixOf orWord text]
+        let jointly = [replaced | let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and ") text, replaced /= text]
         [MkReference (Text.pack "all " <> t) [] Filter.Plural [] | t <- text : jointly]
   ObjectRef.ChosenPermanents c
     | ChosenPermanents.chooser c == PlayerRef.Relative PlayerRelation.You && ChosenPermanents.zone c == Zone.Battlefield && Set.null (ChosenPermanents.ownZones c) && Maybe.isNothing (ChosenPermanents.total c) && ChosenPermanents.selection c == CardSelection.ByChoice && Set.null (ChosenPermanents.differentIn c) -> do
@@ -673,20 +671,20 @@ counted c one many = concatMap andOr $ case c of
 -- Alacria's "up to two target Mounts and/or Vehicles").
 andOr :: (Text.Text, Filter.Number) -> [(Text.Text, Filter.Number)]
 andOr (words', Filter.Plural)
-  | Text.isInfixOf orCards words' = [(words', Filter.Plural), (Text.replace orCards (Text.pack "instant and/or sorcery cards") words', Filter.Plural)]
-  | (before, after) <- Text.breakOnEnd (Text.pack "target ") words',
+  | let replaced = Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and/or sorcery cards") words',
+    replaced /= words' =
+      [(words', Filter.Plural), (replaced, Filter.Plural)]
+  | (before, after) <- Text.Extra.breakOnEnd (Text.pack "target ") words',
     not (Text.null before),
-    Text.isInfixOf orWord after,
+    let replaced = Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") after,
+    replaced /= after,
     Text.isInfixOf (Text.pack " cards") after =
-      [(words', Filter.Plural), (before <> Text.replace orWord (Text.pack " and/or ") after, Filter.Plural)]
-  | (before, after) <- Text.breakOnEnd (Text.pack "target ") words',
+      [(words', Filter.Plural), (before <> replaced, Filter.Plural)]
+  | (before, after) <- Text.Extra.breakOnEnd (Text.pack "target ") words',
     not (Text.null before),
-    Text.isInfixOf andWord after =
-      [(words', Filter.Plural), (before <> Text.replace andWord (Text.pack " and/or ") after, Filter.Plural)]
-  where
-    andWord = Text.pack " and "
-    orCards = Text.pack "instant or sorcery cards"
-    orWord = Text.pack " or "
+    let replaced = Text.Extra.replace (' ' :| "and ") (Text.pack " and/or ") after,
+    replaced /= after =
+      [(words', Filter.Plural), (before <> replaced, Filter.Plural)]
 andOr other = [other]
 
 -- | Which graveyards cards are in, as words after their noun: "from your

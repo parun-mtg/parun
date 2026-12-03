@@ -7,9 +7,11 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Keyword as Keyword.Oracle
@@ -368,7 +370,7 @@ defining context power toughness pt = do
   -- Free: a count over several card types reads "and/or" (Shambling Suit's
   -- "artifacts and/or enchantments you control").
   let sentence = Prose.sentence (Target.possessive (Target.self context) <> Text.pack " " <> subject <> Text.pack " equal to " <> e)
-  let alternative = Text.replace (Text.pack "artifacts and enchantments") (Text.pack "artifacts and/or enchantments") sentence
+  let alternative = Text.Extra.replace ('a' :| "rtifacts and enchantments") (Text.pack "artifacts and/or enchantments") sentence
   sentence : [alternative | alternative /= sentence]
 
 -- | Static abilities restricting how permanents attack and block (CR

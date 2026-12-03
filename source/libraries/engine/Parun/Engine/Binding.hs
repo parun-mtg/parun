@@ -12,6 +12,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Read as Text.Read
 import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
@@ -617,7 +618,7 @@ acquiredSource name = do
 -- undone: its own name, or Nothing for an unnamed one.
 asWritten :: Maybe AbilityName.AbilityName -> Maybe AbilityName.AbilityName
 asWritten name = case name of
-  Just n | isAcquired n -> case Text.breakOn (Text.pack "/") (AbilityName.unwrap n) of
+  Just n | isAcquired n -> case Text.Extra.breakOn (Text.pack "/") (AbilityName.unwrap n) of
     (_, rest) | Text.null rest -> Nothing
     (_, rest) -> Just (AbilityName.MkAbilityName (Text.drop 1 rest))
   _ -> name

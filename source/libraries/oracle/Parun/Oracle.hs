@@ -20,6 +20,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Continuous as Continuous
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Effect as Effect
@@ -295,7 +296,7 @@ triggered context creature t
       -- it (Insight), and a draw step's draws "an additional card" (Howling
       -- Mine).
       kept <- stated : [Text.pack "You " <> Prose.decapitalise stated | Text.isPrefixOf (Text.pack "Draw ") stated]
-      effect <- kept : [Text.replace (Text.pack " a card") (Text.pack " an additional card") kept | Trigger.drawStep (TriggeredAbility.condition t)]
+      effect <- kept : [Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept | Trigger.drawStep (TriggeredAbility.condition t)]
       let named' = Text.isPrefixOf (Target.self after) effect && Target.self after /= Text.pack "it"
       -- An ability word heads an ability whose effect ends in its condition
       -- (Old-Growth Educator's Infusion), as it heads an intervening "if".
@@ -315,7 +316,7 @@ trailingWord effect = case conditions of
     conditions =
       [ c
       | joint <- [Text.pack " if ", Text.pack " unless "],
-        let (before, condition) = Text.breakOnEnd joint effect,
+        let (before, condition) = Text.Extra.breakOnEnd joint effect,
         not (Text.null before),
         Just c <- [Text.stripSuffix (Text.pack ".") condition]
       ]

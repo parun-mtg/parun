@@ -13,6 +13,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Codec.Keyword
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -125,8 +126,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
           _ -> False
         keywords = Set.fromList [k | (_, Right card) <- corpus, face <- NonEmpty.toList (Card.faces card), k <- Map.keys (Face.keywords face), not (excluded k)]
         lines' = [(k, Text.toLower p) | k <- Set.toList keywords, [p] <- [Keyword.printed Text.empty k], payloaded (Text.toLower p)]
-        payloaded :: (Stack.HasCallStack) => Text.Text -> Bool
-        payloaded line = case Text.breakOnEnd (Text.pack " ") line of
+        payloaded :: Text.Text -> Bool
+        payloaded line = case Text.Extra.breakOnEnd (Text.pack " ") line of
           (name, payload) -> Text.all (\c -> Char.isLetter c || c `elem` " -") name && not (Text.null payload) && Text.all (\c -> Char.isAlphaNum c || c `elem` "{}/\8212") payload && Text.any (\c -> Char.isDigit c || c == '{') payload
     Spec.assertBool s (length lines' > 50) "too few payload keywords in the pool"
     Spec.assertEq s [(show k, line) | (k, line) <- lines', Ingest.keyword line /= Right k] []

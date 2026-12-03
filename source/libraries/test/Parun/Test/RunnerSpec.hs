@@ -13,6 +13,7 @@ import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Key as Key
@@ -75,13 +76,13 @@ spec s = Spec.describe s "Parun.Test.Runner" $ do
       case reported of
         [l] -> do
           Spec.assertBool s (Text.isPrefixOf (Text.pack "FAIL asserts: boom\n  CallStack") l) $ "unexpected line: " <> Text.unpack l
-          Spec.assertBool s (Text.isInfixOf (Text.pack "Parun/Test/RunnerSpec.hs") $ Text.replace (Text.pack "\\") (Text.pack "/") l) $ "no call site: " <> Text.unpack l
+          Spec.assertBool s (Text.isInfixOf (Text.pack "Parun/Test/RunnerSpec.hs") $ Text.Extra.replace (pure '\\') (Text.pack "/") l) $ "no call site: " <> Text.unpack l
         _ -> Spec.assertFailure s $ "expected one line, got " <> show reported
     Spec.it s "leaves out the frames inside Parun.Spec" $ do
       cases <- collect . Spec.it r "asserts" $ Spec.assertEq r 'a' 'b'
       sink <- IORef.newIORef []
       _ <- Runner.run (failuresInto sink) Config.initial (Foldable.toList cases)
-      reported <- fmap (Text.replace (Text.pack "\\") (Text.pack "/")) <$> IORef.readIORef sink
+      reported <- fmap (Text.Extra.replace (pure '\\') (Text.pack "/")) <$> IORef.readIORef sink
       Spec.assertBool s (any (Text.isInfixOf $ Text.pack "Parun/Test/RunnerSpec.hs") reported && not (any (Text.isInfixOf $ Text.pack "Parun/Spec.hs") reported)) $ "unexpected frames: " <> show reported
     Spec.it s "starts no case after a failure under --fail-fast" $ do
       cases <- collect $ do

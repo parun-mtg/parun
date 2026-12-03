@@ -1,10 +1,12 @@
 module Parun.Web.ManaSpec where
 
 import qualified Data.ByteString as ByteString
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
@@ -16,7 +18,7 @@ spec s = Spec.describe s "Parun.Web.Mana" $ do
   Spec.it s "the sprite in index.html draws exactly the motifs" $ do
     page <- ByteString.readFile "source/web/index.html" >>= either (fail . show) pure . Encoding.decodeUtf8'
     let drawn :: Set.Set Text.Text
-        drawn = Set.fromList [name | rest <- drop 1 (Text.splitOn (Text.pack "<symbol id=\"") page), let name = Text.takeWhile (/= '"') rest, Text.pack "ms-" `Text.isPrefixOf` name]
+        drawn = Set.fromList [name | rest <- drop 1 (Text.Extra.splitOn ('<' :| "symbol id=\"") page), let name = Text.takeWhile (/= '"') rest, Text.pack "ms-" `Text.isPrefixOf` name]
     Spec.assertEq s drawn (Set.fromList (fmap Mana.motifId [minBound .. maxBound]))
 
   Spec.describe s "drawing" $ do

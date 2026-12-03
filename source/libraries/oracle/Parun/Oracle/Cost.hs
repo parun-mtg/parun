@@ -9,6 +9,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.CardSelection as CardSelection
@@ -291,7 +292,7 @@ some n fallback p
 -- enchantment" (Anje's neighbours) shares one, and "an artifact or another
 -- creature" (Malevolent Noble), the "other" on the second alternative.
 articled :: Text.Text -> [Text.Text]
-articled one = case Text.splitOn (Text.pack " or ") one of
+articled one = case Text.Extra.splitOn (' ' :| "or ") one of
   [first, second] | Just rest <- Text.stripPrefix (Text.pack "other ") first -> [Text.pack "another " <> rest <> Text.pack " or " <> Prose.article second <> Text.pack " " <> second]
   [first, second] | Just rest <- Text.stripPrefix (Text.pack "other ") second -> [Prose.article first <> Text.pack " " <> first <> Text.pack " or another " <> rest]
   _ -> []
@@ -306,7 +307,7 @@ payment self named c = case (Cost.mana c, Cost.components c) of
   (mana, [one]) | maybe True (null . ManaCost.unwrap) mana -> do
     text <- component self named one
     Monad.guard (maybe False (Char.isAlpha . fst) (Text.uncons text))
-    let (verb, rest) = Text.breakOn (Text.pack " ") (Prose.decapitalise text)
+    let (verb, rest) = Text.Extra.breakOn (Text.pack " ") (Prose.decapitalise text)
     -- Free: "sacrifices a creature", or "... of their choice" (Indulgent
     -- Tormentor), the same payment.
     tail' <- rest : [rest <> Text.pack " of their choice" | CostComponent.Sacrifice {} <- [one]]

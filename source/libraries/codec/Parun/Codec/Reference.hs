@@ -4,6 +4,7 @@ import Control.Monad ((>=>))
 import qualified Data.Char as Char
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.CardName as CardName
@@ -59,7 +60,7 @@ fromText text
         | otherwise -> Right (Reference.Labelled (Label.MkLabel rest))
       Just _ -> printed Existence.Live text
   where
-    printed existence named = case Text.breakOnEnd (Text.pack "#") named of
+    printed existence named = case Text.Extra.breakOnEnd (Text.pack "#") named of
       (before, after)
         | Text.null named -> Left (Text.pack "expected a card name but got an empty string")
         | Text.null before -> Right (Reference.Printed existence (CardName.MkCardName named) 1)

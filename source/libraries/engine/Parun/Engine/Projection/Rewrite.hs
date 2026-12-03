@@ -15,6 +15,7 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.TextWord as TextWord.Engine
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Affected as Affected
@@ -524,15 +525,15 @@ rewriteTokenName from to name = case (Subtype.Type.creatureTypeWord from, Subtyp
 -- (Assembly-Worker, C'tan, Shi'ar), so those join letters into one word rather
 -- than dividing it.
 --
--- Total on the words creatureTypeWord answers, every one of which is non-empty;
--- Text.breakOn is partial on an empty needle.
+-- Terminates on the words creatureTypeWord answers, every one of which is
+-- non-empty; an empty needle matches without advancing.
 replaceWholeWord :: Text.Text -> Text.Text -> Text.Text -> Text.Text
 replaceWholeWord from to =
   let edge = maybe True notWord
       notWord c = not (Char.isAlphaNum c || c == '\'' || c == '-')
       lastChar t = if Text.null t then Nothing else Just (Text.last t)
       go acc rest =
-        let (before, match) = Text.breakOn from rest
+        let (before, match) = Text.Extra.breakOn from rest
             done = acc <> before
          in if Text.null match
               then done

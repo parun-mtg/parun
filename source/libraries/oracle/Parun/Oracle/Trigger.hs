@@ -5,9 +5,11 @@ module Parun.Oracle.Trigger where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Target as Target
@@ -248,7 +250,7 @@ event context creature c = case c of
         -- "another spell that has flash" (Slitherwisp): the article fuses with
         -- "other", and a keyword follows "that has" as well as "with".
         another = maybe plain (Text.append (Text.pack "another ")) (Text.stripPrefix (Text.pack "other ") plain)
-        thatHas = case Text.breakOn (Text.pack " with ") another of
+        thatHas = case Text.Extra.breakOn (Text.pack " with ") another of
           (before, after) | not (Text.null after) -> [before <> Text.pack " that has " <> Text.drop 6 after]
           _ -> []
     one <- plain : another : thatHas <> thats
@@ -397,7 +399,7 @@ recurring = ["Whenever", "When"]
 -- | Free: a disjunction of permanent kinds reads "or" or "and/or" (HYDRA
 -- Assault Robot's "another Villain and/or artifact you control").
 andOr :: String -> [String]
-andOr s = s : [Text.unpack (Text.replace (Text.pack " or ") (Text.pack " and/or ") (Text.pack s)) | " or " `List.isInfixOf` s]
+andOr s = s : [Text.unpack (Text.Extra.replace (' ' :| "or ") (Text.pack " and/or ") (Text.pack s)) | " or " `List.isInfixOf` s]
 
 described :: Target.Context -> Filter.Type.Filter Keyword.Keyword -> [(String, String)]
 described context f = do
@@ -685,7 +687,7 @@ counted context n comparison k = case Count.scope n of
         some <- case Monad.guard (number == Filter.Singular) >> Text.stripPrefix (Text.pack "other ") noun of
           Just others -> [Text.pack "another " <> others]
           Nothing ->
-            let parts = Text.splitOn (Text.pack " or ") noun
+            let parts = Text.Extra.splitOn (' ' :| "or ") noun
              in [before noun <> Text.pack " " <> noun] <> [Text.intercalate (Text.pack " or ") [Prose.article part <> Text.pack " " <> part | part <- parts] | number == Filter.Singular, comparison == Comparison.AtLeast, k == 1, length parts > 1]
         let denied = do
               Monad.guard (k == 0 && elem comparison [Comparison.Exactly, Comparison.AtMost])

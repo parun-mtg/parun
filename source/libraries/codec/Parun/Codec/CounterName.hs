@@ -2,6 +2,7 @@ module Parun.Codec.CounterName where
 
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.CounterKind as CounterKind
@@ -164,7 +165,7 @@ familyOf kind = case kind of
 -- | CR 122.1a's "+X/+Y" or "-X/-Y" spelling, which
 -- 'Parun.Types.CounterKind.powerToughness' already names whatever the numbers.
 powerToughnessSpelling :: Text.Text -> Bool
-powerToughnessSpelling text = case Text.splitOn (Text.pack "/") text of
+powerToughnessSpelling text = case Text.Extra.splitOn (pure '/') text of
   [power, toughness] -> signed power && signed toughness
   _ -> False
   where

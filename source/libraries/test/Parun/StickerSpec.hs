@@ -46,6 +46,7 @@ import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.MeldSpec as MeldSpec
 import qualified Parun.MutateSpec as MutateSpec
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
@@ -176,10 +177,10 @@ committedSheets dataRoot = do
   pure (Maybe.mapMaybe (\n -> Map.lookup (Text.pack n) byName) ["Night Brushwagg Ringmaster", "Slimy Burrito Illusion", "Contortionist Otter Storm", "Ancestral Hot Dog Minotaur"])
 
 -- One Oracle line, "{TK}{TK} — rest", as its ticket count and its rest.
-ticketLine :: (Stack.HasCallStack) => Text.Text -> (Natural.Type.Natural, Text.Text)
+ticketLine :: Text.Text -> (Natural.Type.Natural, Text.Text)
 ticketLine line =
-  let (cost, rest) = Text.breakOn (Text.pack " \8212 ") line
-   in (Natural.length (drop 1 (Text.splitOn (Text.pack "{TK}") cost)), Text.drop 3 rest)
+  let (cost, rest) = Text.Extra.breakOn (Text.pack " \8212 ") line
+   in (Natural.length (drop 1 (Text.Extra.splitOn ('{' :| "TK}") cost)), Text.drop 3 rest)
 
 -- Keeps every hand and records each CR 103.2d draw's candidates, answering
 -- with the LAST, pinned by position.

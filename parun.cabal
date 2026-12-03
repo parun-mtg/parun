@@ -114,6 +114,7 @@ library codec
   import: library
   build-depends:
     containers ^>={0.7, 0.8},
+    parun:extra,
     parun:json,
     parun:json-codec,
     parun:json-schema,
@@ -2489,6 +2490,8 @@ library extra
     Parun.Extra.OrdSpec
     Parun.Extra.Semigroup
     Parun.Extra.SemigroupSpec
+    Parun.Extra.Text
+    Parun.Extra.TextSpec
     Parun.Extra.Word32
     Parun.Extra.Word32Spec
     Parun.Extra.Word64
@@ -2638,6 +2641,7 @@ library oracle
   import: library
   build-depends:
     containers ^>={0.7, 0.8},
+    parun:extra,
     parun:spec,
     parun:types,
     text ^>=2.1.3,

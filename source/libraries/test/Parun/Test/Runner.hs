@@ -30,6 +30,7 @@ import qualified Parun.CommandLine as CommandLine
 import qualified Parun.Exceptions.AssertionFailed as AssertionFailed
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -221,7 +222,7 @@ failureLine t m = Text.intercalate (Text.pack "\n  ") $ Text.lines (Text.pack "F
 -- line beneath, redrawn in place with a
 -- carriage return after a failure, at the last case, and otherwise at most
 -- every tenth of a second. The caller holds the lock.
-shown :: (Stack.HasCallStack) => (Text.Text -> IO ()) -> Display.Display -> Natural.Type.Natural -> Word.Word64 -> IORef.IORef Screen -> Result -> IO ()
+shown :: (Text.Text -> IO ()) -> Display.Display -> Natural.Type.Natural -> Word.Word64 -> IORef.IORef Screen -> Result -> IO ()
 shown write how count started screen result = do
   now <- Clock.getMonotonicTimeNSec
   before <- IORef.readIORef screen
@@ -240,13 +241,13 @@ shown write how count started screen result = do
 
 -- | A failure as a GitHub Actions workflow command, which the run's page
 -- shows as an error annotation on the run's summary.
-annotation :: (Stack.HasCallStack) => Text.Text -> Text.Text -> Text.Text
+annotation :: Text.Text -> Text.Text -> Text.Text
 annotation t m = Text.pack "::error title=" <> property t <> Text.pack "::" <> escaped m
   where
-    escaped :: (Stack.HasCallStack) => Text.Text -> Text.Text
-    escaped = Text.replace (Text.pack "\n") (Text.pack "%0A") . Text.replace (Text.pack "\r") (Text.pack "%0D") . Text.replace (Text.pack "%") (Text.pack "%25")
-    property :: (Stack.HasCallStack) => Text.Text -> Text.Text
-    property = Text.replace (Text.pack ",") (Text.pack "%2C") . Text.replace (Text.pack ":") (Text.pack "%3A") . escaped
+    escaped :: Text.Text -> Text.Text
+    escaped = Text.Extra.replace (pure '\n') (Text.pack "%0A") . Text.Extra.replace (pure '\r') (Text.pack "%0D") . Text.Extra.replace (pure '%') (Text.pack "%25")
+    property :: Text.Text -> Text.Text
+    property = Text.Extra.replace (pure ',') (Text.pack "%2C") . Text.Extra.replace (pure ':') (Text.pack "%3A") . escaped
 
 -- | Blanks a progress line this wide, leaving the cursor at its start.
 erased :: Int -> Text.Text
@@ -261,13 +262,13 @@ progressLine count tally elapsed =
 
 -- | A command running only the cases that failed, one pattern each, when any
 -- did.
-rerunLine :: (Stack.HasCallStack) => [Result] -> Maybe Text.Text
+rerunLine :: [Result] -> Maybe Text.Text
 rerunLine ran = case List.sort [title r | r <- ran, Maybe.isJust (failure r)] of
   [] -> Nothing
   failing -> Just . Text.unwords $ Text.pack "Rerun the failures with: cabal run parun -- test" : foldMap (\t -> [Text.pack "-p", quoted t]) failing
   where
-    quoted :: (Stack.HasCallStack) => Text.Text -> Text.Text
-    quoted t = Text.pack "'" <> Text.replace (Text.pack "'") (Text.pack "'\\''") t <> Text.pack "'"
+    quoted :: Text.Text -> Text.Text
+    quoted t = Text.pack "'" <> Text.Extra.replace (pure '\'') (Text.pack "'\\''") t <> Text.pack "'"
 
 succeeded :: Summary -> Bool
 succeeded summary = total summary > 0 && failures summary == 0

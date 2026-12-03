@@ -13,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Mtgish as Mtgish
 import qualified Parun.Mtgish.Node as Node
@@ -236,7 +237,7 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
     Spec.assertEq s (Right ()) (accepts theVerySoilShallShake)
     Spec.assertEq s [Effect.Abandon] [e | t <- Face.triggeredAbilities (translated theVerySoilShallShake), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)), c <- Foldable.toList (Mode.clauses m), e <- Foldable.toList (Clause.effects c)]
     let other :: String
-        other = Text.unpack (Text.replace (Text.pack "\"_SingleScheme\":\"ThisScheme\"") (Text.pack "\"_SingleScheme\":\"ThatScheme\"") (Text.pack (fst theVerySoilShallShake)))
+        other = Text.unpack (Text.Extra.replace ('"' :| "_SingleScheme\":\"ThisScheme\"") (Text.pack "\"_SingleScheme\":\"ThatScheme\"") (Text.pack (fst theVerySoilShallShake)))
     Spec.assertEq s (Left (Text.pack "_SingleScheme:ThatScheme")) (accepts (other, snd theVerySoilShallShake))
 
   -- CR 701.33, CR 118.12: "you may abandon this scheme. If you do", an
@@ -394,8 +395,8 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   Spec.it s "leaves a name one event binds to the source unread" $ do
     let attacksOrDies = "{\"_Trigger\":\"Or\",\"args\":[{\"_Trigger\":\"WhenACreatureAttacks\",\"args\":{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}}},{\"_Trigger\":\"WhenAPermanentDies\",\"args\":{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}}]}"
         doctored :: String
-        doctored = Text.unpack (Text.replace (Text.pack "Trigger_ThatOtherPermanent") (Text.pack "Trigger_ThatCreature") (Text.replace (Text.pack blocksOrBlocked) (Text.pack attacksOrDies) (Text.pack (fst orneryGoblin))))
-        blocksOrBlocked = "{\"_Trigger\":\"Or\",\"args\":[{\"_Trigger\":\"WhenACreatureBlocksACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]},{\"_Trigger\":\"WhenACreatureBecomesBlockedByACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]}]}"
+        doctored = Text.unpack (Text.Extra.replace ('T' :| "rigger_ThatOtherPermanent") (Text.pack "Trigger_ThatCreature") (Text.Extra.replace blocksOrBlocked (Text.pack attacksOrDies) (Text.pack (fst orneryGoblin))))
+        blocksOrBlocked = '{' :| "\"_Trigger\":\"Or\",\"args\":[{\"_Trigger\":\"WhenACreatureBlocksACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]},{\"_Trigger\":\"WhenACreatureBecomesBlockedByACreature\",\"args\":[{\"_Permanents\":\"SinglePermanent\",\"args\":{\"_Permanent\":\"ThisPermanent\"}},{\"_Permanents\":\"IsCardtype\",\"args\":\"Creature\"}]}]}"
     Spec.assertBool s (doctored /= fst orneryGoblin) "the doctored AST is Ornery Goblin's"
     Spec.assertEq s (Left (Text.pack "_Permanent:Trigger_ThatCreature")) (Common.parse (Text.pack doctored) >>= Mtgish.card)
 

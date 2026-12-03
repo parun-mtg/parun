@@ -39,6 +39,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
 import qualified Parun.Exceptions.UnexpectedArgument as UnexpectedArgument
 import qualified Parun.Extra.Exception as Exception.Extra
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
@@ -377,7 +378,7 @@ readUtf8 path = do
 lineName :: Text.Text -> Maybe Text.Text
 lineName line = case Foldable.asum [Text.stripPrefix (Text.pack ("{\"_OracleCard\":\"" <> kind <> "\",\"Name\":")) line | kind <- ["Card", "Vanguard", "Scheme", "Planar"]] of
   Just rest -> do
-    let (quoted, _) = Text.breakOn (Text.pack ",\"Typeline\"") rest
+    let (quoted, _) = Text.Extra.breakOn (Text.pack ",\"Typeline\"") rest
     either (const Nothing) Just (Common.parse quoted >>= Common.asText)
   Nothing -> do
     Monad.guard (Text.isPrefixOf (Text.pack "{\"_OracleCard\":\"Preparer\",") line)

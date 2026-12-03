@@ -1058,6 +1058,7 @@ import qualified Parun.Extra.MonoidSpec
 import qualified Parun.Extra.NaturalSpec
 import qualified Parun.Extra.OrdSpec
 import qualified Parun.Extra.SemigroupSpec
+import qualified Parun.Extra.TextSpec
 import qualified Parun.Extra.Word32Spec
 import qualified Parun.Extra.Word64Spec
 import qualified Parun.Extra.Word8Spec
@@ -2316,6 +2317,7 @@ spec s dataRoot reference corpus = do
   Parun.Play.OpponentSpec.spec s
   Parun.Extra.OrdSpec.spec s
   Parun.Extra.SemigroupSpec.spec s
+  Parun.Extra.TextSpec.spec s
   Parun.Extra.Word8Spec.spec s
   Parun.FaceDownSpec.spec s registry
   Parun.FilterPositionLintSpec.spec s registry corpus

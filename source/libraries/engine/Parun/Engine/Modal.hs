@@ -19,6 +19,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChoosePawprints as ChoosePawprints
@@ -167,7 +168,7 @@ perPlayerSlot slot pid = SlotName.MkSlotName (SlotName.unwrap slot <> perPlayerM
 -- other name.
 perPlayerOf :: SlotName.SlotName -> Maybe (SlotName.SlotName, PlayerId.PlayerId)
 perPlayerOf name =
-  let (prefix, digits) = Text.breakOnEnd perPlayerMark (SlotName.unwrap name)
+  let (prefix, digits) = Text.Extra.breakOnEnd perPlayerMark (SlotName.unwrap name)
    in do
         base <- Text.stripSuffix perPlayerMark prefix
         pid <- Read.readMaybe (Text.unpack digits)
@@ -394,7 +395,7 @@ instanceView allSlots mi printed env =
 instanceOf :: SlotName.SlotName -> (SlotName.SlotName, Natural.Type.Natural, Natural.Type.Natural)
 instanceOf name =
   let suffixed :: Text.Text -> Text.Text -> (Text.Text, Natural.Type.Natural)
-      suffixed tag text = case Text.breakOnEnd (Text.pack "#") text of
+      suffixed tag text = case Text.Extra.breakOnEnd (Text.pack "#") text of
         (prefix, digits) | Just stem <- Text.stripSuffix (Text.pack "#") prefix, Just k <- Text.stripPrefix tag digits, Just n <- Read.readMaybe (Text.unpack k) -> (stem, n)
         _ -> (text, 0)
    in case suffixed Text.empty (SlotName.unwrap name) of
