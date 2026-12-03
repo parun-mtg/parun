@@ -1833,6 +1833,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           TriggerFrequency.EveryTime -> True
           TriggerFrequency.FirstTimeEachTurn ->
             maybe True (`elem` (if event `elem` groupEvents then groupEvents else [event])) (firstPlacementOn (CounterTrigger.kind counterTrigger) holder gs)
+        -- CR 102.1: Brotherhood Scribe's "during your turn".
+        && admitsTurn (CounterTrigger.scope counterTrigger)
   -- CR 717.2a: the BEARER's class level crossed N going up. "When this Class
   -- becomes level N" is printed inside the level-N section, so CR 717.2a's static
   -- half is what grants it, and CR 603.10 is what lets it see its own arrival:

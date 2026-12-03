@@ -9,6 +9,7 @@ import qualified Parun.Codec.CounterMotion as CounterMotion
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Codec.TriggerFrequency as TriggerFrequency
+import qualified Parun.Codec.TurnScope as TurnScope
 import qualified Parun.Codec.WhichCounters as WhichCountersCodec
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -19,11 +20,14 @@ import qualified Parun.Types.CounterHolder as CounterHolderType
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Keyword as KeywordType
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKindType
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggerFrequency as TriggerFrequencyType
+import qualified Parun.Types.TurnScope as TurnScopeType
 import qualified Parun.Types.WhichCounters as WhichCounters
 
 -- | A bare object keyed by the record's field names. Self, no threshold and
--- EachPermanent and EveryTime write no key.
+-- EachPermanent, EveryTime and @Relative AnyPlayer@ write no key.
 codec :: Codec.Codec CounterTrigger.CounterTrigger
 codec = Fields.object $ do
   kind <- Fields.required "kind" kindCodec CounterTrigger.kind
@@ -32,6 +36,7 @@ codec = Fields.object $ do
   threshold <- Fields.defaulted "threshold" Nothing (Common.maybe Common.natural) CounterTrigger.threshold
   grouping <- Fields.defaulted "grouping" CounterGroupingType.EachPermanent CounterGrouping.codec CounterTrigger.grouping
   frequency <- Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec CounterTrigger.frequency
+  scope <- Fields.defaulted "scope" (TurnScopeType.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) TurnScope.codec CounterTrigger.scope
   pure
     CounterTrigger.MkCounterTrigger
       { CounterTrigger.kind = kind,
@@ -39,7 +44,8 @@ codec = Fields.object $ do
         CounterTrigger.holder = holder,
         CounterTrigger.threshold = threshold,
         CounterTrigger.grouping = grouping,
-        CounterTrigger.frequency = frequency
+        CounterTrigger.frequency = frequency,
+        CounterTrigger.scope = scope
       }
 
 -- | Parun.Codec.WhichCounters' two tags, plus "OfPlayerKind" for the Left.
