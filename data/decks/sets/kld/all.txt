@@ -1,0 +1,264 @@
+1 Accomplished Automaton
+1 Acrobatic Maneuver
+1 Aerial Responder
+1 Aether Hub
+1 Aether Meltdown
+1 Aether Theorist
+1 Aether Tradewinds
+1 Aetherborn Marauder
+1 Aetherflux Reservoir
+1 Aethersquall Ancient
+1 Aetherstorm Roc
+1 Aethertorch Renegade
+1 Aetherworks Marvel
+1 Ambitious Aetherborn
+1 Angel of Invention
+1 Animation Module
+1 Appetite for the Unnatural
+1 Aradara Express
+1 Arborback Stomper
+1 Architect of the Untamed
+1 Armorcraft Judge
+1 Attune with Aether
+1 Authority of the Consuls
+1 Aviary Mechanic
+1 Ballista Charger
+1 Bastion Mastodon
+1 Blooming Marsh
+1 Blossoming Defense
+1 Bomat Bazaar Barge
+1 Bomat Courier
+1 Botanical Sanctum
+1 Brazen Scourge
+1 Bristling Hydra
+1 Built to Last
+1 Built to Smash
+1 Captured by the Consulate
+1 Cataclysmic Gearhulk
+1 Cathartic Reunion
+1 Ceremonious Rejection
+1 Chandra's Pyrohelix
+1 Chandra, Pyrogenius
+1 Chandra, Torch of Defiance
+1 Chief of the Foundry
+1 Cloudblazer
+1 Cogworker's Puzzleknot
+1 Combustible Gearhulk
+1 Commencement of Festivities
+1 Concealed Courtyard
+1 Confiscation Coup
+1 Consul's Shieldguard
+1 Consulate Skygate
+1 Consulate Surveillance
+1 Contraband Kingpin
+1 Cowl Prowler
+1 Creeping Mold
+1 Cultivator of Blades
+1 Cultivator's Caravan
+1 Curio Vendor
+1 Deadlock Trap
+1 Decoction Module
+1 Demolish
+1 Demolition Stomper
+1 Demon of Dark Schemes
+1 Depala, Pilot Exemplar
+1 Dhund Operative
+1 Diabolic Tutor
+1 Die Young
+1 Disappearing Act
+1 Dovin Baan
+1 Dramatic Reversal
+1 Dubious Challenge
+1 Dukhara Peafowl
+1 Dukhara Scavenger
+1 Durable Handicraft
+1 Dynavolt Tower
+1 Eager Construct
+1 Eddytrail Hawk
+1 Electrostatic Pummeler
+1 Elegant Edgecrafters
+1 Eliminate the Competition
+1 Embraal Bruiser
+1 Empyreal Voyager
+1 Engineered Might
+1 Era of Innovation
+1 Essence Extraction
+1 Experimental Aviator
+1 Fabrication Module
+1 Failed Inspection
+1 Fairgrounds Trumpeter
+1 Fairgrounds Warden
+1 Fateful Showdown
+1 Filigree Familiar
+1 Fireforger's Puzzleknot
+1 Flame Lash
+1 Fleetwheel Cruiser
+1 Forest
+1 Fortuitous Find
+1 Foundry Inspector
+1 Foundry Screecher
+1 Fragmentize
+1 Fretwork Colony
+1 Fumigate
+1 Furious Reprisal
+1 Gearseeker Serpent
+1 Gearshift Ace
+1 Ghirapur Guide
+1 Ghirapur Orrery
+1 Giant Spectacle
+1 Glassblower's Puzzleknot
+1 Glimmer of Genius
+1 Glint-Nest Crane
+1 Glint-Sleeve Artisan
+1 Gonti, Lord of Luxury
+1 Guardian of the Great Conduit
+1 Harnessed Lightning
+1 Harsh Scrutiny
+1 Hazardous Conditions
+1 Herald of the Fair
+1 Highspire Artisan
+1 Hightide Hermit
+1 Hijack
+1 Hunt the Weak
+1 Impeccable Timing
+1 Incendiary Sabotage
+1 Insidious Will
+1 Inspired Charge
+1 Inspiring Vantage
+1 Inventor's Apprentice
+1 Inventor's Goggles
+1 Inventors' Fair
+1 Iron League Steed
+1 Island
+1 Janjeet Sentry
+1 Kambal, Consul of Allocation
+1 Key to the City
+1 Kujar Seedsculptor
+1 Larger Than Life
+1 Lathnu Hellion
+1 Lawless Broker
+1 Liberating Combustion
+1 Live Fast
+1 Long-Finned Skywhale
+1 Longtusk Cub
+1 Lost Legacy
+1 Madcap Experiment
+1 Make Obsolete
+1 Malfunction
+1 Marionette Master
+1 Master Trinketeer
+1 Maulfist Doorbuster
+1 Maulfist Squad
+1 Metallurgic Summonings
+1 Metalspinner's Puzzleknot
+1 Metalwork Colossus
+1 Midnight Oil
+1 Mind Rot
+1 Minister of Inquiries
+1 Morbid Curiosity
+1 Mountain
+1 Multiform Wonder
+1 Narnam Cobra
+1 Nature's Way
+1 Night Market Lookout
+1 Nimble Innovator
+1 Ninth Bridge Patrol
+1 Nissa, Nature's Artisan
+1 Nissa, Vital Force
+1 Noxious Gearhulk
+1 Ornamental Courage
+1 Ovalchase Daredevil
+1 Ovalchase Dragster
+1 Oviya Pashiri, Sage Lifecrafter
+1 Padeem, Consul of Innovation
+1 Panharmonicon
+1 Paradoxical Outcome
+1 Peema Outrider
+1 Perpetual Timepiece
+1 Pia Nalaar
+1 Plains
+1 Prakhata Club Security
+1 Prakhata Pillar-Bug
+1 Pressure Point
+1 Propeller Pioneer
+1 Prophetic Prism
+1 Quicksmith Genius
+1 Rashmi, Eternities Crafter
+1 Reckless Fireweaver
+1 Refurbish
+1 Renegade Firebrand
+1 Renegade Freighter
+1 Renegade Tactics
+1 Restoration Gearsmith
+1 Revoke Privileges
+1 Revolutionary Rebuff
+1 Riparian Tiger
+1 Ruinous Gremlin
+1 Rush of Vitality
+1 Sage of Shaila's Claim
+1 Saheeli Rai
+1 Saheeli's Artistry
+1 Salivating Gremlins
+1 Scrapheap Scrounger
+1 Select for Inspection
+1 Self-Assembler
+1 Sequestered Stash
+1 Servant of the Conduit
+1 Servo Exhibition
+1 Shrewd Negotiation
+1 Sky Skiff
+1 Skyship Stalker
+1 Skysovereign, Consul Flagship
+1 Skyswirl Harrier
+1 Skywhaler's Shot
+1 Smuggler's Copter
+1 Snare Thopter
+1 Spark of Creativity
+1 Speedway Fanatic
+1 Spirebluff Canal
+1 Spireside Infiltrator
+1 Spontaneous Artist
+1 Start Your Engines
+1 Stone Quarry
+1 Subtle Strike
+1 Swamp
+1 Syndicate Trafficker
+1 Take Down
+1 Tasseled Dromedary
+1 Terrain Elemental
+1 Territorial Gorger
+1 Terror of the Fairgrounds
+1 Tezzeret's Ambition
+1 Thriving Grubs
+1 Thriving Ibex
+1 Thriving Rats
+1 Thriving Rhino
+1 Thriving Turtle
+1 Tidy Conclusion
+1 Toolcraft Exemplar
+1 Torch Gauntlet
+1 Torrential Gearhulk
+1 Trusty Companion
+1 Underhanded Designs
+1 Unlicensed Disintegration
+1 Vedalken Blademaster
+1 Verdant Crescendo
+1 Verdurous Gearhulk
+1 Veteran Motorist
+1 Visionary Augmenter
+1 Voltaic Brawler
+1 Wayward Giant
+1 Weaponcraft Enthusiast
+1 Weldfast Monitor
+1 Weldfast Wingsmith
+1 Welding Sparks
+1 Whirler Virtuoso
+1 Whirlermaker
+1 Wild Wanderer
+1 Wildest Dreams
+1 Wily Bandar
+1 Wind Drake
+1 Wispweaver Angel
+1 Woodland Stream
+1 Woodweaver's Puzzleknot
+1 Workshop Assistant
