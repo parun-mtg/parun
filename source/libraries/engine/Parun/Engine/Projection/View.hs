@@ -1697,15 +1697,20 @@ data CopiableReading
 copiableReadingOf :: ObjectId.ObjectId -> GameState.GameState -> CopiableReading
 copiableReadingOf oid gs = case Game.lookupObject oid gs of
   Nothing -> Printed Nothing
-  Just obj ->
-    let layered = Maybe.fromMaybe obj (Game.storedLayerOneOf oid gs obj)
-        face = Game.faceOfObject gs layered
-     in case stampedSnapshotOf layered of
-          _ | Facing.isFaceDown (Object.facing obj) -> Printed face
-          Just stamp
-            | derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
-            | otherwise -> Snapshot stamp
-          Nothing -> Printed face
+  -- A case rather than a lazy `fromMaybe`: a thunk for the layered object
+  -- would capture every field of `obj` on each call.
+  Just obj -> case Game.storedLayerOneOf oid gs obj of
+    Nothing -> fromLayered obj obj
+    Just layered -> fromLayered obj layered
+  where
+    fromLayered obj layered =
+      let face = Game.faceOfObject gs layered
+       in case stampedSnapshotOf layered of
+            _ | Facing.isFaceDown (Object.facing obj) -> Printed face
+            Just stamp
+              | derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
+              | otherwise -> Snapshot stamp
+            Nothing -> Printed face
 
 -- CR 709.5c: the halves of this permanent that are locked, by position --
 -- Parun.Engine.Room.lockedHalves' gate and halves, which that module cannot lend
