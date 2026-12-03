@@ -539,7 +539,8 @@ targetable seed castFor pid oid name gs = case proposedFace oid name gs of
         -- asked per candidate (candidateFillable below); the MODES are still
         -- judged.
         given = Map.union (Card.enchantSlotMapGiven (Projection.enchantOf oid gs)) (Card.mutateSlotMapGiven (maybe False Object.mutating (Game.lookupObject oid gs)))
-        fillableWhen chosen paid = Target.fillableModes StackObjectKind.Spell Nothing (Just pid) seed oid given (trimModalForCandidate castFor paid (Face.spell chosen)) gs
+        pools = Target.wholePools gs
+        fillableWhen chosen paid = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) seed oid given (trimModalForCandidate castFor paid (Face.spell chosen)) gs
         -- CR 700.2e: castable when SOME player the caster could have choose
         -- has a selection to make, each reading the slots as that player's
         -- "that player" bakes them. The bake is a REGRESSION FENCE: Fatal
@@ -623,18 +624,19 @@ castSources board pid gs = Cost.supplyManaSourcesGiven (Cost.manaActivationsGive
 
 -- A board a cast's cost is priced on, with the reads every price asked of it
 -- shares, each a thunk until read: the spell's projection there
--- (Cost.asSpellProjected), its Snapshot.whole and the caster's castSources.
--- Built by pricedBoard alone, so all are of one board.
-data PricedBoard = MkPricedBoard GameState.GameState PC.ProjectedCharacteristics Snapshot.Snapshot Mana.Sources
+-- (Cost.asSpellProjected), its Snapshot.whole, the caster's castSources and the
+-- target pools off that snapshot (Target.poolsOf). Built by pricedBoard alone,
+-- so all are of one board.
+data PricedBoard = MkPricedBoard GameState.GameState PC.ProjectedCharacteristics Snapshot.Snapshot Mana.Sources Target.Pools
 
 pricedBoard :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PricedBoard
 pricedBoard pid oid board =
   let snapshot = Snapshot.whole board
-   in MkPricedBoard board (Cost.asSpellProjected pid oid board) snapshot (castSources snapshot pid board)
+   in MkPricedBoard board (Cost.asSpellProjected pid oid board) snapshot (castSources snapshot pid board) (Target.poolsOf snapshot board)
 
 -- `payableCost (const id)` on a board pricedBoard took.
 payableOn :: PricedBoard -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableOn (MkPricedBoard board spell snapshot sources) modes extra spending narrowing pid oid = payableCostGiven (const id) modes snapshot sources extra spending narrowing spell pid oid board
+payableOn (MkPricedBoard board spell snapshot sources _) modes extra spending narrowing pid oid = payableCostGiven (const id) modes snapshot sources extra spending narrowing spell pid oid board
 
 -- The values of X a gate asks a cost at, in ascending order: Activatable.gateXs',
 -- the least X and, where a component's criterion compares against X (Nahiri's
@@ -953,7 +955,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- CR 700.2: the modes CR 601.2b announced, or every selection the printed
         -- instruction admits among the fillable modes -- a "choose two" spell
         -- (Ojutai's Command) aims across both.
-        selected modal = maybe (Modal.selections (Target.fillableModes StackObjectKind.Spell Nothing (Just pid) Map.empty oid enchant modal gs) (Modal.Type.selection modal)) pure announced
+        selected modal = maybe (Modal.selections (Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty oid enchant modal gs) (Modal.Type.selection modal)) pure announced
         walks = [aimingsOf (slotsOf modal chosen) | modal <- readings, chosen <- selected modal]
      in (ListUtils.nubOrd (concatMap fst walks), any snd walks)
 
@@ -1114,14 +1116,13 @@ modeCostTotal costs chosen =
 -- time castSpell asks, CR 601.2a has already moved the card to the stack, and
 -- parun offers a candidate cost BY ZONE (flashback's only from a graveyard), so
 -- the list has to come from the proposal. See castSpell.
-entwineOffer :: ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> [([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost.Type.Cost Keyword.Type.Keyword)] -> GameState.GameState -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
-entwineOffer spending pid oid candidates gs = case Game.faceOf oid gs of
+entwineOffer :: ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> [([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, Cost.Type.Cost Keyword.Type.Keyword)] -> PricedBoard -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
+entwineOffer spending pid oid candidates priced@(MkPricedBoard gs spell _ _ pools) = case Game.faceOf oid gs of
   Nothing -> Nothing
   Just face -> do
-    let priced@(MkPricedBoard _ spell _ _) = pricedBoard pid oid gs
     cost <- costTotal (Keyword.entwineCosts (Map.keysSet (PC.keywords spell)))
     let modal = Face.spell face
-        legal = Target.fillableModes StackObjectKind.Spell Nothing (Just pid) Map.empty oid (Card.enchantSlotMap face) modal gs
+        legal = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty oid (Card.enchantSlotMap face) modal gs
     Monad.guard (Natural.length legal == Modal.modeCount modal)
     Monad.guard (any (\(extra, narrowing, candidate) -> payableOn priced (Just (Seq.fromList (Set.toAscList legal))) extra spending narrowing pid oid (Cost.plus candidate cost)) candidates)
     pure cost
@@ -1276,12 +1277,12 @@ stampSpliced cards sid gs =
 -- Read off the card's PROJECTED keywords, so a granted splice ability is offered
 -- as a printed one is; its text is the printing's, which is what
 -- Game.splicedModes reads back.
-spliceOffer :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Maybe (ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)
-spliceOffer pid sid gs cid = do
+spliceOffer :: PlayerId.PlayerId -> ObjectId.ObjectId -> Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> Maybe (ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)
+spliceOffer pid sid pools gs cid = do
   face <- Game.faceOf cid gs
   splicing <- List.find (\splicing -> PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource (Just cid)) (Splice.onto splicing) sid gs) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid gs)))
   let modal = Face.spell face
-      fillable = Target.fillableModes StackObjectKind.Spell Nothing (Just pid) Map.empty sid Map.empty modal gs
+      fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty sid Map.empty modal gs
       every = List.genericTake (Modal.modeCount modal) (fmap ModeIndex.MkModeIndex [0 ..])
   Monad.guard (all (`Set.member` fillable) every)
   pure (cid, Splice.cost splicing)
@@ -4372,7 +4373,10 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       instances = Cost.spellKeywords pid sid gs
       keywords = Map.keysSet instances
       modal = Face.spell face
-      fillable m = Target.fillableModes StackObjectKind.Spell Nothing (Just pid) Map.empty sid (Card.enchantSlotMap face) m gs
+      -- `gs`'s reads, shared by the entwine offer, the mode and splice
+      -- fillability below and every candidate asked of them.
+      here@(MkPricedBoard _ _ _ _ pools) = pricedBoard pid sid gs
+      fillable m = Target.fillableModesGiven StackObjectKind.Spell Nothing pools (Just pid) Map.empty sid (Card.enchantSlotMap face) m gs
       -- CR 700.2a asked one step before CR 601.2b's cost is announced, which is
       -- the order rule 601.2b fixes -- modes, then the cost. CR 702.96b's spell
       -- requires no targets, so a mode unfillable as printed is still choosable
@@ -4412,7 +4416,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
   -- further down -- read the same value.
   --
   -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
-  entwineAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseEntwine decider pid sid extra)) (entwineOffer spending pid sid candidates gs)
+  entwineAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseEntwine decider pid sid extra)) (entwineOffer spending pid sid candidates here)
   let entwined = case entwineAnswer of
         Just (extra, EntwineDecision.Entwines) -> Just extra
         _ -> Nothing
@@ -4583,7 +4587,7 @@ castProposed perform baseSpending pid oid sid printedFace castFrom preparedFor k
       let withBoughtBack candidate = maybe candidate (Cost.plus candidate) boughtBack
           spliceAffordable extra =
             any (\(castFor, (reduced, narrowing, candidate)) -> payableOn (pricedUnder castFor) (Just chosenModes) reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withOptionalPayments paid candidate)) extra)) keyedCandidates
-          spliceOffers = filter (spliceAffordable . snd) (Maybe.mapMaybe (spliceOffer pid sid gs) (Game.zoneMembers Zone.Hand pid gs))
+          spliceOffers = filter (spliceAffordable . snd) (Maybe.mapMaybe (spliceOffer pid sid pools gs) (Game.zoneMembers Zone.Hand pid gs))
       spliced <- if null spliceOffers || withdrawn then pure [] else Game.choose (Prompt.ChooseSplice decider pid sid spliceOffers)
       -- CR 702.47b: "you can't splice any one card onto the same spell more than
       -- once". An answer naming a card twice, or one not offered, rejects the
