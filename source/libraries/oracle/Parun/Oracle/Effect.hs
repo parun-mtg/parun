@@ -461,9 +461,16 @@ paid context mayYou g predicates
   | Maybe.isJust (PayGate.basis g) || Maybe.isJust (PayGate.offeredAt g) || PayGate.obligation g /= PayObligation.Optional || PayGate.grouping g /= PayerGrouping.Severally = []
   | otherwise = do
       (second, third) <- Cost.paymentChoice (Target.self context) (Target.keyword context) (CostChoice.unwrap (PayGate.cost g))
-      (each', counted) <- case PayGate.perEach g of
-        Nothing -> [(Text.empty, [])]
-        Just q -> do
+      (each', counted) <- case (PayGate.perEach g, PayGate.x g) of
+        (Nothing, Just q) | Text.isInfixOf (Text.pack "{X}") second -> do
+          -- A defined {X} is spelled "where X is" or the card does not render:
+          -- "pays {X}, where X is this creature's power" (Mausoleum Wanderer).
+          a <- Target.amounts context q
+          case Target.reading a of
+            Target.EqualTo equal -> [(Text.pack ", where X is " <> equal, Target.names a)]
+            _ -> []
+        (Nothing, _) -> [(Text.empty, [])]
+        (Just q, _) -> do
           a <- Target.amounts context q
           case Target.reading a of
             Target.ForEach 1 what -> [(Text.pack " for each " <> what, Target.names a)]
