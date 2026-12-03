@@ -206,18 +206,14 @@ battlefieldCandidates :: GameState.GameState -> Map.Map ObjectId.ObjectId (Battl
 battlefieldCandidates gs = battlefieldCandidatesGiven Map.empty (Projection.controlGrants gs) gs
 
 -- The same sample over a board and grant list the caller already took of that
--- same `gs`; an empty board is projected here (Snapshot.onDemand's).
+-- same `gs`. An empty board (Snapshot.onDemand's) is projected here whole, and
+-- a permanent the board misses afresh (Projection.projectGiven).
 battlefieldCandidatesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
 battlefieldCandidatesGiven pcs grants gs =
   let projected = if Map.null pcs then Projection.projectAll gs else pcs
    in Map.fromList
         ( Maybe.mapMaybe
-            ( \oid -> case Map.lookup oid projected of
-                -- Unreachable: a whole-board projection is keyed on the same
-                -- battlefield set this list walks.
-                Nothing -> Nothing
-                Just pc -> fmap (\ctrl -> (oid, BattlefieldCandidate.MkBattlefieldCandidate {BattlefieldCandidate.controller = ctrl, BattlefieldCandidate.characteristics = pc, BattlefieldCandidate.attached = Game.attachments oid gs, BattlefieldCandidate.counters = Projection.countersOf oid gs})) (Projection.controllerOfGiven grants oid gs)
-            )
+            (\oid -> fmap (\ctrl -> (oid, BattlefieldCandidate.MkBattlefieldCandidate {BattlefieldCandidate.controller = ctrl, BattlefieldCandidate.characteristics = Projection.projectGiven projected oid gs, BattlefieldCandidate.attached = Game.attachments oid gs, BattlefieldCandidate.counters = Projection.countersOf oid gs})) (Projection.controllerOfGiven grants oid gs))
             (Set.toAscList (GameState.battlefield gs))
         )
 
