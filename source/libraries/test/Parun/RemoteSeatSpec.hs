@@ -108,13 +108,11 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "a guest dropping clears every ready flag" (Lobby.ready dropped, fmap Lobby.guestReady (Lobby.invites dropped)) (False, Map.fromList [(0, False), (1, False)])
 
   Spec.it s "a whole game in which the guest's seat is answered only through the remote exchange, and the guest sees only its own view" $ do
-    matchup <- fmap (fmap (Deck.fromCards . fmap (`div` 2) . Deck.cards)) <$> BotSpec.bears s registry
+    matchup <- cut 7 <$> BotSpec.bears s registry
     wholeGame s matchup [S.bob]
 
   Spec.it s "a whole game with two guests, each answering only its own seat over its own channel, seeing only its own view and told which other seat decides" $ do
-    -- Half decks: a guest is sent the board at nearly every decision, and
-    -- a full game of three outlasts the test timeout on a slow runner.
-    matchup <- fmap (fmap (Deck.fromCards . fmap (`div` 2) . Deck.cards)) <$> BotSpec.bears s registry
+    matchup <- cut 7 <$> BotSpec.bears s registry
     wholeGame s (matchup <> pure (S.carol, snd (NonEmpty.head matchup))) [S.bob, S.carol]
 
   -- A seat deciding again on a board that moved on, which the whole games
@@ -174,7 +172,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertBool s (all (Text.isInfixOf (Text.pack "You're playing Player 2.")) (named S.bob) && all (Text.isInfixOf (Text.pack "You're playing Player 1.")) (named S.alice)) "each question names its seat"
 
   Spec.it s "a whole game on the clocks: each seat charged only while it decides, and the game stopping as Player 2's runs out, lost to Player 1" $ do
-    matchup <- fmap (fmap (Deck.fromCards . fmap (`div` 2) . Deck.cards)) <$> BotSpec.bears s registry
+    matchup <- cut 7 <$> BotSpec.bears s registry
     let options = Lobby.playOptions Map.empty 2 S.alice (Set.singleton S.bob)
         seatOf = Question.seat . Request.question
         -- Player 2 takes half a minute over each decision, Player 1 none.
@@ -191,7 +189,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "lost to Player 1" (fmap (fst . Ending.leftEarly Wording.unnamed 2 (Text.pack "ran out of time") S.bob . Just) [S.alice, S.bob]) [Ending.MkWon, Ending.MkLost]
 
   Spec.it s "CR 104.3a / 800.4 a whole game of three on the clocks: Player 2's running out at its priority takes it out of the game, which plays on to a result" $ do
-    matchup <- fmap (fmap (Deck.fromCards . fmap (`div` 2) . Deck.cards)) <$> BotSpec.bears s registry
+    matchup <- cut 7 <$> BotSpec.bears s registry
     let decks = NonEmpty.toList matchup <> [(S.carol, snd (NonEmpty.head matchup))]
         options = Lobby.playOptions Map.empty 3 S.alice (Set.fromList [S.bob, S.carol])
         seatOf = Question.seat . Request.question
@@ -219,7 +217,8 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "Player 2's time spent" (Map.lookup S.bob (Clock.left after)) (Just 0)
 
   Spec.it s "CR 104.3a / 800.4 a seat conceding a game of three while another holds priority leaves it at once, the holder asked again, the others playing on to a result" $ do
-    matchup <- fmap (fmap (Deck.fromCards . fmap (`div` 2) . Deck.cards)) <$> BotSpec.bears s registry
+    -- A second round of turns: Player 3 concedes past turn 1.
+    matchup <- cut 8 <$> BotSpec.bears s registry
     let decks = NonEmpty.toList matchup <> [(S.carol, snd (NonEmpty.head matchup))]
         options = Lobby.playOptions Map.empty 3 S.alice (Set.fromList [S.bob, S.carol])
         seatOf = Question.seat . Request.question
@@ -304,7 +303,8 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "Player 2's time spent, and no seat kept as out of time" (Map.lookup S.bob (Clock.left clocks), Clock.out clocks) (Just 0, Nothing)
 
   Spec.it s "a guest whose connection drops mid-game rejoins, is sent the match-up, its seat and the request again, and the game finishes" $ do
-    matchup <- fmap (fmap (Deck.fromCards . fmap (`div` 2) . Deck.cards)) <$> BotSpec.bears s registry
+    -- A second round of turns: the guest rejoins past turn 1.
+    matchup <- cut 8 <$> BotSpec.bears s registry
     (outcome, wire) <- State.runStateT (hosted [S.bob] matchup) (MkWire Map.empty Map.empty Map.empty (Map.singleton S.bob 40) 0 [] Map.empty Map.empty [] Map.empty Map.empty Map.empty)
     Spec.assertEqWith s "finished" (Monad.void outcome) (Right ())
     Spec.assertEqWith s "rejoined once" (rejoins wire) 1
@@ -340,7 +340,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "every deck coloured, the guest's by its list" (fmap Link.colours told) (fmap Set.singleton [Color.White, Color.Blue, Color.Green])
 
   Spec.it s "a game picked up from its seed and the replies so far asks what the game played through asked, and ends the same" $ do
-    matchup <- BotSpec.bears s registry
+    matchup <- cut 7 <$> BotSpec.bears s registry
     let replayed whole k = State.runStateT (resumedGame matchup) (MkResumed (take k whole) 0 [] [] [])
     (outcome, whole) <- replayed [] 0
     let replies = reverse (kept whole)
@@ -353,8 +353,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith s "keeps only the replies made after them" (take k replies <> reverse (kept resumed)) replies
 
   Spec.it s "a game against the search bot picked up from its seed and the replies so far, the bot's among them, searches none of the bot's decisions made before, and ends the same" $ do
-    -- Half decks, as above: the game is played twice, and its length is the cost.
-    matchup <- fmap (fmap (Deck.fromCards . fmap (`div` 2) . Deck.cards)) <$> BotSpec.bears s registry
+    matchup <- cut 7 <$> BotSpec.bears s registry
     let replayed whole k = State.runStateT (againstSearch matchup) (MkResumed (take k whole) 0 [] [] [])
     (outcome, whole) <- replayed [] 0
     let replies = reverse (kept whole)
@@ -408,7 +407,7 @@ wholeGame s matchup guests = do
 -- the order asked, and the lobby's options for it.
 onOneScreen :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Either Text.Text (Result.Result, GameState.GameState), [Request.Request], PlayOptions.PlayOptions)
 onOneScreen s registry = do
-  matchup <- BotSpec.bears s registry
+  matchup <- cut 7 <$> BotSpec.bears s registry
   let options = Lobby.playOptions (Map.singleton 0 (Difficulty.MkEasy, Persona.MkBalanced)) 2 S.alice (Set.singleton S.bob)
       onScreen request = State.modify' (request :) >> pure (Just (Right (answer request)))
   (outcome, requests) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf n, Command.answerer (S.fixtureRegistry []) onScreen (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n) | n <- [1, 2]]) (S.seeded 1) Map.empty matchup) []
@@ -462,6 +461,13 @@ hosted guests matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) Gam
       State.modify' (\w -> w {deciders = seat : deciders w, owed = foldr (\g -> Map.alter (Just . owe g . Maybe.fromMaybe []) g) (owed w) guests})
       now <- State.gets lastTold >>= Link.telling (Map.fromList [(g, channel g) | g <- guests]) seat gs depth Map.empty
       State.modify' (\w -> w {lastTold = now})
+
+-- Each deck cut to this many cards, its printings in turn. A game every seat
+-- passes through ends once a seat draws from an empty library (CR 704.5b), so
+-- seven cards, none left past the opening hand, end it in its first round of
+-- turns, and eight in its second; its length is a whole game's cost.
+cut :: Natural.Natural -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)
+cut n = fmap (fmap (\deck -> Deck.fromCards (Map.fromListWith (+) [(printing, 1) | printing <- List.genericTake n (cycle (Map.keys (Deck.cards deck)))])))
 
 -- No deck's colours known.
 uncoloured :: Text.Text -> Set.Set Color.Color
