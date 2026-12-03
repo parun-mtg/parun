@@ -1147,7 +1147,7 @@ copiableCharacteristics oid gs = case copiableReadingOf oid gs of
   Printed face -> rebuilt Nothing face
   where
     rebuilt owed face =
-      let excepted = withCopyExceptions Nothing Nothing (foldMap PC.exceptions owed) (baseCharacteristicsFrom face oid gs)
+      let excepted = withCopyExceptions Nothing Nothing (foldMap PC.exceptions owed) (baseCharacteristics face oid gs)
        in List.foldl' (flip withMergedAbilities) excepted (foldMap PC.mergedDonors owed)
 
 -- CR 707.9a / 707.9b: fold a copy effect's exceptions into copiable values and
@@ -1171,9 +1171,9 @@ withCopyExceptions this own exceptions pc =
 -- reads the context has to be decided here.
 --
 -- Those three arms are a regression fence: only a rebuild of a Room's copied
--- halves (copiableCharacteristics) re-applies a settled list, which Vesuvan Doppelganger,
--- Unstable Shapeshifter and Hulking Metamorph reach by copying an animated Room,
--- and no test builds that board.
+-- halves (copiableCharacteristics) re-applies a settled list, which Vesuvan
+-- Doppelganger, Unstable Shapeshifter and Hulking Metamorph reach by copying an
+-- animated Room, and no test builds that board.
 settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
 settleCopyException this own exception = case exception of
   CopyException.GainThisAbility -> case this of
@@ -1682,9 +1682,9 @@ copiableOrFaceOf oid gs = case copiableReadingOf oid gs of
   Rebuilt _ face -> Left face
   Printed face -> Left face
 
--- Which road copiableSnapshotOf and copiableCharacteristics take, decided off ONE lookup
--- of the object and one read of its stamp, with Game.faceOf's face beside the
--- roads that fall back on it.
+-- Which road copiableSnapshotOf and copiableCharacteristics take, decided off
+-- ONE lookup of the object and one read of its stamp, with Game.faceOf's face
+-- beside the roads that fall back on it.
 data CopiableReading
   = -- Face down, no object, or no stamp: the printed read.
     Printed (Maybe (Face.Face Card.Type.Card))
@@ -1694,6 +1694,7 @@ data CopiableReading
     -- designations (derivesFromCopiedHalves).
     Rebuilt PC.ProjectedCharacteristics (Maybe (Face.Face Card.Type.Card))
 
+-- The CopiableReading of the object `oid` names.
 copiableReadingOf :: ObjectId.ObjectId -> GameState.GameState -> CopiableReading
 copiableReadingOf oid gs = case Game.lookupObject oid gs of
   Nothing -> Printed Nothing
@@ -2264,12 +2265,9 @@ withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
   _ -> pc
 
 -- Printed characteristics before any effect: CR 613.1's starting point.
-baseCharacteristics :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-baseCharacteristics oid gs = baseCharacteristicsFrom (Game.faceOf oid gs) oid gs
-
--- `baseCharacteristics` for a caller already holding Game.faceOf's answer.
-baseCharacteristicsFrom :: Maybe (Face.Face Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-baseCharacteristicsFrom printed oid gs = case printed of
+-- `printed` is Game.faceOf's answer for `oid`.
+baseCharacteristics :: Maybe (Face.Face Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+baseCharacteristics printed oid gs = case printed of
   Nothing -> noCharacteristics
   -- CR 406.3a: a card exiled face down has no characteristics, so the seed CR
   -- 613.1 starts the layers from holds none either -- the card behind it is
