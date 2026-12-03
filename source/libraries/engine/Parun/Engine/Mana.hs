@@ -1855,22 +1855,12 @@ manaSourcesGiven inFlight capacity grants pcs effects pid gs =
       -- black source while tapped and on the turn it arrives, because
       -- "Sacrifice this creature: Add {B}" is neither (#1116).
       isSource oid = any (\(cost, restrictions, ability, _) -> Maybe.isJust (routeAccess (mayTakeRoute (Set.member oid mine || Set.member oid owned) pid oid gs) (borrowed oid) cost ability) && not (inFlightRoute inFlight oid ability) && Activations.times (capacity ForOffer pcs pid oid cost restrictions ability gs) > 0) (manaRoutesOfGiven routesBoard oid gs)
-      -- CR 602.2's candidates: what this player controls, then its exceptions
-      -- -- a permanent someone else controls, which isSource then asks of its
-      -- routes open to them (CR 602.1b) and of the {T} routes an
-      -- effect lets this player tap for mana (`borrowed`, Piracy).
+      -- CR 602.2's permission past control: the {T} routes an effect lets
+      -- this player tap for mana (`borrowed`, Piracy).
       borrowed = PlayerEffect.tapForManaGrants effects gs
-      -- Activatable.activationSourcesGiven is the same list for the stack,
-      -- with the same off-battlefield cards (`offBoard`), which this player
-      -- activates as their owner (CR 108.4a) and which offer only the routes
-      -- functioning where they are (manaRoutesOfGiven).
-      own = Projection.controlsGiven grants pid gs
+      MkCandidates own others offBoard routesBoard = candidatesGiven grants pcs pid gs
       mine = Set.fromList own
-      others = filter (`Set.notMember` mine) (Set.toList (GameState.battlefield gs))
-      offBoard = Game.activationZoneMembers pid gs
       owned = Set.fromList offBoard
-      -- One gather for every off-battlefield card, each projected only once read.
-      routesBoard = Map.union pcs (Projection.projectEach owned gs)
       -- CR 724.7, in the one form a card prints it: Word of Command's "the
       -- player can activate mana abilities only if they're from lands that
       -- player controls". Read off the control row rather than from the
@@ -1888,6 +1878,38 @@ manaSourcesGiven inFlight capacity grants pcs effects pid gs =
       landsOnly = maybe False PlayerControl.manaFromLandsOnly (Map.lookup pid (GameState.control gs) >>= Decide.effective)
       isLand oid = maybe False (Set.member CardType.Land . PC.cardTypes) (Map.lookup oid pcs)
    in filter (\oid -> isSource oid && (not landsOnly || (isLand oid && Set.member oid mine))) (own <> others <> offBoard)
+
+-- | CR 602.2's candidates manaSourcesGiven asks of their routes, and the board
+-- it reads those routes on.
+data Candidates = MkCandidates
+  { -- | What this player controls.
+    candidatesOwn :: [ObjectId.ObjectId],
+    -- | A permanent someone else controls, asked of its routes open to this
+    -- player (CR 602.1b) and of the {T} routes an effect lets them tap.
+    candidatesOthers :: [ObjectId.ObjectId],
+    -- | This player's off-battlefield cards, activated as their owner (CR
+    -- 108.4a), offering only the routes functioning where they are
+    -- (manaRoutesOfGiven): Activatable.activationSourcesGiven's list for the
+    -- stack.
+    candidatesOffBoard :: [ObjectId.ObjectId],
+    -- | `pcs` with one gather for every off-battlefield card, each projected
+    -- only once read.
+    candidatesBoard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
+  }
+
+-- | `pid`'s Candidates on `gs`, whose control grants and projection `grants`
+-- and `pcs` are.
+candidatesGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Candidates
+candidatesGiven grants pcs pid gs =
+  let own = Projection.controlsGiven grants pid gs
+      mine = Set.fromList own
+      offBoard = Game.activationZoneMembers pid gs
+   in MkCandidates
+        { candidatesOwn = own,
+          candidatesOthers = filter (`Set.notMember` mine) (Set.toList (GameState.battlefield gs)),
+          candidatesOffBoard = offBoard,
+          candidatesBoard = Map.union pcs (Projection.projectEach (Set.fromList offBoard) gs)
+        }
 
 -- CR 602.2's permission over one mana route: whoever its ability's activator
 -- admits (`mayTake`, mayTakeRoute; CR 602.1b, Mana Cache) or, where an effect

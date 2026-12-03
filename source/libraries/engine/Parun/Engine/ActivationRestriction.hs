@@ -438,6 +438,26 @@ needsEmptyStack restriction = case restriction of
   -- Not a stack question: `refusedMidPayment` is how the payment windows ask.
   ActivationRestriction.InstantSpeed -> False
 
+-- CR 601.2a: does this rider read the board after the move that puts a cast on
+-- the stack (Game.withoutBeingCast), where a cast's gate asks it one step
+-- ahead of the move? `restrictionMet` is the reader; Cost.castMoveQuiet asks
+-- it of every route a cast's supply sweep could reach.
+readsCastMove :: ActivationRestriction.ActivationRestriction -> Bool
+readsCastMove restriction = case restriction of
+  ActivationRestriction.OnlyIf _ -> True
+  ActivationRestriction.SorcerySpeed -> False
+  ActivationRestriction.InstantSpeed -> False
+  ActivationRestriction.DuringPhase _ -> False
+  ActivationRestriction.DuringTurn _ -> False
+  ActivationRestriction.AttackedThisStep -> False
+  ActivationRestriction.AfterBlockersDeclared -> False
+  ActivationRestriction.DuringCombatBefore _ -> False
+  ActivationRestriction.BeforeStep _ -> False
+  ActivationRestriction.TimesEver _ -> False
+  ActivationRestriction.TimesEachTurn _ -> False
+  ActivationRestriction.DuringThrow -> False
+  ActivationRestriction.SpendOnly _ -> False
+
 -- CR 602.5e / 605.3a: may a mana ability with this rider NOT be activated inside
 -- a payment? "Activate only as an instant" keeps it to the priority window, so a
 -- source whose route prints it is no source while a spell is being cast, an
