@@ -490,7 +490,7 @@ payableCost aimable = payableCostAt aimable 0
 payableCostAt :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Natural.Type.Natural -> Maybe Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAt aimable x stamp named spendable pid srcId gs =
   let board = Snapshot.whole gs
-   in payableCostAtGiven (PlayerEffect.applying pid gs) aimable (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) pid gs) board x stamp named spendable pid srcId gs
+   in payableCostAtGiven (PlayerEffect.applying pid gs) aimable (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) board x stamp named spendable pid srcId gs
 
 -- The same predicate on a board the caller already walked -- see
 -- Cost.canPaySomeCompletionGiven. `effects` MUST be `PlayerEffect.applying pid
@@ -797,7 +797,7 @@ ruleComponents ability =
 activatable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 activatable pid srcId ability gs =
   let board = Snapshot.onDemand gs
-   in activatableGiven (Target.poolsOf board gs) (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) pid gs) pid srcId ability gs
+   in activatableGiven (Target.poolsOf board gs) (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) pid srcId ability gs
 
 activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 activatableGiven pools sources pid srcId ability gs =

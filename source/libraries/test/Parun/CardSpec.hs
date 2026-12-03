@@ -18,6 +18,7 @@ module Parun.CardSpec where
 -- triggered ability's effects (Card.allEffects only reaches the spell).
 -- whole card written by somebody else and so an independent witness to the
 
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.List as List
@@ -214,6 +215,7 @@ import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterLossR as CounterLossR
+import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterPattern as CounterPattern
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.CounterR as CounterR
@@ -2102,6 +2104,23 @@ modeBranchesOffend mode =
                 || (random && (OrElse.villainous orElse || OrElse.chooser orElse /= PlayerRef.Relative PlayerRelation.You))
    in any offends indexed
 
+-- CR 603.2: the counter triggers a trigger condition holds, through AnyOf.
+counterTriggersOf :: TriggerCondition.TriggerCondition -> [CounterTrigger.CounterTrigger]
+counterTriggersOf condition = case condition of
+  TriggerCondition.CountersChange counterTrigger -> [counterTrigger]
+  TriggerCondition.AnyOf conditions -> concatMap counterTriggersOf conditions
+  _ -> []
+
+-- CR 122.1: does a counter trigger name a player's counter kind where no
+-- player placement can reach it -- a Self holder, a holder admitting no
+-- player, or a removal?
+playerKindUnreached :: CounterTrigger.CounterTrigger -> Bool
+playerKindUnreached counterTrigger = case CounterTrigger.kind counterTrigger of
+  Right _ -> False
+  Left _ -> case (CounterTrigger.motion counterTrigger, CounterTrigger.holder counterTrigger) of
+    (CounterMotion.Put _, CounterHolder.Permanent _ (Just _)) -> False
+    _ -> True
+
 -- CR 603.2h: does a "Do this only once each turn" name a clause one of its
 -- ability's modes lacks? Parun.Engine.Resolve spends the limit when the named
 -- clause runs, so a dangling ordinal is a limit nothing spends -- silently,
@@ -2148,9 +2167,8 @@ modeDivisionDangles mode =
       offends (slot, ref) = ref /= ObjectRef.InSlot slot || not (Set.member slot divided)
    in any offends sharing || not (Set.isSubsetOf divided reads_)
 
--- Unprinted: a targeted Proliferate asking about kinds -- a chosen kind
--- (AnotherCounter.ChosenKind) or another-or-one-fewer
--- (KindStep.AnotherOrRemoveOne) -- whose slot admits a player, whose counters
+-- Unprinted: a targeted Proliferate offering another-or-one-fewer
+-- (KindStep.AnotherOrRemoveOne) whose slot admits a player, whose counters
 -- its prompt cannot offer.
 cardKindChoiceReachesPlayer :: Face.Face Card.Type.Card -> Bool
 cardKindChoiceReachesPlayer = any (any offends . Modal.modes) . faceModals
@@ -2160,9 +2178,9 @@ cardKindChoiceReachesPlayer = any (any offends . Modal.modes) . faceModals
         [ maybe True (\slot -> not (Card.poolWithin (TargetSlot.pool slot) Pool.Permanents)) (Map.lookup named (Mode.targetSlots mode))
         | Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode),
           named <- case targeted of
-            AnotherCounter.ChosenKind named -> [named]
             AnotherCounter.EachKind (EachKind.MkEachKind named KindStep.AnotherOrRemoveOne) -> [named]
             AnotherCounter.EachKind (EachKind.MkEachKind _ KindStep.Another) -> []
+            AnotherCounter.ChosenKind _ -> []
         ]
 
 -- Whether any player effect a face writes offends: its own, those it grants,
@@ -4431,7 +4449,7 @@ triggerConditionFilters triggerCondition = case triggerCondition of
   -- over the permanents the counters moved on, swept like Leaves', so a
   -- card's "one or more creatures" is not exempt from the corpus filter lints.
   TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger kind _ holder _ _ _) ->
-    whichCountersFilters kind <> case holder of
+    foldMap whichCountersFilters kind <> case holder of
       CounterHolder.Self -> []
       CounterHolder.Permanent f _ -> unframed [f]
   TriggerCondition.SelfBecomesClassLevel _ -> []
@@ -7129,13 +7147,13 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardDivisionsDangle face)) "Forked Lightning reads its division, and is accepted"
     Spec.assertBool s (cardDivisionsDangle (rewrite undivided)) "a part read off an undivided slot is rejected"
     Spec.assertBool s (cardDivisionsDangle (rewrite unread)) "a division nothing reads is rejected"
-  -- Dathon, His Heart Open's chosen kind and Dramatist's Puppet's
-  -- another-or-one-fewer are offered among a PERMANENT's counters only.
-  Spec.it s "no card's kind-choosing proliferate slot admits a player" $ do
+  -- Dramatist's Puppet's another-or-one-fewer is offered among a
+  -- PERMANENT's counters only.
+  Spec.it s "no card's another-or-one-fewer proliferate slot admits a player" $ do
     ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no kind choice over a player" (fmap (S.nameOf . Printing.card) (filter (anyFace cardKindChoiceReachesPlayer . Printing.card) ps)) []
-  Spec.it s "the lint itself catches a kind-choosing slot admitting a player" $ do
-    dathon <- S.printingOf s registry "Dathon, His Heart Open"
+    Spec.assertEqWith s "no another-or-one-fewer over a player" (fmap (S.nameOf . Printing.card) (filter (anyFace cardKindChoiceReachesPlayer . Printing.card) ps)) []
+  Spec.it s "the lint itself catches an another-or-one-fewer slot admitting a player" $ do
+    module_ <- S.printingOf s registry "Animation Module"
     puppet <- S.printingOf s registry "Dramatist's Puppet"
     broker <- S.printingOf s registry "Powerful Broker"
     let widen mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.pool = Pool.PermanentsAndPlayers}) (Mode.targetSlots mode)}
@@ -7145,8 +7163,7 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
             { Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = widenModal (ActivatedAbility.modal ability)}) (Face.activatedAbilities face),
               Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.modal = widenModal (TriggeredAbility.modal ability)}) (Face.triggeredAbilities face)
             }
-    Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace dathon))) "Dathon targets an enchantment, and is accepted"
-    Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace dathon))) "a chosen-kind slot admitting players is rejected"
+    Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace module_))) "Animation Module's chosen kind reaches a player, and is accepted"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace puppet))) "Dramatist's Puppet targets a permanent, and is accepted"
     Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace puppet))) "an another-or-one-fewer slot admitting players is rejected"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace broker))) "Powerful Broker's another of each kind reaches a player, and is accepted"
@@ -7193,6 +7210,30 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
         offenders = filter (anyFace offending . Printing.card) ps
     Spec.assertBool s (any (\a -> TriggeredAbility.checked a == InterveningCheck.OnTriggerOnly) (triggers face) && not (offending face)) "Quakebringer's checked condition is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a check with no condition"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 122.1: a player's counter kind is put on a player alone, so a counter
+  -- trigger naming one on the Left watches a player-admitting holder's
+  -- placement (Parun.Engine.Event.Match's admitsPlayerKind); a Self holder, a
+  -- holder admitting no player, or a removal never fires. No printing writes
+  -- one; the doctored Fabrication Modules prove the lint is not vacuous.
+  Spec.it s "no card writes a player's counter kind on a trigger no player placement reaches" $ do
+    ps <- S.allPrintings s corpus
+    fabrication <- S.printingOf s registry "Fabrication Module"
+    let face = S.combinedFace fabrication
+        triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
+        watched = concatMap (counterTriggersOf . TriggeredAbility.condition) . triggers
+        offending = any playerKindUnreached . watched
+        doctor g = face {Face.triggeredAbilities = [a {TriggeredAbility.condition = g (TriggeredAbility.condition a)} | a <- Face.triggeredAbilities face]}
+        rewrite g condition = case condition of
+          TriggerCondition.CountersChange counterTrigger -> TriggerCondition.CountersChange (g counterTrigger)
+          _ -> condition
+        selfHeld = rewrite (\t -> t {CounterTrigger.holder = CounterHolder.Self})
+        offenders = filter (anyFace offending . Printing.card) ps
+    Spec.assertBool s (any (Either.isLeft . CounterTrigger.kind) (watched face) && not (offending face)) "Fabrication Module's energy on its controller is accepted"
+    Spec.assertBool s (offending (doctor selfHeld)) "a Self holder is rejected"
+    Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.holder = CounterHolder.Permanent (Filter.Type.And []) Nothing})))) "a holder admitting no player is rejected"
+    Spec.assertBool s (offending (doctor (rewrite (\t -> t {CounterTrigger.motion = CounterMotion.Removed})))) "a removal is rejected"
+    Spec.assertBool s (offending (doctor (\c -> TriggerCondition.AnyOf [selfHeld c]))) "one inside an AnyOf is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 701.46a: an adapting face writes Effect.Adapt, the one arm reading
   -- PlayerEffect.AdaptIgnoringCounters (Biomancer's Familiar), never a

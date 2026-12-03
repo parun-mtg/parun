@@ -4005,12 +4005,12 @@ manaActivations measure pcs pid oid cost restrictions ability gs = manaActivatio
 -- and no reader here reads: see Parun.Engine.PlayerEffect.matchesObjectFrom.
 manaActivationsGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Capacity
 manaActivationsGiven effects measure pcs pid oid cost restrictions ability gs =
-  manaActivationsFor (Projection.controlGrants gs) (ActivationProhibition.gathered gs) effects pcs pid gs measure pcs pid oid cost restrictions ability gs
+  manaActivationsFor (Projection.controlGrants gs) (ActivationProhibition.gathered gs) effects pcs (Projection.projectOffBoard gs) pid gs measure pcs pid oid cost restrictions ability gs
 
 -- The same capacity given the board walks a mana-source sweep would otherwise
 -- take per route: `grants` MUST be `Projection.controlGrants gs`'s answer and
 -- `rows` `ActivationProhibition.gathered gs`'s, for the board this is called
--- with, as `effects` must be. Partially applied for the same reason, so a sweep
+-- with, as `effects`, `pcs` and `off` (Mana.candidatesGiven's) must be. Partially applied for the same reason, so a sweep
 -- over every permanent shares one walk of each (#6432).
 --
 -- `pid`'s board as one closure: `grants`, `rows` and `effects` as above, and
@@ -4019,10 +4019,10 @@ manaActivationsGiven effects measure pcs pid oid cost restrictions ability gs =
 -- sources (Rakdos Signet) asks N payments of one sweep and not one sweep each
 -- (#9296). The knot holds because the sweep asks ForSupply alone
 -- (Mana.supplyCapacity), which never reads it.
-manaActivationsFor :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Mana.Capacity
-manaActivationsFor grants rows effects pcs pid gs = capacity
+manaActivationsFor :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Mana.Capacity
+manaActivationsFor grants rows effects pcs off pid gs = capacity
   where
-    capacity = manaActivationsOn grants rows effects (Mana.supplySourcesGiven capacity grants pcs pid gs)
+    capacity = manaActivationsOn grants rows effects (Mana.supplySourcesGiven capacity grants pcs off pid gs)
 
 -- The same capacity given that sweep, `sources`, which MUST be
 -- manaActivationsFor's for the pid and the board this is called with.
@@ -4486,7 +4486,7 @@ canPaySomeCompletion :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) 
 canPaySomeCompletion slots subject spending pid oid total_ substitute cost gs =
   let (pcs, offBoard) = Projection.projectBoard gs
       grants = Projection.controlGrants gs
-   in canPaySomeCompletionGiven slots subject spending (supplyManaSourcesGiven (manaActivationsFor grants (ActivationProhibition.gathered gs) (PlayerEffect.applying pid gs) pcs pid gs) grants pcs pid gs) (Snapshot.given pcs offBoard grants gs) pid oid total_ substitute cost gs
+   in canPaySomeCompletionGiven slots subject spending (supplyManaSourcesGiven (manaActivationsFor grants (ActivationProhibition.gathered gs) (PlayerEffect.applying pid gs) pcs offBoard pid gs) grants pcs offBoard pid gs) (Snapshot.given pcs offBoard grants gs) pid oid total_ substitute cost gs
 
 -- CR 116.2c / 119.4: the life `pid` may pay for mana right now, off the same list
 -- at priority (Action.legalActions) and in a payment (`payManaWindowThen`).
@@ -4521,10 +4521,11 @@ payLifeForMana perform pid life manaType = do
 -- through a rider read after it (ActivationRestriction.readsCastMove) or a
 -- cost drawing on the card being cast (drawsOnCards). True where no route of
 -- any of Mana.candidatesGiven's carries either, the components effects add
--- included. `effects` is `pid`'s PlayerEffect.applying list on `gs`.
-castMoveQuiet :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Bool
-castMoveQuiet effects grants pcs pid gs =
-  let Mana.MkCandidates own others offBoard routesBoard = Mana.candidatesGiven grants pcs pid gs
+-- included. `effects` is `pid`'s PlayerEffect.applying list on `gs`, and
+-- `grants`, `pcs` and `off` Mana.candidatesGiven's on it.
+castMoveQuiet :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Bool
+castMoveQuiet effects grants pcs off pid gs =
+  let Mana.MkCandidates own others offBoard routesBoard = Mana.candidatesGiven grants pcs off pid gs
       quiet oid (cost, restrictions, ability, _) =
         let adjustments = manaActivationAdjustmentsGiven effects pid (ActivatedAbility.keyword =<< ability) (ActivatedAbility.name =<< ability) oid gs
          in not (any ActivationRestriction.readsCastMove restrictions || any drawsOnCards (Cost.components (plusComponents adjustments cost)))
@@ -4597,7 +4598,7 @@ drawsOnCards component = case component of
 -- supplyManaSourcesGiven below, and NEITHER contains the other -- see there.
 --
 -- `capacity` as for supplyManaSourcesGiven below.
-activationManaSourcesGiven :: Mana.Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+activationManaSourcesGiven :: Mana.Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 activationManaSourcesGiven = Mana.manaSourcesGiven Set.empty
 
 -- The mana sources a payability GATE is judged against -- the same sweep under
@@ -4619,7 +4620,7 @@ activationManaSourcesGiven = Mana.manaSourcesGiven Set.empty
 --
 -- `capacity` is the board's CR 605.3a capacity, `manaActivationsGiven` or the
 -- hoisted `manaActivationsOn`, which this narrows.
-supplyManaSourcesGiven :: Mana.Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Mana.Sources
+supplyManaSourcesGiven :: Mana.Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Mana.Sources
 supplyManaSourcesGiven capacity = Mana.supplySourcesGiven (stackedManaActivations capacity)
 
 -- `manaActivationsGiven` narrowed to the routes a payment made AFTER its object
@@ -5621,7 +5622,7 @@ aimingSignature sentences pid oid gs cost
           effects = PlayerEffect.applying pid gs
           capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
           borrowed = PlayerEffect.tapForManaGrants effects gs
-          pcs = Projection.projectAll gs
+          (pcs, off) = Projection.projectBoard gs
           watch = Mana.watchOf pcs (Projection.controlGrants gs) gs
           rewritesOf = Replacement.manaRewrites gs
           -- A route announcing an X is read at X = 0 alone: what it claims is
@@ -5629,7 +5630,7 @@ aimingSignature sentences pid oid gs cost
           supplies =
             if Set.null axes
               then []
-              else [(source, supply) | source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs effects pid gs, supply <- Mana.manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed source) source gs]
+              else [(source, supply) | source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off effects pid gs, supply <- Mana.manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed source) source gs]
           -- The yield's OWN claims, narrowed per sacrifice candidate where the
           -- supply prices one (Mana.manaSuppliesGiven's fourth element).
           relevant (_, _, _, own) = filter ((`Set.member` axes) . Claim.Type.axis) (Activations.claims own)
@@ -7293,7 +7294,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
             -- One projection per pass, shared by the enumeration and the
             -- interchangeability test rather than computed twice: Mana.manaSources
             -- is this same call.
-            pcs = Projection.projectAll gs
+            (pcs, off) = Projection.projectBoard gs
             -- CR 605.3a offers every source, and this window narrows it by CR
             -- 605.3c alone: the ABILITY mid-activation is off its own window and
             -- off every window nested inside it, while the permanent's other mana
@@ -7312,7 +7313,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
             -- The routes this window saw REFUSED join the in-flight ones for the
             -- offer alone: a permanent stays on while some other route of it is
             -- open, and `refused` is not handed down to a nested window.
-            offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity (Projection.controlGrants gs) pcs effects pid gs
+            offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity (Projection.controlGrants gs) pcs off effects pid gs
         case offered of
           [] -> shut activated
           candidate : rest -> do

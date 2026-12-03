@@ -3023,7 +3023,7 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
     let (elfId, g1) = S.addPermanent elves S.alice (Setup.emptyGame S.bothPlayers)
         gs = Foldable.foldl' (\board printing -> snd (S.addPermanent printing S.alice board)) g1 ([ogre, ogre, drum, altar, star] <> replicate 3 elves)
         pcs = Projection.projectAll gs
-        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs S.alice gs
+        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
         tapping = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton elfId, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
@@ -3063,7 +3063,7 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         (drumId, g6) = S.addPermanent drum S.alice g5
         (ogreId, gs) = S.addPermanent ogre S.alice g6
         pcs = Projection.projectAll gs
-        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs S.alice gs
+        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
         tapping oid = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton oid, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
@@ -3105,7 +3105,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
     cube <- S.printingOf s registry "Doubling Cube"
     let place printings gs = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) gs printings
         board extra = place ([mountain, birds, drum, ogre, altar, piker] <> extra) (Setup.emptyGame S.bothPlayers)
-        sweep gs = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) S.alice gs
+        sweep gs = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) (Projection.projectOffBoard gs) S.alice gs
         gs0 = board []
         ask = askCeiling gs0
         blue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
@@ -3149,7 +3149,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
     mountain <- S.printingOf s registry "Mountain"
     rockets <- S.printingOf s registry "Wizard's Rockets"
     let gs = List.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (Setup.emptyGame S.bothPlayers) [rockets, mountain, mountain]
-        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) S.alice gs
+        sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) (Projection.projectOffBoard gs) S.alice gs
         ask = askCeiling gs
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         black = ManaSymbol.OfType (ManaType.Colored Color.Black)
@@ -3167,7 +3167,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
 askCeiling :: GameState.GameState -> [ManaSymbol.ManaSymbol] -> (Bool, Bool)
 askCeiling gs symbols =
   let pcs = Projection.projectAll gs
-      sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs S.alice gs
+      sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
       cost = ManaCost.MkManaCost symbols
    in ( Mana.ceilingAdmits PaymentSubject.ForNeither ManaSpending.AsProduced sources S.alice cost gs,
         not (null (Mana.payableResolutionsGiven PaymentSubject.ForNeither ManaSpending.AsProduced sources pcs S.alice 0 0 [] cost gs))

@@ -1830,7 +1830,9 @@ endRetentionAtEndOf ending gs =
 -- caller that DOES change the state, by tapping -- takes a fresh State.get on
 -- every pass.
 manaSources :: Capacity -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-manaSources capacity pid gs = manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) (Projection.projectAll gs) (PlayerEffect.applying pid gs) pid gs
+manaSources capacity pid gs =
+  let (pcs, off) = Projection.projectBoard gs
+   in manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off (PlayerEffect.applying pid gs) pid gs
 
 -- `inFlight` is CR 605.3c's narrowing, applied HERE beside CR 118.3's gate
 -- rather than by the caller, because the two are one question: a permanent is a
@@ -1839,10 +1841,10 @@ manaSources capacity pid gs = manaSourcesGiven Set.empty capacity (Projection.co
 -- ability off a window its first one opened -- Skyshroud Elf is the printing,
 -- and Parun.ManaSpec's Skyshroud Elf group is what proves it.
 --
--- `effects` is `pid`'s PlayerEffect.applying list on `gs`, like `grants` and
--- `pcs` a read of that same state.
-manaSourcesGiven :: InFlight -> Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-manaSourcesGiven inFlight capacity grants pcs effects pid gs =
+-- `effects` is `pid`'s PlayerEffect.applying list on `gs`, like `grants`,
+-- `pcs` and `off` (candidatesGiven's) a read of that same state.
+manaSourcesGiven :: InFlight -> Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
   let -- A route answered 0 is no route at all, so a permanent whose every
       -- route is refused is not a source -- Phyrexian Tower's "{T}, Sacrifice a
       -- creature" with no creature to give (CR 118.3), a tapped Forest's "{T}"
@@ -1859,7 +1861,7 @@ manaSourcesGiven inFlight capacity grants pcs effects pid gs =
       -- CR 602.2's permission past control: the {T} routes an effect lets
       -- this player tap for mana (`borrowed`, Piracy).
       borrowed = PlayerEffect.tapForManaGrants effects gs
-      MkCandidates own others offBoard routesBoard = candidatesGiven grants pcs pid gs
+      MkCandidates own others offBoard routesBoard = candidatesGiven grants pcs off pid gs
       mine = Set.fromList own
       owned = Set.fromList offBoard
       -- CR 724.7, in the one form a card prints it: Word of Command's "the
@@ -1893,15 +1895,16 @@ data Candidates = MkCandidates
     -- (manaRoutesOfGiven): Activatable.activationSourcesGiven's list for the
     -- stack.
     candidatesOffBoard :: [ObjectId.ObjectId],
-    -- | `pcs` with one gather for every off-battlefield card, each projected
-    -- only once read.
+    -- | `pcs` beside `off`, the off-battlefield cards' map.
     candidatesBoard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
   }
 
 -- | `pid`'s Candidates on `gs`, whose control grants and projection `grants`
--- and `pcs` are.
-candidatesGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Candidates
-candidatesGiven grants pcs pid gs =
+-- and `pcs` are, and `off` its Projection.projectOffBoard map: one gather for
+-- every off-battlefield card, each projected only once read, which the legal
+-- menu hands in from its Snapshot rather than gathering again (#10802).
+candidatesGiven :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Candidates
+candidatesGiven grants pcs off pid gs =
   let own = Projection.controlsGiven grants pid gs
       mine = Set.fromList own
       offBoard = Game.activationZoneMembers pid gs
@@ -1909,7 +1912,7 @@ candidatesGiven grants pcs pid gs =
         { candidatesOwn = own,
           candidatesOthers = filter (`Set.notMember` mine) (Set.toList (GameState.battlefield gs)),
           candidatesOffBoard = offBoard,
-          candidatesBoard = Map.union pcs (Projection.projectEach (Set.fromList offBoard) gs)
+          candidatesBoard = Map.union pcs off
         }
 
 -- CR 602.2's permission over one mana route: whoever its ability's activator
@@ -3103,8 +3106,8 @@ canPay capacity pid = canPayCommitting PaymentSubject.ForNeither capacity ManaSp
 -- empty everywhere else, which is what `canPay` is.
 canPayCommitting :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
 canPayCommitting subject capacity spending pid committed committedEnergy claimed cost gs =
-  let pcs = Projection.projectAll gs
-   in canPayCommittingGiven subject spending (supplySourcesGiven capacity (Projection.controlGrants gs) pcs pid gs) pcs pid committed committedEnergy claimed cost gs
+  let (pcs, off) = Projection.projectBoard gs
+   in canPayCommittingGiven subject spending (supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs) pcs pid committed committedEnergy claimed cost gs
 
 -- The same question given a board already walked -- see payableResolutionsGiven
 -- for what `sources` and `pcs` are and why handing them in changes no answer.
@@ -3856,8 +3859,8 @@ distinctOrderings entries =
 -- has to learn about a symbol that consumes no supply at all.
 payableResolutions :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 payableResolutions subject capacity spending pid committed committedEnergy claimed cost gs =
-  let pcs = Projection.projectAll gs
-   in payableResolutionsGiven subject spending (supplySourcesGiven capacity (Projection.controlGrants gs) pcs pid gs) pcs pid committed committedEnergy claimed cost gs
+  let (pcs, off) = Projection.projectBoard gs
+   in payableResolutionsGiven subject spending (supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs) pcs pid committed committedEnergy claimed cost gs
 
 -- A supply sweep's sources, with what every payment walk over them measures
 -- the same: the per-source supplies (manaSuppliesGiven at no announced X) and
@@ -3895,13 +3898,13 @@ data Sources = MkSources
   }
 
 -- The supply sweep of `pid`'s board under `capacity`, and what Sources measures
--- of it. `grants` and `pcs` MUST be `gs`'s own, as for manaSourcesGiven.
-supplySourcesGiven :: Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Sources
-supplySourcesGiven capacity grants pcs pid gs =
+-- of it. `grants`, `pcs` and `off` MUST be `gs`'s own, as for manaSourcesGiven.
+supplySourcesGiven :: Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Sources
+supplySourcesGiven capacity grants pcs off pid gs =
   let -- One gather of `pid`'s player rows for the sweep, its grants and its
       -- life for mana.
       effects = PlayerEffect.applying pid gs
-      ids = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs effects pid gs
+      ids = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs off effects pid gs
       borrowed = PlayerEffect.tapForManaGrants effects gs
       watch = watchOf pcs grants gs
       rewritesOf = Replacement.manaRewrites gs
