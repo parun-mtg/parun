@@ -5623,7 +5623,7 @@ aimingSignature sentences pid oid gs cost
           capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
           borrowed = PlayerEffect.tapForManaGrants effects gs
           (pcs, off) = Projection.projectBoard gs
-          watch = Mana.watchOf gs
+          watch = Mana.watchOf pcs (Projection.controlGrants gs) gs
           rewritesOf = Replacement.manaRewrites gs
           -- A route announcing an X is read at X = 0 alone: what it claims is
           -- the same at every X.

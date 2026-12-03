@@ -30,6 +30,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import Data.Sequence (ViewL ((:<)), (<|), (|>))
@@ -390,7 +391,8 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 --
 -- Cheap for that reason: the thunk a discarded sample left is never projected, and
 -- the one that survives is projected at the scan, which would have projected the
--- board there anyway. What the change costs against a per-batch sample is one
+-- board there anyway. Hence the lazy insert in recordEventOver: a strict one
+-- projects the board at every record. What the change costs against a per-batch sample is one
 -- projection per event GROUP instead of one per batch.
 --
 -- The group stamped on the entry is CR 704.3 / CR 608.2f's "single event": a
@@ -570,7 +572,7 @@ recordEventOver sample event gs =
           GameState.snapshots =
             (GameState.snapshots gs)
               { Snapshots.battlefieldWhenTriggered =
-                  Map.insert group sample (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))
+                  Map.Lazy.insert group sample (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))
               }
         }
 
@@ -972,7 +974,7 @@ resampleTransformed oid gs
             group = LoggedEvent.group (Seq.index logged at)
             resampled = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = GameEvent.Transformed (transformedAt oid gs)}
          in (Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.update at resampled logged}) gs)
-              { GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.adjust (const (Trigger.battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}
+              { GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.Lazy.adjust (const (Trigger.battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}
               }
   where
     logged = TurnRegisters.events (GameState.turn gs)
