@@ -165,6 +165,15 @@ spec s = Spec.describe s "Parun.JsonCodec.Common" $ do
     . Spec.it s "round trips"
     $ Common.assertCodec s Common.natural 2 "2"
 
+  Spec.describe s "word64" $ do
+    Spec.it s "round trips its largest value" $
+      Common.assertCodec s Common.word64 maxBound "18446744073709551615"
+    Spec.it s "rejects a number one past it rather than wrapping" $
+      Spec.assertBool
+        s
+        (Either.isLeft (Codec.decode Common.word64 =<< Common.parse (Text.pack "18446744073709551616")))
+        "expected a decode failure"
+
   Spec.describe s "boolean" $ do
     -- Both constructors, since a codec that ignored its argument and always
     -- wrote 'false' would pass on 'False' alone.

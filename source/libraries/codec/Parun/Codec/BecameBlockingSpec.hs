@@ -1,8 +1,8 @@
 module Parun.Codec.BecameBlockingSpec where
 
 import qualified Data.Set as Set
+import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.BecameBlocking as BecameBlocking
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.JsonCodec.Common as Common
@@ -91,8 +91,8 @@ spec s = Spec.describe s "Parun.Codec.BecameBlocking" $ do
   Spec.it s "has a schema" $ Common.assertHasSchema s BecameBlocking.codec
 
 -- CR 509.3f: each creature as it stood at the block.
-snapshot :: Natural.Natural -> ObjectSnapshot.ObjectSnapshot
+snapshot :: Word.Word64 -> ObjectSnapshot.ObjectSnapshot
 snapshot n = ObjectSnapshot.MkObjectSnapshot (ObjectId.MkObjectId n) ProjectedCharacteristicsSpec.testCharacteristics (Just (PlayerId.MkPlayerId 0)) (PlayerId.MkPlayerId 0) Zone.Battlefield Zone.Battlefield Set.empty
 
-snapshotJson :: Natural.Natural -> String
+snapshotJson :: Word.Word64 -> String
 snapshotJson n = "{\"object\":" <> show n <> ",\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"}"

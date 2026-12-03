@@ -35,11 +35,13 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
+import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Decimal as Decimal
 import qualified Parun.Extra.Builder as Builder
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Boolean as Boolean
 import qualified Parun.Json.Number as Number
@@ -247,6 +249,19 @@ natural =
         case Integer.toNatural n of
           Just x -> Right x
           Nothing -> Left . Text.pack $ "expected natural but got " <> show n
+    )
+
+-- | A 'natural' that fits in 64 bits: the same wire format, rejecting a number
+-- too large rather than wrapping it.
+word64 :: Codec.Codec Word.Word64
+word64 =
+  scalar
+    Schema.natural
+    (Value.integer . toInteger)
+    ( Codec.decode natural
+        >=> \n -> case Natural.toWord64 n of
+          Just x -> Right x
+          Nothing -> Left . Text.pack $ "expected 64-bit natural but got " <> show n
     )
 
 boolean :: Codec.Codec Bool

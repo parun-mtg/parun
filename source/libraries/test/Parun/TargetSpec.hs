@@ -79,6 +79,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Action as Action
@@ -96,7 +97,6 @@ import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Target as Target
-import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -2589,13 +2589,13 @@ itzquinthSpec s registry = Spec.describe s "Announcing a trigger's targets (CR 6
 -- that will not make a legal one: the dealer slot is filled out of the offer, and
 -- the victim slot is named a FRESH object id -- one this board never held -- on every
 -- call, so no two answers are equal.
-answeringItzquinthAfresh :: ObjectId.ObjectId -> Prompt.Prompt r -> State.State Int r
+answeringItzquinthAfresh :: ObjectId.ObjectId -> Prompt.Prompt r -> State.State Word.Word64 r
 answeringItzquinthAfresh dealer p = case p of
   Prompt.ChooseToPay {} -> pure PaymentDecision.Pays
   Prompt.ChooseTargets _ _ _ asked -> do
     asked_ <- State.get
     State.modify' (+ 1)
-    let fresh = Recipient.ToObject (ObjectId.MkObjectId (1000 + Int.toNaturalSaturating asked_))
+    let fresh = Recipient.ToObject (ObjectId.MkObjectId (1000 + asked_))
         answer slot (_, offered) =
           if slot == SlotName.MkSlotName (Text.pack "dealer")
             then Set.filter ((==) (Just dealer) . Recipient.objectOf) offered

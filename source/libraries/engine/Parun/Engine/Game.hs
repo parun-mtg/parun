@@ -16,6 +16,7 @@ import qualified Data.Ord as Ord
 import Data.Sequence (ViewR ((:>)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Word as Word
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -26,6 +27,7 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
@@ -354,7 +356,7 @@ freshHiddenId gs = case Map.lookupMax (GameState.objects gs) of
 
 -- `freshHiddenId`'s least id: 2^52, under 2^53 so a client reading ids as
 -- doubles still tells them apart.
-hiddenIdFloor :: Natural.Type.Natural
+hiddenIdFloor :: Word.Word64
 hiddenIdFloor = 2 ^ (52 :: Int)
 
 freshTimestamp :: GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
@@ -1316,7 +1318,7 @@ pileHolderIn hint oid piles = case hint of
 -- | CR 108.3: a card's identity as it is first minted under `oid`, owned by
 -- `pid` -- the player who started the game with it or brought it in.
 mintIdentity :: ObjectId.ObjectId -> PlayerId.PlayerId -> CardIdentity.CardIdentity
-mintIdentity oid pid = CardIdentity.MkCardIdentity {CardIdentity.serial = ObjectId.unwrap oid, CardIdentity.startingOwner = pid}
+mintIdentity oid pid = CardIdentity.MkCardIdentity {CardIdentity.serial = Word64.toNatural (ObjectId.unwrap oid), CardIdentity.startingOwner = pid}
 
 -- | A card's object as it first exists under `oid`, owned by `pid`, before
 -- anything has happened to it: Object.new with the card's identity minted.

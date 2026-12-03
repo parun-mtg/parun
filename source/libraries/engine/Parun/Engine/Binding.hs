@@ -12,6 +12,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Read as Text.Read
 import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
@@ -611,7 +612,7 @@ acquiredSource :: AbilityName.AbilityName -> Maybe ObjectId.ObjectId
 acquiredSource name = do
   card <- pairOf (Just name)
   case Text.Read.decimal (Text.drop (Text.length acquiredPrefix) (AbilityName.unwrap card)) of
-    Right (n, rest) | Text.null rest -> Just (ObjectId.MkObjectId n)
+    Right (n, rest) | Text.null rest -> ObjectId.MkObjectId <$> Natural.toWord64 n
     _ -> Nothing
 
 -- CR 603.3b: the name an ability carries as written, acquiredFrom's naming
