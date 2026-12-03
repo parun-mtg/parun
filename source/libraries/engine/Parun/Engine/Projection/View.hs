@@ -4,6 +4,7 @@
 -- which layers the continuous effects on top. Split out of it for size.
 module Parun.Engine.Projection.View where
 
+import qualified Parun.Trustworthy.Memo as Memo
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -2850,7 +2851,14 @@ data ControlGrant = MkControlGrant
 -- The "as long as" clause (CR 611.3a) is carried rather than asked: it is
 -- judged inside layerTwo, where the controllers it reads are the fold's own.
 controlGrants :: GameState.GameState -> [ControlGrant]
-controlGrants gs =
+controlGrants = Memo.memoState controlGrantsTable controlGrantsUncached
+
+{-# NOINLINE controlGrantsTable #-}
+controlGrantsTable :: Memo.Table () [ControlGrant]
+controlGrantsTable = Memo.unsafeNewTable "controlGrants"
+
+controlGrantsUncached :: GameState.GameState -> [ControlGrant]
+controlGrantsUncached gs =
   let grantsOf permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just permObj ->

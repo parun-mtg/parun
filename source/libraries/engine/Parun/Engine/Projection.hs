@@ -5,6 +5,7 @@
 -- the same Projection alias.
 module Parun.Engine.Projection where
 
+import qualified Parun.Trustworthy.Memo as Memo
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -5745,7 +5746,14 @@ definingReads cda = quantityReads (CharacteristicPT.power cda) <> quantityReads 
 -- 613.8's EXISTENCE dependency is the exception, handled by source-liveness
 -- rather than the reorder. design.md section 2.5.
 project :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-project oid gs = projectFrom (gather gs) oid gs
+project = Memo.memoStateKey projectTable projectUncached
+
+{-# NOINLINE projectTable #-}
+projectTable :: Memo.Table ObjectId.ObjectId PC.ProjectedCharacteristics
+projectTable = Memo.unsafeNewTable "project"
+
+projectUncached :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+projectUncached oid gs = projectFrom (gather gs) oid gs
 
 -- | CR 701.20a / 701.20e: what revealing `oid`, or looking at it, shows on
 -- this board -- `project`, but a face-down object's as the card it is (CR
@@ -6500,14 +6508,25 @@ decisionsUpTo bound cands oid gs = snd (projectDeciding (<= bound) cands oid gs)
 -- Project every battlefield object against ONE gather: O(gather + P*fold) rather
 -- than O(P*(gather+fold)). The hot path for SBA sweeps and combat.
 projectAll :: GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
-projectAll = fst . projectBoard
+projectAll = Memo.memoState projectAllTable (fst . projectBoard)
+
+{-# NOINLINE projectAllTable #-}
+projectAllTable :: Memo.Table () (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
+projectAllTable = Memo.unsafeNewTable "projectAll"
 
 -- projectAll, and every object off the battlefield, against ONE gather: the two
 -- maps one board's legal actions read (#9709). The second's values are thunks
 -- until read: an enumeration may ask about any card off the battlefield and
 -- usually reads few of them (#6472).
 projectBoard :: GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
-projectBoard gs =
+projectBoard = Memo.memoState projectBoardTable projectBoardUncached
+
+{-# NOINLINE projectBoardTable #-}
+projectBoardTable :: Memo.Table () (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
+projectBoardTable = Memo.unsafeNewTable "projectBoard"
+
+projectBoardUncached :: GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
+projectBoardUncached gs =
   let cands = gather gs
       -- Bound separately, NOT inlined: projectWith does its candidate-only work
       -- when applied to `cands`, so this sharing spans every object on the board.

@@ -17,6 +17,7 @@ import qualified Data.Text.IO as TextIO
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Benchmark
+import qualified Parun.Trustworthy.Memo as Memo
 import qualified Parun.Benchmark.Config
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Scenario as Codec.Scenario
@@ -90,7 +91,10 @@ import qualified Text.Read as Read
 -- `__complete` is the hidden one, answering a shell's tab completion
 -- (Parun.CommandLine.Completion); the shims `parun completion` prints call it.
 main :: (Stack.HasCallStack) => IO ()
-main = do
+main = mainUnmemo `Exception.finally` Memo.report
+
+mainUnmemo :: (Stack.HasCallStack) => IO ()
+mainUnmemo = do
   arguments <- Environment.getArgs
   case arguments of
     "__complete" : index : typed -> completeCommand index typed

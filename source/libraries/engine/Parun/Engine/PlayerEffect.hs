@@ -26,6 +26,7 @@
 -- Parun.Engine.Interchangeable.Mentions both run.
 module Parun.Engine.PlayerEffect where
 
+import qualified Parun.Trustworthy.Memo as Memo
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -366,7 +367,14 @@ type PrintedRow = (Timestamp.Timestamp, RowSource.RowSource, Maybe AbilityName.A
 -- UNSORTED and UNFILTERED. Both are `applying`'s job, and neither reader may
 -- assume the other's.
 printedRows :: GameState.GameState -> [PrintedRow]
-printedRows gs =
+printedRows = Memo.memoState printedRowsTable printedRowsUncached
+
+{-# NOINLINE printedRowsTable #-}
+printedRowsTable :: Memo.Table () [PrintedRow]
+printedRowsTable = Memo.unsafeNewTable "printedRows"
+
+printedRowsUncached :: GameState.GameState -> [PrintedRow]
+printedRowsUncached gs =
   let -- Hoisted out of the walk exactly as Projection.gather hoists it: an
       -- inlined call would recompute the whole game's LandSubtype Replace list once
       -- per permanent.
