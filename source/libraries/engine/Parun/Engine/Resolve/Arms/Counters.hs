@@ -1306,10 +1306,10 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
 -- standing, read once (CR 608.2h). Not CR 701.34a's keyword action, so no
 -- WouldPerform and no "whenever you proliferate" event. Powerful Broker's
 -- EachKind gives every kind there (Dramatist's Puppet's, another or one
--- fewer, kind by kind); Dathon, His Heart Open's ChosenKind gives
--- one kind its controller picks among those on each target permanent, asked
--- only where two or more kinds make it a choice. The scenarios
--- dathon-his-heart-open-* prove it.
+-- fewer, kind by kind); Dathon, His Heart Open's and Animation Module's
+-- ChosenKind gives one kind its controller picks among those on each target
+-- permanent or player, asked only where two or more kinds make it a choice.
+-- The scenarios dathon-his-heart-open-* and animation-module-* prove it.
 proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe AnotherCounter.AnotherCounter -> Game.Type.Game ()
 proliferate source controller legal targeted = case targeted of
   Nothing -> do
@@ -1344,18 +1344,22 @@ proliferate source controller legal targeted = case targeted of
             if Map.member (oid, kind) removed
               then Event.removeCounters oid kind 1
               else Monad.void (Event.putCounters (CounterCause.ByEffect controller) oid kind 1)
-  -- Unprinted: a player in a ChosenKind slot gets nothing, no printing
-  -- choosing among a player's counters; Parun.CardSpec's
-  -- cardKindChoiceReachesPlayer keeps it out of card data.
   Just (AnotherCounter.ChosenKind slot) -> do
     gs <- State.get
+    let (permanents, players) = inSlot slot
     -- Every kind is read before any counter lands (CR 608.2h), and the kind
-    -- chosen is FILTERED, NOT TRUSTED (Game.chooseAmong).
-    picks <- Monad.forM (fst (inSlot slot)) $ \oid ->
+    -- chosen is FILTERED, NOT TRUSTED (Game.chooseAmong), a player's among
+    -- their own counters (CR 122.1).
+    picks <- Monad.forM permanents $ \oid ->
       fmap ((,) oid) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.AnotherOn oid)) controller (Common.objectKinds gs oid))
-    -- CR 122.6: through the single funnel, one CR 608.2f bracket.
-    Event.simultaneously . Monad.forM_ picks $ \(oid, picked) ->
-      Monad.forM_ picked $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
+    playerPicks <- Monad.forM players $ \pid ->
+      fmap ((,) pid) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.AnotherOnPlayer pid)) controller (Common.playerKinds gs pid))
+    -- CR 122.6: through the single funnel, and a player's through theirs, one
+    -- CR 608.2f bracket.
+    Event.simultaneously $ do
+      Monad.forM_ picks $ \(oid, picked) ->
+        Monad.forM_ picked $ \kind -> Event.putCounters (CounterCause.ByEffect controller) oid kind 1
+      Monad.void (Event.putPlayerCounters [(CounterCause.ByEffect controller, pid, kind, 1) | (pid, Just kind) <- playerPicks])
   where
     inSlot slot =
       let recipients = Set.toList (Map.findWithDefault Set.empty slot legal)

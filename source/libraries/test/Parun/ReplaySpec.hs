@@ -383,15 +383,23 @@ combatReplaySpec s =
         -- One prompt, one Response constructor per CounterKindFor: a move's
         -- answer does not replay into an entry's choice, nor the other way.
         Spec.it s "ChooseCounterKind records and replays each purpose, and rejects the other's answer" $ do
-          let purposes = [CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9), CounterKindFor.EnteringWith oid, CounterKindFor.AnotherOn oid, CounterKindFor.PlacedOn oid]
+          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid)]
               prompt for = Prompt.ChooseCounterKind decider S.alice for (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])
-          Monad.forM_ purposes $ \for ->
-            Monad.forM_ purposes $ \other ->
+          Monad.forM_ purposes $ \(name, for) ->
+            Monad.forM_ purposes $ \(otherName, other) ->
               Spec.assertEqWith
                 s
-                (show other <> " answering " <> show for)
+                (otherName <> " answering " <> name)
                 (Replay.decode (prompt for) (Replay.encode (prompt other) CounterKind.Shield))
-                (if other == for then Just CounterKind.Shield else Nothing)
+                (if otherName == name then Just CounterKind.Shield else Nothing)
+        -- A player's another counter answers by its own constructor: no object
+        -- purpose's answer replays into it, nor its answer into theirs.
+        Spec.it s "ChooseCounterKind records and replays a player's purpose, and rejects an object's answer" $ do
+          let player = Prompt.ChooseCounterKind decider S.alice (CounterKindFor.AnotherOnPlayer S.bob) (PlayerCounterKind.Energy :| [PlayerCounterKind.Poison])
+              object = Prompt.ChooseCounterKind decider S.alice (CounterKindFor.AnotherOn oid) (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])
+          Spec.assertEqWith s "round trip" (Replay.decode player (Replay.encode player PlayerCounterKind.Poison)) (Just PlayerCounterKind.Poison)
+          Spec.assertEqWith s "an object's answer is not a player's" (Replay.decode player (Replay.encode object CounterKind.Shield)) Nothing
+          Spec.assertEqWith s "a player's answer is not an object's" (Replay.decode object (Replay.encode player PlayerCounterKind.Poison)) Nothing
         -- One prompt, one Response constructor per AnyNumberOf: each records and
         -- replays its own answer, and no other kind's answer replays into it, so
         -- a transcript cannot sacrifice what it should have revealed.
