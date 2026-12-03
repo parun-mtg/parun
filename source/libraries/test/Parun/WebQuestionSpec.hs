@@ -1417,7 +1417,8 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "ever
         let entries = Maybe.fromMaybe [] (Protocol.field "timeline" raw >>= Protocol.arrayOf)
             answering entry = (Protocol.field "do" entry >>= Protocol.field "Answer" >>= Protocol.field "prompt") == Just (R.Text kind)
             at = maybe 0 Int.toNaturalSaturating (List.findIndex answering entries)
-        stops <- Monad.forM [Natural.minusSaturating at 2 .. at + 3] $ \i -> snd <$> Scenario.replay registry Scenario.unkept (Just i) scenario
+        -- Each stop goes on from the run the stop before it kept (Scenario.replay).
+        (_, stops) <- Monad.foldM (\(kept, sofar) i -> fmap (: sofar) <$> Scenario.replay registry kept (Just i) scenario) (Scenario.keeping, []) [Natural.minusSaturating at 2 .. at + 3]
         pure
           [ (Question.kind (Request.question request), path, if Question.Web.answersTyped Wording.unnamed request then Text.pack "typed as JSON" else Text.take 160 (snd (Text.Extra.breakOn (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))))
           | Right (Stop.MkBefore _ _ asked) <- stops,

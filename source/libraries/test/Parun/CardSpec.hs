@@ -30,7 +30,9 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.CastOffer as CastOffer
+import qualified Parun.Codec.Face as Face.Codec
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -58,6 +60,8 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as SubtypeEngine
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Json.Value as Value
+import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
@@ -6555,16 +6559,18 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = any p . Card.Type.faces
 
--- A face beside its cardFilters. Gathering them is most of what a position
--- lint costs, so the pool's are gathered once ('surveyedPool') and every case
--- reads those; a lint's proof on a face it doctored surveys that face itself.
+-- A face beside its cardFilters and its encoding. Gathering them is most of
+-- what a position lint costs, so the pool's are gathered once ('surveyedPool')
+-- and every case reads those; a lint's proof on a face it doctored surveys
+-- that face itself.
 data Surveyed = MkSurveyed
   { surveyedFace :: Face.Face Card.Type.Card,
-    surveyedFilters :: [(Framing, Filter.Type.Filter Keyword.Keyword)]
+    surveyedFilters :: [(Framing, Filter.Type.Filter Keyword.Keyword)],
+    surveyedEncoding :: Value.Value
   }
 
 survey :: Face.Face Card.Type.Card -> Surveyed
-survey card = MkSurveyed {surveyedFace = card, surveyedFilters = cardFilters card}
+survey card = MkSurveyed {surveyedFace = card, surveyedFilters = cardFilters card, surveyedEncoding = Codec.encode (Face.Codec.codec Card.Codec.codec) card}
 
 -- Every card that loaded, each face surveyed. S.allPrintings is what fails a
 -- case over a file that did not load.

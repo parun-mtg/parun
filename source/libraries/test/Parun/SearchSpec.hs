@@ -559,15 +559,7 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "the damage mode in every seed" chosen (Seq.singleton (ModeIndex.MkModeIndex 0) <$ chosen)
 
   Spec.it s "the classified policy pays to keep its own spell from being countered" $ do
-    spike <- S.printingOf s registry "Force Spike"
-    island <- S.printingOf s registry "Island"
-    bear <- S.printingOf s registry "Grizzly Bears"
-    forest <- S.printingOf s registry "Forest"
-    let caster = Deck.fromCards (Map.fromList [(spike, 12), (island, 24)])
-        bears = Deck.fromCards (Map.fromList [(bear, 12), (forest, 24)])
-    (_, asked :: Asked.Asked GameState.GameState PaymentDecision.PaymentDecision) <- capturingAmong s (caster :| [bears]) [1 .. 16] "Force Spike's offer" $ \asked -> case Asked.prompt asked of
-      prompt@(Prompt.ChooseToPay _ _ _ PayOffer.AtClause {} _ _) -> Just (Asked.game asked, Asked.MkAsked [] (Asked.game asked) prompt)
-      _ -> Nothing
+    asked <- forceSpiked s registry
     chosen <- traverse (\seed -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.classified (S.fixtureRegistry [])) asked) (S.seeded seed))) [1 .. 8]
     Spec.assertEqWith s "paid in every seed" chosen (PaymentDecision.Pays <$ chosen)
 
@@ -624,18 +616,10 @@ capturing s registry seed what found = do
 
 -- 'capturing' in a game of these decks.
 capturingIn :: forall m n x. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty Deck.Deck -> Word.Word32 -> String -> (forall r. Asked.Asked GameState.GameState r -> Maybe (GameState.GameState, x)) -> m (GameState.GameState, x)
-capturingIn s decks seed = capturingAmong s decks [seed]
-
--- 'capturingIn' in the game of the first of `seeds` reaching the prompt.
-capturingAmong :: forall m n x. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty Deck.Deck -> [Word.Word32] -> String -> (forall r. Asked.Asked GameState.GameState r -> Maybe (GameState.GameState, x)) -> m (GameState.GameState, x)
-capturingAmong s decks seeds what found = go seeds
+capturingIn s decks seed what found = do
+  (_, taken) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded seed) Map.empty (Command.seated 1 decks)) Nothing
+  maybe (Spec.assertFailure s ("no " <> what <> " from turn 3 on")) pure taken
   where
-    go :: (Stack.HasCallStack) => [Word.Word32] -> m (GameState.GameState, x)
-    go remaining = case remaining of
-      [] -> Spec.assertFailure s ("no " <> what <> " from turn 3 on")
-      seed : rest -> do
-        (_, taken) <- State.runStateT (Game.run Program.foldProgramM lifted GameSettings.plain Limits.standard [] (Map.fromList [(Command.idOf 1, capture), (Command.idOf 2, capture)]) (S.seeded seed) Map.empty (Command.seated 1 decks)) Nothing
-        maybe (go rest) pure taken
     lifted :: Registry.Registry (State.StateT (Maybe (GameState.GameState, x)) m)
     lifted = Registry.hoist Trans.lift (S.fixtureRegistry [])
     capture :: Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play (State.StateT (Maybe (GameState.GameState, x)) m))
@@ -910,6 +894,31 @@ ownSpellOnStack s registry = do
                  in go (left - 1) (k (fmap (\(count, legal) -> Set.fromList (List.genericTake count (Set.toList (bobs legal)))) slots))
               prompt -> go (left - 1) (k (Replay.defaultAnswer prompt))
         _ -> Spec.assertFailure s "the game ended before Alice was asked to act"
+  go 100 (State.runStateT Engine.resumePriority gs)
+
+-- Force Spike's CR 118.12a offer to Alice: her Grizzly Bears cast with three
+-- Forests, Bob's Force Spike cast at it with an Island.
+forceSpiked :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState PaymentDecision.PaymentDecision)
+forceSpiked s registry = do
+  let cards :: [String] -> [Placement.Placement]
+      cards = fmap S.cardSetup
+      alice = (S.battlefield S.alice (cards (replicate 3 "Forest"))) {Seat.hand = Seq.fromList (cards ["Grizzly Bears"]), Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
+      bob = (S.battlefield S.bob (cards ["Island"])) {Seat.hand = Seq.fromList (cards ["Force Spike"]), Seat.library = Seq.fromList (cards (replicate 5 "Island"))}
+  built <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
+  let gs = built {GameState.turn = (GameState.turn built) {TurnRegisters.priority = Just S.alice}}
+      named name g oid = Set.member (CardName.MkCardName (Text.pack name)) (ProjectedCharacteristics.names (Projection.project oid g))
+      casting name g menu = [action | action@(Action.Cast oid _ _) <- menu, named name g oid]
+      go :: (Stack.HasCallStack) => Int -> Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState PaymentDecision.PaymentDecision)
+      go left program = case program of
+        Program.Then asked k
+          | left <= 0 -> Spec.assertFailure s "Alice is never offered Force Spike's payment"
+          | otherwise -> case Asked.prompt asked of
+              prompt@(Prompt.ChooseToPay _ payer _ PayOffer.AtClause {} _ _) | payer == S.alice -> pure (Asked.MkAsked [] (Asked.game asked) prompt)
+              Prompt.ChooseAction _ pid menu
+                | pid == S.alice, cast : _ <- casting "Grizzly Bears" (Asked.game asked) menu -> go (left - 1) (k cast)
+                | pid == S.bob, cast : _ <- casting "Force Spike" (Asked.game asked) menu -> go (left - 1) (k cast)
+              prompt -> go (left - 1) (k (Replay.defaultAnswer prompt))
+        _ -> Spec.assertFailure s "the game ended before Alice was offered Force Spike's payment"
   go 100 (State.runStateT Engine.resumePriority gs)
 
 -- The rest of Alice's turn played on from `gs`'s priority decision
