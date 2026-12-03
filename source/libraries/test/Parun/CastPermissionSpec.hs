@@ -116,7 +116,7 @@ extraLandDropsSpec s registry =
               }
           gone = S.runPure S.identityAnswer (CastProhibitionSpec.playEveryLand ready) (Event.destroy Settle.none Regenerability.Regenerable [explorationId])
       Spec.assertEqWith s "two lands were played while it stood" (GameState.landsPlayed gone) (Map.singleton S.alice 2)
-      Spec.assertEqWith s "the allowance is back to one" (PlayerEffect.landPlaysAllowed S.alice gone) (Just 1)
+      Spec.assertEqWith s "the allowance is back to one" (PlayerEffect.landPlaysAllowed (PlayerEffect.applying S.alice gone) S.alice gone) (Just 1)
       Spec.assertEqWith s "and CR 305.2b refuses a third" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice gone)) []
 
 vedalkenOrrerySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -587,9 +587,9 @@ crucibleSpec s registry =
                           TurnRegisters.priority = Just S.carol
                         }
                   }
-          Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles S.alice with)) "alice has the permission"
-          Spec.assertBool s (notElem (Zone.Graveyard, S.bob) (PlayerEffect.playLandPiles S.bob with)) "bob does not"
-          Spec.assertBool s (notElem (Zone.Graveyard, S.carol) (PlayerEffect.playLandPiles S.carol with)) "nor carol"
+          Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "alice has the permission"
+          Spec.assertBool s (notElem (Zone.Graveyard, S.bob) (PlayerEffect.playLandPiles (PlayerEffect.applying S.bob with) S.bob with)) "bob does not"
+          Spec.assertBool s (notElem (Zone.Graveyard, S.carol) (PlayerEffect.playLandPiles (PlayerEffect.applying S.carol with) S.carol with)) "nor carol"
           Spec.assertEqWith s "bob is offered his hand and nothing else" (filter CastProhibitionSpec.isPlay (Action.legalActions S.bob bobsTurn)) [Action.Type.Play hisMountain Nothing]
           Spec.assertBool s (notElem (Action.Type.Play his Nothing) (Action.legalActions S.bob bobsTurn)) "not bob's own graveyard Swamp"
           Spec.assertBool s (notElem (Action.Type.Play theirs Nothing) (Action.legalActions S.carol carolsTurn)) "nor carol's"
@@ -606,9 +606,9 @@ crucibleSpec s registry =
         Spec.it s "CR 305.2a a player who has played their land is offered neither zone" $ do
           (hers, _, _, _, _, _, with) <- board True
           let played = with {GameState.landsPlayed = Map.singleton S.alice 1}
-          Spec.assertEqWith s "the allowance is still one" (PlayerEffect.landPlaysAllowed S.alice played) (Just 1)
+          Spec.assertEqWith s "the allowance is still one" (PlayerEffect.landPlaysAllowed (PlayerEffect.applying S.alice played) S.alice played) (Just 1)
           Spec.assertEqWith s "and no land play is offered at all" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice played)) []
-          Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles S.alice played)) "though the permission is still standing"
+          Spec.assertBool s (elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice played) S.alice played)) "though the permission is still standing"
           Spec.assertBool s (notElem (Action.Type.Play hers Nothing) (Action.legalActions S.alice played)) "so the Swamp is refused by the count"
 
         -- CR 305.1's window. The same board one phase earlier: a grant that
@@ -852,7 +852,7 @@ futureSightSpec s registry =
             "with it the library's top Swamp joins the Forest"
             (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice with))
             [Action.Type.Play herHand Nothing, Action.Type.Play herTop Nothing]
-          Spec.assertBool s (notElem (Zone.Library, S.alice) (PlayerEffect.playLandPiles S.alice without)) "and the permission is absent on the board without it"
+          Spec.assertBool s (notElem (Zone.Library, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice without) S.alice without)) "and the permission is absent on the board without it"
 
         -- The zone half: "the TOP of your library". The Mountain one card down is
         -- a land the grant's pile holds, and it is refused -- so this is
@@ -861,7 +861,7 @@ futureSightSpec s registry =
           (herTop, herDeep, _, _, _, with) <- board True
           Spec.assertBool s (notElem (Action.Type.Play herDeep Nothing) (Action.legalActions S.alice with)) "the land one card down is not offered"
           Spec.assertBool s (elem (Action.Type.Play herTop Nothing) (Action.legalActions S.alice with)) "while the card above it is"
-          Spec.assertBool s (elem (Zone.Library, S.alice) (PlayerEffect.playLandPiles S.alice with)) "so the refusal is not the permission, which names her library"
+          Spec.assertBool s (elem (Zone.Library, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "so the refusal is not the permission, which names her library"
 
         -- CR 109.5 at three seats. Each opponent is asked in their OWN main
         -- phase, so CR 305.1's window is open and the refusal is the scope. A
@@ -888,7 +888,7 @@ futureSightSpec s registry =
           Spec.assertBool s (notElem (Action.Type.Play hisTop Nothing) (Action.legalActions S.bob bobsTurn)) "bob is not offered his own top card"
           Spec.assertBool s (notElem (Action.Type.Play theirTop Nothing) (Action.legalActions S.carol carolsTurn)) "nor carol hers"
           Spec.assertBool s (notElem (Action.Type.Play hisTop Nothing) (Action.legalActions S.alice with)) "and alice cannot play bob's top card"
-          Spec.assertBool s (notElem (Zone.Library, S.bob) (PlayerEffect.playLandPiles S.alice with)) "her permission names her own library alone"
+          Spec.assertBool s (notElem (Zone.Library, S.bob) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice with) S.alice with)) "her permission names her own library alone"
 
         -- The CAST half of the same sentence, which Future Sight states
         -- unrestricted where Garruk's Horde above narrows it to creature spells.
@@ -904,8 +904,8 @@ futureSightSpec s registry =
           Spec.assertBool s (not (any (S.isCastOf withoutTop) (Action.legalActions S.alice withoutElves))) "and is not offered on the board without Future Sight"
           -- #10761: castableSpells rules the card out unprojected there
           -- (Cast.unpermittedRowGated), and only there.
-          Spec.assertEqWith s "without it the top card is ruled out unprojected" (Cast.unpermittedRowGated S.alice withoutElves withoutTop) True
-          Spec.assertEqWith s "with it the top card is left to castable" (Cast.unpermittedRowGated S.alice withElves withTop) False
+          Spec.assertEqWith s "without it the top card is ruled out unprojected" (Cast.unpermittedRowGated (PlayerEffect.printedRows withoutElves) S.alice withoutElves withoutTop) True
+          Spec.assertEqWith s "with it the top card is left to castable" (Cast.unpermittedRowGated (PlayerEffect.printedRows withElves) S.alice withElves withTop) False
 
 -- Cast whichever of these objects the engine offers, and pass otherwise. Pinned
 -- to a LIST of ids rather than to "whichever cast is offered", so a board that

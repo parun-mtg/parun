@@ -483,7 +483,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
       -- hold no land face (CR 305.9, Cast.printedRestrictionsOk), so no pair is
       -- offered both ways.
       landOffers
-        | verb == PermissionVerb.Play && Cast.landDropOpen caster gs =
+        | verb == PermissionVerb.Play && Cast.landDropOpen (PlayerEffect.applying caster gs) caster gs =
             [ (oid, mName, Face.name face)
             | oid <- named,
               -- CR 406.3a: judged on the card turned up, as Cast.asProposed does

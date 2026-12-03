@@ -4490,8 +4490,10 @@ canPaySomeCompletion slots subject spending pid oid total_ substitute cost gs =
 
 -- CR 116.2c / 119.4: the life `pid` may pay for mana right now, off the same list
 -- at priority (Action.legalActions) and in a payment (`payManaWindowThen`).
-lifeForManaOffers :: PlayerId.PlayerId -> GameState.GameState -> [(Natural.Type.Natural, ManaType.ManaType)]
-lifeForManaOffers pid gs = filter (Event.lifePayable pid gs . fst) (fmap (\(_, life, mana) -> (life, mana)) (PlayerEffect.lifeForMana pid gs))
+--
+-- `effects` is `pid`'s PlayerEffect.applying list on `gs`.
+lifeForManaOffers :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Natural.Type.Natural, ManaType.ManaType)]
+lifeForManaOffers effects pid gs = filter (Event.lifePayable pid gs . fst) (fmap (\(_, life, mana) -> (life, mana)) (PlayerEffect.lifeForMana effects))
 
 -- CR 116.2c: Channel's special action. No mana ability (CR 605.1a), so nothing
 -- it adds fires a triggered mana ability (CR 605.5a), and an ordinary trigger
@@ -4500,7 +4502,7 @@ lifeForManaOffers pid gs = filter (Event.lifePayable pid gs . fst) (fmap (\(_, l
 payLifeForMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Natural.Type.Natural -> ManaType.ManaType -> Game.Type.Game ([ManaActivation.ManaActivation], [ManaSegment.ManaSegment])
 payLifeForMana perform pid life manaType = do
   start <- State.get
-  case [oid | (oid, price, mana) <- PlayerEffect.lifeForMana pid start, price == life, mana == manaType] of
+  case [oid | (oid, price, mana) <- PlayerEffect.lifeForMana (PlayerEffect.applying pid start), price == life, mana == manaType] of
     [] -> pure noActivations
     source : _ -> do
       Event.payLife (ManaAbilityPerformer.settle perform) pid life
@@ -4523,7 +4525,7 @@ payLifeForMana perform pid life manaType = do
 -- supplyManaSourcesGiven below, and NEITHER contains the other -- see there.
 --
 -- `capacity` as for supplyManaSourcesGiven below.
-activationManaSourcesGiven :: Mana.Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+activationManaSourcesGiven :: Mana.Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 activationManaSourcesGiven = Mana.manaSourcesGiven Set.empty
 
 -- The mana sources a payability GATE is judged against -- the same sweep under
@@ -5544,8 +5546,9 @@ aimingSignature sentences pid oid gs cost
           claimed r = concatMap (\c -> [ofObject r (toInteger . fromEnum . (`Set.member` Claim.Type.pool c)), maybe 0 (\t -> ofObject r (\o -> Map.findWithDefault 0 o (Threshold.amounts t))) (Claim.thresholdOf c)]) claims
           evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (`evidenceValue` gs)] else []
           axes = Set.fromList (fmap Claim.Type.axis claims)
-          capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs)))
-          borrowed = PlayerEffect.tapForManaGrants pid gs
+          effects = PlayerEffect.applying pid gs
+          capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
+          borrowed = PlayerEffect.tapForManaGrants effects gs
           pcs = Projection.projectAll gs
           watch = Mana.watchOf gs
           rewritesOf = Replacement.manaRewrites gs
@@ -5554,7 +5557,7 @@ aimingSignature sentences pid oid gs cost
           supplies =
             if Set.null axes
               then []
-              else [(source, supply) | source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs pid gs, supply <- Mana.manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed source) source gs]
+              else [(source, supply) | source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs effects pid gs, supply <- Mana.manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed source) source gs]
           -- The yield's OWN claims, narrowed per sacrifice candidate where the
           -- supply prices one (Mana.manaSuppliesGiven's fourth element).
           relevant (_, _, _, own) = filter ((`Set.member` axes) . Claim.Type.axis) (Activations.claims own)
@@ -7206,7 +7209,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
       -- `chooseSource`'s reason.
       window refused activated = do
         gs <- State.get
-        paying <- firstLifeForMana pid (lifeForManaOffers pid gs) gs
+        paying <- firstLifeForMana pid (lifeForManaOffers (PlayerEffect.applying pid gs) pid gs) gs
         case paying of
           Just (life, mana) -> do
             taken <- payLifeForMana perform pid life mana
@@ -7231,12 +7234,13 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
             -- Parun.Engine.PlayerEffect.applying is a function of it. `pid` is the
             -- payer, and CR 113.8 makes the payer the controller of every mana
             -- ability activated here, so the capacity's own `pid` is this one.
-            windowCapacity = midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))
+            effects = PlayerEffect.applying pid gs
+            windowCapacity = midPayment (manaActivationsGiven effects)
             --
             -- The routes this window saw REFUSED join the in-flight ones for the
             -- offer alone: a permanent stays on while some other route of it is
             -- open, and `refused` is not handed down to a nested window.
-            offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity (Projection.controlGrants gs) pcs pid gs
+            offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity (Projection.controlGrants gs) pcs effects pid gs
         case offered of
           [] -> shut activated
           candidate : rest -> do
@@ -7613,13 +7617,14 @@ tapForManaWith perform window inFlight refused activator oid = do
       -- Yurlok of Scorch Thrash's "Each player adds {B}{R}{G}" fills the whole
       -- table's. See the Payment.Paid branch below.
       let controller = activator
-          borrowed = PlayerEffect.tapForManaGrants controller gs oid
+          -- ONE gather of the player's effects for the grants and for every option
+          -- this permanent offers, rather than one per option: `manaActivations`
+          -- would take its own, and that walk is the shape #1073 was about.
+          effects = PlayerEffect.applying controller gs
+          borrowed = PlayerEffect.tapForManaGrants effects gs oid
           access option = Mana.routeAccess (Mana.mayTakeRoute (Projection.controllerOf oid gs == Just activator) activator oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option)
           permitted = Maybe.isJust . access
-          -- ONE gather of the player's effects for every option this permanent
-          -- offers, rather than one per option: `manaActivations` would take its
-          -- own, and that walk is the shape #1073 was about.
-          capacity = window (manaActivationsGiven (PlayerEffect.applying controller gs))
+          capacity = window (manaActivationsGiven effects)
       case filter (\option -> permitted option && not (Mana.inFlightRoute (Set.union inFlight refused) oid (ManaOption.ability option)) && Activations.times (capacity Mana.ForOffer Map.empty controller oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) gs) > 0) (Mana.manaOptionsOf oid gs) of
         [] -> pure (False, noActivations, [], everyRoute)
         first : rest -> do

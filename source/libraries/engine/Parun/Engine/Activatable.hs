@@ -836,7 +836,7 @@ activatableGiven pools sources pid srcId ability gs =
       xsFor cost = boundXs mCeiling floorX modal gs (gateXs mCeiling floorX pid srcId gs cost)
       -- The player rows and CR 602.5's prohibitions out of the enumeration's
       -- pools, each a walk of the board that does not depend on this ability.
-      rows = Target.playerRowsOf pools pid gs
+      rows = Snapshot.playerRowsOf (Target.board pools) pid gs
    in mayActivateGiven grants pid srcId ability gs
         -- CR 801.6. Not asked of a mana ability's windows (Cost.manaActivations):
         -- their sources are the permanents the player controls

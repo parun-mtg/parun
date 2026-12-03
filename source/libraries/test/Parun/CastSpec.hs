@@ -4392,7 +4392,7 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
         plain = filter (\(oid, name, facing) -> Cast.castable S.alice oid name facing gs) (Cast.castProposals (const True) S.alice gs)
     Spec.assertEqWith s "the enumeration offers what the plain one does" (Cast.castableSpells S.alice gs) plain
     Spec.assertBool s (any (\(oid, _, _) -> oid == anglerId) plain && any (\(oid, _, _) -> oid == thinkId) plain) "both the flashback and the disturb cast are offered"
-    Spec.assertEqWith s "Serra Angel is ruled out, Think Twice and the Angler are not" (fmap (Cast.unpermittedInGraveyard gs) [angelId, thinkId, anglerId]) [True, False, False]
+    Spec.assertEqWith s "Serra Angel is ruled out, Think Twice and the Angler are not" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows gs) gs) [angelId, thinkId, anglerId]) [True, False, False]
 
   -- An effect beyond colour and power and toughness rules a graveyard card out
   -- unprojected unless its candidate set holds the card. Levitation's flying
@@ -4424,9 +4424,9 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
         (angelP, _, painted) = board [levitation, painter]
     Spec.assertEqWith s "under Levitation the enumeration offers what the plain one does" (Cast.castableSpells S.alice levitated) (plain levitated)
     Spec.assertBool s (any (\(oid, _, _) -> oid == thinkL) (plain levitated)) "Think Twice's flashback is offered"
-    Spec.assertEqWith s "under Levitation Serra Angel is ruled out and Think Twice is not" (fmap (Cast.unpermittedInGraveyard levitated) [angelL, thinkL]) [True, False]
+    Spec.assertEqWith s "under Levitation Serra Angel is ruled out and Think Twice is not" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows levitated) levitated) [angelL, thinkL]) [True, False]
     Spec.assertEqWith s "beside Painter's Servant the enumeration offers what the plain one does" (Cast.castableSpells S.alice painted) (plain painted)
-    Spec.assertEqWith s "and Serra Angel is still ruled out" (Cast.unpermittedInGraveyard painted angelP) True
+    Spec.assertEqWith s "and Serra Angel is still ruled out" (Cast.unpermittedInGraveyard (PlayerEffect.printedRows painted) painted angelP) True
 
   -- CR 113.6b / 113.6f: a static functioning only on the battlefield is no
   -- reason to project a buried card. Glorious Anthem's and Goblin King's state
@@ -4455,9 +4455,9 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
         plain gs = filter (\(oid, name, facing) -> Cast.castable S.alice oid name facing gs) (Cast.castProposals (const True) S.alice gs)
         (statics, quiet) = board [anthem, king]
         (spawningIds, corrupted) = board [spawning]
-    Spec.assertEqWith s "the Anthem and the King are ruled out" (fmap (Cast.unpermittedInGraveyard quiet) statics) [True, True]
+    Spec.assertEqWith s "the Anthem and the King are ruled out" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows quiet) quiet) statics) [True, True]
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice quiet) (plain quiet)
-    Spec.assertEqWith s "Viral Spawning is not ruled out" (fmap (Cast.unpermittedInGraveyard corrupted) spawningIds) [False]
+    Spec.assertEqWith s "Viral Spawning is not ruled out" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows corrupted) corrupted) spawningIds) [False]
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice corrupted) (plain corrupted)
     Spec.assertBool s (any (\(oid, _, _) -> oid `elem` spawningIds) (plain corrupted)) "Viral Spawning's flashback is offered"
 

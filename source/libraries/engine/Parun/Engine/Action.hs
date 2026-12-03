@@ -37,7 +37,9 @@ import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -99,12 +101,13 @@ import qualified Parun.Types.Zone as Zone
 -- turned up first by CR 406.3a's Cast.turnedUpForPlay: a land exiled face down
 -- is face up by the time it is played.
 playableLands :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName)]
-playableLands pid gs = [(oid, mName) | (oid, mName, _) <- landPlays pid gs]
+playableLands pid gs = [(oid, mName) | (oid, mName, _) <- landPlays (PlayerEffect.applying pid gs) pid gs]
 
 -- playableLands, each play saying whether it is made as a copy (True), whose
--- timing Cast.playAsCopyCandidates has already asked.
-landPlays :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName, Bool)]
-landPlays pid gs =
+-- timing Cast.playAsCopyCandidates has already asked. `effects` is `pid`'s
+-- PlayerEffect.applying list on `gs`.
+landPlays :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Maybe CardName.CardName, Bool)]
+landPlays effects pid gs =
   let playable oid = case (Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
         (Just obj, Just card) ->
           let native =
@@ -117,7 +120,7 @@ landPlays pid gs =
               -- CR 101.2's prohibitions and the timing asked of each copy
               -- (Cast.playAsCopyCandidates). Where the card is playable as
               -- itself as well, Cast.playLand asks the printed "may" instead.
-              asCopy = [(oid, Nothing, True) | null native, not (null (Cast.playAsCopyCandidates pid oid gs))]
+              asCopy = [(oid, Nothing, True) | null native, not (null (Cast.playAsCopyCandidates effects pid oid gs))]
            in native <> asCopy
         _ -> []
       -- CR 305.1's own zone, which needs no permission.
@@ -135,13 +138,13 @@ landPlays pid gs =
       -- what makes "from the top of your library" mean one card here as well:
       -- Future Sight states the play half and the cast half in one sentence, so
       -- the two sides share the narrowing rather than each keeping their own.
-      fromGranted = ListUtils.nubOrd (concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playLandPiles pid gs))
+      fromGranted = ListUtils.nubOrd (concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playLandPiles effects pid gs))
       -- CR 305.1 / 601.3: a Play-verb permission (Serra Paragon) narrows by
       -- card and has a budget, so each land in the piles it opens is asked
       -- whether a use is left for it, and CR 712.9's chosen face is what is
       -- asked: Muldrotha's land row admits Zof Consumption as Zof Bloodbog.
       permitted oid mName = not (null (PlayerEffect.landPermissionsFrom pid (Game.castOrigin (Game.zoneOf oid gs)) oid (Cast.asPlayed oid mName gs)))
-      fromPermitted = concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playPermissionPiles pid gs)
+      fromPermitted = concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.playPermissionPiles effects pid gs)
       -- Per card instead, because CR 716.3d's permission is state on ONE
       -- incarnation naming ONE player: an exiled one, or a graveyard one
       -- GrantPlayFromExile's zone wrote it on (Ark of Hunger's "Mill a card.
@@ -229,7 +232,7 @@ legalMenu pid gs =
       -- ruling reads the split the same way: a land granted flash "can't be
       -- played during another player's turn", and the land plays remaining still
       -- gate it.
-      canPlayLand = Cast.landDropOpen pid gs
+      canPlayLand = Cast.landDropOpen rows pid gs
       -- CR 305.1 / 116.2a: the rest of the window, per card (Cast.landTimingOk).
       -- The face is the one this play would put onto the battlefield (CR
       -- 712.9), resolved the way Cast.proposedFace resolves the half being
@@ -237,12 +240,12 @@ legalMenu pid gs =
       -- timing is the copy's, asked by Cast.playAsCopyCandidates before
       -- playableLands offers it.
       landTimingOk (oid, mName, asCopy) = asCopy || Cast.landTimingOk pid oid (fmap (Game.resolveFace mName) (Game.cardOf oid gs)) (Cast.asPlayed oid mName gs)
-      lands = if canPlayLand then [Action.Play oid mName | play@(oid, mName, _) <- landPlays pid gs, landTimingOk play] else []
+      lands = if canPlayLand then [Action.Play oid mName | play@(oid, mName, _) <- landPlays rows pid gs, landTimingOk play] else []
       -- CR 709.3: one action per castable HALF, so choosing a half is choosing
       -- an action and the engine never asks which one. CR 702.37d adds one more
       -- per half with morph, for the same reason: casting face down is a second
       -- cast of the same card, not a rider on the first.
-      spells = fmap (\(oid, name, facing) -> Action.Cast oid name facing) (Cast.castableSpellsGiven (grants, pcs) pid gs)
+      spells = fmap (\(oid, name, facing) -> Action.Cast oid name facing) (Cast.castableSpellsGiven (Snapshot.printedPlayerRows snapshot) (grants, pcs) pid gs)
       -- CR 116.2b / 702.37e: turning a face-down permanent face up is a special
       -- action a player may take any time they have priority, so it joins the
       -- menu beside CR 116.2a's land play rather than going through the stack.
@@ -307,13 +310,13 @@ legalMenu pid gs =
       -- the mana abilities this player could actually activate are not asked:
       -- Action.ActivateManaAbility's gate has no say here, a prohibition on
       -- activating abilities included (CR 116.2e's window, `discards` above).
-      lifeForMana = fmap (uncurry Action.PayLifeForMana) (Cost.lifeForManaOffers pid gs)
+      lifeForMana = fmap (uncurry Action.PayLifeForMana) (Cost.lifeForManaOffers rows pid gs)
       -- CR 116.2k / 702.170a: the sixth special action, and the second whose
       -- window is CR 116.2a's rather than CR 116.2b's -- "any time you have
       -- priority during your main phase while the stack is empty". That gate is
       -- Turn.sorcerySpeedWindow, asked inside Plot.canPlot beside the cost, so
       -- the clauses of one rule stay together.
-      plots = fmap (uncurry Action.Plot) (Plot.plottable offBoard pid gs)
+      plots = fmap (uncurry Action.Plot) (Plot.plottable snapshot pid gs)
       -- CR 116.2h / 702.143a: the seventh special action, and a THIRD window --
       -- "any time a player has priority during their turn", which is neither CR
       -- 116.2b's (any priority at all) nor CR 116.2a's sorcery speed. The gate is
@@ -415,8 +418,8 @@ legalMenu pid gs =
       -- each source's supplies with it (Mana.Sources), measured once for every
       -- ability whose cost has mana. The capacity carries a third, the one
       -- CR 118.3's read of a mana-eating route pays from (#9296).
-      capacity = Cost.manaActivationsFor grants (Target.activationProhibitionRows pools) (Target.playerRowsOf pools pid gs) pcs pid gs
-      manaSources = Cost.activationManaSourcesGiven capacity grants pcs pid gs
+      capacity = Cost.manaActivationsFor grants (Target.activationProhibitionRows pools) rows pcs pid gs
+      manaSources = Cost.activationManaSourcesGiven capacity grants pcs rows pid gs
       supplySources = Cost.supplyManaSourcesGiven capacity grants pcs pid gs
       -- ONE set of base target pools for the whole enumeration, for the same
       -- reason: CR 115's candidate set for a Pool is a function of `gs` alone
@@ -425,6 +428,9 @@ legalMenu pid gs =
       -- targets only creatures pays for the creature walk alone (#1073).
       snapshot = Snapshot.given pcs offBoard grants gs
       pools = Target.poolsOf snapshot gs
+      -- ONE gather of this player's CR 613.10 rows for every group of the menu
+      -- that reads them on `gs`, off the snapshot's one printed-row walk.
+      rows = Snapshot.playerRowsOf snapshot pid gs
       activations =
         let forObject oid =
               fmap (Action.Activate oid) (filter (\ab -> Activatable.activatableGiven pools supplySources pid oid ab gs) (Activatable.abilitiesForGiven pcs (Snapshot.offBoard snapshot) oid gs))

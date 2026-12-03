@@ -123,6 +123,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
+import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -130,6 +131,7 @@ import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
@@ -1827,7 +1829,7 @@ endRetentionAtEndOf ending gs =
 -- caller that DOES change the state, by tapping -- takes a fresh State.get on
 -- every pass.
 manaSources :: Capacity -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-manaSources capacity pid gs = manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) (Projection.projectAll gs) pid gs
+manaSources capacity pid gs = manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) (Projection.projectAll gs) (PlayerEffect.applying pid gs) pid gs
 
 -- `inFlight` is CR 605.3c's narrowing, applied HERE beside CR 118.3's gate
 -- rather than by the caller, because the two are one question: a permanent is a
@@ -1835,8 +1837,11 @@ manaSources capacity pid gs = manaSourcesGiven Set.empty capacity (Projection.co
 -- Filtering the answer by object instead would take a permanent's OTHER mana
 -- ability off a window its first one opened -- Skyshroud Elf is the printing,
 -- and Parun.ManaSpec's Skyshroud Elf group is what proves it.
-manaSourcesGiven :: InFlight -> Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-manaSourcesGiven inFlight capacity grants pcs pid gs =
+--
+-- `effects` is `pid`'s PlayerEffect.applying list on `gs`, like `grants` and
+-- `pcs` a read of that same state.
+manaSourcesGiven :: InFlight -> Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+manaSourcesGiven inFlight capacity grants pcs effects pid gs =
   let -- A route answered 0 is no route at all, so a permanent whose every
       -- route is refused is not a source -- Phyrexian Tower's "{T}, Sacrifice a
       -- creature" with no creature to give (CR 118.3), a tapped Forest's "{T}"
@@ -1854,7 +1859,7 @@ manaSourcesGiven inFlight capacity grants pcs pid gs =
       -- -- a permanent someone else controls, which isSource then asks of its
       -- routes open to them (CR 602.1b) and of the {T} routes an
       -- effect lets this player tap for mana (`borrowed`, Piracy).
-      borrowed = PlayerEffect.tapForManaGrants pid gs
+      borrowed = PlayerEffect.tapForManaGrants effects gs
       -- Activatable.activationSourcesGiven is the same list for the stack,
       -- with the same off-battlefield cards (`offBoard`), which this player
       -- activates as their owner (CR 108.4a) and which offer only the routes
@@ -3870,15 +3875,18 @@ data Sources = MkSources
 -- of it. `grants` and `pcs` MUST be `gs`'s own, as for manaSourcesGiven.
 supplySourcesGiven :: Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Sources
 supplySourcesGiven capacity grants pcs pid gs =
-  let ids = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs pid gs
-      borrowed = PlayerEffect.tapForManaGrants pid gs
+  let -- One gather of `pid`'s player rows for the sweep, its grants and its
+      -- life for mana.
+      effects = PlayerEffect.applying pid gs
+      ids = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs effects pid gs
+      borrowed = PlayerEffect.tapForManaGrants effects gs
       watch = watchOf gs
       rewritesOf = Replacement.manaRewrites gs
       supplies = fmap (\oid -> manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed oid) oid gs) ids
       rows = PlayerEffect.spendManaAsThoughRows pid gs
       clauses = PlayerEffect.spendManaAsThoughEvery rows
       plain = Map.fromList [(oid, offered) | (oid, routes) <- zip ids supplies, Just offered <- [plainSupplies clauses oid routes]]
-      lifeForMana = PlayerEffect.lifeForMana pid gs
+      lifeForMana = PlayerEffect.lifeForMana effects
    in MkSources
         { sourceIds = ids,
           sourceCapacity = capacity,

@@ -346,6 +346,9 @@ rowsOf gs changes oid controller stamped =
           && lives ability pid
    in fmap (\(stamp, ability) -> (stamp, (liveSource (Just oid)) {RowSource.controller = Just controller}, PlayerStaticAbility.name ability, reaches ability, readAs (PlayerStaticAbility.effect ability))) stamped
 
+-- One printedRows row: (timestamp, source, ability name, reaches, effect).
+type PrintedRow = (Timestamp.Timestamp, RowSource.RowSource, Maybe AbilityName.AbilityName, PlayerId.PlayerId -> Bool, PlayerEffect.PlayerEffect)
+
 -- CR 613.7a: the PRINTED carrier's rows -- printed as opposed to CR 611.2c's
 -- stored one, the list itself being the COPIABLE one above -- one per player
 -- ability on one battlefield permanent, or command-zone object whose abilities
@@ -362,7 +365,7 @@ rowsOf gs changes oid controller stamped =
 --
 -- UNSORTED and UNFILTERED. Both are `applying`'s job, and neither reader may
 -- assume the other's.
-printedRows :: GameState.GameState -> [(Timestamp.Timestamp, RowSource.RowSource, Maybe AbilityName.AbilityName, PlayerId.PlayerId -> Bool, PlayerEffect.PlayerEffect)]
+printedRows :: GameState.GameState -> [PrintedRow]
 printedRows gs =
   let -- Hoisted out of the walk exactly as Projection.gather hoists it: an
       -- inlined call would recompute the whole game's LandSubtype Replace list once
@@ -536,9 +539,9 @@ affectedBy pid oid name gs =
 -- by CR 601.2c rather than by that rule -- the target was chosen as the spell was
 -- cast.
 --
--- The (timestamp, source, name, reaches, effect) rows go no further than this
--- module: no consumer sees more than the (source, effect) pair returned here, and
--- printedRows above is read by exactly one other question inside it.
+-- No consumer sees more of a printed row than the (source, effect) pair returned
+-- here. printedRows above is read raw only by affectedBy and anyCastFromRow, and
+-- Parun.Engine.Snapshot takes it once for a whole enumeration (applyingGiven).
 --
 -- Returned in TIMESTAMP ORDER, which is what CR 613.10 and CR 613.11 both
 -- require. Sorted at this one gather rather than at each consumer, so an ordered
@@ -570,9 +573,12 @@ affectedBy pid oid name gs =
 -- row's source also carries the choices baked as it began (storedSource), which
 -- contextFor below reads in place of the object's.
 applying :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]
-applying pid gs =
-  let printed = printedRows gs
-      -- CR 611.2c: the stored carrier. Its controller is read off the record and
+applying pid gs = applyingGiven (printedRows gs) pid gs
+
+-- `applying` over printedRows already taken of this same `gs`.
+applyingGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]
+applyingGiven printed pid gs =
+  let -- CR 611.2c: the stored carrier. Its controller is read off the record and
       -- never re-derived -- see Parun.Types.ActivePlayerEffect -- while its scope is
       -- resolved live, exactly as the printed carrier's is.
       --
@@ -2604,10 +2610,11 @@ mayForetellDuringAnyTurn pid gs = any ((== PlayerEffect.MayForetellDuringAnyTurn
 -- under which `pid` may play `oid` from their own hand, the card matched as
 -- the hand shows it from each permission's source, which is named with it.
 -- Unprinted: a stored row of one, with no object to name; none is offered.
-playAsCopyPermissions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
-playAsCopyPermissions pid oid gs
+-- `effects` is `pid`'s `applying` list on `gs`.
+playAsCopyPermissions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
+playAsCopyPermissions effects pid oid gs
   | oid `notElem` Game.zoneMembers Zone.Hand pid gs = []
-  | otherwise = [(src, permission) | (source, PlayerEffect.PlayAsCopy permission) <- applying pid gs, matchesObjectFrom source (PlayAsCopy.cards permission) oid gs, Just src <- [RowSource.object source]]
+  | otherwise = [(src, permission) | (source, PlayerEffect.PlayAsCopy permission) <- effects, matchesObjectFrom source (PlayAsCopy.cards permission) oid gs, Just src <- [RowSource.object source]]
 
 -- CR 602.5: the clauses of its rider that grants let `pid` activate an ability
 -- under this rule-702 keyword of `srcId` past -- Leonin Shikari's "equip
@@ -2643,24 +2650,26 @@ loyaltyGrants pid srcId gs =
     matchesObjectFrom source (LoyaltyGrant.permanents grant) srcId gs
   ]
 
--- CR 116.2c: the life `pid` may pay for mana now, each beside an object the effect
+-- CR 116.2c: the life the player may pay for mana now, each beside an object the effect
 -- came from, one per distinct price and mana: two Channels offer one action, since
 -- taking it through either leaves the same board. The object is only ever
 -- ManaAdded.source, read by AbilityAddsMana's filter, and every producer is a
 -- sorcery named Channel, so no such filter tells the two apart.
-lifeForMana :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Natural.Type.Natural, ManaType.ManaType)]
-lifeForMana pid gs =
+-- `effects` is the player's `applying` list.
+lifeForMana :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> [(ObjectId.ObjectId, Natural.Type.Natural, ManaType.ManaType)]
+lifeForMana effects =
   ListUtils.nubOrdOn
     (\(_, life, mana) -> (life, mana))
-    [(oid, life, mana) | (source, PlayerEffect.MayPayLifeForMana life mana) <- applying pid gs, oid <- Maybe.maybeToList (RowSource.object source)]
+    [(oid, life, mana) | (source, PlayerEffect.MayPayLifeForMana life mana) <- effects, oid <- Maybe.maybeToList (RowSource.object source)]
 
 -- CR 602.2's exception granted by an effect rather than printed on the object
 -- (Piracy): the CR 106.6 restriction of each grant letting `pid` tap `oid` for
--- mana though they don't control it, empty where none reaches it. Partially
--- applied, so a sweep over every permanent shares one `applying` walk.
-tapForManaGrants :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [Maybe ManaRestriction.ManaRestriction]
-tapForManaGrants pid gs =
-  let grants = [(source, grant) | (source, PlayerEffect.MayTapForMana grant) <- applying pid gs]
+-- mana though they don't control it, empty where none reaches it. `effects` is
+-- the player's `applying` list on `gs`. Partially applied, so a sweep over
+-- every permanent shares one filter of it.
+tapForManaGrants :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> GameState.GameState -> ObjectId.ObjectId -> [Maybe ManaRestriction.ManaRestriction]
+tapForManaGrants effects gs =
+  let grants = [(source, grant) | (source, PlayerEffect.MayTapForMana grant) <- effects]
    in \oid -> [TapForMana.restriction grant | (source, grant) <- grants, matchesObjectFrom source (TapForMana.permanents grant) oid gs]
 
 -- One row of `applying`, asked whether the grant `grantOf` reads off it reaches
@@ -3055,9 +3064,10 @@ castFromGrantOf effect = case effect of
 -- Is a CR 601.3 CastFrom row printed or stored anywhere, whoever it reaches and
 -- whether or not its "as long as" clause holds (CR 611.3a)? A superset of every
 -- `applying` list's rows, for a gate that must know none can open a zone.
-anyCastFromRow :: GameState.GameState -> Bool
-anyCastFromRow gs =
-  any (\(_, _, _, _, effect) -> Maybe.isJust (castFromGrantOf effect)) (printedRows gs)
+-- `printed` is printedRows of `gs`.
+anyCastFromRow :: [PrintedRow] -> GameState.GameState -> Bool
+anyCastFromRow printed gs =
+  any (\(_, _, _, _, effect) -> Maybe.isJust (castFromGrantOf effect)) printed
     || any (Maybe.isJust . castFromGrantOf . ActivePlayerEffect.effect) (StoredEffects.playerEffects (GameState.stored gs))
 
 -- The permissions mayCastFrom answers off: every CR 601.3 CastFrom row applying
@@ -3259,10 +3269,11 @@ landPermissionsFrom pid origin oid gs = filter (\(_, grant) -> CastFromZone.verb
 -- The (zone, owner) piles some Play-verb permission opens to `pid`, for
 -- Parun.Engine.Action.playableLands to draw candidates from; which of their
 -- lands it admits is landPermissionsFrom's per-card answer.
-playPermissionPiles :: PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
-playPermissionPiles pid gs =
+-- `effects` is `pid`'s `applying` list on `gs`.
+playPermissionPiles :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
+playPermissionPiles effects pid gs =
   [ (InZone.zone inZone, owner)
-  | (_, PlayerEffect.CastFrom grant) <- applying pid gs,
+  | (_, PlayerEffect.CastFrom grant) <- effects,
     CastFromZone.verb grant == PermissionVerb.Play,
     Just inZone <- [CastFromZone.from grant],
     owner <- zoneOwners pid (InZone.player inZone) gs
@@ -3284,7 +3295,7 @@ landPermissionOptions rides pid oid gs = case Game.lookupObject oid gs of
         -- permission alone (Parun.Types.CastFromZone's outsideTheGame).
         free = case origin of
           CastOrigin.OutsideTheGame -> False
-          CastOrigin.FromZone zone -> (zone == Zone.Hand && Object.owner obj == pid) || elem (zone, Object.owner obj) (playLandPiles pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
+          CastOrigin.FromZone zone -> (zone == Zone.Hand && Object.owner obj == pid) || elem (zone, Object.owner obj) (playLandPiles (applying pid gs) pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
      in permissionOptions rides free (landPermissionsFrom pid origin oid gs)
 
 -- CR 702.187c: may `pid` play `oid` out of their graveyard under the card's own
@@ -3351,10 +3362,11 @@ permissionHolds oid gs permission = case permission of
 -- CR 702.170f: the (zone, owner) piles some PlotFrom grant opens to `pid`, for
 -- Parun.Engine.Plot to draw candidates from, playPermissionPiles' shape; which of
 -- their cards it covers is mayPlotFrom's per-card answer.
-plotPiles :: PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
-plotPiles pid gs =
+-- `effects` is `pid`'s `applying` list on `gs`.
+plotPiles :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
+plotPiles effects pid gs =
   [ (InZone.zone inZone, owner)
-  | (_, PlayerEffect.PlotFrom grant) <- applying pid gs,
+  | (_, PlayerEffect.PlotFrom grant) <- effects,
     let inZone = PlotFromZone.from grant,
     owner <- zoneOwners pid (InZone.player inZone) gs
   ]
@@ -3503,8 +3515,9 @@ ratherThanManaCost pid oid gs =
 -- carries no Filter (see the type), so a grant opens a named pile or none of it.
 -- How much of a pile that is stays the ZONE's answer -- a named library is its
 -- top card (Parun.Engine.Cast.pileCandidates) -- and never this list's.
-playLandPiles :: PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
-playLandPiles pid gs =
+-- `effects` is `pid`'s `applying` list on `gs`.
+playLandPiles :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
+playLandPiles effects pid gs =
   let piles effect = case effect of
         PlayerEffect.PlayLandsFrom inZone -> fmap ((,) (InZone.zone inZone)) (zoneOwners pid (InZone.player inZone) gs)
         -- The cast-side twin, which can name the same zone. A Cast-verb grant
@@ -3585,7 +3598,7 @@ playLandPiles pid gs =
         PlayerEffect.RevealsDraw _ -> []
         PlayerEffect.Precluded _ -> []
         PlayerEffect.Shows _ -> []
-   in concatMap (piles . snd) (applying pid gs)
+   in concatMap (piles . snd) effects
 
 -- CR 702.18a / 702.11c: is `pid` protected from being the target of a spell or
 -- ability controlled by `caster`?
@@ -3974,8 +3987,9 @@ defaultLandPlays = 1
 -- Exploration destroyed after the extra land was played simply stops being found
 -- (CR 604.2) -- and the already-played count outliving the grant is exactly CR
 -- 305.2b, which then permits no further play.
-landPlaysAllowed :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Type.Natural
-landPlaysAllowed pid gs =
+-- `effects` is `pid`'s `applying` list on `gs`.
+landPlaysAllowed :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Type.Natural
+landPlaysAllowed effects pid gs =
   let grantOf effect = case effect of
         PlayerEffect.PlayAdditionalLands extra -> Just extra
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
@@ -4046,7 +4060,7 @@ landPlaysAllowed pid gs =
       add total (source, allowance) = case allowance of
         LandAllowance.Additional extra -> fmap (+ rowQuantity pid source extra gs) total
         LandAllowance.AnyNumber -> Nothing
-   in List.foldl' add (Just defaultLandPlays) (Maybe.mapMaybe grantFrom (applying pid gs))
+   in List.foldl' add (Just defaultLandPlays) (Maybe.mapMaybe grantFrom effects)
 
 -- A row's Quantity read against its source object, from its controller's seat
 -- (or `pid`'s, targetPerspective's fallback); 0 without a source object.
