@@ -2817,6 +2817,9 @@ namedTokens =
       -- Castle Doom's "a 3/3 colorless Robot Villain artifact creature token
       -- named Doombot".
       CardName.MkCardName (Text.pack "Doombot"),
+      -- Tezzeret the Schemer's "a colorless artifact token named Etherium
+      -- Cell".
+      CardName.MkCardName (Text.pack "Etherium Cell"),
       -- Overlord of the Hauntwoods's "a tapped colorless land token named
       -- Everywhere that is every basic land type".
       CardName.MkCardName (Text.pack "Everywhere"),
