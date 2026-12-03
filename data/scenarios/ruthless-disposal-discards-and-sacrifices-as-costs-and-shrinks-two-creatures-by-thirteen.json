@@ -44,12 +44,12 @@
         "name": "bob",
         "battlefield": [
           {
-            "card": "Hill Giant",
-            "label": "giant"
+            "card": "Craw Wurm",
+            "label": "wurm"
           },
           {
-            "card": "Gray Ogre",
-            "label": "ogre"
+            "card": "Force of Nature",
+            "label": "colossus"
           },
           {
             "card": "Llanowar Elves",
@@ -86,8 +86,8 @@
         "Cast": {
           "object": "$rd",
           "targets": [
-            "$giant",
-            "$ogre"
+            "$wurm",
+            "$colossus"
           ],
           "costOrder": [
             0,
@@ -134,7 +134,7 @@
       "player": "alice",
       "check": {
         "Count": {
-          "card": "Hill Giant",
+          "card": "Force of Nature",
           "count": 1,
           "player": "bob",
           "zone": "Graveyard"
@@ -147,7 +147,7 @@
       "player": "alice",
       "check": {
         "Count": {
-          "card": "Gray Ogre",
+          "card": "Craw Wurm",
           "count": 1,
           "player": "bob",
           "zone": "Graveyard"
