@@ -3327,7 +3327,7 @@ mayPlayByMayhem pid oid gs = case Game.lookupObject oid gs of
 -- through the projection (CR 613.1f), so Yixlid Jailer's "lose all abilities"
 -- takes it away, and never through Cost.permissionsOf, whose bare
 -- graveyard CastFrom is a keyword's priced one. A per-CARD permission, as
--- mayPlayByMayhem is. Read out of a Projection.projectEach map of the same
+-- mayPlayByMayhem is. Read out of a Projection.projectOffBoard map of the same
 -- state where the caller holds one (#6472), afresh otherwise.
 mayPlayFromOwnGraveyard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PermissionVerb.PermissionVerb -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayPlayFromOwnGraveyard offBoard verb pid oid gs = case Game.lookupObject oid gs of

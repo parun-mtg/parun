@@ -6502,8 +6502,10 @@ decisionsUpTo bound cands oid gs = snd (projectDeciding (<= bound) cands oid gs)
 projectAll :: GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
 projectAll = fst . projectBoard
 
--- projectAll, and projectEach of every object off the battlefield, against
--- ONE gather: the two maps one board's legal actions read (#9709).
+-- projectAll, and every object off the battlefield, against ONE gather: the two
+-- maps one board's legal actions read (#9709). The second's values are thunks
+-- until read: an enumeration may ask about any card off the battlefield and
+-- usually reads few of them (#6472).
 projectBoard :: GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
 projectBoard gs =
   let cands = gather gs
@@ -6522,15 +6524,7 @@ projectOffBoard = snd . projectBoard
 offBattlefield :: GameState.GameState -> Set.Set ObjectId.ObjectId
 offBattlefield gs = Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs)
 
--- projectAll for the objects `oids` names, wherever they are, against one gather
--- too, but each value a thunk until read: for an enumeration that may ask about
--- any card off the battlefield and usually reads few of them (#6472).
-projectEach :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
-projectEach oids gs =
-  let forObject = projectFrom (gather gs)
-   in Map.Lazy.fromSet (\oid -> forObject oid gs) oids
-
--- One object's characteristics out of a projectEach map of the same state, or
+-- One object's characteristics out of a projectOffBoard map of the same state, or
 -- projected afresh for an id the map does not hold.
 projectEachGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 projectEachGiven pcs oid gs = Map.findWithDefault (project oid gs) oid pcs
