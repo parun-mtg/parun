@@ -24,6 +24,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.String as String
@@ -227,7 +228,7 @@ accepted translated = translated <$ traverse said (Card.faces translated)
     said f = case Face.oracleText f of
       Just text
         | Oracle.says translated (Face.name f) text -> Right ()
-        | otherwise -> Left (Text.pack "renders as: " <> Text.replace (Text.pack "\n") (Text.pack " // ") (Maybe.fromMaybe (Text.pack "(nothing)") (rendered f)))
+        | otherwise -> Left (Text.pack "renders as: " <> Text.Extra.replace (pure '\n') (Text.pack " // ") (Maybe.fromMaybe (Text.pack "(nothing)") (rendered f)))
       Nothing -> Left (Text.pack "no Oracle text")
     rendered f = Monad.void (Oracle.render translated) >> Oracle.renderFace f
 

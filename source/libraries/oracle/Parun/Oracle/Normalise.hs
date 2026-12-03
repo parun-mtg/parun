@@ -9,8 +9,10 @@ module Parun.Oracle.Normalise where
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityWord as AbilityWord
 import qualified Parun.Types.CardName as CardName
 
@@ -24,8 +26,8 @@ normalise name =
   List.sort
     . filter (not . Text.null)
     . fmap Text.strip
-    . concatMap (Text.splitOn (Text.pack ", "))
-    . concatMap (Text.splitOn (Text.pack "; "))
+    . concatMap (Text.Extra.splitOn (',' :| " "))
+    . concatMap (Text.Extra.splitOn (';' :| " "))
     . Text.lines
     . selfReferences name
     . Text.toLower
@@ -48,7 +50,7 @@ selfReferences name text =
   let full = Text.toLower (CardName.unwrap name)
       short = Text.takeWhile (/= ',') full
       epithet separator =
-        let (before, after) = Text.breakOn (Text.pack separator) full
+        let (before, after) = Text.Extra.breakOn (Text.pack separator) full
          in if Text.null after || Text.any (== ' ') before then Text.empty else before
       titled = case Text.words short of
         title : _ : rest | Just (_, final) <- List.unsnoc rest -> Text.unwords [title, final]
@@ -66,7 +68,7 @@ replaceWord :: Text.Text -> Text.Text -> Text.Text -> Text.Text
 replaceWord needle replacement haystack =
   let wordy = maybe False Char.isAlphaNum
       final = fmap snd . Text.unsnoc
-      go previous rest = case Text.breakOn needle rest of
+      go previous rest = case Text.Extra.breakOn needle rest of
         (prefix, match)
           | Text.null match -> prefix
           | otherwise ->
@@ -97,12 +99,12 @@ withoutReminders = Text.pack . go (0 :: Int) . Text.unpack
 -- renderer prints that is not an ability word fails the check until it is
 -- exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
-withoutFlavorWords = Text.intercalate (Text.pack "\n") . fmap unheaded . Text.splitOn (Text.pack "\n")
+withoutFlavorWords = Text.intercalate (Text.pack "\n") . fmap unheaded . Text.Extra.splitOn (pure '\n')
   where
     unheaded line = case Text.stripPrefix bullet line of
       Just mode -> bullet <> unbulleted ".:;(\"{" mode
       Nothing -> unbulleted ".,:;(\"{" line
-    unbulleted punctuation line = case Text.breakOn dash line of
+    unbulleted punctuation line = case Text.Extra.breakOn dash line of
       (heading, rest) | not (Text.null rest), flavorWord punctuation heading -> Text.drop (Text.length dash) rest
       _ -> line
     bullet = Text.pack "\8226 "

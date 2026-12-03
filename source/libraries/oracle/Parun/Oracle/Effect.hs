@@ -7,6 +7,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -14,6 +15,7 @@ import Data.Sequence (Seq ((:<|)), ViewL ((:<)), (<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Continuous as Continuous
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Effect.Object as Object
@@ -267,7 +269,7 @@ steps context cs = case cs of
         let low = lowered context body
             -- Free: another player's action reads "If the player does, they
             -- draw a card." (Skullknocker Ogre).
-            readings = (Text.pack " If you do, ", low) : [(Text.pack " If the player does, ", Text.replace (Text.pack "that player draws") (Text.pack "they draw") low) | Text.isInfixOf (Text.pack "that player draws") low]
+            readings = (Text.pack " If you do, ", low) : [(Text.pack " If the player does, ", Text.Extra.replace ('t' :| "hat player draws") (Text.pack "they draw") low) | Text.isInfixOf (Text.pack "that player draws") low]
         (opening, text) <- readings
         fmap ((first <> opening <> text, ms <> ns) :) (steps (noted context [c, d]) rest)
     | Clause.ifTaken d == Just (IfTaken.NoneTaken (NonEmpty.singleton i)),
@@ -292,8 +294,8 @@ steps context cs = case cs of
       d == (unridden d) {Clause.optionality = Clause.optionality d, Clause.orElse = Clause.orElse d} -> do
         p <- predicate context c
         q <- predicate context d
-        let (one, object) = Text.breakOn (Text.pack " ") (Predicate.verb p)
-            (other, object') = Text.breakOn (Text.pack " ") (Predicate.verb q)
+        let (one, object) = Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)
+            (other, object') = Text.Extra.breakOn (Text.pack " ") (Predicate.verb q)
         Monad.guard (Maybe.isNothing (Predicate.subject p) && Maybe.isNothing (Predicate.subject q) && object == object' && Predicate.mentions p == Predicate.mentions q && null (Predicate.after p) && null (Predicate.after q))
         let either' = one <> Text.pack " or " <> other <> object
         text <- case Clause.optionality c of
@@ -339,7 +341,7 @@ clause context c
       -- Free: a plural instant-or-sorcery count reads "and/or", and an
       -- ability word may head the sentence (Calculated Dismissal's spell
       -- mastery).
-      words' <- ListUtils.nubOrd [plain, Text.replace (Text.pack "instant or sorcery cards") (Text.pack "instant and/or sorcery cards") plain]
+      words' <- ListUtils.nubOrd [plain, Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and/or sorcery cards") plain]
       word <- Trigger.abilityWord words'
       -- Free: a source the sentences before called "it" is named again
       -- after a condition about something else (Charging Hooligan).
@@ -410,9 +412,9 @@ perColor context c = do
   (text, ms) <- joined context' (List.foldr addedTogether [] predicates)
   reference <- Target.object context' Target.All (ObjectRef.InSlot s)
   -- The color qualifies the noun, ahead of the zone it is found in.
-  let wording = Target.wording reference
-      (noun, zone) = Text.breakOn (Text.pack " from ") wording
-      text' = Text.replace wording (noun <> Text.pack " of that color" <> zone) text
+  wording <- Maybe.maybeToList (NonEmpty.nonEmpty (Text.unpack (Target.wording reference)))
+  let (noun, zone) = Text.Extra.breakOn (Text.pack " from ") (Target.wording reference)
+      text' = Text.Extra.replace wording (noun <> Text.pack " of that color" <> zone) text
   Monad.guard (text' /= text)
   [(Text.pack "For each color, " <> lowered context text', ms <> fmap fst (drop 1 moves))]
   where
@@ -700,7 +702,7 @@ modified context m more = do
                 _ -> False
            in pumping && any within (Target.pumped context)
         _ -> False
-      additional = (\(v, rest) -> v <> Text.pack " an additional" <> rest) (Text.breakOn (Text.pack " ") change')
+      additional = (\(v, rest) -> v <> Text.pack " an additional" <> rest) (Text.Extra.breakOn (Text.pack " ") change')
       -- Some of the objects an earlier instruction changed "also" change:
       -- "White creatures you control also gain first strike" (Sanctified
       -- Charge), or all of them: "those creatures also gain vigilance"
@@ -815,7 +817,7 @@ joined context predicates = case predicates of
       -- a 2/1 ... token, a 3/2 ... token, and a 4/4 ... token.").
       sharedVerbElided vp vms vq =
         [ (fmap (Text.drop (Text.length word)) vms, Text.drop (Text.length word) vq)
-        | let word = fst (Text.breakOn (Text.pack " ") vp) <> Text.pack " ",
+        | let word = fst (Text.Extra.breakOn (Text.pack " ") vp) <> Text.pack " ",
           all (Text.isPrefixOf word) (vq : vms)
         ]
   [p, q]
@@ -838,7 +840,7 @@ joined context predicates = case predicates of
           <> [ (Prose.sentence (Predicate.verb p <> Text.pack " and " <> Text.drop (Text.length word) (Predicate.verb q)) <> trailing q, allMentions p <> Predicate.mentions q)
              | Predicate.implied p,
                Predicate.implied q,
-               let word = fst (Text.breakOn (Text.pack " ") (Predicate.verb p)) <> Text.pack " ",
+               let word = fst (Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)) <> Text.pack " ",
                Text.isPrefixOf word (Predicate.verb q)
              ]
           -- Free: ", then you" (Wall Crawl).
@@ -885,7 +887,7 @@ joined context predicates = case predicates of
       durationFirstX =
         [ (Prose.sentence (Text.pack "until end of turn, " <> clauseText p {Predicate.verb = vp} <> Text.pack " and " <> clauseText q {Predicate.verb = vq} <> whereX <> e) <> trailing q, allMentions p <> allMentions q)
         | let whereX = Text.pack ", where X is "
-              defined v = [(before, Text.drop (Text.length whereX) rest) | let (before, rest) = Text.breakOn whereX v, not (Text.null rest)],
+              defined v = [(before, Text.drop (Text.length whereX) rest) | let (before, rest) = Text.Extra.breakOn whereX v, not (Text.null rest)],
           (wp, e) <- defined (Predicate.verb p),
           (wq, e') <- defined (Predicate.verb q),
           e == e',
@@ -905,7 +907,7 @@ joined context predicates = case predicates of
       -- Free: a stated subject's clause, then an imperative (Burning Prophet's
       -- "this creature gets +1/+0 until end of turn, then scry 1").
       statedThenImperative = [(Prose.sentence (clauseText p <> Text.pack ", then " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | Maybe.isJust (Predicate.subject p), not (Predicate.implied p), Predicate.implied q]
-      serial t = [Text.dropEnd 5 before <> rest | let (before, rest) = Text.breakOnEnd (Text.pack ", then ") t, not (Text.null before)]
+      serial t = [Text.dropEnd 5 before <> rest | let (before, rest) = Text.Extra.breakOnEnd (Text.pack ", then ") t, not (Text.null before)]
       -- Free: an imperative joined to the "you" of a stated clause (Izoni,
       -- Thousand-Eyed's "You gain 1 life and draw a card").
       statedAndImperative = [(Prose.sentence (clauseText p <> Text.pack " and " <> Predicate.verb q) <> trailing q, allMentions p <> Predicate.mentions q) | fmap Target.wording (Predicate.subject p) == Just (Text.pack "you"), not (Predicate.implied p), Predicate.implied q]
@@ -918,7 +920,7 @@ joined context predicates = case predicates of
         [ (Prose.sentence (Text.pack "you and " <> Target.wording s <> Text.pack " each " <> Predicate.verb p) <> trailing q, allMentions p <> allMentions q)
         | Predicate.implied p,
           null (Predicate.after p),
-          let (word, rest) = Text.breakOn (Text.pack " ") (Predicate.verb p),
+          let (word, rest) = Text.Extra.breakOn (Text.pack " ") (Predicate.verb p),
           Predicate.verb q == word <> Text.pack "s" <> rest,
           Just s <- [Predicate.subject q]
         ]
@@ -942,7 +944,7 @@ joined context predicates = case predicates of
 -- of reading the words after "equal to" as E and R.
 equalToX :: Text.Text -> [(Text.Text, Text.Text)]
 equalToX v =
-  let (before, rest) = Text.breakOn (Text.pack " equal to ") v
+  let (before, rest) = Text.Extra.breakOn (Text.pack " equal to ") v
    in case (Text.stripPrefix (Text.pack " equal to ") rest, reverse (Text.words before)) of
         (Just e, noun : verbs@(_ : _))
           | not (Text.null e) ->
@@ -955,7 +957,7 @@ equalToX v =
                   ]
         _ -> []
   where
-    splits e = [(Text.intercalate (Text.pack " to ") a, Text.intercalate (Text.pack " to ") b) | let parts = Text.splitOn (Text.pack " to ") e, n <- [1 .. length parts - 1], let (a, b) = splitAt n parts]
+    splits e = [(Text.intercalate (Text.pack " to ") a, Text.intercalate (Text.pack " to ") b) | let parts = Text.Extra.splitOn (' ' :| "to ") e, n <- [1 .. length parts - 1], let (a, b) = splitAt n parts]
 
 -- | Whether two predicates have one subject, so the second can drop it: the
 -- same words, or a second naming the first's target again ("Target creature

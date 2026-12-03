@@ -39,6 +39,7 @@ import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.ManaSourceSpec as ManaSourceSpec
@@ -184,7 +185,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (inspected previewed)) "the card previewed, not in the inspector"
     Spec.assertBool s (Text.pack "<div class=\"sheet-backdrop peek\"" `Text.isInfixOf` Html.toText previewed) "the card previewed, shown"
     Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector previewed)) "empty while one is previewed"
-    Spec.assertBool s (Text.pack "<section class=\"prompt\"" `Text.isInfixOf` fst (Text.breakOn (Text.pack "<section class=\"inspector") (Html.toText reading))) "under the prompt"
+    Spec.assertBool s (Text.pack "<section class=\"prompt\"" `Text.isInfixOf` fst (Text.Extra.breakOn (Text.pack "<section class=\"inspector") (Html.toText reading))) "under the prompt"
     Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<section class=\"inspector empty\"") . Html.toText) (inspector view)) "empty while none is read"
     -- The seat's zones are chips in words, its turn too.
     Spec.assertBool s (Text.pack "title=\"Cards in hand\"><span class=\"k\">Hand</span>1</span>" `Text.isInfixOf` page) "Hand 1"
@@ -864,7 +865,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith
       s
       "grouped by turn"
-      (fmap (Text.splitOn (Text.pack "<section class=\"log-turn\">") . Html.toText) recent)
+      (fmap (Text.Extra.splitOn ('<' :| "section class=\"log-turn\">") . Html.toText) recent)
       ( Just
           [ Text.pack "<div class=\"log-recent\" aria-live=\"polite\"><div class=\"log-turns\">",
             Text.pack "<h3 class=\"log-turn-heading\">Turn 2 \x00b7 Player 2</h3><ul class=\"log-list\"><li class=\"fresh\">c</li></ul></section>",
@@ -1418,7 +1419,7 @@ corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "ever
             at = maybe 0 Int.toNaturalSaturating (List.findIndex answering entries)
         stops <- Monad.forM [Natural.minusSaturating at 2 .. at + 3] $ \i -> snd <$> Scenario.replay registry Scenario.unkept (Just i) scenario
         pure
-          [ (Question.kind (Request.question request), path, if Question.Web.answersTyped Wording.unnamed request then Text.pack "typed as JSON" else Text.take 160 (snd (Text.breakOn (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))))
+          [ (Question.kind (Request.question request), path, if Question.Web.answersTyped Wording.unnamed request then Text.pack "typed as JSON" else Text.take 160 (snd (Text.Extra.breakOn (Text.pack "{\"") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))))
           | Right (Stop.MkBefore _ _ asked) <- stops,
             Just request <- [Protocol.requestFor asked],
             Question.kind (Request.question request) /= Text.pack "Concede",
@@ -1762,10 +1763,10 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         start = (inMain S.fourPlayerGame) {GameState.monarch = Just S.bob}
         held = start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.dave}}
         -- Each seat's section of carol's table, by its label, in page order.
-        sections :: (Stack.HasCallStack) => GameState.GameState -> [(Text.Text, Text.Text)]
+        sections :: GameState.GameState -> [(Text.Text, Text.Text)]
         sections gs =
-          [ (Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.breakOn label section))), section)
-          | section <- drop 1 (Text.splitOn (Text.pack "<section class=\"seat ") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol gs))))
+          [ (Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.Extra.breakOn label section))), section)
+          | section <- drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol gs))))
           ]
         label = Text.pack "aria-label=\""
         order gs = fmap fst (sections gs)
@@ -1792,7 +1793,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         has piece = Spec.assertBool s (Text.isInfixOf (Text.pack piece) page) piece
         -- Each section opening, in page order, as far as its label.
         openings :: [Text.Text]
-        openings = [Text.takeWhile (/= '>') section | section <- drop 1 (Text.splitOn (Text.pack "<section class=\"seat ") page)]
+        openings = [Text.takeWhile (/= '>') section | section <- drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") page)]
     Spec.assertEqWith
       s
       "the opponents across, the teammate by carol"
@@ -1869,17 +1870,17 @@ frameAt stop =
     }
 
 -- | The turn bar of the replay page at the stop.
-turnBarOf :: (Stack.HasCallStack) => Stop.Stop -> Text.Text
-turnBarOf stop = fst (Text.breakOn (Text.pack "<div class=\"play-area\"") (Html.toText (Replay.view Wording.unnamed (frameAt stop))))
+turnBarOf :: Stop.Stop -> Text.Text
+turnBarOf stop = fst (Text.Extra.breakOn (Text.pack "<div class=\"play-area\"") (Html.toText (Replay.view Wording.unnamed (frameAt stop))))
 
 -- | The opening tag and the icon of the turn bar's phase a screen reader
 -- names so; Nothing where none is.
-phaseOf :: (Stack.HasCallStack) => Stop.Stop -> String -> Maybe (Text.Text, Text.Text)
+phaseOf :: Stop.Stop -> String -> Maybe (Text.Text, Text.Text)
 phaseOf stop full = do
   let page = Replay.view Wording.unnamed (frameAt stop)
   li <- Html.search (\node -> Text.pack "<li" `Text.isPrefixOf` Html.toText node && Html.spoken node == Text.pack full) page >>= \path -> Html.at path page
   let markup = Html.toText li
-  pure (Text.takeWhile (/= '>') markup <> Text.pack ">", Text.takeWhile (/= '"') (snd (Text.breakOnEnd (Text.pack "href=\"#") markup)))
+  pure (Text.takeWhile (/= '>') markup <> Text.pack ">", Text.takeWhile (/= '"') (snd (Text.Extra.breakOnEnd (Text.pack "href=\"#") markup)))
 
 -- | The prompt kinds a scenario's text names in its answers.
 kindsIn :: (Stack.HasCallStack) => Text.Text -> [Text.Text]

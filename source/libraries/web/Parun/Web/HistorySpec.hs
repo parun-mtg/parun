@@ -2,11 +2,13 @@
 
 module Parun.Web.HistorySpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.PlayerId as PlayerId
@@ -37,7 +39,7 @@ spec s = Spec.describe s "Parun.Web.History" $ do
     Spec.it s "reads back seats' names and the format, a name not listed or reserved as none, and a summary kept before them as naming none" $ do
       Spec.assertEqWith s "round trip" (History.decode (History.encode named)) (Right named)
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "seatName") (History.encode game))) "unwritten where none"
-      let doctored = Text.replace (Text.pack "\"seatName\":\"Lucas\"") (Text.pack "\"seatName\":\"Player 2\"") (History.encode named)
+      let doctored = Text.Extra.replace ('"' :| "seatName\":\"Lucas\"") (Text.pack "\"seatName\":\"Player 2\"") (History.encode named)
       Spec.assertEqWith s "reserved" (fmap (fmap History.seatName . History.seats) (History.decode doctored)) (Right [Just (Name.MkTyped (Text.pack "Morgan")), Nothing])
 
     Spec.it s "refuses a summary missing its verdict" $ do

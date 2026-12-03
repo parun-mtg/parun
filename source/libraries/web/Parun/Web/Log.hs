@@ -12,6 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -173,7 +174,7 @@ grouped naming viewer linked lit entries =
 -- together), the rest drawn as Mana.rich draws it.
 linking :: Map.Map Text.Text ObjectId.ObjectId -> (ObjectId.ObjectId -> msg) -> Text.Text -> [Html.Html msg]
 linking known reading t =
-  let found = [(Text.length before, name, oid) | (name, oid) <- Map.toList known, not (Text.null name), let (before, after) = Text.breakOn name t, not (Text.null after)]
+  let found = [(Text.length before, name, oid) | (name, oid) <- Map.toList known, not (Text.null name), let (before, after) = Text.Extra.breakOn name t, not (Text.null after)]
    in case List.sortOn (\(at, name, _) -> (at, negate (Text.length name))) found of
         [] -> Mana.rich t
         (at, name, oid) : _ ->

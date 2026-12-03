@@ -1,10 +1,12 @@
 module Parun.Codec.TransformedSpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.Transformed as Transformed
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Compares as Compares
@@ -20,11 +22,11 @@ import qualified Parun.Types.Transformed as Transformed
 -- case below. A substitution rather than a second literal: the two halves of an
 -- assertCodec have to describe the same record, and rebuilding the whole
 -- rendering by hand is how they come apart.
-noNamesJson :: (Stack.HasCallStack) => String
+noNamesJson :: String
 noNamesJson =
   Text.unpack
-    ( Text.replace
-        (Text.pack "\"names\":[\"Test Creature\"]")
+    ( Text.Extra.replace
+        ('"' :| "names\":[\"Test Creature\"]")
         (Text.pack "\"names\":[]")
         (Text.pack ProjectedCharacteristicsSpec.testCharacteristicsJson)
     )

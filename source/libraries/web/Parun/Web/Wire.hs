@@ -9,6 +9,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Builder as Builder
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Json.Value as Value
 import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Html as Html
@@ -59,7 +60,7 @@ html node = case node of
 eventPath :: Text.Text -> Maybe (Seq.Seq Natural.Natural)
 eventPath t
   | Text.null t = Just Seq.empty
-  | otherwise = fmap Seq.fromList . traverse index $ Text.splitOn (Text.pack ".") t
+  | otherwise = fmap Seq.fromList . traverse index $ Text.Extra.splitOn (pure '.') t
   where
     -- Natural's Read throws on a minus sign rather than failing.
     index i = if not (Text.null i) && Text.all Char.isDigit i then Read.readMaybe $ Text.unpack i else Nothing

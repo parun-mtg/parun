@@ -18,6 +18,7 @@ import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Integer as Integer
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Wasm as Prim
 import qualified Parun.Types.DataRoot as DataRoot
@@ -192,7 +193,7 @@ keptGame = fmap (Text.pack . Prim.fromJSString) keptGameJs
 -- | The games this browser finished (Parun.Web.History), each its key and
 -- its summary, as the worker read them when the page loaded and kept since.
 playedGames :: IO [(Text.Text, Text.Text)]
-playedGames = fmap (fmap (fmap (Text.drop 1) . Text.breakOn (Text.pack "\t")) . filter (not . Text.null) . Text.lines . Text.pack . Prim.fromJSString) playedJs
+playedGames = fmap (fmap (fmap (Text.drop 1) . Text.Extra.breakOn (Text.pack "\t")) . filter (not . Text.null) . Text.lines . Text.pack . Prim.fromJSString) playedJs
 
 -- | The scenario file of the finished game of this key, empty if none.
 playedScenario :: Text.Text -> IO Text.Text

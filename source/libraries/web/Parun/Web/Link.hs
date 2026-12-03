@@ -26,6 +26,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -474,7 +475,7 @@ fillingToken filling = Text.pack $ case filling of
 
 -- | The filling a saved game's token names ('fillingToken').
 fillingFromToken :: Text.Text -> Maybe Filling
-fillingFromToken token = case Text.unpack <$> Text.splitOn (Text.pack "-") token of
+fillingFromToken token = case Text.unpack <$> Text.Extra.splitOn (pure '-') token of
   ["here"] -> Just (MkFilledHere MkHandedOver)
   ["yours"] -> Just (MkFilledHere MkYours)
   ["goldfish"] -> Just MkFilledByGoldfish

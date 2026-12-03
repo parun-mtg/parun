@@ -16,6 +16,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Opponent as Opponent
@@ -503,7 +504,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "moved" (Lobby.seatNames (Lobby.update (Lobby.MkDrop 0) Text.empty (name 2 "Jo" table))) [Nothing, Just (Name.MkTyped (Text.pack "Jo")), Nothing]
     Spec.it s "shows a named seat's initial and an unnamed seat's number as its avatar" $ do
       let shown = Html.toText (Lobby.view (name 2 "jo" (name 0 "Maya" table)))
-          avatars = fmap (Text.takeWhile (/= '<')) (drop 1 (Text.splitOn (Text.pack "<span class=\"avatar\">") shown))
+          avatars = fmap (Text.takeWhile (/= '<')) (drop 1 (Text.Extra.splitOn ('<' :| "span class=\"avatar\">") shown))
       Spec.assertEqWith s "avatars" (take 4 avatars) (fmap Text.pack ["M", "", "J", "4"])
       Spec.assertBool s (Text.isInfixOf (Text.pack "<datalist id=\"seat-names\">") shown) "the list offered"
 
@@ -747,7 +748,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
       Spec.assertEqWith s "the list heard" (Lobby.guestDeck =<< Map.lookup 0 (Lobby.invites heard)) (Just (Text.pack "20 Forest\n"))
       Spec.assertBool s (not (any secret [Text.pack (show heard), Html.toText (Lobby.view heard), Text.pack (show (Lobby.placesFor (const Set.empty) (const Set.empty) 0 heard))])) "the name nowhere"
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"seat-deck-name\">Player 2's deck</span>") (Html.toText (Lobby.view heard))) "the seat card naming it by the seat"
-      let lucas = either (const connected) (\told -> Lobby.heard 0 told connected) (Link.decode (Text.pack "b") (Text.replace (Text.pack "Secret Brew") (Text.pack "Lucas") line))
+      let lucas = either (const connected) (\told -> Lobby.heard 0 told connected) (Link.decode (Text.pack "b") (Text.Extra.replace ('S' :| "ecret Brew") (Text.pack "Lucas") line))
       Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"seat-deck-name\">Lucas's deck</span>") (Html.toText (Lobby.view lucas))) "by the seat's name"
       Spec.assertEqWith s "dealt by the seat" (Lobby.guestSeat 0 (Text.pack "20 Forest\n")) (Text.pack "Player 2's deck", Text.pack "Name: Player 2's deck\n20 Forest\n")
 
@@ -1001,7 +1002,7 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
 
     Spec.it s "puts My decks first, as the Decks screen does" $ do
       let tabs :: [Text.Text]
-          tabs = Text.splitOn (Text.pack "role=\"tab\"") (Html.toText (Lobby.view lobby))
+          tabs = Text.Extra.splitOn ('r' :| "ole=\"tab\"") (Html.toText (Lobby.view lobby))
       Spec.assertEq s (fmap (Text.isInfixOf (Text.pack "My decks")) (drop 1 tabs)) [True, False]
 
     Spec.it s "draws a deck's curve on its tile once read" $ do

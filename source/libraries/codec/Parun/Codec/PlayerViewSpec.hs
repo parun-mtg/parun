@@ -1,5 +1,6 @@
 module Parun.Codec.PlayerViewSpec where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -8,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.PlayerView as PlayerView
 import qualified Parun.Codec.SeatViewSpec as SeatViewSpec
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -51,14 +53,14 @@ spec s = Spec.describe s "Parun.Codec.PlayerView" $ do
       s
       PlayerView.codec
       testView {PlayerView.remaining = Seq.singleton Phase.PostcombatMain, PlayerView.extra = True}
-      (Text.unpack (Text.replace (Text.pack "\"phase\":{\"type\":\"PrecombatMain\"},") (Text.pack "\"phase\":{\"type\":\"PrecombatMain\"},\"remaining\":[{\"type\":\"PostcombatMain\"}],\"extra\":true,") (Text.pack testViewJson)))
+      (Text.unpack (Text.Extra.replace ('"' :| "phase\":{\"type\":\"PrecombatMain\"},") (Text.pack "\"phase\":{\"type\":\"PrecombatMain\"},\"remaining\":[{\"type\":\"PostcombatMain\"}],\"extra\":true,") (Text.pack testViewJson)))
   -- CR 103.5 / 103.8: a mulligan, before the first turn begins.
   Spec.it s "before the first turn" $
     Common.assertCodec
       s
       PlayerView.codec
       testView {PlayerView.begun = False}
-      (Text.unpack (Text.replace (Text.pack "\"turn\":3,") (Text.pack "\"turn\":3,\"begun\":false,") (Text.pack testViewJson)))
+      (Text.unpack (Text.Extra.replace ('"' :| "turn\":3,") (Text.pack "\"turn\":3,\"begun\":false,") (Text.pack testViewJson)))
   Spec.it s "has a schema" $ Common.assertHasSchema s PlayerView.codec
 
 testView :: PlayerView.PlayerView

@@ -17,6 +17,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -242,7 +243,7 @@ nameProblems names typed
 -- deck "Entangling Webs"; "pauper/rakdos-madness" has no set.
 describe :: Map.Map Text.Text Text.Text -> Text.Text -> (Maybe Text.Text, Text.Text)
 describe named name =
-  let parts = Text.splitOn (Text.pack "/") name
+  let parts = Text.Extra.splitOn (pure '/') name
       group = case parts of
         [top, code, _] | top == Text.pack "sets" -> Just (Text.toUpper code)
         _ -> Nothing

@@ -9,6 +9,7 @@ module Parun.SubtypeSpec where
 import qualified Data.ByteString as ByteString
 import qualified Data.Char as Char
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -16,6 +17,7 @@ import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Exception as Exception.Extra
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -106,7 +108,7 @@ printed :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> String
 printed dataRoot s rule markers words' = do
   rules <- rulesText dataRoot
   let listed :: Set.Set Text.Text
-      listed = Set.map (Text.replace (Text.pack "\x2019") (Text.pack "'")) (listedBy rules rule markers)
+      listed = Set.map (Text.Extra.replace (pure '\x2019') (Text.pack "'")) (listedBy rules rule markers)
       enum = Set.fromList words'
   Spec.assertBool s (not (Set.null listed)) ("no list found in CR " <> rule)
   Spec.assertEqWith s "listed by the CR, but no word" (Set.toList (Set.difference listed enum)) []
@@ -119,16 +121,16 @@ listedBy rules rule markers = Set.fromList (concatMap items markers)
   where
     line = Maybe.fromMaybe Text.empty (List.find (Text.isPrefixOf (Text.pack (rule <> " "))) (Text.lines rules))
     items :: (Stack.HasCallStack) => String -> [Text.Text]
-    items marker = case Text.breakOn (Text.pack marker) line of
+    items marker = case Text.Extra.breakOn (Text.pack marker) line of
       (_, rest)
         | Text.null rest -> []
         | otherwise ->
             let body = Text.takeWhile (/= '.') (dropAsides (Text.drop (length marker) rest))
-             in filter (not . Text.null) (fmap item (concatMap (Text.splitOn (Text.pack " and ")) (Text.splitOn (Text.pack ",") body)))
+             in filter (not . Text.null) (fmap item (concatMap (Text.Extra.splitOn (' ' :| "and ")) (Text.Extra.splitOn (pure ',') body)))
     item = stripAnd . Text.strip
     stripAnd x = Maybe.fromMaybe x (Text.stripPrefix (Text.pack "and ") x)
     dropAsides :: (Stack.HasCallStack) => Text.Text -> Text.Text
-    dropAsides t = case Text.breakOn (Text.pack "(") t of
+    dropAsides t = case Text.Extra.breakOn (Text.pack "(") t of
       (before, rest)
         | Text.null rest -> before
         | otherwise -> before <> dropAsides (Text.drop 1 (Text.dropWhile (/= ')') rest))

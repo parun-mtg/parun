@@ -42,6 +42,7 @@ import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
 import qualified Parun.Extra.Exception as Exception.Extra
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Slug as Slug
@@ -184,7 +185,7 @@ stemOf path = Slug.fromText (Text.pack (List.reverse (List.drop (List.length ".j
 -- runs of the card's file name.
 runs :: Slug.Slug -> Set.Set Slug.Slug
 runs slug =
-  let segments = Text.splitOn (Text.singleton '-') (Slug.unwrap slug)
+  let segments = Text.Extra.splitOn (pure '-') (Slug.unwrap slug)
    in Set.fromList $ do
         start <- List.tails segments
         size <- [1 .. List.length start]

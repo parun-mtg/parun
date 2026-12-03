@@ -17,6 +17,7 @@ module Parun.DeckList where
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -30,6 +31,7 @@ import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
@@ -385,7 +387,7 @@ noteOf registry number text =
 -- 107.4a), a card's name, one creature type, or a seat counted from one.
 noteIn :: (Monad m) => Registry.Registry m -> Natural.Natural -> Text.Text -> m (Either InvalidCorpus.InvalidCorpus (Either Problem DraftNote.DraftNote))
 noteIn registry number note =
-  let (kind, rest) = Text.breakOn (Text.singleton ':') note
+  let (kind, rest) = Text.Extra.breakOn (Text.singleton ':') note
       value = Text.strip (Text.drop 1 rest)
       bad = Right (Left (BadNote number note))
       found = maybe bad (Right . Right)
@@ -449,7 +451,7 @@ isNameHeader = Maybe.isJust . headerNamed (Text.pack "name")
 -- card's name begins "Format:" or "Name:", so a header never hides a card.
 headerNamed :: Text.Text -> Text.Text -> Maybe (Maybe Text.Text)
 headerNamed key text =
-  let (before, rest) = Text.breakOn (Text.singleton ':') text
+  let (before, rest) = Text.Extra.breakOn (Text.singleton ':') text
       value = Text.strip (Text.drop 1 rest)
    in if Text.toLower (Text.strip before) == key && not (Text.null rest)
         then Just (if Text.null value then Nothing else Just value)
@@ -487,7 +489,7 @@ annotationsOf = go []
   where
     go notes text = case Text.stripSuffix (Text.singleton '}') (Text.stripEnd text) of
       Just inner
-        | (before, note) <- Text.breakOnEnd (Text.singleton '{') inner,
+        | (before, note) <- Text.Extra.breakOnEnd (Text.singleton '{') inner,
           not (Text.null before) ->
             go (Text.strip note : notes) (Text.dropEnd 1 before)
       _ -> (Text.stripEnd text, notes)
@@ -496,7 +498,7 @@ annotationsOf = go []
 -- mana symbol's letter (CR 107.4a), as many as the choice takes.
 choiceOf :: Natural.Natural -> Text.Text -> Either Problem (Choice, Set.Set Color.Color)
 choiceOf number note =
-  let (named, rest) = Text.breakOn (Text.singleton ':') note
+  let (named, rest) = Text.Extra.breakOn (Text.singleton ':') note
       letters = Text.words (Text.toUpper (Text.drop 1 rest))
       colorOf letter = case Text.unpack letter of
         [c] | Just (ManaType.Colored color) <- ManaSymbolText.manaType c -> Just color
@@ -644,7 +646,7 @@ resolve registry number name = do
 -- the one name itself.
 halvesOf :: CardName.CardName -> NonEmpty.NonEmpty CardName.CardName
 halvesOf name =
-  let parts = filter (not . Text.null) (fmap Text.strip (Text.splitOn (Text.pack "//") (CardName.unwrap name)))
+  let parts = filter (not . Text.null) (fmap Text.strip (Text.Extra.splitOn ('/' :| "/") (CardName.unwrap name)))
    in case NonEmpty.nonEmpty parts of
         Nothing -> NonEmpty.singleton name
         Just halves -> fmap CardName.MkCardName halves

@@ -4,8 +4,11 @@ module Parun.Oracle.Effect.Player where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Predicate as Predicate
@@ -251,17 +254,17 @@ damagePart context measured group = case group of
     a <- Target.amounts measured (DamagePart.quantity first)
     refs <- traverse (Target.object context Target.Each . DamagePart.ref) group
     let listed = Prose.listing "and" (fmap Target.wording refs)
-        theirs kinds = Text.pack ("each opponent and each " <> kinds)
+        theirs kinds = 'e' :| "ach opponent and each " <> kinds
         -- Free: the opponents' permanents after "each opponent" are "they
         -- control" (Tectonic Hazard), "creature or planeswalker" then
         -- "creature and planeswalker" (End the Festivities).
         free =
-          [ (theirs "creature an opponent controls", theirs "creature they control"),
-            (theirs "creature or planeswalker an opponent controls", theirs "creature and planeswalker they control")
+          [ ("creature an opponent controls", "creature they control"),
+            ("creature or planeswalker an opponent controls", "creature and planeswalker they control")
           ]
     -- A player a trigger already named reads "them" in the damage clause
     -- (Davriel, Rogue Shadowmage).
-    recipients <- listed : [Text.replace from to listed | (from, to) <- free, Text.isInfixOf from listed] <> [Text.pack "them" | listed == Text.pack "that player"]
+    recipients <- listed : [replaced | (from, to) <- free, let { replaced = Text.Extra.replace (theirs from) (Text.pack (NonEmpty.toList (theirs to))) listed }, replaced /= listed] <> [Text.pack "them" | listed == Text.pack "that player"]
     let to = Text.pack "damage to " <> recipients
         counted = case DamagePart.quantity first of
           Quantity.Count _ -> True
@@ -271,7 +274,7 @@ damagePart context measured group = case group of
         n <- Target.amount q
         -- Free: each amount spelled out again for the opponents' creatures
         -- (Dagger Caster).
-        let again = Text.replace (Text.pack "each opponent and each creature an opponent controls") (Text.pack "each opponent and " <> n <> Text.pack " damage to each creature your opponents control")
+        let again = Text.Extra.replace ('e' :| "ach opponent and each creature an opponent controls") (Text.pack "each opponent and " <> n <> Text.pack " damage to each creature your opponents control")
         n <> Text.pack " " <> to : [n <> Text.pack " " <> again to | again to /= to]
       Target.ForEach 1 each' -> [Text.pack "1 " <> to <> Text.pack " for each " <> each']
       Target.ForEach _ _ -> []

@@ -20,6 +20,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.Legality as Legality.Codec
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -189,12 +190,12 @@ byPrinted = Map.fromList [(Text.toLower p, k) | k <- Oracle.Keyword.standalone <
 -- | Every keyword the line's last word could be the payload of: "3" in "crew
 -- 3", "{2}{w}" in "ward {2}{w}", "1\8212{1}{w}" in "reinforce 1\8212{1}{w}".
 payloaded :: Text.Text -> [Keyword.Keyword]
-payloaded line = case Text.breakOn (Text.pack "\8212") payload of
+payloaded line = case Text.Extra.breakOn (Text.pack "\8212") payload of
   (n, rest)
     | not (Text.null rest) -> [f a c | a <- number n, c <- cost (Text.drop 1 rest), f <- Oracle.Keyword.numberedCostedKeywords]
     | otherwise -> [f a | a <- number payload, f <- Oracle.Keyword.numberedKeywords] <> [f c | c <- cost payload, f <- Oracle.Keyword.costedKeywords]
   where
-    payload = snd (Text.breakOnEnd (Text.pack " ") line)
+    payload = snd (Text.Extra.breakOnEnd (Text.pack " ") line)
     number t = [n | not (Text.null t), Text.all Char.isDigit t, Just n <- [Read.readMaybe (Text.unpack t)]]
     cost t = [Cost.MkCost {Cost.mana = Just m, Cost.components = []} | Text.isPrefixOf (Text.pack "{") t, Right m <- [manaCost (Text.toUpper t)]]
 
@@ -239,6 +240,6 @@ manaCost t = case Text.uncons t of
   Nothing -> Right (ManaCost.MkManaCost [])
   Just _ -> fmap (ManaCost.MkManaCost . filter (/= ManaSymbol.Generic 0)) (traverse symbol (symbols t))
   where
-    symbols = filter (not . Text.null) . fmap (Text.dropWhile (== '{')) . Text.splitOn (Text.pack "}")
+    symbols = filter (not . Text.null) . fmap (Text.dropWhile (== '{')) . Text.Extra.splitOn (pure '}')
     bad s = Left (Text.pack "mana symbol: {" <> s <> Text.pack "}")
     symbol s = maybe (bad s) Right (ManaSymbolText.symbol s)

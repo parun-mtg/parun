@@ -35,6 +35,7 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Play.Wording as Wording
@@ -908,7 +909,7 @@ entries contents =
   let entry line = do
         let (count, rest) = Text.span Char.isDigit (Text.strip line)
         n <- Read.readMaybe (Text.unpack count)
-        pure (n, CardName.MkCardName (Text.strip (fst (Text.breakOn (Text.pack " (") rest))))
+        pure (n, CardName.MkCardName (Text.strip (fst (Text.Extra.breakOn (Text.pack " (") rest))))
    in Maybe.mapMaybe entry (Text.lines contents)
 
 -- | A deck file's name beneath the root, less ".txt"; the path as given

@@ -9,6 +9,7 @@ import qualified Control.Exception as Exception
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Char8 as ByteString.Char8
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
@@ -17,6 +18,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -136,7 +138,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   Spec.it s "a name whose words recur in its file's name reaches that file once" $ do
     waxWane <- S.waxWaneJson dataRoot
     let recurring :: Text.Text
-        recurring = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax Wane\"") waxWane
+        recurring = Text.Extra.replace ('"' :| "name\": \"Wane\"") (Text.pack "\"name\": \"Wax Wane\"") waxWane
     Spec.assertBool s (recurring /= waxWane) "the fixture's back face was actually renamed"
     withCorpus "recurring" [("wax-wax-wane.json", recurring)] $ \_ registry -> do
       byWord <- found (Registry.named registry "Wax")
@@ -253,7 +255,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   Spec.it s "CR 723.4 a name two cards hold only as an alternative is no card's" $ do
     aviator <- S.aviatorJson dataRoot
     let other :: Text.Text
-        other = Text.replace (Text.pack "\"name\": \"Encouraging Aviator\"") (Text.pack "\"name\": \"Other Aviator\"") aviator
+        other = Text.Extra.replace ('"' :| "name\": \"Encouraging Aviator\"") (Text.pack "\"name\": \"Other Aviator\"") aviator
     Spec.assertBool s (other /= aviator) "the fixture's front face was actually renamed"
     withCorpus "shared-alternative" [("encouraging-aviator-jump.json", aviator), ("other-aviator-jump.json", other)] $ \_ registry -> do
       byShared <- Registry.named registry "Jump"
@@ -269,7 +271,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   Spec.it s "a lookup reaching a card that repeats a face name fails, naming it" $ do
     waxWane <- S.waxWaneJson dataRoot
     let selfRepeating :: Text.Text
-        selfRepeating = Text.replace (Text.pack "\"name\": \"Wane\"") (Text.pack "\"name\": \"Wax\"") waxWane
+        selfRepeating = Text.Extra.replace ('"' :| "name\": \"Wane\"") (Text.pack "\"name\": \"Wax\"") waxWane
     withCorpus "self-repeating" [("wax-wane.json", selfRepeating)] $ \root registry -> do
       problems <- problemsOf s "self-repeating" (Registry.named registry "Wax")
       Spec.assertBool s (any (List.isInfixOf (root <> "/wax-wane.json")) problems) ("names the file: " <> show problems)
@@ -295,8 +297,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
     nightmare <- S.nightmareJson dataRoot
     let divided :: Text.Text
         divided =
-          Text.replace
-            (Text.pack "\"value\": \"AnyPlayer\"")
+          Text.Extra.replace
+            ('"' :| "value\": \"AnyPlayer\"")
             (Text.pack "\"value\": \"You\"")
             nightmare
     Spec.assertBool s (divided /= nightmare) "the fixture's scope was actually divided"

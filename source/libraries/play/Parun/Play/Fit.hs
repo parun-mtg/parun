@@ -24,6 +24,7 @@ import qualified Parun.CommandLine.Completion.Command as Completion.Command
 import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Command as Command
@@ -105,7 +106,7 @@ rowsOf contents = case Text.lines contents of
   first : rest | first == header -> traverse (\line -> maybe (Left (Text.pack "not a position: " <> line)) Right (parsed line)) (filter (not . Text.null) rest)
   _ -> Left (Text.pack "not a positions file: its first line is not the header parun match --positions writes")
   where
-    parsed line = case Text.splitOn (Text.pack "\t") line of
+    parsed line = case Text.Extra.splitOn (pure '\t') line of
       key : turn : winner : counts -> do
         turnNumber <- Read.readMaybe (Text.unpack turn)
         seat <- Monad.mfilter (`elem` seats) (Read.readMaybe (Text.unpack winner))

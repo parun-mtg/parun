@@ -16,6 +16,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Phase as Codec.Phase
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Wording as Wording
@@ -256,7 +257,7 @@ readOnly = Board.MkMarks (\o -> Card.MkCue [] (MkTable (Web.Question.MkRead (Obj
 -- blocks", "CR 702.9b")), less the suite's "gameplay" tag; with no
 -- description, its file name in words.
 titled :: Text.Text -> Text.Text -> (Text.Text, Text.Text)
-titled file said = case Text.breakOn (Text.pack ": ") said of
+titled file said = case Text.Extra.breakOn (Text.pack ": ") said of
   (rules, rest)
     | Text.isPrefixOf (Text.pack "CR ") rules,
       let after = Text.strip (Text.drop 2 rest),
@@ -270,7 +271,7 @@ titled file said = case Text.breakOn (Text.pack ": ") said of
 -- "Goblin piker attacks".
 worded :: Text.Text -> Text.Text
 worded file =
-  let spaced' = Text.replace (Text.pack "-") (Text.pack " ") (snd (Text.breakOnEnd (Text.pack "/") file))
+  let spaced' = Text.Extra.replace (pure '-') (Text.pack " ") (snd (Text.Extra.breakOnEnd (Text.pack "/") file))
    in maybe (capitalised spaced') (Text.append (Text.pack "CR ")) (Text.stripPrefix (Text.pack "cr ") spaced')
 
 capitalised :: Text.Text -> Text.Text
@@ -485,7 +486,7 @@ actionOf r reply = do
 -- | A phrase's leading verb in the third person: "cast Shock" as "casts Shock".
 thirdPerson :: Text.Text -> Text.Text
 thirdPerson phrase =
-  let (verb, rest) = Text.breakOn (Text.pack " ") phrase
+  let (verb, rest) = Text.Extra.breakOn (Text.pack " ") phrase
       ends suffix = Text.isSuffixOf (Text.pack suffix) verb
       conjugated
         | Text.null verb = verb
