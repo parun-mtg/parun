@@ -47,11 +47,12 @@ import qualified Parun.Types.Supertype as Supertype
 -- player is owed. Reports whether it granted any, which is what keeps
 -- Engine.performSettle's loop going -- a mark gained here turns on the "as long
 -- as you have" clauses that read it, and CR 702.131d\/702.195c want those applied
--- before triggers are checked.
-settle :: Game.Type.Game Bool
-settle = do
+-- before triggers are checked. `pcs` is the current state's whole-board
+-- projection.
+settle :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
+settle pcs = do
   gs <- State.get
-  let gains = gaining (Projection.projectAll gs) gs
+  let gains = gaining pcs gs
   State.modify' (\g -> List.foldl' (\acc (pid, mark) -> grant pid mark acc) g gains)
   pure (not (null gains))
 
