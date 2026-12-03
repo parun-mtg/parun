@@ -61,8 +61,16 @@
                               "value": {
                                 "type": "BlockedBy",
                                 "value": {
-                                  "type": "IsBound",
-                                  "value": "target"
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "IsBound",
+                                      "value": "target"
+                                    },
+                                    {
+                                      "type": "DeclaredBlockerThisCombat"
+                                    }
+                                  ]
                                 }
                               }
                             }
