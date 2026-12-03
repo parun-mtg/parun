@@ -13,6 +13,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -202,14 +203,18 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- Projected ONCE for the whole board rather than per permanent, Projection.project
 -- rerunning the whole-board gather fold on every call.
 battlefieldCandidates :: GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
-battlefieldCandidates gs =
-  let projected = Projection.projectAll gs
-      grants = Projection.controlGrants gs
+battlefieldCandidates gs = battlefieldCandidatesGiven Map.empty (Projection.controlGrants gs) gs
+
+-- The same sample over a board and grant list the caller already took of that
+-- same `gs`; an empty board is projected here (Snapshot.onDemand's).
+battlefieldCandidatesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
+battlefieldCandidatesGiven pcs grants gs =
+  let projected = if Map.null pcs then Projection.projectAll gs else pcs
    in Map.fromList
         ( Maybe.mapMaybe
             ( \oid -> case Map.lookup oid projected of
-                -- Unreachable: projectAll is keyed on the same battlefield set this
-                -- list walks, so every oid drawn from it has an entry.
+                -- Unreachable: a whole-board projection is keyed on the same
+                -- battlefield set this list walks.
                 Nothing -> Nothing
                 Just pc -> fmap (\ctrl -> (oid, BattlefieldCandidate.MkBattlefieldCandidate {BattlefieldCandidate.controller = ctrl, BattlefieldCandidate.characteristics = pc, BattlefieldCandidate.attached = Game.attachments oid gs, BattlefieldCandidate.counters = Projection.countersOf oid gs})) (Projection.controllerOfGiven grants oid gs)
             )
@@ -595,7 +600,7 @@ delayedAsTriggered board oid gs = maybe (Projection.delayedSnapshotOf oid gs) (P
 resampleEntry :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 resampleEntry oid gs = case Game.entryGroup oid gs of
   Nothing -> gs
-  Just group -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.adjust (const (battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}}
+  Just group -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.battlefieldWhenTriggered = Map.Lazy.adjust (const (battlefieldCandidates gs)) group (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))}}
 
 -- CR 603.4: file `gs` as the board after every unscanned event that has none
 -- yet (Snapshots.boardAfterEvent). Called where an event is over with whatever

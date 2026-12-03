@@ -664,7 +664,7 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- `xCeiling` is the largest X a route announcing one is priced at
 -- (`announcing` below); payableResolutionsGiven says why its bound is exact.
 --
--- `watch` is `watchOf gs` and `rewritesOf` is Replacement.manaRewrites of it,
+-- `watch` is `gs`'s watchOf and `rewritesOf` is Replacement.manaRewrites of it,
 -- handed in so a sweep samples the board and gathers its replacements once
 -- rather than per source.
 manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Natural.Type.Natural -> [(Maybe ManaType.ManaType, Maybe Natural.Type.Natural, Natural.Type.Natural)]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
@@ -905,10 +905,11 @@ data Watch = MkWatch
     watchHolders :: Set.Set ObjectId.ObjectId
   }
 
--- `gs`'s Watch.
-watchOf :: GameState.GameState -> Watch
-watchOf gs =
-  let sample = Trigger.battlefieldCandidates gs
+-- `gs`'s Watch, over a board and grant list the caller already took of that
+-- same `gs` (Trigger.battlefieldCandidatesGiven).
+watchOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Watch
+watchOf pcs grants gs =
+  let sample = Trigger.battlefieldCandidatesGiven pcs grants gs
       standing = Trigger.standingOf gs
       holders sources = Map.keysSet (Map.filter (any (ManaAbility.mayBeTriggeredManaAbility . snd) . snd) sources)
    in MkWatch
@@ -952,7 +953,7 @@ mayDrawMidPayment gs =
 -- option's own yield. One round is the whole of it: a trigger's mana is
 -- resolution mana, which fires no triggered mana ability (CR 605.5a).
 --
--- `watch` is `watchOf gs`: its sample is the CR 603.10 board every event is
+-- `watch` is `gs`'s watchOf: its sample is the CR 603.10 board every event is
 -- filed with, and its standing sources are the scan's, both `gs`'s own, the
 -- copy differing from it only in its log. The scan offers only the watch's
 -- holders: what it leaves out triggers no mana ability. The CR 603.7 store,
@@ -3902,7 +3903,7 @@ supplySourcesGiven capacity grants pcs pid gs =
       effects = PlayerEffect.applying pid gs
       ids = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs effects pid gs
       borrowed = PlayerEffect.tapForManaGrants effects gs
-      watch = watchOf gs
+      watch = watchOf pcs grants gs
       rewritesOf = Replacement.manaRewrites gs
       supplies = fmap (\oid -> manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed oid) oid gs) ids
       rows = PlayerEffect.spendManaAsThoughRows pid gs

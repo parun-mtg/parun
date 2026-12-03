@@ -4559,7 +4559,7 @@ manaFlareSpec s registry = Spec.describe s "Mana Flare" $ do
     let (flareId, g1) = S.addPermanent flare S.alice (Setup.emptyGame S.bothPlayers)
         (_, g2) = S.addPermanent pyromancer S.alice g1
         (_, board) = S.addPermanent forest S.alice g2
-    Spec.assertEqWith s "the holders" (Mana.watchHolders (Mana.watchOf board)) (Set.singleton flareId)
+    Spec.assertEqWith s "the holders" (Mana.watchHolders (Mana.watchOf Map.empty (Projection.controlGrants board) board)) (Set.singleton flareId)
 
 -- What is floating, as types in pool order -- poolSize's discriminating twin,
 -- for a case where the SIZE is the same under either answer.
