@@ -420,7 +420,11 @@ object context determiner ref = case ref of
                   ones <- traverse (Filter.describe Filter.Singular permanent) ps
                   q <- Filter.phrase (Filter.Type.And (filter (/= kinds) fs)) (keyword context)
                   Monad.guard (not (null (Filter.nouns q)))
-                  let that = Filter.MkQualifier (Text.pack "that's " <> Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones) (Text.pack "that are " <> Prose.listing "or" ones)
+                  -- One article for the whole list (Sporecrown Thallid) or one
+                  -- per member (Spirit of the Hunt's "a Wolf or a Werewolf").
+                  let listed = [Prose.article (Prose.listing "or" ones) <> Text.pack " " <> Prose.listing "or" ones, Prose.listing "or" [Prose.article one <> Text.pack " " <> one | one <- ones]]
+                  thats <- listed
+                  let that = Filter.MkQualifier (Text.pack "that's " <> thats) (Text.pack "that are " <> Prose.listing "or" ones)
                   text <- Filter.describe Filter.Singular permanent (Filter.merge q (Filter.MkPhrase [] [] [that]))
                   [MkReference (Text.pack "each " <> text) [] Filter.Plural []]
             _ -> []
