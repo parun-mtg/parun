@@ -198,6 +198,17 @@
     },
     {
       "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
         "Life": {
           "life": 20,
           "player": "bob"

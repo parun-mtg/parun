@@ -7,12 +7,24 @@
           {
             "card": "Inventor's Goggles",
             "label": "goggles"
+          },
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Forest",
+            "label": "f2"
           }
         ],
         "hand": [
           {
             "card": "Aether Chaser",
             "label": "achaser"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "abears"
           }
         ],
         "library": [
@@ -105,11 +117,14 @@
     "step": "PrecombatMain"
   },
   "description": "CR 301.5: Inventor's Goggles may attach to an Artificer entering under its controller's control, giving +1/+2",
-  "note": "Alice casts Aether Chaser (an Artificer) and exercises the attach: 3/3. Bob later casts his own Chaser: the Goggles stay put and his Chaser is 2/1.",
+  "note": "Alice casts Aether Chaser (an Artificer) and exercises the attach: 3/3; her Grizzly Bears (not an Artificer) is not offered it. Bob later casts his own Chaser: the Goggles stay put and his Chaser is 2/1.",
   "timeline": [
     {
       "do": {
         "Cast": {
+          "mana": [
+            null
+          ],
           "object": "$achaser"
         }
       },
@@ -175,6 +190,50 @@
           "object": "Aether Chaser#2",
           "power": 3,
           "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "Aether Chaser#2",
+          "object": "$goggles",
+          "of": "AttachedTo"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$f1",
+            "$f2"
+          ],
+          "object": "$abears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Grizzly Bears#1",
+          "power": 2,
+          "toughness": 2
         }
       },
       "player": "alice",
