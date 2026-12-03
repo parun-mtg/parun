@@ -775,9 +775,7 @@ beforeStep target gs =
 -- A comprehension rather than a case, so there is no fallthrough arm for a new
 -- GameEvent constructor to fall into.
 stepsBegun :: GameState.GameState -> [Phase.Phase]
-stepsBegun gs = do
-  GameEvent.StepBegan (StepBegan.MkStepBegan phase _) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
-  pure phase
+stepsBegun gs = [phase | GameEvent.StepBegan (StepBegan.MkStepBegan phase _) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))]
 
 -- CR 500.1: how many times the step or phase this selector names has begun
 -- this turn. A stepped phase begins as its first step does (phaseBeginningAt),

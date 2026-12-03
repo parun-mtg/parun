@@ -155,7 +155,7 @@ powerToughness context power toughness =
           c : cs | all (== c) cs -> [c]
           _ -> []
         a <- Target.amounts context counted
-        Target.ForEach 1 e <- [Target.reading a]
+        e <- [e | Target.ForEach 1 e <- [Target.reading a]]
         Monad.guard (null (Target.names a))
         p <- signed (Quantity.Literal tn) (Quantity.Literal pn)
         t <- signed (Quantity.Literal pn) (Quantity.Literal tn)
@@ -167,7 +167,7 @@ powerToughness context power toughness =
           v@(Quantity.Arithmetic (Arithmetic.Negate m@(Quantity.Count _))) : vs | all (== v) vs -> [(v, m)]
           _ -> []
         a <- Target.amounts context measured
-        Target.EqualTo e <- [Target.reading a]
+        e <- [e | Target.EqualTo e <- [Target.reading a]]
         Monad.guard (null (Target.names a))
         let sign = if v == Quantity.Arithmetic (Arithmetic.Negate measured) then "-" else "+"
             x q = Text.pack (sign <> if q == v then "X" else "0")
@@ -365,7 +365,7 @@ defining context power toughness pt = do
     [_, (_, q)] | all ((== q) . snd) starred -> [(Text.pack "power and toughness are each", q)]
     _ -> []
   a <- Target.amounts context q
-  Target.EqualTo e <- [Target.reading a]
+  e <- [e | Target.EqualTo e <- [Target.reading a]]
   Monad.guard (null (Target.names a))
   -- Free: a count over several card types reads "and/or" (Shambling Suit's
   -- "artifacts and/or enchantments you control").

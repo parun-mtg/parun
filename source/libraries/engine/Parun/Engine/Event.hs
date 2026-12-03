@@ -461,11 +461,11 @@ sampleControl = do
       sampled =
         Map.fromList $ do
           oid <- Set.toList (GameState.battlefield gs)
-          Just pid <- [Projection.controllerOfGiven grants oid gs]
+          pid <- Maybe.maybeToList (Projection.controllerOfGiven grants oid gs)
           pure (oid, pid)
       changes = do
         (oid, after) <- Map.toList sampled
-        Just before <- [Map.lookup oid (Snapshots.controlSample (GameState.snapshots gs))]
+        before <- Maybe.maybeToList (Map.lookup oid (Snapshots.controlSample (GameState.snapshots gs)))
         Monad.guard (before /= after)
         pure (GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before after))
       arrivals = do

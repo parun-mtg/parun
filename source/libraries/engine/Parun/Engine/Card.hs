@@ -1635,7 +1635,7 @@ withOpenness :: Set.Set RoomHalf.RoomHalf -> Card.Card -> NonEmpty.NonEmpty (Boo
 withOpenness unlocked card =
   NonEmpty.zipWith
     (\position face -> (maybe False (`Set.member` unlocked) position, face))
-    (NonEmpty.fromList (fmap Just [minBound .. maxBound] <> repeat Nothing))
+    (NonEmpty.prependList (fmap Just [minBound .. maxBound]) (NonEmpty.repeat Nothing))
     (Card.faces card)
 
 -- CR 709.5c: the positions of this card's halves NOT among `unlocked` -- the

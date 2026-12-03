@@ -465,7 +465,7 @@ object context determiner ref = case ref of
   -- Objects one wording names alike read as it: "that creature" for the
   -- creature the source blocks or is blocked by (Inferno Elemental).
   ObjectRef.AllOf refs -> do
-    r : rs <- traverse (object context determiner) (NonEmpty.toList refs)
+    r NonEmpty.:| rs <- traverse (object context determiner) refs
     Monad.guard (all (== r) rs && null (mentions r) && number r == Filter.Singular)
     [r]
   ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.You) Nothing Nothing) -> [MkReference (Text.pack "you") [] Filter.Singular []]

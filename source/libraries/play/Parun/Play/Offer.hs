@@ -262,7 +262,9 @@ distinct view = reverse . snd . List.foldl' keep ([], []) . zip [0 ..]
       kind <- Protocol.field "action" option >>= textOf
       Monad.guard (kind `elem` fmap Text.pack ["PlayLand", "Cast", "Plot"])
       o <- Protocol.field "object" option >>= objectOf >>= (`Map.lookup` held)
-      R.Object pairs <- Just option
+      pairs <- case option of
+        R.Object pairs -> Just pairs
+        _ -> Nothing
       pure (filter ((/= Text.pack "object") . fst) pairs, o {ObjectView.object = ObjectId.MkObjectId 0})
 
 -- | Recipients grouped by seat, the deciding seat's first, each seat's

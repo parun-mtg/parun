@@ -1357,7 +1357,7 @@ aimingsBy referent signature ranges slots =
                 Just u ->
                   let chosen = take u members
                       go _ [] = []
-                      go at ((name, j) : rest) = fmap ((,) name) (take j (drop (at `mod` u) (cycle chosen))) <> go (at + j) rest
+                      go at ((name, j) : rest) = fmap ((,) name) (foldMap (take j . drop (at `mod` u) . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty chosen)) <> go (at + j) rest
                    in go 0 [(name, j) | (name, m) <- drawn, Just j <- [Map.lookup i m]]
             place m (name, r) = maybe m (\a -> Map.insertWith Set.union name (Set.singleton a) m) (Map.lookup name =<< Map.lookup r forms)
          in List.foldl' place Map.empty (concatMap dealt classes)
@@ -1767,20 +1767,21 @@ membersBoundValues counting announced valueOf base declared slots sets slot = do
 -- search answers" keeps every other shape folding over a sibling out of card
 -- data.
 membersGauge :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> TargetSlot.TargetSlot -> Maybe (SlotName.SlotName, TargetSlot.TargetSlot)
-membersGauge declared slots slot = do
-  Quantity.Type.Count count <- TargetSlot.amount slot
-  Scope.OverBound _ gauge <- Just (Count.Type.scope count)
-  Aggregation.Members <- Just (Count.Type.aggregation count)
-  gaugeSlot <- Map.lookup gauge slots
-  Monad.guard
-    ( boundSiblings declared slot == Set.singleton gauge
-        && Set.disjoint declared (Filter.boundSlots (Count.Type.filter count))
-        && Set.disjoint declared (foldMap QuantitySlot.allSlots (Maybe.maybeToList (SlotCount.quantity (TargetSlot.count slot)) <> Maybe.maybeToList (TargetSlot.divided slot)))
-        && not (dependsOnSlot (TargetSlot.pool slot))
-        && Set.disjoint declared (foldMap Filter.boundSlots (TargetSlot.filter slot))
-        && not (jointlyJudged declared gaugeSlot)
-    )
-  pure (gauge, gaugeSlot)
+membersGauge declared slots slot = case TargetSlot.amount slot of
+  Just (Quantity.Type.Count count)
+    | Scope.OverBound _ gauge <- Count.Type.scope count,
+      Aggregation.Members <- Count.Type.aggregation count -> do
+        gaugeSlot <- Map.lookup gauge slots
+        Monad.guard
+          ( boundSiblings declared slot == Set.singleton gauge
+              && Set.disjoint declared (Filter.boundSlots (Count.Type.filter count))
+              && Set.disjoint declared (foldMap QuantitySlot.allSlots (Maybe.maybeToList (SlotCount.quantity (TargetSlot.count slot)) <> Maybe.maybeToList (TargetSlot.divided slot)))
+              && not (dependsOnSlot (TargetSlot.pool slot))
+              && Set.disjoint declared (foldMap Filter.boundSlots (TargetSlot.filter slot))
+              && not (jointlyJudged declared gaugeSlot)
+          )
+        pure (gauge, gaugeSlot)
+  _ -> Nothing
 
 -- The value a slot's CR 202.3 computed bound takes under these bindings.
 boundValueUnder :: Maybe AbilityName.AbilityName -> Maybe PlayerId.PlayerId -> Bool -> ObjectId.ObjectId -> GameState.GameState -> TargetSlot.TargetSlot -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe Integer

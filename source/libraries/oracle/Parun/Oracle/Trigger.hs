@@ -7,6 +7,7 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
@@ -103,7 +104,7 @@ event context creature c = case c of
   -- planeswalk to Amy's Home and at the beginning of your upkeep".
   TriggerCondition.AnyOf [TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, begins@TriggerCondition.StepBegins {}] -> do
     later <- event context creature begins
-    Just rest <- [Text.stripPrefix (Text.pack "At ") (opening later)]
+    rest <- Maybe.maybeToList (Text.stripPrefix (Text.pack "At ") (opening later))
     [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
   TriggerCondition.AnyOf cs@(_ : _ : _) -> do
     parts <- traverse (selfEvent context creature) cs
