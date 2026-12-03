@@ -1493,14 +1493,23 @@ lastKnownView peers oid gs lastKnown =
 -- creature put onto the battlefield blocking (CR 509.3a), so neither CR 508.4's
 -- arrival attacking nor its blocking twin counts. An attack answers its CR
 -- 508.1b announcement's kind as declared, whatever became of the thing attacked
--- (War Historian's ruling of 2023-04-14).
-declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (DeclaredRole.DeclaredRole Void.Void)
+-- (War Historian's ruling of 2023-04-14). Each role rides beside its
+-- narrowest window (`windowedEventsThisTurn`).
+declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole Void.Void)
 declaredThisTurn oid gs =
   let rolesOf event = case event of
         GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared declared _ target _ _ _) | declared == oid -> [DeclaredRole.Attacked Nothing, DeclaredRole.Attacked (Just (Game.attackTargetKind target))]
         GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | blocker == oid -> [DeclaredRole.Blocked Nothing]
         _ -> []
-   in Set.fromList (foldMap (rolesOf . LoggedEvent.event) (Turn.eventsThisTurn gs))
+   in Set.fromList (foldMap (\(window, event) -> fmap ((,) window) (rolesOf event)) (windowedEventsThisTurn gs))
+
+-- CR 506.1 / 511.3: the turn's events, each beside the narrowest window it
+-- falls in: ThisCombat for the suffix Turn.eventsThisCombat names.
+windowedEventsThisTurn :: GameState.GameState -> [(AttackWindow.AttackWindow, GameEvent.GameEvent)]
+windowedEventsThisTurn gs =
+  let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+      (beforeCombat, thisCombat) = List.splitAt (length events - Seq.length (Turn.eventsThisCombat gs)) events
+   in fmap ((,) AttackWindow.ThisTurn) beforeCombat <> fmap ((,) AttackWindow.ThisCombat) thisCombat
 
 -- CR 509.3b / 509.3d / 608.2i: each block this object was part of this turn,
 -- by its role in it, with the partner as it stood at the block
@@ -1509,19 +1518,20 @@ declaredThisTurn oid gs =
 -- road only the blocker's entry is left out: a creature put onto the
 -- battlefield blocking never "blocked", but the attacker was blocked by it (CR
 -- 509.3d).
-blocksThisTurn :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> [(BlockRole.BlockRole, Filter.View)]
-blocksThisTurn viewOf oid gs = fmap (fmap (snapshotOverLive viewOf gs)) (blockPartnersThisTurn oid gs)
+blocksThisTurn :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> [(AttackWindow.AttackWindow, BlockRole.BlockRole, Filter.View)]
+blocksThisTurn viewOf oid gs = fmap (\(window, role, snapshot) -> (window, role, snapshotOverLive viewOf gs snapshot)) (blockPartnersThisTurn oid gs)
 
 -- `blocksThisTurn`'s blocks, each partner as the snapshot the block recorded,
--- before it is laid over the live view.
-blockPartnersThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [(BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)]
+-- before it is laid over the live view, beside the block's narrowest window
+-- (`windowedEventsThisTurn`).
+blockPartnersThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [(AttackWindow.AttackWindow, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)]
 blockPartnersThisTurn oid gs =
-  let partnered event = case event of
+  let partnered (window, event) = case event of
         GameEvent.BecameBlocking b ->
-          [(BlockRole.Blocker, BecameBlocking.attackerSnapshot b) | BecameBlocking.blocker b == oid, BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield]
-            <> [(BlockRole.Attacker, BecameBlocking.blockerSnapshot b) | BecameBlocking.attacker b == oid]
+          [(window, BlockRole.Blocker, BecameBlocking.attackerSnapshot b) | BecameBlocking.blocker b == oid, BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield]
+            <> [(window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b) | BecameBlocking.attacker b == oid]
         _ -> []
-   in foldMap (partnered . LoggedEvent.event) (Turn.eventsThisTurn gs)
+   in foldMap partnered (windowedEventsThisTurn gs)
 
 -- CR 508.1a / 511.3: each of Combat.declaredAttackers' creatures at its LAST
 -- AttackerDeclared this turn, which is this combat's, in log order: one declared
@@ -1672,13 +1682,10 @@ countersMovedThisTurn oid gs =
 -- (Turn.eventsThisCombat).
 dealtDamageTo :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType, Bool)
 dealtDamageTo oid gs =
-  let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
-      sinceCombatBegan = Seq.length (Turn.eventsThisCombat gs)
-      (beforeCombat, thisCombat) = List.splitAt (length events - sinceCombatBegan) events
-      byIt during event = case event of
-        GameEvent.DamageDealt ev | DamageEvent.source ev == oid -> fmap (\recipient -> (recipient, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev, during)) (Game.damageRecipient event)
+  let byIt (window, event) = case event of
+        GameEvent.DamageDealt ev | DamageEvent.source ev == oid -> fmap (\recipient -> (recipient, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev, window == AttackWindow.ThisCombat)) (Game.damageRecipient event)
         _ -> Nothing
-   in Set.fromList (Maybe.mapMaybe (byIt False) beforeCombat <> Maybe.mapMaybe (byIt True) thisCombat)
+   in Set.fromList (Maybe.mapMaybe byIt (windowedEventsThisTurn gs))
 
 -- CR 120.1 / 400.7: the same answer for every earlier turn of the game. An id
 -- names one object for its whole life, so the earlier turns' damage by this id
