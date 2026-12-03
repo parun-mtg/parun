@@ -30,6 +30,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -149,9 +150,10 @@ fileRegistry root = do
 -- any other holder of the same list, so each file is parsed at most once (#265)
 -- without a lock or unsafeInterleaveIO. A lookup parses the files whose names
 -- hold its slug as a run of words, which under filedAs is every file the name
--- can belong to; failing that, it falls back to one index of the whole root,
--- built once, which is what still finds a card in a misfiled root and what
--- answers Nothing. `cards` forces that same index.
+-- can belong to, indexed at most once per registry by a lazy thunk per run;
+-- failing that, it falls back to one index of the whole root, built once,
+-- which is what still finds a card in a misfiled root and what answers
+-- Nothing. `cards` forces that same index.
 --
 -- A lookup or enumeration that reaches a file that will not parse, or a name
 -- two cards own, answers InvalidCorpus naming every such problem among the
@@ -166,10 +168,10 @@ registryOver root loaded =
   let usable :: Either [String] a -> Either InvalidCorpus.InvalidCorpus a
       usable = Bifunctor.first (\problems -> InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = problems})
       whole = usable (index loaded)
-      byRun = Map.fromListWith (<>) (concatMap (\entry -> fmap (\run -> (run, [entry])) (Set.toList (runs (stemOf (fst entry))))) loaded)
+      byRun = Map.Lazy.map (usable . index) (Map.fromListWith (<>) (concatMap (\entry -> fmap (\run -> (run, [entry])) (Set.toList (runs (stemOf (fst entry))))) loaded))
       find name = do
         let slug = slugFor name
-        near <- usable (index (Map.findWithDefault [] slug byRun))
+        near <- Map.findWithDefault (Right Map.empty) slug byRun
         case Map.lookup slug near of
           Just card -> Right (Just card)
           Nothing -> fmap (Map.lookup slug) whole
