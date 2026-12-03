@@ -1,0 +1,194 @@
+1 Aegis Automaton
+1 Aerial Modification
+1 Aeronaut Admiral
+1 Aether Chaser
+1 Aether Herder
+1 Aether Inspector
+1 Aether Poisoner
+1 Aether Swooper
+1 Aethergeode Miner
+1 Aethersphere Harvester
+1 Aetherstream Leopard
+1 Aethertide Whale
+1 Aetherwind Basker
+1 Aid from the Cowl
+1 Airdrop Aeronauts
+1 Ajani Unyielding
+1 Ajani's Aid
+1 Ajani's Comrade
+1 Ajani, Valiant Protector
+1 Alley Evasion
+1 Alley Strangler
+1 Audacious Infiltrator
+1 Augmenting Automaton
+1 Baral's Expertise
+1 Baral, Chief of Compliance
+1 Barricade Breaker
+1 Bastion Enforcer
+1 Bastion Inventor
+1 Battle at the Bridge
+1 Call for Unity
+1 Caught in the Brights
+1 Chandra's Revolution
+1 Cogwork Assembler
+1 Consulate Crackdown
+1 Consulate Dreadnought
+1 Consulate Turret
+1 Conviction
+1 Countless Gears Renegade
+1 Crackdown Construct
+1 Cruel Finality
+1 Daredevil Dragster
+1 Daring Demolition
+1 Dark Intimations
+1 Dawnfeather Eagle
+1 Deadeye Harpooner
+1 Decommission
+1 Defiant Salvager
+1 Deft Dismissal
+1 Destructive Tampering
+1 Disallow
+1 Dispersal Technician
+1 Druid of the Cowl
+1 Efficient Construction
+1 Embraal Gear-Smasher
+1 Enraged Giant
+1 Exquisite Archangel
+1 Fatal Push
+1 Felidar Guardian
+1 Fen Hauler
+1 Filigree Crawler
+1 Foundry Assembler
+1 Foundry Hornet
+1 Fourth Bridge Prowler
+1 Freejam Regent
+1 Frontline Rebel
+1 Ghirapur Osprey
+1 Gifted Aetherborn
+1 Glint-Sleeve Siphoner
+1 Gonti's Aether Heart
+1 Gonti's Machinations
+1 Greenbelt Rampager
+1 Greenwheel Liberator
+1 Gremlin Infestation
+1 Heart of Kiran
+1 Herald of Anguish
+1 Heroic Intervention
+1 Hidden Herbalists
+1 Hidden Stockpile
+1 Highspire Infusion
+1 Hinterland Drake
+1 Hope of Ghirapur
+1 Hungry Flames
+1 Ice Over
+1 Illusionist's Stratagem
+1 Implement of Combustion
+1 Implement of Examination
+1 Implement of Ferocity
+1 Implement of Improvement
+1 Implement of Malice
+1 Indomitable Creativity
+1 Inspiring Roar
+1 Inspiring Statuary
+1 Invigorated Rampage
+1 Ironclad Revolutionary
+1 Irontread Crusher
+1 Kari Zev's Expertise
+1 Kari Zev, Skyship Raider
+1 Lathnu Sailback
+1 Leave in the Dust
+1 Lifecraft Awakening
+1 Lifecraft Cavalry
+1 Lifecrafter's Bestiary
+1 Lifecrafter's Gift
+1 Lightning Runner
+1 Maulfist Revolutionary
+1 Maverick Thopterist
+1 Mechanized Production
+1 Merchant's Dockhand
+1 Metallic Mimic
+1 Metallic Rebuke
+1 Midnight Entourage
+1 Mobile Garrison
+1 Monstrous Onslaught
+1 Narnam Renegade
+1 Natural Obsolescence
+1 Negate
+1 Night Market Aeronaut
+1 Night Market Guard
+1 Oath of Ajani
+1 Ornithopter
+1 Outland Boar
+1 Pacification Array
+1 Paradox Engine
+1 Peacewalker Colossus
+1 Peema Aether-Seer
+1 Pendulum of Patterns
+1 Perilous Predicament
+1 Pia's Revolution
+1 Planar Bridge
+1 Precise Strike
+1 Prey Upon
+1 Prizefighter Construct
+1 Quicksmith Rebel
+1 Quicksmith Spy
+1 Ravenous Intruder
+1 Reckless Racer
+1 Release the Gremlins
+1 Renegade Map
+1 Renegade Rallier
+1 Renegade Wheelsmith
+1 Renegade's Getaway
+1 Reservoir Walker
+1 Resourceful Return
+1 Restoration Specialist
+1 Reverse Engineer
+1 Ridgescale Tusker
+1 Rishkar's Expertise
+1 Rishkar, Peema Renegade
+1 Rogue Refiner
+1 Salvage Scuttler
+1 Scrap Trawler
+1 Scrapper Champion
+1 Scrounging Bandar
+1 Secret Salvage
+1 Servo Schematic
+1 Shielded Aether Thief
+1 Shipwreck Moray
+1 Shock
+1 Siege Modification
+1 Silkweaver Elite
+1 Skyship Plunderer
+1 Sly Requisitioner
+1 Solemn Recruit
+1 Spire Patrol
+1 Spire of Industry
+1 Sram's Expertise
+1 Sram, Senior Edificer
+1 Submerged Boneyard
+1 Sweatworks Brawler
+1 Take into Custody
+1 Tezzeret the Schemer
+1 Tezzeret's Betrayal
+1 Tezzeret's Simulacrum
+1 Tezzeret's Touch
+1 Tezzeret, Master of Metal
+1 Thopter Arrest
+1 Tranquil Expanse
+1 Treasure Keeper
+1 Trophy Mage
+1 Unbridled Growth
+1 Universal Solvent
+1 Untethered Express
+1 Vengeful Rebel
+1 Verdant Automaton
+1 Walking Ballista
+1 Watchful Automaton
+1 Welder Automaton
+1 Weldfast Engineer
+1 Whir of Invention
+1 Wind-Kin Raiders
+1 Winding Constrictor
+1 Wrangle
+1 Yahenni's Expertise
+1 Yahenni, Undying Partisan
