@@ -917,9 +917,10 @@ prohibitsActivating facts srcId pid gs = prohibitsActivatingGiven facts srcId gs
 -- face, and CR 709.4's combined view, under which Filter.HasChosenName is CR
 -- 709.4a's "one of its names".
 --
--- A DISJUNCTION for CR 101.2's reason.
-prohibitsPlayingLand :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-prohibitsPlayingLand pid oid gs =
+-- A DISJUNCTION for CR 101.2's reason. `effects` is `pid`'s `applying` list
+-- on `gs`.
+prohibitsPlayingLand :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+prohibitsPlayingLand effects pid oid gs =
   let prohibits (source, effect) = case effect of
         -- CR 305.1 in the direction CantCastMatching below takes: Teferi's
         -- clause narrows when this player may CAST, and playing a land is never
@@ -1028,7 +1029,7 @@ prohibitsPlayingLand pid oid gs =
         PlayerEffect.RevealsDraw _ -> False
         PlayerEffect.Precluded _ -> False
         PlayerEffect.Shows _ -> False
-   in any prohibits (applying pid gs)
+   in any prohibits effects
 
 -- CR 614.1a, 701.23f: how many of a library's top cards `pid` searches instead
 -- of the library, or Nothing where no effect replaces the search (Aven
@@ -2582,9 +2583,9 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
 -- the STATE instead: Parun.Engine.Cast.castable asks this of an
 -- asProposed-stamped state, so Projection.viewOfObject shows the chosen half
 -- rather than CR 709.4's combined view. The posture spellCostAdjustments takes,
--- through the same matchesObject.
-mayCastAsThoughItHadFlash :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-mayCastAsThoughItHadFlash pid oid gs = any (grantReaches castFlashGrant pid oid gs) (applying pid gs)
+-- through the same matchesObject. `effects` is `pid`'s `applying` list on `gs`.
+mayCastAsThoughItHadFlash :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mayCastAsThoughItHadFlash effects pid oid gs = any (grantReaches castFlashGrant pid oid gs) effects
 
 -- CR 601.1a / 601.3b: may `pid` PLAY `oid` as though it had flash -- the
 -- widened window Parun.Engine.Action.landTimingOk reads beside
@@ -2597,9 +2598,9 @@ mayCastAsThoughItHadFlash pid oid gs = any (grantReaches castFlashGrant pid oid 
 -- land is never cast (CR 305.1), so a cast-scoped grant moves no land-play
 -- window. mayCastAsThoughItHadFlash above is the one place a play-scoped grant
 -- widens a CAST; this is the one place it widens a land PLAY, and neither
--- folds into the other.
-mayPlayAsThoughItHadFlash :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-mayPlayAsThoughItHadFlash pid oid gs = any (grantReaches landPlayFlashGrant pid oid gs) (applying pid gs)
+-- folds into the other. `effects` is `pid`'s `applying` list on `gs`.
+mayPlayAsThoughItHadFlash :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mayPlayAsThoughItHadFlash effects pid oid gs = any (grantReaches landPlayFlashGrant pid oid gs) effects
 
 -- CR 116.2h / 702.143a: may `pid` foretell on any player's turn (Cosmos
 -- Charger), past the rule's "during their turn"?
