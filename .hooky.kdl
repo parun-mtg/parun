@@ -12,6 +12,12 @@ hook cabal_gild {
     files *.cabal cabal.project
 }
 
+hook file_names {
+    command "script/check-file-names.sh" {
+    }
+    files "data/**/*"
+}
+
 hook hlint {
     command hlint {
     }
