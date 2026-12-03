@@ -2644,7 +2644,7 @@ flipsOver oid gs = Set.member oid (GameState.battlefield gs) && hasFlipHalf oid 
 -- HERE rather than beside its main caller
 -- (Parun.Engine.Projection.View.stampedSnapshotOf) so that `hasFlipHalf` below
 -- answers the same question the projection does, both through
--- `lookupLayerOne`. The readers of Binding.copyOf
+-- `layerOneOf`. The readers of Binding.copyOf
 -- that hold an Object and no GameState -- copiableOf and resolveFaceFor's
 -- arms -- reach it through `lookupLayerOne` below.
 storedCopyOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics

@@ -1120,8 +1120,8 @@ modesChosenOf oid pc controller gs = case Game.lookupObject oid gs of
 -- permanent is one, and an earlier copy effect on the target cannot outrank the
 -- merge -- which is exactly what it did before #3371.
 copiableCharacteristics :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-copiableCharacteristics oid gs = case copiableSnapshotOf oid gs of
-  Just snapshot -> snapshot
+copiableCharacteristics oid gs = case copiableReadingOf oid gs of
+  Snapshot snapshot -> snapshot
   -- CR 709.5's last sentence puts a copy of a Room on this arm rather than the
   -- one above, copiableSnapshotOf below answering Nothing for it: the rule copies
   -- the shared type line's two static abilities and which half each
@@ -1138,20 +1138,17 @@ copiableCharacteristics oid gs = case copiableSnapshotOf oid gs of
   -- changeling its copy effect gave it" and Parun.MutateSpec's "CR 702.140e
   -- mutating under an animated Room keeps the abilities from under it" prove
   -- them.
-  Nothing ->
-    let owed = rebuiltStampOf oid gs
-        excepted = withCopyExceptions Nothing Nothing (foldMap PC.exceptions owed) (baseCharacteristics oid gs)
-     in List.foldl' (flip withMergedAbilities) excepted (foldMap PC.mergedDonors owed)
-
--- CR 707.9 / 702.140e: the stamp `copiableCharacteristics` above owes its
--- rebuild the exceptions and grafts of -- the stamp, when copiableSnapshotOf
--- went around it for its halves, and none when it answered Nothing for having no
--- stamp or for being face down, since CR 708.2's listed characteristics replace
--- them with the rest.
-rebuiltStampOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
-rebuiltStampOf oid gs = case copiableReadingOf oid gs of
-  Rebuilt stamp -> Just stamp
-  _ -> Nothing
+  --
+  -- The stamp owed is the one copiableSnapshotOf went around for its halves
+  -- (Rebuilt), and none when it answered Nothing for having no stamp or for
+  -- being face down, since CR 708.2's listed characteristics replace them with
+  -- the rest.
+  Rebuilt owed face -> rebuilt (Just owed) face
+  Printed face -> rebuilt Nothing face
+  where
+    rebuilt owed face =
+      let excepted = withCopyExceptions Nothing Nothing (foldMap PC.exceptions owed) (baseCharacteristicsFrom face oid gs)
+       in List.foldl' (flip withMergedAbilities) excepted (foldMap PC.mergedDonors owed)
 
 -- CR 707.9a / 707.9b: fold a copy effect's exceptions into copiable values and
 -- record them there SETTLED (settleCopyException below), after any the values
@@ -1174,7 +1171,7 @@ withCopyExceptions this own exceptions pc =
 -- reads the context has to be decided here.
 --
 -- Those three arms are a regression fence: only a rebuild of a Room's copied
--- halves (rebuiltStampOf) re-applies a settled list, which Vesuvan Doppelganger,
+-- halves (copiableCharacteristics) re-applies a settled list, which Vesuvan Doppelganger,
 -- Unstable Shapeshifter and Hulking Metamorph reach by copying an animated Room,
 -- and no test builds that board.
 settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
@@ -1675,28 +1672,40 @@ copiableCharacteristicsFlipped oid gs =
 -- exists to prevent. The stamp itself rides through untouched, which is what CR
 -- 708.8 reverts to.
 copiableSnapshotOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
-copiableSnapshotOf oid gs = case copiableReadingOf oid gs of
-  Snapshot stamp -> Just stamp
-  _ -> Nothing
+copiableSnapshotOf oid gs = either (const Nothing) Just (copiableOrFaceOf oid gs)
 
--- Which road copiableSnapshotOf and rebuiltStampOf take, decided off ONE lookup
--- of the object and one read of its stamp.
+-- copiableSnapshotOf's answer, or where it has none the face its readers fall
+-- back on, Game.faceOf's: both off one lookup of the object.
+copiableOrFaceOf :: ObjectId.ObjectId -> GameState.GameState -> Either (Maybe (Face.Face Card.Type.Card)) PC.ProjectedCharacteristics
+copiableOrFaceOf oid gs = case copiableReadingOf oid gs of
+  Snapshot stamp -> Right stamp
+  Rebuilt _ face -> Left face
+  Printed face -> Left face
+
+-- Which road copiableSnapshotOf and copiableCharacteristics take, decided off ONE lookup
+-- of the object and one read of its stamp, with Game.faceOf's face beside the
+-- roads that fall back on it.
 data CopiableReading
   = -- Face down, no object, or no stamp: the printed read.
-    Printed
+    Printed (Maybe (Face.Face Card.Type.Card))
   | -- The stamp is the copiable values.
     Snapshot PC.ProjectedCharacteristics
   | -- The stamp is a set of halves, rebuilt against this object's own
     -- designations (derivesFromCopiedHalves).
-    Rebuilt PC.ProjectedCharacteristics
+    Rebuilt PC.ProjectedCharacteristics (Maybe (Face.Face Card.Type.Card))
 
 copiableReadingOf :: ObjectId.ObjectId -> GameState.GameState -> CopiableReading
 copiableReadingOf oid gs = case Game.lookupObject oid gs of
-  Just obj
-    | not (Facing.isFaceDown (Object.facing obj)),
-      Just stamp <- stampedSnapshotOf oid obj gs ->
-        if derivesFromCopiedHalves obj stamp then Rebuilt stamp else Snapshot stamp
-  _ -> Printed
+  Nothing -> Printed Nothing
+  Just obj ->
+    let layered = Game.layerOneOf oid gs obj
+        face = Game.faceOfObject gs layered
+     in case stampedSnapshotOf layered of
+          _ | Facing.isFaceDown (Object.facing obj) -> Printed face
+          Just stamp
+            | derivesFromCopiedHalves obj stamp -> Rebuilt stamp face
+            | otherwise -> Snapshot stamp
+          Nothing -> Printed face
 
 -- CR 709.5c: the halves of this permanent that are locked, by position --
 -- Parun.Engine.Room.lockedHalves' gate and halves, which that module cannot lend
@@ -1754,11 +1763,10 @@ derivesFromCopiedHalves obj snapshot =
 -- stamp carries none -- CR 110.5c's flipped permanent that became a copy of
 -- Runeclaw Bear -- keeps its status to no effect.
 --
--- `stored` is the object `oid` names, as stored.
-stampedSnapshotOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
-stampedSnapshotOf oid stored gs =
-  let object = Game.layerOneOf oid gs stored
-      stamped = Game.copyStampOf object
+-- `object` is as Game.lookupLayerOne leaves it.
+stampedSnapshotOf :: Object.Object -> Maybe PC.ProjectedCharacteristics
+stampedSnapshotOf object =
+  let stamped = Game.copyStampOf object
    in if Object.flipped object
         then fmap (\stamp -> Maybe.fromMaybe stamp (PC.flipped stamp)) stamped
         else stamped
@@ -1888,10 +1896,13 @@ textBoxHolderOf oid gs =
 -- Words' ruling keeps the survivor's text box, so it is read off the copiable
 -- values the holder left with. Parun.ProjectionSpec's "CR 612.5 the Sentry keeps
 -- Akiri's pump after she dies" proves it.
-carriedSnapshotOf :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
-carriedSnapshotOf carrier holder gs
-  | holder /= carrier = Monad.join (Game.liveOrLastKnown (const (copiableSnapshotOf holder gs)) (Just . LastKnown.copiable) holder gs)
-  | otherwise = copiableSnapshotOf holder gs
+--
+-- Where there is none, Game.faceOf's face of `holder` instead, copiableOrFaceOf's
+-- pairing.
+carriedOrFaceOf :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Either (Maybe (Face.Face Card.Type.Card)) PC.ProjectedCharacteristics
+carriedOrFaceOf carrier holder gs
+  | holder /= carrier = Maybe.fromMaybe (Left Nothing) (Game.liveOrLastKnown (const (copiableOrFaceOf holder gs)) (Right . LastKnown.copiable) holder gs)
+  | otherwise = copiableOrFaceOf holder gs
 
 -- CR 613.7a: the timestamp of the effects `carrier`'s static abilities
 -- generate -- its own, or the later timestamp of the exchange that put another
@@ -1939,12 +1950,12 @@ staticTimestampOf carrier obj gs
 staticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)]
 staticAbilitiesOf carrier gs =
   let oid = textBoxHolderOf carrier gs
-   in case carriedSnapshotOf carrier oid gs of
-        Just snapshot -> PC.staticAbilities snapshot <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.keywords snapshot))
+   in case carriedOrFaceOf carrier oid gs of
+        Right snapshot -> PC.staticAbilities snapshot <> Keyword.mintedStaticAbilitiesOf (Map.keysSet (PC.keywords snapshot))
         -- The printed read reaches a copied Room too, and has to: copiableSnapshotOf
         -- above answers Nothing for one, and Game.faceOf answers with the copied card's
         -- halves subtracted by THIS object's designations (CR 709.5).
-        Nothing -> foldMap (\face -> Face.staticAbilities face <> Keyword.mintedStaticAbilitiesOf (Face.keywordSet face)) (Game.faceOf oid gs)
+        Left printed -> foldMap (\face -> Face.staticAbilities face <> Keyword.mintedStaticAbilitiesOf (Face.keywordSet face)) printed
 
 -- CR 613.1f / 113.3d: the static abilities stored layer-6 grants give `oid`
 -- (Streetwise Negotiator's backup), each with the timestamp of the grant, oldest
@@ -2026,10 +2037,10 @@ grantedStaticAbilitiesOf oid gs =
 copiableSpecialActionsOf :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 copiableSpecialActionsOf carrier gs =
   let oid = textBoxHolderOf carrier gs
-   in case carriedSnapshotOf carrier oid gs of
-        Just snapshot -> PC.specialActions snapshot
+   in case carriedOrFaceOf carrier oid gs of
+        Right snapshot -> PC.specialActions snapshot
         -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
-        Nothing -> foldMap Face.specialActions (Game.faceOf oid gs)
+        Left printed -> foldMap Face.specialActions printed
 
 -- CR 613.11: the sixteen rule-affecting ability families this object's copiable
 -- rules text gives it -- its copy snapshot's when it has one, its printed face's
@@ -2056,10 +2067,10 @@ copiableSpecialActionsOf carrier gs =
 copiableRuleAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> RuleAbilities.RuleAbilities
 copiableRuleAbilitiesOf carrier gs =
   let oid = textBoxHolderOf carrier gs
-   in case carriedSnapshotOf carrier oid gs of
-        Just snapshot -> PC.ruleAbilities snapshot
+   in case carriedOrFaceOf carrier oid gs of
+        Right snapshot -> PC.ruleAbilities snapshot
         -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
-        Nothing -> foldMap ruleAbilitiesOfFace (Game.faceOf oid gs)
+        Left printed -> foldMap ruleAbilitiesOfFace printed
 
 -- The sixteen lists a printed face declares. Its own function so that the seed
 -- above and copiableRuleAbilitiesOf's fallback cannot drift on what a face
@@ -2249,7 +2260,11 @@ withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
 
 -- Printed characteristics before any effect: CR 613.1's starting point.
 baseCharacteristics :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-baseCharacteristics oid gs = case Game.faceOf oid gs of
+baseCharacteristics oid gs = baseCharacteristicsFrom (Game.faceOf oid gs) oid gs
+
+-- `baseCharacteristics` for a caller already holding Game.faceOf's answer.
+baseCharacteristicsFrom :: Maybe (Face.Face Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+baseCharacteristicsFrom printed oid gs = case printed of
   Nothing -> noCharacteristics
   -- CR 406.3a: a card exiled face down has no characteristics, so the seed CR
   -- 613.1 starts the layers from holds none either -- the card behind it is
