@@ -75,7 +75,7 @@
       }
     ]
   },
-  "description": "CR 701.24 / 119.3: Prying Questions makes bob lose 3 life and put a card of his own choice, not alice's, from his hand on top of his library",
+  "description": "CR 119.3: Prying Questions makes bob lose 3 life and put a card of his own choice, not alice's, from his hand on top of his library",
   "timeline": [
     {
       "turn": 1,
