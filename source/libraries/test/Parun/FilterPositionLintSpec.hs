@@ -2620,6 +2620,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("Mark for Death", 1), -- its stored class, baked by Parun.Engine.Resolve.Common.storedClass
         ("Flame Wave", 1), -- its damage's object
         ("Chandra Nalaar", 1), -- its -8, Flame Wave's sentence
+        ("Chandra, Pyrogenius", 1), -- its -10, Flame Wave's sentence
         ("Chandra's Fury", 1), -- its damage's object, Flame Wave's sentence
         ("Angrath, Minotaur Pirate", 1), -- its +2's damage object, Flame Wave's sentence
         ("Necrotic Plague", 1), -- its trigger's target slot, relative to the dead creature's controller
