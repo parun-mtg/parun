@@ -69,11 +69,13 @@ kindOf prompt = Text.pack $ case prompt of
   Prompt.ChooseMixedCounterRemoval {} -> "ChooseMixedCounterRemoval"
   Prompt.ChoosePlayerCounterRemoval {} -> "ChoosePlayerCounterRemoval"
   Prompt.ChooseVote {} -> "ChooseVote"
-  -- The names scenario files answer these by, one per CounterKindFor.
+  -- The names scenario files answer these by, one per choice: an object's
+  -- and a player's another counter share one, the kind telling them apart.
   Prompt.ChooseCounterKind _ _ for _ -> case for of
     CounterKindFor.MovedBetween _ _ -> "ChooseMovedCounter"
     CounterKindFor.EnteringWith _ -> "ChooseEntryCounter"
     CounterKindFor.AnotherOn _ -> "ChooseAnotherCounter"
+    CounterKindFor.AnotherOnPlayer _ -> "ChooseAnotherCounter"
     CounterKindFor.PlacedOn _ -> "ChoosePlacedCounter"
   Prompt.ChooseMovedCounters {} -> "ChooseMovedCounters"
   Prompt.ChooseStoredRerolls {} -> "ChooseStoredRerolls"

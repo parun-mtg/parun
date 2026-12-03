@@ -56,6 +56,7 @@ import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.ForageMode as ForageMode
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
@@ -379,7 +380,12 @@ shapeOf prompt = case prompt of
   Prompt.ChooseBlight {} -> object
   Prompt.ChooseBehold {} -> object
   Prompt.ChooseVote _ _ _ offered _ -> maybeOf (ballotChoice (NonEmpty.head offered))
-  Prompt.ChooseCounterKind {} -> counterKind
+  Prompt.ChooseCounterKind _ _ for _ -> case for of
+    CounterKindFor.AnotherOnPlayer _ -> viaCodec Codec.PlayerCounterKind.codec
+    CounterKindFor.MovedBetween _ _ -> counterKind
+    CounterKindFor.EnteringWith _ -> counterKind
+    CounterKindFor.AnotherOn _ -> counterKind
+    CounterKindFor.PlacedOn _ -> counterKind
   Prompt.ChooseMovedCounters {} -> mapOf counterKind natural
   Prompt.ChooseStoredRerolls {} -> mapOf (viaCodec Codec.StoredResult.codec) natural
   Prompt.ChooseMovedCountersAtLeastOne {} -> mapOf counterKind natural

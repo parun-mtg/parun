@@ -104,6 +104,7 @@ import qualified Parun.Types.Concession as Concession
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostOffer as CostOffer
 import qualified Parun.Types.CountIs as CountIs
+import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.CountersAre as CountersAre
 import qualified Parun.Types.DamageIs as DamageIs
 import qualified Parun.Types.Decider as Decider
@@ -1460,7 +1461,12 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseBlight _ _ _ objects -> chosen `elem` objects
   Prompt.Type.ChooseBehold _ _ _ objects -> chosen `elem` objects
   Prompt.Type.ChooseVote _ _ _ choices abstain -> maybe abstain (`elem` choices) chosen
-  Prompt.Type.ChooseCounterKind _ _ _ kinds -> chosen `elem` kinds
+  Prompt.Type.ChooseCounterKind _ _ for kinds -> case for of
+    CounterKindFor.AnotherOnPlayer _ -> chosen `elem` kinds
+    CounterKindFor.MovedBetween _ _ -> chosen `elem` kinds
+    CounterKindFor.EnteringWith _ -> chosen `elem` kinds
+    CounterKindFor.AnotherOn _ -> chosen `elem` kinds
+    CounterKindFor.PlacedOn _ -> chosen `elem` kinds
   Prompt.Type.ChooseMovedCounterOrNone _ _ _ _ kinds -> all (`elem` kinds) chosen
   Prompt.Type.ChooseDamageSource _ _ _ objects -> chosen `elem` objects
   Prompt.Type.ChooseCardInHand _ _ _ cards -> chosen `elem` cards
