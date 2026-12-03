@@ -12,9 +12,11 @@ import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
+import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.WhichCounters as WhichCounters
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -24,14 +26,14 @@ spec s = Spec.describe s "Parun.Codec.CounterTrigger" $ do
     Common.assertCodec
       s
       CounterTrigger.codec
-      (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Loyalty)) CounterMotion.Removed CounterHolder.Self Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime)
+      (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Loyalty)) CounterMotion.Removed CounterHolder.Self Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Loyalty\"}},\"motion\":{\"type\":\"Removed\"}} "
   -- CR 715.2b's chapter III.
   Spec.it s "a threshold writes its key" $
     Common.assertCodec
       s
       CounterTrigger.codec
-      (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 3) CounterGrouping.EachPermanent TriggerFrequency.EveryTime)
+      (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 3) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Lore\"}},\"motion\":{\"type\":\"Put\",\"value\":\"AnyPlayer\"},\"threshold\":3} "
   -- Cloaked Cadet's "one or more +1/+1 counters are put on one or more
   -- creatures".
@@ -39,14 +41,14 @@ spec s = Spec.describe s "Parun.Codec.CounterTrigger" $ do
     Common.assertCodec
       s
       CounterTrigger.codec
-      (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.PlusOnePlusOne)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime)
+      (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.PlusOnePlusOne)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"motion\":{\"type\":\"Put\",\"value\":\"AnyPlayer\"},\"holder\":{\"type\":\"Permanent\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"grouping\":\"EachBatch\"} "
   -- The Great Goblin's "one or more counters", of no kind.
   Spec.it s "any kind writes its tag" $
     Common.assertCodec
       s
       CounterTrigger.codec
-      (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.You) (CounterHolder.Permanent (Filter.HasSubtype Subtype.Army) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime)
+      (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.You) (CounterHolder.Permanent (Filter.HasSubtype Subtype.Army) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"kind\":{\"type\":\"OfAnyKind\"},\"motion\":{\"type\":\"Put\",\"value\":\"You\"},\"holder\":{\"type\":\"Permanent\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Army\"}}} "
   -- Stalwart Successor's "the first time counters have been put on that
   -- creature this turn".
@@ -54,13 +56,20 @@ spec s = Spec.describe s "Parun.Codec.CounterTrigger" $ do
     Common.assertCodec
       s
       CounterTrigger.codec
-      (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.FirstTimeEachTurn)
+      (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.FirstTimeEachTurn (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"kind\":{\"type\":\"OfAnyKind\"},\"motion\":{\"type\":\"Put\",\"value\":\"AnyPlayer\"},\"holder\":{\"type\":\"Permanent\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"frequency\":\"FirstTimeEachTurn\"} "
   -- Fabrication Module's "you get one or more {E}".
   Spec.it s "a player's kind writes its tag" $
     Common.assertCodec
       s
       CounterTrigger.codec
-      (CounterTrigger.MkCounterTrigger (Left PlayerCounterKind.Energy) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Or []) (Just PlayerRelation.You)) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime)
+      (CounterTrigger.MkCounterTrigger (Left PlayerCounterKind.Energy) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Or []) (Just PlayerRelation.You)) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
       " {\"kind\":{\"type\":\"OfPlayerKind\",\"value\":\"Energy\"},\"motion\":{\"type\":\"Put\",\"value\":\"AnyPlayer\"},\"holder\":{\"type\":\"PermanentOrPlayer\",\"value\":{\"permanent\":{\"type\":\"Or\",\"value\":[]},\"player\":\"You\"}}} "
+  -- Brotherhood Scribe's "during your turn".
+  Spec.it s "a scope writes its key" $
+    Common.assertCodec
+      s
+      CounterTrigger.codec
+      (CounterTrigger.MkCounterTrigger (Left PlayerCounterKind.Energy) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Or []) (Just PlayerRelation.You)) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))
+      " {\"kind\":{\"type\":\"OfPlayerKind\",\"value\":\"Energy\"},\"motion\":{\"type\":\"Put\",\"value\":\"AnyPlayer\"},\"holder\":{\"type\":\"PermanentOrPlayer\",\"value\":{\"permanent\":{\"type\":\"Or\",\"value\":[]},\"player\":\"You\"}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "has a schema" $ Common.assertHasSchema s CounterTrigger.codec

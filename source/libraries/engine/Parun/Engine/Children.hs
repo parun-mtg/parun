@@ -1789,7 +1789,7 @@ triggerConditionChildren c condition = case condition of
           <*> pure exactly
           <*> pure whichCause
       )
-  TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger kind motion holder threshold grouping frequency) ->
+  TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger kind motion holder threshold grouping frequency turn) ->
     fmap
       TriggerCondition.CountersChange
       ( CounterTrigger.MkCounterTrigger
@@ -1802,6 +1802,7 @@ triggerConditionChildren c condition = case condition of
           <*> pure threshold
           <*> pure grouping
           <*> triggerFrequency c HistoryRead.CounterMoves frequency
+          <*> triggerTurn c turn
       )
   TriggerCondition.SelfBecomesClassLevel _ -> pure condition
   TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal phase copies while_) ->
