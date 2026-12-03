@@ -535,14 +535,19 @@ onward pid at world = deepest True (\through -> linesAfter through (stepsAnswere
 
 -- | The nonempty lines `enumerate` gives through the most steps (Nothing
 -- for every step) that keep them to 'widest', or through one step past
--- that where `oneStep`, however many, else none.
+-- that where `oneStep`, however many, else none. A step deeper never gives
+-- fewer lines, so too many through one step is answered before enumerating
+-- every step, which plays each line on through its payments.
 deepest :: Bool -> (Maybe Natural.Type.Natural -> [[Step]]) -> [Line]
 deepest oneStep enumerate =
-  let within through = case Maybe.mapMaybe NonEmpty.nonEmpty (take (widest + 1) (enumerate through)) of
+  let within enumerated = case Maybe.mapMaybe NonEmpty.nonEmpty (take (widest + 1) enumerated) of
         found | length found <= widest -> Just found
         _ -> Nothing
-      shallower = Maybe.catMaybes (takeWhile Maybe.isJust (fmap (within . Just) [1 ..]))
-   in Maybe.fromMaybe (if oneStep then Maybe.mapMaybe NonEmpty.nonEmpty (enumerate (Just 1)) else []) (Foldable.asum [within Nothing, Maybe.listToMaybe (reverse shallower)])
+      firstStep = enumerate (Just 1)
+      deeper through found = maybe found (deeper (through + 1)) (within (enumerate (Just through)))
+   in case within firstStep of
+        Nothing -> if oneStep then Maybe.mapMaybe NonEmpty.nonEmpty firstStep else []
+        Just found -> Maybe.fromMaybe (deeper 2 found) (within (enumerate Nothing))
 
 -- | Every line of answers `pid` gives once taking `action` at the priority
 -- decision restarted in `world` (Engine.resumePriority), a spell's or an

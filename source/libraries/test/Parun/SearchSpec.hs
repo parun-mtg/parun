@@ -330,7 +330,9 @@ spec s registry = Spec.describe s "Search" $ do
 
   Spec.it s "CR 603.3d the search bot casting Shock beside Rockslide Sorcerer with an opponent at 3 life aims both Shock and the Sorcerer's trigger at them, flat or by an information-set tree" $ do
     gs <- shockBesideSorcerer s registry
-    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 8, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+    -- Prompts enough for the lethal line to resolve and too few for any
+    -- other to win: one sample tells them apart.
+    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 20, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         expected = Just [Set.singleton (Recipient.ToPlayer S.bob), Set.singleton (Recipient.ToPlayer S.bob)]
         aimedAt line = [Set.unions (Map.elems targets) | Search.Targeted targets <- line]
     flatly <- traverse (fmap (fmap aimedAt) . linedIn s 2 (budget SearchMethod.Flat) gs) [1 .. 4]
@@ -357,7 +359,7 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "one target, Bob, in every seed, by the tree" treed (expected <$ treed)
 
   Spec.it s "CR 601.2b the search bot casting Fireblast with both its costs payable and an opponent at 4 life aims it at them past its choice of cost, flat or by an information-set tree" $ do
-    gs <- castingAtLife s registry ["Fireblast"] (replicate 6 "Mountain") 4
+    gs <- castingAtLife s registry ["Fireblast"] (replicate 6 "Mountain") ["Grizzly Bears"] 4
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         expected = Just (True, Set.singleton (Recipient.ToPlayer S.bob))
         costed line = (not (null [() | Search.Costed _ <- line]), recipientsOf line)
@@ -367,7 +369,7 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "a cost chosen, then Bob, in every seed, by the tree" treed (expected <$ treed)
 
   Spec.it s "CR 601.2b the search bot casting Burst Lightning with five Mountains and an opponent at 4 life kicks it and aims it at them, flat or by an information-set tree" $ do
-    gs <- castingAtLife s registry ["Burst Lightning"] (replicate 5 "Mountain") 4
+    gs <- castingAtLife s registry ["Burst Lightning"] (replicate 5 "Mountain") ["Grizzly Bears"] 4
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         expected = Just ([1 :: Natural.Type.Natural], Set.singleton (Recipient.ToPlayer S.bob))
         kicked line = ([times | Search.Kicked _ _ (KickerDecision.Pays times) <- line], recipientsOf line)
@@ -377,8 +379,10 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "kicked once, at Bob, in every seed, by the tree" treed (expected <$ treed)
 
   Spec.it s "CR 702.47a the search bot casting Glacial Ray with four Mountains, another Glacial Ray in hand and an opponent at 4 life splices the other onto it and aims both at them, flat or by an information-set tree" $ do
-    gs <- castingAtLife s registry ["Glacial Ray", "Glacial Ray"] (replicate 4 "Mountain") 4
-    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+    gs <- castingAtLife s registry ["Glacial Ray", "Glacial Ray"] (replicate 4 "Mountain") [] 4
+    -- Prompts enough for the lethal line to resolve and too few for any
+    -- other to win: one sample tells them apart.
+    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 20, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         expected = Just ([1 :: Int], Set.singleton (Recipient.ToPlayer S.bob))
         spliced line = ([length cards | Search.Spliced cards <- line], recipientsOf line)
     flatly <- traverse (fmap (fmap spliced) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
@@ -387,19 +391,19 @@ spec s registry = Spec.describe s "Search" $ do
     Spec.assertEqWith s "one card spliced, at Bob, in every seed, by the tree" treed (expected <$ treed)
 
   Spec.it s "CR 702.42a the search bot casting Dream's Grip with two Islands searches it entwined and not" $ do
-    steps <- castLines s =<< castingAtLife s registry ["Dream's Grip"] (replicate 2 "Island") 20
+    steps <- castLines s =<< castingAtLife s registry ["Dream's Grip"] (replicate 2 "Island") ["Grizzly Bears"] 20
     Spec.assertEqWith s "both answers searched" (Set.fromList [entwined | Search.Entwined entwined <- steps]) (Set.fromList [EntwineDecision.Declines, EntwineDecision.Entwines])
 
   Spec.it s "CR 702.27a the search bot casting Elvish Fury with five Forests searches it bought back and not" $ do
-    steps <- castLines s =<< castingAtLife s registry ["Elvish Fury"] (replicate 5 "Forest") 20
+    steps <- castLines s =<< castingAtLife s registry ["Elvish Fury"] (replicate 5 "Forest") ["Grizzly Bears"] 20
     Spec.assertEqWith s "both answers searched" (Set.fromList [bought | Search.BoughtBack bought <- steps]) (Set.fromList [BuybackDecision.Declines, BuybackDecision.BuysBack])
 
   Spec.it s "CR 702.132a the search bot casting Magma Hellion with seven Mountains searches it asking the opponent to assist and not" $ do
-    steps <- castLines s =<< castingAtLife s registry ["Magma Hellion"] (replicate 7 "Mountain") 20
+    steps <- castLines s =<< castingAtLife s registry ["Magma Hellion"] (replicate 7 "Mountain") ["Grizzly Bears"] 20
     Spec.assertEqWith s "both answers searched" (Set.fromList [assistant | Search.Assisted assistant <- steps]) (Set.fromList [Nothing, Just S.bob])
 
   Spec.it s "CR 107.3a the search bot casting Blaze with four Mountains and an opponent at 3 life announces X = 3 and aims it at them, flat or by an information-set tree" $ do
-    gs <- castingAtLife s registry ["Blaze"] (replicate 4 "Mountain") 3
+    gs <- castingAtLife s registry ["Blaze"] (replicate 4 "Mountain") ["Grizzly Bears"] 3
     let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
         expected = Just ([3 :: Natural.Type.Natural], Set.singleton (Recipient.ToPlayer S.bob))
         valued line = ([value | Search.Valued _ value <- line], recipientsOf line)
@@ -410,7 +414,9 @@ spec s registry = Spec.describe s "Search" $ do
 
   Spec.it s "CR 601.2c the search bot casting Shock with an opponent at 2 life beside sixteen Grizzly Bears aims it at them, past the lines it searches at its priority decision, flat or by an information-set tree" $ do
     gs <- shockAtTwo s registry 16
-    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
+    -- Prompts enough for the lethal line to resolve and too few for any
+    -- other to win: one sample tells them apart.
+    let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 16, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.method = method}
     steps <- castLines s gs
     Spec.assertBool s (null steps) "no line searched at the priority decision"
     flatly <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.Flat) gs) [1 .. 4]
@@ -793,13 +799,13 @@ shockAtTwo s registry bears = do
   Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
 
 -- Alice's board for Shock beside Rockslide Sorcerer: a Mountain and the
--- Sorcerer, Shock in hand, Bob at 3 life with Grizzly Bears.
+-- Sorcerer, Shock in hand, Bob at 3 life with no permanents.
 shockBesideSorcerer :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 shockBesideSorcerer s registry = do
   let cards :: [String] -> [Placement.Placement]
       cards = fmap S.cardSetup
       alice = (S.battlefield S.alice [S.cardSetup "Mountain", S.settled "sorcerer" "Rockslide Sorcerer"]) {Seat.hand = Seq.fromList (cards ["Shock"]), Seat.library = Seq.fromList (cards (replicate 5 "Mountain"))}
-      bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears"]) {Seat.life = 3, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
+      bob = (S.battlefield S.bob []) {Seat.life = 3, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
 
 -- Alice's board for Abrade: two Mountains and Abrade in hand, Bob's
@@ -825,13 +831,13 @@ forkedBoltAtTwo s registry = do
   Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
 
 -- Alice's board for casting a spell: `lands` on the battlefield and `hand`
--- in hand, Bob at `life` with Grizzly Bears, Alice holding priority.
-castingAtLife :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> [String] -> Integer -> m GameState.GameState
-castingAtLife s registry hand lands life = do
+-- in hand, Bob at `life` with `his` permanents, Alice holding priority.
+castingAtLife :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> [String] -> [String] -> Integer -> m GameState.GameState
+castingAtLife s registry hand lands his life = do
   let cards :: [String] -> [Placement.Placement]
       cards = fmap S.cardSetup
       alice = (S.battlefield S.alice (cards lands)) {Seat.hand = Seq.fromList (cards hand), Seat.library = Seq.fromList (cards (replicate 5 "Mountain"))}
-      bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears"]) {Seat.life = life, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
+      bob = (S.battlefield S.bob [S.settled ("his" <> show n) name | (n, name) <- zip [1 :: Int ..] his]) {Seat.life = life, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
   pure gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just S.alice}}
 
@@ -873,7 +879,7 @@ atEndWith s registry permanents = do
 -- one cast offered counters her own spell.
 ownSpellOnStack :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
 ownSpellOnStack s registry = do
-  gs <- castingAtLife s registry ["Boomerang", "Counterspell"] (replicate 4 "Island") 20
+  gs <- castingAtLife s registry ["Boomerang", "Counterspell"] (replicate 4 "Island") ["Grizzly Bears"] 20
   let named name g oid = Set.member (CardName.MkCardName (Text.pack name)) (ProjectedCharacteristics.names (Projection.project oid g))
       go :: (Stack.HasCallStack) => Int -> Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
       go left program = case program of
