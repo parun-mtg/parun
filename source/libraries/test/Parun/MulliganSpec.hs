@@ -725,6 +725,18 @@ spec s registry =
       Spec.assertEqWith s "CR 701.22: one scry" (length scries) 1
       Spec.assertEqWith s "declining the reveal leaves the library alone" declined beforeDeclined
       Spec.assertEqWith s "and scries nothing" (length noScries) 0
+    Spec.it s "CR 103.6: a revealed Providence sets its owner's life total to 26 at the first upkeep, and declining sets nothing" $ do
+      -- The life total is the whole payoff: 26 against the starting 20, and the
+      -- declined control, the same board with the answer alone changed, stays at 20.
+      providence <- S.printingOf s registry "Providence"
+      mountain <- S.printingOf s registry "Mountain"
+      let gs0 = chancellorGame providence mountain 20
+          upkeepWith k =
+            let ((_, afterWindow), _offers) = State.runState (Engine.runGame (takeOpeningThenDecline k) gs0 (Mulligan.openingHands S.performer [S.alice, S.bob])) []
+             in throughFirstUpkeep afterWindow
+      Spec.assertEqWith s "CR 603.7g: alice's life total becomes 26" (S.lifeOf S.alice (upkeepWith 1)) (Just 26)
+      Spec.assertEqWith s "and bob's is untouched" (S.lifeOf S.bob (upkeepWith 1)) (Just 20)
+      Spec.assertEqWith s "declining the reveal leaves alice at 20" (S.lifeOf S.alice (upkeepWith 0)) (Just 20)
     Spec.it s "CR 103.6b: each card may be revealed this way only once" $ do
       -- The discriminating case. This interpreter would take the action TWICE,
       -- and the CR 103.5b window would let it (the Egret case above takes its
