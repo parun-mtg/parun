@@ -245,7 +245,7 @@ legalMenu pid gs =
       -- an action and the engine never asks which one. CR 702.37d adds one more
       -- per half with morph, for the same reason: casting face down is a second
       -- cast of the same card, not a rider on the first.
-      spells = fmap (\(oid, name, facing) -> Action.Cast oid name facing) (Cast.castableSpellsGiven (Snapshot.printedPlayerRows snapshot) (grants, pcs) pid gs)
+      spells = fmap (\(oid, name, facing) -> Action.Cast oid name facing) (Cast.castableSpellsGiven (Snapshot.printedPlayerRows snapshot) (grants, pcs, castSupply) pid gs)
       -- CR 116.2b / 702.37e: turning a face-down permanent face up is a special
       -- action a player may take any time they have priority, so it joins the
       -- menu beside CR 116.2a's land play rather than going through the stack.
@@ -421,6 +421,9 @@ legalMenu pid gs =
       capacity = Cost.manaActivationsFor grants (Target.activationProhibitionRows pools) rows pcs pid gs
       manaSources = Cost.activationManaSourcesGiven capacity grants pcs rows pid gs
       supplySources = Cost.supplyManaSourcesGiven capacity grants pcs pid gs
+      -- The same supply list is each cast's own wherever CR 601.2a's move
+      -- leaves it as it is (Cast.castableUnderHeld).
+      castSupply = if Cost.castMoveQuiet rows grants pcs pid gs then Just supplySources else Nothing
       -- ONE set of base target pools for the whole enumeration, for the same
       -- reason: CR 115's candidate set for a Pool is a function of `gs` alone
       -- (Target.Pools), so building one per slot per ability walked the

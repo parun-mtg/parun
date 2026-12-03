@@ -4515,6 +4515,78 @@ payLifeForMana perform pid life manaType = do
           [ManaSegment.MkManaSegment {ManaSegment.activation = 0, ManaSegment.opened = start, ManaSegment.closed = end}]
         )
 
+-- CR 601.2a: does the move that puts a cast on the stack leave `pid`'s supply
+-- sweep on `gs` as it is? A cast's gate takes that sweep on a board one step
+-- ahead of the move (Game.beingCast), and the move reaches the sweep only
+-- through a rider read after it (ActivationRestriction.readsCastMove) or a
+-- cost drawing on the card being cast (drawsOnCards). True where no route of
+-- any of Mana.candidatesGiven's carries either, the components effects add
+-- included. `effects` is `pid`'s PlayerEffect.applying list on `gs`.
+castMoveQuiet :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Bool
+castMoveQuiet effects grants pcs pid gs =
+  let Mana.MkCandidates own others offBoard routesBoard = Mana.candidatesGiven grants pcs pid gs
+      quiet oid (cost, restrictions, ability, _) =
+        let adjustments = manaActivationAdjustmentsGiven effects pid (ActivatedAbility.keyword =<< ability) (ActivatedAbility.name =<< ability) oid gs
+         in not (any ActivationRestriction.readsCastMove restrictions || any drawsOnCards (Cost.components (plusComponents adjustments cost)))
+   in all (\oid -> all (quiet oid) (Mana.manaRoutesOfGiven routesBoard oid gs)) (own <> others <> offBoard)
+
+-- CR 601.2a: does this component choose among, or name, cards off the
+-- battlefield -- in a hand, a graveyard, a library or exile -- or the card the
+-- cost is on, any of which may be the card being cast, which its pool leaves
+-- out (Game.beingCast)? False only for a component reading permanents,
+-- players or nothing.
+drawsOnCards :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
+drawsOnCards component = case component of
+  CostComponent.TapThis -> False
+  CostComponent.UntapThis -> False
+  CostComponent.ExertThis -> False
+  CostComponent.SacrificeThis -> False
+  CostComponent.ReturnThis -> False
+  CostComponent.PayLife _ -> False
+  CostComponent.PayComputedLife _ -> False
+  CostComponent.Sacrifice _ -> False
+  CostComponent.TapForTotalPower _ -> False
+  CostComponent.TapPermanents _ -> False
+  CostComponent.ReturnPermanents _ -> False
+  CostComponent.ExilePermanents _ -> False
+  CostComponent.Unattach _ -> False
+  CostComponent.DiscardCards _ -> True
+  CostComponent.DiscardThis _ -> True
+  CostComponent.RevealThis -> True
+  CostComponent.PutCardFromHandOntoBattlefield _ -> True
+  CostComponent.PayEnergy _ -> False
+  CostComponent.AddLoyaltyToThis _ -> False
+  CostComponent.RemoveLoyaltyFromThis _ -> False
+  CostComponent.RemoveCountersFromThis _ -> False
+  CostComponent.RemoveCounters _ -> False
+  CostComponent.PutCountersOnThis _ -> False
+  CostComponent.PutCountersOnPayer _ -> False
+  CostComponent.Blight _ -> False
+  CostComponent.Forage _ -> True
+  CostComponent.FlipCoin -> False
+  CostComponent.MoveThisFrom _ -> True
+  CostComponent.MoveCardsFromGraveyard _ -> True
+  CostComponent.ExileMaterials _ -> True
+  CostComponent.ExileTopFromGraveyard _ -> True
+  CostComponent.PutExiledIntoGraveyard _ -> True
+  CostComponent.CollectEvidence _ -> True
+  CostComponent.CollectEvidenceOfTargets -> True
+  CostComponent.ExileCardsTotalling _ -> True
+  CostComponent.ExileCardsFromHand _ -> True
+  CostComponent.RevealCardsFromHand _ -> True
+  CostComponent.Behold _ -> True
+  CostComponent.BeholdAndExile _ -> True
+  CostComponent.MillCards _ -> True
+  CostComponent.RevealTopOfLibrary _ -> True
+  CostComponent.RevealSecretChoice -> False
+  CostComponent.ChooseOpponent _ -> False
+  CostComponent.ChooseSubtype _ -> False
+  CostComponent.Waterbend _ -> False
+  CostComponent.WaterbendInstead _ -> False
+  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.VariableAtLeast _ -> False
+  CostComponent.PayManaCostOf _ -> False
+
 -- The mana sources CR 605.3a OFFERS: every object whose mana ability this
 -- player could activate right now, whatever that activation itself costs. ONE function pairing
 -- `manaActivations` with the sweep taken under it, so a hoisted list cannot be

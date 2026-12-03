@@ -902,6 +902,9 @@ cadaverousBloomSpec s registry =
       let (spell, gs) = cadaverousBloomBoard bloom piker arbiter 1
           cast = S.runPure S.identityAnswer gs (S.cast S.alice spell)
       Spec.assertBool s (not (S.castable S.alice spell gs)) "CR 601.2a the cast is not offered: the Arbiter is not fuel for the Bloom"
+      -- The menu's own sweep counts the Arbiter, so this proves the menu still
+      -- takes the proposal's (Cast.castableUnderHeld).
+      Spec.assertBool s (not (any (S.isCastOf spell) (Action.legalActions S.alice gs))) "CR 601.2a nor does the menu offer it"
       Spec.assertEqWith s "nothing was exiled" (length (Game.zoneMembers Zone.Exile S.alice cast)) 0
       Spec.assertEqWith s "nothing reached the stack" (length (TurnRegisters.stack (GameState.turn cast))) 0
       Spec.assertEqWith s "and both cards are still in hand" (S.handSize S.alice cast) 2

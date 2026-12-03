@@ -2285,20 +2285,33 @@ castable = castableGiven Nothing
 -- The supply SWEEP is not shared: CR 601.2a's move is part of the proposal
 -- (Game.withoutBeingCast), and a mana ability's rider may read it --
 -- data/scenarios/mana's Synthetic Hollow Spring is the board -- so it is taken
--- on each proposal's board, off the shared projection.
+-- on each proposal's board, off the shared projection, except where the third
+-- element, the shared board's own sweep, is provably the same
+-- (castableUnderHeld).
 --
 -- CR 601.3: castable under SOME permission the card holds, each asked on a
 -- board narrowed to it (heldBoards), since a cast is made under one and that
 -- one alone sets its cost, rider and Adventure exclusion.
-castableGiven :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
+castableGiven :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Maybe Mana.Sources) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castableGiven shared pid oid name facing gs = any (castableUnderHeld shared pid oid name facing) (heldBoards pid oid gs)
 
 -- castableGiven on one board heldBoards narrowed.
-castableUnderHeld :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
+castableUnderHeld :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Maybe Mana.Sources) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castableUnderHeld shared pid oid name facing gs =
   let proposed = asProposed oid name facing gs
-      payable among extra spending narrowing spell board cost = case shared of
-        Just (grants, pcs) -> payableCostGiven among pcs (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid board)) grants pcs pid board) extra spending narrowing spell pid oid board cost
+      -- The shared sweep is this proposal's own where the stamps leave the
+      -- card's characteristics as they lie: then only CR 601.2a's move tells
+      -- the two boards apart, and the sweep is handed in only where that move
+      -- leaves it as it is (Cost.castMoveQuiet).
+      sharesSweep castFor =
+        Maybe.isNothing castFor
+          && facing == Facing.FaceUp
+          && maybe False (\obj -> Maybe.isNothing (Game.copyStampOf obj) && not (Object.exiledFaceDown obj)) (Game.lookupObject oid gs)
+          && maybe False (\card -> length (Card.Type.faces card) == 1) (Game.cardOf oid gs)
+      payable castFor among extra spending narrowing spell board cost = case shared of
+        Just (grants, pcs, swept) ->
+          let own = Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid board)) grants pcs pid board
+           in payableCostGiven among pcs (if sharesSweep castFor then Maybe.fromMaybe own swept else own) extra spending narrowing spell pid oid board cost
         Nothing -> payableCost among Nothing extra spending narrowing spell pid oid board cost
       -- CR 601.3, CR 601.2c and CR 601.2b, asked TOGETHER and per candidate,
       -- because CR 702.103d makes them one question: a candidate is one this
@@ -2338,7 +2351,7 @@ castableUnderHeld shared pid oid name facing gs =
           Just cost -> payableUnder candidate extra less wayGives cost
       payableUnder candidate extra less wayGives cost =
         payableDeclaring
-          (payable (fillableXs pid oid name proposed candidate) (CandidateCost.reductions candidate <> less) (spendingWith wayGives pid oid proposed) (candidateNarrowing oid proposed candidate))
+          (payable (CandidateCost.keyword candidate) (fillableXs pid oid name proposed candidate) (CandidateCost.reductions candidate <> less) (spendingWith wayGives pid oid proposed) (candidateNarrowing oid proposed candidate))
           pid
           oid
           (proposedFor pid oid (CandidateCost.keyword candidate) proposed)
@@ -2495,12 +2508,12 @@ castFacings oid face gs =
 -- AND ONE MORE FOR A HAND'S FUSE CARD, rule 702.102a's own permission, offered
 -- the same way for the same reason -- see `fusedProposals` below.
 castableSpells :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
-castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (Projection.controlGrants gs, Projection.projectAll gs) pid gs
+castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (Projection.controlGrants gs, Projection.projectAll gs, Nothing) pid gs
 
 -- castableSpells over ONE control-grant walk and one projection of `gs` for the
 -- whole enumeration (#435), which Action.legalActions shares with its other
 -- offers (#9709).
-castableSpellsGiven :: [PlayerEffect.PrintedRow] -> ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
+castableSpellsGiven :: [PlayerEffect.PrintedRow] -> ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Maybe Mana.Sources) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpellsGiven printed shared pid gs =
   let buried = unpermittedInGraveyard printed gs
       rowGated = unpermittedRowGated printed pid gs
