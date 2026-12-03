@@ -3707,8 +3707,8 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             ("Effect.MoveCounters' kinds", holds (CardSpec.effectFilters (Effect.MoveCounters (MoveCounters.MkMoveCounters anywhere (MovedKinds.Named kind one) Nothing anywhere)))),
             ("Effect.PutCountersFrom' kind", holds (CardSpec.effectFilters (Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot (Just kind) anywhere)))),
             ("Quantity.ObjectCounters' kind", holds (CardSpec.quantityFilters (Quantity.Type.ObjectCounters kind))),
-            ("CR 715.2b's threshold", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (WhichCounters.OfKind kind) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 2) CounterGrouping.EachPermanent TriggerFrequency.EveryTime)))),
-            ("CR 603.2c's batch placement", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (WhichCounters.OfKind kind) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime)))),
+            ("CR 715.2b's threshold", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 2) CounterGrouping.EachPermanent TriggerFrequency.EveryTime)))),
+            ("CR 603.2c's batch placement", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime)))),
             ("CR 614.1's scaling pattern", holds (CardSpec.replacementEffectFilters (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) (Filter.Type.HasCardType CardType.Creature) Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False)))),
             ("CR 614.1c's as-enters sacrifice", holds (CardSpec.entryRewriteFilters (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) (Just kind) one SacrificeCause.Ordinary)))),
             -- Its MULTIPLIER, a road of its own: the field is a Quantity, so the
@@ -3750,7 +3750,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
       ( CardSpec.counterKindFilters plain,
         CardSpec.effectFilters (Effect.RemoveCounters (RemoveCounters.MkRemoveCounters plain one (ObjectRef.InSlot slot) Nothing)),
         CardSpec.quantityFilters (Quantity.Type.ObjectCounters plain),
-        CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (WhichCounters.OfKind plain) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime))
+        CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind plain)) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime))
       )
       ([], [], [], [])
     -- The same pair over the three number-shaped roads: a plain kind inside the

@@ -1341,11 +1341,13 @@ batchScoped condition = case condition of
   -- A kind-free EachPermanent is batch-scoped too, split per permanent by
   -- batchPartition: GameEvent.CountersPut is one record per kind, so a +1/+1
   -- and a shield counter put together would otherwise be two occurrences. A
-  -- kind-specific one already sees one record per permanent per event.
+  -- kind-specific one already sees one record per permanent (or player) per
+  -- event.
   TriggerCondition.CountersChange counterTrigger -> case (CounterTrigger.grouping counterTrigger, CounterTrigger.kind counterTrigger) of
     (CounterGrouping.EachBatch, _) -> True
-    (CounterGrouping.EachPermanent, WhichCounters.OfAnyKind) -> True
-    (CounterGrouping.EachPermanent, WhichCounters.OfKind _) -> False
+    (CounterGrouping.EachPermanent, Right WhichCounters.OfAnyKind) -> True
+    (CounterGrouping.EachPermanent, Right (WhichCounters.OfKind _)) -> False
+    (CounterGrouping.EachPermanent, Left _) -> False
     (CounterGrouping.EachCounter, _) -> False
   TriggerCondition.SelfBecomesClassLevel _ -> False
   TriggerCondition.SpellCast {} -> False

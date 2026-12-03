@@ -156,6 +156,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerExpends as PlayerExpends
@@ -627,8 +628,9 @@ isMainPhase phase = case phase of
 -- CR 122: the holder, count before and count after of a counter event moving
 -- the trigger's kind (any kind for WhichCounters.OfAnyKind, CR 122.1) its way,
 -- CR 122.6a's putter read against `you`; Nothing for every other event. A
--- player holder is admitted by OfAnyKind alone, WhichCounters naming object
--- kinds only (Parun.Types.PlayerCounterKind is disjoint from them).
+-- player holder is admitted by OfAnyKind or by its own kind on the Left (CR
+-- 107.14's energy), WhichCounters naming object kinds only
+-- (Parun.Types.PlayerCounterKind is disjoint from them).
 --
 -- CR 122.6: a placement off the battlefield is not "counters put on" anything,
 -- asked of the event's snapshot so a card's filter need not ask a zone of a
@@ -637,29 +639,39 @@ countersMoved :: GameState.GameState -> PlayerId.PlayerId -> CounterTrigger.Coun
 countersMoved gs you counterTrigger event = case (CounterTrigger.motion counterTrigger, event) of
   (CounterMotion.Put relation, GameEvent.CountersPut (CountersPlaced.MkCountersPlaced putter oid kind before after snapshot))
     | wanted kind && ObjectSnapshot.zone snapshot == Zone.Battlefield && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Right oid, before, after)
-  (CounterMotion.Put relation, GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced putter pid _ before after))
-    | CounterTrigger.kind counterTrigger == WhichCounters.OfAnyKind && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Left pid, before, after)
+  (CounterMotion.Put relation, GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced putter pid kind before after))
+    | admitsPlayerKind (CounterTrigger.kind counterTrigger) kind && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Left pid, before, after)
   (CounterMotion.Removed, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _))
     | wanted kind -> Just (Right oid, before, after)
   _ -> Nothing
   where
     wanted = admitsKind (CounterTrigger.kind counterTrigger)
 
--- CR 122.1: whether a counter of this kind is one the trigger names.
-admitsKind :: WhichCounters.WhichCounters Keyword.Type.Keyword -> CounterKind.CounterKind Keyword.Type.Keyword -> Bool
+-- CR 122.1: whether a counter of this kind on an object is one the trigger
+-- names; a player's kind names none.
+admitsKind :: Either PlayerCounterKind.PlayerCounterKind (WhichCounters.WhichCounters Keyword.Type.Keyword) -> CounterKind.CounterKind Keyword.Type.Keyword -> Bool
 admitsKind which kind = case which of
-  WhichCounters.OfKind named -> kind == named
-  WhichCounters.OfAnyKind -> True
+  Right (WhichCounters.OfKind named) -> kind == named
+  Right WhichCounters.OfAnyKind -> True
+  Left _ -> False
+
+-- CR 122.1: whether a counter of this kind on a player is one the trigger
+-- names: any kind, or that kind (CR 107.14's energy).
+admitsPlayerKind :: Either PlayerCounterKind.PlayerCounterKind (WhichCounters.WhichCounters Keyword.Type.Keyword) -> PlayerCounterKind.PlayerCounterKind -> Bool
+admitsPlayerKind which kind = case which of
+  Right (WhichCounters.OfKind _) -> False
+  Right WhichCounters.OfAnyKind -> True
+  Left named -> kind == named
 
 -- CR 122.6: the first event this turn that put counters of a kind the trigger
 -- names on this permanent, on the battlefield as countersMoved asks, or on
 -- this player; Nothing for none. Stalwart Successor names any kind, U.S.S.
 -- Enterprise-D, Galaxy-Class charge counters.
-firstPlacementOn :: WhichCounters.WhichCounters Keyword.Type.Keyword -> Either PlayerId.PlayerId ObjectId.ObjectId -> GameState.GameState -> Maybe GameEvent.GameEvent
+firstPlacementOn :: Either PlayerCounterKind.PlayerCounterKind (WhichCounters.WhichCounters Keyword.Type.Keyword) -> Either PlayerId.PlayerId ObjectId.ObjectId -> GameState.GameState -> Maybe GameEvent.GameEvent
 firstPlacementOn which holder gs =
   let placedOnIt event = case event of
         GameEvent.CountersPut placed -> holder == Right (CountersPlaced.object placed) && admitsKind which (CountersPlaced.kind placed) && ObjectSnapshot.zone (CountersPlaced.snapshot placed) == Zone.Battlefield
-        GameEvent.PlayerCountersPut placed -> holder == Left (PlayerCountersPlaced.player placed) && which == WhichCounters.OfAnyKind
+        GameEvent.PlayerCountersPut placed -> holder == Left (PlayerCountersPlaced.player placed) && admitsPlayerKind which (PlayerCountersPlaced.kind placed)
         _ -> False
    in Foldable.find placedOnIt (fmap LoggedEvent.event (Turn.eventsThisTurn gs))
 

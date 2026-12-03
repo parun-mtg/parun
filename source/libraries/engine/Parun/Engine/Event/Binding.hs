@@ -4,6 +4,7 @@
 -- sits below Parun.Engine.Event.Match and Parun.Engine.Event.Trigger.
 module Parun.Engine.Event.Binding where
 
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -197,12 +198,18 @@ countersMovedOn event = case event of
   _ -> Nothing
 
 -- CR 122.1: whether a counter trigger can match counters put on a player: its
--- holder admits players, and it watches placements of any kind (no
--- WhichCounters.OfKind names a player's kind).
+-- holder admits players, and it watches placements of any kind or of a
+-- player's kind (no WhichCounters.OfKind names a player's kind).
 watchesPlayers :: CounterTrigger.CounterTrigger -> Bool
 watchesPlayers counterTrigger = case (CounterTrigger.holder counterTrigger, CounterTrigger.motion counterTrigger, CounterTrigger.kind counterTrigger) of
-  (CounterHolder.Permanent _ (Just _), CounterMotion.Put _, WhichCounters.OfAnyKind) -> True
+  (CounterHolder.Permanent _ (Just _), CounterMotion.Put _, Right WhichCounters.OfAnyKind) -> True
+  (CounterHolder.Permanent _ (Just _), CounterMotion.Put _, Left _) -> True
   _ -> False
+
+-- CR 122.1: whether a counter trigger matches counters put on players alone,
+-- naming a player's kind (CR 107.14's energy).
+watchesOnlyPlayers :: CounterTrigger.CounterTrigger -> Bool
+watchesOnlyPlayers counterTrigger = watchesPlayers counterTrigger && Either.isLeft (CounterTrigger.kind counterTrigger)
 
 -- `eventBindings` given the event's CR 603.10 sample (Event.Trigger.battlefieldAt),
 -- the board matchesTriggerGiven read the same event against; empty answers
@@ -1868,14 +1875,16 @@ eventBindingSlots cond = case cond of
     Batching.OneOrMore -> Set.empty
   -- eventBindings' CountersChange arm, field by field: the amount per permanent,
   -- the object where it is not the bearer and is one permanent, and never where
-  -- the holder admits players, whose events bind a player instead. A batch binds
-  -- nothing, a OneOrMore Leaves' answer: Cloaked Cadet, the only printing of that
+  -- the holder admits players, whose events bind a player instead, always so
+  -- for a player's kind. A batch binds nothing, a OneOrMore Leaves' answer: Cloaked Cadet, the only printing of that
   -- form (Scryfall o:"counters are put on one or more", 2026-08-25), names none
   -- of the permanents, and a printing whose payload said "it" would refute this.
   TriggerCondition.CountersChange counterTrigger ->
     let object = case (CounterTrigger.holder counterTrigger, CounterTrigger.grouping counterTrigger) of
           (CounterHolder.Permanent {}, CounterGrouping.EachCounter) | not (watchesPlayers counterTrigger) -> Set.singleton Binding.became
           (CounterHolder.Permanent {}, CounterGrouping.EachPermanent) | not (watchesPlayers counterTrigger) -> Set.singleton Binding.became
+          (CounterHolder.Permanent {}, CounterGrouping.EachCounter) | watchesOnlyPlayers counterTrigger -> Set.singleton Binding.triggerPlayer
+          (CounterHolder.Permanent {}, CounterGrouping.EachPermanent) | watchesOnlyPlayers counterTrigger -> Set.singleton Binding.triggerPlayer
           _ -> Set.empty
         amount = case CounterTrigger.grouping counterTrigger of
           CounterGrouping.EachPermanent -> Set.singleton Binding.eventAmount
@@ -2157,7 +2166,7 @@ eventBindingSlotsSometimes cond = case cond of
   -- under `became`, the player under `triggerPlayer`, whichever got the
   -- counters (eventBindings' CountersChange arm). All Will Be One reads neither.
   TriggerCondition.CountersChange counterTrigger
-    | watchesPlayers counterTrigger && CounterTrigger.grouping counterTrigger /= CounterGrouping.EachBatch -> Set.fromList [Binding.became, Binding.triggerPlayer]
+    | watchesPlayers counterTrigger && not (watchesOnlyPlayers counterTrigger) && CounterTrigger.grouping counterTrigger /= CounterGrouping.EachBatch -> Set.fromList [Binding.became, Binding.triggerPlayer]
   _ -> Set.empty
 
 -- CR 603.2 / 120.1: the slots a DealsDamage trigger's eventBindings arm binds,
