@@ -31,6 +31,19 @@
                       },
                       "regenerability": "Regenerable"
                     }
+                  },
+                  {
+                    "type": "Scry",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      }
+                    }
                   }
                 ]
               }
