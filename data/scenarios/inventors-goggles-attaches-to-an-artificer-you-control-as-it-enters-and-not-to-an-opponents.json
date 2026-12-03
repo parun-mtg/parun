@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 301.5, 303.4: Inventor's Goggles may attach to an Artificer entering under its controller's control, giving +1/+2",
+  "description": "CR 301.5: Inventor's Goggles may attach to an Artificer entering under its controller's control, giving +1/+2",
   "note": "Alice casts Aether Chaser (an Artificer) and exercises the attach: 3/3. Bob later casts his own Chaser: the Goggles stay put and his Chaser is 2/1.",
   "timeline": [
     {

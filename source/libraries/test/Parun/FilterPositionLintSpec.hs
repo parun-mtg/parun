@@ -2287,6 +2287,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
       "each author's atoms are framed where the resolution overlays the chosen names"
       hasChosenNameCounts
       [ ("Ancient Vendetta", 1), -- its own search
+        ("Lost Legacy", 1), -- its own search
         ("The Rise of Sozin", 1), -- its chapter II's search
         ("Predict", 1), -- its own mill tally
         ("Petra Sphinx", 1), -- the ObjectRef its move names
@@ -3158,6 +3159,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         ("With Great Power . . .", 1), -- Pariah's wording
         ("Animate Dead", 1), -- the ObjectRef of its return
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
+        ("Malfunction", 1), -- a CR 603.4 tap
         ("Abduction", 1), -- an untap in the same entering trigger
         ("Carry Away", 1), -- a CR 603.4 Effect.Unattach
         ("Tamiyo's Compleation", 2), -- its tap and its unattach
