@@ -1216,7 +1216,6 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- own abilities and is minted with empty bindings (Resolve.Slots), so
   -- nothing the minting resolution bound is in scope.
   Spec.it s "every slot a delayed ability reads is bound by its card" $ do
-    ps <- S.allPrintings s corpus
     let cardBound card = Set.insert Binding.triggerSource (Set.unions [armingTargetSlots card, armingEventSlots card, armingCostSlots card, armingPayGateSlots card, armingSpendSlots card, armingCastSlots card, Resolve.definedSlots (CardSpec.cardResolutionEffects card)])
         abilityOffends card ability =
           CardSpec.modalSlotsOffend
@@ -1233,7 +1232,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         conditionOffends bound ability = not (Set.isSubsetOf (Set.fromList (CardSpec.triggerConditionSlots (TriggeredAbility.condition ability))) bound)
         cardOffends card = any (\ability -> abilityOffends card ability || conditionOffends (cardBound card) ability) (CardSpec.delayedDeclarations card)
         sweeps = CardSpec.anyFaceOrMinted cardOffends
-        offenders = filter (sweeps . Printing.card) ps
+        offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted cardOffends . snd) pool)
         watching slot = modalTrigger (TriggerCondition.LosesControl (LostPermanent.Bound slot)) [CardSpec.lintMode [] []]
         armingSlot = SlotName.MkSlotName (Text.pack "target")
         strangerSlot = SlotName.MkSlotName (Text.pack "elsewhere")
@@ -1380,7 +1379,6 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 702.70a's `thatPlayer`. See triggeredAbilityOffends for what answers a
   -- read there.
   Spec.it s "every slot a triggered ability reads is bound for its condition, and every slot it declares is read" $ do
-    ps <- S.allPrintings s corpus
     let -- CR 400.7d: the permanent a spell becomes keeps the record its own
         -- cost bound (Binding.paidCostRecord), and every ability it triggers
         -- carries it -- so a face whose cost collects evidence may read the
@@ -1403,7 +1401,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- costs bound.
         cardOffends face = any (\ability -> triggeredAbilityOffendsGiven (CardSpec.armedReads face) (inherited face <> enteredX face ability) ability) (Face.triggeredAbilities face)
         sweeps = CardSpec.anyFaceOrMinted cardOffends
-        offenders = filter (sweeps . Printing.card) ps
+        offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted cardOffends . snd) pool)
         -- Rule 702.70a's shape, as a targetless read of "that player".
         tokenDrawing condition = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing))]}
     Spec.assertEqWith s "no dangling triggered-ability slot" (fmap (S.nameOf . Printing.card) offenders) []
@@ -1488,8 +1486,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- other's targets would be offered with selections no announcement
   -- completes, Target.announceableSelections running for triggers alone.
   Spec.it s "no spell or activated ability reads a sibling mode's target slot" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted crossModeCardOffends . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted crossModeCardOffends . snd) pool)
     Spec.assertEqWith s "no spell or activation excludes a sibling mode's target" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on Shadrix Silverquill's modes moved onto its spell and
   -- onto an activated ability: the trigger is accepted, the moved modes not.
@@ -1557,9 +1554,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- choosable (CR 700.2a). No printed card writes one; the synthetics below are
   -- exempt, and a printed card tripping this builds the exact answer.
   Spec.it s "no card writes a sibling bound only the capped search answers" $ do
-    ps <- S.allPrintings s corpus
     let exempt = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Synthetic Total Verdict"])
-        offenders = Set.fromList (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFaceOrMinted siblingBoundCardOffends . Printing.card) ps))
+        offenders = Set.fromList (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted siblingBoundCardOffends . snd) pool))
     Spec.assertEqWith s "only the exempt synthetics write a sibling bound the capped search answers" offenders exempt
   -- The lint itself, on a doctored Synthetic Total Verdict: "tap any number of
   -- target creatures you control, then destroy target creature an opponent
@@ -1591,9 +1587,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- it back). No printed card writes any of them; Synthetic Total Verdict's
   -- gauge, read by a Total bound, is exempt.
   Spec.it s "no card writes a joint check only the capped walk prices" $ do
-    ps <- S.allPrintings s corpus
     let exempt = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Synthetic Total Verdict"])
-        offenders = Set.fromList (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFaceOrMinted cappedWalkCardOffends . Printing.card) ps))
+        offenders = Set.fromList (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted cappedWalkCardOffends . snd) pool))
     Spec.assertEqWith s "only the exempt synthetics write a joint check the capped walk prices" offenders exempt
   -- The lint itself, on a doctored Graceful Takedown: "any number of target
   -- enchanted creatures you control and up to one other target creature you
@@ -1623,8 +1618,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- once: no printed card writes an OfChosenSubtype slot on an ability, or two
   -- on one spell.
   Spec.it s "no card writes an OfChosenSubtype slot outside a spell's one" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "offenders" (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFaceOrMinted chosenSubtypeCardOffends . Printing.card) ps)) []
+    Spec.assertEqWith s "offenders" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted chosenSubtypeCardOffends . snd) pool)) []
   Spec.it s "the lint itself catches an OfChosenSubtype slot outside a spell's one" $ do
     snare <- S.printingOf s registry "Selective Snare"
     let face = NonEmpty.head (Card.Type.faces (Printing.card snare))
@@ -1897,8 +1891,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no dangling activated-ability slot" (fmap fst (filter (offends . snd) abilities)) []
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFaceOrMinted granterUnreachedOffends . Printing.card) ps)) []
+    Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []
   -- Blazing Torch's grant, doctored to name its granter in each unreached
   -- position: "other than Blazing Torch" on its target, and a token quoting
   -- "Tap Blazing Torch".
@@ -2280,7 +2273,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 109.5 / 602.1b, swept over the pool. See grantedActivatorOffends.
   Spec.it s "CR 602.1b no card grants an activated ability whose activator names other than you" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted grantedActivatorOffends . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted grantedActivatorOffends . snd) pool)
     Spec.assertBool s (any (CardSpec.anyFace (not . null . grantedActivators) . Printing.card) ps) "the pool has a grant naming who may activate it"
     Spec.assertEqWith s "every granted activator is a resolving grant's you" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against faces planted on Martyrdom's own grant:
@@ -2300,9 +2293,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (grantedActivatorOffends static) "a static grant's activator naming you is rejected"
   -- CR 613.1f, swept over the pool. See resolvingTriggeredLendOffends.
   Spec.it s "CR 613.1f no card writes a resolving lend of triggered abilities" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted resolvingTriggeredLendOffends . Printing.card) ps
-    Spec.assertBool s (any (CardSpec.anyFaceOrMinted (not . null . resolvingLends) . Printing.card) ps) "the pool has a resolving lend"
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted resolvingTriggeredLendOffends . snd) pool)
+    Spec.assertBool s (any (CardSpec.anySurveyedOrMinted (not . null . resolvingLends) . snd) pool) "the pool has a resolving lend"
     Spec.assertEqWith s "no resolving lend lends triggered abilities" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on Quicksilver Elemental's resolving lend doctored to
   -- lend triggered abilities too. Koh, the Face Stealer's static lend of them

@@ -408,7 +408,7 @@ jsonAtoms = occurrences . Value.String . String.MkString
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
 -- Effect.GainLife's own player.
 strayTogethers :: CardSpec.Surveyed -> Int
-strayTogethers face = count (CardSpec.surveyedEncoding face) - sum [count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)) | Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face]
+strayTogethers face = CardSpec.surveyedAtoms (Text.pack "Together") face - sum [count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)) | Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face]
   where
     count = jsonAtoms (Text.pack "Together")
 
@@ -419,7 +419,7 @@ manaOnlyLosses = occurrences (Codec.encode (Modification.Codec.codec (GrantedAbi
 
 -- Every PlayerRef.AtGrant a face's encoding carries.
 atGrants :: CardSpec.Surveyed -> Int
-atGrants = jsonAtoms (Text.pack "AtGrant") . CardSpec.surveyedEncoding
+atGrants = CardSpec.surveyedAtoms (Text.pack "AtGrant")
 
 -- The AtGrants of a face Resolve.Common.bakeAtGrant leaves standing: every
 -- one, less those the grants of its ModifyTarget and MoveToZone entry riders
@@ -816,10 +816,12 @@ amountedAtoms key value = case value of
 -- ability's affected set, a search filter, a cost criterion -- is a silent False
 -- rather than a rejected card. This is where that is made loud.
 enclosingAmountCounts :: CardSpec.Surveyed -> (Int, Int)
-enclosingAmountCounts card =
-  let encoded = CardSpec.surveyedEncoding card
-      slotted = amountedSlotAtoms encoded
-   in (slotted, jsonAtoms enclosingAmountTag encoded - slotted)
+enclosingAmountCounts card
+  | CardSpec.surveyedAtoms enclosingAmountTag card == 0 = (0, 0)
+  | otherwise =
+      let encoded = CardSpec.surveyedEncoding card
+          slotted = amountedSlotAtoms encoded
+       in (slotted, jsonAtoms enclosingAmountTag encoded - slotted)
 
 enclosingAmountOffends :: CardSpec.Surveyed -> Bool
 enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
@@ -831,7 +833,7 @@ enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
 -- most +1/+1 counters") written with one would compare counters against power
 -- or mana value without error.
 measuredCounterAtoms :: CardSpec.Surveyed -> Int
-measuredCounterAtoms = walk . CardSpec.surveyedEncoding
+measuredCounterAtoms = CardSpec.surveyedWalk (Text.pack "HasCounters") walk
   where
     named k pairs = [Pair.value pair | pair <- pairs, String.unwrap (Pair.name pair) == Text.pack k]
     tagged tag v = case v of
@@ -868,44 +870,46 @@ otherCandidateTag = Text.pack "OfEachOtherCandidate"
 -- ChoosePermanents, ChosenPermanents, ChosenCardInHand, ChosenCardInGraveyard,
 -- Leaves trigger or target slot, which no Framing names.
 otherCandidateCounts :: CardSpec.Surveyed -> (Int, Int)
-otherCandidateCounts card =
-  let encoded = CardSpec.surveyedEncoding card
-      edicts value = case value of
-        Value.Array a -> sum (fmap edicts (Array.unwrap a))
-        Value.Object o ->
-          let pairs = Object.unwrap o
-              keyed k = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
-              typed tag = any (\v -> case v of Value.String t -> String.unwrap t == Text.pack tag; _ -> False) (keyed "type")
-              field name v = case v of
-                Value.Object x -> [Pair.value pair | pair <- Object.unwrap x, String.unwrap (Pair.name pair) == Text.pack name]
-                _ -> []
-              slotFilters v = case v of
-                Value.Object x -> concatMap (field "filter" . Pair.value) (Object.unwrap x)
-                _ -> []
-              -- A choice's zone is defaulted, so only the battlefield's omits it;
-              -- the cards of ownZones are matched outside the pool.
-              onBattlefield = filter (\v -> null (field "zone" v) && null (field "ownZones" v))
-              -- A graveyard choice's chooser, only the controller's gathering one pool.
-              byController = filter (any (any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "TheController"; _ -> False) . field "type") . field "chooser")
-              positioned
-                | typed "PlayerSacrifices" || typed "ChosenCardInHand" = Just (concatMap (field "filter") (keyed "value"))
-                | typed "ChosenCardInGraveyard" = Just (concatMap (field "filter") (byController (keyed "value")))
-                | typed "ChosenPermanents" = Just (concatMap (field "filter") (onBattlefield (keyed "value")))
-                | typed "ChoosePermanents" = Just (concatMap (field "filter") (onBattlefield (concatMap (field "permanents") (keyed "value"))))
-                | typed "Leaves" = Just [f | permanent <- concatMap (field "permanent") (keyed "value"), any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "Matching"; _ -> False) (field "type" permanent), f <- field "value" permanent]
-                | otherwise = Nothing
-              -- A target slot's own filter (CR 601.2c, 608.2b), beside
-              -- whatever else the object holds.
-              nonSlot = filter (\pair -> String.unwrap (Pair.name pair) /= Text.pack "targetSlots") pairs
-           in case positioned of
-                Just filters -> sum (fmap (jsonAtoms otherCandidateTag) filters)
-                Nothing -> sum (fmap (jsonAtoms otherCandidateTag) (concatMap slotFilters (keyed "targetSlots"))) + sum (fmap (edicts . Pair.value) nonSlot)
-        Value.String _ -> 0
-        Value.Null _ -> 0
-        Value.Boolean _ -> 0
-        Value.Number _ -> 0
-      held = edicts encoded
-   in (held, jsonAtoms otherCandidateTag encoded - held)
+otherCandidateCounts card
+  | CardSpec.surveyedAtoms otherCandidateTag card == 0 = (0, 0)
+  | otherwise =
+      let encoded = CardSpec.surveyedEncoding card
+          edicts value = case value of
+            Value.Array a -> sum (fmap edicts (Array.unwrap a))
+            Value.Object o ->
+              let pairs = Object.unwrap o
+                  keyed k = fmap Pair.value (filter (\pair -> String.unwrap (Pair.name pair) == Text.pack k) pairs)
+                  typed tag = any (\v -> case v of Value.String t -> String.unwrap t == Text.pack tag; _ -> False) (keyed "type")
+                  field name v = case v of
+                    Value.Object x -> [Pair.value pair | pair <- Object.unwrap x, String.unwrap (Pair.name pair) == Text.pack name]
+                    _ -> []
+                  slotFilters v = case v of
+                    Value.Object x -> concatMap (field "filter" . Pair.value) (Object.unwrap x)
+                    _ -> []
+                  -- A choice's zone is defaulted, so only the battlefield's omits it;
+                  -- the cards of ownZones are matched outside the pool.
+                  onBattlefield = filter (\v -> null (field "zone" v) && null (field "ownZones" v))
+                  -- A graveyard choice's chooser, only the controller's gathering one pool.
+                  byController = filter (any (any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "TheController"; _ -> False) . field "type") . field "chooser")
+                  positioned
+                    | typed "PlayerSacrifices" || typed "ChosenCardInHand" = Just (concatMap (field "filter") (keyed "value"))
+                    | typed "ChosenCardInGraveyard" = Just (concatMap (field "filter") (byController (keyed "value")))
+                    | typed "ChosenPermanents" = Just (concatMap (field "filter") (onBattlefield (keyed "value")))
+                    | typed "ChoosePermanents" = Just (concatMap (field "filter") (onBattlefield (concatMap (field "permanents") (keyed "value"))))
+                    | typed "Leaves" = Just [f | permanent <- concatMap (field "permanent") (keyed "value"), any (\t -> case t of Value.String x -> String.unwrap x == Text.pack "Matching"; _ -> False) (field "type" permanent), f <- field "value" permanent]
+                    | otherwise = Nothing
+                  -- A target slot's own filter (CR 601.2c, 608.2b), beside
+                  -- whatever else the object holds.
+                  nonSlot = filter (\pair -> String.unwrap (Pair.name pair) /= Text.pack "targetSlots") pairs
+               in case positioned of
+                    Just filters -> sum (fmap (jsonAtoms otherCandidateTag) filters)
+                    Nothing -> sum (fmap (jsonAtoms otherCandidateTag) (concatMap slotFilters (keyed "targetSlots"))) + sum (fmap (edicts . Pair.value) nonSlot)
+            Value.String _ -> 0
+            Value.Null _ -> 0
+            Value.Boolean _ -> 0
+            Value.Number _ -> 0
+          held = edicts encoded
+       in (held, jsonAtoms otherCandidateTag encoded - held)
 
 -- CR 701.3a is answerable only where an attach FRAMES the match, and
 -- Filter.CanHostSubject is vacuously False in every other Filter position. A card
@@ -929,7 +933,7 @@ otherCandidateCounts card =
 canHostSubjectOffends :: CardSpec.Surveyed -> Bool
 canHostSubjectOffends card =
   let (framed, unframedCount) = canHostSubjectCounts card
-   in unframedCount /= 0 || framed + unframedCount /= jsonAtoms (Text.pack "CanHostSubject") (CardSpec.surveyedEncoding card)
+   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms (Text.pack "CanHostSubject") card
 
 -- jsonAtoms narrowed from a whole face to ONE Filter position of it. The atom
 -- this is asked about carries a payload (a SlotName), so counting the tag by hand
@@ -970,7 +974,7 @@ canAttachToSubjectCounts card =
 canAttachToSubjectOffends :: CardSpec.Surveyed -> Bool
 canAttachToSubjectOffends card =
   let (framed, unframedCount) = canAttachToSubjectCounts card
-   in unframedCount /= 0 || framed + unframedCount /= jsonAtoms canAttachToSubjectTag (CardSpec.surveyedEncoding card)
+   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms canAttachToSubjectTag card
 
 -- The CR 303.4f entry-host tag, spelled once.
 hasEntryHostTag :: Text.Text
@@ -989,7 +993,7 @@ hasEntryHostCounts card =
 hasEntryHostOffends :: CardSpec.Surveyed -> Bool
 hasEntryHostOffends card =
   let (framed, unframedCount) = hasEntryHostCounts card
-   in unframedCount /= 0 || framed + unframedCount /= jsonAtoms hasEntryHostTag (CardSpec.surveyedEncoding card)
+   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms hasEntryHostTag card
 
 -- The CR 603.4 could-target tag, spelled once.
 couldBeTargetedByTag :: Text.Text
@@ -1011,7 +1015,7 @@ couldBeTargetedByCounts card =
 couldBeTargetedByOffends :: CardSpec.Surveyed -> Bool
 couldBeTargetedByOffends card =
   let (framed, unframedCount) = couldBeTargetedByCounts card
-   in unframedCount /= 0 || framed + unframedCount /= jsonAtoms couldBeTargetedByTag (CardSpec.surveyedEncoding card)
+   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms couldBeTargetedByTag card
 
 -- The CR 205.2a subject's-host tag, spelled once.
 hostOfSubjectCardTypeTag :: Text.Text
@@ -1045,7 +1049,7 @@ hostOfSubjectCardTypeCounts card =
 hostOfSubjectCardTypeOffends :: CardSpec.Surveyed -> Bool
 hostOfSubjectCardTypeOffends card =
   let (framed, unframedCount) = hostOfSubjectCardTypeCounts card
-   in unframedCount /= 0 || framed + unframedCount /= jsonAtoms hostOfSubjectCardTypeTag (CardSpec.surveyedEncoding card)
+   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms hostOfSubjectCardTypeTag card
 
 -- The CR 201.4 chosen-name tag, spelled once.
 hasChosenNameTag :: Text.Text
@@ -1108,7 +1112,7 @@ hasChosenNameCounts card =
 hasChosenNameOffends :: CardSpec.Surveyed -> Bool
 hasChosenNameOffends card =
   let (framed, elsewhere) = hasChosenNameCounts card
-   in elsewhere /= 0 || framed + elsewhere /= jsonAtoms hasChosenNameTag (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms hasChosenNameTag card
 
 -- The CR 607.2d chosen-colour and chosen-subtype tags, spelled once.
 hasChosenColorTag :: Text.Text
@@ -1148,29 +1152,31 @@ hasChosenCardTypeTag = Text.pack "HasChosenCardType"
 -- EntryRewrite.ChooseQuality): the same live choice, whoever made it, so a
 -- mana ability's AddMana count reads it (Three Tree City's scenario).
 chosenValueCounts :: (CardSpec.Framing -> Bool) -> (ChosenQuality.ChosenQuality -> Bool) -> Text.Text -> CardSpec.Surveyed -> (Int, Int)
-chosenValueCounts admitted answers tag card =
-  let total keep pairs = sum (fmap (\(_, f) -> filterAtoms tag f) (filter (keep . fst) pairs))
-      spellPairs = CardSpec.modalFilters (Face.spell (CardSpec.surveyedFace card))
-      paying = filter (any (\family -> answers (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat family Nothing)) . Behold.chosenType) (castBeholds (CardSpec.surveyedFace card))
-      untargeted modal = modal {Modal.modes = fmap (\mode -> Mode.MkMode (Mode.clauses mode) Map.empty) (Modal.modes modal)}
-      answered =
-        if null paying
-          then afterChoice answers (Face.spell (CardSpec.surveyedFace card))
-          else CardSpec.modalFilters (untargeted (Face.spell (CardSpec.surveyedFace card)))
-      inCost = sum (fmap (filterAtoms tag . Behold.whichObjects) paying)
-      inSpell = total admitted spellPairs - total admitted answered - inCost
-      abilityModals = fmap TriggeredAbility.modal (Face.triggeredAbilities (CardSpec.surveyedFace card)) <> fmap ActivatedAbility.modal (Face.activatedAbilities (CardSpec.surveyedFace card))
-      -- A keyword's own filter is read off the keyword long after the
-      -- resolution, so the choice answers it only where it is baked
-      -- (grantedChosen).
-      enteredChoosing = any (enteringChoice answers . PrintedReplacement.effect) (Face.replacementEffects (CardSpec.surveyedFace card))
-      abilityAnswered = if enteredChoosing then CardSpec.modalFilters else afterChoice answers
-      inAbility = total (\framing -> not (admitted framing) && framing /= CardSpec.KeywordFramed) (concatMap abilityAnswered abilityModals)
-      -- Unframed alone, where an ability admits more: a spell that has
-      -- resolved leaves no source for a stored position to read later.
-      unframedInSpell = total (\framing -> not (admitted framing) && elem framing [CardSpec.Unframed, CardSpec.SlotPoolFramed]) (afterChoice answers (Face.spell (CardSpec.surveyedFace card)))
-      answerable = inAbility + unframedInSpell
-   in (total admitted (CardSpec.surveyedFilters card) - inSpell + answerable, total (not . admitted) (CardSpec.surveyedFilters card) + inSpell - answerable)
+chosenValueCounts admitted answers tag card
+  | CardSpec.surveyedAtoms tag card == 0 = (0, 0)
+  | otherwise =
+      let total keep pairs = sum (fmap (\(_, f) -> filterAtoms tag f) (filter (keep . fst) pairs))
+          spellPairs = CardSpec.modalFilters (Face.spell (CardSpec.surveyedFace card))
+          paying = filter (any (\family -> answers (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat family Nothing)) . Behold.chosenType) (castBeholds (CardSpec.surveyedFace card))
+          untargeted modal = modal {Modal.modes = fmap (\mode -> Mode.MkMode (Mode.clauses mode) Map.empty) (Modal.modes modal)}
+          answered =
+            if null paying
+              then afterChoice answers (Face.spell (CardSpec.surveyedFace card))
+              else CardSpec.modalFilters (untargeted (Face.spell (CardSpec.surveyedFace card)))
+          inCost = sum (fmap (filterAtoms tag . Behold.whichObjects) paying)
+          inSpell = total admitted spellPairs - total admitted answered - inCost
+          abilityModals = fmap TriggeredAbility.modal (Face.triggeredAbilities (CardSpec.surveyedFace card)) <> fmap ActivatedAbility.modal (Face.activatedAbilities (CardSpec.surveyedFace card))
+          -- A keyword's own filter is read off the keyword long after the
+          -- resolution, so the choice answers it only where it is baked
+          -- (grantedChosen).
+          enteredChoosing = any (enteringChoice answers . PrintedReplacement.effect) (Face.replacementEffects (CardSpec.surveyedFace card))
+          abilityAnswered = if enteredChoosing then CardSpec.modalFilters else afterChoice answers
+          inAbility = total (\framing -> not (admitted framing) && framing /= CardSpec.KeywordFramed) (concatMap abilityAnswered abilityModals)
+          -- Unframed alone, where an ability admits more: a spell that has
+          -- resolved leaves no source for a stored position to read later.
+          unframedInSpell = total (\framing -> not (admitted framing) && elem framing [CardSpec.Unframed, CardSpec.SlotPoolFramed]) (afterChoice answers (Face.spell (CardSpec.surveyedFace card)))
+          answerable = inAbility + unframedInSpell
+       in (total admitted (CardSpec.surveyedFilters card) - inSpell + answerable, total (not . admitted) (CardSpec.surveyedFilters card) + inSpell - answerable)
 
 -- Whether this replacement is CR 614.1c's "as this enters, choose" whose
 -- choice answers the atom.
@@ -1333,7 +1339,7 @@ isLastExiledWithSourceCounts = chosenValueCounts (== CardSpec.ManaRestrictionFra
 chosenValueOffends :: (CardSpec.Surveyed -> (Int, Int)) -> Text.Text -> CardSpec.Surveyed -> Bool
 chosenValueOffends counts tag card =
   let (framed, elsewhere) = counts card
-   in elsewhere /= 0 || framed + elsewhere /= jsonAtoms tag (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms tag card
 
 -- The CR 702.16k chosen-player tag, spelled once.
 ofChosenPlayerTag :: Text.Text
@@ -1395,7 +1401,7 @@ carrierCounts tag card =
 carrierOffends :: Text.Text -> CardSpec.Surveyed -> Bool
 carrierOffends tag card =
   let (framed, elsewhere) = carrierCounts tag card
-   in elsewhere /= 0 || framed + elsewhere /= jsonAtoms tag (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms tag card
 
 -- How many atoms tagged `tag` in an encoding decode to one `wanted` admits:
 -- an anchored atom's trait and anchor are what tell its readings apart, and a
@@ -1623,7 +1629,7 @@ ofBoundCounts card =
 ofBoundOffends :: CardSpec.Surveyed -> Bool
 ofBoundOffends card =
   let (framed, elsewhere) = ofBoundCounts card
-   in elsewhere /= 0 || framed + elsewhere /= jsonAtoms ofBoundTag (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms ofBoundTag card
 
 -- How many CR 110.2 shared-controller atoms under this hop an encoding holds:
 -- the tag is shared, and the hop is what tells the two lints' atoms apart.
@@ -1747,7 +1753,7 @@ hostFramed framing = case framing of
 hostOfSourceOffends :: CardSpec.Surveyed -> Bool
 hostOfSourceOffends card =
   let (framed, elsewhere) = hostOfSourceCounts card
-   in elsewhere /= 0 || framed + elsewhere /= jsonAtoms hostOfSourceTag (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms hostOfSourceTag card
 
 -- The two atoms reading a ControllerRelation, by tag, and the relation each
 -- carries.
@@ -1762,6 +1768,10 @@ relationAtoms =
 relationAtomsIn :: (ControllerRelation.ControllerRelation -> Bool) -> Value.Value -> Int
 relationAtomsIn wanted value = sum [decodedAtoms tag (maybe False wanted . relationOf) value | (tag, relationOf) <- relationAtoms]
 
+-- Whether a face's encoding writes any of relationAtoms' tags.
+holdsRelationAtoms :: CardSpec.Surveyed -> Bool
+holdsRelationAtoms card = any (\(tag, _) -> CardSpec.surveyedAtoms (Text.pack tag) card /= 0) relationAtoms
+
 -- The relations read off the source (Filter.Context's sourcePlayers).
 sourceRelation :: ControllerRelation.ControllerRelation -> Bool
 sourceRelation rel = case rel of
@@ -1771,25 +1781,28 @@ sourceRelation rel = case rel of
 -- How many sourceRelation atoms (IsAttackingPlayer, HeldBy) this card asks
 -- where `sourceFramed` admits them, and how many elsewhere.
 enchantedAttackedCounts :: CardSpec.Surveyed -> (Int, Int)
-enchantedAttackedCounts card =
-  let atoms framing = sum [relationAtomsIn sourceRelation (atomJson f) | (position, f) <- CardSpec.surveyedFilters card, framing position]
-   in (atoms sourceFramed, atoms (not . sourceFramed))
+enchantedAttackedCounts card
+  | not (holdsRelationAtoms card) = (0, 0)
+  | otherwise =
+      let atoms framing = sum [relationAtomsIn sourceRelation (atomJson f) | (position, f) <- CardSpec.surveyedFilters card, framing position]
+       in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- The atom asked outside `sourceFramed`, the traversal and the codec disagreeing
 -- about how many the card holds (hostOfSourceOffends' fence), a relation
 -- naming a resolution's players, or an attacked player to someone's left.
 attackedPlayerOffends :: CardSpec.Surveyed -> Bool
 attackedPlayerOffends card =
-  let (framed, elsewhere) = enchantedAttackedCounts card
-      encoded = CardSpec.surveyedEncoding card
-      baked rel = case rel of
-        ControllerRelation.InSlot _ -> True
-        ControllerRelation.Among _ -> True
-        _ -> False
-   in elsewhere /= 0
-        || framed + elsewhere /= relationAtomsIn sourceRelation encoded
-        || relationAtomsIn baked encoded /= 0
-        || decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf _) -> True; _ -> False) encoded /= 0
+  holdsRelationAtoms card
+    && let (framed, elsewhere) = enchantedAttackedCounts card
+           encoded = CardSpec.surveyedEncoding card
+           baked rel = case rel of
+             ControllerRelation.InSlot _ -> True
+             ControllerRelation.Among _ -> True
+             _ -> False
+        in elsewhere /= 0
+             || framed + elsewhere /= relationAtomsIn sourceRelation encoded
+             || relationAtomsIn baked encoded /= 0
+             || decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.LeftOf _) -> True; _ -> False) encoded /= 0
 
 -- The pools Parun.Engine.SourceContext.framedWith fills as Filter.Shares
 -- anchors them, in an encoding: Anchor.AnyObject's ExiledCards (CR 406.1,
@@ -1832,7 +1845,7 @@ heldByMatchingCounts card =
 heldByMatchingOffends :: CardSpec.Surveyed -> Bool
 heldByMatchingOffends card =
   let (framed, elsewhere) = heldByMatchingCounts card
-   in elsewhere /= 0 || framed + elsewhere /= jsonAtoms (Text.pack "HeldByMatching") (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedAtoms (Text.pack "HeldByMatching") card
 
 -- How many atoms aimed at a quantity's object an encoding carries:
 -- Filter.IsEvaluated by tag, and Filter.Shares and Filter.IsAttachedTo at the
@@ -1932,7 +1945,7 @@ isBoundCounts card =
 isBoundOffends :: CardSpec.Surveyed -> Bool
 isBoundOffends card =
   let (wished, elsewhere) = isBoundCounts card
-   in wished /= 0 || wished + elsewhere /= jsonAtoms isBoundTag (CardSpec.surveyedEncoding card)
+   in wished /= 0 || wished + elsewhere /= CardSpec.surveyedAtoms isBoundTag card
 
 -- The CR 601.2b per-keyword tally's codec tag, spelled once.
 timesPaidTag :: Text.Text
@@ -3912,7 +3925,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         outsideIn e needle c = let (p, w, t, i, a, l, r, h) = admittedIn e needle c in occurrences needle e - p - w - t - i - a - l - r - h
         admitted needle c = admittedIn (encoded c) needle c
         outside needle c = outsideIn (encoded c) needle c
-        strays c = let e = encoded c in filter (\needle -> outsideIn e needle c /= 0) needles
+        strays c = let e = encoded c in filter (\needle -> CardSpec.surveyedMayHold needle c && outsideIn e needle c /= 0) needles
         offenders = [(needle, S.nameOf (Printing.card p)) | (p, faces) <- pool, needle <- concatMap strays faces]
     Spec.assertEqWith s "the atoms are written only where the source is filled" offenders []
     -- NOT vacuous: each admitted position has its author, and each is accepted.
@@ -3925,6 +3938,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "the Djinn's is in a wish, the Kami's in a trigger condition, the Handler's pairwise, the Giant's in a target slot"
       (fmap (\p -> (admitted ofSource (CardSpec.survey (S.combinedFace p)), outside ofSource (CardSpec.survey (S.combinedFace p)))) [djinn, kami, spitfire, giant])
       [((0, 1, 0, 0, 0, 0, 0, 0), 0), ((0, 0, 1, 0, 0, 0, 0, 0), 0), ((1, 0, 0, 0, 0, 0, 0, 0), 0), ((0, 0, 0, 1, 0, 0, 0, 0), 0)]
+    Spec.assertBool s (all (CardSpec.surveyedMayHold ofSource . CardSpec.survey . S.combinedFace) [djinn, kami, spitfire, giant]) "and the sweep reads each of them"
     halls <- S.printingOf s registry "Dream Halls"
     let sameColor = atomJson (Filter.Type.Shares Trait.Color Anchor.Source)
     Spec.assertEqWith s "Dream Halls' is in an alternative cost's payment" (admitted sameColor (CardSpec.survey (S.combinedFace halls)), outside sameColor (CardSpec.survey (S.combinedFace halls))) ((0, 0, 0, 0, 1, 0, 0, 0), 0)
@@ -4082,7 +4096,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 400.7 no card asks what its source was before its move outside the positions that fill it" $ do
     let atoms = jsonAtoms (Text.pack "BecameSource")
         admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]]
-        outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
+        outside c = CardSpec.surveyedAtoms (Text.pack "BecameSource") c - admitted c
         offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's earlier incarnation is filled" (fmap (S.nameOf . Printing.card) offenders) []
     alania <- S.printingOf s registry "Alania, Divergent Storm"
@@ -4146,7 +4160,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . onItsAttack) (Face.triggeredAbilities c)} in atoms bare - inSlots bare
         -- Only a face whose encoding holds the atom can hold it elsewhere.
-        offenders = fmap fst (filter (any (\c -> occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
+        offenders = fmap fst (filter (any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
     -- Four legs of anti-vacuity, because the narrowing above could hide a real
     -- offender by blinding the counter rather than by being true.
@@ -4231,7 +4245,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         atoms c = occurrences needle (CardSpec.encodeFace c)
         elsewhere c = atoms c {Face.combatRestrictions = []}
         -- Only a face whose encoding holds the atom can hold it elsewhere.
-        offenders = fmap fst (filter (any (\c -> occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
+        offenders = fmap fst (filter (any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is a gate's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Vantress Gargoyle's gate carries the atom and is accepted, the
     -- same atom planted in a player target slot is an offence, and Cmdr. Troi's
@@ -4274,7 +4288,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 603.2 no card writes HeldByPlayer" $ do
     let atomsIn = jsonAtoms (Text.pack "HeldByPlayer")
         atoms = atomsIn . CardSpec.encodeFace
-        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
+        offenders = fmap fst (filter (any ((/= 0) . CardSpec.surveyedAtoms (Text.pack "HeldByPlayer")) . snd) pool)
     Spec.assertEqWith s "the baked atom is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweep's reason: the same counter over a
     -- hand-built face carrying the atom in a target slot finds it.
@@ -4358,7 +4372,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 601.2c no card writes ZoneScope.BoundPlayer" $ do
     let atomsIn = jsonAtoms (Text.pack "BoundPlayer")
         atoms = atomsIn . CardSpec.encodeFace
-        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
+        offenders = fmap fst (filter (any ((/= 0) . CardSpec.surveyedAtoms (Text.pack "BoundPlayer")) . snd) pool)
     Spec.assertEqWith s "the baked scope is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     piker <- S.printingOf s registry "Goblin Piker"
     let targetSlot = TargetSlot.required (Pool.CardsInGraveyard (ZoneScope.BoundPlayer (PlayerId.MkPlayerId 1))) Nothing
@@ -4375,7 +4389,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 702.119c no card writes IsObject" $ do
     let atomsIn = jsonAtoms (Text.pack "IsObject")
         atoms = atomsIn . CardSpec.encodeFace
-        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
+        offenders = fmap fst (filter (any ((/= 0) . CardSpec.surveyedAtoms (Text.pack "IsObject")) . snd) pool)
     Spec.assertEqWith s "the baked atom is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweep's reason.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4395,7 +4409,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 702.16i no card writes OfSpecificPlayer" $ do
     let atomsIn = jsonAtoms (Text.pack "OfSpecificPlayer")
         atoms = atomsIn . CardSpec.encodeFace
-        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
+        offenders = fmap fst (filter (any ((/= 0) . CardSpec.surveyedAtoms (Text.pack "OfSpecificPlayer")) . snd) pool)
     Spec.assertEqWith s "the baked atom is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweep's reason.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4480,7 +4494,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 611.2a no card writes a CardCast duration" $ do
     let atomsIn = jsonAtoms (Text.pack "CardCast")
         atoms = atomsIn . CardSpec.encodeFace
-        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
+        offenders = fmap fst (filter (any ((/= 0) . CardSpec.surveyedAtoms (Text.pack "CardCast")) . snd) pool)
     Spec.assertEqWith s "the baked event is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweeps' reason.
     piker <- S.printingOf s registry "Goblin Piker"

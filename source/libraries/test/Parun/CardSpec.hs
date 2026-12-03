@@ -61,6 +61,10 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Subtype as SubtypeEngine
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Json.Array as Array
+import qualified Parun.Json.Object as Object
+import qualified Parun.Json.Pair as Pair
+import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Registry as Registry
@@ -6581,7 +6585,9 @@ anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = any p . Card.Type.faces
 
 -- A face beside the walks the pool-wide lints share: its cardFilters, its
--- encoding, its effects and its replacement effects.
+-- encoding, its encoding's string leaves counted, its effects, its
+-- replacement effects, the faces it mints and the slots it and they declare
+-- and bind.
 -- Gathering them is most of what a lint costs, so the pool's are gathered once
 -- ('surveyedPool'), each field when a case first reads it, and every case reads
 -- those; a lint's proof on a face it doctored surveys that face itself.
@@ -6589,9 +6595,13 @@ data Surveyed = MkSurveyed
   { surveyedFace :: Face.Face Card.Type.Card,
     surveyedFilters :: [(Framing, Filter.Type.Filter Keyword.Keyword)],
     surveyedEncoding :: Value.Value,
+    surveyedStrings :: Map.Map Text.Text Int,
     surveyedResolutionEffects :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)],
     surveyedAuthoredEffects :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)],
-    surveyedReplacementEffects :: [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+    surveyedReplacementEffects :: [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))],
+    surveyedMinted :: [Face.Face Card.Type.Card],
+    surveyedDeclaredTargetSlots :: Set.Set SlotName.SlotName,
+    surveyedBoundSlots :: Set.Set SlotName.SlotName
   }
 
 survey :: Face.Face Card.Type.Card -> Surveyed
@@ -6599,11 +6609,44 @@ survey card =
   MkSurveyed
     { surveyedFace = card,
       surveyedFilters = cardFilters card,
-      surveyedEncoding = encodeFace card,
+      surveyedEncoding = encoded,
+      surveyedStrings = stringLeaves encoded,
       surveyedResolutionEffects = cardResolutionEffects card,
       surveyedAuthoredEffects = cardAuthoredEffects card,
-      surveyedReplacementEffects = cardReplacementEffects card
+      surveyedReplacementEffects = cardReplacementEffects card,
+      surveyedMinted = mintedFaces card,
+      surveyedDeclaredTargetSlots = declaredTargetSlots card,
+      surveyedBoundSlots = boundSlots card
     }
+  where
+    encoded = encodeFace card
+
+-- How many times each string sits in this encoding as a value, never a key.
+stringLeaves :: Value.Value -> Map.Map Text.Text Int
+stringLeaves = go Map.empty
+  where
+    go acc value = case value of
+      Value.String t -> Map.insertWith (+) (String.unwrap t) 1 acc
+      Value.Array a -> Foldable.foldl' go acc (Array.unwrap a)
+      Value.Object o -> Foldable.foldl' (\m pair -> go m (Pair.value pair)) acc (Object.unwrap o)
+      Value.Null _ -> acc
+      Value.Boolean _ -> acc
+      Value.Number _ -> acc
+
+-- How many times a string sits in a face's encoding as a value: an atom's
+-- codec tag, counted as FilterPositionLintSpec.jsonAtoms counts it.
+surveyedAtoms :: Text.Text -> Surveyed -> Int
+surveyedAtoms tag = Map.findWithDefault 0 tag . surveyedStrings
+
+-- Whether a face's encoding can hold this value somewhere: every string the
+-- value carries, as often as it carries it. A needle it fails occurs nowhere.
+surveyedMayHold :: Value.Value -> Surveyed -> Bool
+surveyedMayHold needle card = and (Map.mapWithKey (\t n -> surveyedAtoms t card >= n) (stringLeaves needle))
+
+-- A walk of a face's encoding that counts only what sits under that string,
+-- skipped where the encoding never writes it.
+surveyedWalk :: Text.Text -> (Value.Value -> Int) -> Surveyed -> Int
+surveyedWalk tag walk card = if surveyedAtoms tag card == 0 then 0 else walk (surveyedEncoding card)
 
 -- A face as card JSON spells it.
 encodeFace :: Face.Face Card.Type.Card -> Value.Value
@@ -6619,6 +6662,10 @@ surveyedPool loaded = [(Printing.ofCard card, fmap survey (Foldable.toList (Card
 -- their own text, against what their own object binds rather than the minter's.
 anyFaceOrMinted :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFaceOrMinted p = anyFace (any p . withMinted)
+
+-- anyFaceOrMinted over a printing's surveyed faces.
+anySurveyedOrMinted :: (Face.Face Card.Type.Card -> Bool) -> [Surveyed] -> Bool
+anySurveyedOrMinted p = any (\c -> p (surveyedFace c) || any p (surveyedMinted c))
 
 -- A one-faced spell whose only text mints a face through `mint`, and the
 -- fixture the minted-face self-tests misauthor: whatever the minted face
@@ -6661,7 +6708,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Over withMinted: a conjured card is cast like a printed one (CR 601.2), so
   -- its spell owes the same equality against its own costs.
   Spec.it s "every mode's slot reads equal its declared slots" $ do
-    ps <- S.allPrintings s corpus
     let -- What CASTING binds rather than a target slot declaring it, subtracted
         -- from the READ side. It cannot be added to the declared side instead:
         -- the "no reserved binding slot is ever a declared target slot" sweep
@@ -6767,7 +6813,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   else Set.singleton Binding.printedAlternativeCost
            in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, tapped, recorded, chooser, alternative, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
-        offenders = filter (sweeps . Printing.card) ps
+        offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
         slot = SlotName.MkSlotName (Text.pack "creature")
         conjuredReading declared = (vanillaFace "Conjured" instantLine) {Face.spell = lintModal [Effect.Tap (Tap.plain (ObjectRef.InSlot slot))] declared}
     Spec.assertEqWith s "no dangling or unused slots" (fmap (S.nameOf . Printing.card) offenders) []
@@ -7048,11 +7094,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- and o:"win those flips", 2026-11-30); a stated win on every flip would loop
   -- an until-loss flip (CR 104.4b).
   Spec.it s "a stated coin flip is the turn's first" $ do
-    ps <- S.allPrintings s corpus
     let offends = cardWritesPlayerEffect $ \effect -> case effect of
           PlayerEffect.StateCoinFlip statement -> not (StatedFlip.firstEachTurn statement)
           _ -> False
-    Spec.assertEqWith s "no card states a coin flip outside the turn's first" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted offends . Printing.card) ps)) []
+    Spec.assertEqWith s "no card states a coin flip outside the turn's first" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
     edgar <- S.printingOf s registry "Edgar, King of Figaro"
     let face = S.combinedFace edgar
         everyFlip effect = case effect of
@@ -7476,8 +7521,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (entersTargetFilterReadsX doctored) "its AmountInSlot X is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace entersTargetFilterReadsX . Printing.card) ps)) []
   Spec.it s "CR 119.9 no card names an entrant for a life gain" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no entrant under GainingLife" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardGainingLifeNamesEntrant . Printing.card) ps)) []
+    Spec.assertEqWith s "no entrant under GainingLife" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardGainingLifeNamesEntrant . snd) pool)) []
   -- And the rejecting direction, against Teysa Karlov misauthored on purpose.
   Spec.it s "the lint itself catches an entrant under GainingLife" $ do
     teysa <- S.printingOf s registry "Teysa Karlov"
@@ -7492,8 +7536,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardGainingLifeNamesEntrant doctored) "her creature entrant under GainingLife is rejected"
   -- Unprinted: an attack that doesn't cause abilities to trigger: the corpus half.
   Spec.it s "CR 508.3 no card keeps an attack from causing abilities to trigger" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no NoTrigger under Attacking" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardSilencesAttack . Printing.card) ps)) []
+    Spec.assertEqWith s "no NoTrigger under Attacking" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesAttack . snd) pool)) []
   -- And the rejecting direction, against Hushbringer misauthored on purpose.
   Spec.it s "the lint itself catches an attack that doesn't cause abilities to trigger" $ do
     hushbringer <- S.printingOf s registry "Hushbringer"
@@ -7507,8 +7550,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardSilencesAttack face)) "Hushbringer's creatures entering or dying are accepted"
     Spec.assertBool s (cardSilencesAttack doctored) "its creatures attacking without triggering are rejected"
   Spec.it s "CR 309.2c no bearer filter reaches a dungeon card unless it names one" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no bearers reaching a dungeon" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardBearersReachDungeon . Printing.card) ps)) []
+    Spec.assertEqWith s "no bearers reaching a dungeon" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersReachDungeon . snd) pool)) []
   -- And the rejecting direction, against Fractured Realm misauthored on purpose.
   Spec.it s "the lint itself catches a bearer filter reaching a dungeon card" $ do
     room <- S.printingOf s registry "Mirror Room"
@@ -7523,8 +7565,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardBearersReachDungeon doctored) "its bearers widened to every object are rejected"
   -- Unprinted: a counter bar on a permanent: the corpus half.
   Spec.it s "barsAdditional only on a player pattern" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no bar reaching a permanent" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardBarsPermanentCounters . Printing.card) ps)) []
+    Spec.assertEqWith s "no bar reaching a permanent" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBarsPermanentCounters . snd) pool)) []
   -- And the rejecting direction, against Melira, the Living Cure misauthored on purpose.
   Spec.it s "the lint itself catches a bar on a pattern reaching a permanent" $ do
     melira <- S.printingOf s registry "Melira, the Living Cure"
@@ -7538,8 +7579,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Unprinted: a cast limit reading a quality an announcement could move,
   -- which prohibitsCasting judges without a CR 601.3a lookahead: the corpus half.
   Spec.it s "no card's cast limit reads a quality its announcement could move" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no movable cast limit" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardCastLimitMovable . Printing.card) ps)) []
+    Spec.assertEqWith s "no movable cast limit" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardCastLimitMovable . snd) pool)) []
   -- And the rejecting direction, against Phyrexian Censor misauthored on purpose.
   Spec.it s "the lint itself catches a cast limit reading mana value" $ do
     censor <- S.printingOf s registry "Phyrexian Censor"
@@ -7553,8 +7593,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Unprinted: a cast limit counted from now outside a resolution's "this
   -- turn", or baked by card data: the corpus half.
   Spec.it s "no card counts a cast limit from now outside a resolution" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no cast limit counted out of turn" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardCastLimitCountedOutOfTurn . Printing.card) ps)) []
+    Spec.assertEqWith s "no cast limit counted out of turn" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardCastLimitCountedOutOfTurn . snd) pool)) []
   -- And the rejecting direction, against Rule of Law and Irencrag Feat
   -- misauthored on purpose.
   Spec.it s "the lint itself catches a cast limit counted from now out of turn, or baked" $ do
@@ -7580,11 +7619,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- restriction differs (Parun.Engine.Mana's routeAccess and meetRestriction):
   -- the corpus half.
   Spec.it s "CR 106.6 no card writes a tap-for-mana grant naming activations, or a second restriction" $ do
-    ps <- S.allPrintings s corpus
-    let faces = concatMap (concatMap withMinted . Card.Type.faces . Printing.card) ps
-        naming = anyFaceOrMinted (any (maybe False tapForManaNamesActivations) . cardTapForManaRestrictions) . Printing.card
+    let faces = concatMap (\c -> surveyedFace c : surveyedMinted c) (concatMap snd pool)
+        naming = anySurveyedOrMinted (any (maybe False tapForManaNamesActivations) . cardTapForManaRestrictions) . snd
+    Spec.assertBool s (not (all (all (null . surveyedMinted) . snd) pool)) "the pool mints faces"
     Spec.assertBool s (not (all (null . cardTapForManaRestrictions) faces)) "the pool has a tap-for-mana grant"
-    Spec.assertEqWith s "no grant naming activations" (fmap (S.nameOf . Printing.card) (filter naming ps)) []
+    Spec.assertEqWith s "no grant naming activations" (fmap (S.nameOf . Printing.card . fst) (filter naming pool)) []
     Spec.assertBool s (not (tapForManaRestrictionsDiffer faces)) "the pool's grants carry one restriction"
   -- And the rejecting direction, against Piracy misauthored on purpose.
   Spec.it s "the lint itself catches a tap-for-mana grant naming activations, and a second restriction" $ do
@@ -8496,9 +8535,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- the sweep directly. See mintedFaces; the self-test below is what proves that
   -- half, since no card in the pool offends in either position.
   Spec.it s "no reserved binding slot is ever a declared target slot" $ do
-    ps <- S.allPrintings s corpus
-    let offends = not . Set.null . reservedDeclarations
-        offenders = filter (anyFace offends . Printing.card) ps
+    let offends = not . Set.null . Set.intersection reservedSlots . surveyedDeclaredTargetSlots
+        offenders = fmap fst (filter (any offends . snd) pool)
     Spec.assertEqWith s "no card declares a reserved slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 700.2d: Parun.Engine.Modal.instanceSlot derives the slot a REPEATED mode's
   -- later instances fill by suffixing '#' and the occurrence, which is only a
@@ -8506,13 +8544,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- than asserted -- the two sweeps above cover the names the ENGINE reserves,
   -- and this covers the shape it derives.
   Spec.it s "no declared or bound slot name contains the instance separator" $ do
-    ps <- S.allPrintings s corpus
     let hash = Text.pack "#"
         offends face =
-          any (Text.isInfixOf hash . SlotName.unwrap) (Set.union (declaredTargetSlots face) (boundSlots face))
-        offenders = filter (anyFace offends . Printing.card) ps
+          any (Text.isInfixOf hash . SlotName.unwrap) (Set.union (surveyedDeclaredTargetSlots face) (surveyedBoundSlots face))
+        offenders = fmap fst (filter (any offends . snd) pool)
     Spec.assertEqWith s "no card names a slot containing '#'" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the pool declares slots at all, and the check really rejects.
+    Spec.assertBool s (not (all (all (Set.null . surveyedDeclaredTargetSlots) . snd) pool)) "the pool declares slots"
     Spec.assertBool
       s
       (Text.isInfixOf hash (SlotName.unwrap (Modal.instanceSlot (ModeInstance.MkModeInstance 0 (ModeIndex.MkModeIndex 0) 1 False) (SlotName.MkSlotName (Text.pack "creature")))))
@@ -8526,13 +8564,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- SCOPE: the declaration sweep's, exactly -- every face the card prints, and
   -- every face it mints.
   Spec.it s "no reserved binding slot is ever bound by a card" $ do
-    ps <- S.allPrintings s corpus
-    let offends = not . Set.null . reservedBindings
-        offenders = filter (anyFace offends . Printing.card) ps
+    let offends = not . Set.null . Set.intersection reservedSlots . surveyedBoundSlots
+        offenders = fmap fst (filter (any offends . snd) pool)
     Spec.assertEqWith s "no card binds a reserved slot" (fmap (S.nameOf . Printing.card) offenders) []
     -- Guards the sweep against passing vacuously, in both the ways it could.
     -- The pool binds slots at all:
-    let poolBinds = Set.unions (concatMap (overFaces (pure . boundSlots) . Printing.card) ps)
+    let poolBinds = Set.unions (fmap surveyedBoundSlots (concatMap snd pool))
     Spec.assertBool s (not (Set.null poolBinds)) "the pool binds slots"
     -- and the sweep reaches an ABILITY's binds, not just a spell mode's. Bane
     -- of Progress binds the count of what it destroyed from a triggered
