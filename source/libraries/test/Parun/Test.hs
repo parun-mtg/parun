@@ -1246,7 +1246,10 @@ spec :: (Stack.HasCallStack, MonadIO.MonadIO n) => Spec.Spec IO n -> DataRoot.Da
 spec s dataRoot reference corpus = do
   let registry :: Registry.Registry IO
       registry = Registry.hoist (pure . Identity.runIdentity) reference
-  Parun.AbilitySlotLintSpec.spec s registry corpus
+      -- The pool-wide lints' shared survey: a thunk, each face's walks forced
+      -- by whichever case reads them first.
+      pool = Parun.CardSpec.surveyedPool corpus
+  Parun.AbilitySlotLintSpec.spec s registry corpus pool
   Parun.ActivateSpec.spec s registry
   Parun.ActivationProhibitionSpec.spec s registry
   Parun.AdventureSpec.spec s registry
@@ -1263,7 +1266,7 @@ spec s dataRoot reference corpus = do
   Parun.Benchmark.HarnessSpec.spec s
   Parun.BindingSpec.spec s
   Parun.BoardEffectSpec.spec s registry
-  Parun.CardSpec.spec s dataRoot registry corpus
+  Parun.CardSpec.spec s dataRoot registry corpus pool
   Parun.CardsSpec.spec s dataRoot
   Parun.CardTriggerSpec.spec s registry
   Parun.CaseSpec.spec s registry
@@ -2288,7 +2291,7 @@ spec s dataRoot reference corpus = do
   Parun.DriverSpec.spec s registry
   Parun.DungeonSpec.spec s registry
   Parun.EarthbendSpec.spec s registry
-  Parun.EffectLintSpec.spec s registry corpus
+  Parun.EffectLintSpec.spec s registry corpus pool
   Parun.EmperorSpec.spec s registry
   Parun.EngineSpec.spec s registry
   Parun.EntropySpec.spec s
@@ -2320,7 +2323,7 @@ spec s dataRoot reference corpus = do
   Parun.Extra.TextSpec.spec s
   Parun.Extra.Word8Spec.spec s
   Parun.FaceDownSpec.spec s registry
-  Parun.FilterPositionLintSpec.spec s registry corpus
+  Parun.FilterPositionLintSpec.spec s registry corpus pool
   Parun.FilterSpec.spec s
   Parun.FlipSpec.spec s registry
   Parun.ForageSpec.spec s registry

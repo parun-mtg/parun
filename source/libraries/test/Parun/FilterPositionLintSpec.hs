@@ -21,7 +21,6 @@ import qualified GHC.Stack as Stack
 import qualified Parun.CardSpec as CardSpec
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardType as CardType.Codec
-import qualified Parun.Codec.Face as Face.Codec
 import qualified Parun.Codec.Filter as Filter.Codec
 import qualified Parun.Codec.GrantedAbility as GrantedAbility.Codec
 import qualified Parun.Codec.Keyword as Keyword.Codec
@@ -273,12 +272,12 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- The zone set of every search a face authors (CR 701.23a). A wildcard rather
 -- than one arm per effect, as storedPlayerScope takes: Parun.Types.Effect is the
 -- open half's alphabet, and a new opcode is not a new search.
-searchZoneSets :: Face.Face Card.Type.Card -> [Set.Set Zone.Zone]
+searchZoneSets :: CardSpec.Surveyed -> [Set.Set Zone.Zone]
 searchZoneSets =
   let zonesOf effect = case effect of
         Effect.Search search -> Just (Search.zones search)
         _ -> Nothing
-   in Maybe.mapMaybe zonesOf . CardSpec.cardResolutionEffects
+   in Maybe.mapMaybe zonesOf . CardSpec.surveyedResolutionEffects
 
 -- CR 701.3a's Filter.CanHostSubject, counted wherever it appears inside ONE
 -- Filter: under And/Or/Not, and inside the typecycling predicate a HasKeyword
@@ -407,24 +406,24 @@ jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
 -- Effect.GainLife's own player.
-strayTogethers :: Face.Face Card.Type.Card -> Int
-strayTogethers face = count (Codec.encode (Face.Codec.codec Card.codec) face) - sum [count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)) | Effect.GainLife gain <- CardSpec.cardAuthoredEffects face]
+strayTogethers :: CardSpec.Surveyed -> Int
+strayTogethers face = count (CardSpec.surveyedEncoding face) - sum [count (Codec.encode PlayerRef.Codec.codec (PlayerQuantity.player gain)) | Effect.GainLife gain <- CardSpec.surveyedAuthoredEffects face]
   where
     count = jsonAtoms (Text.pack "Together")
 
 -- Every "loses all abilities" a face's encoding carries that takes only the
 -- mana abilities.
-manaOnlyLosses :: Face.Face Card.Type.Card -> Int
-manaOnlyLosses = occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))) . Codec.encode (Face.Codec.codec Card.codec)
+manaOnlyLosses :: CardSpec.Surveyed -> Int
+manaOnlyLosses = occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))) . CardSpec.surveyedEncoding
 
 -- Every PlayerRef.AtGrant a face's encoding carries.
-atGrants :: Face.Face Card.Type.Card -> Int
-atGrants = jsonAtoms (Text.pack "AtGrant") . Codec.encode (Face.Codec.codec Card.codec)
+atGrants :: CardSpec.Surveyed -> Int
+atGrants = jsonAtoms (Text.pack "AtGrant") . CardSpec.surveyedEncoding
 
 -- The AtGrants of a face Resolve.Common.bakeAtGrant leaves standing: every
 -- one, less those the grants of its ModifyTarget and MoveToZone entry riders
 -- bake.
-unbakedAtGrants :: Face.Face Card.Type.Card -> Int
+unbakedAtGrants :: CardSpec.Surveyed -> Int
 unbakedAtGrants face = atGrants face - sum (fmap baked grants)
   where
     grants =
@@ -433,7 +432,7 @@ unbakedAtGrants face = atGrants face - sum (fmap baked grants)
             Effect.ModifyTarget modify -> [ModifyTarget.modification modify]
             Effect.MoveToZone move -> Foldable.toList (EntryRiders.characteristics (MoveToZone.riders move))
             _ -> []
-        | effect <- CardSpec.cardAuthoredEffects face
+        | effect <- CardSpec.surveyedAuthoredEffects face
         ]
     count = jsonAtoms (Text.pack "AtGrant") . Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec))
     baked m = count m - count (Common.bakeAtGrant (const (Just (PlayerId.MkPlayerId 1))) m)
@@ -698,8 +697,8 @@ isTargetStrays value = case value of
   Value.Number _ -> 0
 
 -- Does this face ask IsTarget where no announcement stamps the targets?
-isTargetOffends :: Face.Face Card.Type.Card -> Bool
-isTargetOffends = (/= 0) . isTargetStrays . Codec.encode (Face.Codec.codec Card.codec)
+isTargetOffends :: CardSpec.Surveyed -> Bool
+isTargetOffends = (/= 0) . isTargetStrays . CardSpec.surveyedEncoding
 
 -- The CR 202.3 computed-bound operand's tag, spelled once.
 enclosingAmountTag :: Text.Text
@@ -815,13 +814,13 @@ amountedAtoms key value = case value of
 -- so the operand in a slot that names none -- or in a Count filter, a static
 -- ability's affected set, a search filter, a cost criterion -- is a silent False
 -- rather than a rejected card. This is where that is made loud.
-enclosingAmountCounts :: Face.Face Card.Type.Card -> (Int, Int)
+enclosingAmountCounts :: CardSpec.Surveyed -> (Int, Int)
 enclosingAmountCounts card =
-  let encoded = Codec.encode (Face.Codec.codec Card.codec) card
+  let encoded = CardSpec.surveyedEncoding card
       slotted = amountedSlotAtoms encoded
    in (slotted, jsonAtoms enclosingAmountTag encoded - slotted)
 
-enclosingAmountOffends :: Face.Face Card.Type.Card -> Bool
+enclosingAmountOffends :: CardSpec.Surveyed -> Bool
 enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
 
 -- How many Filter.HasCounters atoms a face's encoding carries whose operand is
@@ -830,8 +829,8 @@ enclosingAmountOffends card = snd (enclosingAmountCounts card) /= 0
 -- (Parun.Engine.Filter.relatesTo), so a counter-to-counter comparison ("the
 -- most +1/+1 counters") written with one would compare counters against power
 -- or mana value without error.
-measuredCounterAtoms :: Face.Face Card.Type.Card -> Int
-measuredCounterAtoms = walk . Codec.encode (Face.Codec.codec Card.codec)
+measuredCounterAtoms :: CardSpec.Surveyed -> Int
+measuredCounterAtoms = walk . CardSpec.surveyedEncoding
   where
     named k pairs = [Pair.value pair | pair <- pairs, String.unwrap (Pair.name pair) == Text.pack k]
     tagged tag v = case v of
@@ -867,9 +866,9 @@ otherCandidateTag = Text.pack "OfEachOtherCandidate"
 -- amountedSlotAtoms' reason: the position is the enclosing PlayerSacrifices,
 -- ChoosePermanents, ChosenPermanents, ChosenCardInHand, ChosenCardInGraveyard,
 -- Leaves trigger or target slot, which no Framing names.
-otherCandidateCounts :: Face.Face Card.Type.Card -> (Int, Int)
+otherCandidateCounts :: CardSpec.Surveyed -> (Int, Int)
 otherCandidateCounts card =
-  let encoded = Codec.encode (Face.Codec.codec Card.codec) card
+  let encoded = CardSpec.surveyedEncoding card
       edicts value = case value of
         Value.Array a -> sum (fmap edicts (Array.unwrap a))
         Value.Object o ->
@@ -1858,10 +1857,10 @@ unreadAnchorCounts value =
 
 -- How many of those atoms this card carries in a Count's filter, and how many
 -- its encoding carries in all.
-evaluatedCounts :: Face.Face Card.Type.Card -> (Int, Int)
+evaluatedCounts :: CardSpec.Surveyed -> (Int, Int)
 evaluatedCounts card =
-  let encoded = Codec.encode (Face.Codec.codec Card.codec) card
-   in ( sum (fmap (evaluatedAtoms . atomJson . Count.Type.filter) (CardSpec.cardCounts card)) + damageSourceAtoms encoded,
+  let encoded = CardSpec.surveyedEncoding card
+   in ( sum (fmap (evaluatedAtoms . atomJson . Count.Type.filter) (CardSpec.cardCounts (CardSpec.surveyedFace card))) + damageSourceAtoms encoded,
         evaluatedAtoms encoded
       )
 
@@ -1888,7 +1887,7 @@ damageSourceAtoms value = case value of
 -- filter are a silent False. An atom the codec finds and
 -- cardCounts does not is the offence -- misplaced, or in a blind spot of that
 -- traversal.
-evaluatedOffends :: Face.Face Card.Type.Card -> Bool
+evaluatedOffends :: CardSpec.Surveyed -> Bool
 evaluatedOffends card =
   let (inCounts, total) = evaluatedCounts card
    in inCounts /= total
@@ -1989,9 +1988,10 @@ taggedValues tag value = case value of
 -- `keywords`; Wicker Picker's granted StickerKicker is named by no TimesPaid.
 -- A Printed designator offends on a face printing no keyword it links to (CR
 -- 607.2i, 702.33e), since it too would read 0 for the life of the game.
-timesPaidOffends :: Face.Face Card.Type.Card -> Bool
-timesPaidOffends card =
-  let encoded = Codec.encode (Face.Codec.codec Card.codec) card
+timesPaidOffends :: CardSpec.Surveyed -> Bool
+timesPaidOffends surveyed =
+  let card = CardSpec.surveyedFace surveyed
+      encoded = CardSpec.surveyedEncoding surveyed
       printed = fmap (Codec.encode Keyword.Codec.codec) (Keyword.Engine.optionalCosts (Face.keywordSet card))
       designator = Codec.encode (KeywordDesignator.Codec.codec Keyword.Codec.codec)
       linked = [designator (KeywordDesignator.Printed family) | keyword <- Foldable.toList (Face.keywordSet card), Just family <- [Keyword.Engine.familyOf keyword], Keyword.Engine.designates (KeywordDesignator.Printed family) keyword]
@@ -2059,8 +2059,8 @@ assertAuthors s registry pool label counts authors = do
 -- Every ProductionTag payload under that key in a card's encoding, by
 -- Parun.Codec.ProductionTag's keyed spelling: the one-key object {"Subtype": ...}
 -- or {"CardType": ...}, which no other codec a card reaches writes.
-productionTagPayloads :: String -> Face.Face Card.Type.Card -> [Value.Value]
-productionTagPayloads key = go . Codec.encode (Face.Codec.codec Card.codec)
+productionTagPayloads :: String -> CardSpec.Surveyed -> [Value.Value]
+productionTagPayloads key = go . CardSpec.surveyedEncoding
   where
     go value = case value of
       Value.Object o -> case Object.unwrap o of
@@ -2075,7 +2075,7 @@ productionTagPayloads key = go . Codec.encode (Face.Codec.codec Card.codec)
 -- A face naming ManaSpecification.ProducedBy anywhere but its alternative
 -- costs' spend rules.
 producedByOffends :: Face.Face Card.Type.Card -> Bool
-producedByOffends face = go (Codec.encode (Face.Codec.codec Card.codec) face {Face.alternativeCosts = []})
+producedByOffends face = go (CardSpec.encodeFace face {Face.alternativeCosts = []})
   where
     producedBy = Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack "ProducedBy")))
     go value = case value of
@@ -2089,7 +2089,7 @@ producedByOffends face = go (Codec.encode (Face.Codec.codec Card.codec) face {Fa
 -- A face asking about mana from a subtype or card type
 -- Parun.Engine.Mana.productionTagsGiven never stamps, which would answer 0
 -- however the spell was paid for.
-untaggedTagOffends :: Face.Face Card.Type.Card -> Bool
+untaggedTagOffends :: CardSpec.Surveyed -> Bool
 untaggedTagOffends face =
   any (`notElem` stampedSubtypes) (productionTagPayloads "Subtype" face)
     || any (`notElem` stampedCardTypes) (productionTagPayloads "CardType" face)
@@ -2134,10 +2134,8 @@ departedFaceDownReads value =
         ActingPermanent.Self -> 0
       _ -> 0
 
-filterPositionLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
-  -- Shared by every case below: a thunk, forced by whichever runs first.
-  let pool = CardSpec.surveyedPool corpus
+filterPositionLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
+filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 603.2's event triggers and CR 603.8's state triggers are gathered by two
   -- different scans, so one ability may not be both. See anyOfOffends for the two
   -- shapes this rejects and why each would be incoherent rather than merely odd.
@@ -2223,7 +2221,6 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- only where the evaluator supplies the fixed host, which is a search's filter
   -- and nothing else. See canAttachToSubjectOffends for the two offences.
   Spec.it s "CR 701.3a no card asks CanAttachToSubject outside a search's filter" $ do
-    ps <- S.allPrintings s corpus
     let offenders = fmap fst (filter (any canAttachToSubjectOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in a search's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool authors the atom, and every card that does is
@@ -2243,7 +2240,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- The unframed side has room to spare, so a Framing that had stopped marking
     -- searches would fail here rather than pass the sweep above by iterating over
     -- nothing.
-    let positions = concatMap (CardSpec.cardFilters . S.combinedFace) ps
+    let positions = concatMap CardSpec.surveyedFilters (concatMap snd pool)
     Spec.assertBool s (length (filter ((== CardSpec.SearchFramed) . fst) positions) > 5) "the pool gives the accepted side search filters to be about"
   -- CR 303.4f's entry host: answerable only in a RepeatIf's condition, whose
   -- view repeatIf fills. See hasEntryHostOffends for the two offences.
@@ -2385,8 +2382,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- result decodes, resolves, finds nothing and shuffles nothing, which reads
   -- exactly like a search whose filter matched nothing.
   Spec.it s "CR 701.23a every search names at least one zone" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace (any Set.null . searchZoneSets) . Printing.card) ps
+    let offenders = fmap fst (filter (any (any Set.null . searchZoneSets) . snd) pool)
     Spec.assertEqWith s "no card's search names an empty zone set" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool authors searches, and the one naming two zones is
     -- read here rather than skipped.
@@ -2394,9 +2390,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "Delivery Moogle's search names its library and its graveyard"
-      (searchZoneSets (S.combinedFace moogle))
+      (searchZoneSets (CardSpec.survey (S.combinedFace moogle)))
       [Set.fromList [Zone.Library, Zone.Graveyard]]
-    Spec.assertBool s (length (concatMap (searchZoneSets . S.combinedFace) ps) > 5) "and the pool gives the sweep other searches to be about"
+    Spec.assertBool s (length (concatMap searchZoneSets (concatMap snd pool)) > 5) "and the pool gives the sweep other searches to be about"
   -- CR 709.4a's Filter.Shares Name, at Bound or AnyPermanent, is in CR 701.3a's
   -- position one axis over: answerable only where Filter.Context.slotNames and
   -- battlefieldViews are filled (Projection.framedBySlots), and unanswerable --
@@ -2416,7 +2412,6 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
   -- of the safe positions.
   Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a discard cost or a cast trigger's spell" $ do
-    ps <- S.allPrintings s corpus
     let offenders = fmap fst (filter (any framedNameOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a discard cost's or a cast trigger spell's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
@@ -2488,7 +2483,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- target slots, would fail here rather than pass the sweep above by iterating
     -- over nothing. Without the second, "elsewhere" would be every occurrence and
     -- this would silently become the sibling atoms' "no card writes it at all".
-    let positions = concatMap (CardSpec.cardFilters . S.combinedFace) ps
+    let positions = concatMap CardSpec.surveyedFilters (concatMap snd pool)
     Spec.assertBool s (length positions > 100) "the pool gives the traversal Filter positions to walk"
     Spec.assertBool s (length (filter ((== CardSpec.InTargetSlot) . fst) positions) > 10) "and target slot filters for the accepted side to be about"
     Spec.assertBool s (length (filter ((== CardSpec.SearchFramed) . fst) positions) > 10) "and search filters, the accepted side's other half"
@@ -2750,8 +2745,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- enter-as-copy offer's eligible filter at all --
   -- is a silent False. See enclosingAmountCounts.
   Spec.it s "CR 202.3 no card compares against an enclosing amount outside a slot that names one" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace enclosingAmountOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any enclosingAmountOffends . snd) pool)
     Spec.assertEqWith s "the operand sits only where the slot supplies the bound" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool authors the operand, and every card that does is
     -- ACCEPTED here rather than skipped.
@@ -2836,7 +2830,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
       registry
       pool
       "each author's one operand is in the slot that names its bound"
-      (enclosingAmountCounts . CardSpec.surveyedFace)
+      enclosingAmountCounts
       [ ("Celestine, the Living Saint", 1),
         ("Moseo, Vein's New Dean", 1),
         ("Ratchet, Field Medic", 1),
@@ -2929,13 +2923,13 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) slot) Seq.empty
             }
         amountless = slotWith (TargetSlot.required Pool.Creatures (Just buried))
-    Spec.assertEqWith s "a planted atom in an amountless slot is an offence" (enclosingAmountCounts amountless) (0, 1)
-    Spec.assertBool s (enclosingAmountOffends amountless) "and the lint says so"
+    Spec.assertEqWith s "a planted atom in an amountless slot is an offence" (enclosingAmountCounts (CardSpec.survey amountless)) (0, 1)
+    Spec.assertBool s (enclosingAmountOffends (CardSpec.survey amountless)) "and the lint says so"
     -- And the pair that differs in exactly one thing: the same face with the same
     -- filter, in a slot that DOES name an amount, is accepted -- so the lint is
     -- reading the amount key rather than rejecting every planted atom.
     let amounted = slotWith (TargetSlot.withAmount (Quantity.Type.LifeChanged (LifeTally.MkLifeTally (PlayerRef.Relative PlayerRelation.You) LifeDirection.Gained WhichTurn.ThisTurn)) (TargetSlot.required Pool.Creatures (Just buried)))
-    Spec.assertEqWith s "the same atom in a slot that names one is not" (enclosingAmountCounts amounted) (1, 0)
+    Spec.assertEqWith s "the same atom in a slot that names one is not" (enclosingAmountCounts (CardSpec.survey amounted)) (1, 0)
     -- The same pair at the other position: a conjure's reference pick, which
     -- fills the bound only where it names one.
     let conjuring amount =
@@ -2943,15 +2937,15 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneMode (Seq.singleton (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Reference (FromReference.MkFromReference buried amount)) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue) Nothing (PlayerRef.Relative PlayerRelation.You))))
             }
-    Spec.assertEqWith s "a planted atom in a reference pick naming no amount is an offence" (enclosingAmountCounts (conjuring Nothing)) (0, 1)
-    Spec.assertEqWith s "and one naming an amount is not" (enclosingAmountCounts (conjuring (Just (Quantity.Type.Literal 4)))) (1, 0)
+    Spec.assertEqWith s "a planted atom in a reference pick naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey (conjuring Nothing))) (0, 1)
+    Spec.assertEqWith s "and one naming an amount is not" (enclosingAmountCounts (CardSpec.survey (conjuring (Just (Quantity.Type.Literal 4))))) (1, 0)
     -- And at the third: a combat restriction's affected set.
     let restricting amount =
           (S.combinedFace piker)
             { Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless (Affected.Matching buried) Nothing Nothing amount)]
             }
-    Spec.assertEqWith s "a planted atom in a restriction naming no amount is an offence" (enclosingAmountCounts (restricting Nothing)) (0, 1)
-    Spec.assertEqWith s "and one naming an amount is not" (enclosingAmountCounts (restricting (Just (Quantity.Type.Literal 4)))) (1, 0)
+    Spec.assertEqWith s "a planted atom in a restriction naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey (restricting Nothing))) (0, 1)
+    Spec.assertEqWith s "and one naming an amount is not" (enclosingAmountCounts (CardSpec.survey (restricting (Just (Quantity.Type.Literal 4))))) (1, 0)
     -- And at the fourth: a cast permission's criterion, Maralen's own with its
     -- amount struck.
     maralen <- S.printingOf s registry "Maralen, Fae Ascendant"
@@ -2959,7 +2953,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
           PlayerEffect.CastFrom grant -> ability {PlayerStaticAbility.effect = PlayerEffect.CastFrom grant {CastFromZone.amount = Nothing}}
           _ -> ability
         permitting = (S.combinedFace maralen) {Face.playerAbilities = fmap struck (Face.playerAbilities (S.combinedFace maralen))}
-    Spec.assertEqWith s "a cast permission naming no amount is an offence" (enclosingAmountCounts permitting) (0, 1)
+    Spec.assertEqWith s "a cast permission naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey permitting)) (0, 1)
     -- And at the fifth: a cast ban's criterion, Lavinia's own with its amount
     -- struck.
     lavinia <- S.printingOf s registry "Lavinia, Azorius Renegade"
@@ -2967,13 +2961,12 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
           PlayerEffect.CantCastMatching f _ -> ability {PlayerStaticAbility.effect = PlayerEffect.CantCastMatching f Nothing}
           _ -> ability
         banning = (S.combinedFace lavinia) {Face.playerAbilities = fmap unbounded (Face.playerAbilities (S.combinedFace lavinia))}
-    Spec.assertEqWith s "Lavinia's cast ban is accepted" (enclosingAmountCounts (S.combinedFace lavinia)) (1, 0)
-    Spec.assertEqWith s "a cast ban naming no amount is an offence" (enclosingAmountCounts banning) (0, 1)
+    Spec.assertEqWith s "Lavinia's cast ban is accepted" (enclosingAmountCounts (CardSpec.survey (S.combinedFace lavinia))) (1, 0)
+    Spec.assertEqWith s "a cast ban naming no amount is an offence" (enclosingAmountCounts (CardSpec.survey banning)) (0, 1)
   -- CR 608.2d's other-candidates operand is answerable only where a choice or
   -- a leaves trigger gathers a pool. See otherCandidateCounts.
   Spec.it s "CR 608.2d no card compares against other candidates outside a choice's or a leaves trigger's pool" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace ((/= 0) . snd . otherCandidateCounts) . Printing.card) ps
+    let offenders = fmap fst (filter (any ((/= 0) . snd . otherCandidateCounts) . snd) pool)
     Spec.assertEqWith s "the operand sits only in a choice's, a target slot's or a leaves trigger's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: these author it, and are accepted -- each with how many.
     -- Juxtapose writes two, one per ChoosePermanents.
@@ -3013,13 +3006,13 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             ("Will of the Abzan", 1),
             ("Witch-king, Bringer of Ruin", 1)
           ]
-    assertAuthors s registry pool "each author's operands are in a choice's, a target slot's or a leaves trigger's filter" (otherCandidateCounts . CardSpec.surveyedFace) authors
+    assertAuthors s registry pool "each author's operands are in a choice's, a target slot's or a leaves trigger's filter" otherCandidateCounts authors
     -- The rejected side: the same atom in an entry trigger's filter, which
     -- gathers no pool.
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)))]
         planted = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching atom)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing))]}
-    Spec.assertEqWith s "a planted atom in an entry trigger's filter is an offence" (otherCandidateCounts planted) (0, 1)
+    Spec.assertEqWith s "a planted atom in an entry trigger's filter is an offence" (otherCandidateCounts (CardSpec.survey planted)) (0, 1)
     -- And in a target slot's filter, and a chosen permanent's on the
     -- battlefield, but not in exile: chosenCandidates' exile arm never calls
     -- Filter.amongCandidates.
@@ -3033,9 +3026,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents atom (PlayerRef.InSlot Binding.you) HowMany.one Nothing zone Set.empty CardSelection.ByChoice Set.empty)) Regenerability.Regenerable Nothing Nothing Nothing)))
             }
-    Spec.assertEqWith s "the atom in a target slot's filter is accepted" (otherCandidateCounts targeting) (1, 0)
-    Spec.assertEqWith s "and in a battlefield choice's filter" (otherCandidateCounts (choosing Zone.Battlefield)) (1, 0)
-    Spec.assertEqWith s "and in an exile choice's filter is an offence" (otherCandidateCounts (choosing Zone.Exile)) (0, 1)
+    Spec.assertEqWith s "the atom in a target slot's filter is accepted" (otherCandidateCounts (CardSpec.survey targeting)) (1, 0)
+    Spec.assertEqWith s "and in a battlefield choice's filter" (otherCandidateCounts (CardSpec.survey (choosing Zone.Battlefield))) (1, 0)
+    Spec.assertEqWith s "and in an exile choice's filter is an offence" (otherCandidateCounts (CardSpec.survey (choosing Zone.Exile))) (0, 1)
     -- And in a graveyard choice's, the pair differing in the chooser alone:
     -- only the controller's choice gathers one pool (Resolve.Common.graveyardCards).
     let fromGraveyard chooser =
@@ -3043,8 +3036,8 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) atom HowMany.one Nothing Set.empty)) Regenerability.Regenerable Nothing Nothing Nothing)))
             }
-    Spec.assertEqWith s "the atom in the controller's graveyard choice is accepted" (otherCandidateCounts (fromGraveyard Chooser.TheController)) (1, 0)
-    Spec.assertEqWith s "and in each scoped player's is an offence" (otherCandidateCounts (fromGraveyard Chooser.EachInScope)) (0, 1)
+    Spec.assertEqWith s "the atom in the controller's graveyard choice is accepted" (otherCandidateCounts (CardSpec.survey (fromGraveyard Chooser.TheController))) (1, 0)
+    Spec.assertEqWith s "and in each scoped player's is an offence" (otherCandidateCounts (CardSpec.survey (fromGraveyard Chooser.EachInScope))) (0, 1)
   -- CR 303.4b / 607.2d's source player as IsAttackingPlayer and HeldBy name it is
   -- answerable only where Filter.Context.sourcePlayers is filled, which
   -- Parun.Engine.SourceContext fills: the positions `sourceFramed` admits.
@@ -3276,18 +3269,17 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 613.4c's "it": the atoms aimed at a quantity's object are answerable only
   -- in a Count's filter or a damage tally's source filter. See evaluatedOffends.
   Spec.it s "CR 613.4c no card asks an evaluated-object atom outside a Count or a damage tally" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace evaluatedOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any evaluatedOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in a Count's or a damage tally's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: Thran Power Suit writes it twice, once per half of its pump.
     suit <- S.printingOf s registry "Thran Power Suit"
-    Spec.assertEqWith s "Thran Power Suit's two atoms are both in Counts" (evaluatedCounts (S.combinedFace suit)) (2, 2)
+    Spec.assertEqWith s "Thran Power Suit's two atoms are both in Counts" (evaluatedCounts (CardSpec.survey (S.combinedFace suit))) (2, 2)
     -- Coat of Arms writes IsEvaluated and the Evaluated anchor once per half.
     coat <- S.printingOf s registry "Coat of Arms"
-    Spec.assertEqWith s "Coat of Arms' four atoms are all in Counts" (evaluatedCounts (S.combinedFace coat)) (4, 4)
+    Spec.assertEqWith s "Coat of Arms' four atoms are all in Counts" (evaluatedCounts (CardSpec.survey (S.combinedFace coat))) (4, 4)
     -- Blazing Effigy writes IsEvaluated once, in its damage tally's source filter.
     effigy <- S.printingOf s registry "Blazing Effigy"
-    Spec.assertEqWith s "Blazing Effigy's atom is in its damage tally" (evaluatedCounts (S.combinedFace effigy)) (1, 1)
+    Spec.assertEqWith s "Blazing Effigy's atom is in its damage tally" (evaluatedCounts (CardSpec.survey (S.combinedFace effigy))) (1, 1)
     -- The rejected side: the same atom planted in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
     let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not (Filter.Type.IsAttachedTo Anchor.Evaluated)]]
@@ -3296,25 +3288,24 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just buried))) Seq.empty
             }
-    Spec.assertEqWith s "a planted atom is outside every Count" (evaluatedCounts planted) (0, 1)
-    Spec.assertBool s (evaluatedOffends planted) "and the lint says so"
+    Spec.assertEqWith s "a planted atom is outside every Count" (evaluatedCounts (CardSpec.survey planted)) (0, 1)
+    Spec.assertBool s (evaluatedOffends (CardSpec.survey planted)) "and the lint says so"
     let others = Filter.Type.And [Filter.Type.Not Filter.Type.IsEvaluated, Filter.Type.Shares Trait.CreatureType Anchor.Evaluated]
         plantedOthers =
           (S.combinedFace piker)
             { Face.spell =
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just others))) Seq.empty
             }
-    Spec.assertEqWith s "Coat of Arms' two atoms planted are outside every Count" (evaluatedCounts plantedOthers) (0, 2)
+    Spec.assertEqWith s "Coat of Arms' two atoms planted are outside every Count" (evaluatedCounts (CardSpec.survey plantedOthers)) (0, 2)
   -- A pair Filter.matches has no reading for answers False wherever it sits,
   -- so it is rejected outright rather than by position. Unprinted: the card
   -- that needs such a pair adds its reading.
   Spec.it s "no card writes a Shares or IsAttachedTo anchor the filter context carries no values for" $ do
-    ps <- S.allPrintings s corpus
-    let encodedFace = Codec.encode (Face.Codec.codec Card.codec)
-        offenders = filter (CardSpec.anyFace (\face -> fst (unreadAnchorCounts (encodedFace face)) /= 0) . Printing.card) ps
+    let encodedFace = CardSpec.encodeFace
+        offenders = fmap fst (filter (any ((/= 0) . fst . unreadAnchorCounts . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "every anchored atom has a reading" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool writes the atoms the sweep is about.
-    Spec.assertBool s (sum (fmap (snd . unreadAnchorCounts . encodedFace . S.combinedFace) ps) > 10) "the pool writes anchored atoms"
+    Spec.assertBool s (sum (fmap (snd . unreadAnchorCounts . CardSpec.surveyedEncoding) (concatMap snd pool)) > 10) "the pool writes anchored atoms"
     -- The rejected side: an owner shared with a group anchor, planted in a
     -- target slot, beside a read pair that is not counted.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -3337,15 +3328,14 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- joined to Parun.Engine.Cast's per-keyword map by structural equality. See
   -- timesPaidOffends for why this is read off the encoding.
   Spec.it s "CR 702.33d every kicker tally names a cost its face prints" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace timesPaidOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any timesPaidOffends . snd) pool)
     Spec.assertEqWith s "no card counts a kicker cost its face never prints" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool authors the arm, and the cards that do are ACCEPTED
     -- here rather than swept past. Gnarlid Pack counts its multikicker once and
     -- Sunscape Battlemage its two CR 702.33b kickers once each.
     gnarlid <- S.printingOf s registry "Gnarlid Pack"
     sunscape <- S.printingOf s registry "Sunscape Battlemage"
-    let tallies = length . timesPaidKeywords . Codec.encode (Face.Codec.codec Card.codec) . S.combinedFace
+    let tallies = length . timesPaidKeywords . CardSpec.encodeFace . S.combinedFace
     Spec.assertEqWith s "the pool writes three tallies for this lint to be about" (fmap tallies [gnarlid, sunscape]) [1, 2]
     -- The REJECTING direction, as faces differing from the printed one in the
     -- kicker cost ALONE: Gnarlid Pack's {1}{G} respelled {G}{1} is a different Map
@@ -3356,15 +3346,15 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
           Keyword.Multikicker cost -> Keyword.Multikicker (reverseMana cost)
           Keyword.StickerKicker cost -> Keyword.StickerKicker (reverseMana cost)
           _ -> keyword
-    Spec.assertBool s (not (timesPaidOffends face)) "the control: Gnarlid Pack as printed is accepted"
-    Spec.assertBool s (timesPaidOffends (face {Face.keywords = Map.mapKeys respell (Face.keywords face)})) "a reordered multikicker cost is rejected"
-    Spec.assertBool s (timesPaidOffends (face {Face.keywords = Map.empty})) "and so is a face that counts a kicker it prints none of"
+    Spec.assertBool s (not (timesPaidOffends (CardSpec.survey face))) "the control: Gnarlid Pack as printed is accepted"
+    Spec.assertBool s (timesPaidOffends (CardSpec.survey (face {Face.keywords = Map.mapKeys respell (Face.keywords face)}))) "a reordered multikicker cost is rejected"
+    Spec.assertBool s (timesPaidOffends (CardSpec.survey (face {Face.keywords = Map.empty}))) "and so is a face that counts a kicker it prints none of"
     burst <- S.printingOf s registry "Burst Lightning"
-    Spec.assertBool s (not (timesPaidOffends (S.combinedFace burst))) "the control: Burst Lightning's Printed Kicker reading is accepted"
-    Spec.assertBool s (timesPaidOffends ((S.combinedFace burst) {Face.keywords = Map.empty})) "and rejected on a face printing no kicker"
+    Spec.assertBool s (not (timesPaidOffends (CardSpec.survey (S.combinedFace burst)))) "the control: Burst Lightning's Printed Kicker reading is accepted"
+    Spec.assertBool s (timesPaidOffends (CardSpec.survey ((S.combinedFace burst) {Face.keywords = Map.empty}))) "and rejected on a face printing no kicker"
     scrapshooter <- S.printingOf s registry "Scrapshooter"
-    Spec.assertBool s (not (timesPaidOffends (S.combinedFace scrapshooter))) "the control: Scrapshooter's Printed Gift reading is accepted"
-    Spec.assertBool s (timesPaidOffends ((S.combinedFace scrapshooter) {Face.keywords = Map.empty})) "and rejected on a face printing no gift"
+    Spec.assertBool s (not (timesPaidOffends (CardSpec.survey (S.combinedFace scrapshooter)))) "the control: Scrapshooter's Printed Gift reading is accepted"
+    Spec.assertBool s (timesPaidOffends (CardSpec.survey ((S.combinedFace scrapshooter) {Face.keywords = Map.empty}))) "and rejected on a face printing no gift"
   -- CR 702.122d's and 702.196b's Filter.CantPayKeywordCost is the one atom here
   -- that no card may write ANYWHERE, rather than one admitted at some positions:
   -- it is answerable only where Parun.Engine.Cost.tapCandidates gathers the
@@ -3376,7 +3366,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- in a position that gathers none.
   Spec.it s "CR 702.122d no card asks CantPayKeywordCost" $ do
     ps <- S.allPrintings s corpus
-    let atomsOf tag = jsonAtoms tag . Codec.encode (Face.Codec.codec Card.codec) . S.combinedFace
+    let atomsOf tag = jsonAtoms tag . CardSpec.encodeFace . S.combinedFace
     Spec.assertEqWith s "the pool authors the atom nowhere" (fmap (S.nameOf . Printing.card) (filter ((/= 0) . atomsOf cantPayKeywordCostTag) ps)) []
     -- NOT vacuous in the way an unreachable sweep would be: the tag the sweep
     -- counts is the atom's own wire name, so a renamed constructor fails here
@@ -3402,19 +3392,17 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- damage recipient's qualifier, framed with the source's deal-time targets,
   -- and a silent False elsewhere (isTargetStrays).
   Spec.it s "CR 601.2c no card asks IsTarget outside a cost an announcement pays or a damage recipient" $ do
-    ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no card asks IsTarget where nothing stamps the targets" (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace isTargetOffends . Printing.card) ps)) []
+    Spec.assertEqWith s "no card asks IsTarget where nothing stamps the targets" (fmap (S.nameOf . Printing.card . fst) (filter (any isTargetOffends . snd) pool)) []
     edict <- S.printingOf s registry "Synthetic Spiteful Edict"
     rite <- S.printingOf s registry "Synthetic Spiteful Rite"
     altar <- S.printingOf s registry "Synthetic Spiteful Altar"
-    let atoms = jsonAtoms isTargetTag . Codec.encode (Face.Codec.codec Card.codec) . S.combinedFace
+    let atoms = jsonAtoms isTargetTag . CardSpec.encodeFace . S.combinedFace
     imodane <- S.printingOf s registry "Imodane, the Pyrohammer"
-    Spec.assertEqWith s "and the added, additional and activation costs and the damage recipient that ask it are accepted" (fmap atoms [edict, rite, altar, imodane], fmap (isTargetOffends . S.combinedFace) [edict, rite, altar, imodane]) ([1, 1, 1, 1], [False, False, False, False])
+    Spec.assertEqWith s "and the added, additional and activation costs and the damage recipient that ask it are accepted" (fmap atoms [edict, rite, altar, imodane], fmap (isTargetOffends . CardSpec.survey . S.combinedFace) [edict, rite, altar, imodane]) ([1, 1, 1, 1], [False, False, False, False])
     piker <- S.printingOf s registry "Goblin Piker"
     let planted = (S.combinedFace piker) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.Not Filter.Type.IsTarget)) Regenerability.Regenerable Nothing Nothing Nothing)))}
-    Spec.assertBool s (isTargetOffends planted) "the same atom in an effect's filter is an offence"
+    Spec.assertBool s (isTargetOffends (CardSpec.survey planted)) "the same atom in an effect's filter is an offence"
   Spec.it s "CR 400.11c no card asks IsBound in a wish's filter" $ do
-    ps <- S.allPrintings s corpus
     let offenders = fmap fst (filter (any isBoundOffends . snd) pool)
     Spec.assertEqWith s "no card names a bound slot where the candidate is a card outside the game" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool authors the atom, and the cards that do are ACCEPTED
@@ -3427,7 +3415,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
       "Showstopping Surprise's one atom is outside a wish's filter"
       (isBoundCounts (CardSpec.survey (S.combinedFace surprise)))
       (0, 1)
-    Spec.assertBool s (sum (fmap (snd . isBoundCounts . CardSpec.survey . S.combinedFace) ps) > 5) "and the pool gives the accepted side other atoms to be about"
+    Spec.assertBool s (sum (fmap (snd . isBoundCounts) (concatMap snd pool)) > 5) "and the pool gives the accepted side other atoms to be about"
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the SAME atom, buried under all three combinators, in a wish's
     -- own filter -- so an implementation reading only the top of a Filter would
@@ -3632,15 +3620,15 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- every pair above is a comparison against a real occurrence rather than
     -- against nothing -- and a (0, 0) from a traversal that stopped digging would
     -- fail the cross-check inside each lint rather than pass quietly.
-    let encoded tag card = jsonAtoms tag (Codec.encode (Face.Codec.codec Card.codec) card)
+    let encoded tag card = jsonAtoms tag (CardSpec.encodeFace card)
         authored =
           [ ("IsBound beside the kind", encoded isBoundTag besideIt),
             ("IsHostOfSource under the row's keyword counter", encoded hostOfSourceTag rowKeyword),
             ("IsHostOfSource in the row's own pattern", encoded hostOfSourceTag rowItself),
-            ("Shares Name Bound under the amount's keyword counter", framedNameAtoms (Codec.encode (Face.Codec.codec Card.codec) amountKeyword)),
-            ("Shares Name Bound in the slot's own filter", framedNameAtoms (Codec.encode (Face.Codec.codec Card.codec) slotItself)),
-            ("Shares Name AnyPermanent under the amount's keyword counter", framedNameAtoms (Codec.encode (Face.Codec.codec Card.codec) groupKeyword)),
-            ("Shares Name AnyPermanent in the slot's own filter", framedNameAtoms (Codec.encode (Face.Codec.codec Card.codec) groupSlot))
+            ("Shares Name Bound under the amount's keyword counter", framedNameAtoms (CardSpec.encodeFace amountKeyword)),
+            ("Shares Name Bound in the slot's own filter", framedNameAtoms (CardSpec.encodeFace slotItself)),
+            ("Shares Name AnyPermanent under the amount's keyword counter", framedNameAtoms (CardSpec.encodeFace groupKeyword)),
+            ("Shares Name AnyPermanent in the slot's own filter", framedNameAtoms (CardSpec.encodeFace groupSlot))
           ]
     Spec.assertEqWith s "each planted face encodes exactly one atom" authored (fmap (fmap (const 1)) authored)
   -- CR 122.1b lets a counter's KIND be a whole Keyword, and a keyword may carry a
@@ -3781,7 +3769,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a prohibition's kind is counted outside a search" (canAttachToSubjectCounts (CardSpec.survey prohibiting)) (0, 1)
     -- NOT vacuous: the codec sees exactly one atom in that face, so the pair above
     -- is being compared against a real occurrence rather than against nothing.
-    Spec.assertEqWith s "and the codec agrees there is one" (jsonAtoms canAttachToSubjectTag (Codec.encode (Face.Codec.codec Card.codec) prohibiting)) 1
+    Spec.assertEqWith s "and the codec agrees there is one" (jsonAtoms canAttachToSubjectTag (CardSpec.encodeFace prohibiting)) 1
     Spec.assertBool s (canAttachToSubjectOffends (CardSpec.survey prohibiting)) "and the lint says so"
     -- The pair that differs in one thing again: the same prohibition over a
     -- plain kind carries no atom, so the face is accepted.
@@ -3975,17 +3963,16 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- be a silent False. Admits the two positions a resolving or targeting ability
   -- frames through Projection.framedWith.
   Spec.it s "CR 120.1 no card asks what its source dealt outside the positions that fill it" $ do
-    ps <- S.allPrintings s corpus
     let bySource atom = case atom of
           Filter.Type.DealtDamageTo asked -> DealtDamageTo.dealer asked == Actor.Source
           _ -> False
         atoms = decodedAtoms "DealtDamageTo" bySource
-        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.cardFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot]]
-        outside c = atoms (Codec.encode (Face.Codec.codec Card.codec) c) - admitted c
-        offenders = filter (CardSpec.anyFace (\c -> outside c /= 0) . Printing.card) ps
+        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot]]
+        outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
+        offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's damage is filled" (fmap (S.nameOf . Printing.card) offenders) []
     hellkite <- S.printingOf s registry "Steel Hellkite"
-    Spec.assertEqWith s "NOT vacuous: Steel Hellkite's is accepted" (admitted (S.combinedFace hellkite), outside (S.combinedFace hellkite)) (1, 0)
+    Spec.assertEqWith s "NOT vacuous: Steel Hellkite's is accepted" (admitted (CardSpec.survey (S.combinedFace hellkite)), outside (CardSpec.survey (S.combinedFace hellkite))) (1, 0)
     let atom = Filter.Type.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.Anyone, DealtDamageTo.kind = Nothing, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.Source}
         planted =
           (S.combinedFace hellkite)
@@ -4000,20 +3987,19 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
-    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside planted) 1
+    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
   -- CR 702.122c: what the SOURCE crewed is filled where what it dealt is
   -- (Projection.withCharacteristicsOf), which Parun.Engine.Event.Match's
   -- bearer context reaches too, so a trigger condition is admitted as well.
   Spec.it s "CR 702.122c no card asks what its source crewed outside the positions that fill it" $ do
-    ps <- S.allPrintings s corpus
     let bySource atom = atom == Filter.Type.CrewedThisTurn Actor.Source
         atoms = decodedAtoms "CrewedThisTurn" bySource
-        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.cardFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]]
-        outside c = atoms (Codec.encode (Face.Codec.codec Card.codec) c) - admitted c
-        offenders = filter (CardSpec.anyFace (\c -> outside c /= 0) . Printing.card) ps
+        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]]
+        outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
+        offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's crewing is filled" (fmap (S.nameOf . Printing.card) offenders) []
     balthier <- S.printingOf s registry "Balthier and Fran"
-    Spec.assertEqWith s "NOT vacuous: Balthier and Fran's is accepted" (admitted (S.combinedFace balthier), outside (S.combinedFace balthier)) (1, 0)
+    Spec.assertEqWith s "NOT vacuous: Balthier and Fran's is accepted" (admitted (CardSpec.survey (S.combinedFace balthier)), outside (CardSpec.survey (S.combinedFace balthier))) (1, 0)
     let planted =
           (S.combinedFace balthier)
             { Face.staticAbilities =
@@ -4027,13 +4013,12 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
-    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside planted) 1
+    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
   -- CR 120.1: what a SLOT's object dealt is filled by
   -- Parun.Engine.Projection.framedBySlots, and an absent key is vacuously True
   -- for CR 601.2c's offer, so anywhere but a target slot the atom would admit
   -- everything. Glen Elendra's "that player" is the one position admitted.
   Spec.it s "CR 120.1 no card asks what a slot's object dealt outside a target slot" $ do
-    ps <- S.allPrintings s corpus
     let bySlot atom = case atom of
           Filter.Type.DealtDamageTo asked -> case DealtDamageTo.dealer asked of
             Actor.InSlot _ -> True
@@ -4041,12 +4026,12 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             Actor.Source -> False
           _ -> False
         atoms = decodedAtoms "DealtDamageTo" bySlot
-        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.cardFilters c, framing == CardSpec.InTargetSlot]
-        outside c = atoms (Codec.encode (Face.Codec.codec Card.codec) c) - admitted c
-        offenders = filter (CardSpec.anyFace (\c -> outside c /= 0) . Printing.card) ps
+        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, framing == CardSpec.InTargetSlot]
+        outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
+        offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only in a target slot" (fmap (S.nameOf . Printing.card) offenders) []
     glen <- S.printingOf s registry "Glen Elendra"
-    Spec.assertEqWith s "NOT vacuous: Glen Elendra's is accepted" (admitted (S.combinedFace glen), outside (S.combinedFace glen)) (1, 0)
+    Spec.assertEqWith s "NOT vacuous: Glen Elendra's is accepted" (admitted (CardSpec.survey (S.combinedFace glen)), outside (CardSpec.survey (S.combinedFace glen))) (1, 0)
     let atom = Filter.Type.DealtDamageTo DealtDamageTo.MkDealtDamageTo {DealtDamageTo.party = DamagedParty.Anyone, DealtDamageTo.kind = Nothing, DealtDamageTo.window = Lookback.ThisTurn, DealtDamageTo.dealer = Actor.InSlot (SlotName.MkSlotName (Text.pack "yours"))}
         planted =
           (S.combinedFace glen)
@@ -4061,16 +4046,15 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
-    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside planted) 1
+    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
   -- Unprinted: a crewer naming a slot ("crewed by that creature"), which no
   -- context fills (Parun.Engine.Filter's CrewedThisTurn arm).
   Spec.it s "CR 702.122c no card names a slot as a crewer" $ do
-    ps <- S.allPrintings s corpus
     let bySlot atom = case atom of
           Filter.Type.CrewedThisTurn (Actor.InSlot _) -> True
           _ -> False
         atoms = decodedAtoms "CrewedThisTurn" bySlot
-        offenders = filter (CardSpec.anyFace (\c -> atoms (Codec.encode (Face.Codec.codec Card.codec) c) /= 0) . Printing.card) ps
+        offenders = fmap fst (filter (any ((/= 0) . atoms . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no crewer names a slot" (fmap (S.nameOf . Printing.card) offenders) []
     balthier <- S.printingOf s registry "Balthier and Fran"
     let face = S.combinedFace balthier
@@ -4087,19 +4071,18 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
-    Spec.assertEqWith s "NOT vacuous: the real Balthier and Fran is accepted" (atoms (Codec.encode (Face.Codec.codec Card.codec) face)) 0
-    Spec.assertEqWith s "a planted slot crewer is seen" (atoms (Codec.encode (Face.Codec.codec Card.codec) planted)) 1
+    Spec.assertEqWith s "NOT vacuous: the real Balthier and Fran is accepted" (atoms (CardSpec.encodeFace face)) 0
+    Spec.assertEqWith s "a planted slot crewer is seen" (atoms (CardSpec.encodeFace planted)) 1
   -- CR 400.7: what the SOURCE was before its move is filled where what it
   -- crewed is (Projection.withCharacteristicsOf), so the same positions admit it.
   Spec.it s "CR 400.7 no card asks what its source was before its move outside the positions that fill it" $ do
-    ps <- S.allPrintings s corpus
     let atoms = jsonAtoms (Text.pack "BecameSource")
-        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.cardFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]]
-        outside c = atoms (Codec.encode (Face.Codec.codec Card.codec) c) - admitted c
-        offenders = filter (CardSpec.anyFace (\c -> outside c /= 0) . Printing.card) ps
+        admitted c = sum [atoms (atomJson f) | (framing, f) <- CardSpec.surveyedFilters c, elem framing [CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.TriggerConditionFramed]]
+        outside c = atoms (CardSpec.surveyedEncoding c) - admitted c
+        offenders = fmap fst (filter (any (\c -> outside c /= 0) . snd) pool)
     Spec.assertEqWith s "the atom sits only where the source's earlier incarnation is filled" (fmap (S.nameOf . Printing.card) offenders) []
     alania <- S.printingOf s registry "Alania, Divergent Storm"
-    Spec.assertEqWith s "NOT vacuous: Alania, Divergent Storm's is accepted" (admitted (S.combinedFace alania), outside (S.combinedFace alania)) (1, 0)
+    Spec.assertEqWith s "NOT vacuous: Alania, Divergent Storm's is accepted" (admitted (CardSpec.survey (S.combinedFace alania)), outside (CardSpec.survey (S.combinedFace alania))) (1, 0)
     let planted =
           (S.combinedFace alania)
             { Face.staticAbilities =
@@ -4113,7 +4096,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))
                 ]
             }
-    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside planted) 1
+    Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
   -- CR 702.140a's comparison is the source-comparison atom's owner trait, and
   -- its one filler is Parun.Engine.Target.slotContext -- so it is answerable
   -- only inside a TARGET SLOT's own filter and would be a silent False in an
@@ -4122,9 +4105,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- rather than one a card authors, so what is swept here is every card filter
   -- alike.
   Spec.it s "CR 702.140a no card writes a source-owner comparison" $ do
-    ps <- S.allPrintings s corpus
-    let atoms c = occurrences (atomJson (Filter.Type.Shares Trait.Owner Anchor.Source)) (Codec.encode (Face.Codec.codec Card.codec) c)
-        offenders = filter (CardSpec.anyFace (\c -> atoms c /= 0) . Printing.card) ps
+    let count = occurrences (atomJson (Filter.Type.Shares Trait.Owner Anchor.Source))
+        atoms = count . CardSpec.encodeFace
+        offenders = fmap fst (filter (any ((/= 0) . count . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the sweeps above's reason: the same counter over a hand-built
     -- face that DOES carry the atom finds it.
@@ -4150,16 +4133,16 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- and those abilities, by re-encoding each face with those dropped, and outside a
   -- mode's target slot, by subtracting what cardFilters finds there.
   Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source or a target slot" $ do
-    ps <- S.allPrintings s corpus
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
-        atoms c = occurrences needle (Codec.encode (Face.Codec.codec Card.codec) c)
+        atoms c = occurrences needle (CardSpec.encodeFace c)
         inSlots c = sum [occurrences needle (atomJson f) | (CardSpec.InTargetSlot, f) <- CardSpec.cardFilters c]
         onItsSource ability = StaticAbility.affected ability == Affected.Matching Filter.Type.IsSource
         onItsAttack ability = case TriggeredAbility.condition ability of
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
           _ -> False
         elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (not . onItsSource) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . onItsAttack) (Face.triggeredAbilities c)} in atoms bare - inSlots bare
-        offenders = filter (CardSpec.anyFace ((/= 0) . elsewhere) . Printing.card) ps
+        -- Only a face whose encoding holds the atom can hold it elsewhere.
+        offenders = fmap fst (filter (any (\c -> occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
     -- Four legs of anti-vacuity, because the narrowing above could hide a real
     -- offender by blinding the counter rather than by being true.
@@ -4212,10 +4195,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- target slot it names nobody and the choice would need asking (MTGJSON
   -- AtomicCards, 2026-10, no hit).
   Spec.it s "CR 802.2a no card writes ControlledByRole Defending in a target slot but as a conjunct" $ do
-    ps <- S.allPrintings s corpus
     let needle = atomJson (Filter.Type.ControlledByRole TurnRole.Defending)
-        unsettled c = length [() | (CardSpec.InTargetSlot, f) <- CardSpec.cardFilters c, occurrences needle (atomJson f) /= 0, not (Target.settlesDefendingPlayer f)]
-        offenders = filter (CardSpec.anyFace ((/= 0) . unsettled) . Printing.card) ps
+        unsettled c = length [() | (CardSpec.InTargetSlot, f) <- CardSpec.surveyedFilters c, occurrences needle (atomJson f) /= 0, not (Target.settlesDefendingPlayer f)]
+        offenders = fmap fst (filter (any ((/= 0) . unsettled) . snd) pool)
     Spec.assertEqWith s "the atom is a conjunct wherever a target slot writes it" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Yare's conjunct is accepted, and the same slot negated is
     -- seen.
@@ -4227,8 +4209,8 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) negated) Seq.empty
             }
-    Spec.assertEqWith s "Yare's slot settles the choice" (unsettled (S.combinedFace yare)) 0
-    Spec.assertEqWith s "and a negated atom does not" (unsettled planted) 1
+    Spec.assertEqWith s "Yare's slot settles the choice" (unsettled (CardSpec.survey (S.combinedFace yare))) 0
+    Spec.assertEqWith s "and a negated atom does not" (unsettled (CardSpec.survey planted)) 1
   -- CR 603.2's baked half is in Modification.SetController's position rather
   -- than CR 702.39a's: a PlayerId that only a resolution can know, round-tripped
   -- by a total codec, so nothing but this keeps card JSON from naming a seat
@@ -4241,11 +4223,11 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- AtomicCards, 2026-11-18, no hit), and no other position is proved to fill
   -- Filter.Context.defendingPlayers for a player.
   Spec.it s "CR 508.5 no card writes IsPlayerInRole Defending outside a combat restriction" $ do
-    ps <- S.allPrintings s corpus
     let needle = atomJson (Filter.Type.IsPlayerInRole TurnRole.Defending)
-        atoms c = occurrences needle (Codec.encode (Face.Codec.codec Card.codec) c)
+        atoms c = occurrences needle (CardSpec.encodeFace c)
         elsewhere c = atoms c {Face.combatRestrictions = []}
-        offenders = filter (CardSpec.anyFace ((/= 0) . elsewhere) . Printing.card) ps
+        -- Only a face whose encoding holds the atom can hold it elsewhere.
+        offenders = fmap fst (filter (any (\c -> occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is a gate's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Vantress Gargoyle's gate carries the atom and is accepted, the
     -- same atom planted in a player target slot is an offence, and Cmdr. Troi's
@@ -4268,8 +4250,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- "most ... counters", "more ... counters than", no object hit), so card data
   -- keeps HasCounters to a number. See measuredCounterAtoms.
   Spec.it s "CR 122.1 no card writes HasCounters against a measure" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace ((/= 0) . measuredCounterAtoms) . Printing.card) ps
+    let offenders = fmap fst (filter (any ((/= 0) . measuredCounterAtoms) . snd) pool)
     Spec.assertEqWith s "every HasCounters operand is a number" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Figure of Destiny Avatar's EnclosingAmount operand is read and
     -- accepted, and a planted other-candidates or Own operand is seen.
@@ -4281,15 +4262,15 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.HasCounters Comparison.AtLeast operand CounterKind.PlusOnePlusOne])))) Seq.empty
             }
-    Spec.assertBool s (jsonAtoms (Text.pack "HasCounters") (Codec.encode (Face.Codec.codec Card.codec) avatarFace) /= 0) "the Avatar carries HasCounters"
-    Spec.assertEqWith s "and its EnclosingAmount operand is accepted" (measuredCounterAtoms avatarFace) 0
-    Spec.assertEqWith s "a literal operand is accepted" (measuredCounterAtoms (planted (Operand.Literal 3))) 0
-    Spec.assertEqWith s "an other-candidates operand is seen" (measuredCounterAtoms (planted (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate)))) 1
-    Spec.assertEqWith s "and an Own one" (measuredCounterAtoms (planted (Operand.Own Measure.ManaValue))) 1
+    Spec.assertBool s (jsonAtoms (Text.pack "HasCounters") (CardSpec.encodeFace avatarFace) /= 0) "the Avatar carries HasCounters"
+    Spec.assertEqWith s "and its EnclosingAmount operand is accepted" (measuredCounterAtoms (CardSpec.survey avatarFace)) 0
+    Spec.assertEqWith s "a literal operand is accepted" (measuredCounterAtoms (CardSpec.survey (planted (Operand.Literal 3)))) 0
+    Spec.assertEqWith s "an other-candidates operand is seen" (measuredCounterAtoms (CardSpec.survey (planted (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate))))) 1
+    Spec.assertEqWith s "and an Own one" (measuredCounterAtoms (CardSpec.survey (planted (Operand.Own Measure.ManaValue)))) 1
   Spec.it s "CR 603.2 no card writes HeldByPlayer" $ do
-    ps <- S.allPrintings s corpus
-    let atoms c = jsonAtoms (Text.pack "HeldByPlayer") (Codec.encode (Face.Codec.codec Card.codec) c)
-        offenders = filter (CardSpec.anyFace ((/= 0) . atoms) . Printing.card) ps
+    let atomsIn = jsonAtoms (Text.pack "HeldByPlayer")
+        atoms = atomsIn . CardSpec.encodeFace
+        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "the baked atom is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweep's reason: the same counter over a
     -- hand-built face carrying the atom in a target slot finds it.
@@ -4310,11 +4291,10 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- a card writes is The Millennium Calendar's, gated on its controller's untap
   -- step.
   Spec.it s "CR 603.2c no card writes a batched untap trigger outside the untap step" $ do
-    ps <- S.allPrintings s corpus
     calendar <- S.printingOf s registry "The Millennium Calendar"
-    let untaps = batchedUntaps . Codec.encode (Face.Codec.codec Card.codec)
+    let untaps = batchedUntaps . CardSpec.encodeFace
         allowed = untaps (S.combinedFace calendar)
-        offenders = filter (CardSpec.anyFace (not . all (`elem` allowed) . untaps) . Printing.card) ps
+        offenders = fmap fst (filter (not . all (all (`elem` allowed) . batchedUntaps . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "the Calendar writes the one allowed shape" (length allowed) 1
     Spec.assertEqWith s "every batched untap trigger is the Calendar's" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Calendar's trigger with its untap-step gate dropped is seen.
@@ -4327,10 +4307,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- only: "one or more creatures are dealt damage" (Magmatic Galleon) has no
   -- per-source printing.
   Spec.it s "CR 603.2c no card writes wholeBatch beside EachOccurrence" $ do
-    ps <- S.allPrintings s corpus
     galleon <- S.printingOf s registry "Magmatic Galleon"
-    let found = eachOccurrenceWholeBatches . Codec.encode (Face.Codec.codec Card.codec)
-        offenders = filter (CardSpec.anyFace (not . null . found) . Printing.card) ps
+    let found = eachOccurrenceWholeBatches . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . all (null . eachOccurrenceWholeBatches . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no card pairs them" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Galleon's trigger read per source is seen.
     let perSource ta = case TriggeredAbility.condition ta of
@@ -4341,10 +4320,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- Parun.Types.TransformTrigger's intoItself reads under a Self subject only:
   -- no card prints "whenever a permanent transforms into [this card's name]".
   Spec.it s "CR 701.27f no card writes intoItself beside a Matching subject" $ do
-    ps <- S.allPrintings s corpus
     cult <- S.printingOf s registry "Cult of the Waxing Moon"
-    let found = matchingIntoItselves . Codec.encode (Face.Codec.codec Card.codec)
-        offenders = filter (CardSpec.anyFace (not . null . found) . Printing.card) ps
+    let found = matchingIntoItselves . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . all (null . matchingIntoItselves . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no card pairs them" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Cult's bystander trigger read into itself is seen.
     let intoItself ta = case TriggeredAbility.condition ta of
@@ -4374,9 +4352,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- CR 601.2c's baked "that player's graveyard", for HeldByPlayer's reason:
   -- Parun.Engine.Target.bakePerPlayer writes it, and no card may name a seat.
   Spec.it s "CR 601.2c no card writes ZoneScope.BoundPlayer" $ do
-    ps <- S.allPrintings s corpus
-    let atoms c = jsonAtoms (Text.pack "BoundPlayer") (Codec.encode (Face.Codec.codec Card.codec) c)
-        offenders = filter (CardSpec.anyFace ((/= 0) . atoms) . Printing.card) ps
+    let atomsIn = jsonAtoms (Text.pack "BoundPlayer")
+        atoms = atomsIn . CardSpec.encodeFace
+        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "the baked scope is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     piker <- S.printingOf s registry "Goblin Piker"
     let targetSlot = TargetSlot.required (Pool.CardsInGraveyard (ZoneScope.BoundPlayer (PlayerId.MkPlayerId 1))) Nothing
@@ -4391,9 +4369,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- into an emerge candidate's sacrifice criterion and round-tripped by a total
   -- codec, so nothing but this keeps card JSON from naming an object.
   Spec.it s "CR 702.119c no card writes IsObject" $ do
-    ps <- S.allPrintings s corpus
-    let atoms c = jsonAtoms (Text.pack "IsObject") (Codec.encode (Face.Codec.codec Card.codec) c)
-        offenders = filter (CardSpec.anyFace ((/= 0) . atoms) . Printing.card) ps
+    let atomsIn = jsonAtoms (Text.pack "IsObject")
+        atoms = atomsIn . CardSpec.encodeFace
+        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "the baked atom is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweep's reason.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4411,9 +4389,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- OfBoundPlayer beside it are card data -- Figure of Fable and Eon Frolicker
   -- write them -- and are not swept.
   Spec.it s "CR 702.16i no card writes OfSpecificPlayer" $ do
-    ps <- S.allPrintings s corpus
-    let atoms c = jsonAtoms (Text.pack "OfSpecificPlayer") (Codec.encode (Face.Codec.codec Card.codec) c)
-        offenders = filter (CardSpec.anyFace ((/= 0) . atoms) . Printing.card) ps
+    let atomsIn = jsonAtoms (Text.pack "OfSpecificPlayer")
+        atoms = atomsIn . CardSpec.encodeFace
+        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "the baked atom is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweep's reason.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4429,7 +4407,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- HolderOfObject is the same baked half for an object slot, and swept beside it.
   Spec.it s "CR 611.2b no card writes a Specific PlayerRef" $ do
     ps <- S.allPrintings s corpus
-    let atoms c = sum (fmap (\tag -> jsonAtoms (Text.pack tag) (Codec.encode (Face.Codec.codec Card.codec) c)) ["Specific", "HolderOfObject"])
+    let atoms c = sum (fmap (\tag -> jsonAtoms (Text.pack tag) (CardSpec.encodeFace c)) ["Specific", "HolderOfObject"])
         offenders = filter (CardSpec.anyFace ((/= 0) . atoms) . Printing.card) ps
     Spec.assertEqWith s "the baked reference is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweeps' reason: the same counter over a
@@ -4453,21 +4431,19 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
   -- Angel of Destiny's ruling); every other reader would act once per naming.
   Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace ((/= 0) . strayTogethers) . Printing.card) ps
+    let offenders = fmap fst (filter (any ((/= 0) . strayTogethers) . snd) pool)
     Spec.assertEqWith s "every Together is a life gain's" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- draw and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
     let together = PlayerRef.Together (PlayerRef.Relative PlayerRelation.You :| [PlayerRef.Relative PlayerRelation.Opponent])
         planted effect = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.HasCardType CardType.Creature))) effect]}
-    Spec.assertEqWith s "a planted draw is seen" (strayTogethers (planted (Effect.Draw (Draw.MkDraw together (Quantity.Type.Literal 1) Nothing Nothing)))) 1
-    Spec.assertEqWith s "a planted gain is not" (strayTogethers (planted (Effect.GainLife (PlayerQuantity.MkPlayerQuantity together (Quantity.Type.Literal 1))))) 0
+    Spec.assertEqWith s "a planted draw is seen" (strayTogethers (CardSpec.survey (planted (Effect.Draw (Draw.MkDraw together (Quantity.Type.Literal 1) Nothing Nothing))))) 1
+    Spec.assertEqWith s "a planted gain is not" (strayTogethers (CardSpec.survey (planted (Effect.GainLife (PlayerQuantity.MkPlayerQuantity together (Quantity.Type.Literal 1)))))) 0
   -- Unprinted: a "loses all abilities" that takes only the mana abilities
   -- (Modification.LoseAllAbilities).
   Spec.it s "CR 613.1f no card loses only its mana abilities" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace ((/= 0) . manaOnlyLosses) . Printing.card) ps
+    let offenders = fmap fst (filter (any ((/= 0) . manaOnlyLosses) . snd) pool)
     Spec.assertEqWith s "no removal takes only the mana abilities" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Blood Sun's removal, restated to take the mana abilities, is seen.
     sun <- S.printingOf s registry "Blood Sun"
@@ -4475,33 +4451,32 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
           Modification.LoseAllAbilities _ -> Modification.LoseAllAbilities (Just AbilityKind.ManaAbility)
           _ -> m
         planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
-    Spec.assertEqWith s "the real Blood Sun is accepted" (manaOnlyLosses (S.combinedFace sun)) 0
-    Spec.assertEqWith s "the restated Blood Sun is seen" (manaOnlyLosses (planted (S.combinedFace sun))) 1
+    Spec.assertEqWith s "the real Blood Sun is accepted" (manaOnlyLosses (CardSpec.survey (S.combinedFace sun))) 0
+    Spec.assertEqWith s "the restated Blood Sun is seen" (manaOnlyLosses (CardSpec.survey (planted (S.combinedFace sun)))) 1
   -- Unprinted: a PlayerRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
   -- not reach -- outside a granted triggered ability's trigger, askers and
   -- effects, outside a ModifyTarget's or an entry rider's grant, or in a
   -- token's printed text -- stays unbaked and names nobody.
   Spec.it s "CR 608.2h no card writes a PlayerRef.AtGrant its grant does not bake" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace ((/= 0) . unbakedAtGrants) . Printing.card) ps
+    let offenders = fmap fst (filter (any ((/= 0) . unbakedAtGrants) . snd) pool)
     Spec.assertEqWith s "every AtGrant is baked as its grant applies" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: both producers' AtGrants are seen and baked.
     rebuke <- S.printingOf s registry "Hellish Rebuke"
     takklemaggot <- S.printingOf s registry "Takklemaggot"
-    Spec.assertEqWith s "Hellish Rebuke's AtGrant is seen" (atGrants (S.combinedFace rebuke)) 1
-    Spec.assertEqWith s "Takklemaggot's AtGrant is seen" (atGrants (S.combinedFace takklemaggot) /= 0) True
+    Spec.assertEqWith s "Hellish Rebuke's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace rebuke))) 1
+    Spec.assertEqWith s "Takklemaggot's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace takklemaggot)) /= 0) True
     piker <- S.printingOf s registry "Goblin Piker"
     let draw = Effect.Draw (Draw.MkDraw (PlayerRef.AtGrant (PlayerRef.Relative PlayerRelation.You)) (Quantity.Type.Literal 1) Nothing Nothing)
         planted = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton draw)}
-    Spec.assertEqWith s "an AtGrant outside a grant is seen" (unbakedAtGrants planted) 1
+    Spec.assertEqWith s "an AtGrant outside a grant is seen" (unbakedAtGrants (CardSpec.survey planted)) 1
   -- CR 400.7's baked half of DurationEvent.BoundCardCast: the object a cost
   -- exiled, written by Parun.Engine.Expiry.arm and round-tripped by a total
   -- codec, so nothing but this keeps card JSON from naming it. The unbaked slot
   -- is card data (Emrakul, the Exigent Doom) and is not swept.
   Spec.it s "CR 611.2a no card writes a CardCast duration" $ do
-    ps <- S.allPrintings s corpus
-    let atoms c = jsonAtoms (Text.pack "CardCast") (Codec.encode (Face.Codec.codec Card.codec) c)
-        offenders = filter (CardSpec.anyFace ((/= 0) . atoms) . Printing.card) ps
+    let atomsIn = jsonAtoms (Text.pack "CardCast")
+        atoms = atomsIn . CardSpec.encodeFace
+        offenders = fmap fst (filter (any ((/= 0) . atomsIn . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "the baked event is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweeps' reason.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4516,10 +4491,9 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- Parun.Engine.RulePermission's waiver reach is keyed by seat and kind and
   -- ignores it, so a card writing it there would be silently wider.
   Spec.it s "CR 508.1c no card writes a permanents filter on a rule permission" $ do
-    ps <- S.allPrintings s corpus
     saddlebrute <- S.printingOf s registry "Frenzied Saddlebrute"
-    let found = filteredWaivers . Codec.encode (Face.Codec.codec Card.codec)
-        offenders = filter (CardSpec.anyFace (not . null . found) . Printing.card) ps
+    let found = filteredWaivers . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . all (null . filteredWaivers . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "no rule permission carries one" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Saddlebrute's waiver narrowed to Jaces is seen.
     let narrow permission = permission {RulePermission.against = fmap (\aimed -> aimed {AimedAt.permanents = Just (Filter.Type.HasSubtype Subtype.Jace)}) (RulePermission.against permission)}
@@ -4730,7 +4704,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "and the codec counts exactly the atoms the traversal does"
-      (fmap (\(_, card) -> jsonAtoms (Text.pack "CanHostSubject") (Codec.encode (Face.Codec.codec Card.codec) card)) planted)
+      (fmap (\(_, card) -> jsonAtoms (Text.pack "CanHostSubject") (CardSpec.encodeFace card)) planted)
       (fmap (const 1) planted)
     -- The nesting, stated on its own: a top-level-only check would score every
     -- one of these zero but the first.
@@ -4882,7 +4856,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "and the codec counts exactly the atoms the traversal does"
-      (fmap (\(_, card) -> framedNameAtoms (Codec.encode (Face.Codec.codec Card.codec) card)) planted)
+      (fmap (\(_, card) -> framedNameAtoms (CardSpec.encodeFace card)) planted)
       (fmap (const 1) planted)
     -- The nesting, stated on its own: a top-level-only check would score every one
     -- of these zero but the first.
@@ -5016,7 +4990,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "and the codec counts exactly the atoms the traversal does"
-      (fmap (\(_, card) -> jsonAtoms hasChosenNameTag (Codec.encode (Face.Codec.codec Card.codec) card)) planted)
+      (fmap (\(_, card) -> jsonAtoms hasChosenNameTag (CardSpec.encodeFace card)) planted)
       (fmap (const 1) planted)
     -- The ACCEPTING direction, twice: the real card, and the buried atom in a
     -- search's filter grafted onto a card that declares none of its own -- so the
@@ -5168,10 +5142,10 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
     -- one more reader beside Angelic Intervention's grant is rejected.
     Monad.forM_ ["Angelic Intervention", "Giver of Runes"] $ \name -> do
       printing <- S.printingOf s registry name
-      let face = Codec.encode (Face.Codec.codec Card.codec) (S.combinedFace printing)
+      let face = CardSpec.encodeFace (S.combinedFace printing)
       Spec.assertEqWith s (name <> " offers colorless and is accepted") (offersColorless face, colorlessOffends face) (True, False)
     intervention <- S.printingOf s registry "Angelic Intervention"
-    let doctored = Value.Array (Array.MkArray [Codec.encode (Face.Codec.codec Card.codec) (S.combinedFace intervention), atomJson Filter.Type.HasChosenColor])
+    let doctored = Value.Array (Array.MkArray [CardSpec.encodeFace (S.combinedFace intervention), atomJson Filter.Type.HasChosenColor])
     Spec.assertBool s (colorlessOffends doctored) "a second reader of Angelic Intervention's choice is rejected"
   -- The rejecting direction, for both atoms: each buried under all three
   -- combinators and planted in a spell's positions, which cannot answer, then
@@ -5248,7 +5222,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
         Spec.assertEqWith
           s
           "and the codec counts exactly the atoms the traversal does"
-          (fmap (\(_, card) -> jsonAtoms tag (Codec.encode (Face.Codec.codec Card.codec) card)) (rejected quality buried <> accepted quality buried))
+          (fmap (\(_, card) -> jsonAtoms tag (CardSpec.encodeFace card)) (rejected quality buried <> accepted quality buried))
           (fmap (const 1) (rejected quality buried <> accepted quality buried))
 
   -- CR 607.2a's last exiled card: answerable in a mana restriction alone. Ice
@@ -5320,27 +5294,26 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- types Mana.taggedCardTypes list, so a card asking about mana from any other
   -- would read 0 for every payment.
   Spec.it s "CR 106.3 no card asks about mana from a subtype or card type the engine does not stamp" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace untaggedTagOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any untaggedTagOffends . snd) pool)
     Spec.assertEqWith s "every production-tag subtype and card type is stamped" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Bat Colony's Cave and Shadow the Hedgehog's artifact are seen
     -- and accepted, and the same count over a Forest or a land is rejected.
     colony <- S.printingOf s registry "Bat Colony"
-    Spec.assertBool s (not (null (productionTagPayloads "Subtype" (S.combinedFace colony)))) "Bat Colony's Cave tag is seen"
-    Spec.assertBool s (not (untaggedTagOffends (S.combinedFace colony))) "and accepted"
+    Spec.assertBool s (not (null (productionTagPayloads "Subtype" (CardSpec.survey (S.combinedFace colony))))) "Bat Colony's Cave tag is seen"
+    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (S.combinedFace colony)))) "and accepted"
     shadow <- S.printingOf s registry "Shadow the Hedgehog"
-    Spec.assertBool s (not (null (productionTagPayloads "CardType" (S.combinedFace shadow)))) "Shadow the Hedgehog's artifact tag is seen"
-    Spec.assertBool s (not (untaggedTagOffends (S.combinedFace shadow))) "and accepted"
+    Spec.assertBool s (not (null (productionTagPayloads "CardType" (CardSpec.survey (S.combinedFace shadow))))) "Shadow the Hedgehog's artifact tag is seen"
+    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (S.combinedFace shadow)))) "and accepted"
     piker <- S.printingOf s registry "Goblin Piker"
     let counting tag =
           (S.combinedFace piker)
             { Face.spell =
                 Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing)))
             }
-    Spec.assertBool s (untaggedTagOffends (counting (ProductionTag.Subtype Subtype.Forest))) "a count of mana from a Forest is an offence"
-    Spec.assertBool s (not (untaggedTagOffends (counting (ProductionTag.Subtype Subtype.Cave)))) "and the same count from a Cave is not"
-    Spec.assertBool s (untaggedTagOffends (counting (ProductionTag.CardType CardType.Land))) "a count of mana from a land is an offence"
-    Spec.assertBool s (not (untaggedTagOffends (counting (ProductionTag.CardType CardType.Creature)))) "and the same count from a creature is not"
+    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Forest)))) "a count of mana from a Forest is an offence"
+    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Cave))))) "and the same count from a Cave is not"
+    Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Land)))) "a count of mana from a land is an offence"
+    Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Creature))))) "and the same count from a creature is not"
   -- Unprinted: ManaSpecification.ProducedBy is spent only by an alternative
   -- cost's spend rule (Security Rhox); a mana trigger's (Parun.Engine.Event.Match's
   -- producedSpecified) or an activation's would go unread or unproved.
@@ -5359,7 +5332,7 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- record would be a silent False. Battlefield departures are filed right:
   -- Cryptic Pursuit's dies trigger asks it and is accepted.
   Spec.it s "CR 608.2h no card asks IsFaceDown of an object that left a zone other than the battlefield" $ do
-    let asked = departedFaceDownReads . Codec.encode (Face.Codec.codec Card.codec)
+    let asked = departedFaceDownReads . CardSpec.encodeFace
     Spec.assertEqWith s "no departure's record is asked IsFaceDown" [S.nameOf (Printing.card p) | (p, faces) <- pool, any ((/= 0) . asked . CardSpec.surveyedFace) faces] []
     pursuit <- S.printingOf s registry "Cryptic Pursuit"
     Spec.assertEqWith s "Cryptic Pursuit's battlefield departure is accepted" (asked (S.combinedFace pursuit)) 0
@@ -5395,6 +5368,6 @@ filterPositionLintSpec s registry corpus = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "a card leaving exile asked IsFaceDown is seen" (asked (leaving Zone.Exile)) 1
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
-  filterPositionLintSpec s registry corpus
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
+spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
+  filterPositionLintSpec s registry corpus pool

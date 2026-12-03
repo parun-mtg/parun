@@ -563,16 +563,17 @@ linksExilesAsCost =
 -- Unprinted: a mana ability's cost has no stack object to name its ability, so
 -- Parun.Engine.Cost.linkPaidExiles links nothing for it; this keeps the pairing
 -- out of card data (Cryptex has the cost and no reader).
-manaExileLinkOffends :: Face.Face Card.Type.Card -> Bool
-manaExileLinkOffends face =
-  let exiling = filter (\ability -> ManaAbility.isManaAbility ability && linksExilesAsCost (ActivatedAbility.cost ability)) (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face)
+manaExileLinkOffends :: CardSpec.Surveyed -> Bool
+manaExileLinkOffends surveyed =
+  let face = CardSpec.surveyedFace surveyed
+      exiling = filter (\ability -> ManaAbility.isManaAbility ability && linksExilesAsCost (ActivatedAbility.cost ability)) (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face)
       names = Set.fromList (Maybe.mapMaybe ActivatedAbility.name exiling)
       readsPile atom = case atom of
         Filter.Type.IsExiledWithSource ExiledPile.OwnAbilities -> [True]
         Filter.Type.IsExiledWithSource ExiledPile.LastChosen -> [True]
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [Set.member name names]
         _ -> []
-   in not (null exiling) && any (or . FilterPositionLintSpec.filterAtomsOf readsPile . snd) (CardSpec.cardFilters face)
+   in not (null exiling) && any (or . FilterPositionLintSpec.filterAtomsOf readsPile . snd) (CardSpec.surveyedFilters surveyed)
 
 -- CR 605.1a / 601.2h: does a mana ability's yield read a slot its cost's payment
 -- binds (manaPaymentSlots) that Parun.Engine.Mana.pricedCostSlots does not
@@ -909,8 +910,8 @@ chosenSubtypeCardOffends face =
       abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
    in any ((> 1) . counted) together || any (any ((> 0) . count) . Modal.modes) abilities
 
-abilitySlotLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
+abilitySlotLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
+abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- The AbilityName half of the D4 dataflow lint (CR 603.7): an
   -- ArmDelayedTrigger naming an ability the card does not declare is a FAILING
   -- TEST, never a trigger that silently never fires. Equality, not subset: a
@@ -1010,8 +1011,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   -- so the "unused" half reads every reader: a named ability is used when a
   -- removal, an exile reference, a cost reduction or an ignore reads it.
   Spec.it s "CR 613.1f/607.2a/601.2f every named removal, exile reference or cost reduction names an ability its face declares, and every named ability is read" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace abilityNameOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any abilityNameOffends . snd) pool)
     Spec.assertEqWith s "no dangling or unused ability names" (fmap (S.nameOf . Printing.card) offenders) []
   -- The case above's exile half in every position a pile can be written --
   -- a Quantity, a Filter and a CR 601.3 permission pool -- on a fixture whose
@@ -1028,7 +1028,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
             ("permission pool", \n -> Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast (PermissionPool.InExiledPile (pileOf n)) [] 0 ManaSpending.AsProduced Nothing Nothing False Nothing Set.empty False))))
           ]
         fixture effect = (CardSpec.vanillaFace "Synthetic Dangling Pile" CardSpec.instantLine) {Face.activatedAbilities = [(CardSpec.oneEffectActivated Nothing effect) {ActivatedAbility.name = Just (named "warden")}]}
-        verdict (label, plant) = (label, abilityNameOffends (fixture (plant "warden")), abilityNameOffends (fixture (plant "nobody")))
+        verdict (label, plant) = (label, abilityNameOffends (CardSpec.survey (fixture (plant "warden"))), abilityNameOffends (CardSpec.survey (fixture (plant "nobody"))))
     Spec.assertEqWith
       s
       "each position's own name is accepted and a dangling one rejected"
@@ -1039,7 +1039,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
   Spec.it s "CR 607.2a no card writes a mana ability whose cost exiles cards beside a reader of their pile" $ do
     ps <- S.allPrintings s corpus
     let exiling face = any (\ability -> ManaAbility.isManaAbility ability && linksExilesAsCost (ActivatedAbility.cost ability)) (Face.activatedAbilities face)
-        offenders = filter (CardSpec.anyFace manaExileLinkOffends . Printing.card) ps
+        offenders = fmap fst (filter (any manaExileLinkOffends . snd) pool)
     Spec.assertBool s (any (CardSpec.anyFace exiling . Printing.card) ps) "the pool has a mana ability whose cost exiles cards"
     Spec.assertEqWith s "no mana ability's cost exiles are read" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Cryptex given "{3}: Draw a card for each
@@ -1059,12 +1059,12 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
           CostComponent.CollectEvidence {} -> True
           _ -> False
         doctored edit pile = face {Face.activatedAbilities = edit (Face.activatedAbilities face) <> [reader pile]}
-    Spec.assertBool s (not (manaExileLinkOffends face)) "the real Cryptex is accepted"
-    Spec.assertBool s (manaExileLinkOffends (doctored id ExiledPile.OwnAbilities)) "its own abilities' pile is rejected"
-    Spec.assertBool s (manaExileLinkOffends (doctored id ExiledPile.LastChosen)) "the last chosen card of that pile is rejected"
-    Spec.assertBool s (manaExileLinkOffends (doctored nameBoth (ExiledPile.OfAbility evidence))) "the mana ability's own named pile is rejected"
-    Spec.assertBool s (not (manaExileLinkOffends (doctored nameBoth (ExiledPile.OfAbility unlock)))) "a pile named for its other ability is accepted"
-    Spec.assertBool s (not (manaExileLinkOffends (doctored (fmap stripped) ExiledPile.OwnAbilities))) "the mana ability without collect evidence is accepted"
+    Spec.assertBool s (not (manaExileLinkOffends (CardSpec.survey face))) "the real Cryptex is accepted"
+    Spec.assertBool s (manaExileLinkOffends (CardSpec.survey (doctored id ExiledPile.OwnAbilities))) "its own abilities' pile is rejected"
+    Spec.assertBool s (manaExileLinkOffends (CardSpec.survey (doctored id ExiledPile.LastChosen))) "the last chosen card of that pile is rejected"
+    Spec.assertBool s (manaExileLinkOffends (CardSpec.survey (doctored nameBoth (ExiledPile.OfAbility evidence)))) "the mana ability's own named pile is rejected"
+    Spec.assertBool s (not (manaExileLinkOffends (CardSpec.survey (doctored nameBoth (ExiledPile.OfAbility unlock))))) "a pile named for its other ability is accepted"
+    Spec.assertBool s (not (manaExileLinkOffends (CardSpec.survey (doctored (fmap stripped) ExiledPile.OwnAbilities)))) "the mana ability without collect evidence is accepted"
   -- See manaYieldSlotOffends. When a printed card trips this, its PR prices
   -- that yield in Parun.Engine.Mana.manaSuppliesGiven, proves it on that card
   -- and deletes the lint.
@@ -1166,7 +1166,7 @@ abilitySlotLintSpec s registry corpus = Spec.describe s "Lint" $ do
                     part <- [NonEmpty.filter (not . isPlayerGrant) (StaticAbility.modifications a), NonEmpty.filter isPlayerGrant (StaticAbility.modifications a)]
                   ]
             }
-        verdict face = (abilityNameOffends face, abilityNameOffends (onGrants renameAbility face), abilityNameOffends (onGrants renameModifier face), abilityNameOffends (split face))
+        verdict face = (abilityNameOffends (CardSpec.survey face), abilityNameOffends (CardSpec.survey (onGrants renameAbility face)), abilityNameOffends (CardSpec.survey (onGrants renameModifier face)), abilityNameOffends (CardSpec.survey (split face)))
     Spec.assertEqWith s "the printed grant is accepted and each doctored one rejected" (fmap verdict bracelets) [(False, True, True, True)]
   -- CR 116.2d's join, the same shape one rule over: an ignore naming an ability
   -- its face does not declare as ignorable is a payment that suppresses
@@ -2404,16 +2404,16 @@ activatorPlayer ability = case ActivatedAbility.activator ability of
 -- Modification are swept: the printed ones on Face.staticAbilities, and the
 -- stored ones a resolution creates, each off Parun.Engine.Children's traversal,
 -- so an opcode gaining a Modification is swept without an arm here.
-namedRemovals :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
-namedRemovals face =
+namedRemovals :: CardSpec.Surveyed -> Set.Set AbilityName.AbilityName
+namedRemovals surveyed =
   let stored = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
       printed ability = Foldable.toList (StaticAbility.modifications ability)
       removals modification = case modification of
         Modification.LoseNamedAbility name -> [name]
         _ -> []
    in Set.fromList
-        ( concatMap removals (concatMap printed (Face.staticAbilities face))
-            <> concatMap removals (concatMap stored (CardSpec.cardAuthoredEffects face))
+        ( concatMap removals (concatMap printed (Face.staticAbilities (CardSpec.surveyedFace surveyed)))
+            <> concatMap removals (concatMap stored (CardSpec.surveyedAuthoredEffects surveyed))
         )
 
 -- CR 613.1f / 607.2a / 116.2d / 601.2f: does a face name an ability it does
@@ -2421,15 +2421,17 @@ namedRemovals face =
 -- exile pile or a cost reduction's ability? The case "every named removal,
 -- exile reference or cost reduction names an ability its face declares" asks
 -- it of every printing.
-abilityNameOffends :: Face.Face Card.Type.Card -> Bool
-abilityNameOffends face =
-  let declared = Set.union (declaredAbilityNames face) (declaredIgnorableAbilityNames face)
-      activatedOnly = Set.union (namedExileReferences face) (namedActivationCriteria face)
-      readNames = Set.unions [namedRemovals face, activatedOnly, ignoredAbilityNames face, namedGrantedActivationCriteria face]
+abilityNameOffends :: CardSpec.Surveyed -> Bool
+abilityNameOffends surveyed =
+  let face = CardSpec.surveyedFace surveyed
+      removed = namedRemovals surveyed
+      declared = Set.union (declaredAbilityNames face) (declaredIgnorableAbilityNames face)
+      activatedOnly = Set.union (namedExileReferences surveyed) (namedActivationCriteria face)
+      readNames = Set.unions [removed, activatedOnly, ignoredAbilityNames face, namedGrantedActivationCriteria face]
       grantOffends ability =
         let granted = [activated | Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)]
          in not (Set.isSubsetOf (grantedActivationCriteria ability) (Set.fromList (Maybe.mapMaybe ActivatedAbility.name granted)))
-   in not (Set.isSubsetOf (Set.union (namedRemovals face) activatedOnly) declared)
+   in not (Set.isSubsetOf (Set.union removed activatedOnly) declared)
         || declared /= readNames
         || not (Set.isSubsetOf activatedOnly (Set.fromList (Maybe.mapMaybe ActivatedAbility.name (Face.activatedAbilities face))))
         || any grantOffends (Face.staticAbilities face)
@@ -2477,12 +2479,12 @@ namedActivationCriteria face =
 -- copy domain's, an acquired-abilities grant's -- as the IsExiledWithSource
 -- atom naming the same cards, so the typed fold over its filters
 -- (Parun.FilterPositionLintSpec.filterAtomsOf) finds each.
-namedExileReferences :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
-namedExileReferences face =
+namedExileReferences :: CardSpec.Surveyed -> Set.Set AbilityName.AbilityName
+namedExileReferences surveyed =
   let named atom = case atom of
         Filter.Type.IsExiledWithSource (ExiledPile.OfAbility name) -> [name]
         _ -> []
-   in Set.fromList (concatMap (FilterPositionLintSpec.filterAtomsOf named . snd) (CardSpec.cardFilters face))
+   in Set.fromList (concatMap (FilterPositionLintSpec.filterAtomsOf named . snd) (CardSpec.surveyedFilters surveyed))
 
 -- Every AbilityName a face declares FOR A LAYER-6 REMOVAL OR AN EXILE REFERENCE
 -- to name -- the other side of the join above. Every carrier of one: an
@@ -2539,6 +2541,6 @@ declaredIgnorableAbilityNames face =
         <> Maybe.mapMaybe ActivationProhibition.name (Face.activationProhibitions face)
     )
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-spec s registry corpus = Spec.describe s "Parun.Engine.Card" $ do
-  abilitySlotLintSpec s registry corpus
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
+spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
+  abilitySlotLintSpec s registry corpus pool
