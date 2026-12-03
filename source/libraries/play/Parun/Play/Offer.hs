@@ -78,7 +78,7 @@ objectOf :: R.Reply -> Maybe ObjectId.ObjectId
 objectOf reply = do
   t <- textOf reply
   digits <- Text.stripPrefix (Text.pack "$") t
-  fmap ObjectId.MkObjectId (Read.readMaybe (Text.unpack digits))
+  fmap ObjectId.MkObjectId (Read.readMaybe (Text.unpack digits) >>= Natural.toWord64)
 
 -- | An object the offer spells @"$7"@, named as the view shows it.
 objectName :: PlayerView.PlayerView -> R.Reply -> Text.Text

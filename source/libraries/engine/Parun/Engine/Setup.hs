@@ -31,6 +31,7 @@ import qualified Parun.Engine.Seating as Seating
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.Deck as Deck
@@ -1805,7 +1806,7 @@ funnelBack finalSub parent =
       -- CR 400.11a / 730.5: a card this player brought in from their pool
       -- during the subgame (minted above the parent's id supply, so with a
       -- serial no parent card has) that survived it, whoever owns it now.
-      startedAt = ObjectId.unwrap (Bookkeeping.nextObjectId (GameState.bookkeeping parent))
+      startedAt = Word64.toNatural (ObjectId.unwrap (Bookkeeping.nextObjectId (GameState.bookkeeping parent)))
       keptInSub pid =
         Map.fromListWith
           (+)
