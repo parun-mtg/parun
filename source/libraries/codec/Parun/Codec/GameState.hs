@@ -262,6 +262,7 @@ codec resolve = Fields.object $ do
   rethrowRequested <- Fields.defaulted "rethrowRequested" False Common.boolean (Scratch.rethrowRequested . GameState.scratch)
   rerolling <- Fields.defaulted "rerolling" Set.empty (Common.set ObjectId.codec) (Scratch.rerolling . GameState.scratch)
   activating <- Fields.defaulted "activating" [] (Common.list AbilityWasActivated.codec) (Scratch.activating . GameState.scratch)
+  casting <- Fields.defaulted "casting" [] (Common.list (Common.tuple PlayerId.codec ObjectId.codec)) (Scratch.casting . GameState.scratch)
   replacementAcquisitions <- Fields.defaulted "replacementAcquisitions" Map.empty (Common.naturalMap ObjectId.codec Acquisition.codec) (Scratch.replacementAcquisitions . GameState.scratch)
   substituting <- Fields.defaulted "substituting" Map.empty (Common.naturalMap ObjectId.codec Cause.codec) (Scratch.substituting . GameState.scratch)
   undone <- Fields.defaulted "undone" Map.empty (Common.naturalMap PlayerId.codec Undoing.codec) (Bookkeeping.undone . GameState.bookkeeping)
@@ -318,6 +319,7 @@ codec resolve = Fields.object $ do
               Scratch.rethrowRequested = rethrowRequested,
               Scratch.rerolling = rerolling,
               Scratch.activating = activating,
+              Scratch.casting = casting,
               Scratch.replacementAcquisitions = replacementAcquisitions,
               Scratch.substituting = substituting
             },

@@ -2841,7 +2841,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no card-written devour sacrifice" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the sacrifice-cause lints catch an unprinted cause" $ do
     let creature = CardSpec.spellLine CardType.Creature Set.empty []
-        sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause)
+        sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause Nothing)
         triggering condition = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (CardSpec.youDraw 1)]}
         entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) cause)))) Set.empty Nothing]}
         ordinaryOnly = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)

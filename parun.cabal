@@ -439,6 +439,8 @@ library codec
     Parun.Codec.CastRepetitionSpec
     Parun.Codec.CastsCounted
     Parun.Codec.CastsCountedSpec
+    Parun.Codec.CastUnderWay
+    Parun.Codec.CastUnderWaySpec
     Parun.Codec.CastWindow
     Parun.Codec.CastWindowSpec
     Parun.Codec.Casualty
@@ -3264,6 +3266,7 @@ library types
     Parun.Types.CastOrigin
     Parun.Types.CastRepetition
     Parun.Types.CastsCounted
+    Parun.Types.CastUnderWay
     Parun.Types.CastWindow
     Parun.Types.Casualty
     Parun.Types.Cause
