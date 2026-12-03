@@ -283,7 +283,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
               answer p = case p of
                 Prompt.ChooseAction _ _ actions -> Action.Play plainsId Nothing <$ State.put actions
                 _ -> pure (S.identityAnswer p)
-              ((_, played), offered) = State.runState (Engine.runGame answer wished (Engine.priorityDecision LoopTrail.empty)) []
+              ((_, played), offered) = State.runState (Engine.runGame answer wished (Engine.priorityDecision Nothing LoopTrail.empty)) []
            in (fmap ObjectView.object (PlayerView.Type.battlefield (PlayerView.viewFor S.bob played)), length [() | Action.Play {} <- offered])
         (one, offeredOne) = playing [(island, 1)]
         (three, offeredThree) = playing [(island, 1), (forest, 1), (swamp, 1)]

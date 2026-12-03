@@ -71,6 +71,7 @@ import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Speed as Speed
@@ -1646,13 +1647,18 @@ priorityLoop = do
 
 -- Priority decisions until the window closes, from a fresh trail.
 priorityRounds :: Game.Type.Game ()
-priorityRounds =
-  let loop trail = do
-        window <- priorityDecision trail
+priorityRounds = priorityDecisions LoopTrail.empty
+
+-- Priority decisions from `trail` until the window closes, each handing the
+-- next the menu's snapshot it may share (priorityDecision).
+priorityDecisions :: LoopTrail.LoopTrail -> Game.Type.Game ()
+priorityDecisions =
+  let loop handed trail = do
+        (window, handed') <- priorityDecision handed trail
         case window of
-          PriorityWindow.Open trail' -> loop trail'
+          PriorityWindow.Open trail' -> loop handed' trail'
           PriorityWindow.Closed -> pure ()
-   in loop LoopTrail.empty
+   in loop Nothing
 
 -- | The rest of the game from a priority decision: the holder asked again, the
 -- step ended, and play on to a result. A search bot restarts a sampled world
@@ -1680,8 +1686,12 @@ openPriorityWindow = do
 -- window opens, and after each resolution or board-changing action -- never
 -- after a bare priority pass, which leaves the game state untouched. Observably
 -- identical to settling on every priority grant.
-priorityDecision :: LoopTrail.LoopTrail -> Game.Type.Game PriorityWindow.PriorityWindow
-priorityDecision trail = do
+--
+-- A bare pass that leaves the window open hands on the menu's snapshot with
+-- the state it was taken of, and the next grant's menu reads it in place of a
+-- fresh one where `sharesSnapshot` holds.
+priorityDecision :: Maybe (Snapshot.Snapshot, GameState.GameState) -> LoopTrail.LoopTrail -> Game.Type.Game (PriorityWindow.PriorityWindow, Maybe (Snapshot.Snapshot, GameState.GameState))
+priorityDecision handed trail = do
   -- CR 104.4b, checked HERE as well as at playGame's loop head: a
   -- resolution cycle repeats inside one priority round and never reaches it.
   Departure.checkMandatoryLoop 0
@@ -1692,11 +1702,11 @@ priorityDecision trail = do
     -- running has ended (CR 728.1) and been rebuilt. Stop without granting
     -- priority and without touching TurnRegisters.priority, which the rebuild
     -- already set to Nothing.
-    RestartSignal.Restarted -> pure PriorityWindow.Closed
+    RestartSignal.Restarted -> pure (PriorityWindow.Closed, Nothing)
     RestartSignal.Playing ->
       if finished
         then
-          PriorityWindow.Closed
+          (PriorityWindow.Closed, Nothing)
             <$ State.modify'
               ( \gs ->
                   gs
@@ -1709,7 +1719,7 @@ priorityDecision trail = do
         else do
           gs <- State.get
           case TurnRegisters.priority (GameState.turn gs) of
-            Nothing -> pure PriorityWindow.Closed
+            Nothing -> pure (PriorityWindow.Closed, Nothing)
             Just p ->
               if List.elem p (Game.stillPlaying gs)
                 then do
@@ -1750,13 +1760,13 @@ priorityDecision trail = do
                                 p
                           )
                       grantAfterSettle Set.empty next
-                      pure (PriorityWindow.Open trail)
+                      pure (PriorityWindow.Open trail, Nothing)
                     -- CR 104.3a: another player left; `p` keeps priority,
                     -- asked again on the board the departure left (CR
                     -- 117.5), the pass count restarting as above.
                     Concession.Continues | othersLeft -> do
                       grantAfterSettle Set.empty p
-                      pure (PriorityWindow.Open trail)
+                      pure (PriorityWindow.Open trail, Nothing)
                     Concession.Continues -> do
                       -- CR 400.11: the cards outside the game a permission
                       -- lets `p` play stand in as objects while they choose.
@@ -1765,9 +1775,12 @@ priorityDecision trail = do
                       Cast.learnPlayAsCopyCards p
                       offering <- State.get
                       let decider = Decide.deciderFor p gs
+                          snapshot = case handed of
+                            Just (shared, taken) | sharesSnapshot taken offering -> shared
+                            _ -> Snapshot.whole offering
                           -- A host limit narrows the menu before anything
                           -- reads it (Limit.offered).
-                          (actions, offersAChoice) = Limit.offered offering (Action.legalMenu p offering)
+                          (actions, offersAChoice) = Limit.offered offering (Action.legalMenuGiven snapshot p offering)
                           -- CR 104.4b: a menu that is only Pass offers no
                           -- optional action, so it does not break a loop of
                           -- mandatory actions -- still ASKED, just not
@@ -1810,13 +1823,13 @@ priorityDecision trail = do
                           refusing completion = not (Set.null refusedCompletions) && Set.member (Fragmented.choiceKey here chosen, Fragmented.completionKey here completion) refusedCompletions
                           trail' = if offersAChoice then Fragmented.record here p chosen settled else trail
                       State.modify' (Event.keepOutsideFind (Action.playedObject chosen))
-                      case chosen of
-                        -- CR 117.4 / 805.5b: every team has passed in
-                        -- succession once every still-playing player has,
-                        -- a team passing only when all its players do.
+                      -- CR 117.4 / 805.5b: every team has passed in
+                      -- succession once every still-playing player has, a
+                      -- team passing only when all its players do.
+                      let passed = Set.insert p (TurnRegisters.passed (GameState.turn gs))
+                          everyone = all (`Set.member` passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
+                      window <- case chosen of
                         Action.Type.Pass -> do
-                          let passed = Set.insert p (TurnRegisters.passed (GameState.turn gs))
-                              everyone = all (`Set.member` passed) (filter (GrandMelee.eligible gs) (Game.stillPlaying gs))
                           -- modify' over `State.put gs {...}`: `gs` predates
                           -- the prompt, and putting it back would discard
                           -- Bookkeeping.lastChoice (CR 104.4b), making every
@@ -2094,6 +2107,10 @@ priorityDecision trail = do
                           completed <- Game.byStackObject (Activate.activateAbilityWith refusing playSubgame p oid ability)
                           grantAfterAction gs p
                           pure (PriorityWindow.Open (Fragmented.complete completed trail'))
+                      -- Only a bare pass that leaves the window open hands
+                      -- the snapshot on: every other answer can change the
+                      -- board before the next grant.
+                      pure (window, if chosen == Action.Type.Pass && not everyone then Just (snapshot, offering) else Nothing)
                 else do
                   -- CR 800.4a (last sentence): `p` departed in the settle
                   -- before its grant -- e.g. paying a life cost inside
@@ -2110,7 +2127,23 @@ priorityDecision trail = do
                                 }
                           }
                     )
-                  pure (PriorityWindow.Open trail)
+                  pure (PriorityWindow.Open trail, Nothing)
+
+-- Whether the menu at `offering` can read the snapshot the previous grant's
+-- menu took of `taken`, a bare pass (priorityDecision) lying between them. That
+-- pass writes TurnRegisters.priority and TurnRegisters.passed, and the prompts
+-- around it Bookkeeping.lastChoice and Bookkeeping.undone; no module a
+-- Snapshot reads imports a reader of those four, Game only writing the last
+-- two. Every other write between the two menus is ruled out here: a stand-in
+-- (Event.offerOutside, Event.keepOutsideFind), a player leaving the game (CR
+-- 104.4b's Departure.checkMandatoryLoop), and a reference card learned
+-- (Cast.learnPlayAsCopyCards, which only inserts).
+sharesSnapshot :: GameState.GameState -> GameState.GameState -> Bool
+sharesSnapshot taken offering =
+  null (Event.standIns taken)
+    && null (Event.standIns offering)
+    && Game.stillPlaying taken == Game.stillPlaying offering
+    && Map.size (Bookkeeping.referenceCards (GameState.bookkeeping taken)) == Map.size (Bookkeeping.referenceCards (GameState.bookkeeping offering))
 
 -- CR 104.3a: every still-playing player but the priority holder `p`, asked in
 -- turn order whether they concede, right after `p` is and before `p`'s action,
@@ -2384,16 +2417,11 @@ runUnit alone = do
                 else resumeAt TurnResume.AtStepEnd
     TurnResume.InWindow
       | alone -> do
-          let loop trail = do
-                window <- priorityDecision trail
-                case window of
-                  PriorityWindow.Open trail' -> loop trail'
-                  PriorityWindow.Closed -> pure ()
-          State.gets (TurnRegisters.loopTrail . GameState.turn) >>= loop
+          State.gets (TurnRegisters.loopTrail . GameState.turn) >>= priorityDecisions
           keepTrail LoopTrail.empty
           finishStep
       | otherwise -> do
-          window <- State.gets (TurnRegisters.loopTrail . GameState.turn) >>= priorityDecision
+          (window, _) <- State.gets (TurnRegisters.loopTrail . GameState.turn) >>= priorityDecision Nothing
           keepTrail (case window of PriorityWindow.Open trail -> trail; PriorityWindow.Closed -> LoopTrail.empty)
           restarted <- State.gets GameState.restartSignal
           case (window, restarted) of
