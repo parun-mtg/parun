@@ -6580,18 +6580,34 @@ oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout 
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = any p . Card.Type.faces
 
--- A face beside its cardFilters and its encoding. Gathering them is most of
--- what a position lint costs, so the pool's are gathered once ('surveyedPool')
--- and every case reads those; a lint's proof on a face it doctored surveys
--- that face itself.
+-- A face beside the walks the pool-wide lints share: its cardFilters, its
+-- encoding, its effects and its replacement effects.
+-- Gathering them is most of what a lint costs, so the pool's are gathered once
+-- ('surveyedPool'), each field when a case first reads it, and every case reads
+-- those; a lint's proof on a face it doctored surveys that face itself.
 data Surveyed = MkSurveyed
   { surveyedFace :: Face.Face Card.Type.Card,
     surveyedFilters :: [(Framing, Filter.Type.Filter Keyword.Keyword)],
-    surveyedEncoding :: Value.Value
+    surveyedEncoding :: Value.Value,
+    surveyedResolutionEffects :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)],
+    surveyedAuthoredEffects :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)],
+    surveyedReplacementEffects :: [ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
   }
 
 survey :: Face.Face Card.Type.Card -> Surveyed
-survey card = MkSurveyed {surveyedFace = card, surveyedFilters = cardFilters card, surveyedEncoding = Codec.encode (Face.Codec.codec Card.Codec.codec) card}
+survey card =
+  MkSurveyed
+    { surveyedFace = card,
+      surveyedFilters = cardFilters card,
+      surveyedEncoding = encodeFace card,
+      surveyedResolutionEffects = cardResolutionEffects card,
+      surveyedAuthoredEffects = cardAuthoredEffects card,
+      surveyedReplacementEffects = cardReplacementEffects card
+    }
+
+-- A face as card JSON spells it.
+encodeFace :: Face.Face Card.Type.Card -> Value.Value
+encodeFace = Codec.encode (Face.Codec.codec Card.Codec.codec)
 
 -- Every card that loaded, each face surveyed. S.allPrintings is what fails a
 -- case over a file that did not load.
@@ -6631,8 +6647,8 @@ overFaces f = concatMap f . NonEmpty.toList . Card.Type.faces
 -- the whole corpus. A sweep alone proves nothing about the lint it runs -- a
 -- correctly authored pool passes a lint that never fires -- so most cases here
 -- pair their sweep with a hand-built offender proving the REJECTING direction.
-lintSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
+lintSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [Surveyed])] -> n ()
+lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- The SPELL half of the D4 dataflow lint: every slot an effect reads is
   -- declared, and every declared slot is read. Equality, not subset: a slot no
   -- effect reads is a card announcing a target it ignores -- representable in
@@ -6853,7 +6869,6 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
   -- each on its own (Celebr-8000) binds its second die there, so it owes the
   -- slot.
   Spec.it s "a roll binds the other result only where it rolls two dice" $ do
-    ps <- S.allPrintings s corpus
     let binds effect = case effect of
           Effect.RollDie rollDie -> Maybe.isJust (RollDie.other rollDie)
           _ -> False
@@ -6868,10 +6883,10 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
           PlayerRef.Relative PlayerRelation.You -> True
           PlayerRef.InSlot _ -> True
           _ -> False
-        offenders = filter (anyFace (any offends . cardResolutionEffects) . Printing.card) ps
+        offenders = fmap fst (filter (any (any offends . surveyedResolutionEffects) . snd) pool)
     -- A guard, since a pool binding no other result at all would pass saying
     -- nothing (Valiant Endeavor).
-    Spec.assertBool s (any (anyFace (any binds . cardResolutionEffects) . Printing.card) ps) "the pool binds a roll's other result"
+    Spec.assertBool s (any (any (any binds . surveyedResolutionEffects) . snd) pool) "the pool binds a roll's other result"
     Spec.assertEqWith s "no roll binds an other result it cannot name" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 608.2f's second sentence, kept as a rule rather than as a card's default.
   -- Two actions in the pool can never be processed simultaneously, both because
@@ -7002,11 +7017,10 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
   -- several coins an object, or several flippers, would leave unsaid which coin
   -- is the object's. No printed card writes either.
   Spec.it s "a per-object coin flip is one coin by its controller" $ do
-    ps <- S.allPrintings s corpus
     let offends effect = case effect of
           Effect.FlipCoin flipCoin -> Maybe.isJust (FlipCoin.each flipCoin) && (FlipCoin.count flipCoin /= FlipCoin.defaultCount || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
           _ -> False
-        offenders = filter (anyFace (any offends . cardAuthoredEffects) . Printing.card) ps
+        offenders = fmap fst (filter (any (any offends . surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "no card flips a per-object coin otherwise" (fmap (S.nameOf . Printing.card) offenders) []
     rakdos <- S.printingOf s registry "Rakdos, the Showstopper"
     let flips = [flipCoin | Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace rakdos), Maybe.isJust (FlipCoin.each flipCoin)]
@@ -7019,11 +7033,10 @@ lintSpec dataRoot s registry corpus = Spec.describe s "Lint" $ do
   -- until-loss flip by anyone but "you" (Scryfall o:"until you lose a flip",
   -- 2026-11-30).
   Spec.it s "an until-loss coin flip is a win/lose flip by its controller" $ do
-    ps <- S.allPrintings s corpus
     let offends effect = case effect of
           Effect.FlipCoin flipCoin -> FlipCoin.count flipCoin == FlipCount.UntilLoss && (FlipCoin.reading flipCoin /= CoinReading.Wins || FlipCoin.flipper flipCoin /= FlipCoin.defaultFlipper)
           _ -> False
-        offenders = filter (anyFace (any offends . cardAuthoredEffects) . Printing.card) ps
+        offenders = fmap fst (filter (any (any offends . surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "no card flips for faces, or by another player, until a loss" (fmap (S.nameOf . Printing.card) offenders) []
     march <- S.printingOf s registry "Mirror March"
     let flips = [flipCoin | Effect.FlipCoin flipCoin <- cardAuthoredEffects (S.combinedFace march), FlipCoin.count flipCoin == FlipCount.UntilLoss]
@@ -8806,12 +8819,12 @@ basicLandSpec s = Spec.describe s "BasicLand" $ do
       (SubtypeEngine.subtypeMana Subtype.Forest)
       (Just (ManaType.Colored Color.Green))
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> n ()
-spec s dataRoot registry corpus = Spec.describe s "Parun.Engine.Card" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [Surveyed])] -> n ()
+spec s dataRoot registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
   cardSpec s
   realSplitCardSpec s registry
   splitBoxSpec s registry
-  lintSpec dataRoot s registry corpus
+  lintSpec dataRoot s registry corpus pool
 
 -- CR 709.4 again, on a PRINTED split card rather than the invented `splitCard`
 -- fixture above.
