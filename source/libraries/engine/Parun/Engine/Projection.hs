@@ -1986,18 +1986,18 @@ viewUpToGiven grants bound cands gs oid =
 -- staticAbilitiesOf's sibling for the ability kind CR 614 asks about, written
 -- the same way for the same two reasons.
 copiableReplacementsOf :: ObjectId.ObjectId -> GameState.GameState -> [PrintedReplacement.PrintedReplacement Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-copiableReplacementsOf oid gs = case View.copiableSnapshotOf oid gs of
-  Just snapshot -> PC.replacementEffects snapshot
-  Nothing -> foldMap Face.replacementEffects (Game.faceOf oid gs)
+copiableReplacementsOf oid gs = case View.copiableOrFaceOf oid gs of
+  Right snapshot -> PC.replacementEffects snapshot
+  Left printed -> foldMap Face.replacementEffects printed
 
 -- CR 707.2a: does any keyword this object's copiable rules text gives it satisfy
 -- `p`? The third of staticAbilitiesOf's shape, and a PREDICATE rather than a
 -- container because the two arms carry different ones -- a snapshot counts each
 -- keyword (CR 613 layer 6 gives multiplicity) where a face only lists them.
 anyCopiableKeyword :: (Keyword.Type.Keyword -> Bool) -> ObjectId.ObjectId -> GameState.GameState -> Bool
-anyCopiableKeyword p oid gs = case View.copiableSnapshotOf oid gs of
-  Just snapshot -> any p (Map.keys (PC.keywords snapshot))
-  Nothing -> any (any p . Face.keywordSet) (Game.faceOf oid gs)
+anyCopiableKeyword p oid gs = case View.copiableOrFaceOf oid gs of
+  Right snapshot -> any p (Map.keys (PC.keywords snapshot))
+  Left printed -> any (any p . Face.keywordSet) printed
 
 -- CR 707.2: does this object's copiable rules text give it a card type or subtype
 -- that intrinsicReplacementsOf mints a CR 614.1c entry row from -- CR 306.5b's
@@ -2017,9 +2017,9 @@ copiableMintsType oid gs =
   let fromFace face =
         elem Subtype.Type.Saga (TypeLine.subtypes (Face.typeLine face))
           || any mintingCardType (TypeLine.types (Face.typeLine face))
-   in case View.copiableSnapshotOf oid gs of
-        Just snapshot -> Set.member Subtype.Type.Saga (PC.subtypes snapshot) || any mintingCardType (PC.cardTypes snapshot)
-        Nothing -> any fromFace (Game.faceOf oid gs)
+   in case View.copiableOrFaceOf oid gs of
+        Right snapshot -> Set.member Subtype.Type.Saga (PC.subtypes snapshot) || any mintingCardType (PC.cardTypes snapshot)
+        Left printed -> any fromFace printed
 
 -- CR 613.3 / 613.1e: the object's own colour-defining ability, applied at the
 -- start of layer 5. Folded in place rather than gathered: a CDA affects only its

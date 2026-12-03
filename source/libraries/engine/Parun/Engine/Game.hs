@@ -2647,7 +2647,7 @@ flipsOver oid gs = Set.member oid (GameState.battlefield gs) && hasFlipHalf oid 
 -- HERE rather than beside its main caller
 -- (Parun.Engine.Projection.View.stampedSnapshotOf) so that `hasFlipHalf` below
 -- answers the same question the projection does, both through
--- `lookupLayerOne`. The readers of Binding.copyOf
+-- `storedLayerOneOf`. The readers of Binding.copyOf
 -- that hold an Object and no GameState -- copiableOf and resolveFaceFor's
 -- arms -- reach it through `lookupLayerOne` below.
 storedCopyOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
@@ -2758,11 +2758,13 @@ storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Obj
 -- the row. Parun.RoomSpec's "CR 709.5b a creature Mirrorweave makes a copy of an
 -- animated Room has its halves" proves it.
 lookupLayerOne :: ObjectId.ObjectId -> GameState.GameState -> Maybe Object.Object
-lookupLayerOne oid gs = withStoredCopy <$> lookupObject oid gs
-  where
-    withStoredCopy obj = case storedCopyOf oid gs of
-      Nothing -> obj
-      Just stored -> obj {Object.bindings = Binding.setCopy stored (Object.bindings obj)}
+lookupLayerOne oid gs = (\obj -> Maybe.fromMaybe obj (storedLayerOneOf oid gs obj)) <$> lookupObject oid gs
+
+-- `lookupLayerOne` for a caller already holding the object `oid` names, and
+-- Nothing where no row covers it. A Maybe rather than the object itself, so
+-- that GHC's CPR never rebuilds the whole record at a caller.
+storedLayerOneOf :: ObjectId.ObjectId -> GameState.GameState -> Object.Object -> Maybe Object.Object
+storedLayerOneOf oid gs obj = fmap (\stored -> obj {Object.bindings = Binding.setCopy stored (Object.bindings obj)}) (storedCopyOf oid gs)
 
 -- CR 613.7: a copy effect stamped now is later than every stored row covering
 -- these objects, and a copy effect replaces copiable values rather than adding

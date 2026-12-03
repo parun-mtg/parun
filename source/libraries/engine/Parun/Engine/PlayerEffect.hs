@@ -285,13 +285,13 @@ playerAbilitiesOf carrier gs =
   let oid = Projection.textBoxHolderOf carrier gs
    in case Projection.fullTextOf carrier gs of
         Just pc -> PC.playerAbilities pc
-        Nothing -> case Projection.carriedSnapshotOf carrier oid gs of
-          Just snapshot -> PC.playerAbilities snapshot
+        Nothing -> case Projection.carriedOrFaceOf carrier oid gs of
+          Right snapshot -> PC.playerAbilities snapshot
           -- CR 709.5: a copy of a Room reads the copied card's halves against its OWN
           -- designations, which Game.faceOf already does, so it lands here --
           -- Projection.copiableSnapshotOf answering Nothing is what puts it here, the
           -- fork being made once for all six readers rather than per reader.
-          Nothing -> foldMap Face.playerAbilities (Game.faceOf oid gs)
+          Left printed -> foldMap Face.playerAbilities printed
 
 -- One object's rows, each ability stamped and read through `changes`,
 -- CR 612.1's word swap over the text it is printed in -- none for a

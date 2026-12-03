@@ -118,21 +118,21 @@ spec s registry = Spec.describe s "Parun.Engine.PowerToughness" $ do
     Spec.assertEqWith
       s
       "the CDA pair"
-      (PC.characteristicPT (Projection.baseCharacteristics goyfId gs))
+      (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf goyfId gs) goyfId gs))
       (Just (CharacteristicPT.MkCharacteristicPT count (Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Type.Literal 1) count)))))
   Spec.it s "CR 613.4a no P/T value exists before layer 7a applies one" $ do
     -- The seed evaluates the printed Star, which is deliberately Nothing.
     tarmogoyf <- S.printingOf s registry "Tarmogoyf"
     let gs0 = Setup.emptyGame S.bothPlayers
         (goyfId, gs) = S.addPermanent tarmogoyf S.alice gs0
-        seeded = Projection.baseCharacteristics goyfId gs
+        seeded = Projection.baseCharacteristics (Game.faceOf goyfId gs) goyfId gs
     Spec.assertEqWith s "no seeded power" (PC.power seeded) Nothing
     Spec.assertEqWith s "no seeded toughness" (PC.toughness seeded) Nothing
   Spec.it s "an ordinary card has no CDA" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let gs0 = Setup.emptyGame S.bothPlayers
         (pikerId, gs) = S.addPermanent piker S.alice gs0
-    Spec.assertEqWith s "none" (PC.characteristicPT (Projection.baseCharacteristics pikerId gs)) Nothing
+    Spec.assertEqWith s "none" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf pikerId gs) pikerId gs)) Nothing
   Spec.it s "CR 208.2a 2007-10-01 the CDA works in all zones, and a Goyf in a graveyard counts itself" $ do
     -- Gatherer ruling on Tarmogoyf (WotC, 2007-10-01): "The ability that
     -- defines Tarmogoyf's power and toughness works in all zones, not just
@@ -820,7 +820,7 @@ woodElementalSpec s registry = Spec.describe s "Wood Elemental" $ do
     forest <- S.printingOf s registry "Forest"
     woodElemental <- S.printingOf s registry "Wood Elemental"
     let (gs, held) = S.handOne woodElemental (S.landsInPlay forest 8)
-    Spec.assertEqWith s "the seed is the slot the entry replacement fills" (PC.characteristicPT (Projection.baseCharacteristics held gs)) (Just (CharacteristicPT.MkCharacteristicPT sacrificedCount sacrificedCount))
+    Spec.assertEqWith s "the seed is the slot the entry replacement fills" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf held gs) held gs)) (Just (CharacteristicPT.MkCharacteristicPT sacrificedCount sacrificedCount))
     Spec.assertEqWith s "0/0" (S.powerToughnessOf held gs) (Just (0, 0))
 
 -- Parun.Engine.Binding.sacrificedCount as a Quantity, which is what Wood
@@ -1006,7 +1006,7 @@ serraAvatarSpec s registry = Spec.describe s "Serra Avatar" $ do
     avatar <- S.printingOf s registry "Serra Avatar"
     let (avatarId, gs) = S.addPermanent avatar S.alice (Setup.emptyGame S.bothPlayers)
         yourLife = Quantity.Type.LifeTotal (PlayerRef.Relative PlayerRelation.You)
-    Spec.assertEqWith s "both boxes are the same quantity" (PC.characteristicPT (Projection.baseCharacteristics avatarId gs)) (Just (CharacteristicPT.MkCharacteristicPT yourLife yourLife))
+    Spec.assertEqWith s "both boxes are the same quantity" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf avatarId gs) avatarId gs)) (Just (CharacteristicPT.MkCharacteristicPT yourLife yourLife))
   Spec.it s "CR 119.1 a starting life total of 20 makes it a 20/20" $ do
     avatar <- S.printingOf s registry "Serra Avatar"
     let (avatarId, gs) = S.addPermanent avatar S.alice (Setup.emptyGame S.bothPlayers)
@@ -1068,7 +1068,7 @@ omnathSpec s registry = Spec.describe s "Omnath, Locus of Mana" $ do
     Spec.assertEqWith s "one Forest" (Projection.powerOf omnathId one) (Just 2)
     Spec.assertEqWith s "two Forests" (Projection.powerOf omnathId two) (Just 3)
     Spec.assertEqWith s "three Forests" (Projection.powerOf omnathId three) (Just 4)
-    Spec.assertEqWith s "the seed still says 1" (PC.power (Projection.baseCharacteristics omnathId three)) (Just 1)
+    Spec.assertEqWith s "the seed still says 1" (PC.power (Projection.baseCharacteristics (Game.faceOf omnathId three) omnathId three)) (Just 1)
     Spec.assertBool s (null (StoredEffects.continuousEffects (GameState.stored three))) "no continuous effect was stored for the pump"
   -- CR 106.1a: only GREEN mana counts. An Island's {U} floats in the same pool
   -- and is invisible to the count -- the falsifier for a ManaCount that ignores
@@ -1158,7 +1158,7 @@ malignusSpec s registry = Spec.describe s "Malignus" $ do
                     (Quantity.Type.Literal 2)
                 )
             )
-    Spec.assertEqWith s "both boxes are the same quantity" (PC.characteristicPT (Projection.baseCharacteristics malignusId gs)) (Just (CharacteristicPT.MkCharacteristicPT halfTheHighest halfTheHighest))
+    Spec.assertEqWith s "both boxes are the same quantity" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf malignusId gs) malignusId gs)) (Just (CharacteristicPT.MkCharacteristicPT halfTheHighest halfTheHighest))
   Spec.it s "CR 107.1a half of the opponents' highest life total, rounded UP" $ do
     malignus <- S.printingOf s registry "Malignus"
     let (malignusId, gs) = malignusBoard malignus
