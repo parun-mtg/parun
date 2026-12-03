@@ -4,6 +4,7 @@
 /_scratch/
 /cabal.project.*
 /dist-newstyle/
+/dist-opt/
 /dist-wasm/
 /dist-web/
 /tags
