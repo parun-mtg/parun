@@ -323,7 +323,7 @@ siegeDefeat =
               OfferCast.controlWhileResolving = False,
               OfferCast.slot = Nothing
             }
-   in Mint.trigger (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (WhichCounters.OfKind CounterKind.Defense) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime)) (Seq.fromList [exile, offer])
+   in Mint.trigger (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) CounterMotion.Removed CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime)) (Seq.fromList [exile, offer])
 
 -- The intrinsic triggered abilities rule 310 gives a permanent, read off the
 -- finished projection. Parun.Engine.Keyword.triggeredAbilitiesOf's sibling, and

@@ -1793,7 +1793,7 @@ triggerConditionChildren c condition = case condition of
     fmap
       TriggerCondition.CountersChange
       ( CounterTrigger.MkCounterTrigger
-          <$> triggerCounters c kind
+          <$> traverse (triggerCounters c) kind
           <*> pure motion
           <*> ( case holder of
                   CounterHolder.Self -> pure holder
