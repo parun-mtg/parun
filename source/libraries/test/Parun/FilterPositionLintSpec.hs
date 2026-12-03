@@ -3213,6 +3213,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Super Speed", 1), -- a pump in the entering trigger, as Abduction's untap
         ("Uneasy Alliance", 1), -- an activated exile of it, the Aura sacrificed as Carapace's is
         ("Spiral into Solitude", 1), -- Uneasy Alliance's wording
+        ("Choking Restraints", 1), -- Uneasy Alliance's exile of its host, the Aura sacrificed as the cost
         ("Gilt-Leaf's Embrace", 2), -- two keywords in the entering trigger, as Super Speed's pump
         ("Aquitect's Defenses", 1), -- hexproof in the entering trigger, as Super Speed's first strike
         ("Path to Redemption", 1), -- Spiral into Solitude's wording
