@@ -657,6 +657,11 @@ admitsKind which kind = case which of
 
 -- CR 122.1: whether a counter of this kind on a player is one the trigger
 -- names: any kind, or that kind (CR 107.14's energy).
+--
+-- Unprinted: a player's kind on a Self holder, a holder admitting no player,
+-- or a removal, which nothing here matches; Parun.CardSpec's "no card writes a
+-- player's counter kind on a trigger no player placement reaches" keeps it out
+-- of card data.
 admitsPlayerKind :: Either PlayerCounterKind.PlayerCounterKind (WhichCounters.WhichCounters Keyword.Type.Keyword) -> PlayerCounterKind.PlayerCounterKind -> Bool
 admitsPlayerKind which kind = case which of
   Right (WhichCounters.OfKind _) -> False
