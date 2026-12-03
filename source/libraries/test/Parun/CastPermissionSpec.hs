@@ -156,8 +156,8 @@ vedalkenOrrerySpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       orrery <- S.printingOf s registry "Vedalken Orrery"
       let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker [orrery]
-      Spec.assertBool s (not (Cast.instantSpeed oid (S.combinedFace piker) board)) "no flash on the card"
-      Spec.assertBool s (PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board) "the permission is the player's"
+      Spec.assertBool s (not (Cast.instantSpeed (Projection.project oid board) (S.combinedFace piker))) "no flash on the card"
+      Spec.assertBool s (PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board) "the permission is the player's"
 
     -- CR 604.2: the permission is gathered live off the battlefield, so removing
     -- the Orrery shuts the window again with nothing to unwind.
@@ -264,7 +264,7 @@ sigardasAidSpec s registry =
       let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker, aid]
       Spec.assertBool s (any (S.isCastOf oid) (Action.legalActions S.alice board)) "offered"
       Spec.assertBool s (S.castable S.alice oid board) "castable"
-      Spec.assertBool s (PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board) "the permission reaches it"
+      Spec.assertBool s (PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board) "the permission reaches it"
 
     -- CR 601.3b's FIRST sentence still holds the line: the permission is read,
     -- rather than the sorcery-speed window being opened for everything. The pair
@@ -277,7 +277,7 @@ sigardasAidSpec s registry =
       let (oid, _, board) = CastProhibitionSpec.flashBoard mountain piker [piker, aid]
       Spec.assertBool s (not (any (S.isCastOf oid) (Action.legalActions S.alice board))) "not offered"
       Spec.assertBool s (not (S.castable S.alice oid board)) "not castable"
-      Spec.assertBool s (not (PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board)) "the permission does not reach it"
+      Spec.assertBool s (not (PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board)) "the permission does not reach it"
 
     -- The gameplay half, driven through the priority loop rather than by calling
     -- Cast.castSpell: S.castAnswer takes whatever Cast action it is OFFERED, so
@@ -304,7 +304,7 @@ sigardasAidSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       rollicker <- S.printingOf s registry "Nyxborn Rollicker"
       let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker]
-      Spec.assertBool s (not (PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board)) "no permission to read"
+      Spec.assertBool s (not (PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board)) "no permission to read"
 
     -- CR 601.2b: the choice is only CONSIDERED. Nothing is stamped by asking, so
     -- the card in the hand is still a creature card and no Aura, on the very
@@ -315,7 +315,7 @@ sigardasAidSpec s registry =
       rollicker <- S.printingOf s registry "Nyxborn Rollicker"
       aid <- S.printingOf s registry "Sigarda's Aid"
       let (oid, _, board) = CastProhibitionSpec.flashBoard mountain rollicker [piker, aid]
-          asked = PlayerEffect.mayCastAsThoughItHadFlash S.alice oid board
+          asked = PlayerEffect.mayCastAsThoughItHadFlash (PlayerEffect.applying S.alice board) S.alice oid board
           view = Projection.viewOfObject oid board
       Spec.assertBool s asked "the permission reaches it"
       Spec.assertBool s (not (Set.member Subtype.Aura (Filter.subtypes view))) "no Aura subtype"

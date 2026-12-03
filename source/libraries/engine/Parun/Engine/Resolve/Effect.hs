@@ -432,8 +432,8 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             -- candidates rather than finding its own, which are the same list.
             lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
             candidates
-              | CastOffer.reduction offer == 0 = if null applied then Cost.candidateCostsGiven True caster name oid proposed else applied
-              | otherwise = fmap lessened (if null applied then Cost.candidateCostsGiven True caster name oid proposed else applied)
+              | CastOffer.reduction offer == 0 = if null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied
+              | otherwise = fmap lessened (if null applied then Cost.candidateCostsGiven True (Projection.project oid proposed) (Cost.asSpellProjected caster oid proposed) caster name oid proposed else applied)
             announced = if CastOffer.reduction offer == 0 then applied else candidates
             -- CR 712.1 asks of the card, which the printed face's view cannot.
             faceView = (Projection.viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}
@@ -488,7 +488,7 @@ offerCastOnce runSubgame context fits named caster optionality verb retake offer
             | oid <- named,
               -- CR 406.3a: judged on the card turned up, as Cast.asProposed does
               -- for a cast, so a land exiled face down shows its name.
-              not (PlayerEffect.prohibitsPlayingLand caster oid (Cast.turnedUpForPlay oid Facing.FaceUp gs)),
+              not (PlayerEffect.prohibitsPlayingLand (Cast.playedRows (PlayerEffect.applying caster gs) caster oid Nothing gs) caster oid (Cast.asPlayed oid Nothing gs)),
               Just obj <- [Game.lookupLayerOne oid gs],
               Just card <- [Game.cardOf oid gs],
               (mName, face) <- Game.landFacesOf obj card

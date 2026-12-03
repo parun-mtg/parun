@@ -402,7 +402,7 @@ costsFor pid name oid gs = fmap CandidateCost.cost (candidateCostsFor pid name o
 -- the printed cost is offered in, which is the zone half of rule 702.103a; CR
 -- 702.127a's aftermath asks about the ZONE instead and needs no tag of its own.
 candidateCostsFor :: PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
-candidateCostsFor = candidateCostsGiven False
+candidateCostsFor pid name oid gs = candidateCostsGiven False (Projection.project oid gs) (asSpellProjected pid oid gs) pid name oid gs
 
 -- Every casting permission a card has where it lies (CR 113.6, 613.1f): the ones
 -- its projection carries -- printed (Panglacial Wurm) or granted
@@ -691,13 +691,16 @@ permitsCastForetold pid oid gs = Maybe.fromMaybe False $ do
 -- A permission states no cost, so what it adds is exactly what a board-written
 -- permission adds: the printed cost first, then each alternative (CR 118.9a),
 -- untagged.
-candidateCostsGiven :: Bool -> PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
-candidateCostsGiven permitted pid name oid gs =
+--
+-- `projected` is the card's Projection.project on `gs` and `spell` its
+-- asSpellProjected there, which a caller with other readers of the same
+-- board shares with them (#10803).
+candidateCostsGiven :: Bool -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> [CandidateCost.CandidateCost]
+candidateCostsGiven permitted projected spell pid name oid gs =
   let -- CR 613.1: the keywords the card HAS where it lies (CR 113.6f), read
       -- once for every keyword-offered cost below rather than once per keyword
       -- -- each read projects the card, and that gathers the whole board (#435).
       -- Its casting permissions are read off the same projection (#9709).
-      projected = Projection.project oid gs
       keywords = Map.keysSet (PC.keywords projected)
       -- CR 113.6d / 601.2a: what the SPELL has once it is on the stack, which
       -- is where an ability offering an alternative cost functions -- so a
@@ -707,7 +710,6 @@ candidateCostsGiven permitted pid name oid gs =
       -- rules naming the zone the card is cast from, and sneak is read off both. Parun.CastSpec's "CR
       -- 113.6d a Hunting Velociraptor's granted prowl buys a Ridgetop Raptor
       -- for {2}{R}" proves it.
-      spell = asSpellProjected pid oid gs
       onStack = Map.keysSet (PC.keywords spell)
       -- The card-backed body the two printing-carrying arms above share. CR 601.2
       -- is why they share it rather than the copy getting a price of its own: a

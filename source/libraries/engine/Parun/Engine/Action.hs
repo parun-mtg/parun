@@ -32,7 +32,6 @@ import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.ObjectId as ObjectId
@@ -114,7 +113,7 @@ landPlays offBoard effects pid gs =
   let playable oid = case (Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
         (Just obj, Just card) ->
           let native =
-                if PlayerEffect.prohibitsPlayingLand pid oid (Cast.turnedUpForPlay oid Facing.FaceUp gs)
+                if PlayerEffect.prohibitsPlayingLand (Cast.playedRows effects pid oid Nothing gs) pid oid (Cast.asPlayed oid Nothing gs)
                   then []
                   else [(oid, mName, False) | (mName, _) <- Game.landFacesOf obj card, Set.member oid open || permitted oid mName]
               -- CR 305.1 / 707.2: a card a play-as-copy permission opens
@@ -240,7 +239,7 @@ legalMenu pid gs =
       -- cast. A card played as a copy is played as none of its own, so its
       -- timing is the copy's, asked by Cast.playAsCopyCandidates before
       -- playableLands offers it.
-      landTimingOk (oid, mName, asCopy) = asCopy || Cast.landTimingOk pid oid (fmap (Game.resolveFace mName) (Game.cardOf oid gs)) (Cast.asPlayed oid mName gs)
+      landTimingOk (oid, mName, asCopy) = asCopy || Cast.landTimingOk (Cast.playedRows rows pid oid mName gs) pid oid (fmap (Game.resolveFace mName) (Game.cardOf oid gs)) (Cast.asPlayed oid mName gs)
       lands = if canPlayLand then [Action.Play oid mName | play@(oid, mName, _) <- landPlays offBoard rows pid gs, landTimingOk play] else []
       -- CR 709.3: one action per castable HALF, so choosing a half is choosing
       -- an action and the engine never asks which one. CR 702.37d adds one more
