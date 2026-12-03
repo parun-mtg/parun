@@ -1698,7 +1698,7 @@ copiableReadingOf :: ObjectId.ObjectId -> GameState.GameState -> CopiableReading
 copiableReadingOf oid gs = case Game.lookupObject oid gs of
   Nothing -> Printed Nothing
   Just obj ->
-    let layered = Game.layerOneOf oid gs obj
+    let layered = Maybe.fromMaybe obj (Game.storedLayerOneOf oid gs obj)
         face = Game.faceOfObject gs layered
      in case stampedSnapshotOf layered of
           _ | Facing.isFaceDown (Object.facing obj) -> Printed face
