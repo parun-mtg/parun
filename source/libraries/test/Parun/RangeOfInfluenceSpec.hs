@@ -311,11 +311,11 @@ spec s registry = Spec.describe s "Range of influence" $ do
     crossroads <- S.printingOf s registry "Concordant Crossroads"
     let addWorld printing pid gs =
           let (oid, placed) = S.addPermanent printing pid gs
-           in (oid, S.runPure S.identityAnswer placed Engine.sampleWorldSince)
+           in (oid, S.runPure S.identityAnswer placed (Engine.sampleWorldSince =<< State.gets Projection.projectAll))
         (plane, g0) = addWorld livingPlane S.alice S.fourPlayerGame
         (_, carols) = addWorld crossroads S.carol g0
         (_, bobs) = addWorld crossroads S.bob g0
-        pass gs = S.runPure S.identityAnswer gs (Engine.sampleWorldSince >> Sba.checkStateBasedActions S.insteadOfLoss)
+        pass gs = S.runPure S.identityAnswer gs ((Engine.sampleWorldSince =<< State.gets Projection.projectAll) >> Sba.checkStateBasedActions S.insteadOfLoss)
     Spec.assertBool s (S.onBattlefield plane (pass (S.withRange 1 carols))) "CR 801.12 at range 1 alice's Living Plane survives carol's newer Crossroads"
     Spec.assertBool s (not (S.onBattlefield plane (pass carols))) "at an unlimited range it is put into the graveyard"
     Spec.assertBool s (not (S.onBattlefield plane (pass (S.withRange 1 bobs)))) "and at range 1 bob's newer Crossroads, in range, buries it"

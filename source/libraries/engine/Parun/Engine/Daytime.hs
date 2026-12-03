@@ -79,13 +79,12 @@ hasKeyword kw pcs oid = case Map.lookup oid pcs of
 -- CR 702.145d/g handle that state instead (`settle` below).
 --
 -- Ascending, so the answer is deterministic; `turnDue` below re-orders it into CR
--- 613.7m's before anything is written.
-dueToTurn :: GameState.GameState -> [ObjectId.ObjectId]
-dueToTurn gs = case GameState.daytime gs of
+-- 613.7m's before anything is written. `pcs` is `gs`'s whole-board projection.
+dueToTurn :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
+dueToTurn pcs gs = case GameState.daytime gs of
   Nothing -> []
   Just designation ->
-    let pcs = Projection.projectAll gs
-        due oid = case designation of
+    let due oid = case designation of
           Daytime.Night -> hasKeyword Keyword.Daybound pcs oid && Game.isFrontFaceUp oid gs
           Daytime.Day -> hasKeyword Keyword.Nightbound pcs oid && not (Game.isFrontFaceUp oid gs)
      in filter due (Set.toAscList (GameState.battlefield gs))
@@ -136,11 +135,12 @@ dueToTurn gs = case GameState.daytime gs of
 -- placed rather than cast so only the transform limb can fire. Removing the
 -- record here reddens that case's hand assertion and leaves every case in
 -- Parun.DaytimeSpec green, the one asserting the permanent turned over included:
--- the record is what is lost, not the turn.
-turnDue :: Game.Type.Game Bool
-turnDue = do
+-- the record is what is lost, not the turn. `pcs` is the current state's
+-- whole-board projection.
+turnDue :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
+turnDue pcs = do
   gs <- State.get
-  case dueToTurn gs of
+  case dueToTurn pcs gs of
     [] -> pure False
     due -> do
       -- CR 613.7m, asked before the sweep writes anything: the permanents that
@@ -188,7 +188,7 @@ becomes designation = do
     held -> do
       State.put gs {GameState.daytime = Just designation}
       Monad.when (Maybe.isJust held) (State.modify' (Event.recordEvent (GameEvent.DaytimeChanged designation)))
-      _ <- turnDue
+      _ <- turnDue . Projection.projectAll =<< State.get
       pure True
 
 -- | CR 702.145d and CR 702.145g, the two rules that get a game to a designation
@@ -224,25 +224,23 @@ becomes designation = do
 -- is also reachable from `becomes` directly, which is what covers the one case
 -- the settle is too coarse for -- a permanent turned over mid-resolution.
 --
--- ONE board projection per settle pass, never two: the designation is asked
--- FIRST, and the two branches are exclusive -- a game that has a designation
--- pays only `turnDue`'s projection, and a game that has neither pays only the
--- keyword scan's, `dueToTurn` having nothing to look for until it does.
+-- ONE board projection per settle pass, never two: `pcs`, the current state's,
+-- which the settle shares with the passes after this one. The designation is
+-- asked FIRST, and the two branches are exclusive.
 --
--- That projection is paid on every settle pass of every game, werewolves or not,
+-- That projection is read on every settle pass of every game, werewolves or not,
 -- which is the price of reading the keyword off the LAYER FOLD rather than off
 -- the printed card. The alternative -- scanning printed keywords first and
 -- projecting only if one is found -- would be exact today only because nothing
 -- in the pool grants daybound, and that is a claim about the card pool rather
 -- than about the rules.
-settle :: Game.Type.Game Bool
-settle = do
+settle :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
+settle pcs = do
   gs <- State.get
   case GameState.daytime gs of
-    Just _ -> turnDue
+    Just _ -> turnDue pcs
     Nothing ->
-      let pcs = Projection.projectAll gs
-          onBattlefield = Set.toList (GameState.battlefield gs)
+      let onBattlefield = Set.toList (GameState.battlefield gs)
        in if any (hasKeyword Keyword.Daybound pcs) onBattlefield
             then becomes Daytime.Day
             else

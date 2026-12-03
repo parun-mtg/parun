@@ -28,6 +28,7 @@
 module Parun.Engine.UntapRestriction where
 
 import qualified Data.List as List
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Condition as Condition
@@ -43,6 +44,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prohibition as Prohibition
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapRestriction as UntapRestriction
@@ -69,14 +71,13 @@ import qualified Parun.Types.UntapScope as UntapScope
 -- applied to its affected set, and CR 613.11 is why the set is read against the
 -- FULL projection rather than a layer-bounded one. CR 611.3a's "as long as"
 -- (`while`) is asked once per restriction, as AttackRequirement's is, with the
--- same word swap.
-gathered :: [ObjectId.ObjectId] -> GameState.GameState -> [(UntapHold.UntapHold, Set.Set ObjectId.ObjectId)]
-gathered candidates gs =
+-- same word swap. `pcs` is `gs`'s whole-board projection.
+gathered :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [ObjectId.ObjectId] -> GameState.GameState -> [(UntapHold.UntapHold, Set.Set ObjectId.ObjectId)]
+gathered pcs candidates gs =
   let setEffs = Projection.setLandSubtypeEffects gs
       removed = Projection.abilityRemoval gs
-      -- One whole-board projection and one grant walk for the whole walk, both
-      -- unforced until some permanent actually reaches `named`.
-      pcs = Projection.projectAll gs
+      -- One grant walk for the whole walk, it and `pcs` both unforced until
+      -- some permanent actually reaches `named`.
       grants = Projection.controlGrants gs
       named source affected candidate =
         Projection.affectsOn
@@ -165,4 +166,4 @@ settle caps elective offered chosen =
 -- UntapScope.AnyUntap)? Asked by Parun.Engine.Event's untap
 -- funnel, so the untap step, Effect.Untap and CR 107.6's untap symbol all see it.
 cantBecomeUntapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
-cantBecomeUntapped oid gs = any (\(hold, named) -> hold == UntapHold.Never && Set.member oid named) (gathered [oid] gs)
+cantBecomeUntapped oid gs = any (\(hold, named) -> hold == UntapHold.Never && Set.member oid named) (gathered (Projection.projectAll gs) [oid] gs)

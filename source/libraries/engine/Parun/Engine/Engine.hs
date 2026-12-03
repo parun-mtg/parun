@@ -323,7 +323,7 @@ untapAll actives = do
   determined <- Monad.mapM determineUntap actives
   gs <- State.get
   let others = [oid | pid <- GameState.seating gs, not (Turn.isActive gs pid), oid <- Projection.controls pid gs]
-      extended = Set.unions [named | (UntapHold.DuringOthersSteps _, named) <- UntapRestriction.gathered others gs]
+      extended = Set.unions [named | (UntapHold.DuringOthersSteps _, named) <- UntapRestriction.gathered (Projection.projectAll gs) others gs]
       untapping = concatMap fst determined <> filter (`Set.member` extended) others
       held = concatMap snd determined
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
@@ -368,7 +368,8 @@ determineUntap :: PlayerId.PlayerId -> Game.Type.Game ([ObjectId.ObjectId], [Obj
 determineUntap pid = do
   gs <- State.get
   let ids = Projection.controls pid gs
-      restrictions = UntapRestriction.gathered ids gs
+      pcs = Projection.projectAll gs
+      restrictions = UntapRestriction.gathered pcs ids gs
       holding hold = Set.unions [named | (h, named) <- restrictions, h == hold]
       prohibited = Set.union (holding UntapHold.Forbidden) (holding UntapHold.Never)
       elective = holding UntapHold.Elective
@@ -385,7 +386,6 @@ determineUntap pid = do
   -- 2005-08-01). A permanent of two listed types has the chosen one if either
   -- is chosen. Asked only where the answer matters: when every type would
   -- untap the same tapped permanents, nothing can tell the options apart.
-  pcs <- State.gets Projection.projectAll
   let hasType t oid = Set.member t (Projection.cardTypesGiven pcs oid gs)
       typeChoice kept (types, governed) = do
         let reached = filter (\oid -> tapped oid && Set.member oid governed) kept
@@ -494,12 +494,12 @@ advanceControlClock pid = do
 -- timestamp for the whole pass, CR 704.5k's tie clause making permanents that
 -- became world simultaneously compare equal, and no special case for a PRINTED
 -- world supertype -- seeding from Object.timestamp would make one clock an ENTRY
--- instant and the other a SETTLE.
-sampleWorldSince :: Game.Type.Game ()
-sampleWorldSince = do
+-- instant and the other a SETTLE. `pcs` is the current state's whole-board
+-- projection.
+sampleWorldSince :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game ()
+sampleWorldSince pcs = do
   gs <- State.get
-  let pcs = Projection.projectAll gs
-      isWorld oid = case Map.lookup oid pcs of
+  let isWorld oid = case Map.lookup oid pcs of
         Nothing -> False
         Just pc -> Set.member Supertype.World (PC.supertypes pc)
       isStamped oid = case Map.lookup oid (GameState.objects gs) of
@@ -1518,18 +1518,24 @@ settlePasses passes boards = do
   -- state-based actions -- CR 702.145c and CR 702.145f say they are not, and CR
   -- 704.5 lists neither of the others. Before the SBA pass, since turning a
   -- permanent over changes its power and toughness.
-  dayNight <- Daytime.settle
+  --
+  -- One whole-board projection serves it and the two passes after it, each
+  -- reprojecting only once a pass before it has written; a pass reporting False
+  -- has written nothing.
+  board0 <- State.gets Projection.projectAll
+  dayNight <- Daytime.settle board0
   -- CR 701.27i: the sweep's "as this transforms" effects, before CR 704.5m.
   Monad.when dayNight (Resolve.runReplacementEffects playSubgame)
+  board1 <- if dayNight then State.gets Projection.projectAll else pure board0
   -- CR 702.131b / 702.195a, checked here for CR 704.3's reason and not because
   -- they are state-based actions -- rule 704.5 lists neither. Before the SBA pass,
   -- since a mark granted here turns on the "as long as you have" clauses that read
   -- it and CR 702.131d / 702.195c want continuous effects reapplied before the
   -- trigger check.
-  designated <- PlayerDesignation.settle
+  designated <- PlayerDesignation.settle board1
   -- Also before the SBA pass: a permanent that just became world must be stamped
   -- before CR 704.5k reads the clock. No reason to loop.
-  sampleWorldSince
+  sampleWorldSince =<< if designated then State.gets Projection.projectAll else pure board1
   -- Before placePendingTriggers, whose CR 603.3b order is the turn order.
   -- Stamp-only, and a departure the SBA pass makes is seen on the pass it
   -- forces.

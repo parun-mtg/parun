@@ -1250,7 +1250,7 @@ worldPair s registry = do
 -- the rule with no candidates -- so this, and not the bare pass, is what these
 -- single-pass tests run.
 worldPass :: Game.Type.Game Bool
-worldPass = Engine.sampleWorldSince >> Sba.performStateBasedActions S.insteadOfLoss []
+worldPass = (Engine.sampleWorldSince =<< State.gets Projection.projectAll) >> Sba.performStateBasedActions S.insteadOfLoss []
 
 -- What Object.worldSince holds for one object, or Nothing if there is no such
 -- object at all.
@@ -1264,7 +1264,7 @@ worldSinceOf oid gs = Game.lookupObject oid gs >>= Object.worldSince
 addWorld :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 addWorld printing pid gs =
   let (oid, gs1) = S.addPermanent printing pid gs
-   in (oid, S.runPure S.identityAnswer gs1 Engine.sampleWorldSince)
+   in (oid, S.runPure S.identityAnswer gs1 (Engine.sampleWorldSince =<< State.gets Projection.projectAll))
 
 worldRuleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 worldRuleSpec s registry =
@@ -1405,7 +1405,7 @@ worldRuleSpec s registry =
       let (a, g0) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
           (b, g1) = S.addPermanent forest S.alice g0
           gs = S.withEffect b (Modification.AddSupertype Supertype.World) (S.withEffect a (Modification.AddSupertype Supertype.World) g1)
-          sampled = S.runPure S.identityAnswer gs Engine.sampleWorldSince
+          sampled = S.runPure S.identityAnswer gs (Engine.sampleWorldSince =<< State.gets Projection.projectAll)
           after = S.runPure S.identityAnswer gs Engine.settleForPriority
       Spec.assertBool s (Maybe.isJust (worldSinceOf a sampled)) "both were stamped at all"
       Spec.assertEqWith s "one stamp for the whole pass, so the two tie" (worldSinceOf a sampled) (worldSinceOf b sampled)
