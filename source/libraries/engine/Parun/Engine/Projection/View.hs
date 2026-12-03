@@ -1149,10 +1149,9 @@ copiableCharacteristics oid gs = case copiableSnapshotOf oid gs of
 -- stamp or for being face down, since CR 708.2's listed characteristics replace
 -- them with the rest.
 rebuiltStampOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
-rebuiltStampOf oid gs
-  | maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs) = Nothing
-  | derivesFromCopiedHalves oid gs = stampedSnapshotOf oid gs
-  | otherwise = Nothing
+rebuiltStampOf oid gs = case copiableReadingOf oid gs of
+  Rebuilt stamp -> Just stamp
+  _ -> Nothing
 
 -- CR 707.9a / 707.9b: fold a copy effect's exceptions into copiable values and
 -- record them there SETTLED (settleCopyException below), after any the values
@@ -1676,10 +1675,28 @@ copiableCharacteristicsFlipped oid gs =
 -- exists to prevent. The stamp itself rides through untouched, which is what CR
 -- 708.8 reverts to.
 copiableSnapshotOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
-copiableSnapshotOf oid gs
-  | maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs) = Nothing
-  | derivesFromCopiedHalves oid gs = Nothing
-  | otherwise = stampedSnapshotOf oid gs
+copiableSnapshotOf oid gs = case copiableReadingOf oid gs of
+  Snapshot stamp -> Just stamp
+  _ -> Nothing
+
+-- Which road copiableSnapshotOf and rebuiltStampOf take, decided off ONE lookup
+-- of the object and one read of its stamp.
+data CopiableReading
+  = -- Face down, no object, or no stamp: the printed read.
+    Printed
+  | -- The stamp is the copiable values.
+    Snapshot PC.ProjectedCharacteristics
+  | -- The stamp is a set of halves, rebuilt against this object's own
+    -- designations (derivesFromCopiedHalves).
+    Rebuilt PC.ProjectedCharacteristics
+
+copiableReadingOf :: ObjectId.ObjectId -> GameState.GameState -> CopiableReading
+copiableReadingOf oid gs = case Game.lookupObject oid gs of
+  Just obj
+    | not (Facing.isFaceDown (Object.facing obj)),
+      Just stamp <- stampedSnapshotOf oid obj gs ->
+        if derivesFromCopiedHalves obj stamp then Rebuilt stamp else Snapshot stamp
+  _ -> Printed
 
 -- CR 709.5c: the halves of this permanent that are locked, by position --
 -- Parun.Engine.Room.lockedHalves' gate and halves, which that module cannot lend
@@ -1703,14 +1720,12 @@ lockedHalvesOf oid gs = Maybe.fromMaybe Set.empty $ do
 -- The second disjunct is a spell cast as one of its stamp's halves, or as its
 -- Adventure or Omen half (CR 709.3b, 716.3b, 721.3b): it has only that half's
 -- characteristics, which Game.resolveFaceFor hands the seed.
-derivesFromCopiedHalves :: ObjectId.ObjectId -> GameState.GameState -> Bool
-derivesFromCopiedHalves oid gs = case stampedSnapshotOf oid gs of
-  Nothing -> False
-  Just snapshot ->
-    ( Maybe.isJust (PC.halves snapshot)
-        && fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Battlefield
-    )
-      || maybe False (Maybe.isJust . Game.copiedHalfOf) (Game.lookupObject oid gs)
+--
+-- `obj` is the object as stored, and `snapshot` its stampedSnapshotOf.
+derivesFromCopiedHalves :: Object.Object -> PC.ProjectedCharacteristics -> Bool
+derivesFromCopiedHalves obj snapshot =
+  (Maybe.isJust (PC.halves snapshot) && Object.zone obj == Zone.Battlefield)
+    || Maybe.isJust (Game.copiedHalfOf obj)
 
 -- CR 707.3's raw stamp: what Parun.Engine.Resolve and Parun.Engine.Event wrote to
 -- Binding.copyOf, or a conjured duplicate carries (Game.copyStampOf), before
@@ -1738,13 +1753,15 @@ derivesFromCopiedHalves oid gs = case stampedSnapshotOf oid gs of
 -- the alternative reading its copy stamp carries, and one whose
 -- stamp carries none -- CR 110.5c's flipped permanent that became a copy of
 -- Runeclaw Bear -- keeps its status to no effect.
-stampedSnapshotOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
-stampedSnapshotOf oid gs = do
-  object <- Game.lookupLayerOne oid gs
-  let stamped = Game.copyStampOf object
-  if Object.flipped object
-    then fmap (\stamp -> Maybe.fromMaybe stamp (PC.flipped stamp)) stamped
-    else stamped
+--
+-- `stored` is the object `oid` names, as stored.
+stampedSnapshotOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
+stampedSnapshotOf oid stored gs =
+  let object = Game.layerOneOf oid gs stored
+      stamped = Game.copyStampOf object
+   in if Object.flipped object
+        then fmap (\stamp -> Maybe.fromMaybe stamp (PC.flipped stamp)) stamped
+        else stamped
 
 -- CR 113.6d / 113.6e / 613.1f: a face, less the abilities it prints about its
 -- own casting where a layer-6 wipe reaches the spell (`spell`,

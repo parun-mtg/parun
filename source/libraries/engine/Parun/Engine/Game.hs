@@ -2755,11 +2755,13 @@ storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Obj
 -- the row. Parun.RoomSpec's "CR 709.5b a creature Mirrorweave makes a copy of an
 -- animated Room has its halves" proves it.
 lookupLayerOne :: ObjectId.ObjectId -> GameState.GameState -> Maybe Object.Object
-lookupLayerOne oid gs = withStoredCopy <$> lookupObject oid gs
-  where
-    withStoredCopy obj = case storedCopyOf oid gs of
-      Nothing -> obj
-      Just stored -> obj {Object.bindings = Binding.setCopy stored (Object.bindings obj)}
+lookupLayerOne oid gs = layerOneOf oid gs <$> lookupObject oid gs
+
+-- `lookupLayerOne` for a caller already holding the object `oid` names.
+layerOneOf :: ObjectId.ObjectId -> GameState.GameState -> Object.Object -> Object.Object
+layerOneOf oid gs obj = case storedCopyOf oid gs of
+  Nothing -> obj
+  Just stored -> obj {Object.bindings = Binding.setCopy stored (Object.bindings obj)}
 
 -- CR 613.7: a copy effect stamped now is later than every stored row covering
 -- these objects, and a copy effect replaces copiable values rather than adding
