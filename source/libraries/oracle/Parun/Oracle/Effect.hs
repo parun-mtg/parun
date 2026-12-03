@@ -11,7 +11,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Sequence (Seq ((:<|)), ViewL ((:<)), (<|))
+import Data.Sequence (ViewL ((:<)), (<|))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -212,9 +212,10 @@ mode context m = named' <> chosen
     -- player loses X life"). Free: so announced, or named where an
     -- instruction reads it.
     chosen = do
-      [(s, slot)] <- [Map.toList (Mode.targetSlots m)]
-      (_, c) : _ <- [clauses']
-      e :<| _ <- [Clause.effects c]
+      Monad.guard (Map.size (Mode.targetSlots m) == 1)
+      (s, slot) <- Map.toList (Mode.targetSlots m)
+      (_, c) <- take 1 clauses'
+      e <- Maybe.maybeToList (Seq.lookup 0 (Clause.effects c))
       -- The first instruction must render without the slot: one that renders
       -- nothing names no slot only by failing (Archon of Cruelty's "target
       -- opponent sacrifices ...").
@@ -223,7 +224,7 @@ mode context m = named' <> chosen
       announced <- Target.target inner s
       rendered <- steps inner {Target.bound = Map.insert s (Text.pack "the chosen player") (Target.bound inner)} clauses'
       Monad.guard (all (null . snd) rendered && any (Text.isInfixOf (Text.pack "the chosen player") . fst) rendered)
-      first : rest <- [fmap fst rendered]
+      (first, rest) <- Maybe.maybeToList (List.uncons (fmap fst rendered))
       body <- Monad.foldM (followedBy context) first rest
       separator <- Target.breaks context
       [Prose.sentence (Text.pack "choose " <> Target.wording announced) <> separator <> body]
@@ -395,15 +396,14 @@ clause context c
 -- Gallery).
 perColor :: Target.Context -> Clause.Clause Card.Card Continuous.Ability -> [(Text.Text, [SlotName.SlotName])]
 perColor context c = do
-  Nothing <- [Clause.payGate c]
-  Optionality.Mandatory <- [Clause.optionality c]
+  Monad.guard (Maybe.isNothing (Clause.payGate c) && Clause.optionality c == Optionality.Mandatory)
   let moves = [(s, m) | Effect.MoveToZone m <- Foldable.toList (Clause.effects c), ObjectRef.InSlot s <- [MoveToZone.ref m]]
   Monad.guard (length moves == Seq.length (Clause.effects c))
-  (s, m) : _ <- [moves]
+  (s, m) <- take 1 moves
   slots <- Maybe.maybeToList (traverse ((`Map.lookup` Target.slots context) . fst) moves)
-  first : _ <- [slots]
+  first <- take 1 slots
   bases <- Maybe.maybeToList (traverse colorless (zip [minBound ..] slots))
-  base : _ <- [bases]
+  base <- take 1 bases
   Monad.guard (length slots == length [minBound .. maxBound :: Color.Color] && all (== base) bases)
   Monad.guard (all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
   Monad.guard (and [m' == m {MoveToZone.ref = ObjectRef.InSlot s'} | (s', m') <- moves])

@@ -531,7 +531,7 @@ replaceWholeWord :: Text.Text -> Text.Text -> Text.Text -> Text.Text
 replaceWholeWord from to =
   let edge = maybe True notWord
       notWord c = not (Char.isAlphaNum c || c == '\'' || c == '-')
-      lastChar t = if Text.null t then Nothing else Just (Text.last t)
+      lastChar = fmap snd . Text.unsnoc
       go acc rest =
         let (before, match) = Text.Extra.breakOn from rest
             done = acc <> before

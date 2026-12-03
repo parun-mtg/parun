@@ -40,4 +40,5 @@ seated teams seats = case traverse (Teams.teamOf teams) seats of
   Nothing -> False
   Just byTeam ->
     let n = Set.size (Set.fromList byTeam)
-     in n >= 2 && and (zipWith (==) byTeam (drop n (cycle byTeam)))
+        (front, back) = splitAt n byTeam
+     in n >= 2 && and (zipWith (==) byTeam (back <> front))

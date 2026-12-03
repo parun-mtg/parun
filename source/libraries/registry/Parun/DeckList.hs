@@ -372,7 +372,7 @@ noteOf registry number text =
   let unreadable = Right (Left (Unreadable number text))
       carrier values name = fmap (fmap (fmap (\card -> Note (CardName.MkCardName (written card)) values))) (resolve registry number (CardName.MkCardName name))
    in case annotationsOf text of
-        _ | Char.isDigit (Text.head text) -> case countOf text of
+        _ | maybe False (Char.isDigit . fst) (Text.uncons text) -> case countOf text of
           Just (noted, name) -> carrier [DraftNote.Number noted] name
           Nothing -> pure unreadable
         (name, braced@(_ : _)) | not (Text.null name) -> do
@@ -546,7 +546,7 @@ countOf text =
           -- "4Bolt" is not four Bolts: a count is a word of its own, and the
           -- alternative reading would silently accept a name beginning with a
           -- digit as a count plus the rest of itself.
-          stripped <- if Text.null rest || Char.isSpace (Text.head rest) then Just (Text.strip rest) else Nothing
+          stripped <- if maybe True (Char.isSpace . fst) (Text.uncons rest) then Just (Text.strip rest) else Nothing
           if Text.null stripped then Nothing else Just (count, named stripped)
 
 -- A name and the printing an Arena or MTGO export's suffix names, "(M10) 146":

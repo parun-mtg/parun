@@ -243,7 +243,7 @@ game client send stored kept watchers breathe options prior registry settings de
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
   let count = Natural.length decks
-      numbers = NonEmpty.fromList [1 .. count]
+      numbers = NonEmpty.zipWith const (NonEmpty.iterate (+ 1) 1) decks
       ask chooser among = fmap (fmap ((+ 1) . PlayerId.unwrap)) (Protocol.playOrDraw send (idOf chooser) (fmap idOf among))
   (starter, generator) <- State.runStateT (Game.starter (TextIO.hPutStrLn IO.stderr) ask numbers options) (Generator.fromKey seed)
   let orders = Map.fromList [(idOf n, GraveyardOrder.Matters) | n <- Set.toList (PlayOptions.arrangesGraveyard options)]
@@ -390,7 +390,7 @@ idOf n = PlayerId.MkPlayerId (n - 1)
 -- numbered `first` at the head, which plays first (Game.run).
 seated :: Natural.Type.Natural -> NonEmpty.NonEmpty Deck.Deck -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)
 seated first decks =
-  let numbered = NonEmpty.zip (NonEmpty.fromList [1 :: Natural.Type.Natural ..]) decks
+  let numbered = NonEmpty.zip (NonEmpty.iterate (+ 1) (1 :: Natural.Type.Natural)) decks
       (before, from) = NonEmpty.break ((== first) . fst) numbered
    in fmap (Bifunctor.first idOf) (Maybe.fromMaybe numbered (NonEmpty.nonEmpty (from <> before)))
 

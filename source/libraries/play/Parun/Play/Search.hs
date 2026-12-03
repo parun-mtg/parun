@@ -153,7 +153,7 @@ inferred meta = MkPrior $ \memory viewer gs owner ->
           deck <- Generator.weighted (posterior meta shown)
           rest <- Generator.shuffle (spread (Map.differenceWith (\k s -> if k > s then Just (k - s) else Nothing) (Deck.cards deck) shown) <> spread loosened)
           whole <- Generator.shuffle (spread (Deck.cards deck))
-          pure (dealtAs gs (zip dealtOnto (rest <> if null whole then [] else cycle whole)))
+          pure (dealtAs gs (zip dealtOnto (rest <> foldMap (NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty whole))))
 
 -- | A format's pool, for lists not known and no meta to infer them from, each
 -- candidate a printing in it or Nothing for one not: the viewer's own cards
@@ -1172,7 +1172,7 @@ blocks candidates
           attacked = ListUtils.nubOrd (concatMap snd candidates)
           offered blocker attacker = maybe False (elem attacker) (lookup blocker candidates)
           declared pairs = Map.fromList [(blocker, Set.singleton attacker) | (blocker, attacker) <- pairs, offered blocker attacker]
-          rotated k = drop k (cycle attacked)
+          rotated k = foldMap (drop k . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty attacked)
        in ListUtils.nubOrd
             ( Map.empty
                 : [Map.singleton blocker (Set.singleton attacker) | (blocker, blockable) <- candidates, attacker <- blockable]

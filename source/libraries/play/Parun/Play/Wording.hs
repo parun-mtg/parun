@@ -564,7 +564,7 @@ announced naming reader view logged = case LoggedEvent.event logged of
 manaRun :: PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> Maybe (PlayerId.PlayerId, [Text.Text])
 manaRun view run = do
   activations <- traverse activation run
-  pid : rest <- Just (fmap fst activations)
+  (pid, rest) <- List.uncons (fmap fst activations)
   if all (== pid) rest then Just (pid, fmap snd activations) else Nothing
   where
     activation logged = case LoggedEvent.event logged of
