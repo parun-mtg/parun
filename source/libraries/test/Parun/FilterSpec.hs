@@ -18,6 +18,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CandidateScope as CandidateScope
@@ -1631,15 +1632,23 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
   Spec.describe s "DeclaredThisTurn" $ do
     Spec.it s "matches a view whose history says so" $ do
-      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing))) "attacked"
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing))) "attacked"
 
     Spec.it s "asks one role, not the other" $ do
-      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Blocked Nothing)}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Blocked Nothing))) "blocked"
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Blocked Nothing)}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing)))) "blocked does not imply attacked"
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Blocked Nothing)))) "attacked does not imply blocked"
+      Spec.assertBool s (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Blocked Nothing)}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked Nothing))) "blocked"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Blocked Nothing)}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "blocked does not imply attacked"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked Nothing)))) "attacked does not imply blocked"
+
+    -- CR 511.3: ThisCombat reaches only what the combat phase in progress logged.
+    Spec.it s "ThisCombat reaches this combat's declarations alone" $ do
+      let earlier = blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}
+          now = blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisCombat, DeclaredRole.Attacked Nothing)}
+      Spec.assertBool s (not (Filter.matches self earlier (Filter.Type.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Attacked Nothing)))) "an earlier combat's attack"
+      Spec.assertBool s (Filter.matches self now (Filter.Type.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Attacked Nothing))) "this combat's attack"
+      Spec.assertBool s (Filter.matches self now (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing))) "this combat is this turn"
 
     Spec.it s "does not match a creature that never attacked" $ do
-      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing)))) "did not attack"
+      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "did not attack"
 
     -- The two axes are independent in BOTH directions, which is the whole
     -- reason this atom exists. A creature attacking right now may not have
@@ -1648,15 +1657,15 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- earlier this turn is no longer attacking once CR 511.3 has removed it
     -- from combat -- which is Relentless Assault's whole case.
     Spec.it s "is not implied by attacking right now" $ do
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing)))) "attacking does not imply attacked"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.attacking = True}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "attacking does not imply attacked"
 
     Spec.it s "does not imply attacking right now" $ do
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.IsAttacking Nothing))) "attacked does not imply attacking"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.IsAttacking Nothing))) "attacked does not imply attacking"
 
     -- CR 506.3: only a creature can be declared as an attacker, and a
     -- player is not one.
     Spec.it s "a player candidate is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing)))) "player"
+      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "player"
 
   Spec.describe s "DeclaredAttackerThisCombat" $ do
     Spec.it s "matches a view whose combat record says so" $ do
@@ -1681,8 +1690,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- additional combat phase makes observable: CR 511.3 empties the combat
     -- record while the turn's event log stands.
     Spec.it s "is not the same axis as DeclaredThisTurn" $ do
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) Filter.Type.DeclaredAttackerThisCombat)) "attacked this turn does not imply declared this combat"
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredAttackerThisCombat = True}) (Filter.Type.DeclaredThisTurn (DeclaredRole.Attacked Nothing)))) "and the other way round"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) Filter.Type.DeclaredAttackerThisCombat)) "attacked this turn does not imply declared this combat"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredAttackerThisCombat = True}) (Filter.Type.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)))) "and the other way round"
 
     -- CR 506.3: only a creature is ever declared as an attacker.
     Spec.it s "a player candidate is vacuously false" $ do
@@ -1960,7 +1969,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- Independent of the OTHER look-back atom, which reads the same log for a
     -- different entry: a milled card was never declared as an attacker.
     Spec.it s "is not implied by having attacked" $ do
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Milled))) "attacked does not imply milled"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.LeftLibraryThisTurn LibraryDeparture.Milled))) "attacked does not imply milled"
 
     -- CR 701.17a mills CARDS, and a player is not one.
     Spec.it s "a player candidate is vacuously false" $ do
@@ -2104,7 +2113,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- different entries: CR 510.1a has an attacker deal combat damage, but being
     -- declared as one is not being dealt any.
     Spec.it s "is not implied by having attacked" $ do
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1))) "attacked does not imply damaged"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1))) "attacked does not imply damaged"
 
     -- CR 120.1 lets a player be dealt damage, so this atom is not vacuous for a
     -- player the way the two above are: the fold reads the same field for either
@@ -2298,7 +2307,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- Not the look-back axis: CR 302.6's continuity is a present state read off
     -- Object.sickness, where CR 608.2i's atoms fold the turn's event log.
     Spec.it s "is not the same axis as DeclaredThisTurn" $ do
-      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (DeclaredRole.Attacked Nothing)}) Filter.Type.ControlledSinceTurnBegan)) "attacked does not imply settled"
+      Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing)}) Filter.Type.ControlledSinceTurnBegan)) "attacked does not imply settled"
 
     -- CR 302.6's subject is a creature a player CONTROLS, and a player is not one.
     Spec.it s "a player candidate is vacuously false" $ do

@@ -4817,7 +4817,7 @@ filterReads f = case f of
   Filter.Type.HasBlockStatus _ -> Set.empty
   -- Reads nothing: no Modification writes TurnRegisters.events, and a block
   -- partner is a snapshot filed with it, TappedForManaThisTurn's reason.
-  Filter.Type.DeclaredThisTurn _ -> Set.empty
+  Filter.Type.DeclaredThisTurn _ _ -> Set.empty
   -- Reads nothing: no Modification writes TurnRegisters.couldAttackThisTurn.
   Filter.Type.CouldAttackThisTurn -> Set.empty
   -- Reads nothing, for IsAttacking's reason and off the same record: no
@@ -5168,7 +5168,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasBlockStatus _ -> False
   -- CR 509.3f: a block partner's view rests on its view through `peers`
   -- (Count.blocksThisTurn), under its snapshot.
-  Filter.Type.DeclaredThisTurn role -> Maybe.isJust (Filter.blockPartner role)
+  Filter.Type.DeclaredThisTurn _ role -> Maybe.isJust (Filter.blockPartner role)
   Filter.Type.CouldAttackThisTurn -> False
   Filter.Type.DeclaredAttackerThisCombat -> False
   Filter.Type.DeclaredBlockerThisCombat -> False

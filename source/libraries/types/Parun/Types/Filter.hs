@@ -6,6 +6,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundReading as BoundReading
@@ -418,7 +419,9 @@ data Filter keyword
     -- An attack's announced kind is read off the declaration (CR 508.1b), so CR
     -- 506.4's removal, or the battle's leaving under CR 704.5v, leaves it standing.
     -- A block partner is likewise asked as it was at the block (CR 509.3f).
-    DeclaredThisTurn (DeclaredRole.DeclaredRole (Filter keyword))
+    -- ThisCombat narrows the log to the combat phase in progress (CR 506.1,
+    -- 511.3): Ride Down's "blocked by that creature this combat".
+    DeclaredThisTurn AttackWindow.AttackWindow (DeclaredRole.DeclaredRole (Filter keyword))
   | -- | CR 508.1a-d: the candidate could have been declared as an attacker in
     -- one of this turn's declare attackers steps -- Season of the Witch's
     -- "creatures that couldn't attack", negated. Read off

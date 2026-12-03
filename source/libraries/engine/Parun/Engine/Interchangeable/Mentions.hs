@@ -344,7 +344,7 @@ filterNames asking criterion = case criterion of
   Filter.Measures measures -> measuresNames asking measures
   Filter.HasCounters _comparison operand _kind -> operandNames asking operand
   Filter.IsTarget -> slotNames asking Binding.Engine.announcedTargets
-  Filter.DeclaredThisTurn role ->
+  Filter.DeclaredThisTurn _ role ->
     keyed asking <> case role of
       DeclaredRole.Attacked _ -> history asking HistoryRead.Attacks
       DeclaredRole.Blocked Nothing -> history asking HistoryRead.Blockers
