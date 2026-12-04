@@ -1,0 +1,16 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Rottenheart Ghoul", "damage": 2, "label": "rg"}, {"card": "Mountain", "label": "m1"}], "hand": [{"card": "Shock"}, {"card": "Swamp", "label": "aswamp"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"hand": [{"card": "Forest", "label": "bforest"}, {"card": "Plains", "label": "bplains"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 700.4 / 603.6c / 603.3d / 701.9a Rottenheart Ghoul's dies trigger has target player discard a card",
+  "note": "Shock finishes the damaged Ghoul; alice targets bob, who chooses his Forest of two; alice keeps her Swamp.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$m1"], "object": "Shock", "targets": ["$rg"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"ChooseTargets": {"target": ["$bob"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$bforest"]}}, "player": "bob", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Rottenheart Ghoul", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "bob", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Plains", "count": 1, "player": "bob", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Swamp", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

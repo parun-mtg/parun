@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"attached": "giant", "card": "Ghostly Wings", "label": "gw"}], "hand": [{"card": "Forest", "label": "forest"}, {"card": "Plains", "label": "plains"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 303.4 / 602.2 / 400.3 Ghostly Wings gives +1/+1 and flying, and discarding a card returns the enchanted creature to its owner's hand",
+  "note": "Alice's Wings enchants bob's Hill Giant; discarding her Forest returns the Giant to bob's hand, not hers, and the Wings go to her graveyard.",
+  "timeline": [
+    {"check": {"PowerToughness": {"object": "$giant", "power": 4, "toughness": 4}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Flying"}, "object": "$giant"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Activate": {"object": "$gw"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$forest"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Hill Giant", "count": 1, "player": "bob", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Ghostly Wings", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

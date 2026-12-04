@@ -1,0 +1,17 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Cathar's Companion", "label": "cc"}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Mountain", "label": "m3"}], "hand": [{"card": "Grizzly Bears", "label": "gb"}, {"card": "Shock", "label": "shock"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Hill Giant", "label": "bgiant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 603.2 / 611.2a / 702.12b Cathar's Companion gains indestructible until end of turn whenever you cast a noncreature spell",
+  "note": "Casting Grizzly Bears triggers nothing; casting Shock makes it indestructible until end of turn, gone on bob's turn.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$f1", "$f2", null], "object": "$gb"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Indestructible"}, "object": "$cc"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"View": {"is": [], "of": "Stack"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Cast": {"mana": ["$m3"], "object": "$shock", "targets": ["$bgiant"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Indestructible"}, "object": "$cc"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Damage": {"damage": 2, "object": "$bgiant"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Indestructible"}, "object": "$cc"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

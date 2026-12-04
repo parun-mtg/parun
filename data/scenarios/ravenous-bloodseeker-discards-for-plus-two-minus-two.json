@@ -1,0 +1,12 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Ravenous Bloodseeker", "label": "rb"}], "hand": [{"card": "Forest", "label": "forest"}, {"card": "Plains", "label": "plains"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 611.2a / 514.2 Ravenous Bloodseeker's discard-a-card ability gives it +2/-2 until end of turn",
+  "note": "It is 3/1 after one activation and back to 1/3 on bob's turn.",
+  "timeline": [
+    {"do": {"Activate": {"object": "$rb"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$forest"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$rb", "power": 3, "toughness": 1}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$rb", "power": 1, "toughness": 3}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"attached": "bears", "card": "Haunted Cloak", "label": "hc"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Glory Seeker", "label": "gs"}, {"card": "Mountain", "label": "m1"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 301.5 / 702.20b / 702.19b / 702.10b / 702.6a Haunted Cloak gives the equipped creature vigilance, trample and haste",
+  "note": "The equipped Bears attacks though it came under alice's control this turn and stays untapped; the unequipped Glory Seeker has none of the three until Equip {1} moves the Cloak to it.",
+  "timeline": [
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Vigilance"}, "object": "$bears"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Vigilance"}, "object": "$gs"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Trample"}, "object": "$bears"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Trample"}, "object": "$gs"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Haste"}, "object": "$bears"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Haste"}, "object": "$gs"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Attack": ["$bears"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Tapped": {"object": "$bears", "tapped": false}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"Life": {"life": 18, "player": "bob"}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"do": {"Activate": {"mana": ["$m1"], "object": "$hc", "targets": ["$gs"]}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Haste"}, "object": "$gs"}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Haste"}, "object": "$bears"}}, "player": "alice", "step": "PostcombatMain", "turn": 1}
+  ]
+}

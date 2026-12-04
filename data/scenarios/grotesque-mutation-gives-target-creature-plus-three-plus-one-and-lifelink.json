@@ -1,0 +1,17 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Grizzly Bears", "label": "bears", "ready": true}, {"card": "Hill Giant", "label": "giant"}, {"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}], "hand": [{"card": "Grotesque Mutation"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 608.2c / 611.2a / 702.15b / 514.2 Grotesque Mutation gives target creature +3/+1 and lifelink until end of turn",
+  "note": "The Bears becomes 5/3 with lifelink and its 5 combat damage to bob gains alice 5; her untargeted Hill Giant is unchanged; on bob's turn the Bears is back.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$s1", "$s2"], "object": "Grotesque Mutation", "targets": ["$bears"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 5, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Lifelink"}, "object": "$bears"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$giant", "power": 3, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Attack": ["$bears"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Life": {"life": 15, "player": "bob"}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"Life": {"life": 25, "player": "alice"}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 2, "toughness": 2}}, "player": "bob", "step": "Upkeep", "turn": 2},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Lifelink"}, "object": "$bears"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

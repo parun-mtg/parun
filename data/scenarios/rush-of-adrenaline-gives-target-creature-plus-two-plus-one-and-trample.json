@@ -1,0 +1,18 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Grizzly Bears", "label": "bears", "ready": true}, {"card": "Mountain", "label": "m1"}], "hand": [{"card": "Rush of Adrenaline"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Eager Cadet", "label": "cadet"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 608.2c / 611.2a / 702.19b Rush of Adrenaline gives target creature +2/+1 and trample until end of turn",
+  "note": "The 4/3 trampling Bears is blocked by a 1/1 Eager Cadet and assigns 3 of its damage to bob.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$m1"], "object": "Rush of Adrenaline", "targets": ["$bears"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 4, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Trample"}, "object": "$bears"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Attack": ["$bears"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"do": {"Block": {"$cadet": ["$bears"]}}, "player": "bob", "step": "DeclareBlockers", "turn": 1},
+    {"do": {"AssignDamage": {"$bob": 3, "$cadet": 1}}, "player": "alice", "source": "$bears", "step": "CombatDamage", "turn": 1},
+    {"check": {"Life": {"life": 17, "player": "bob"}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Eager Cadet", "count": 1, "player": "bob", "zone": "Graveyard"}}, "player": "alice", "step": "PostcombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bears", "power": 2, "toughness": 2}}, "player": "bob", "step": "Upkeep", "turn": 2},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Trample"}, "object": "$bears"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

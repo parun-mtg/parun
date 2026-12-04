@@ -1,0 +1,14 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Drunau Corpse Trawler", "label": "dct"}, {"card": "Gutter Skulk", "label": "gs"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Swamp", "label": "s1"}, {"card": "Swamp", "label": "s2"}, {"card": "Swamp", "label": "s3"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Gutter Skulk", "label": "bgs"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 115.1 / 611.2a / 702.2b Drunau Corpse Trawler's {2}{B} gives target Zombie deathtouch until end of turn",
+  "note": "The non-Zombie Bears is refused as the target; alice's Gutter Skulk (a Zombie) gains deathtouch, bob's and the Trawler itself (also Zombies) do not; it is gone on bob's turn.",
+  "timeline": [
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$s1", "$s2", "$s3"], "object": "$dct", "targets": ["$bears"]}}, "step": "PrecombatMain", "turn": 1},
+    {"do": {"Activate": {"mana": ["$s1", "$s2", "$s3"], "object": "$dct", "targets": ["$gs"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Deathtouch"}, "object": "$gs"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Deathtouch"}, "object": "$bgs"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Deathtouch"}, "object": "$dct"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Deathtouch"}, "object": "$gs"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

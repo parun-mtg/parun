@@ -1,0 +1,16 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Ulrich's Kindred", "label": "uk", "ready": true}, {"card": "Russet Wolves", "label": "rw", "ready": true}, {"card": "Watchwolf", "label": "ww"}, {"card": "Grizzly Bears", "label": "bears", "ready": true}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}, {"card": "Mountain", "label": "m1"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 508.1k / 611.2a / 702.12b Ulrich's Kindred's {3}{G} gives target attacking Wolf or Werewolf indestructible until end of turn",
+  "note": "Russet Wolves, the Kindred and the Bears attack; the attacking non-Wolf Bears and the non-attacking Watchwolf are refused; of the two attacking Wolves, Russet Wolves is chosen and becomes indestructible until end of turn.",
+  "timeline": [
+    {"do": {"Attack": ["$rw", "$bears", "$uk"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$f1", "$f2", "$f3", "$m1"], "object": "$uk", "targets": ["$bears"]}}, "step": "DeclareAttackers", "turn": 1},
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$f1", "$f2", "$f3", "$m1"], "object": "$uk", "targets": ["$ww"]}}, "step": "DeclareAttackers", "turn": 1},
+    {"do": {"Activate": {"mana": ["$f1", "$f2", "$f3", "$m1"], "object": "$uk", "targets": ["$rw"]}}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Indestructible"}, "object": "$rw"}}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Indestructible"}, "object": "$ww"}}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Indestructible"}, "object": "$uk"}}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Indestructible"}, "object": "$rw"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

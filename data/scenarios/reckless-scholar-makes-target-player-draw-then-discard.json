@@ -1,0 +1,15 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Reckless Scholar", "label": "rs", "ready": true}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"hand": [{"card": "Forest", "label": "bforest"}, {"card": "Plains", "label": "bplains"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 115.1 / 121.1 / 701.9a Reckless Scholar's {T} has target player draw a card, then discard a card",
+  "note": "Bob, the target, draws an Island and discards his Forest; alice draws nothing.",
+  "timeline": [
+    {"do": {"Activate": {"object": "$rs", "targets": ["$bob"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseDiscard", "with": ["$bforest"]}}, "player": "bob", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "bob", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Island", "count": 1, "player": "bob", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Plains", "count": 1, "player": "bob", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Tapped": {"object": "$rs", "tapped": true}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Island", "count": 0, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Nahiri's Machinations", "label": "nm"}, {"card": "Grizzly Bears", "label": "bears", "ready": true}, {"card": "Elite Vanguard", "label": "ev", "ready": true}, {"card": "Mountain", "label": "m1"}, {"card": "Mountain", "label": "m2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Hill Giant", "label": "giant"}, {"card": "Eager Cadet", "label": "cadet"}, {"card": "Glory Seeker", "label": "bgs"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 507.1 / 603.3d / 611.2a / 602.2 / 509.1g Nahiri's Machinations makes target creature you control indestructible at the beginning of combat on your turn, and {1}{R} deals 1 damage to target blocking creature",
+  "note": "Bob's Hill Giant is refused as the combat trigger's target; the Bears is chosen over the Vanguard. Bob blocks with his Eager Cadet and Hill Giant; the ping refuses his non-blocking Glory Seeker and alice's attacking Vanguard, and kills the Cadet.",
+  "timeline": [
+    {"player": "alice", "refuse": {"ChooseTargets": {"target": ["$bgs"]}}, "step": "BeginningOfCombat", "turn": 1},
+    {"do": {"ChooseTargets": {"target": ["$bears"]}}, "player": "alice", "step": "BeginningOfCombat", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "BeginningOfCombat", "turn": 1},
+    {"check": {"Keywords": {"count": 1, "keyword": {"type": "Indestructible"}, "object": "$bears"}}, "player": "alice", "step": "BeginningOfCombat", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Indestructible"}, "object": "$ev"}}, "player": "alice", "step": "BeginningOfCombat", "turn": 1},
+    {"do": {"Attack": ["$bears", "$ev"]}, "player": "alice", "step": "DeclareAttackers", "turn": 1},
+    {"do": {"Block": {"$cadet": ["$bears"], "$giant": ["$ev"]}}, "player": "bob", "step": "DeclareBlockers", "turn": 1},
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$m1", "$m2"], "object": "$nm", "targets": ["$bgs"]}}, "step": "DeclareBlockers", "turn": 1},
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$m1", "$m2"], "object": "$nm", "targets": ["$ev"]}}, "step": "DeclareBlockers", "turn": 1},
+    {"do": {"Activate": {"mana": ["$m1", "$m2"], "object": "$nm", "targets": ["$cadet"]}}, "player": "alice", "step": "DeclareBlockers", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "DeclareBlockers", "turn": 1},
+    {"check": {"Count": {"card": "Eager Cadet", "count": 1, "player": "bob", "zone": "Graveyard"}}, "player": "alice", "step": "DeclareBlockers", "turn": 1},
+    {"check": {"Keywords": {"count": 0, "keyword": {"type": "Indestructible"}, "object": "$bears"}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

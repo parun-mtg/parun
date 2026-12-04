@@ -1,0 +1,11 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Plains", "label": "p1"}], "hand": [{"card": "Chaplain's Blessing"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 119.3 Chaplain's Blessing gains you 5 life",
+  "note": "Alice goes to 25; bob is untouched.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$p1"], "object": "Chaplain's Blessing"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 25, "player": "alice"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Life": {"life": 20, "player": "bob"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

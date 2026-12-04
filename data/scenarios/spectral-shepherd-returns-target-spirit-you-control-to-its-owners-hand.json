@@ -1,0 +1,13 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Spectral Shepherd", "label": "ss"}, {"card": "Ageless Guardian", "label": "ag"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Island", "label": "i1"}, {"card": "Island", "label": "i2"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Gnarled Mass", "label": "bgm"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 602.2 / 115.1 / 400.3 Spectral Shepherd's {1}{U} returns target Spirit you control to its owner's hand",
+  "note": "Bob's Gnarled Mass (a Spirit he controls) and alice's Bears (not a Spirit) are refused; her Ageless Guardian returns to her hand.",
+  "timeline": [
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$i1", "$i2"], "object": "$ss", "targets": ["$bgm"]}}, "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"Activate": {"mana": ["$i1", "$i2"], "object": "$ss", "targets": ["$bears"]}}, "step": "PrecombatMain", "turn": 1},
+    {"do": {"Activate": {"mana": ["$i1", "$i2"], "object": "$ss", "targets": ["$ag"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Ageless Guardian", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Spectral Shepherd", "count": 1, "player": "alice", "zone": "Battlefield"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}

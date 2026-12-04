@@ -1,0 +1,19 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Elite Vanguard", "label": "ev"}, {"card": "Glory Seeker", "label": "gs"}, {"card": "Grizzly Bears", "label": "bears"}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}, {"card": "Forest", "label": "f4"}], "hand": [{"card": "Intrepid Provisioner", "label": "ip"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"battlefield": [{"card": "Fearless Halberdier", "label": "bh"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 603.3d / 115.1 / 611.2a Intrepid Provisioner gives another target Human you control +2/+2 until end of turn on entering",
+  "note": "Alice's Bears (not a Human) and bob's Fearless Halberdier (not hers) are refused; of her two Humans the Elite Vanguard is chosen and grows, the Glory Seeker does not, and the Provisioner (a Human itself) is refused.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$f1", "$f2", "$f3", "$f4"], "object": "$ip"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"ChooseTargets": {"target": ["$bears"]}}, "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"ChooseTargets": {"target": ["$bh"]}}, "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"ChooseTargets": {"target": ["Intrepid Provisioner"]}}, "step": "PrecombatMain", "turn": 1},
+    {"do": {"ChooseTargets": {"target": ["$ev"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$ev", "power": 4, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$gs", "power": 2, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "Intrepid Provisioner", "power": 3, "toughness": 3}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$bh", "power": 3, "toughness": 2}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"PowerToughness": {"object": "$ev", "power": 2, "toughness": 1}}, "player": "bob", "step": "Upkeep", "turn": 2}
+  ]
+}

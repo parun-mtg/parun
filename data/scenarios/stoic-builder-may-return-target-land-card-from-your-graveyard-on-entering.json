@@ -1,0 +1,17 @@
+{
+  "board": {"active": "alice", "seats": [{"battlefield": [{"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}], "graveyard": [{"card": "Forest", "label": "gforest"}, {"card": "Swamp", "label": "gswamp"}, {"card": "Grizzly Bears", "label": "gb"}], "hand": [{"card": "Stoic Builder", "label": "sb"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "alice"}, {"graveyard": [{"card": "Mountain", "label": "bm"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}], "name": "bob"}], "step": "PrecombatMain"},
+  "description": "CR 603.3d / 115.1 / 603.5 Stoic Builder may return target land card from your graveyard to your hand on entering",
+  "note": "The Bears card and bob's Mountain are refused; of alice's two land cards the Forest is chosen and returned, the Swamp stays.",
+  "timeline": [
+    {"do": {"Cast": {"mana": ["$f1", "$f2", "$f3"], "object": "$sb"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"ChooseTargets": {"target": ["$gb"]}}, "step": "PrecombatMain", "turn": 1},
+    {"player": "alice", "refuse": {"ChooseTargets": {"target": ["$bm"]}}, "step": "PrecombatMain", "turn": 1},
+    {"do": {"ChooseTargets": {"target": ["$gforest"]}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": "Pass", "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"do": {"Answer": {"prompt": "ChooseOptional", "with": "Exercises"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Forest", "count": 1, "player": "alice", "zone": "Hand"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Swamp", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1},
+    {"check": {"Count": {"card": "Grizzly Bears", "count": 1, "player": "alice", "zone": "Graveyard"}}, "player": "alice", "step": "PrecombatMain", "turn": 1}
+  ]
+}
