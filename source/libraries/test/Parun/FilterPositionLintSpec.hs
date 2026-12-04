@@ -2465,6 +2465,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Guardian Project", 2), -- its intervening "if"'s two Count filters
         ("Jester's Scepter", 1), -- its counter clause's "if"'s Count filter
         ("Deadly Cover-Up", 1), -- its search's filter, against its exiled card
+        ("Pick the Brain", 1), -- its search's filter, against its exiled card
         ("The Apprentice's Folly", 2), -- its chapters' target slots, negated, at AnyPermanent
         ("Yenna, Redtooth Regent", 1), -- its ability's target slot, negated, at AnyPermanent excluding the candidate
         ("The End", 1), -- its search's filter, against its exiled target
