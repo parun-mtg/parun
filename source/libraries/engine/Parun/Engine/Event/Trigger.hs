@@ -1256,8 +1256,10 @@ batchScoped condition = case condition of
   -- creatures connecting are two). A named recipient is one occurrence per
   -- recipient: CR 510.1b sends an unblocked attacker's damage to the one player
   -- or battle it attacks. "For the first time each turn" is one occurrence per
-  -- damager however many players it reached (Stensia's "one or more players").
-  TriggerCondition.DealsDamage watched -> Set.null (DamageTrigger.recipients watched) || DamageTrigger.frequency watched == TriggerFrequency.FirstTimeEachTurn
+  -- damager however many players it reached (Stensia's "one or more players"),
+  -- and so is OneOrMore every time (Briarbridge Patrol's "one or more
+  -- creatures").
+  TriggerCondition.DealsDamage watched -> Set.null (DamageTrigger.recipients watched) || DamageTrigger.frequency watched == TriggerFrequency.FirstTimeEachTurn || DamageTrigger.batching watched == Batching.OneOrMore
   -- "Is dealt damage" is one occurrence per damaged permanent however many
   -- sources dealt it at once (Ripjaw Raptor's and Fungusaur's rulings), split
   -- by batchPartition, or one for the whole batch where wholeBatch says so
