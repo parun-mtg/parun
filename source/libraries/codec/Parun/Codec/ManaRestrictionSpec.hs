@@ -104,4 +104,15 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
           ManaRestriction.paysGeneric = False
         }
       " {\"prohibits\":true,\"paysGeneric\":false} "
+  -- Cultivator Drone's "or pay a cost that contains {C}": a third clause beside
+  -- the two payment kinds, naming no object.
+  Spec.it s "costs containing colorless" $
+    Common.assertCodec
+      s
+      ManaRestriction.codec
+      ManaRestriction.none
+        { ManaRestriction.activations = Just (Filter.And []),
+          ManaRestriction.paysColorlessCosts = True
+        }
+      " {\"activations\":{\"type\":\"And\",\"value\":[]},\"paysColorlessCosts\":true} "
   Spec.it s "has a schema" $ Common.assertHasSchema s ManaRestriction.codec

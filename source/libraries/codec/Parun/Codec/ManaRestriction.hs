@@ -32,6 +32,7 @@ codec = Fields.object $ do
   foretells <- Fields.defaulted "foretells" Nothing (Common.maybe (Filter.codec Keyword.codec)) ManaRestriction.foretells
   prohibits <- Fields.defaulted "prohibits" False Common.boolean ManaRestriction.prohibits
   paysGeneric <- Fields.defaulted "paysGeneric" True Common.boolean ManaRestriction.paysGeneric
+  paysColorlessCosts <- Fields.defaulted "paysColorlessCosts" False Common.boolean ManaRestriction.paysColorlessCosts
   pure
     ManaRestriction.MkManaRestriction
       { ManaRestriction.casts = casts,
@@ -41,5 +42,6 @@ codec = Fields.object $ do
         ManaRestriction.turnsFaceUp = turnsFaceUp,
         ManaRestriction.foretells = foretells,
         ManaRestriction.prohibits = prohibits,
-        ManaRestriction.paysGeneric = paysGeneric
+        ManaRestriction.paysGeneric = paysGeneric,
+        ManaRestriction.paysColorlessCosts = paysColorlessCosts
       }

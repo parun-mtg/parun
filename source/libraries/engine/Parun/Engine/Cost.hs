@@ -6723,8 +6723,8 @@ payToll perform began held earlier pid charges =
           -- No subject (ForNeither), so mana a CR 106.6 permission restricts
           -- cannot pay a combat toll and mana a prohibition restricts can
           -- (Parun.Engine.Mana.admitsUnder). Exact: every printed restriction
-          -- names a cast, an activation or a special action, and CR 508.1j's
-          -- toll is none of those.
+          -- names a cast, an activation, a special action or a cost containing
+          -- {C}, and CR 508.1j's toll is none of those.
           else do
             (paid, _, window) <- payManaWindow perform Set.empty Nothing PaymentSubject.ForNeither ManaSpending.AsProduced pid (\mc -> pure (mc, [])) pooled
             pure (paid, [window])
@@ -7444,7 +7444,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
       --
       -- Asked only where some resolution pays life (Mana.spendsLife): the
       -- budget gates nothing else, and the question sweeps the board.
-      settlement life gs = Mana.spend (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (if Mana.spendsLife spending cost then Maybe.fromMaybe 0 life else 0) cost (Mana.Type.MkMana (fst (Mana.spendableFor subject pid gs)))
+      settlement life gs = Mana.spend (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (if Mana.spendsLife spending cost then Maybe.fromMaybe 0 life else 0) cost (Mana.Type.MkMana (fst (Mana.spendableFor subject cost pid gs)))
       -- `activated` is the mana abilities this window has run, in the order
       -- they finished, with what each wrote -- CR 734.1's "any legal mana
       -- abilities that player activated", gathered because that rule offers
@@ -7534,7 +7534,7 @@ payManaWindowThen perform inFlight record subject spending pid substituting with
         -- the pool goes back beside what it leaves (CR 106.4 -- unspent mana stays
         -- unspent, it does not vanish because one cost could not use it).
         let shutWindow = ManaWindow.MkManaWindow {ManaWindow.payer = pid, ManaWindow.activated = activated, ManaWindow.segments = segments, ManaWindow.spent = [], ManaWindow.opened = entry, ManaWindow.closed = closed, ManaWindow.unreversible = False}
-            (available, withheld) = Mana.spendableFor subject pid gs
+            (available, withheld) = Mana.spendableFor subject cost pid gs
         case Mana.plan (PlayerEffect.spendManaAsThoughFor pid subject gs) spending (if Mana.spendsLife spending residual then Maybe.fromMaybe 0 (Mana.lifeNeeded subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid residual gs) else 0) residual (Mana.Type.MkMana available) of
           Nothing -> pure (False, extra, shutWindow)
           Just (steps, life) -> do
@@ -7782,7 +7782,7 @@ payAssist helper subject sid cost = case Cost.mana cost of
   Just manaCost -> do
     gs <- State.get
     let asThough = PlayerEffect.spendManaAsThough helper gs
-        (available, withheld) = Mana.spendableFor subject helper gs
+        (available, withheld) = Mana.spendableFor subject manaCost helper gs
         generic amount = ManaCost.MkManaCost [ManaSymbol.Generic amount]
         planFor amount = Mana.plan asThough ManaSpending.AsProduced 0 (generic amount) (Mana.Type.MkMana available)
         bound = Natural.length (takeWhile (Maybe.isJust . planFor) [1 .. genericMana cost])

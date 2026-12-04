@@ -4077,9 +4077,9 @@ manaProductionChildren c production = case production of
   ManaProduction.ManaCostOf among -> fmap ManaProduction.ManaCostOf (manaCriterion c among)
 
 -- | A spending restriction's children (CR 106.6). Whether it prohibits and
--- whether it pays generic costs are left as they are.
+-- whether it pays generic or colorless costs are left as they are.
 manaRestrictionChildren :: (Applicative f) => ManaChildren f -> ManaRestriction.ManaRestriction -> f ManaRestriction.ManaRestriction
-manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations keywordActivations unlocks turnsFaceUp foretells prohibits paysGeneric) =
+manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations keywordActivations unlocks turnsFaceUp foretells prohibits paysGeneric paysColorlessCosts) =
   ManaRestriction.MkManaRestriction
     <$> traverse (manaCriterion c) casts
     <*> traverse (manaCriterion c) activations
@@ -4089,6 +4089,7 @@ manaRestrictionChildren c (ManaRestriction.MkManaRestriction casts activations k
     <*> traverse (manaCriterion c) foretells
     <*> pure prohibits
     <*> pure paysGeneric
+    <*> pure paysColorlessCosts
 
 -- | A mana rider's children (CR 106.6).
 manaRiderChildren :: (Applicative f) => ManaChildren f -> ManaRider.ManaRider -> f ManaRider.ManaRider
