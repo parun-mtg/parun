@@ -153,9 +153,12 @@ gameFormat asked lists = case (asked, headers) of
   (Nothing, []) -> Right Nothing
   (Nothing, (_, named) : rest)
     | all ((== named) . snd) rest -> Right (Just named)
-    | otherwise -> Left (Text.intercalate (Text.pack ", ") [Text.pack (path <> " names ") <> name | (path, name) <- headers] <> Text.pack "; name one with --format")
+    | otherwise -> Left (Text.intercalate (Text.pack ", ") (fmap (\(path, name) -> Text.pack (path <> " names ") <> name) headers) <> Text.pack "; name one with --format")
   where
-    headers = [(path, name) | (path, listed) <- lists, Just (_, name) <- [DeckList.format listed]]
+    headers = do
+      (path, listed) <- lists
+      Just (_, name) <- [DeckList.format listed]
+      pure (path, name)
 
 -- | Why the game can't start: a list's header names a format other than the
 -- one asked for, or its deck breaks the rules or pool of the format asked for
@@ -246,7 +249,7 @@ game client send stored kept watchers breathe options prior registry settings de
       numbers = NonEmpty.zipWith const (NonEmpty.iterate (+ 1) 1) decks
       ask chooser among = fmap (fmap ((+ 1) . PlayerId.unwrap)) (Protocol.playOrDraw send (idOf chooser) (fmap idOf among))
   (starter, generator) <- State.runStateT (Game.starter (TextIO.hPutStrLn IO.stderr) ask numbers options) (Generator.fromKey seed)
-  let orders = Map.fromList [(idOf n, GraveyardOrder.Matters) | n <- Set.toList (PlayOptions.arrangesGraveyard options)]
+  let orders = Map.fromList (fmap (\n -> (idOf n, GraveyardOrder.Matters)) (Set.toList (PlayOptions.arrangesGraveyard options)))
       record = saved (Registry.printings registry) (Text.pack "Played with " <> client <> Text.pack ", seed " <> Key.toHex seed <> Text.pack ".") settings orders
   case starter of
     -- No seat chose who plays first: the game never began.
@@ -255,7 +258,7 @@ game client send stored kept watchers breathe options prior registry settings de
       memories <- IORef.newIORef Map.empty
       aims <- IORef.newIORef Map.empty
       let matchup = seated first decks
-          seats = Map.fromList [(idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) options prior n) | n <- NonEmpty.toList numbers]
+          seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) options prior n)) (NonEmpty.toList numbers))
       entries <- IORef.newIORef Seq.empty
       -- The game and depth the pending prompt was asked at.
       pending <- IORef.newIORef Nothing
@@ -285,7 +288,7 @@ branch send stored kept watchers breathe options prior registry scenario at seed
       reference = Registry.hoist (pure . Identity.runIdentity) registry
   memories <- IORef.newIORef Map.empty
   aims <- IORef.newIORef Map.empty
-  let seats = Map.fromList [(idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) options prior n) | n <- [1 .. Natural.length (Scenario.Runner.seatsOf scenario)]]
+  let seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) options prior n)) [1 .. Natural.length (Scenario.Runner.seatsOf scenario)])
       observers = Search.remembering (IORef.modifyIORef' memories) : watchers
       onward = Answerer.MkAnswerer (Driver.ask observers (Game.consulting reference seats))
       stop = min (Natural.length (Scenario.timeline scenario)) at
@@ -442,7 +445,7 @@ relativeTo meta path = case (path, List.dropWhileEnd (/= '/') meta) of
 
 -- | Each of so many seats' label in a saved game.
 labels :: Natural.Type.Natural -> Map.Map PlayerId.PlayerId Label.Label
-labels count = Map.fromList [(idOf n, Label.MkLabel (Text.pack ("player" <> show n))) | n <- [1 .. count]]
+labels count = Map.fromList (fmap (\n -> (idOf n, Label.MkLabel (Text.pack ("player" <> show n)))) [1 .. count])
 
 -- | The scenario a game played from this matchup under `settings`, each seat at
 -- its graveyard order in `orders` and its answers' entries recorded in

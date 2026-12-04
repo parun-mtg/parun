@@ -324,8 +324,17 @@ untapAll :: [PlayerId.PlayerId] -> Game.Type.Game ()
 untapAll actives = do
   determined <- Monad.mapM determineUntap actives
   gs <- State.get
-  let others = [oid | pid <- GameState.seating gs, not (Turn.isActive gs pid), oid <- Projection.controls pid gs]
-      extended = Set.unions [named | (UntapHold.DuringOthersSteps _, named) <- UntapRestriction.gathered (Projection.projectAll gs) others gs]
+  let others = do
+        pid <- GameState.seating gs
+        Monad.guard (not (Turn.isActive gs pid))
+        oid <- Projection.controls pid gs
+        pure oid
+      extended =
+        Set.unions
+          ( do
+              (UntapHold.DuringOthersSteps _, named) <- UntapRestriction.gathered (Projection.projectAll gs) others gs
+              pure named
+          )
       untapping = concatMap fst determined <> filter (`Set.member` extended) others
       held = concatMap snd determined
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
@@ -372,10 +381,18 @@ determineUntap pid = do
   let ids = Projection.controls pid gs
       pcs = Projection.projectAll gs
       restrictions = UntapRestriction.gathered pcs ids gs
-      holding hold = Set.unions [named | (h, named) <- restrictions, h == hold]
+      holding hold =
+        Set.unions
+          ( do
+              (h, named) <- restrictions
+              Monad.guard (h == hold)
+              pure named
+          )
       prohibited = Set.union (holding UntapHold.Forbidden) (holding UntapHold.Never)
       elective = holding UntapHold.Elective
-      caps = [(n, counted) | (UntapHold.AtMost n, counted) <- restrictions]
+      caps = do
+        (UntapHold.AtMost n, counted) <- restrictions
+        pure (n, counted)
       asks f oid = maybe False f (Game.lookupObject oid gs)
       oneShot = asks ((> 0) . Object.doesNotUntapFor)
       exerted = asks (Set.member pid . Object.exertedBy)
@@ -398,14 +415,25 @@ determineUntap pid = do
             pure (if elem answer types then answer else NonEmpty.head types)
           _ -> pure (NonEmpty.head types)
         pure (filter (\oid -> not (Set.member oid governed) || hasType chosen oid) kept)
-  allowed <- Monad.foldM typeChoice unheld [(types, governed) | (UntapHold.OfChosenType types, governed) <- restrictions]
+  allowed <-
+    Monad.foldM
+      typeChoice
+      unheld
+      ( do
+          (UntapHold.OfChosenType types, governed) <- restrictions
+          pure (types, governed)
+      )
   -- The prompt's object is the first permanent offered: a turn-based action has
   -- no source of its own to name (Contraption.crank's reading).
   let capped oid = any (Set.member oid . snd) caps
       offered = filter (\oid -> tapped oid && (Set.member oid elective || capped oid)) allowed
       overflows = any (\(n, counted) -> Natural.length (filter (`Set.member` counted) offered) > n) caps
       -- The tightest cap counting every offered permanent bounds any answer.
-      ceiling_ = case [n | (n, counted) <- caps, all (`Set.member` counted) offered] of
+      ceiling_ = case ( do
+                          (n, counted) <- caps
+                          Monad.guard (all (`Set.member` counted) offered)
+                          pure n
+                      ) of
         [] -> Nothing
         ns -> Just (minimum ns)
   untapping <- case offered of
@@ -2406,7 +2434,10 @@ runMarkedUnit :: Game.Type.Game ()
 runMarkedUnit = do
   beginReady
   gs <- State.get
-  let running = [TurnMarker.number m | m <- GameState.turnMarkers gs, TurnMarker.underWay m]
+  let running = do
+        m <- GameState.turnMarkers gs
+        Monad.guard (TurnMarker.underWay m)
+        pure (TurnMarker.number m)
       order = foldMap (\w -> filter (> w) running) (Turn.workedMarker gs) <> running
   Foldable.for_ (Maybe.listToMaybe order) $ \n -> do
     State.modify' (workOn n)
@@ -2689,7 +2720,9 @@ newTurn extra pid gs =
       -- control (CR 724.1b) runs on through this one's beginning.
       parked = Map.elems (GameState.parkedTurns gs)
       elsewhere taker = any (\r -> Turn.sharesTurn gs (TurnRegisters.activePlayer r) taker) parked
-      begunSoFar = [sum (Map.findWithDefault Map.empty TurnKind.AnyTurn (GameState.turnsBegun gs)) | not (null (GameState.turnMarkers gs))]
+      begunSoFar = do
+        Monad.guard (not (null (GameState.turnMarkers gs)))
+        [sum (Map.findWithDefault Map.empty TurnKind.AnyTurn (GameState.turnsBegun gs))]
    in -- CR 603.7a: the one moment a delayed ability armed for "your next turn"
       -- can learn which turn that is, and an entry whose turn has passed be
       -- retired. Applied to the UPDATED state, both answers being read off this

@@ -23,6 +23,7 @@
 -- Parun.Engine.Quantity's Speed arm.
 module Parun.Engine.Speed where
 
+import qualified Control.Monad as Monad
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -195,4 +196,7 @@ belowMaxSpeed =
 -- Event.withinTriggerLimit spends -- each read where a printed ability's would
 -- be.
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
-abilities gs = [(pid, increaseAbility) | (pid, player) <- Map.toList (GameState.players gs), Maybe.maybe False (>= 1) (Player.speed player)]
+abilities gs = do
+  (pid, player) <- Map.toList (GameState.players gs)
+  Monad.guard (Maybe.maybe False (>= 1) (Player.speed player))
+  pure (pid, increaseAbility)

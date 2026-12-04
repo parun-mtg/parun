@@ -116,7 +116,9 @@ printedFaces value = do
 reprint :: [(Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)] -> Card.Card -> Card.Card
 reprint records card = card {Card.faces = fmap (\face -> maybe face (set face) (lookup (Face.name face) byName)) (Card.faces card)}
   where
-    byName = [(Face.name record, entry) | entry@(record, _, _) <- records]
+    byName = do
+      entry@(record, _, _) <- records
+      pure (Face.name record, entry)
     number wrap kept = maybe Nothing (either (const kept) (Just . wrap) . literal)
     set face (record, printedPower, printedToughness) =
       face
@@ -137,9 +139,9 @@ reprint records card = card {Card.faces = fmap (\face -> maybe face (set face) (
 texts :: Value.Value -> Either Text.Text (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text)
 texts value = do
   entries <- Common.asArray value >>= traverse entry
-  let byFace = Map.fromListWith Set.union [(name, Set.singleton text) | (_, name, text) <- entries]
+  let byFace = Map.fromListWith Set.union (fmap (\(_, name, text) -> (name, Set.singleton text)) entries)
   pure
-    ( Map.fromList [((card, name), text) | (card, name, text) <- entries],
+    ( Map.fromList (fmap (\(card, name, text) -> ((card, name), text)) entries),
       Map.mapMaybe (\set -> case Set.toList set of [one] -> Just one; _ -> Nothing) byFace
     )
   where
@@ -185,19 +187,45 @@ keyword line = case Map.lookup line byPrinted of
     _ -> Left (Text.pack "text: " <> line)
 
 byPrinted :: Map.Map Text.Text Keyword.Keyword
-byPrinted = Map.fromList [(Text.toLower p, k) | k <- Oracle.Keyword.standalone <> Oracle.Keyword.landwalks, [p] <- [Oracle.Keyword.printed Text.empty k]]
+byPrinted =
+  Map.fromList
+    ( do
+        k <- Oracle.Keyword.standalone <> Oracle.Keyword.landwalks
+        [p] <- [Oracle.Keyword.printed Text.empty k]
+        pure (Text.toLower p, k)
+    )
 
 -- | Every keyword the line's last word could be the payload of: "3" in "crew
 -- 3", "{2}{w}" in "ward {2}{w}", "1\8212{1}{w}" in "reinforce 1\8212{1}{w}".
 payloaded :: Text.Text -> [Keyword.Keyword]
 payloaded line = case Text.Extra.breakOn (Text.pack "\8212") payload of
   (n, rest)
-    | not (Text.null rest) -> [f a c | a <- number n, c <- cost (Text.drop 1 rest), f <- Oracle.Keyword.numberedCostedKeywords]
-    | otherwise -> [f a | a <- number payload, f <- Oracle.Keyword.numberedKeywords] <> [f c | c <- cost payload, f <- Oracle.Keyword.costedKeywords]
+    | not (Text.null rest) -> do
+        a <- number n
+        c <- cost (Text.drop 1 rest)
+        f <- Oracle.Keyword.numberedCostedKeywords
+        pure (f a c)
+    | otherwise ->
+        ( do
+            a <- number payload
+            f <- Oracle.Keyword.numberedKeywords
+            pure (f a)
+        )
+          <> do
+            c <- cost payload
+            f <- Oracle.Keyword.costedKeywords
+            pure (f c)
   where
     payload = snd (Text.Extra.breakOnEnd (Text.pack " ") line)
-    number t = [n | not (Text.null t), Text.all Char.isDigit t, Just n <- [Read.readMaybe (Text.unpack t)]]
-    cost t = [Cost.MkCost {Cost.mana = Just m, Cost.components = []} | Text.isPrefixOf (Text.pack "{") t, Right m <- [manaCost (Text.toUpper t)]]
+    number t = do
+      Monad.guard (not (Text.null t))
+      Monad.guard (Text.all Char.isDigit t)
+      Just n <- [Read.readMaybe (Text.unpack t)]
+      pure n
+    cost t = do
+      Monad.guard (Text.isPrefixOf (Text.pack "{") t)
+      Right m <- [manaCost (Text.toUpper t)]
+      pure (Cost.MkCost {Cost.mana = Just m, Cost.components = []})
 
 -- | A type-line word as the enumerated constructor it spells: words joined and
 -- everything but letters dropped, so "Assembly-Worker" is AssemblyWorker and

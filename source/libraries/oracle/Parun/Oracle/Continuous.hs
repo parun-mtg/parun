@@ -78,7 +78,20 @@ modifications origin number each context ms = do
   parts <- traverse part (List.groupBy (\a b -> (Maybe.isJust (keywordOf a) && fmap fst (keywordOf a) == fmap fst (keywordOf b)) || (Maybe.isJust (barredOf a) && Maybe.isJust (barredOf b))) ms)
   case parts of
     [(change, MkTrailing following ends)] -> [(change, following <> ends)]
-    _ -> [(Prose.listing "and" [change <> following | (change, MkTrailing following _) <- parts], Text.concat [ends | (_, MkTrailing _ ends) <- parts])]
+    _ ->
+      [ ( Prose.listing
+            "and"
+            ( do
+                (change, MkTrailing following _) <- parts
+                pure (change <> following)
+            ),
+          Text.concat
+            ( do
+                (_, MkTrailing _ ends) <- parts
+                pure ends
+            )
+        )
+      ]
   where
     verb one many = Text.pack $ case number of
       Filter.Singular -> one
@@ -155,7 +168,9 @@ powerToughness context power toughness =
           c : cs | all (== c) cs -> [c]
           _ -> []
         a <- Target.amounts context counted
-        e <- [e | Target.ForEach 1 e <- [Target.reading a]]
+        e <- do
+          Target.ForEach 1 e <- [Target.reading a]
+          pure e
         Monad.guard (null (Target.names a))
         p <- signed (Quantity.Literal tn) (Quantity.Literal pn)
         t <- signed (Quantity.Literal pn) (Quantity.Literal tn)
@@ -167,7 +182,9 @@ powerToughness context power toughness =
           v@(Quantity.Arithmetic (Arithmetic.Negate m@(Quantity.Count _))) : vs | all (== v) vs -> [(v, m)]
           _ -> []
         a <- Target.amounts context measured
-        e <- [e | Target.EqualTo e <- [Target.reading a]]
+        e <- do
+          Target.EqualTo e <- [Target.reading a]
+          pure e
         Monad.guard (null (Target.names a))
         let sign = if v == Quantity.Arithmetic (Arithmetic.Negate measured) then "-" else "+"
             x q = Text.pack (sign <> if q == v then "X" else "0")
@@ -275,7 +292,7 @@ static context attached enchants a
             Nothing ->
               ( do
                   stated <- fmap Prose.sentence (body context)
-                  stated : [word <> stated | word <- Trigger.effectWord stated]
+                  stated : fmap (\word -> word <> stated) (Trigger.effectWord stated)
               )
                 <> hostIs
             Just c -> do
@@ -299,8 +316,11 @@ static context attached enchants a
               -- closes it (Kird Ape), and your turn opens it "During your
               -- turn" (Blood Burglar) or "As long as it's your turn" (Faithful
               -- Pikemaster).
-              let openings = [Text.pack "As long as " <> words' <> Text.pack ", "] <> [Text.pack "During your turn, " | words' == Text.pack "it's your turn"]
-              [word <> opening <> opened <> Text.pack "." | opening <- openings] <> [word <> Prose.sentence (closed <> Text.pack " as long as " <> after) | closed <- full : alsos]
+              let openings =
+                    [Text.pack "As long as " <> words' <> Text.pack ", "] <> do
+                      Monad.guard (words' == Text.pack "it's your turn")
+                      pure (Text.pack "During your turn, ")
+              (fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings) <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos)
   | otherwise = []
   where
     -- Free: the attached creature's own supertype or colour as the condition,
@@ -333,7 +353,14 @@ static context attached enchants a
 -- them after the restriction (Whispersilk Cloak).
 evasive :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [StaticAbility.StaticAbility Ability] -> [CombatRestriction.CombatRestriction] -> ([StaticAbility.StaticAbility Ability], [CombatRestriction.CombatRestriction], [[Text.Text]])
 evasive context attached enchants statics rs =
-  case [(s, r, ws) | s <- statics, r <- rs, (a, restrictions) <- restricts r, let ws = together s a restrictions, not (null ws)] of
+  case ( do
+           s <- statics
+           r <- rs
+           (a, restrictions) <- restricts r
+           let ws = together s a restrictions
+           Monad.guard (not (null ws))
+           pure (s, r, ws)
+       ) of
     (s, r, ws) : _ -> (List.delete s statics, List.delete r rs, [ws])
     [] -> (statics, rs, [])
   where
@@ -359,19 +386,25 @@ evasive context attached enchants statics rs =
 -- defining both by different numbers (Tarmogoyf) is not spelled out here.
 defining :: Target.Context -> Maybe Power.Power -> Maybe Toughness.Toughness -> CharacteristicPT.CharacteristicPT -> [Text.Text]
 defining context power toughness pt = do
-  let starred = [(word, q) | (word, Just Quantity.Star, q) <- [("power", fmap Power.unwrap power, CharacteristicPT.power pt), ("toughness", fmap Toughness.unwrap toughness, CharacteristicPT.toughness pt)]]
+  let starred = do
+        (word, Just Quantity.Star, q) <- [("power", fmap Power.unwrap power, CharacteristicPT.power pt), ("toughness", fmap Toughness.unwrap toughness, CharacteristicPT.toughness pt)]
+        pure (word, q)
   (subject, q) <- case starred of
     [(word, q)] -> [(Text.pack (word <> " is"), q)]
     [_, (_, q)] | all ((== q) . snd) starred -> [(Text.pack "power and toughness are each", q)]
     _ -> []
   a <- Target.amounts context q
-  e <- [e | Target.EqualTo e <- [Target.reading a]]
+  e <- do
+    Target.EqualTo e <- [Target.reading a]
+    pure e
   Monad.guard (null (Target.names a))
   -- Free: a count over several card types reads "and/or" (Shambling Suit's
   -- "artifacts and/or enchantments you control").
   let sentence = Prose.sentence (Target.possessive (Target.self context) <> Text.pack " " <> subject <> Text.pack " equal to " <> e)
   let alternative = Text.Extra.replace ('a' :| "rtifacts and enchantments") (Text.pack "artifacts and/or enchantments") sentence
-  sentence : [alternative | alternative /= sentence]
+  sentence : do
+    Monad.guard (alternative /= sentence)
+    pure alternative
 
 -- | Static abilities restricting how permanents attack and block (CR
 -- 508.1c, CR 509.1b): "This creature can't block.", "Creatures can't

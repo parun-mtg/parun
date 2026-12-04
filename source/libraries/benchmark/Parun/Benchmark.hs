@@ -345,7 +345,11 @@ intruderLoop alarm gond bears n =
       answer asked = case Asked.prompt asked of
         Prompt.ChooseAction _ _ actions
           | Natural.length (GameState.battlefield (Asked.game asked)) < n,
-            activation : _ <- [a | a@Action.Type.Activate {} <- actions] ->
+            activation : _ <-
+              ( do
+                  a@Action.Type.Activate {} <- actions
+                  pure a
+              ) ->
               activation
           | otherwise -> Action.Type.Pass
         p -> Script.scripted p

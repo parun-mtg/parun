@@ -292,7 +292,17 @@ namedUncut given gs ref =
         -- scenarios prove each but the deduplication, which no board observes.
         PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) slot -> do
           oid <- slotObject given slot
-          Just (Set.toList (Set.fromList [pid | row <- Foldable.toList (Game.attacksInLog (Turn.eventsThisTurn gs)), AttackerDeclared.attacker row == oid, Just pid <- [attackedPlayer (AttackerDeclared.target row)]]))
+          Just
+            ( Set.toList
+                ( Set.fromList
+                    ( do
+                        row <- Foldable.toList (Game.attacksInLog (Turn.eventsThisTurn gs))
+                        Monad.guard (AttackerDeclared.attacker row == oid)
+                        Just pid <- [attackedPlayer (AttackerDeclared.target row)]
+                        pure pid
+                    )
+                )
+            )
         -- Unprinted: "attacked during its controller's last turn"; no tag decodes
         -- it (Parun.Codec.PlayerRef), so it names nobody.
         PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastTurn) _ -> Nothing

@@ -14,6 +14,7 @@
 -- say. Here rather than in `types` because resolving a name needs a registry.
 module Parun.DeckList where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -169,7 +170,13 @@ nearest names name =
   let key = Text.toLower . CardName.unwrap
       typed = key name
       most = max 1 (Text.length typed `div` 4)
-      scored = [(d, candidate) | candidate <- names, let k = key candidate, abs (Text.length k - Text.length typed) <= most, let d = editDistance typed k, d <= most]
+      scored = do
+        candidate <- names
+        let k = key candidate
+        Monad.guard (abs (Text.length k - Text.length typed) <= most)
+        let d = editDistance typed k
+        Monad.guard (d <= most)
+        pure (d, candidate)
    in fmap snd (Maybe.listToMaybe (List.sortOn fst scored))
 
 -- The fewest single-character insertions, deletions and substitutions that
@@ -302,9 +309,16 @@ assemble results =
         -- In the order written, so a zero is kept and a repeated name appends.
         Right (Note name values) -> (section, entries, sheets, Map.insertWith (flip (<>)) name (Seq.fromList values) notes, named, bad)
       (_, found, brought, noted, header, reported) = List.foldl' step (Main, [], Seq.empty, Map.empty, Nothing, []) results
-      gather want = Map.fromListWith (+) [(printing, count) | (section, printing, count) <- found, section `elem` want]
+      gather want =
+        Map.fromListWith
+          (+)
+          ( do
+              (section, printing, count) <- found
+              Monad.guard (section `elem` want)
+              pure (printing, count)
+          )
       once want = Map.keysSet (gather [want])
-      sideDecks = Map.filter (not . Map.null) (Map.fromList [(sideDeck, gather [Supplementary sideDeck]) | sideDeck <- [minBound .. maxBound]])
+      sideDecks = Map.filter (not . Map.null) (Map.fromList (fmap (\sideDeck -> (sideDeck, gather [Supplementary sideDeck])) [minBound .. maxBound]))
    in MkListed
         { deck =
             (Deck.fromCards (gather [Main]))
@@ -316,7 +330,13 @@ assemble results =
                 Deck.vanguard = Set.lookupMin (once Vanguard),
                 Deck.stickerSheets = brought,
                 Deck.draftNotes = noted,
-                Deck.exiledBeforeGame = Map.fromListWith (Map.unionWith (+)) [(name, Map.singleton printing count) | (ExiledWith name, printing, count) <- found]
+                Deck.exiledBeforeGame =
+                  Map.fromListWith
+                    (Map.unionWith (+))
+                    ( do
+                        (ExiledWith name, printing, count) <- found
+                        pure (name, Map.singleton printing count)
+                    )
               },
           format = header,
           problems = List.reverse reported
@@ -395,15 +415,26 @@ noteIn registry number note =
    in if Text.null value
         then pure bad
         else case Text.unpack (Text.toLower (Text.strip kind)) of
-          "color" -> pure (found (lookup (Text.toUpper value) [(colorLetter color, DraftNote.Color color) | color <- [minBound .. maxBound]]))
+          "color" -> pure (found (lookup (Text.toUpper value) (fmap (\color -> (colorLetter color, DraftNote.Color color)) [minBound .. maxBound])))
           "name" -> fmap (fmap (fmap (DraftNote.Name . CardName.MkCardName . written))) (resolve registry number (CardName.MkCardName value))
-          "type" -> pure (found (lookup (Text.toLower value) [(Text.toLower word, DraftNote.CreatureType subtype) | subtype <- [minBound .. maxBound], Just word <- [Subtype.creatureTypeWord subtype]]))
+          "type" ->
+            pure
+              ( found
+                  ( lookup
+                      (Text.toLower value)
+                      ( do
+                          subtype <- [minBound .. maxBound]
+                          Just word <- [Subtype.creatureTypeWord subtype]
+                          pure (Text.toLower word, DraftNote.CreatureType subtype)
+                      )
+                  )
+              )
           "player" -> pure (found (Read.readMaybe (Text.unpack value) >>= seatNote))
           _ -> pure bad
 
 -- A colour's mana symbol letter (CR 107.4a).
 colorLetter :: Color.Color -> Text.Text
-colorLetter color = Text.pack [c | c <- "WUBRG", ManaSymbolText.manaType c == Just (ManaType.Colored color)]
+colorLetter color = Text.pack (filter (\c -> ManaSymbolText.manaType c == Just (ManaType.Colored color)) "WUBRG")
 
 -- What a line of the Stickers section means: a count and the sheet it names,
 -- by name or slug, as a card is looked up (Parun.Registry.slugFor). No
@@ -416,7 +447,13 @@ sheetOf sheets number text = case countOf text of
 -- | The format a list's text names, as 'parse' reads it into 'format', read
 -- without resolving a card: for a caller holding no registry yet.
 formatOf :: Text.Text -> Maybe Text.Text
-formatOf text = Maybe.listToMaybe [named | line <- Text.lines text, Just (Just named) <- [formatNamed (Text.strip line)]]
+formatOf text =
+  Maybe.listToMaybe
+    ( do
+        line <- Text.lines text
+        Just (Just named) <- [formatNamed (Text.strip line)]
+        pure named
+    )
 
 -- The format a "Format:" header names, lowercased as data/formats files are
 -- named; Just Nothing for a header naming none.
@@ -426,7 +463,13 @@ formatNamed = fmap (fmap Text.toLower) . headerNamed (Text.pack "format")
 -- | The name a list's "Name:" header gives its deck, as written: the first
 -- naming one. Read without resolving a card, as `formatOf` is.
 nameOf :: Text.Text -> Maybe Text.Text
-nameOf text = Maybe.listToMaybe [named | line <- Text.lines text, Just (Just named) <- [headerNamed (Text.pack "name") (Text.strip line)]]
+nameOf text =
+  Maybe.listToMaybe
+    ( do
+        line <- Text.lines text
+        Just (Just named) <- [headerNamed (Text.pack "name") (Text.strip line)]
+        pure named
+    )
 
 -- | The list headed by a "Name:" header giving its deck this name, in place
 -- of any it had; a line break in the name is a space, so the header stays
@@ -440,7 +483,7 @@ withName named text
 
 -- | The list without its "Name:" headers (nameOf).
 unnamed :: Text.Text -> Text.Text
-unnamed text = Text.unlines [line | line <- Text.lines text, not (isNameHeader (Text.strip line))]
+unnamed text = Text.unlines (filter (\line -> not (isNameHeader (Text.strip line))) (Text.lines text))
 
 -- | Whether a line is a "Name:" header (nameOf), which names no card.
 isNameHeader :: Text.Text -> Bool
@@ -469,7 +512,7 @@ sectionNamed text =
       exiled = case Text.splitAt (Text.length exiledWith) (Text.strip text) of
         (before, name) | Text.toLower before == Text.toLower exiledWith, not (Text.null (Text.strip name)) -> Just (ExiledWith (CardName.MkCardName (Text.strip name)))
         _ -> Nothing
-   in Maybe.listToMaybe (Maybe.maybeToList (lookup spelled ([(Text.toLower (heading section), section) | section <- sections] <> [(Text.pack "maindeck", Main), (Text.pack "main deck", Main)])) <> Maybe.maybeToList exiled)
+   in Maybe.listToMaybe (Maybe.maybeToList (lookup spelled (fmap (\section -> (Text.toLower (heading section), section)) sections <> [(Text.pack "maindeck", Main), (Text.pack "main deck", Main)])) <> Maybe.maybeToList exiled)
 
 -- A line's count, the name it precedes, the printing it names, if any, and
 -- the inside of each annotation after it. A bare name is one copy, which is
@@ -503,7 +546,7 @@ choiceOf number note =
       colorOf letter = case Text.unpack letter of
         [c] | Just (ManaType.Colored color) <- ManaSymbolText.manaType c -> Just color
         _ -> Nothing
-   in case (lookup (Text.toLower (Text.strip named)) [(keyword choice, choice) | choice <- [minBound .. maxBound]], traverse colorOf letters) of
+   in case (lookup (Text.toLower (Text.strip named)) (fmap (\choice -> (keyword choice, choice)) [minBound .. maxBound]), traverse colorOf letters) of
         (Just choice, Just colors)
           | not (Text.null rest),
             Set.size (Set.fromList colors) == colorCount choice ->
@@ -516,7 +559,7 @@ choiceOf number note =
 annotate :: Natural.Natural -> Section -> CardName.CardName -> [Text.Text] -> Printing.Printing -> Either Problem Printing.Printing
 annotate number within name notes printing = do
   made <- traverse (choiceOf number) notes
-  let given = Map.fromListWith (<>) [(choice, [colors]) | (choice, colors) <- made]
+  let given = Map.fromListWith (<>) (fmap (\(choice, colors) -> (choice, [colors])) made)
       step p choice = case (Map.lookup choice given, makes within choice (Printing.card p)) of
         (Nothing, False) -> Right p
         (Nothing, True) -> Left (ChoiceMissing number name choice)
@@ -528,11 +571,11 @@ annotate number within name notes printing = do
 -- The annotations a printing is written with, one per choice it records.
 annotationsFor :: Printing.Printing -> [Text.Text]
 annotationsFor printing =
-  [ Text.singleton '{' <> keyword choice <> Text.pack ": " <> Text.unwords (fmap colorLetter (Set.toAscList colors)) <> Text.singleton '}'
-  | choice <- [minBound .. maxBound],
-    let colors = chosenFor choice printing,
-    not (Set.null colors)
-  ]
+  do
+    choice <- [minBound .. maxBound]
+    let colors = chosenFor choice printing
+    Monad.guard (not (Set.null colors))
+    pure (Text.singleton '{' <> keyword choice <> Text.pack ": " <> Text.unwords (fmap colorLetter (Set.toAscList colors)) <> Text.singleton '}')
 
 -- A line's count and the text after it.
 countOf :: Text.Text -> Maybe (Natural.Natural, Text.Text)
@@ -581,7 +624,7 @@ printingOf table first number name at card =
 -- the printing a bare name means (docs/decisions.md, "Which printing a deck
 -- list's bare name brings").
 firstPrintings :: PrintingTable.PrintingTable -> Map.Map Text.Text PrintingEntry.PrintingEntry
-firstPrintings table = Map.fromListWith (\_ earlier -> earlier) [(PrintingEntry.card entry, entry) | entry <- foldMap Map.elems (Map.elems (PrintingTable.printings table))]
+firstPrintings table = Map.fromListWith (\_ earlier -> earlier) (fmap (\entry -> (PrintingEntry.card entry, entry)) (foldMap Map.elems (Map.elems (PrintingTable.printings table))))
 
 -- The set code and collector number a printing is written with: the first the
 -- table holds of its card with its lights. Nothing for a printing with no
@@ -592,12 +635,13 @@ suffixFor table printing
   | Set.null (Printing.lights printing) = Nothing
   | otherwise =
       Maybe.listToMaybe
-        [ (set, collector)
-        | (set, byNumber) <- Map.toAscList (PrintingTable.printings table),
-          (collector, entry) <- Map.toAscList byNumber,
-          PrintingEntry.card entry == Ingest.cardKey (Printing.card printing),
-          PrintingEntry.lights entry == Printing.lights printing
-        ]
+        ( do
+            (set, byNumber) <- Map.toAscList (PrintingTable.printings table)
+            (collector, entry) <- Map.toAscList byNumber
+            Monad.guard (PrintingEntry.card entry == Ingest.cardKey (Printing.card printing))
+            Monad.guard (PrintingEntry.lights entry == Printing.lights printing)
+            pure (set, collector)
+        )
 
 -- A set code and collector number as a line's suffix writes them.
 suffix :: (Text.Text, Text.Text) -> Text.Text
@@ -662,7 +706,7 @@ halvesOf name =
 -- draft notes, one line per note (`noteOf`).
 render :: PrintingTable.PrintingTable -> Maybe Text.Text -> Deck.Deck -> Text.Text
 render table header listed =
-  let entries m = fmap line (List.sortOn snd [(count, writtenAt printing) | (printing, count) <- Map.toList m])
+  let entries m = fmap line (List.sortOn snd (fmap (\(printing, count) -> (count, writtenAt printing)) (Map.toList m)))
       writtenAt printing = written (Printing.card printing) <> foldMap ((Text.singleton ' ' <>) . suffix) (suffixFor table printing) <> foldMap (Text.singleton ' ' <>) (annotationsFor printing)
       line (count, name) = Text.pack (show count) <> Text.singleton ' ' <> name
       braced name kind value = name <> Text.pack (" {" <> kind <> ": ") <> value <> Text.singleton '}'
@@ -683,7 +727,10 @@ render table header listed =
         Dungeons -> entries (once (Deck.dungeons listed))
         Vanguard -> entries (once (Set.fromList (Maybe.maybeToList (Deck.vanguard listed))))
         Stickers -> fmap (\run -> line (Natural.length run, StickerSheet.name (NonEmpty.head run))) (NonEmpty.group (Deck.stickerSheets listed))
-        DraftNotes -> [noteLine (CardName.unwrap name) noted | (name, notes) <- Map.toAscList (Deck.draftNotes listed), noted <- Foldable.toList notes]
+        DraftNotes -> do
+          (name, notes) <- Map.toAscList (Deck.draftNotes listed)
+          noted <- Foldable.toList notes
+          pure (noteLine (CardName.unwrap name) noted)
         ExiledWith name -> entries (Map.findWithDefault Map.empty name (Deck.exiledBeforeGame listed))
       block section = case contents section of
         [] -> []

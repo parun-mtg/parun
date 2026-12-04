@@ -6,6 +6,7 @@
 -- views: the shelves, the filters, the decks as tiles, and a deck's detail.
 module Parun.Web.DeckBrowser where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -270,7 +271,7 @@ setTitle browser code = maybe code setName (Map.lookup code (releases browser))
 formatTitle :: Text.Text -> Text.Text
 formatTitle key = Map.findWithDefault (titled key) key spelled
   where
-    spelled = Map.fromList [(Text.pack k, Text.pack v) | (k, v) <- [("commanderdraft", "Commander Draft"), ("oldschool", "Old School"), ("penny", "Penny Dreadful")]]
+    spelled = Map.fromList (fmap (\(k, v) -> (Text.pack k, Text.pack v)) [("commanderdraft", "Commander Draft"), ("oldschool", "Old School"), ("penny", "Penny Dreadful")])
 
 -- | "entangling-webs" as "Entangling Webs".
 titled :: Text.Text -> Text.Text
@@ -352,7 +353,14 @@ shelfOf name = if isSaved name then MkSaved else MkPrecons
 setsOf :: DeckBrowser -> [Text.Text]
 setsOf browser =
   List.sortOn (\code -> (Ord.Down (fmap released (Map.lookup code (releases browser))), code)) $
-    Set.toList (Set.fromList [code | name <- Foldable.toList (decks browser), Just code <- [fst (describe (titles browser) name)]])
+    Set.toList
+      ( Set.fromList
+          ( do
+              name <- Foldable.toList (decks browser)
+              Just code <- [fst (describe (titles browser) name)]
+              pure code
+          )
+      )
 
 -- | The formats the decks on the shelf shown name, and the one chosen, by
 -- name.
@@ -388,8 +396,29 @@ inDeck l = case kind l of
 -- | A deck's spells by mana value, from zero to five, then six and up.
 curveOf :: [Line] -> [Natural.Natural]
 curveOf lines' =
-  let spells = [l | l <- lines', inDeck l, kind l /= MkLand]
-   in [sum [copies l | l <- spells, value l == n] | n <- [0 .. 5]] <> [sum [copies l | l <- spells, value l >= 6]]
+  let spells = do
+        l <- lines'
+        Monad.guard (inDeck l)
+        Monad.guard (kind l /= MkLand)
+        pure l
+   in ( do
+          n <- [0 .. 5]
+          pure
+            ( sum
+                ( do
+                    l <- spells
+                    Monad.guard (value l == n)
+                    pure (copies l)
+                )
+            )
+      )
+        <> [ sum
+               ( do
+                   l <- spells
+                   Monad.guard (value l >= 6)
+                   pure (copies l)
+               )
+           ]
 
 -- | A curve as bars, each labelled with its mana value, an empty one drawing
 -- no bar, with these classes: "spark" draws it small, unlabelled.
@@ -401,7 +430,12 @@ curve classes counts =
           "span"
           ["bar"]
           [Element.attr "title" (Text.pack (show n <> " at mana value " <> mv))]
-          ([Element.el "span" ["fill"] [Element.attr "style" (Text.pack ("height:" <> show (div (n * 100) tallest) <> "%"))] [] | n > 0] <> [Element.el "span" ["mv"] [] [Element.string mv]])
+          ( ( do
+                Monad.guard (n > 0)
+                pure (Element.el "span" ["fill"] [Element.attr "style" (Text.pack ("height:" <> show (div (n * 100) tallest) <> "%"))] [])
+            )
+              <> [Element.el "span" ["mv"] [] [Element.string mv]]
+          )
    in Element.el "span" ("curve" : classes) [Element.attr "aria-hidden" (Text.pack "true")] (fmap bar (zip (fmap show [0 :: Int .. 5] <> ["6+"]) counts))
 
 -- | A deck's cards by kind, each kind under its count, then each section
@@ -409,18 +443,27 @@ curve classes counts =
 cardList :: [Line] -> Html.Html msg
 cardList lines' =
   let section title k =
-        let these = List.sortOn (\l -> (value l, CardName.unwrap (card l))) [l | l <- lines', kind l == k]
-         in [ Element.el "div" ["deck-section"] [] $
-                Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (sum (fmap copies these)))]
-                  : [Element.el "p" ["deck-line"] [] ([Element.el "span" ["copies"] [] [Element.string (show (copies l))], Element.el "span" ["deck-card"] [] [Element.text (CardName.unwrap (card l))]] <> foldMap (pure . Mana.cost) (cost l)) | l <- these]
-            | not (null these)
-            ]
-   in Element.el "div" ["deck-sections"] [] (foldMap (uncurry section) (kinds <> [(Text.unpack (DeckList.heading part), MkBeside part) | part <- besides lines']))
+        let these = List.sortOn (\l -> (value l, CardName.unwrap (card l))) (filter (\l -> kind l == k) lines')
+         in do
+              Monad.guard (not (null these))
+              pure
+                ( Element.el "div" ["deck-section"] [] $
+                    Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (sum (fmap copies these)))]
+                      : fmap (\l -> Element.el "p" ["deck-line"] [] ([Element.el "span" ["copies"] [] [Element.string (show (copies l))], Element.el "span" ["deck-card"] [] [Element.text (CardName.unwrap (card l))]] <> foldMap (pure . Mana.cost) (cost l))) these
+                )
+   in Element.el "div" ["deck-sections"] [] (foldMap (uncurry section) (kinds <> fmap (\part -> (Text.unpack (DeckList.heading part), MkBeside part)) (besides lines')))
 
 -- | The sections beside the main deck a list's cards are in, in the order
 -- DeckList.Section declares them.
 besides :: [Line] -> [DeckList.Section]
-besides lines' = Set.toList (Set.fromList [part | MkBeside part <- fmap kind lines'])
+besides lines' =
+  Set.toList
+    ( Set.fromList
+        ( do
+            MkBeside part <- fmap kind lines'
+            pure part
+        )
+    )
 
 -- | Each kind of card, as a deck's detail names it.
 kinds :: [(String, Kind)]
@@ -436,7 +479,10 @@ colourToggle :: Bool -> msg -> Color.Color -> Html.Html msg
 colourToggle on msg c =
   Element.el
     "button"
-    (["toggle"] <> ["on" | on])
+    ( ["toggle"] <> do
+        Monad.guard on
+        pure "on"
+    )
     [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack (colourName c)), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" msg]
     [Mana.symbol (Text.pack (Web.Card.letterUpper c))]
 
@@ -448,13 +494,13 @@ colourWords colours
 
 -- | A deck's colours as mana symbols.
 pips :: Set.Set Color.Color -> Html.Html msg
-pips colours = Element.el "span" ["pips"] [] [Mana.symbol (Text.pack (Web.Card.letterUpper c)) | c <- Set.toList colours]
+pips colours = Element.el "span" ["pips"] [] (fmap (\c -> Mana.symbol (Text.pack (Web.Card.letterUpper c))) (Set.toList colours))
 
 -- | A deck's provenance and its card count, as far as read: "Magic 2012 · 60
 -- cards".
 counted :: DeckBrowser -> Text.Text -> String
 counted browser name =
-  List.intercalate " \x00b7 " (fmap Text.unpack (Maybe.maybeToList (provenance browser name)) <> [show n <> " cards" | n <- Maybe.maybeToList (Map.lookup name (sizes browser))])
+  List.intercalate " \x00b7 " (fmap Text.unpack (Maybe.maybeToList (provenance browser name)) <> fmap (\n -> show n <> " cards") (Maybe.maybeToList (Map.lookup name (sizes browser))))
 
 -- | Where a deck comes from, as its tile's badge says: a precon's set by
 -- name; a saved deck, which its shelf already says is one, and a shipped
@@ -484,7 +530,10 @@ shelvesView browser =
       let on = shelf browser == which
        in Element.el
             "button"
-            (["tab"] <> ["on" | on])
+            ( ["tab"] <> do
+                Monad.guard on
+                pure "on"
+            )
             [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "tab"), Element.attr "aria-selected" (Text.pack (if on then "true" else "false")), Element.on "click" (MkShelf which)]
             [Element.string (shelfTitle which)]
 
@@ -500,9 +549,9 @@ filtersView wrap extra browser =
           Element.el "input" ["search"] [Element.attr "id" (Text.pack "deck-search"), Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Filter decks"), Element.attr "autocomplete" (Text.pack "off"), Element.on "input" MkSearch] [],
           Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap toggle [minBound .. maxBound])
         ]
-          <> menu "deck-format" "Format" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : [(f, formatTitle f) | f <- formatsOf browser])
-          <> menu "deck-order" "Order" MkOrder (Just (orderKey (order browser))) [(orderKey o, Text.pack (orderTitle o)) | o <- [minBound .. maxBound]]
-          <> (if shelf browser == MkPrecons then menu "deck-set" "Set" MkSet (setFilter browser) ((Text.empty, Text.pack "Any set") : [(code, setTitle browser code) | code <- setsOf browser]) else [])
+          <> menu "deck-format" "Format" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : fmap (\f -> (f, formatTitle f)) (formatsOf browser))
+          <> menu "deck-order" "Order" MkOrder (Just (orderKey (order browser))) (fmap (\o -> (orderKey o, Text.pack (orderTitle o))) [minBound .. maxBound])
+          <> (if shelf browser == MkPrecons then menu "deck-set" "Set" MkSet (setFilter browser) ((Text.empty, Text.pack "Any set") : fmap (\code -> (code, setTitle browser code)) (setsOf browser)) else [])
       )
       <> extra
   where
@@ -510,9 +559,17 @@ filtersView wrap extra browser =
     menu :: String -> String -> Event -> Maybe Text.Text -> [(Text.Text, Text.Text)] -> [Html.Html Event]
     menu id' title event chosen options =
       [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack id')] [Element.string title],
-        Element.el "select" ["deck-menu"] [Element.attr "id" (Text.pack id'), Element.on "change" event] [option chosen value' label' | (value', label') <- options]
+        Element.el "select" ["deck-menu"] [Element.attr "id" (Text.pack id'), Element.on "change" event] (fmap (\(value', label') -> option chosen value' label') options)
       ]
-    option chosen value' label' = Element.el "option" [] ([Element.attr "value" value'] <> [Element.attr "selected" Text.empty | chosen == if Text.null value' then Nothing else Just value']) [Element.text label']
+    option chosen value' label' =
+      Element.el
+        "option"
+        []
+        ( [Element.attr "value" value'] <> do
+            Monad.guard (chosen == if Text.null value' then Nothing else Just value')
+            pure (Element.attr "selected" Text.empty)
+        )
+        [Element.text label']
 
 -- | Those of the decks `offered` shown, as tiles, each sending `pick` with
 -- its name and marked where `picked`, and how many of them are shown; or
@@ -541,16 +598,24 @@ resultsView pick picked none offered browser =
 tile :: (Text.Text -> msg) -> Bool -> DeckBrowser -> Text.Text -> Html.Html msg
 tile pick picked browser name =
   let own = snd (describe (titles browser) name)
-      format = [Element.el "span" ["deck-format"] [] [Element.text (formatTitle f)] | f <- Maybe.maybeToList (Map.lookup name (formats browser))] <> [Element.el "span" ["not-legal"] [] [Element.string "Not legal"] | Map.member name (illegal browser)]
+      format =
+        fmap (\f -> Element.el "span" ["deck-format"] [] [Element.text (formatTitle f)]) (Maybe.maybeToList (Map.lookup name (formats browser))) <> do
+          Monad.guard (Map.member name (illegal browser))
+          pure (Element.el "span" ["not-legal"] [] [Element.string "Not legal"])
    in Element.el
         "button"
-        (["deck"] <> ["picked" | picked])
+        ( ["deck"] <> do
+            Monad.guard picked
+            pure "picked"
+        )
         [Element.attr "type" (Text.pack "button"), Element.on "click" (pick name), Element.attr "aria-pressed" (Text.pack (if picked then "true" else "false"))]
-        ( [ Element.el "span" ["deck-top"] [] ([Element.el "span" ["set-badge"] [] [Element.text badge] | badge <- Maybe.maybeToList (provenance browser name)] <> [pips (Map.findWithDefault Set.empty name (palette browser))]),
+        ( [ Element.el "span" ["deck-top"] [] (fmap (\badge -> Element.el "span" ["set-badge"] [] [Element.text badge]) (Maybe.maybeToList (provenance browser name)) <> [pips (Map.findWithDefault Set.empty name (palette browser))]),
             Element.el "span" ["deck-name"] [] [Element.text own]
           ]
-            <> [Element.el "span" ["deck-badges"] [] format | not (null format)]
-            <> [curve ["spark"] counts | counts <- Maybe.maybeToList (Map.lookup name (curves browser))]
+            <> do
+              Monad.guard (not (null format))
+              pure (Element.el "span" ["deck-badges"] [] format)
+            <> fmap (\counts -> curve ["spark"] counts) (Maybe.maybeToList (Map.lookup name (curves browser)))
         )
 
 -- | A deck's detail: its name, provenance, size, colours and format, then its
@@ -558,21 +623,105 @@ tile pick picked browser name =
 detailBody :: DeckBrowser -> Text.Text -> [Html.Html msg]
 detailBody browser name =
   [ Element.el "div" ["detail-name"] [] [pips colours, Element.el "h2" [] [] [Element.text (snd (describe (titles browser) name))]],
-    Element.el "p" ["muted"] [] [Element.string (List.intercalate " \x00b7 " ([counted browser name] <> [colourWords colours | Map.member name (palette browser)] <> [Text.unpack (formatTitle f) | f <- Maybe.maybeToList (Map.lookup name (formats browser))]))]
+    Element.el
+      "p"
+      ["muted"]
+      []
+      [ Element.string
+          ( List.intercalate
+              " \x00b7 "
+              ( [counted browser name]
+                  <> ( do
+                         Monad.guard (Map.member name (palette browser))
+                         pure (colourWords colours)
+                     )
+                  <> fmap (\f -> Text.unpack (formatTitle f)) (Maybe.maybeToList (Map.lookup name (formats browser)))
+              )
+          )
+      ]
   ]
     <> case Map.lookup name (previews browser) of
       Nothing -> [Element.el "p" ["empty"] [] [Element.string "Reading the list\x2026"]]
       Just lines' ->
         [ Element.el "div" ["panel", "detail-curve"] [] [Element.el "span" ["eyebrow"] [] [Element.string "Mana curve"], curve [] (curveOf lines')],
-          Element.el "dl" ["panel", "kinds"] [] [Element.el "div" [] [] [Element.el "dt" [] [] [Element.string title], Element.el "dd" ["muted"] [] [Element.string (show (sum [copies l | l <- lines', kind l == k]))]] | (title, k) <- kinds],
-          Element.el "details" ["deck-preview"] [] [Element.el "summary" [] [] [Element.string ("See all " <> show (sum [copies l | l <- lines', inDeck l]) <> " cards" <> foldMap (\part -> ", and the " <> Text.unpack (Text.toLower (DeckList.heading part)) <> "\x2019s " <> show (sum [copies l | l <- lines', kind l == MkBeside part])) (besides lines'))], cardList lines']
+          Element.el
+            "dl"
+            ["panel", "kinds"]
+            []
+            ( do
+                (title, k) <- kinds
+                pure
+                  ( Element.el
+                      "div"
+                      []
+                      []
+                      [ Element.el "dt" [] [] [Element.string title],
+                        Element.el
+                          "dd"
+                          ["muted"]
+                          []
+                          [ Element.string
+                              ( show
+                                  ( sum
+                                      ( do
+                                          l <- lines'
+                                          Monad.guard (kind l == k)
+                                          pure (copies l)
+                                      )
+                                  )
+                              )
+                          ]
+                      ]
+                  )
+            ),
+          Element.el
+            "details"
+            ["deck-preview"]
+            []
+            [ Element.el
+                "summary"
+                []
+                []
+                [ Element.string
+                    ( "See all "
+                        <> show
+                          ( sum
+                              ( do
+                                  l <- lines'
+                                  Monad.guard (inDeck l)
+                                  pure (copies l)
+                              )
+                          )
+                        <> " cards"
+                        <> foldMap
+                          ( \part ->
+                              ", and the "
+                                <> Text.unpack (Text.toLower (DeckList.heading part))
+                                <> "\x2019s "
+                                <> show
+                                  ( sum
+                                      ( do
+                                          l <- lines'
+                                          Monad.guard (kind l == MkBeside part)
+                                          pure (copies l)
+                                      )
+                                  )
+                          )
+                          (besides lines')
+                    )
+                ],
+              cardList lines'
+            ]
         ]
   where
     colours = Map.findWithDefault Set.empty name (palette browser)
 
 -- | This deck's list to copy, while it is the one exported.
 exportedView :: DeckBrowser -> Text.Text -> [Html.Html Event]
-exportedView browser name = [exportView (titles browser) shown' | shown'@(exported, _) <- Maybe.maybeToList (exporting browser), exported == name]
+exportedView browser name = do
+  shown'@(exported, _) <- Maybe.maybeToList (exporting browser)
+  Monad.guard (exported == name)
+  pure (exportView (titles browser) shown')
 
 -- | The panel a deck list is pasted into: its name, its list, and why the
 -- last import was refused.
@@ -589,12 +738,21 @@ importView panel =
         Element.el "p" ["muted"] [Element.attr "id" (Text.pack "import-hint")] [Element.string "One card a line, with its count. A line saying \x201cSideboard\x201d starts the sideboard; one saying \x201c\&Format:\x201d and a format names it."],
         Element.el "textarea" ["import-text"] [Element.attr "id" (Text.pack "import-text"), Element.attr "rows" (Text.pack "12"), Element.attr "spellcheck" (Text.pack "false"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "input" MkImportText] []
       ]
-      <> [Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] [Element.el "li" [] [] [Element.text p] | p <- importProblems panel] | not (null (importProblems panel))]
+      <> do
+        Monad.guard (not (null (importProblems panel)))
+        pure (Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] (fmap (\p -> Element.el "li" [] [] [Element.text p]) (importProblems panel)))
       <> [ Element.el
              "div"
              ["import-tools"]
              []
-             [ Element.el "button" ["primary"] ([Element.attr "type" (Text.pack "button"), Element.on "click" MkSubmitImport] <> [Element.attr "disabled" Text.empty | checking panel]) [Element.string (if checking panel then "Checking\x2026" else "Import")],
+             [ Element.el
+                 "button"
+                 ["primary"]
+                 ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkSubmitImport] <> do
+                     Monad.guard (checking panel)
+                     pure (Element.attr "disabled" Text.empty)
+                 )
+                 [Element.string (if checking panel then "Checking\x2026" else "Import")],
                Element.button [] MkCloseImport [Element.string "Cancel"]
              ]
          ]

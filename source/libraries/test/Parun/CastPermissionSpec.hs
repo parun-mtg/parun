@@ -332,7 +332,14 @@ untimelyAlurenSpec s registry =
         forest <- S.printingOf s registry "Forest"
         hydra <- S.printingOf s registry "Protean Hydra"
         aluren <- S.printingOf s registry "Synthetic Untimely Aluren"
-        let (oid, _, gs) = CastProhibitionSpec.flashBoard forest hydra [aluren | withAluren]
+        let (oid, _, gs) =
+              CastProhibitionSpec.flashBoard
+                forest
+                hydra
+                ( do
+                    Monad.guard withAluren
+                    pure aluren
+                )
         pure (oid, gs)
    in Spec.describe s "UntimelyAluren" $ do
         -- CR 601.3b's second sentence over X: the pair differs in the Aluren.
@@ -1484,7 +1491,12 @@ scoutsWarningSpec s registry =
 -- a pass -- castAnyOf above widened to a land play.
 takeFirst :: [Action.Type.Action -> Bool] -> Prompt.Prompt r -> r
 takeFirst wanted p = case p of
-  Prompt.ChooseAction _ _ actions -> case [action | admits <- wanted, action <- actions, admits action] of
+  Prompt.ChooseAction _ _ actions -> case ( do
+                                              admits <- wanted
+                                              action <- actions
+                                              Monad.guard (admits action)
+                                              pure action
+                                          ) of
     h : _ -> h
     [] -> Action.Type.Pass
   _ -> S.identityAnswer p
@@ -1797,7 +1809,11 @@ uriangerSpec s registry =
       let offered oid = any (S.isCastOf oid) (Action.legalActions S.alice gs)
           -- Cast as the offered action names it: Draw Arcanum exiled the card
           -- face down, and CR 708.2a leaves it no name of its own until then.
-          casting = case [(name, facing) | Action.Type.Cast o name facing <- Action.legalActions S.alice gs, o == exiledGiant] of
+          casting = case ( do
+                             Action.Type.Cast o name facing <- Action.legalActions S.alice gs
+                             Monad.guard (o == exiledGiant)
+                             pure (name, facing)
+                         ) of
             (name, facing) : _ -> Cast.castSpell S.manaPerformer S.alice exiledGiant name facing >> Monad.void Stack.resolveTop
             [] -> pure ()
           cast = S.runPure exilingAnswer gs casting
@@ -1817,7 +1833,10 @@ uriangerSpec s registry =
       plains <- S.printingOf s registry "Plains"
       let gs = S.landsFor plains S.alice 1 board
           racer = CardName.MkCardName (Text.pack "Ratchet, Rescue Racer")
-          offeredNames = [name | Action.Type.Cast o name _ <- Action.legalActions S.alice gs, o == exiledRatchet]
+          offeredNames = do
+            Action.Type.Cast o name _ <- Action.legalActions S.alice gs
+            Monad.guard (o == exiledRatchet)
+            pure name
           cast = S.runPure exilingAnswer gs (Cast.castSpell S.manaPerformer S.alice exiledRatchet racer Facing.FaceUp >> Monad.void Stack.resolveTop)
           racers = filter (\oid -> Projection.namesOf oid cast == Set.singleton racer) (Game.zoneMembers Zone.Battlefield S.alice cast)
       Spec.assertEqWith s "CR 702.162a cast converted from exile, it arrives as Ratchet, Rescue Racer" (length racers) 1

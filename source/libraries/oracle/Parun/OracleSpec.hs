@@ -375,7 +375,14 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "constructors skips string literals" $ do
     Spec.assertEq s (Set.fromList ["MkFoo", "Just", "Qux"]) (Oracle.constructors "MkFoo {name = \"Bar \\\"Baz\\\"\", x = Just Qux, y = fromList []}")
   Spec.it s "blockers counts constructors only unworded abilities hold" $ do
-    let ability shown worded = Oracle.MkDescribed Oracle.Static shown [Text.pack "Worded." | worded]
+    let ability shown worded =
+          Oracle.MkDescribed
+            Oracle.Static
+            shown
+            ( do
+                Monad.guard worded
+                pure (Text.pack "Worded.")
+            )
     Spec.assertEq s (Map.fromList [("C", (1, 2)), ("D", (0, 1))]) (Oracle.blockers [ability "A B" True, ability "A C" False, ability "C D" False, ability "B" False, Oracle.MkDescribed Oracle.Unread "E" []])
 
   -- A second instruction for the same player drops the subject; for another
@@ -760,7 +767,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         slot n = SlotName.MkSlotName (Text.pack ("target" <> show n))
         unbound n = Filter.Not (Filter.IsBound (slot n))
         three = [(slot 1, TargetSlot.required Pool.Creatures Nothing), (slot 2, TargetSlot.required Pool.Creatures (Just (unbound 1))), (slot 3, TargetSlot.required Pool.Creatures (Just (Filter.And [unbound 1, unbound 2])))]
-        placed = [counters CounterKind.MinusOneMinusOne n (ObjectRef.InSlot (slot n)) | n <- [1 .. 3]]
+        placed = fmap (\n -> counters CounterKind.MinusOneMinusOne n (ObjectRef.InSlot (slot n))) [1 .. 3]
     Spec.assertEq s (Just (Text.pack "Put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature.")) (Oracle.render (spell [clause placed] three))
 
   -- CR 701.41a: support names the instruction it means, on a spell for up to

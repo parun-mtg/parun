@@ -3,6 +3,7 @@
 -- Oracle text from MTGJSON.
 module Parun.MtgishSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor as Functor
@@ -142,7 +143,13 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- CR 701.17a: "Target player mills two cards."
   Spec.it s "reads milling" $ do
     Spec.assertEq s (Right ()) (accepts millstone)
-    Spec.assertEq s [Quantity.Literal 2] [Mill.quantity m | Effect.Mill m <- activatedEffects (translated millstone)]
+    Spec.assertEq
+      s
+      [Quantity.Literal 2]
+      ( do
+          Effect.Mill m <- activatedEffects (translated millstone)
+          pure (Mill.quantity m)
+      )
 
   -- CR 602.5: "Activate only ..." as the ability's restrictions.
   Spec.it s "reads the restrictions on activating an ability" $ do
@@ -157,7 +164,13 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- top after the shuffle.
   Spec.it s "reads a search of your library" $ do
     Spec.assertEq s (Right ()) (accepts worldlyTutor)
-    Spec.assertEq s [(Filter.HasCardType CardType.Creature, SearchDestination.RevealThenTop)] [(Search.filter x, Search.destination x) | Effect.Search x <- spellEffects (translated worldlyTutor)]
+    Spec.assertEq
+      s
+      [(Filter.HasCardType CardType.Creature, SearchDestination.RevealThenTop)]
+      ( do
+          Effect.Search x <- spellEffects (translated worldlyTutor)
+          pure (Search.filter x, Search.destination x)
+      )
 
   -- CR 508.1c / 509.1b: rules each permanent of a description follows.
   Spec.it s "reads rules on attacking and blocking" $ do
@@ -168,25 +181,60 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- CR 303.4b: an Aura's instructions name the creature it enchants.
   Spec.it s "reads the host of an Aura in its instructions" $ do
     Spec.assertEq s (Right ()) (accepts firebreathing)
-    Spec.assertEq s [ObjectRef.EachMatching Filter.IsHostOfSource] [ModifyTarget.ref m | Effect.ModifyTarget m <- activatedEffects (translated firebreathing)]
+    Spec.assertEq
+      s
+      [ObjectRef.EachMatching Filter.IsHostOfSource]
+      ( do
+          Effect.ModifyTarget m <- activatedEffects (translated firebreathing)
+          pure (ModifyTarget.ref m)
+      )
 
   -- CR 601.2f: "Red spells cost {2} more to cast."
   Spec.it s "reads a rule making spells cost more to cast" $ do
     Spec.assertEq s (Right ()) (accepts chill)
-    Spec.assertEq s [(PlayerScope.Related PlayerRelation.AnyPlayer, Filter.HasColor Color.Red, CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 2]))] [(PlayerStaticAbility.scope a, CostModifier.matching m, CostModifier.change m) | a <- Face.playerAbilities (translated chill), PlayerEffect.ModifyCost m <- [PlayerStaticAbility.effect a]]
+    Spec.assertEq
+      s
+      [(PlayerScope.Related PlayerRelation.AnyPlayer, Filter.HasColor Color.Red, CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 2]))]
+      ( do
+          a <- Face.playerAbilities (translated chill)
+          PlayerEffect.ModifyCost m <- [PlayerStaticAbility.effect a]
+          pure (PlayerStaticAbility.scope a, CostModifier.matching m, CostModifier.change m)
+      )
 
   -- CR 701.19a: "Regenerate this creature" is a shield on the source, for
   -- the rest of the turn and used up once.
   Spec.it s "reads regeneration as a shield on the source" $ do
     Spec.assertEq s (Right ()) (accepts drudgeSkeletons)
-    Spec.assertEq s [Nothing] [matching | Effect.Replace r <- activatedEffects (translated drudgeSkeletons), Replace.duration r == Duration.UntilEndOfTurn, Replace.uses r == Uses.Once, ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching DestructionRewrite.Regenerate) <- [Replace.effect r]]
+    Spec.assertEq
+      s
+      [Nothing]
+      ( do
+          Effect.Replace r <- activatedEffects (translated drudgeSkeletons)
+          Monad.guard (Replace.duration r == Duration.UntilEndOfTurn)
+          Monad.guard (Replace.uses r == Uses.Once)
+          ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching DestructionRewrite.Regenerate) <- [Replace.effect r]
+          pure matching
+      )
 
   -- CR 701.19a / 608.2h: "Regenerate enchanted creature" shields the host the
   -- Aura has as the ability resolves, bound once by a loop, never re-read.
   Spec.it s "reads regeneration of the enchanted creature as a shield on the bound host" $ do
     Spec.assertEq s (Right ()) (accepts regeneration)
     let regenerated = SlotName.MkSlotName (Text.pack "regenerated")
-    Spec.assertEq s [(ObjectRef.EachMatching Filter.IsHostOfSource, [Just (Filter.IsBound regenerated)])] [(ForEach.ref l, [matching | Effect.Replace r <- Foldable.toList (ForEach.body l), ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching DestructionRewrite.Regenerate) <- [Replace.effect r]]) | Effect.ForEach l <- activatedEffects (translated regeneration), ForEach.slot l == regenerated]
+    Spec.assertEq
+      s
+      [(ObjectRef.EachMatching Filter.IsHostOfSource, [Just (Filter.IsBound regenerated)])]
+      ( do
+          Effect.ForEach l <- activatedEffects (translated regeneration)
+          Monad.guard (ForEach.slot l == regenerated)
+          pure
+            ( ForEach.ref l,
+              do
+                Effect.Replace r <- Foldable.toList (ForEach.body l)
+                ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching DestructionRewrite.Regenerate) <- [Replace.effect r]
+                pure matching
+            )
+      )
 
   -- CR 614.1d: "This artifact enters tapped."
   Spec.it s "reads entering tapped as a replacement effect of the source" $ do
@@ -235,7 +283,16 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- CR 701.33: "abandon this scheme", of the scheme itself and no other.
   Spec.it s "reads abandoning this scheme" $ do
     Spec.assertEq s (Right ()) (accepts theVerySoilShallShake)
-    Spec.assertEq s [Effect.Abandon] [e | t <- Face.triggeredAbilities (translated theVerySoilShallShake), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)), c <- Foldable.toList (Mode.clauses m), e <- Foldable.toList (Clause.effects c)]
+    Spec.assertEq
+      s
+      [Effect.Abandon]
+      ( do
+          t <- Face.triggeredAbilities (translated theVerySoilShallShake)
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          c <- Foldable.toList (Mode.clauses m)
+          e <- Foldable.toList (Clause.effects c)
+          pure e
+      )
     let other :: String
         other = Text.unpack (Text.Extra.replace ('"' :| "_SingleScheme\":\"ThisScheme\"") (Text.pack "\"_SingleScheme\":\"ThatScheme\"") (Text.pack (fst theVerySoilShallShake)))
     Spec.assertEq s (Left (Text.pack "_SingleScheme:ThatScheme")) (accepts (other, snd theVerySoilShallShake))
@@ -251,7 +308,11 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
           (Optionality.Mandatory, Just (IfTaken.AnyTaken (pure (ClauseIndex.MkClauseIndex 0))), [copy])
         ]
       ]
-      [[(Clause.optionality c, Clause.ifTaken c, Foldable.toList (Clause.effects c)) | c <- Foldable.toList (Mode.clauses m)] | t <- Face.triggeredAbilities (translated realityIsMineToControl), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))]
+      ( do
+          t <- Face.triggeredAbilities (translated realityIsMineToControl)
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          pure (fmap (\c -> (Clause.optionality c, Clause.ifTaken c, Foldable.toList (Clause.effects c))) (Foldable.toList (Mode.clauses m)))
+      )
 
   -- CR 311, CR 311.7, CR 701.31d: a plane card is read as one face, its
   -- chaos ability, its arrival joined to an upkeep, and its leaving each a
@@ -275,14 +336,20 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
     let yours fs = Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And (fs <> [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])) Aggregation.Members)
         atMost q k = Just (Condition.Compares (Compares.MkCompares q Comparison.AtMost (Quantity.Literal k)))
         tapped = ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.EntersTapState TapState.Tapped))
-    Spec.assertEq s [(atMost (yours [Filter.HasCardType CardType.Planeswalker]) 0, tapped)] [(PrintedReplacement.condition r, PrintedReplacement.effect r) | r <- Face.replacementEffects (translated fateholdAnnex)]
-    Spec.assertEq s [(atMost (yours [Filter.Not Filter.IsSource, Filter.HasCardType CardType.Land]) 1, tapped)] [(PrintedReplacement.condition r, PrintedReplacement.effect r) | r <- Face.replacementEffects (translated desertedBeach)]
+    Spec.assertEq s [(atMost (yours [Filter.HasCardType CardType.Planeswalker]) 0, tapped)] (fmap (\r -> (PrintedReplacement.condition r, PrintedReplacement.effect r)) (Face.replacementEffects (translated fateholdAnnex)))
+    Spec.assertEq s [(atMost (yours [Filter.Not Filter.IsSource, Filter.HasCardType CardType.Land]) 1, tapped)] (fmap (\r -> (PrintedReplacement.condition r, PrintedReplacement.effect r)) (Face.replacementEffects (translated desertedBeach)))
 
   -- CR 701.71a: "Empower Jace 6", the amass of a Jace; and a second
   -- instruction of "you" in a sentence of its own.
   Spec.it s "reads empowering Jace as an amass of a Jace" $ do
     Spec.assertEq s (Right ()) (accepts protegesAwakening)
-    Spec.assertEq s [Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 6) AmassKind.EmpowerJace Nothing] [a | Effect.Amass a <- spellEffects (translated protegesAwakening)]
+    Spec.assertEq
+      s
+      [Amass.MkAmass (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 6) AmassKind.EmpowerJace Nothing]
+      ( do
+          Effect.Amass a <- spellEffects (translated protegesAwakening)
+          pure a
+      )
 
   -- CR 601.2i / 112.2: the caster of a spell is its controller, which a
   -- cast trigger's filter names; "a player" names none.
@@ -359,15 +426,25 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- CR 118.12: "you may pay {1}{U}. If you do, draw a card."
   Spec.it s "gates the instructions after an optional cost on its payment" $ do
     Spec.assertEq s (Right ()) (accepts merfolkSeer)
-    let gates = [PayGate.branch g | t <- Face.triggeredAbilities (translated merfolkSeer), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)), c <- Foldable.toList (Mode.clauses m), Just g <- [Clause.payGate c]]
+    let gates = do
+          t <- Face.triggeredAbilities (translated merfolkSeer)
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          c <- Foldable.toList (Mode.clauses m)
+          Just g <- [Clause.payGate c]
+          pure (PayGate.branch g)
     Spec.assertEq s [PayBranch.IfPaid] gates
 
   -- CR 118.12a: "destroy that land unless that player pays {1} or 1 life", the
   -- player being the one the upkeep trigger names.
   Spec.it s "offers the trigger's player a choice of costs for the instructions" $ do
     Spec.assertEq s (Right ()) (accepts erosion)
-    let gates = [g | t <- Face.triggeredAbilities (translated erosion), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)), c <- Foldable.toList (Mode.clauses m), Just g <- [Clause.payGate c]]
-    Spec.assertEq s [(PayBranch.IfNotPaid, PlayerRef.InSlot Oracle.Trigger.thatPlayer, 2)] [(PayGate.branch g, PayGate.payer g, length (CostChoice.unwrap (PayGate.cost g))) | g <- gates]
+    let gates = do
+          t <- Face.triggeredAbilities (translated erosion)
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          c <- Foldable.toList (Mode.clauses m)
+          Just g <- [Clause.payGate c]
+          pure g
+    Spec.assertEq s [(PayBranch.IfNotPaid, PlayerRef.InSlot Oracle.Trigger.thatPlayer, 2)] (fmap (\g -> (PayGate.branch g, PayGate.payer g, length (CostChoice.unwrap (PayGate.cost g)))) gates)
 
   -- CR 601.2d: damage divided among one or two targets.
   Spec.it s "divides damage among the targets it is divided among" $ do
@@ -380,14 +457,29 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- names.
   Spec.it s "reads damage to each opponent as the opponents a PlayerRef names" $ do
     Spec.assertEq s (Right ()) (accepts sizzle)
-    Spec.assertEq s [[ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing Nothing)]] [fmap DamagePart.ref (Foldable.toList (DealDamage.parts d)) | Effect.DealDamage d <- spellEffects (translated sizzle)]
+    Spec.assertEq
+      s
+      [[ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.Opponent) Nothing Nothing)]]
+      ( do
+          Effect.DealDamage d <- spellEffects (translated sizzle)
+          pure (fmap DamagePart.ref (Foldable.toList (DealDamage.parts d)))
+      )
 
   -- CR 603.1b, CR 509.3d: "that creature" of blocks or becomes blocked by
   -- a creature is whichever of the two the event that fired bound.
   Spec.it s "reads a name two events bind differently as both slots" $ do
     Spec.assertEq s (Right ()) (accepts orneryGoblin)
     let both = ObjectRef.AllOf (ObjectRef.InSlot Oracle.Trigger.thatAttacker :| [ObjectRef.InSlot Oracle.Trigger.thatBlocker])
-    Spec.assertEq s [[both]] [fmap DamagePart.ref (Foldable.toList (DealDamage.parts d)) | t <- Face.triggeredAbilities (translated orneryGoblin), m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t)), c <- Foldable.toList (Mode.clauses m), Effect.DealDamage d <- Foldable.toList (Clause.effects c)]
+    Spec.assertEq
+      s
+      [[both]]
+      ( do
+          t <- Face.triggeredAbilities (translated orneryGoblin)
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          c <- Foldable.toList (Mode.clauses m)
+          Effect.DealDamage d <- Foldable.toList (Clause.effects c)
+          pure (fmap DamagePart.ref (Foldable.toList (DealDamage.parts d)))
+      )
 
   -- No card prints it: an event naming the source and one naming another
   -- creature leave "that creature" unread, since the source"s slot is
@@ -437,7 +529,13 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
   -- CR 701.22a: "Scry 2."
   Spec.it s "reads scrying" $ do
     Spec.assertEq s (Right ()) (accepts crystalBall)
-    Spec.assertEq s [PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2)] [q | Effect.Scry q <- activatedEffects (translated crystalBall)]
+    Spec.assertEq
+      s
+      [PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2)]
+      ( do
+          Effect.Scry q <- activatedEffects (translated crystalBall)
+          pure q
+      )
 
   -- CR 509.1b: can't be blocked, by creatures of a description, or except
   -- by them.
@@ -445,7 +543,9 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
     Spec.assertEq s (Right ()) (accepts phantomWarrior)
     Spec.assertEq s (Right ()) (accepts bogRats)
     Spec.assertEq s (Right ()) (accepts invisibility)
-    let blockers face = [CantBeBlockedBy.blockers b | CombatRestriction.CantBeBlockedBy b <- Face.combatRestrictions face]
+    let blockers face = do
+          CombatRestriction.CantBeBlockedBy b <- Face.combatRestrictions face
+          pure (CantBeBlockedBy.blockers b)
     Spec.assertEq s [Filter.And []] (blockers (translated phantomWarrior))
     Spec.assertEq s [Filter.HasSubtype Subtype.Wall] (blockers (translated bogRats))
     Spec.assertEq s [Filter.Not (Filter.HasSubtype Subtype.Wall)] (blockers (translated invisibility))
@@ -458,12 +558,23 @@ spec s = Spec.describe s "Parun.Mtgish" $ do
     let bound f = case ForbidBeingBlocked.affected f of
           Filter.IsBound _ -> True
           _ -> False
-    Spec.assertEq s [(Duration.UntilEndOfTurn, True, Filter.And [])] [(ForbidBeingBlocked.duration f, bound f, ForbidBeingBlocked.blockers f) | Effect.ForbidBeingBlocked f <- activatedEffects (translated zhugeJin)]
+    Spec.assertEq
+      s
+      [(Duration.UntilEndOfTurn, True, Filter.And [])]
+      ( do
+          Effect.ForbidBeingBlocked f <- activatedEffects (translated zhugeJin)
+          pure (ForbidBeingBlocked.duration f, bound f, ForbidBeingBlocked.blockers f)
+      )
 
   -- Every keyword that stands alone, as the rule naming it, round-trips to
   -- its own printed name: the round trip over the whole of that table.
   Spec.it s "round-trips every keyword that stands alone" $ do
-    let failures = [(name, result) | k <- Oracle.Keyword.standalone, name : _ <- [Oracle.Keyword.printed Text.empty k], let result = accept (keywordCard name, Text.unpack name), either (const True) (const False) result]
+    let failures = do
+          k <- Oracle.Keyword.standalone
+          name : _ <- [Oracle.Keyword.printed Text.empty k]
+          let result = accept (keywordCard name, Text.unpack name)
+          Monad.guard (either (const True) (const False) result)
+          pure (name, result)
     Spec.assertEq s [] failures
 
 -- | The AST translated, each face stamped with its own Oracle text in
@@ -499,16 +610,29 @@ spellSlots = Map.elems . spellSlotMap
 
 -- | Every instruction of the face's activated abilities.
 activatedEffects :: Face.Face Card.Card -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-activatedEffects face = [e | a <- Face.activatedAbilities face, m <- Foldable.toList (Modal.modes (ActivatedAbility.modal a)), c <- Foldable.toList (Mode.clauses m), e <- Foldable.toList (Clause.effects c)]
+activatedEffects face = do
+  a <- Face.activatedAbilities face
+  m <- Foldable.toList (Modal.modes (ActivatedAbility.modal a))
+  c <- Foldable.toList (Mode.clauses m)
+  e <- Foldable.toList (Clause.effects c)
+  pure e
 
 -- | Every instruction of the face's spell.
 spellEffects :: Face.Face Card.Card -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-spellEffects face = [e | m <- Foldable.toList (Modal.modes (Face.spell face)), c <- Foldable.toList (Mode.clauses m), e <- Foldable.toList (Clause.effects c)]
+spellEffects face = do
+  m <- Foldable.toList (Modal.modes (Face.spell face))
+  c <- Foldable.toList (Mode.clauses m)
+  e <- Foldable.toList (Clause.effects c)
+  pure e
 
 -- | The filters of the cast triggers of the AST's face, which the test has
 -- already accepted.
 castFilters :: (Stack.HasCallStack) => (String, String) -> [Filter.Filter Keyword.Keyword]
-castFilters card = [f | t <- Face.triggeredAbilities (translated card), TriggerCondition.SpellCast c <- [TriggeredAbility.condition t], ActingPermanent.Matching f <- [SpellCast.spell c]]
+castFilters card = do
+  t <- Face.triggeredAbilities (translated card)
+  TriggerCondition.SpellCast c <- [TriggeredAbility.condition t]
+  ActingPermanent.Matching f <- [SpellCast.spell c]
+  pure f
 
 -- | A vanilla creature's AST with one keyword rule, named as mtgish names
 -- it: the printed name's words run together ("FirstStrike", "JumpStart").

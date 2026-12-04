@@ -557,7 +557,11 @@ alternating dragonId p = case p of
 gainsFlying :: Action.Action -> Maybe Bool
 gainsFlying action = case action of
   Action.Activate _ ability ->
-    case [ModifyTarget.modification modify | mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability)), Effect.ModifyTarget modify <- Foldable.toList (Mode.allEffects mode)] of
+    case ( do
+             mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability))
+             Effect.ModifyTarget modify <- Foldable.toList (Mode.allEffects mode)
+             pure (ModifyTarget.modification modify)
+         ) of
       [Modification.GainKeyword _] -> Just True
       [Modification.LoseKeyword _] -> Just False
       _ -> Nothing
@@ -678,7 +682,15 @@ untapping freedId = List.find untaps
   where
     untaps action = case action of
       Action.Activate source ability ->
-        source == freedId && not (null [() | mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability)), Effect.Untap _ <- Foldable.toList (Mode.allEffects mode)])
+        source == freedId
+          && not
+            ( null
+                ( do
+                    mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability))
+                    Effect.Untap _ <- Foldable.toList (Mode.allEffects mode)
+                    pure ()
+                )
+            )
       _ -> False
 
 -- The way of tapping a source that yields `wanted`, or the head of the offer.
@@ -880,7 +892,15 @@ lapping tapperId rouserId aim asked = case Asked.prompt asked of
 losesFrom :: ObjectId.ObjectId -> Action.Action -> Bool
 losesFrom spearId action = case action of
   Action.Activate source ability ->
-    source == spearId && not (null [() | mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability)), Effect.ModifyTarget _ <- Foldable.toList (Mode.allEffects mode)])
+    source == spearId
+      && not
+        ( null
+            ( do
+                mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal ability))
+                Effect.ModifyTarget _ <- Foldable.toList (Mode.allEffects mode)
+                pure ()
+            )
+        )
   _ -> False
 
 -- alice, active in her precombat main phase with no mana, controls

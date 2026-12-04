@@ -96,19 +96,19 @@ cost self named c = do
   -- (Hellion Crucible).
   joined <-
     components
-      : [ front <> [previous <> Text.pack " and sacrifice it"]
-        | CostComponent.SacrificeThis : before : _ <- [reverse (Cost.components c)],
-          namesSelf before,
-          (front, [previous, _]) <- [splitAt (length components - 2) components]
-        ]
+      : do
+        CostComponent.SacrificeThis : before : _ <- [reverse (Cost.components c)]
+        Monad.guard (namesSelf before)
+        (front, [previous, _]) <- [splitAt (length components - 2) components]
+        pure (front <> [previous <> Text.pack " and sacrifice it"])
         -- Free: sacrificing the source and another permanent joins the two,
         -- "Sacrifice this land and a creature you control" (Great Hall of
         -- Starnheim).
-        <> [ front <> [Text.pack "Sacrifice " <> self <> Text.pack " and " <> rest] <> back
-           | (i, (CostComponent.SacrificeThis, CostComponent.Sacrifice _)) <- zip [0 :: Int ..] (zip (Cost.components c) (drop 1 (Cost.components c))),
-             (front, _ : other : back) <- [splitAt i components],
-             Just rest <- [Text.stripPrefix (Text.pack "Sacrifice ") other]
-           ]
+        <> do
+          (i, (CostComponent.SacrificeThis, CostComponent.Sacrifice _)) <- zip [0 :: Int ..] (zip (Cost.components c) (drop 1 (Cost.components c)))
+          (front, _ : other : back) <- [splitAt i components]
+          Just rest <- [Text.stripPrefix (Text.pack "Sacrifice ") other]
+          pure (front <> [Text.pack "Sacrifice " <> self <> Text.pack " and " <> rest] <> back)
   pure (Text.intercalate (Text.pack ", ") (mana <> joined))
 
 -- | Whether a cost component names the object the cost is on, so that the
@@ -147,14 +147,14 @@ component self named c = case c of
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) f CardSelection.ByChoice) -> do
     p <- Filter.phrase f named
     fmap (Text.pack "Discard " <>) (some (toInteger n) card (Filter.merge p (Filter.MkPhrase [] [card] [])))
-      <> [ Text.pack "Discard " <> Prose.article one <> Text.pack " " <> one <> Text.pack " or " <> others
-         | n == 1,
-           Filter.Type.Or [left, right] <- [f],
-           one <- singular named card left,
-           other <- singular named card right,
-           -- Free: an article on the second too (Steamcore Scholar).
-           others <- [other, Prose.article other <> Text.pack " " <> other]
-         ]
+      <> do
+        Monad.guard (n == 1)
+        Filter.Type.Or [left, right] <- [f]
+        one <- singular named card left
+        other <- singular named card right
+        -- Free: an article on the second too (Steamcore Scholar).
+        others <- [other, Prose.article other <> Text.pack " " <> other]
+        pure (Text.pack "Discard " <> Prose.article one <> Text.pack " " <> one <> Text.pack " or " <> others)
   CostComponent.Blight (CostAmount.Fixed n) -> [Text.pack ("Blight " <> show n)]
   CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
     fmap (Text.pack "Get " <>) (counted (playerCounterWord kind <> Text.pack " ") (toInteger n))
@@ -167,7 +167,7 @@ component self named c = case c of
   CostComponent.RevealThis -> [Text.pack "Reveal " <> self <> Text.pack " from your hand"]
   CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
   CostComponent.PayManaCostOf Hop.Itself -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
-  CostComponent.PayManaCostOf Hop.Host -> [Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost" | noun <- ["creature", "artifact", "enchantment", "land", "permanent"]]
+  CostComponent.PayManaCostOf Hop.Host -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
   CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom zone destination) -> case (zone, destination) of
     (Zone.Battlefield, GraveyardCostDestination.Exile) -> [Text.pack "Exile " <> self]
     (Zone.Battlefield, GraveyardCostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " on the bottom of its owner's library"]
@@ -310,7 +310,10 @@ payment self named c = case (Cost.mana c, Cost.components c) of
     let (verb, rest) = Text.Extra.breakOn (Text.pack " ") (Prose.decapitalise text)
     -- Free: "sacrifices a creature", or "... of their choice" (Indulgent
     -- Tormentor), the same payment.
-    tail' <- rest : [rest <> Text.pack " of their choice" | CostComponent.Sacrifice {} <- [one]]
+    tail' <-
+      rest : do
+        CostComponent.Sacrifice {} <- [one]
+        pure (rest <> Text.pack " of their choice")
     [(verb <> tail', verb <> Text.pack "s" <> tail')]
   _ -> []
 

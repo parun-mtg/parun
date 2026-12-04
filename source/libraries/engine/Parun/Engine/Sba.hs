@@ -105,10 +105,18 @@ lossCauses :: GameState.GameState -> PlayerId.PlayerId -> [LossCause.LossCause]
 lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
   Nothing -> []
   Just player ->
-    [LossCause.NoLife | Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs)]
-      <> [LossCause.EmptyLibrary | Set.member pid (GameState.drewFromEmpty gs)]
-      <> [LossCause.Poison | Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters player) >= poisonThreshold gs pid]
-      <> [LossCause.CommanderDamage | Commander.lethalDamage pid gs]
+    do
+      Monad.guard (Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs))
+      pure LossCause.NoLife
+      <> do
+        Monad.guard (Set.member pid (GameState.drewFromEmpty gs))
+        pure LossCause.EmptyLibrary
+      <> do
+        Monad.guard (Map.findWithDefault 0 PlayerCounterKind.Poison (Player.counters player) >= poisonThreshold gs pid)
+        pure LossCause.Poison
+      <> do
+        Monad.guard (Commander.lethalDamage pid gs)
+        pure LossCause.CommanderDamage
 
 -- A player still in the game who meets any of lossCauses' state-based actions.
 -- A departed player keeps the state they left with, drewFromEmpty included
@@ -781,7 +789,7 @@ performStateBasedActions instead boards = Event.causedBy Nothing $ do
 wouldMove :: Game.Type.Game () -> GameState.GameState -> Set.Set ObjectId.ObjectId
 wouldMove act gs =
   let after = Program.foldProgram (Replay.defaultAnswer . Asked.prompt) (State.execStateT act gs)
-   in Set.fromList [oid | oid <- Map.keys (GameState.objects gs), Game.zoneOf oid after /= Game.zoneOf oid gs]
+   in Set.fromList (filter (\oid -> Game.zoneOf oid after /= Game.zoneOf oid gs) (Map.keys (GameState.objects gs)))
 
 -- The pass itself, which is one event; `performStateBasedActions` above says why
 -- CR 800.4a's fourth clause is handed back rather than run here.
@@ -828,7 +836,10 @@ checkOnce instead boards = do
       annihilations = Maybe.mapMaybe annihilateOne onBattlefield
       -- CR 704.5r / 122.4: counters past a limit the permanent's own ability
       -- states, judged against the same pre-pass state.
-      overLimit = [(oid, kind, n) | oid <- onBattlefield, (kind, n) <- CounterLimit.excess oid gs]
+      overLimit = do
+        oid <- onBattlefield
+        (kind, n) <- CounterLimit.excess oid gs
+        pure (oid, kind, n)
       -- CR 704.5m: an Aura attached to nothing, or to something its enchant
       -- ability no longer admits. Judged against the SAME pre-pass pcs/gs as
       -- every other classification above -- see fallsOff's Haddock for why an

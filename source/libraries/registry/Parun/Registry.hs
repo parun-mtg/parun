@@ -26,6 +26,7 @@
 -- looking a card up.
 module Parun.Registry where
 
+import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.List as List
@@ -270,7 +271,9 @@ ambiguities parsed = do
       repeats = Map.toAscList (Map.filter (> 1) (claimsPerPath claimants))
       contested = owners claimants
   fmap (\(path, n) -> name <> " is claimed by " <> path <> ", which repeats it across " <> show n <> " of its own faces") repeats
-    <> [name <> " is claimed by " <> List.intercalate ", " (Map.keys contested) | Map.size contested > 1]
+    <> do
+      Monad.guard (Map.size contested > 1)
+      pure (name <> " is claimed by " <> List.intercalate ", " (Map.keys contested))
 
 -- Where the file for a given slug lives, one file per card. What the slug IS
 -- varies by caller: for a single-faced card it is the card's own name, but

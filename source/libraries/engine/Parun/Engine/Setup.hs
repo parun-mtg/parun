@@ -815,11 +815,17 @@ startGameFromCards perform exemptions = do
       cards = fmap toLibraryCard (Map.withoutKeys rebuilt (Set.unions [inCommandIds, supplementary, Map.keysSet strandedAnte]))
       ownedIn pool pid = Seq.fromList (Map.keys (Map.filter (\obj -> Object.owner obj == pid) pool))
       libraryOf = ownedIn cards
-      backedDecks kind = Map.filter (not . Seq.null) (Map.fromList [(pid, ownedIn (Map.filterWithKey (\oid _ -> Game.sideDeckBack oid gs == Just kind) backedCards) pid) | pid <- owners])
+      backedDecks kind = Map.filter (not . Seq.null) (Map.fromList (fmap (\pid -> (pid, ownedIn (Map.filterWithKey (\oid _ -> Game.sideDeckBack oid gs == Just kind) backedCards) pid)) owners))
       -- Keyed by who had a deck as well as by who owns a card in one, so an
       -- archenemy whose scheme deck moved into a subgame empty is still one
       -- (Archenemy.isArchenemy).
-      decksOf old pool = Map.fromList [(pid, ownedIn pool pid) | pid <- owners, Map.member pid old || not (Seq.null (ownedIn pool pid))]
+      decksOf old pool =
+        Map.fromList
+          ( do
+              pid <- owners
+              Monad.guard (Map.member pid old || not (Seq.null (ownedIn pool pid)))
+              pure (pid, ownedIn pool pid)
+          )
       -- CR 103.2a / 702.139b: the new game's starting deck is the deck it is
       -- built from -- every card headed for the library plus the commander
       -- held back from it. That is CR 728.2's every involved card, a wished-in
@@ -831,7 +837,14 @@ startGameFromCards perform exemptions = do
         Source.OfCard printingId -> Just printingId
         _ -> Nothing
       startingDeckOf pid =
-        Map.fromListWith (+) [(printingId, 1) | obj <- Map.elems deckCards, Object.owner obj == pid, Just printingId <- [printingOf obj]]
+        Map.fromListWith
+          (+)
+          ( do
+              obj <- Map.elems deckCards
+              Monad.guard (Object.owner obj == pid)
+              Just printingId <- [printingOf obj]
+              pure (printingId, 1)
+          )
       withStartingDeck pid player =
         if List.elem pid owners then player {Player.startingDeck = startingDeckOf pid} else player
   State.put
@@ -949,11 +962,12 @@ exileBeforeShuffling pid = do
       revealable =
         Map.fromListWith
           (\_ (exile, source, copies) -> (exile, source, copies + 1 :: Natural.Type.Natural))
-          [ (Face.name face, (exile, oid, 1))
-          | oid <- Game.zoneMembers Zone.Library pid gs0,
-            Just face <- [Game.faceOf oid gs0],
-            Just exile <- [Face.pregameExile face]
-          ]
+          ( do
+              oid <- Game.zoneMembers Zone.Library pid gs0
+              Just face <- [Game.faceOf oid gs0]
+              Just exile <- [Face.pregameExile face]
+              pure (Face.name face, (exile, oid, 1))
+          )
   Monad.when drafted . Monad.forM_ (Map.toAscList revealable) $ \(name, (exile, source, copies)) -> do
     gs <- State.get
     let available = Event.outsideOffer (PregameExile.filter exile) source pid gs
@@ -1117,7 +1131,7 @@ randomTeamFirst = do
 -- first opening.
 teamStarters :: Teams.Teams -> [PlayerId.PlayerId] -> [PlayerId.PlayerId]
 teamStarters teams order =
-  let opening = Map.fromListWith (\_ earlier -> earlier) [(team, seat) | (seat, team) <- Seating.openings teams order]
+  let opening = Map.fromListWith (\_ earlier -> earlier) (fmap (\(seat, team) -> (team, seat)) (Seating.openings teams order))
       starterOf team open =
         let run = Game.rotateTo open (filter ((== Just team) . Teams.teamOf teams) order)
          in Maybe.listToMaybe (drop (length run `div` 2) run)
@@ -1705,7 +1719,13 @@ funnelBack finalSub parent =
       -- left it with that owner (GameState.departedCards), whom the main game
       -- does not name as its owner. It is rebuilt from the parent like a
       -- departed owner's own cards, under the owner it left with.
-      departedOwners = Map.fromList [(identity, Object.owner obj) | obj <- Map.elems (GameState.departedCards finalSub), (_, identity) <- Ante.cardsOf obj]
+      departedOwners =
+        Map.fromList
+          ( do
+              obj <- Map.elems (GameState.departedCards finalSub)
+              (_, identity) <- Ante.cardsOf obj
+              pure (identity, Object.owner obj)
+          )
       ownerLeftWith obj = Object.identity obj >>= (`Map.lookup` departedOwners)
       leftWithNewOwner oid = Maybe.isJust (Map.lookup oid (GameState.objects parent) >>= ownerLeftWith)
       departedIds = Set.filter (\oid -> removedByDeparture oid || leftWithNewOwner oid) movedIds
@@ -1738,7 +1758,7 @@ funnelBack finalSub parent =
         | GameSettings.singlePlanarDeck (MatchScope.settings (GameState.match parent)) = fmap (const (Seq.fromList (Map.keys planarBack))) (Game.sideDecksOf SideDeck.Planar parent)
         | otherwise = Map.mapWithKey (\pid _ -> ownedIn planarBack pid) (Game.sideDecksOf SideDeck.Planar parent)
       backKind oid = Foldable.asum [Game.sideDeckBack oid finalSub, Game.sideDeckBack oid parent]
-      backedDecks kind = Map.filter (not . Seq.null) (Map.fromList [(pid, ownedIn (Map.filterWithKey (\oid _ -> backKind oid == Just kind) backedBack) pid) | pid <- GameState.seating parent])
+      backedDecks kind = Map.filter (not . Seq.null) (Map.fromList (fmap (\pid -> (pid, ownedIn (Map.filterWithKey (\oid _ -> backKind oid == Just kind) backedBack) pid)) (GameState.seating parent)))
       -- A commander whose owner departed INSIDE the subgame is recovered to the
       -- zone it left the parent from, not to a library: CR 730.1b keeps the
       -- subgame's departure from meaning anything in the main game, where that
@@ -1810,13 +1830,14 @@ funnelBack finalSub parent =
       keptInSub pid =
         Map.fromListWith
           (+)
-          [ (printingId, 1 :: Natural.Type.Natural)
-          | obj <- Map.elems returned,
-            Just identity <- [Object.identity obj],
-            CardIdentity.startingOwner identity == pid,
-            CardIdentity.serial identity >= startedAt,
-            Just printingId <- [Game.printingIdOfSource (Object.source obj)]
-          ]
+          ( do
+              obj <- Map.elems returned
+              Just identity <- [Object.identity obj]
+              Monad.guard (CardIdentity.startingOwner identity == pid)
+              Monad.guard (CardIdentity.serial identity >= startedAt)
+              Just printingId <- [Game.printingIdOfSource (Object.source obj)]
+              pure (printingId, 1 :: Natural.Type.Natural)
+          )
       -- The parent's count less the copies spent in the subgame that are still
       -- in it; a spent copy that left with the player is back in the pool.
       spendKept pid subPool printingId n =
@@ -1837,12 +1858,13 @@ funnelBack finalSub parent =
       conspiraciesBack pid =
         Map.fromListWith
           (+)
-          [ (printingId, 1 :: Natural.Type.Natural)
-          | (oid, obj) <- Map.toList (Map.restrictKeys (GameState.objects finalSub) subCmdIds),
-            Object.owner obj == pid,
-            Conspiracy.isConspiracy oid finalSub,
-            Just printingId <- [Game.printingIdOfSource (Object.source obj)]
-          ]
+          ( do
+              (oid, obj) <- Map.toList (Map.restrictKeys (GameState.objects finalSub) subCmdIds)
+              Monad.guard (Object.owner obj == pid)
+              Monad.guard (Conspiracy.isConspiracy oid finalSub)
+              Just printingId <- [Game.printingIdOfSource (Object.source obj)]
+              pure (printingId, 1 :: Natural.Type.Natural)
+          )
    in parent
         { GameState.objects = Map.unions [allReturned, toCommand, backedBack, planarBack, schemesBack, keptParentObjects],
           GameState.players = carriedPools,

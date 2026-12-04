@@ -74,7 +74,7 @@ spec s dataRoot registry = do
             Right format -> do
               let matchup = (S.alice, DeckList.deck one) :| [(S.bob, DeckList.deck two)]
                   (_, (_, opened)) = RecordSpec.watched (Just 1) 1 GameSettings.plain {GameSettings.format = format} RecordSpec.bots Map.empty matchup
-                  seen gs = [(Player.life p, length (Game.zoneMembers Zone.Command pid gs)) | (pid, p) <- Map.toList (GameState.players gs)]
+                  seen gs = fmap (\(pid, p) -> (Player.life p, length (Game.zoneMembers Zone.Command pid gs))) (Map.toList (GameState.players gs))
               Spec.assertEqWith s "each seat's life and command zone" (fmap seen opened) (Just [(40, 1), (40, 1)])
             Left problems -> Spec.assertFailure s (show problems)
         _ -> Spec.assertFailure s "the Commander lists did not read"

@@ -23,6 +23,7 @@ module Parun.AbilitySlotLintSpec where
 -- triggered ability's effects (Card.allEffects only reaches the spell).
 -- whole card written by somebody else and so an independent witness to the
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
@@ -770,14 +771,21 @@ armingEventSlots card =
         -- binds the moved object as it last existed and CR 400.7's new object
         -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect) before the rider
         -- arms -- Feather, the Redeemed's return of the exiled card.
-        <> [ Set.fromList [Binding.departedPermanent, Binding.became]
-           | ReplacementEffect.ZoneChangeR zoneChange <- CardSpec.cardReplacementEffects card,
-             arms (concatMap CardSpec.effectWithNested (ZoneChangeR.riders zoneChange))
-           ]
+        <> do
+          ReplacementEffect.ZoneChangeR zoneChange <- CardSpec.cardReplacementEffects card
+          Monad.guard (arms (concatMap CardSpec.effectWithNested (ZoneChangeR.riders zoneChange)))
+          pure (Set.fromList [Binding.departedPermanent, Binding.became])
     )
   where
     armsAnother ability = arms (concatMap CardSpec.effectWithNested (Modal.allEffects (TriggeredAbility.modal ability)))
-    arms effects = not (null [() | Effect.ArmDelayedTrigger _ <- effects])
+    arms effects =
+      not
+        ( null
+            ( do
+                Effect.ArmDelayedTrigger _ <- effects
+                pure ()
+            )
+        )
 
 -- The third half: the reserved slot an ACTIVATED arming ability's own cost
 -- bound as it was paid (CR 400.7j), which Parun.Engine.Activate folds onto the
@@ -792,7 +800,21 @@ armingCostSlots card =
     ( fmap
         ( \ability ->
             let cost = ActivatedAbility.cost ability
-             in Set.fromList ([Binding.discardedCard | CardSpec.discardsAsCost cost] <> [Binding.sacrificedPermanent | CardSpec.sacrificesAsCost cost] <> [Binding.exiledCard | CardSpec.exilesCardAsCost cost] <> foldMap (pure . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability))
+             in Set.fromList
+                  ( ( do
+                        Monad.guard (CardSpec.discardsAsCost cost)
+                        pure Binding.discardedCard
+                    )
+                      <> ( do
+                             Monad.guard (CardSpec.sacrificesAsCost cost)
+                             pure Binding.sacrificedPermanent
+                         )
+                      <> ( do
+                             Monad.guard (CardSpec.exilesCardAsCost cost)
+                             pure Binding.exiledCard
+                         )
+                      <> foldMap (pure . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
+                  )
         )
         (Face.activatedAbilities card)
     )
@@ -829,7 +851,12 @@ spendArmedAbilities card =
 -- The delayed abilities a face's own casting permissions create as it is cast
 -- under them (CR 603.7g, Spider Climb).
 castArmedAbilities :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
-castArmedAbilities card = Set.fromList [name | CastingPermission.CastAsThoughItHadFlash _ _ _ (Just name) <- Face.castingPermissions card]
+castArmedAbilities card =
+  Set.fromList
+    ( do
+        CastingPermission.CastAsThoughItHadFlash _ _ _ (Just name) <- Face.castingPermissions card
+        pure name
+    )
 
 -- The sixth half: the reserved slot Parun.Engine.Cast.armCastUnder binds the
 -- spell under, and Parun.Engine.Stack.armBecame the permanent it becomes.
@@ -904,7 +931,9 @@ chosenSubtypeCardOffends face =
       count mode = Map.size (Map.filter chosen (Mode.targetSlots mode))
       spell = Face.spell face
       printed = Seq.fromList (fmap ModeIndex.MkModeIndex [0 .. Modal.modeCount spell - 1])
-      entwined = [printed | not (null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face))))]
+      entwined = do
+        Monad.guard (not (null (Keyword.Engine.entwineCosts (Map.keysSet (Face.keywords face)))))
+        [printed]
       together = Modal.selections (Set.fromList (Foldable.toList printed)) (Modal.selection spell) <> entwined
       counted picked = sum (fmap count (Maybe.mapMaybe (`Modal.modeAtIndex` spell) (Foldable.toList picked)))
       abilities = drop 1 (CardSpec.faceModals face) <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face) <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
@@ -1122,7 +1151,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     pasture <- S.printingOf s registry "Springjack Pasture"
     priest <- S.printingOf s registry "Priest of Yawgmoth"
     let manaOf printing = filter ManaAbility.isManaAbility (Face.activatedAbilities (S.combinedFace printing))
-        sacrificedValue = case [ManaAddition.count addition | ability <- manaOf priest, Effect.AddMana addition <- Modal.allEffects (ActivatedAbility.modal ability)] of
+        sacrificedValue = case ( do
+                                   ability <- manaOf priest
+                                   Effect.AddMana addition <- Modal.allEffects (ActivatedAbility.modal ability)
+                                   pure (ManaAddition.count addition)
+                               ) of
           quantity : _ -> quantity
           [] -> Quantity.Type.Literal 0
         onClauses f ability =
@@ -1142,7 +1175,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- still declares and reads "dominate".
   Spec.it s "CR 601.2f a granted cost reduction names an ability the same grant declares" $ do
     ps <- S.allPrintings s corpus
-    let bracelets = [face | p <- ps, S.nameOf (Printing.card p) == CardName.MkCardName (Text.pack "The Dominion Bracelet"), face <- Foldable.toList (Card.Type.faces (Printing.card p))]
+    let bracelets = do
+          p <- ps
+          Monad.guard (S.nameOf (Printing.card p) == CardName.MkCardName (Text.pack "The Dominion Bracelet"))
+          face <- Foldable.toList (Card.Type.faces (Printing.card p))
+          pure face
         nobody = AbilityName.MkAbilityName (Text.pack "nobody")
         onGrants f face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap f (StaticAbility.modifications a)}) (Face.staticAbilities face)}
         renameAbility m = case m of
@@ -1161,10 +1198,15 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           face
             { Face.staticAbilities =
                 concat
-                  [ [a {StaticAbility.modifications = ms} | Just ms <- [NonEmpty.nonEmpty part]]
-                  | a <- Face.staticAbilities face,
-                    part <- [NonEmpty.filter (not . isPlayerGrant) (StaticAbility.modifications a), NonEmpty.filter isPlayerGrant (StaticAbility.modifications a)]
-                  ]
+                  ( do
+                      a <- Face.staticAbilities face
+                      part <- [NonEmpty.filter (not . isPlayerGrant) (StaticAbility.modifications a), NonEmpty.filter isPlayerGrant (StaticAbility.modifications a)]
+                      pure
+                        ( do
+                            Just ms <- [NonEmpty.nonEmpty part]
+                            pure (a {StaticAbility.modifications = ms})
+                        )
+                  )
             }
         verdict face = (abilityNameOffends (CardSpec.survey face), abilityNameOffends (CardSpec.survey (onGrants renameAbility face)), abilityNameOffends (CardSpec.survey (onGrants renameModifier face)), abilityNameOffends (CardSpec.survey (split face)))
     Spec.assertEqWith s "the printed grant is accepted and each doctored one rejected" (fmap verdict bracelets) [(False, True, True, True)]
@@ -1257,7 +1299,17 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           (CardSpec.vanillaFace "Nester" CardSpec.instantLine)
             { Face.delayedAbilities =
                 Map.fromList
-                  [ (AbilityName.MkAbilityName (Text.pack "dies"), modalTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) [CardSpec.lintMode [Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger returning Onset.Immediately Nothing Nothing Nothing) | arms] []]),
+                  [ ( AbilityName.MkAbilityName (Text.pack "dies"),
+                      modalTrigger
+                        (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))
+                        [ CardSpec.lintMode
+                            ( do
+                                Monad.guard arms
+                                pure (Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger returning Onset.Immediately Nothing Nothing Nothing))
+                            )
+                            []
+                        ]
+                    ),
                     (returning, modalTrigger (TriggerCondition.LosesControl (LostPermanent.Bound Binding.triggerSource)) [CardSpec.lintMode [Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.became))] []])
                   ]
             }
@@ -2326,7 +2378,9 @@ resolvingTriggeredLendOffends = any CardAbilities.triggered . resolvingLends
 resolvingLends :: Face.Face Card.Type.Card -> [CardAbilities.CardAbilities]
 resolvingLends face =
   let stored = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
-   in [lend | Modification.GainCardAbilities lend <- concatMap stored (CardSpec.cardAuthoredEffects face)]
+   in do
+        Modification.GainCardAbilities lend <- concatMap stored (CardSpec.cardAuthoredEffects face)
+        pure lend
 
 -- Unprinted: a granted ability naming its granter (Binding.grantingPermanent)
 -- in a target slot's filter, which CR 601.2c judges at announcement before
@@ -2334,7 +2388,17 @@ resolvingLends face =
 -- where Projection.bakeGranter does not descend. No printing has either shape,
 -- so this keeps both out of card data.
 granterUnreachedOffends :: Face.Face Card.Type.Card -> Bool
-granterUnreachedOffends face = any modalOffends ([ActivatedAbility.modal a | GrantedAbility.Activated a <- granted] <> [TriggeredAbility.modal t | GrantedAbility.Triggered t <- granted])
+granterUnreachedOffends face =
+  any
+    modalOffends
+    ( ( do
+          GrantedAbility.Activated a <- granted
+          pure (ActivatedAbility.modal a)
+      )
+        <> do
+          GrantedAbility.Triggered t <- granted
+          pure (TriggeredAbility.modal t)
+    )
   where
     granted = CardSpec.grantedAbilities face
     modalOffends modal =
@@ -2378,7 +2442,9 @@ storedConditions card =
 -- Martyrdom's: a resolving grant's "Only you", which names its controller.
 grantedActivatorOffends :: Face.Face Card.Type.Card -> Bool
 grantedActivatorOffends face =
-  let staticGrant ability = [activated | Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)]
+  let staticGrant ability = do
+        Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)
+        pure activated
       fromStatic = concatMap staticGrant (Face.staticAbilities face <> CardSpec.grantedStaticAbilities face)
    in any (/= PlayerRef.Relative PlayerRelation.You) (grantedActivators face)
         || any (Maybe.isJust . activatorPlayer) fromStatic
@@ -2421,7 +2487,9 @@ abilityNameOffends surveyed =
       activatedOnly = Set.union (namedExileReferences surveyed) (namedActivationCriteria face)
       readNames = Set.unions [removed, activatedOnly, ignoredAbilityNames face, namedGrantedActivationCriteria face]
       grantOffends ability =
-        let granted = [activated | Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)]
+        let granted = do
+              Modification.GainAbility (GrantedAbility.Activated activated) <- NonEmpty.toList (StaticAbility.modifications ability)
+              pure activated
          in not (Set.isSubsetOf (grantedActivationCriteria ability) (Set.fromList (Maybe.mapMaybe ActivatedAbility.name granted)))
    in not (Set.isSubsetOf (Set.union removed activatedOnly) declared)
         || declared /= readNames
@@ -2434,12 +2502,13 @@ abilityNameOffends surveyed =
 grantedActivationCriteria :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set AbilityName.AbilityName
 grantedActivationCriteria ability =
   Set.fromList
-    [ name
-    | Modification.GainAbility (GrantedAbility.Player granted) <- NonEmpty.toList (StaticAbility.modifications ability),
-      PlayerEffect.ModifyCost modifier <- [PlayerStaticAbility.effect granted],
-      CostSubject.Activations criteria <- [CostModifier.subject modifier],
-      Just name <- [ActivationCriteria.whichAbility criteria]
-    ]
+    ( do
+        Modification.GainAbility (GrantedAbility.Player granted) <- NonEmpty.toList (StaticAbility.modifications ability)
+        PlayerEffect.ModifyCost modifier <- [PlayerStaticAbility.effect granted]
+        CostSubject.Activations criteria <- [CostModifier.subject modifier]
+        Just name <- [ActivationCriteria.whichAbility criteria]
+        pure name
+    )
 
 -- grantedActivationCriteria over every static ability of a face.
 namedGrantedActivationCriteria :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
@@ -2452,17 +2521,17 @@ namedGrantedActivationCriteria face = Set.unions (fmap grantedActivationCriteria
 namedActivationCriteria :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
 namedActivationCriteria face =
   Set.fromList
-    ( [ name
-      | PlayerEffect.ModifyCost modifier <- fmap PlayerStaticAbility.effect (Face.playerAbilities face),
-        CostSubject.Activations criteria <- [CostModifier.subject modifier],
+    ( do
+        PlayerEffect.ModifyCost modifier <- fmap PlayerStaticAbility.effect (Face.playerAbilities face)
+        CostSubject.Activations criteria <- [CostModifier.subject modifier]
         Just name <- [ActivationCriteria.whichAbility criteria]
-      ]
-        <> [ name
-           | ability <- Face.activatedAbilities face,
-             Condition.Type.Compares compares <- CardSpec.modalClauseConditions (ActivatedAbility.modal ability),
-             Quantity.Type.ActivationsThisTurn tally <- [Compares.measured compares],
-             Just name <- [ActivationCriteria.whichAbility (ActivationsThisTurn.criteria tally)]
-           ]
+        pure name
+        <> do
+          ability <- Face.activatedAbilities face
+          Condition.Type.Compares compares <- CardSpec.modalClauseConditions (ActivatedAbility.modal ability)
+          Quantity.Type.ActivationsThisTurn tally <- [Compares.measured compares]
+          Just name <- [ActivationCriteria.whichAbility (ActivationsThisTurn.criteria tally)]
+          pure name
     )
 
 -- Every AbilityName a face's CR 607.2a references name: the exiling ability

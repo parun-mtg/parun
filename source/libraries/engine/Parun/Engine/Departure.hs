@@ -152,7 +152,20 @@ losing asOf replacing reason named = do
   -- IMMEDIATELY, as the concession itself does (CR 104.3a), and the Mirror's
   -- ruling gives it no effect against a concession.
   -- A player whose own loss was just replaced is not proposed a second time.
-  replacedFallen <- propose (filter (`Set.notMember` replacedNamed) ([pid | (Departure.Lost, pid) <- fallen] <> [pid | reason == Departure.Lost, (_, pid) <- team]))
+  replacedFallen <-
+    propose
+      ( filter
+          (`Set.notMember` replacedNamed)
+          ( ( do
+                (Departure.Lost, pid) <- fallen
+                pure pid
+            )
+              <> do
+                Monad.guard (reason == Departure.Lost)
+                (_, pid) <- team
+                pure pid
+          )
+      )
   -- In Two-Headed Giant a team loses only as a team (CR 810.8a), so a replaced
   -- member's loss is the whole team's. data/scenarios/game-outcome/*lich-s-mirror*,
   -- data/scenarios/team/cr-810-8a-lich-s-mirror-* and
@@ -225,7 +238,11 @@ teamFallsWith reason leaving gs =
         Departure.Drew -> []
         _
           | GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) ->
-              [(Departure.Lost, pid) | pid <- GameState.seating gs, List.elem pid (Game.stillPlaying gs), followed pid]
+              do
+                pid <- GameState.seating gs
+                Monad.guard (List.elem pid (Game.stillPlaying gs))
+                Monad.guard (followed pid)
+                pure (Departure.Lost, pid)
           | otherwise -> []
 
 -- CR 800.4: a multiplayer game can continue after players leave, and CR 800.1

@@ -183,7 +183,10 @@ deck dataRoot format poolPath path = do
   registry <- Registry.loadDefault dataRoot
   listed <- readDeckList registry path
   pool <- traverse (readDeckList registry) poolPath
-  let poolProblems = [Text.pack (file <> ": ") <> DeckList.explain (const Nothing) problem | (file, held) <- Maybe.maybeToList ((,) <$> poolPath <*> pool), problem <- DeckList.problems held]
+  let poolProblems = do
+        (file, held) <- Maybe.maybeToList ((,) <$> poolPath <*> pool)
+        problem <- DeckList.problems held
+        pure (Text.pack (file <> ": ") <> DeckList.explain (const Nothing) problem)
   (checked, problems) <- Legality.report dataRoot GameSettings.plain format (fmap (Legality.poolOf . DeckList.deck) pool) listed
   case poolProblems <> fmap (Text.pack (path <> ": ") <>) problems of
     [] -> TextIO.putStr (DeckList.render (Registry.printings registry) checked (DeckList.deck listed))
@@ -263,9 +266,24 @@ ingest dataRoot path = do
           table = everyCard {LegalityTable.cards = Map.restrictKeys (LegalityTable.cards everyCard) (Set.fromList (fmap (Ingest.cardKey . snd) pool))}
       ByteString.writeFile tableFile (Encoding.encodeUtf8 (Legality.renderTable table))
       sheets <- StickerSheets.loadRoot (StickerSheets.rootIn dataRoot)
-      sheetsStamped <- fmap length (Monad.filterM (stampSheet known) [(file, sheet) | (file, Right sheet) <- sheets])
+      sheetsStamped <-
+        fmap
+          length
+          ( Monad.filterM
+              (stampSheet known)
+              ( do
+                  (file, Right sheet) <- sheets
+                  pure (file, sheet)
+              )
+          )
       markers <- syncUnrendered dataRoot (fmap snd pool)
-      let reasons = Map.fromListWith (+) [(Text.takeWhile (/= ':') reason, 1 :: Int) | Left reason <- outcomes]
+      let reasons =
+            Map.fromListWith
+              (+)
+              ( do
+                  Left reason <- outcomes
+                  pure (Text.takeWhile (/= ':') reason, 1 :: Int)
+              )
       putStrLn $ "written: " <> show (length (filter (== Right True) outcomes))
       putStrLn $ "already in the pool: " <> show (length (filter (== Right False) outcomes))
       putStrLn $ "pool files given Oracle text: " <> show stamped
@@ -341,16 +359,53 @@ translate dataRoot mtgishPath candidatesPath out set requested = do
       listed <- traverse (\name -> maybe (pure [name]) (fmap (filter (not . Text.null) . Text.lines) . readUtf8 . Text.unpack) (Text.stripPrefix (Text.pack "@") name)) requested
       let wanted = Set.fromList (concat listed <> printed)
       contents <- readUtf8 mtgishPath
-      let asts = Map.fromListWith (<>) [(name, [line]) | line <- Text.lines contents, Just name <- [lineName line], Set.member name wanted]
+      let asts =
+            Map.fromListWith
+              (<>)
+              ( do
+                  line <- Text.lines contents
+                  Just name <- [lineName line]
+                  Monad.guard (Set.member name wanted)
+                  pure (name, [line])
+              )
       let root = Registry.rootIn dataRoot
       pool <- fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
       outcomes <- mapM (translateOne root out known records asts) (Set.toList wanted)
       -- A node kind is its own reason; anything else, the words before its colon.
       let grouped reason = if Text.isPrefixOf (Text.pack "_") reason then reason else Text.takeWhile (/= ':') reason
-          reasons = Map.fromListWith (+) [(grouped reason, 1 :: Int) | Left reason <- outcomes]
-      putStrLn $ "translated: " <> show (length [() | Right _ <- outcomes])
-      mapM_ (\(kind, n) -> putStrLn ("  " <> kind <> ": " <> show n)) (Map.toList (Map.fromListWith (+) [(kind, 1 :: Int) | Right (kind, _) <- outcomes]))
-      mapM_ (TextIO.putStrLn . sharing pool) [card | Right (_, card) <- outcomes]
+          reasons =
+            Map.fromListWith
+              (+)
+              ( do
+                  Left reason <- outcomes
+                  pure (grouped reason, 1 :: Int)
+              )
+      putStrLn $
+        "translated: "
+          <> show
+            ( length
+                ( do
+                    Right _ <- outcomes
+                    pure ()
+                )
+            )
+      mapM_
+        (\(kind, n) -> putStrLn ("  " <> kind <> ": " <> show n))
+        ( Map.toList
+            ( Map.fromListWith
+                (+)
+                ( do
+                    Right (kind, _) <- outcomes
+                    pure (kind, 1 :: Int)
+                )
+            )
+        )
+      mapM_
+        (TextIO.putStrLn . sharing pool)
+        ( do
+            Right (_, card) <- outcomes
+            pure card
+        )
       putStrLn $ "rejected: " <> show (sum reasons)
       mapM_ (\(kind, n) -> TextIO.putStrLn (Text.pack "  " <> kind <> Text.pack (": " <> show n))) (List.sortOn (negate . snd) (Map.toList reasons))
   where
@@ -358,7 +413,11 @@ translate dataRoot mtgishPath candidatesPath out set requested = do
       fields <- Common.asObject value
       name <- Common.field "name" fields >>= Common.asText
       sets <- maybe (Right []) (Common.asArray >=> traverse Common.asText) (Common.optionalField "printings" fields)
-      pure [name | elem code sets]
+      pure
+        ( do
+            Monad.guard (elem code sets)
+            pure name
+        )
 
 -- A file's text, or an exit naming it when it is not UTF-8.
 readUtf8 :: FilePath -> IO Text.Text
@@ -376,7 +435,7 @@ readUtf8 path = do
 -- joins its prepare spell's, as MTGJSON names it, read from the parsed line,
 -- which is one of few.
 lineName :: Text.Text -> Maybe Text.Text
-lineName line = case Foldable.asum [Text.stripPrefix (Text.pack ("{\"_OracleCard\":\"" <> kind <> "\",\"Name\":")) line | kind <- ["Card", "Vanguard", "Scheme", "Planar"]] of
+lineName line = case Foldable.asum (fmap (\kind -> Text.stripPrefix (Text.pack ("{\"_OracleCard\":\"" <> kind <> "\",\"Name\":")) line) ["Card", "Vanguard", "Scheme", "Planar"]) of
   Just rest -> do
     let (quoted, _) = Text.Extra.breakOn (Text.pack ",\"Typeline\"") rest
     either (const Nothing) Just (Common.parse quoted >>= Common.asText)
@@ -399,12 +458,23 @@ sharing pool card =
       line (key, wording) = case Set.toList (Set.delete name (Map.findWithDefault Set.empty key byWording)) of
         [] -> Text.pack "  new: " <> wording
         others -> Text.pack "  shared with " <> Text.intercalate (Text.pack ", ") (take 3 others) <> Text.pack ": " <> wording
-      byWording = Map.fromListWith Set.union [(key, Set.singleton (nameOf other)) | other <- pool, (key, _) <- wordings other]
+      byWording =
+        Map.fromListWith
+          Set.union
+          ( do
+              other <- pool
+              (key, _) <- wordings other
+              pure (key, Set.singleton (nameOf other))
+          )
    in Text.unlines (name : fmap line (wordings card))
   where
     joined = CardName.join . fmap Face.name . Card.Type.faces
     nameOf = CardName.unwrap . joined
-    wordings c = [(Normalise.normalise (Face.name face) wording, wording) | Just faces <- [Oracle.renderable c], face <- NonEmpty.toList faces, wording : _ <- Oracle.faceAbilities face]
+    wordings c = do
+      Just faces <- [Oracle.renderable c]
+      face <- NonEmpty.toList faces
+      wording : _ <- Oracle.faceAbilities face
+      pure (Normalise.normalise (Face.name face) wording, wording)
 
 -- What became of one card: Right with what was done and the card, or Left
 -- with why not.
@@ -447,7 +517,13 @@ ingestOne root record = case Ingest.candidate record of
       else writeCard file card
     pure (Right (not exists))
   where
-    texts card = Map.fromList [(CardName.unwrap (Face.name face), text) | face <- NonEmpty.toList (Card.Type.faces card), Just text <- [Face.oracleText face]]
+    texts card =
+      Map.fromList
+        ( do
+            face <- NonEmpty.toList (Card.Type.faces card)
+            Just text <- [Face.oracleText face]
+            pure (CardName.unwrap (Face.name face), text)
+        )
 
 -- True when the card's file changed.
 stampOne :: (Map.Map (Text.Text, Text.Text) Text.Text, Map.Map Text.Text Text.Text) -> (FilePath, Card.Type.Card) -> IO Bool
@@ -473,8 +549,14 @@ syncUnrendered :: DataRoot.DataRoot -> [Card.Type.Card] -> IO ([String], [String
 syncUnrendered dataRoot cards = do
   let directory = DataRoot.unwrap dataRoot <> "/oracle-unrendered"
   files <- Directory.listDirectory directory
-  let listed = Map.fromList [(maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file)), file) | file <- files]
-      unrendered = Set.fromList [Text.unpack (Slug.unwrap (Registry.filedAs card)) | card <- cards, Maybe.isNothing (Oracle.render card)]
+  let listed = Map.fromList (fmap (\file -> (maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file)), file)) files)
+      unrendered =
+        Set.fromList
+          ( do
+              card <- cards
+              Monad.guard (Maybe.isNothing (Oracle.render card))
+              pure (Text.unpack (Slug.unwrap (Registry.filedAs card)))
+          )
       added = Set.toList (Set.difference unrendered (Map.keysSet listed))
       removed = Map.withoutKeys listed unrendered
   mapM_ (\slug -> writeFile (directory <> "/" <> slug <> ".txt") "") added

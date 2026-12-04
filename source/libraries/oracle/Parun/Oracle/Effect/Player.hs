@@ -2,6 +2,7 @@
 -- predicates Oracle text words them with (CR 608.2c).
 module Parun.Oracle.Effect.Player where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -229,7 +230,10 @@ dealDamage context d
           -- Free when the card deals damage to itself: its own name or "itself"
           -- (Reckless Embermage).
           let itself = Maybe.isNothing (DealDamage.dealer d) && any ((== ObjectRef.InSlot Target.selfSlot) . DamagePart.ref) parts
-          recipients <- context : [context {Target.self = Text.pack "itself"} | itself]
+          recipients <-
+            context : do
+              Monad.guard itself
+              pure (context {Target.self = Text.pack "itself"})
           rendered <- traverse (damagePart recipients measured) groups
           [Predicate.MkPredicate (Just source) (Text.pack "deals " <> Text.intercalate (Text.pack " and ") (fmap fst rendered)) [] (concatMap snd rendered) Nothing False]
 
@@ -264,7 +268,17 @@ damagePart context measured group = case group of
           ]
     -- A player a trigger already named reads "them" in the damage clause
     -- (Davriel, Rogue Shadowmage).
-    recipients <- listed : [replaced | (from, to) <- free, let { replaced = Text.Extra.replace (theirs from) (Text.pack (NonEmpty.toList (theirs to))) listed }, replaced /= listed] <> [Text.pack "them" | listed == Text.pack "that player"]
+    recipients <-
+      listed
+        : ( do
+              (from, to) <- free
+              let replaced = Text.Extra.replace (theirs from) (Text.pack (NonEmpty.toList (theirs to))) listed
+              Monad.guard (replaced /= listed)
+              pure replaced
+          )
+          <> do
+            Monad.guard (listed == Text.pack "that player")
+            pure (Text.pack "them")
     let to = Text.pack "damage to " <> recipients
         counted = case DamagePart.quantity first of
           Quantity.Count _ -> True
@@ -275,7 +289,9 @@ damagePart context measured group = case group of
         -- Free: each amount spelled out again for the opponents' creatures
         -- (Dagger Caster).
         let again = Text.Extra.replace ('e' :| "ach opponent and each creature an opponent controls") (Text.pack "each opponent and " <> n <> Text.pack " damage to each creature your opponents control")
-        n <> Text.pack " " <> to : [n <> Text.pack " " <> again to | again to /= to]
+        n <> Text.pack " " <> to : do
+          Monad.guard (again to /= to)
+          pure (n <> Text.pack " " <> again to)
       Target.ForEach 1 each' -> [Text.pack "1 " <> to <> Text.pack " for each " <> each']
       Target.ForEach _ _ -> []
       Target.EqualTo e ->

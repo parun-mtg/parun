@@ -101,6 +101,7 @@
 -- same per-player question of a filtered count of the turn's casts.
 module Parun.PlayerEffectSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -1814,7 +1815,11 @@ nerdRageSpec s registry =
             _ -> S.identityAnswer p
           copied = snd (Engine.runGamePure copying staged (Stack.resolveTop >> Engine.settleForPriority))
           elvesNames = PC.names (Projection.project elvesId gs)
-          alicesElves = [oid | oid <- Set.toList (GameState.battlefield copied), Projection.controllerOf oid copied == Just S.alice, PC.names (Projection.project oid copied) == elvesNames]
+          alicesElves = do
+            oid <- Set.toList (GameState.battlefield copied)
+            Monad.guard (Projection.controllerOf oid copied == Just S.alice)
+            Monad.guard (PC.names (Projection.project oid copied) == elvesNames)
+            pure oid
       Spec.assertEqWith s "alice still discards to seven" (S.handSize S.alice (reliquaryCleanup copied)) 7
       Spec.assertEqWith s "and her Clone really is a copy of the Elves" (length alicesElves) 1
 

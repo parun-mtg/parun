@@ -2745,7 +2745,12 @@ judgmentOfAlexanderSpec s registry = Spec.describe s "Judgment of Alexander (CR 
         (g4, spellId) = S.handOne judgment g3
         shielded = PreventionSpec.castAndResolve S.identityAnswer g4 spellId
         after = S.runCombat PreventionSpec.attackNoBlock (PreventionSpec.bobAttacks shielded)
-        resolvedTriggers = length [() | GameEvent.TriggeredAbilityResolved _ <- S.eventsOf after]
+        resolvedTriggers =
+          length
+            ( do
+                GameEvent.TriggeredAbilityResolved _ <- S.eventsOf after
+                pure ()
+            )
     Spec.assertBool s (Commander.isCommander commander g4) "setup: alice's Jedit is her commander"
     Spec.assertEqWith s "her commander deals its 5 to the Wolf-Rider" (S.damageOf wolf after) (Just 5)
     Spec.assertEqWith s "and its 5 to the Crocodile" (S.damageOf croc after) (Just 5)

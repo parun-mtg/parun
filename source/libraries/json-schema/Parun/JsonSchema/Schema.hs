@@ -3,6 +3,7 @@
 -- place that spells it as JSON Schema keywords.
 module Parun.JsonSchema.Schema where
 
+import qualified Control.Monad as Monad
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Json.Pair as Pair
@@ -53,8 +54,12 @@ keywords schema = case schema of
   Constant t -> [Value.pair "const" $ Value.text t]
   Array s count unique ->
     [typeIs "array", Value.pair "items" $ toValue s]
-      <> [Value.pair "minItems" . Value.integer $ toInteger count | count > 0]
-      <> [Value.pair "uniqueItems" $ Value.boolean True | unique]
+      <> do
+        Monad.guard (count > 0)
+        pure (Value.pair "minItems" . Value.integer $ toInteger count)
+      <> do
+        Monad.guard unique
+        pure (Value.pair "uniqueItems" $ Value.boolean True)
   Tuple ss ->
     let count = Value.integer . toInteger $ length ss
      in [ typeIs "array",

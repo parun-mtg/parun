@@ -5,6 +5,7 @@
 -- newest 'cap' of them, as rows for the home screen and the replays.
 module Parun.Web.History where
 
+import qualified Control.Monad as Monad
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -142,7 +143,14 @@ adding game games = splitAt cap (newestFirst (game : filter ((/= key game) . key
 -- | When the player last played each deck this browser holds, by its name
 -- (deckName): when the newest game they played it in ended.
 lastPlayed :: [Game] -> Map.Map Text.Text Integer
-lastPlayed games = Map.fromListWith max [(name, ended game) | game <- games, MkSeat MkYou _ (Just name) _ _ <- seats game]
+lastPlayed games =
+  Map.fromListWith
+    max
+    ( do
+        game <- games
+        MkSeat MkYou _ (Just name) _ _ <- seats game
+        pure (name, ended game)
+    )
 
 newestFirst :: [Game] -> [Game]
 newestFirst = List.sortOn (Ord.Down . ended)
@@ -153,7 +161,7 @@ newestFirst = List.sortOn (Ord.Down . ended)
 -- may have kept meanwhile.
 loaded :: [(Text.Text, Text.Text)] -> ([Game], [Text.Text])
 loaded kept =
-  let (unread, games) = Either.partitionEithers [either (const (Left k)) Right (decode summary) | (k, summary) <- kept]
+  let (unread, games) = Either.partitionEithers (fmap (\(k, summary) -> either (const (Left k)) Right (decode summary)) kept)
       (keeping, past) = splitAt cap (newestFirst games)
    in (keeping, unread <> fmap key past)
 
@@ -198,7 +206,11 @@ seatNames :: Game -> Map.Map Text.Text Text.Text
 seatNames game =
   let count = Natural.length (seats game)
       named (n, seat) = (Label.unwrap <$> Map.lookup (Command.idOf n) (Command.labels count), if who seat == MkYou && not (shared game) then Text.pack "You" else Wording.player (naming game) (Command.idOf n))
-   in Map.fromList [(label, name) | (Just label, name) <- fmap named (zip [1 :: Natural.Type.Natural ..] (seats game))]
+   in Map.fromList
+        ( do
+            (Just label, name) <- fmap named (zip [1 :: Natural.Type.Natural ..] (seats game))
+            pure (label, name)
+        )
 
 -- | Whether another player played on this screen, so the game takes no
 -- seat's side.
@@ -224,9 +236,18 @@ outcome game
 -- them all.
 title :: Game -> Text.Text
 title game =
-  let called = Name.labels [(Wording.player Wording.unnamed (Command.idOf n), seatName seat) | (n, seat) <- zip [1 ..] (seats game)]
+  let called = Name.labels (fmap (\(n, seat) -> (Wording.player Wording.unnamed (Command.idOf n), seatName seat)) (zip [1 ..] (seats game)))
       sided = not (shared game) && any ((== MkYou) . who) (seats game)
-      (word, named) = if sided then (" versus ", [label | (seat, label) <- zip (seats game) called, who seat /= MkYou]) else (" between ", called)
+      (word, named) =
+        if sided
+          then
+            ( " versus ",
+              do
+                (seat, label) <- zip (seats game) called
+                Monad.guard (who seat /= MkYou)
+                pure label
+            )
+          else (" between ", called)
    in maybe (Text.pack "Game") (\f -> DeckBrowser.formatTitle f <> Text.pack " game") (format game) <> Text.pack word <> Wording.listing named
 
 -- | When the game ended on the page's clock then: "21 Nov 2026, 14:05".
@@ -286,4 +307,4 @@ row game actions =
       Ending.MkWon -> "won"
       Ending.MkLost -> "lost"
       _ -> "drawn"
-    seatOf seat = Element.el "span" ["game-row-deck"] [] (Element.el "span" ["pips"] [] [Mana.symbol (Text.pack (Card.letterUpper c)) | c <- Foldable.toList (colours seat)] : [Element.text (deck seat)])
+    seatOf seat = Element.el "span" ["game-row-deck"] [] (Element.el "span" ["pips"] [] (fmap (\c -> Mana.symbol (Text.pack (Card.letterUpper c))) (Foldable.toList (colours seat))) : [Element.text (deck seat)])

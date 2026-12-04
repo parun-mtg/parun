@@ -1,5 +1,6 @@
 module Parun.Engine.Filter where
 
+import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
@@ -1064,9 +1065,10 @@ spentTagColors :: Mana.Mana -> Map.Map ProductionTag.ProductionTag (Set.Set Colo
 spentTagColors spent =
   Map.unionsWith
     Set.union
-    [ Map.fromSet (const (foldMap Set.singleton (ManaSymbolText.colorOfManaType (ManaUnit.manaType unit)))) (ManaUnit.tags unit)
-    | unit <- Mana.unwrap spent
-    ]
+    ( do
+        unit <- Mana.unwrap spent
+        pure (Map.fromSet (const (foldMap Set.singleton (ManaSymbolText.colorOfManaType (ManaUnit.manaType unit)))) (ManaUnit.tags unit))
+    )
 
 -- The view of a PLAYER candidate: no card types, no colours, no controller --
 -- a player is not an object (CR 109.1) and has none of those. The player's own
@@ -1114,7 +1116,13 @@ withDealtTargets viewOf ev view =
       aimed = Set.unions (Map.elems bySlot)
    in view
         { targets = aimed,
-          targetViews = Map.fromList [(r, v) | r <- Set.toList aimed, Just v <- [viewOf r]],
+          targetViews =
+            Map.fromList
+              ( do
+                  r <- Set.toList aimed
+                  Just v <- [viewOf r]
+                  pure (r, v)
+              ),
           targetCount = sum (fmap Natural.Extra.length (Map.elems bySlot))
         }
 
@@ -2260,7 +2268,13 @@ slotOneObject slot context = case Set.toList (Map.findWithDefault Set.empty slot
 -- Every measure the view has, keyed by which: what Context.sourceMeasures and
 -- slotMeasures hold of one object.
 measuresOf :: View -> Map.Map Measure.Measure Integer
-measuresOf view = Map.fromList [(measure, n) | measure <- [minBound .. maxBound], Just n <- [measureOf measure view]]
+measuresOf view =
+  Map.fromList
+    ( do
+        measure <- [minBound .. maxBound]
+        Just n <- [measureOf measure view]
+        pure (measure, n)
+    )
 
 -- CR 608.2d: the candidates a choice or a trigger offers for a Filter that may compare each
 -- against every other one (Operand.OfEachOtherCandidate) -- "the greatest power
@@ -2274,7 +2288,18 @@ amongCandidates context viewOf filter_ candidates
   | comparesCandidates filter_ =
       let against pool candidate = matches context {candidateMeasures = Just pool} (viewOf candidate) filter_
           pooled = filter (against Map.empty) candidates
-       in filter (against (Map.fromList [(oid, view) | candidate <- pooled, let view = viewOf candidate, Just oid <- [identity view]])) pooled
+       in filter
+            ( against
+                ( Map.fromList
+                    ( do
+                        candidate <- pooled
+                        let view = viewOf candidate
+                        Just oid <- [identity view]
+                        pure (oid, view)
+                    )
+                )
+            )
+            pooled
   | otherwise = filter (\candidate -> matches context (viewOf candidate) filter_) candidates
 
 -- Does the Filter carry an Operand.OfEachOtherCandidate anywhere, so that
@@ -2378,7 +2403,16 @@ operandValue context view operand = case operand of
 relatesTo :: Context -> View -> Comparison.Comparison -> Operand.Operand -> Maybe Integer -> Bool
 relatesTo context view comparison operand measured = case (operand, measured) of
   (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates other scope), Just n) -> case candidateMeasures context of
-    Just pool -> all (compares comparison n) [t | (oid, peer) <- Map.toList pool, Just oid /= identity view, inScope peer, Just t <- [measureOf other peer]]
+    Just pool ->
+      all
+        (compares comparison n)
+        ( do
+            (oid, peer) <- Map.toList pool
+            Monad.guard (Just oid /= identity view)
+            Monad.guard (inScope peer)
+            Just t <- [measureOf other peer]
+            pure t
+        )
       where
         inScope peer = case scope of
           CandidateScope.EveryCandidate -> True
@@ -2417,7 +2451,16 @@ someSubsetMeets comparison t fewest values
   | comparison `elem` [Comparison.AtLeast, Comparison.GreaterThan] = compares comparison (sum values) t && List.genericLength values >= fewest
   | otherwise = any (\(total, count) -> count >= fewest && compares comparison total t) (Set.toList (List.foldl' step (Set.singleton (0, 0)) values))
   where
-    step seen value = Set.union seen (Set.fromList [(total + value, min fewest (count + 1)) | (total, count) <- Set.toList seen, total + value <= t])
+    step seen value =
+      Set.union
+        seen
+        ( Set.fromList
+            ( do
+                (total, count) <- Set.toList seen
+                Monad.guard (total + value <= t)
+                pure (total + value, min fewest (count + 1))
+            )
+        )
 
 -- The subsets `someSubsetMeets` asks after, each in the items' order, one
 -- taking an item listed before one leaving it.
@@ -2426,7 +2469,10 @@ meetingSubsets comparison t fewest = go 0 0
   where
     bounded = comparison `notElem` [Comparison.AtLeast, Comparison.GreaterThan]
     go total count items = case items of
-      [] -> [[] | count >= fewest, compares comparison total t]
+      [] -> do
+        Monad.guard (count >= fewest)
+        Monad.guard (compares comparison total t)
+        pure []
       (item, value) : later ->
         let taken = if bounded && total + value > t then [] else fmap (item :) (go (total + value) (count + 1 :: Natural.Natural) later)
          in taken <> go total count later
@@ -2670,7 +2716,12 @@ matches context view predicate = case predicate of
   -- behind it answers it (Parun.Engine.Projection.View.referenceAdmits). A slot
   -- holding nothing answers False.
   Filter.ProducesColorOf slot ->
-    let produced = Set.fromList [c | ManaType.Colored c <- Subtype.Engine.intrinsicMana (cardTypes view) (subtypes view)]
+    let produced =
+          Set.fromList
+            ( do
+                ManaType.Colored c <- Subtype.Engine.intrinsicMana (cardTypes view) (subtypes view)
+                pure c
+            )
      in maybe False (not . Set.null . Set.intersection produced) (Map.lookup slot (slotColors context))
   -- CR 709.4a's own test, said the way that rule says it: membership, so an
   -- object showing several names matches on any one of them.
@@ -3012,7 +3063,13 @@ matches context view predicate = case predicate of
   -- ruling), and a name or word starting with no letter matches none
   -- (NameWords.initialLetter).
   Filter.NameStartsLikeCarrierSticker ->
-    let stickered = Set.fromList [letter | StickerContent.Name word <- Foldable.toList (carrierStickers context), Just letter <- [NameWords.initialLetter word]]
+    let stickered =
+          Set.fromList
+            ( do
+                StickerContent.Name word <- Foldable.toList (carrierStickers context)
+                Just letter <- [NameWords.initialLetter word]
+                pure letter
+            )
      in any (maybe False (`Set.member` stickered) . NameWords.initialLetter . CardName.unwrap) (Set.toList (names view))
   -- Rule 702.16k's reading per player, for rule 702.16i's "each of your
   -- opponents" (Absolute Virtue): the relation stands in for the chosen player,
@@ -3200,7 +3257,14 @@ matches context view predicate = case predicate of
   -- Admiral Beckett Brass. CR 400.7 makes a source that has since moved a new
   -- object, which leaves the id its damage was dealt under unchanged. A count
   -- of 0 reads as 1: the atom asks whether damage was dealt at all.
-  Filter.DealtDamageThisTurn kind by excess atLeast -> toInteger (Set.size (Set.fromList [DamageEvent.source ev | ev <- dealtDamageThisTurn view, all (== DamageEvent.kind ev) kind, all (matches context (dealtByView ev)) by, not excess || DamageEvent.excess ev > 0])) >= toInteger (max 1 atLeast)
+  Filter.DealtDamageThisTurn kind by excess atLeast ->
+    let sources = do
+          ev <- dealtDamageThisTurn view
+          Monad.guard (all (== DamageEvent.kind ev) kind)
+          Monad.guard (all (matches context (dealtByView ev)) by)
+          Monad.guard (not excess || DamageEvent.excess ev > 0)
+          pure (DamageEvent.source ev)
+     in toInteger (Set.size (Set.fromList sources)) >= toInteger (max 1 atLeast)
   -- CR 119.3 / 608.2i: the same look-back asked of a player's life total,
   -- filled by Parun.Engine.Count.playerView and False for every object.
   Filter.LostLifeThisTurn -> lostLifeThisTurn view
@@ -3797,7 +3861,11 @@ bakeChosenColors chosen predicate = case predicate of
 bakeProducedColors :: Map.Map SlotName.SlotName (Set.Set Color.Color) -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 bakeProducedColors produced predicate = case predicate of
   Filter.ProducesColorOf slot ->
-    let landTypes cs = [Filter.HasSubtype t | t <- [minBound .. maxBound], Just (ManaType.Colored c) <- [Subtype.Engine.subtypeMana t], Set.member c cs]
+    let landTypes cs = do
+          t <- [minBound .. maxBound]
+          Just (ManaType.Colored c) <- [Subtype.Engine.subtypeMana t]
+          Monad.guard (Set.member c cs)
+          pure (Filter.HasSubtype t)
      in maybe predicate (\cs -> Filter.And [Filter.HasCardType CardType.Land, Filter.Or (landTypes cs)]) (Map.lookup slot produced)
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeProducedColors produced)) predicate)
 

@@ -183,7 +183,12 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         (progenitusId, gs) = S.addPermanent progenitus S.bob g2
         destroying order = S.runPure reversingShuffle gs (Event.destroy Settle.none Regenerability.Regenerable order)
         library after = fmap (`S.soleFaceName` after) (Game.zoneMembers Zone.Library S.bob after)
-        shuffles after = length [() | GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle _) <- S.eventsOf after]
+        shuffles after =
+          length
+            ( do
+                GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle _) <- S.eventsOf after
+                pure ()
+            )
         expected = fmap (CardName.MkCardName . Text.pack) ["Gravebane Zombie", "Progenitus", "Swamp"]
     Spec.assertEqWith s "CR 701.24g the Zombie moving first stays on top of the shuffle" (library (destroying [zombieId, progenitusId])) expected
     Spec.assertEqWith s "and moving second lands on top of it" (library (destroying [progenitusId, zombieId])) expected

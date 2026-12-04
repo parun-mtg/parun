@@ -2,6 +2,7 @@
 -- predicates Oracle text words them with (CR 608.2c).
 module Parun.Oracle.Effect.Object where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -114,7 +115,11 @@ created context c
         Target.ForEach n each' -> fmap (\t -> (t <> Text.pack " for each " <> each', [Text.pack "for each " <> each' <> Text.pack ", create " <> t])) (some (Quantity.Literal n))
         Target.EqualTo equal -> fmap (\t -> (t, [])) [Text.pack "a number of " <> many <> Text.pack " equal to " <> equal, Text.pack "X " <> many <> Text.pack ", where X is " <> equal]
       let create = Text.pack "create " <> tokens
-          leading = [p {Predicate.verb = l} | l <- led, p <- Predicate.imperative context (Create.creator c) create creates, Predicate.implied p]
+          leading = do
+            l <- led
+            p <- Predicate.imperative context (Create.creator c) create creates
+            Monad.guard (Predicate.implied p)
+            pure (p {Predicate.verb = l})
           creates = Text.pack "creates " <> tokens
           -- "You create" too, where a trigger on another player's turn
           -- names the creator (Verdant Kraken).
@@ -464,7 +469,7 @@ searched context s
         SearchDestination.RevealThenHand -> [Text.pack ". Reveal those cards, put them into your hand, then shuffle"]
         SearchDestination.BattlefieldTapped -> [Text.pack ", put them onto the battlefield tapped, then shuffle"]
         _ -> []
-      [Predicate.MkPredicate Nothing (Text.pack "search your library for " <> Prose.listing "and" [Prose.article one <> Text.pack " " <> one | one <- ones] <> gone) [] [] Nothing False]
+      [Predicate.MkPredicate Nothing (Text.pack "search your library for " <> Prose.listing "and" (fmap (\one -> Prose.article one <> Text.pack " " <> one) ones) <> gone) [] [] Nothing False]
   | otherwise = []
   where
     you = PlayerRef.Relative PlayerRelation.You

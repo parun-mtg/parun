@@ -783,11 +783,28 @@ barredAnnouncements candidates gs =
         AttackTarget.OfPlayer {} -> Nothing
         AttackTarget.OfPlaneswalker oid -> Just oid
         AttackTarget.OfBattle oid -> Just oid
-      unattackable = CombatRestriction.cantBeAttacked [(oid, d) | target <- targets, Just oid <- [permanentOf target], Just d <- [targetDefender target gs]] gs
+      unattackable =
+        CombatRestriction.cantBeAttacked
+          ( do
+              target <- targets
+              Just oid <- [permanentOf target]
+              Just d <- [targetDefender target gs]
+              pure (oid, d)
+          )
+          gs
       unattackableAt target = Maybe.maybe False (`Set.member` unattackable) (permanentOf target)
       -- CR 508.1c: an announcement naming a permanent a stored restriction
       -- bars by a filter (Jace, Multiverse Architect's "Jaces you control").
-      aimedPermanents = CombatRestriction.cantAttackPermanent candidates [(oid, d, Game.attackTargetKind target) | target <- targets, Just oid <- [permanentOf target], Just d <- [targetDefender target gs]] gs
+      aimedPermanents =
+        CombatRestriction.cantAttackPermanent
+          candidates
+          ( do
+              target <- targets
+              Just oid <- [permanentOf target]
+              Just d <- [targetDefender target gs]
+              pure (oid, d, Game.attackTargetKind target)
+          )
+          gs
       aimedPermanentAt oid target = Maybe.maybe False (\p -> Set.member (oid, p) aimedPermanents) (permanentOf target)
       -- CR 302.6 / 702.3b through CR 508.1b: a creature canAttackGiven admitted
       -- on a waiver bound to what it attacks (Frenzied Saddlebrute's "your
@@ -896,7 +913,13 @@ ceilingUnder freely required limits alone barred candidates gs =
             -- already over one; an unscoped bound's over the announcements it
             -- counts.
             groupRooms = fmap (\(members, n) -> (members, toInteger n - toInteger (length (filter (\(_, (target, _)) -> Set.member target members) taken)))) wholeBounds
-            spent = Map.fromListWith (+) [(CombatRestriction.attacked target, 1 :: Integer) | (_, (target, _)) <- taken]
+            spent =
+              Map.fromListWith
+                (+)
+                ( do
+                    (_, (target, _)) <- taken
+                    pure (CombatRestriction.attacked target, 1 :: Integer)
+                )
             targetRooms = Map.mapWithKey (\key n -> toInteger n - Map.findWithDefault 0 key spent) (CombatRestriction.perTarget limits)
             -- CR 802.3a: the room an announcement counts against, Nothing where
             -- no scoped bound counts it (`declaredAgainst` has the rule and
@@ -916,7 +939,11 @@ ceilingUnder freely required limits alone barred candidates gs =
             fits target = all (\(members, room) -> room > 0 || not (Set.member target members)) groupRooms && Maybe.maybe True (> 0) (roomAt target)
             solo
               | held == 1 = fmap (\(oid, (target, weight)) -> ((oid, target), weight)) taken
-              | held == 0 = [((oid, target), weight) | (oid, options) <- rest, (target, weight) <- options, fits target]
+              | held == 0 = do
+                  (oid, options) <- rest
+                  (target, weight) <- options
+                  Monad.guard (fits target)
+                  pure ((oid, target), weight)
               | otherwise = []
             singled = case fmap snd (filter (\(announcement, _) -> all (CombatRestriction.companyHolds (== fst announcement)) (needs announcement)) solo) of
               [] -> []
@@ -968,11 +995,28 @@ ceilingUnder freely required limits alone barred candidates gs =
       -- creature with a hard announcement and per announcement of each companion
       -- it demands, paid only when some restriction wants particular company.
       hardOptions oid = filter (\target -> hard (oid, target)) (announceable oid)
-      choose acc oid = acc <> [Map.insert oid target pinned | pinned <- acc, Map.notMember oid pinned, target <- hardOptions oid]
-      unmet pinned = [company | announcement <- Map.toList pinned, hard announcement, company <- needs announcement, CombatRestriction.companyLacking (`Map.member` pinned) company]
+      choose acc oid =
+        acc <> do
+          pinned <- acc
+          Monad.guard (Map.notMember oid pinned)
+          target <- hardOptions oid
+          pure (Map.insert oid target pinned)
+      unmet pinned = do
+        announcement <- Map.toList pinned
+        Monad.guard (hard announcement)
+        company <- needs announcement
+        Monad.guard (CombatRestriction.companyLacking (`Map.member` pinned) company)
+        pure company
       accompany pinned = case unmet pinned of
         [] -> [pinned]
-        company : _ -> concat [accompany (Map.insert other target pinned) | other <- Set.toList (CombatRestriction.creatures company), Map.notMember other pinned, target <- announceable other]
+        company : _ ->
+          concat
+            ( do
+                other <- Set.toList (CombatRestriction.creatures company)
+                Monad.guard (Map.notMember other pinned)
+                target <- announceable other
+                pure (accompany (Map.insert other target pinned))
+            )
       systems = Set.toList (Set.fromList (concatMap accompany (List.foldl' choose pinnings (filter (not . null . hardOptions) (Set.toList eligibleIds)))))
       -- What a system of witnesses obeys, and the two halves of `ceilingOver`'s
       -- arguments it fixes: the pinned creatures are held at THEIR announcement
@@ -1059,10 +1103,38 @@ heaviestBySize groups roomAt creatures =
       -- Each bound over the announcements some creature can make; one reaching
       -- none of them constrains nothing.
       bounds = zip [0 :: Int ..] (filter (not . Set.null . fst) (fmap (Bifunctor.bimap (Set.intersection present) (max 0)) groups))
-      classOf target = Set.fromList [index | (index, (members, _)) <- bounds, Set.member target members]
+      classOf target =
+        Set.fromList
+          ( do
+              (index, (members, _)) <- bounds
+              Monad.guard (Set.member target members)
+              pure index
+          )
       -- The classes some group holds, each with the most it can ever take.
-      bounded = [(sig, minimum (toInteger (length creatures) : [room | (index, (_, room)) <- bounds, Set.member index sig])) | sig <- Set.toList (Set.fromList (fmap classOf (Set.toList present))), not (Set.null sig)]
-      allows counts = all (\(index, (_, room)) -> sum [n | (sig, n) <- counts, Set.member index sig] <= room) bounds
+      bounded = do
+        sig <- Set.toList (Set.fromList (fmap classOf (Set.toList present)))
+        Monad.guard (not (Set.null sig))
+        pure
+          ( sig,
+            minimum
+              ( toInteger (length creatures) : do
+                  (index, (_, room)) <- bounds
+                  Monad.guard (Set.member index sig)
+                  pure room
+              )
+          )
+      allows counts =
+        all
+          ( \(index, (_, room)) ->
+              sum
+                ( do
+                    (sig, n) <- counts
+                    Monad.guard (Set.member index sig)
+                    pure n
+                )
+                <= room
+          )
+          bounds
       countings = filter allows (Monad.mapM (\(sig, most) -> fmap ((,) sig) [0 .. most]) bounded)
       maximal counts = not (any (\(sig, n) -> allows (fmap (\(other, m) -> (other, if other == sig then m + 1 else m)) counts) && Just (n + 1) <= lookup sig bounded) counts)
       pointwise xs ys = case (xs, ys) of
@@ -1095,10 +1167,13 @@ flowBySize classOf counts roomAt creatures =
       nodeCount = 2 + length creatures + Map.size targetNodes + Map.size classNodes
       -- (from, to, capacity, cost), Nothing being no capacity bound.
       arcs =
-        [(start, node, Just 1, 0) | (node, _) <- creatureNodes]
-          <> [(node, Map.findWithDefault finish target targetNodes, Just 1, negate (toInteger weight)) | (node, options) <- creatureNodes, (target, weight) <- options]
-          <> [(node, Map.findWithDefault finish (classOf target) classNodes, roomAt target, 0) | (target, node) <- Map.toList targetNodes]
-          <> [(node, finish, Map.lookup klass counts, 0) | (klass, node) <- Map.toList classNodes]
+        fmap (\(node, _) -> (start, node, Just 1, 0)) creatureNodes
+          <> do
+            (node, options) <- creatureNodes
+            (target, weight) <- options
+            pure (node, Map.findWithDefault finish target targetNodes, Just 1, negate (toInteger weight))
+          <> fmap (\(target, node) -> (node, Map.findWithDefault finish (classOf target) classNodes, roomAt target, 0)) (Map.toList targetNodes)
+          <> fmap (\(klass, node) -> (node, finish, Map.lookup klass counts, 0)) (Map.toList classNodes)
       indexed = zip [0 :: Int ..] arcs
       -- The residual network under `flows`: each arc forward while it has
       -- capacity left, and backward while it carries flow, each tagged with the
@@ -1106,8 +1181,13 @@ flowBySize classOf counts roomAt creatures =
       residual flows = do
         (index, (from, to, capacity, cost)) <- indexed
         let carried = Map.findWithDefault 0 index flows
-        [(from, to, cost, (index, 1 :: Integer)) | Maybe.maybe True (> carried) capacity]
-          <> [(to, from, negate cost, (index, -1)) | carried > 0]
+        ( do
+            Monad.guard (Maybe.maybe True (> carried) capacity)
+            pure (from, to, cost, (index, 1 :: Integer))
+          )
+          <> do
+            Monad.guard (carried > 0)
+            pure (to, from, negate cost, (index, -1))
       -- Bellman-Ford from the start, each node's distance and the residual arc
       -- it was last improved through.
       shortest flows =
@@ -1726,7 +1806,14 @@ blockCeilingGiven board pid gs =
       piled :: Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) Natural.Type.Natural
       piled = case Combat.pileBlocks (TurnRegisters.combat (GameState.turn gs)) of
         Nothing -> Map.empty
-        Just piles -> Map.fromList [((blocker, attacker), 1) | (blocker, assigned) <- Map.toList piles, attacker <- Set.toList assigned, able blocker attacker]
+        Just piles ->
+          Map.fromList
+            ( do
+                (blocker, assigned) <- Map.toList piles
+                attacker <- Set.toList assigned
+                Monad.guard (able blocker attacker)
+                pure ((blocker, attacker), 1)
+            )
       printed = BlockRequirement.instances able candidates attackers gs
       requirements = printed {Requirement.pairs = Map.unionWith (+) piled (Requirement.pairs printed)}
       -- CR 509.1c's cost clause is a filter on the PAIRS the search may
@@ -1788,7 +1875,7 @@ declarableBlockers pid gs =
       affordable blocker attacker = payable (Map.singleton blocker (Set.singleton attacker))
       pairs blocker = filter (\attacker -> able blocker attacker && affordable blocker attacker) attackers
       declarable (blocker, blockable) = blocking blocker || any (added blocker) blockable || any (reached blocker) blockable
-   in filter declarable [(blocker, pairs blocker) | blocker <- candidates]
+   in filter declarable (fmap (\blocker -> (blocker, pairs blocker)) candidates)
 
 -- CR 509.1d: the total cost to block of `pid`'s side's declaration, one toll
 -- per defending player over the creatures they control.
@@ -1853,7 +1940,14 @@ blockScopeGiven board pid gs =
       -- piles was assigned to (Combat.pileBlocks).
       unpiled = case Combat.pileBlocks (TurnRegisters.combat (GameState.turn gs)) of
         Nothing -> Set.empty
-        Just piles -> Set.fromList [(blocker, attacker) | blocker <- concatMap snd seats, attacker <- attackers, not (Set.member attacker (Map.findWithDefault Set.empty blocker piles))]
+        Just piles ->
+          Set.fromList
+            ( do
+                blocker <- concatMap snd seats
+                attacker <- attackers
+                Monad.guard (not (Set.member attacker (Map.findWithDefault Set.empty blocker piles)))
+                pure (blocker, attacker)
+            )
       barred = Set.union unpiled (CombatRestriction.barredBlocks (concatMap snd seats) attackers gs)
       limit = foldMap (\p -> CombatRestriction.blockLimit (Just p) gs) side
       most = Map.unionsWith (<>) (fmap (\p -> CombatRestriction.blockedLimits (Just p) (attackersOn p gs) gs) side)
@@ -1991,13 +2085,21 @@ switchBlockers first second gs =
       most =
         Map.unionsWith
           (<>)
-          [ CombatRestriction.blockedLimits (Just defending) [attacker] gs
-          | attacker <- [first, second],
-            Just defending <- [Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere attacker gs]
-          ]
+          ( do
+              attacker <- [first, second]
+              Just defending <- [Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere attacker gs]
+              pure (CombatRestriction.blockedLimits (Just defending) [attacker] gs)
+          )
       -- blocker -> attackers over the two targets after the switch, the shape
       -- blockerCountsAllowedGiven counts.
-      after = Map.fromListWith Set.union [(b, Set.singleton a) | a <- [first, second], b <- Set.toList (Map.findWithDefault Set.empty a switchedOnly)]
+      after =
+        Map.fromListWith
+          Set.union
+          ( do
+              a <- [first, second]
+              b <- Set.toList (Map.findWithDefault Set.empty a switchedOnly)
+              pure (b, Set.singleton a)
+          )
       allowed =
         all (\b -> couldBlock b first) (Set.toList onSecond)
           && all (\b -> couldBlock b second) (Set.toList onFirst)
@@ -2020,11 +2122,11 @@ switchBlockers first second gs =
       direct = fmap (\b -> (b, second)) (Set.toList fromFirst) <> fmap (\b -> (b, first)) (Set.toList fromSecond)
       -- CR 702.22h, less a bandmate the blocker already blocks (CR 509.3b).
       spread =
-        [ (b, mate)
-        | (b, attacker) <- direct,
-          mate <- Set.toList (bandmatesOf attacker c),
-          not (Set.member b (blockersOf mate gs))
-        ]
+        do
+          (b, attacker) <- direct
+          mate <- Set.toList (bandmatesOf attacker c)
+          Monad.guard (not (Set.member b (blockersOf mate gs)))
+          pure (b, mate)
       arrivals = direct <> spread
       moved = List.foldl' (\m (b, attacker) -> Map.insertWith Set.union attacker (Set.singleton b) m) switchedOnly spread
    in if first == second
@@ -2187,7 +2289,14 @@ blockAttacker chooser oid = do
       -- over that attacker's blockers once it joins them (menace, Charging
       -- Rhino): blockerCountsAllowedGiven, keyed blocker -> attackers.
       countsAllowed most attacker =
-        let joined = Map.fromListWith Set.union [(b, Set.singleton a) | a <- targetsOf attacker, b <- oid : Set.toList (blockersOf a gs)]
+        let joined =
+              Map.fromListWith
+                Set.union
+                ( do
+                    a <- targetsOf attacker
+                    b <- oid : Set.toList (blockersOf a gs)
+                    pure (b, Set.singleton a)
+                )
          in blockerCountsAllowedGiven most (Snapshot.projected board) joined gs
       blockable controller most attacker =
         not (Set.member oid (blockersOf attacker gs))
@@ -2557,7 +2666,14 @@ attackCreaturesAllowed pid admits chosen gs =
 attackCreaturesAllowedGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
 attackCreaturesAllowedGiven limits alone barred candidates bound admits chosen gs =
   let wanted = Set.fromList chosen
-      (_, boosted) = Requirement.boosted [(oid, target) | oid <- Set.toList wanted, target <- declarableTargets gs] (fst bound)
+      (_, boosted) =
+        Requirement.boosted
+          ( do
+              oid <- Set.toList wanted
+              target <- declarableTargets gs
+              pure (oid, target)
+          )
+          (fst bound)
       (_, witness) = ceilingUnder (\oid target -> Set.member oid wanted && admits oid target) boosted limits alone barred candidates gs
    in Map.keysSet witness == wanted && attackProposalAllowedGiven limits alone bound witness gs
 
@@ -2604,7 +2720,14 @@ couldAttack pid gs =
          in if Requirement.met boosted (Set.fromList (Map.toList witness)) >= needed * heavier + most then Just witness else Nothing
       unbounded = Map.null alone && Map.null (CombatRestriction.whole limits) && Map.null (CombatRestriction.perTarget limits)
       declarable oid = Maybe.isJust (witnessOf Set.empty 1 (fmap ((,) oid) targets))
-      taxed = Set.fromList [(oid, target) | oid <- candidates, target <- targets, not (null (AttackCost.costsOn oid target gs))]
+      taxed =
+        Set.fromList
+          ( do
+              oid <- candidates
+              target <- targets
+              Monad.guard (not (null (AttackCost.costsOn oid target gs)))
+              pure (oid, target)
+          )
       -- CR 508.1f-j over a declaration: tapped, then each attacking player's
       -- total paid. Declared too, for a toll that asks (Hollow Warrior).
       attackerOf oid = Maybe.fromMaybe pid (Projection.controllerOf oid gs)
@@ -2746,7 +2869,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
           let announceFrom earlier pending = case pending of
                 [] -> pure (reverse earlier)
                 oid : later -> do
-                  let open = Map.fromList ([(o, Set.singleton t) | (o, t) <- earlier] <> [(o, Set.fromList (announceableFor o)) | o <- later])
+                  let open = Map.fromList (fmap (\(o, t) -> (o, Set.singleton t)) earlier <> fmap (\o -> (o, Set.fromList (announceableFor o))) later)
                       completes target = attackCreaturesAllowedGiven limits alone barred candidates bound (\o t -> maybe False (Set.member t) (Map.lookup o (Map.insert oid (Set.singleton target) open))) offered gs
                       own = announceableFor oid
                       -- One announcement is asked nothing either way, so not searched.
@@ -3161,7 +3284,11 @@ bandable :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.Gam
 bandable recorded gs =
   any
     ( \(oid, target) ->
-        let others = [other | (other, t) <- Map.toList recorded, other /= oid, t == target]
+        let others = do
+              (other, t) <- Map.toList recorded
+              Monad.guard (other /= oid)
+              Monad.guard (t == target)
+              pure other
          in (Projection.hasKeyword Keyword.Banding oid gs && not (null others))
               || any (\quality -> ofQuality quality oid gs oid && any (ofQuality quality oid gs) others) (bandsWithOtherOf oid gs)
     )
@@ -3175,11 +3302,16 @@ exertOffered :: ObjectId.ObjectId -> GameState.GameState -> Bool
 exertOffered oid gs =
   any
     (maybe True (\gate -> ofQuality gate oid gs oid))
-    [gate | Keyword.Exert gate <- Map.keys (Projection.keywordsOf oid gs)]
+    ( do
+        Keyword.Exert gate <- Map.keys (Projection.keywordsOf oid gs)
+        pure gate
+    )
 
 -- CR 702.22b: the qualities of this creature's "bands with other" abilities.
 bandsWithOtherOf :: ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Keyword]
-bandsWithOtherOf oid gs = [quality | Keyword.BandsWithOther quality <- Map.keys (Projection.keywordsOf oid gs)]
+bandsWithOtherOf oid gs = do
+  Keyword.BandsWithOther quality <- Map.keys (Projection.keywordsOf oid gs)
+  pure quality
 
 -- CR 702.22c: whether a creature is a [quality] creature for the "bands with
 -- other [quality]" of `holder`, read from the holder as every keyword-borne
@@ -3243,7 +3375,16 @@ payTolls perform handed before held charged = do
   -- CR 118.3: only a payer who CAN pay the whole toll is asked; one who can't
   -- has nothing to decide, and the payment below fails for them.
   let affords payer charges = not (null charges) && tollPayable payer charges gs
-  agreed <- consents [(payer, charge) | Just chooser <- [handed], (payer, charges) <- charged, payer /= chooser, affords payer charges, charge <- charges]
+  agreed <-
+    consents
+      ( do
+          Just chooser <- [handed]
+          (payer, charges) <- charged
+          Monad.guard (payer /= chooser)
+          Monad.guard (affords payer charges)
+          charge <- charges
+          pure (payer, charge)
+      )
   if agreed then go [] charged else False <$ Cost.restoreKeepingLibraryActions before
   where
     consents asks = case asks of
@@ -3256,7 +3397,21 @@ payTolls perform handed before held charged = do
       [] -> pure True
       (payer, charges) : rest
         | null charges -> go earlier rest
-        | otherwise -> Cost.payToll perform before (Set.fromList [oid | (p, oid) <- held, p == payer]) earlier payer charges >>= maybe (pure False) (`go` rest)
+        | otherwise ->
+            Cost.payToll
+              perform
+              before
+              ( Set.fromList
+                  ( do
+                      (p, oid) <- held
+                      Monad.guard (p == payer)
+                      pure oid
+                  )
+              )
+              earlier
+              payer
+              charges
+              >>= maybe (pure False) (`go` rest)
 
 -- CR 118.3: can this player pay these charges together, as Cost.payToll
 -- pools them, in the order CR 508.1j and CR 509.1f leave them? Nothing owed is
@@ -3431,13 +3586,16 @@ joinAttack chooser alongside oid = do
   gs <- State.get
   let attacked =
         ListUtils.nubOrd
-          [ target
-          | (attacker, target) <- Map.toList (Combat.attackers (TurnRegisters.combat (GameState.turn gs))),
-            Projection.controllerOf attacker gs == Just alongside,
-            case target of
-              AttackTarget.OfBattle _ -> False
-              _ -> True
-          ]
+          ( do
+              (attacker, target) <- Map.toList (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))
+              Monad.guard (Projection.controllerOf attacker gs == Just alongside)
+              Monad.guard
+                ( case target of
+                    AttackTarget.OfBattle _ -> False
+                    _ -> True
+                )
+              pure target
+          )
   Monad.forM_ (NonEmpty.nonEmpty attacked) $ \options -> do
     target <- announceAttackTarget chooser oid options
     putOntoBattlefieldAttacking (AttackChoice.Specified target) oid
@@ -3755,7 +3913,7 @@ pileBlocksFor declarers = do
     pure (piles, attacking)
   assigned <- Monad.forM divided $ \(piles, attacking) -> do
     order <- Game.drawDistinct Prompt.RandomObject (List.genericLength attacking) attacking
-    pure (Map.unionsWith (<>) [Map.fromSet (const (Set.singleton attacker)) pile | (pile, attacker) <- zip piles order])
+    pure (Map.unionsWith (<>) (fmap (\(pile, attacker) -> Map.fromSet (const (Set.singleton attacker)) pile) (zip piles order)))
   Monad.unless (null piled) $ State.modify' (setPileBlocks (Just (Map.unionsWith (<>) assigned)))
   Map.fromList <$> traverse (\pid -> (,) pid <$> pileChooser pid) piled
 
@@ -3817,7 +3975,7 @@ pileDeclaration pid gs = case Combat.pileBlocks (TurnRegisters.combat (GameState
     let board = Snapshot.whole gs
         (candidates, attackers, barred, _) = blockScopeGiven board pid gs
         able blocker attacker = pairAllowedGiven board barred candidates attackers blocker attacker gs
-     in Just (Map.filter (not . Set.null) (Map.fromList [(blocker, Set.fromList (filter (able blocker) attackers)) | blocker <- candidates]))
+     in Just (Map.filter (not . Set.null) (Map.fromList (fmap (\blocker -> (blocker, Set.fromList (filter (able blocker) attackers))) candidates)))
 
 -- CR 509.1a's record of WHICH creatures were declared as blockers this combat
 -- phase, unioned in. Shared by attemptBlockDeclaration's two writers so the

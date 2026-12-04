@@ -1,6 +1,7 @@
 -- Keyword abilities (CR 702) as Oracle text prints them.
 module Parun.Oracle.Keyword where
 
+import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -53,7 +54,9 @@ abilities :: Text.Text -> Map.Map Keyword.Keyword Natural.Natural -> [[Text.Text
 abilities self keywords =
   let instances = concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList keywords)
       (protections, others) = List.partition isProtection instances
-   in fmap (printed self) others <> [protectionLine self protections | not (null protections)]
+   in fmap (printed self) others <> do
+        Monad.guard (not (null protections))
+        pure (protectionLine self protections)
 
 -- | Whether the keyword is a protection (CR 702.16).
 isProtection :: Keyword.Keyword -> Bool
@@ -93,7 +96,9 @@ printed self keyword = case keyword of
         options -> do
           before <- Cost.cost self (keywordWord self) (Equip.cost e)
           choices <- traverse (fmap fst . Cost.paymentChoice self (keywordWord self)) options
-          let shared = [before | not (null (Cost.Type.components (Equip.cost e))) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (Equip.cost e))]
+          let shared = do
+                Monad.guard (not (null (Cost.Type.components (Equip.cost e))) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (Equip.cost e)))
+                [before]
           [Text.pack "Equip\8212" <> Prose.sentence (Text.intercalate (Text.pack ", ") (shared <> choices))]
       -- CR 602.5b: its own sentence, after "Equip {0}" (Leather Armor) or the
       -- cost's (Shredder's Armor).
@@ -368,7 +373,9 @@ family f = case f of
   KeywordFamily.BandsWithOther -> [Text.pack "all \"bands with other\" abilities"]
   _ ->
     let name = Text.pack (show f)
-     in [Text.toLower name | Text.length (Text.filter Char.isUpper name) == 1]
+     in do
+          Monad.guard (Text.length (Text.filter Char.isUpper name) == 1)
+          pure (Text.toLower name)
 
 -- | A keyword counting a printed number: "Mobilize 3".
 counted :: String -> KeywordCount.KeywordCount keyword -> [Text.Text]
@@ -523,7 +530,7 @@ standalone =
 -- name: one per basic land type (CR 702.14a, CR 305.6). Apart from
 -- 'standalone', which holds the keywords the codec writes as a bare tag.
 landwalks :: [Keyword.Keyword]
-landwalks = [Keyword.Landwalk (Filter.Type.HasSubtype subtype) | subtype <- [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]]
+landwalks = fmap (\subtype -> Keyword.Landwalk (Filter.Type.HasSubtype subtype)) [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
 
 -- | The keywords 'printed' answers for with a number alone, each as the
 -- function from it: "Crew 3". Backup is not among them: which keywords it

@@ -868,7 +868,11 @@ leaf before entry closed
 libraryOrder :: (Eq a) => [a] -> [a] -> [a] -> [a]
 libraryOrder before entry closed =
   let stayed = filter (\x -> elem x before || notElem x entry) closed
-      taken = [(i, x) | (i, x) <- zip [0 :: Int ..] before, notElem x entry, notElem x closed]
+      taken = do
+        (i, x) <- zip [0 :: Int ..] before
+        Monad.guard (notElem x entry)
+        Monad.guard (notElem x closed)
+        pure (i, x)
    in putBackAt stayed taken
 
 -- A library the WHOLE action is reversed over, CR 734.1's last sentence still
@@ -877,7 +881,7 @@ libraryOrder before entry closed =
 -- caller. Where the membership is unchanged this is `since` itself.
 restoredOrder :: (Eq a) => [a] -> [a] -> [a]
 restoredOrder snapshot since =
-  putBackAt (filter (`elem` snapshot) since) [(i, x) | (i, x) <- zip [0 :: Int ..] snapshot, notElem x since]
+  putBackAt (filter (`elem` snapshot) since) (filter (\(i, x) -> notElem x since) (zip [0 :: Int ..] snapshot))
 
 -- Each card at its index, in ascending order of index.
 putBackAt :: [a] -> [(Int, a)] -> [a]

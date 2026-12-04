@@ -232,7 +232,7 @@ extrapolateBoard s registry picks = do
   dragon <- S.printingOf s registry "Hoarding Dragon"
   let printings = [signInBlood, miasma, dragon]
       (board, spellId) = S.handOne spell (S.landsFor swamp S.alice 2 S.threePlayerGame)
-  pure (stockPool [(printings !! i, n) | (i, n) <- picks] board, spellId, (signInBlood, miasma, dragon))
+  pure (stockPool (fmap (\(i, n) -> (printings !! i, n)) picks) board, spellId, (signInBlood, miasma, dragon))
 
 -- The id a printing was interned under, if it was.
 printingIdIn :: Printing.Printing -> GameState.GameState -> Maybe PrintingId.PrintingId
@@ -284,7 +284,13 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
                 Prompt.ChooseAction _ _ actions -> Action.Play plainsId Nothing <$ State.put actions
                 _ -> pure (S.identityAnswer p)
               ((_, played), offered) = State.runState (Engine.runGame answer wished (Engine.priorityDecision Nothing LoopTrail.empty)) []
-           in (fmap ObjectView.object (PlayerView.Type.battlefield (PlayerView.viewFor S.bob played)), length [() | Action.Play {} <- offered])
+           in ( fmap ObjectView.object (PlayerView.Type.battlefield (PlayerView.viewFor S.bob played)),
+                length
+                  ( do
+                      Action.Play {} <- offered
+                      pure ()
+                  )
+              )
         (one, offeredOne) = playing [(island, 1)]
         (three, offeredThree) = playing [(island, 1), (forest, 1), (swamp, 1)]
     Spec.assertEqWith s "CR 400.11a: bob sees the same ids on either board" one three
@@ -636,7 +642,10 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         overToken = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing) :| [MergeComponent.OfToken pikerPrinting]))) g2
         creature = Filter.HasCardType CardType.Creature
         wishing parent = snd (Engine.runGamePure exercising (Setup.subgameStateFrom S.alice parent) (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand creature True Set.empty Nothing) mergedId S.alice))
-    let reported = [(fmap (S.nameOf . Printing.card) (Game.printingOfObject oid (wishing merged)), change) | c <- Foldable.toList (Ante.ownershipChanges (wishing merged)), let oid = OwnershipChange.object c; change = (OwnershipChange.startingOwner c, OwnershipChange.owner c)]
+    let reported = do
+          c <- Foldable.toList (Ante.ownershipChanges (wishing merged))
+          let oid = OwnershipChange.object c; change = (OwnershipChange.startingOwner c, OwnershipChange.owner c)
+          pure (fmap (S.nameOf . Printing.card) (Game.printingOfObject oid (wishing merged)), change)
     Spec.assertEqWith s "CR 108.3/730.4a: each card keeps its own identity, so only the Piker is bob's to begin" reported [(Just (S.nameOf (Printing.card piker)), (S.bob, S.alice))]
     Spec.assertEqWith s "CR 731.3: both of the merged permanent's cards arrive in her subgame hand" (List.sort (printingsIn Zone.Hand S.alice (wishing merged))) (List.sort [cubwarden, piker])
     Spec.assertEqWith s "CR 731.2d: a token on top makes it a token, and no card is brought in" (printingsIn Zone.Hand S.alice (wishing tokenTopped)) []
@@ -684,7 +693,9 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           Prompt.RandomFirstPlayer _ -> S.alice
           _ -> S.castAnswer p
         after = snd (Engine.runGamePure answer before Engine.priorityLoop)
-        leftTheGame = [LeftTheGame.object l | GameEvent.LeftTheGame l <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn after)))]
+        leftTheGame = do
+          GameEvent.LeftTheGame l <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn after)))
+          pure (LeftTheGame.object l)
         hanweirIn zone = filter (`elem` [battlements, garrison]) (printingsIn zone S.alice after)
     -- The gameplay-level claims, first.
     Spec.assertEqWith s "CR 713.8/730.5: both of Hanweir's cards come back to her main-game library" (List.sort (hanweirIn Zone.Library)) (List.sort [battlements, garrison])
@@ -1091,7 +1102,10 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           _ -> S.castAnswer p
         after = snd (Engine.runGamePure answer traded Engine.priorityLoop)
     let report = Ante.ownershipChanges after
-        reportFor printing = [(OwnershipChange.startingOwner c, OwnershipChange.owner c) | c <- Foldable.toList report, Game.printingOfObject (OwnershipChange.object c) after == Just printing]
+        reportFor printing = do
+          c <- Foldable.toList report
+          Monad.guard (Game.printingOfObject (OwnershipChange.object c) after == Just printing)
+          pure (OwnershipChange.startingOwner c, OwnershipChange.owner c)
     Spec.assertEqWith s "CR 108.3 the report names bob as the Sign in Blood's first owner and alice as its owner" (reportFor signInBlood) [(S.bob, S.alice)]
     Spec.assertEqWith s "and the Efreet the other way" (reportFor efreet) [(S.alice, S.bob)]
     Spec.assertEqWith s "CR 407.2 and alice, who won the subgame, took bob's subgame ante card" (reportFor mountain) [(S.bob, S.alice)]
@@ -1328,7 +1342,10 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         settled = S.runPure S.identityAnswer resolved Engine.settleForPriority
         resolveAll gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll (S.runPure S.identityAnswer gs Stack.resolveTop)
         after = resolveAll settled
-        handPT name gs = [S.powerToughnessOf oid gs | oid <- Game.zoneMembers Zone.Hand S.alice gs, fmap S.nameOf (Game.cardOf oid gs) == Just name]
+        handPT name gs = do
+          oid <- Game.zoneMembers Zone.Hand S.alice gs
+          Monad.guard (fmap S.nameOf (Game.cardOf oid gs) == Just name)
+          pure (S.powerToughnessOf oid gs)
     Spec.assertEqWith s "CR 608.2c bob chose Anafenza and Ambassador Laquatus" (namesIn Zone.Hand S.alice resolved) (turtleNames ["Ambassador Laquatus", "Anafenza, the Foremost"])
     Spec.assertEqWith s "CR 603.2 Volatile Rift triggered once, for the card from her library" (length (TurnRegisters.stack (GameState.turn settled))) 1
     Spec.assertEqWith s "and Anafenza perpetually got +2/+0 for the Rift's two colors" (handPT (CardName.MkCardName (Text.pack "Anafenza, the Foremost")) after) [Just (6, 4)]

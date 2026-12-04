@@ -2,6 +2,7 @@
 
 module Parun.Play.OpponentSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.List as List
 import qualified GHC.Stack as Stack
@@ -52,7 +53,17 @@ spec s = Spec.describe s "Parun.Play.Opponent" $ do
     Spec.it s "weighs balanced as the neutral weights, every persona apart" $ do
       let personas = [minBound .. maxBound] :: [Persona.Persona]
       Spec.assertEq s (Opponent.weightsOf Persona.MkBalanced) Weights.neutral
-      Spec.assertBool s (and [Opponent.weightsOf x /= Opponent.weightsOf y | x <- personas, y <- personas, x /= y]) "every persona weighed apart"
+      Spec.assertBool
+        s
+        ( and
+            ( do
+                x <- personas
+                y <- personas
+                Monad.guard (x /= y)
+                pure (Opponent.weightsOf x /= Opponent.weightsOf y)
+            )
+        )
+        "every persona weighed apart"
 
   Spec.describe s "named" $ do
     Spec.it s "reads each difficulty and persona back by its name, every name apart" $ do

@@ -178,9 +178,16 @@ describe naming view o =
         t <- ProjectedCharacteristics.toughness c
         pure (Text.pack (" " <> show p <> "/" <> show t))
       status =
-        [Text.pack "tapped" | ObjectView.tapped o == TapState.Tapped]
-          <> [Text.pack (show (ObjectView.damage o) <> " damage") | ObjectView.damage o > 0]
-          <> [counters n kind | (kind, n) <- Map.toList (ObjectView.counters o), n > 0]
+        do
+          Monad.guard (ObjectView.tapped o == TapState.Tapped)
+          pure (Text.pack "tapped")
+          <> do
+            Monad.guard (ObjectView.damage o > 0)
+            pure (Text.pack (show (ObjectView.damage o) <> " damage"))
+          <> do
+            (kind, n) <- Map.toList (ObjectView.counters o)
+            Monad.guard (n > 0)
+            pure (counters n kind)
       targeting = case ObjectView.targets o of
         [] -> Text.empty
         targets -> Text.pack " targeting " <> listing (fmap (recipientName naming view) targets)
@@ -205,12 +212,12 @@ stackedText view source stacked = Maybe.listToMaybe $ case stacked of
     -- where that keyword mints no other activated ability; reconfigure's two
     -- (CR 702.151a) are not told apart by it.
     keyworded activated =
-      [ text
-      | Just k <- [ActivatedAbility.keyword activated],
-        let minted = Engine.Keyword.expansionOf k,
-        length (KeywordExpansion.fromHand minted <> KeywordExpansion.fromGraveyard minted <> KeywordExpansion.onBattlefield minted 1) == 1,
+      do
+        Just k <- [ActivatedAbility.keyword activated]
+        let minted = Engine.Keyword.expansionOf k
+        Monad.guard (length (KeywordExpansion.fromHand minted <> KeywordExpansion.fromGraveyard minted <> KeywordExpansion.onBattlefield minted 1) == 1)
         text <- Oracle.Keyword.printed name k
-      ]
+        pure text
     creature = any (isA CardType.Creature) (source >>= (`Map.lookup` objects view))
 
 -- | CR 708.2a: a face-down object has no name, and a hidden one shows none;
@@ -251,13 +258,20 @@ details :: Naming.Naming -> (CardName.CardName -> Either InvalidCorpus.InvalidCo
 details naming lookUp view o = do
   looked <- traverse lookUp (Set.toList names)
   let faces = concatMap (filter ((`Set.member` names) . Face.name) . Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
-      oracle f = [CardName.unwrap (Face.name f) <> Text.pack ":" | length faces > 1] <> foldMap Text.lines (Face.oracleText f)
+      oracle f =
+        ( do
+            Monad.guard (length faces > 1)
+            pure (CardName.unwrap (Face.name f) <> Text.pack ":")
+        )
+          <> foldMap Text.lines (Face.oracleText f)
   pure $
     [describe naming view o]
       <> foldMap characteristicLines (ObjectView.characteristics o)
       <> foldMap (\f -> Text.pack "Face down. You may look at it:" : characteristicLines f) (ObjectView.face o)
       <> foldMap (\amount -> [Text.pack "Foretell cost: its mana cost reduced by " <> manaCost amount]) (ObjectView.foretellCostReduction o)
-      <> [Text.pack "Counters: " <> Text.intercalate (Text.pack ", ") (fmap counted (Map.toList (ObjectView.counters o))) | not (Map.null (ObjectView.counters o))]
+      <> do
+        Monad.guard (not (Map.null (ObjectView.counters o)))
+        pure (Text.pack "Counters: " <> Text.intercalate (Text.pack ", ") (fmap counted (Map.toList (ObjectView.counters o))))
       <> foldMap oracle faces
   where
     names = cardNames o
@@ -268,13 +282,17 @@ details naming lookUp view o = do
 -- (Parun.Engine.Subtype.inPrintedOrder).
 characteristicLines :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
 characteristicLines c =
-  [Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c)) | not (null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c)]
+  do
+    Monad.guard (not (null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c))
+    pure (Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c)))
     <> [Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)]
     <> foldMap (\(p, t) -> [Text.pack (show p <> "/" <> show t)]) ((,) <$> ProjectedCharacteristics.power c <*> ProjectedCharacteristics.toughness c)
     <> foldMap (\l -> [Text.pack "Loyalty " <> loyalty l]) (ProjectedCharacteristics.loyalty c)
     <> foldMap (\d -> [Text.pack ("Defense " <> show (Defense.unwrap d))]) (ProjectedCharacteristics.defense c)
   where
-    title = [Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c))) | not (Set.null (ProjectedCharacteristics.names c))]
+    title = do
+      Monad.guard (not (Set.null (ProjectedCharacteristics.names c)))
+      [Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c)))]
     supertypes = fmap Oracle.Filter.supertypeWord (Set.toList (ProjectedCharacteristics.supertypes c))
     types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
     subtypes = fmap Subtype.subtypeWord (Subtype.inPrintedOrder c)
@@ -477,14 +495,15 @@ knownName view oid = case Map.lookup oid (objects view) of
 snapshots :: PlayerView.PlayerView -> Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics
 snapshots view =
   Map.fromList
-    [ shown
-    | happened <- fmap LoggedEvent.event (witnessed view),
-      shown <- case happened of
-        GameEvent.Moved m -> [(oid, Moved.characteristics m) | oid <- ZoneChange.departed (Moved.change m) : Foldable.toList (Moved.arrivals m)]
-        GameEvent.Looked l -> [(Looked.card l, Looked.characteristics l)]
-        GameEvent.Revealed r -> [(Revealed.card r, Revealed.characteristics r)]
-        _ -> []
-    ]
+    ( do
+        happened <- fmap LoggedEvent.event (witnessed view)
+        shown <- case happened of
+          GameEvent.Moved m -> fmap (\oid -> (oid, Moved.characteristics m)) (ZoneChange.departed (Moved.change m) : Foldable.toList (Moved.arrivals m))
+          GameEvent.Looked l -> [(Looked.card l, Looked.characteristics l)]
+          GameEvent.Revealed r -> [(Revealed.card r, Revealed.characteristics r)]
+          _ -> []
+        pure shown
+    )
 
 -- | The entries the view says the seat witnessed, last turn's and this
 -- turn's, oldest first.
@@ -553,11 +572,11 @@ announced naming reader view logged = case LoggedEvent.event logged of
   _ -> []
   where
     toldOf oid what =
-      [ Text.unwords [what, Text.pack "targets", recipientTo naming reader view (BecameTarget.targeted b)] <> Text.pack "."
-      | GameEvent.BecameTarget b <- fmap LoggedEvent.event (witnessed view),
-        BecameTarget.source b == oid,
-        BecameTarget.kind b /= StackObjectKind.TriggeredAbility
-      ]
+      do
+        GameEvent.BecameTarget b <- fmap LoggedEvent.event (witnessed view)
+        Monad.guard (BecameTarget.source b == oid)
+        Monad.guard (BecameTarget.kind b /= StackObjectKind.TriggeredAbility)
+        pure (Text.unwords [what, Text.pack "targets", recipientTo naming reader view (BecameTarget.targeted b)] <> Text.pack ".")
 
 -- | A run of one player's mana abilities (CR 605.1a): the player and the
 -- names of the abilities' sources.
@@ -697,7 +716,13 @@ event naming reader view logged = case LoggedEvent.event logged of
   GameEvent.ArrivedUnseen {} -> Nothing
   GameEvent.DamagePrevented p ->
     said
-      [ Text.intercalate (Text.pack " and ") [Text.pack (show n <> " damage ") <> name source <> Text.pack " would deal to " <> recipient r | (source, toward) <- Map.toList (DamagePrevented.amounts p), (r, n) <- Map.toList toward],
+      [ Text.intercalate
+          (Text.pack " and ")
+          ( do
+              (source, toward) <- Map.toList (DamagePrevented.amounts p)
+              (r, n) <- Map.toList toward
+              pure (Text.pack (show n <> " damage ") <> name source <> Text.pack " would deal to " <> recipient r)
+          ),
         Text.pack "is prevented"
       ]
   GameEvent.SpellCopied c -> said [acts naming reader (SpellWasCopied.player c) "copies", name (SpellWasCopied.copy c)]
@@ -759,7 +784,12 @@ event naming reader view logged = case LoggedEvent.event logged of
   where
     name = named view
     -- A triggered ability on the stack by its source, which outlasts it.
-    triggeredBy oid = case [source | GameEvent.AbilityTriggered t <- fmap LoggedEvent.event (witnessed view), AbilityTriggered.stackObject t == Just oid, TriggerSource.OfObject source <- [AbilityTriggered.source t]] of
+    triggeredBy oid = case ( do
+                               GameEvent.AbilityTriggered t <- fmap LoggedEvent.event (witnessed view)
+                               Monad.guard (AbilityTriggered.stackObject t == Just oid)
+                               TriggerSource.OfObject source <- [AbilityTriggered.source t]
+                               pure source
+                           ) of
       source : _ -> name source <> Text.pack "'s ability"
       [] -> name oid
     said parts = Just (Text.unwords parts <> Text.pack ".")
@@ -922,11 +952,11 @@ result naming reader r = case r of
 -- effect (CR 104.3e).
 departures :: Naming.Naming -> Maybe PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
 departures naming reader gs =
-  [ subject naming reader pid <> how pid departure p
-  | pid <- GameState.seating gs,
-    Just p <- [Map.lookup pid (GameState.players gs)],
+  do
+    pid <- GameState.seating gs
+    Just p <- [Map.lookup pid (GameState.players gs)]
     Status.Departed departure <- [Player.status p]
-  ]
+    pure (subject naming reader pid <> how pid departure p)
   where
     how pid departure p = case departure of
       Departure.Conceded -> Text.pack " conceded."

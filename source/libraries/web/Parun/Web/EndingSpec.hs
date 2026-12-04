@@ -26,7 +26,7 @@ spec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n
 spec s = Spec.describe s "Parun.Web.Ending" $ do
   Spec.describe s "verdictOf" $ do
     Spec.it s "CR 104.2c: a team's win is each member's, and names the team at a shared screen" $ do
-      let teams = Teams.MkTeams (Map.fromList [(PlayerId.MkPlayerId k, TeamId.MkTeamId n) | (k, n) <- [(0, 0), (1, 0), (2, 1), (3, 1)]])
+      let teams = Teams.MkTeams (Map.fromList (fmap (\(k, n) -> (PlayerId.MkPlayerId k, TeamId.MkTeamId n)) [(0, 0), (1, 0), (2, 1), (3, 1)]))
           gs :: GameState.GameState
           gs = Setup.gameWith GameSettings.plain {GameSettings.teams = teams} (NonEmpty.fromList (fmap PlayerId.MkPlayerId [0 .. 3]))
           won :: Either () (Result.Result, GameState.GameState)
@@ -104,7 +104,7 @@ spec s = Spec.describe s "Parun.Web.Ending" $ do
 
     Spec.it s "labels the turns between the start and the end at a round step" $ do
       let lives = [(PlayerId.MkPlayerId 0, 20 :: Integer), (PlayerId.MkPlayerId 1, 20)]
-          page = Html.toText (Ending.view Wording.unnamed True ending {Ending.trail = [(turn, lives) | turn <- [1 .. 15]]})
+          page = Html.toText (Ending.view Wording.unnamed True ending {Ending.trail = fmap (\turn -> (turn, lives)) [1 .. 15]})
           axis x said' = Text.pack ("<text class=\"axis\" x=\"" <> show (x :: Integer) <> "\" y=\"136\" text-anchor=\"middle\" dominant-baseline=\"middle\">" <> said' <> "</text>")
       -- Fifteen samples over 320: turn 5's is the fifth, turn 10's the tenth.
       Spec.assertBool s (Text.isInfixOf (axis 91 "5" <> axis 205 "10" <> Text.pack "<text class=\"axis\" x=\"320\"") page) "turns 5 and 10"

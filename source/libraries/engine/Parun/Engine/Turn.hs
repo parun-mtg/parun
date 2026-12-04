@@ -1,5 +1,6 @@
 module Parun.Engine.Turn where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -145,7 +146,9 @@ isActive gs = sharesTurn gs (TurnRegisters.activePlayer (GameState.turn gs))
 -- number; that one turn outside Grand Melee.
 runningTurns :: GameState.GameState -> [(PlayerId.PlayerId, Phase.Phase)]
 runningTurns gs =
-  [(TurnRegisters.activePlayer (GameState.turn gs), TurnRegisters.phase (GameState.turn gs)) | null (GameState.turnMarkers gs) || Maybe.isJust (workedMarker gs)]
+  do
+    Monad.guard (null (GameState.turnMarkers gs) || Maybe.isJust (workedMarker gs))
+    pure (TurnRegisters.activePlayer (GameState.turn gs), TurnRegisters.phase (GameState.turn gs))
     <> fmap (\r -> (TurnRegisters.activePlayer r, TurnRegisters.phase r)) (Map.elems (GameState.parkedTurns gs))
 
 -- | CR 807.4b: the Grand Melee marker whose turn is GameState.turn --
@@ -214,11 +217,12 @@ drawsThisTurn gs
       | otherwise = Seq.replicate (n - Seq.length tags) (Maybe.fromMaybe (EventGroup.MkEventGroup 0) (Seq.lookup 0 tags)) <> tags
     drewIn pid r =
       Seq.fromList
-        [ LoggedEvent.group logged
-        | logged <- Foldable.toList (TurnRegisters.events r),
-          GameEvent.Drew drew <- [LoggedEvent.event logged],
-          Drew.player drew == pid
-        ]
+        ( do
+            logged <- Foldable.toList (TurnRegisters.events r)
+            GameEvent.Drew drew <- [LoggedEvent.event logged]
+            Monad.guard (Drew.player drew == pid)
+            pure (LoggedEvent.group logged)
+        )
 
 -- | CR 602.2: every activated ability begun this turn, oldest first.
 activationsThisTurn :: GameState.GameState -> Seq.Seq PastActivation.PastActivation
@@ -775,7 +779,9 @@ beforeStep target gs =
 -- A comprehension rather than a case, so there is no fallthrough arm for a new
 -- GameEvent constructor to fall into.
 stepsBegun :: GameState.GameState -> [Phase.Phase]
-stepsBegun gs = [phase | GameEvent.StepBegan (StepBegan.MkStepBegan phase _) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))]
+stepsBegun gs = do
+  GameEvent.StepBegan (StepBegan.MkStepBegan phase _) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
+  pure phase
 
 -- CR 500.1: how many times the step or phase this selector names has begun
 -- this turn. A stepped phase begins as its first step does (phaseBeginningAt),

@@ -373,8 +373,17 @@ exchange lookUp page seatRef leave concede request = do
     -- watched board drawn afresh to show it; every other tap dropped.
     keepLevel = do
       dropped <- Browser.flush page
-      Monad.forM_ (Maybe.listToMaybe (reverse [l | Screen.MkQuestion (Web.Question.MkLevel l) <- dropped])) $ \l ->
-        IORef.modifyIORef' seatRef $ \st -> st {Seat.level = l, Seat.watched = Nothing}
+      Monad.forM_
+        ( Maybe.listToMaybe
+            ( reverse
+                ( do
+                    Screen.MkQuestion (Web.Question.MkLevel l) <- dropped
+                    pure l
+                )
+            )
+        )
+        $ \l ->
+          IORef.modifyIORef' seatRef $ \st -> st {Seat.level = l, Seat.watched = Nothing}
     untilReady = Browser.next page >>= \(event, _) -> Monad.unless (event == Screen.MkQuestion Web.Question.MkReady) untilReady
     -- The screen last drawn carried onto the request (Web.Question.replaced).
     answer pending = do
@@ -532,7 +541,7 @@ breath :: Double
 breath = 0.1
 
 message :: [Text.Text] -> Html.Html msg
-message said = Element.el "main" ["message"] [] [Element.el "p" [] [] [Html.text t] | t <- said]
+message said = Element.el "main" ["message"] [] (fmap (\t -> Element.el "p" [] [] [Html.text t]) said)
 
 -- | While the registry builds and the game deals: the match-up, each seat's
 -- deck by its name and list, and a spinner.

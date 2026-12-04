@@ -77,7 +77,12 @@ inert :: Html a -> Html b
 inert html = case html of
   MkText t -> MkText t
   MkElement node ->
-    let kept = Seq.fromList [Attribute.MkProperty name value | Attribute.MkProperty name value <- Foldable.toList (attributes node)]
+    let kept =
+          Seq.fromList
+            ( do
+                Attribute.MkProperty name value <- Foldable.toList (attributes node)
+                pure (Attribute.MkProperty name value)
+            )
         disabled = Text.pack "disabled"
         control = tag node `elem` fmap Text.pack ["button", "input", "select", "textarea"]
         already = any (\attribute -> case attribute of Attribute.MkProperty name _ -> name == disabled; Attribute.MkOn _ _ -> False) kept
@@ -177,4 +182,9 @@ propertyOf name = Foldable.foldl' (\found attribute -> case attribute of Attribu
 elements :: Text.Text -> Html msg -> [Html msg]
 elements name html = case html of
   MkText _ -> []
-  MkElement node -> [html | tag node == name] <> foldMap (elements name) (childList (children node))
+  MkElement node ->
+    ( do
+        Monad.guard (tag node == name)
+        pure html
+    )
+      <> foldMap (elements name) (childList (children node))

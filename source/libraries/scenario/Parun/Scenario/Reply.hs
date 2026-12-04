@@ -7,6 +7,7 @@
 module Parun.Scenario.Reply where
 
 import Control.Monad ((>=>))
+import qualified Control.Monad as Monad
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -494,7 +495,12 @@ shapeOf prompt = case prompt of
   Prompt.ChooseTurnUpAttachment {} -> viaCodec Codec.OptionalDecision.codec
   -- CR 734.1: at CR 601.2b's announcement, one past the offer is its
   -- withdrawal, the unpayable cost (Parun.Play.Protocol.withdrawalOf).
-  Prompt.ChooseCost _ _ _ offered _ step -> indexed (offered <> [CandidateCost.unpayable | step == CostStep.Announcement])
+  Prompt.ChooseCost _ _ _ offered _ step ->
+    indexed
+      ( offered <> do
+          Monad.guard (step == CostStep.Announcement)
+          pure CandidateCost.unpayable
+      )
   Prompt.ChoosePlayPermission {} -> maybeOf (pairOf object (viaCodec Codec.CastFromZone.codec))
   Prompt.ChooseHeldPermission _ _ _ offered -> indexed (NonEmpty.toList offered)
   Prompt.OrderCostComponents {} -> list natural

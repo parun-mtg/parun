@@ -105,7 +105,11 @@ says :: Card.Card -> CardName.CardName -> Text.Text -> Bool
 says card name text =
   Maybe.isJust (render card) && any (any null . leftovers name text . faceAbilities) named
   where
-    named = [face | Just faces <- [renderable card], face <- NonEmpty.toList faces, Face.name face == name]
+    named = do
+      Just faces <- [renderable card]
+      face <- NonEmpty.toList faces
+      Monad.guard (Face.name face == name)
+      pure face
 
 -- | The text's pieces left over once each ability has taken the pieces of one
 -- of its wordings, one list per way they can. The face keeps no printed
@@ -179,7 +183,10 @@ described face =
   let self = CardName.unwrap (Face.name face)
       host = do
         word <- Maybe.maybeToList attached
-        slot' <- Face.enchant face <> [TargetSlot.required Pool.Creatures Nothing | null (Face.enchant face)]
+        slot' <-
+          Face.enchant face <> do
+            Monad.guard (null (Face.enchant face))
+            pure (TargetSlot.required Pool.Creatures Nothing)
         -- Free: a later reference leaves out what the enchant ability asks of
         -- the creature's controller (Aquitect's Defenses).
         (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
@@ -192,11 +199,18 @@ described face =
       subtypes = Set.fromList (TypeLine.subtypes (Face.typeLine face))
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
-      spell = [[heading <> stated | stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face), heading <- Text.empty : Trigger.effectWord stated] | Face.spell face /= Face.defaultSpell]
+      spell = do
+        Monad.guard (Face.spell face /= Face.defaultSpell)
+        pure
+          ( do
+              stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
+              heading <- Text.empty : Trigger.effectWord stated
+              pure (heading <> stated)
+          )
       bestowed = any (\k -> case k of Keyword.Type.Bestow _ -> True; _ -> False) (Map.keys (Face.keywords face))
       attached = Continuous.attachedWord subtypes bestowed
       (statics, combat, joint) = Continuous.evasive context attached (Face.enchant face) (Face.staticAbilities face) (Face.combatRestrictions face)
-      each k word xs = [MkDescribed k (show x) (word x) | x <- xs]
+      each k word xs = fmap (\x -> MkDescribed k (show x) (word x)) xs
       grouped k xs = fmap (MkDescribed k (show xs))
    in grouped Keyword (Face.keywords face) (Keyword.abilities self (Face.keywords face))
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
@@ -211,7 +225,9 @@ described face =
         <> each Activated (activated context) (Face.activatedAbilities face)
         <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
-        <> [MkDescribed Unread (show rest) [] | unread]
+        <> do
+          Monad.guard unread
+          pure (MkDescribed Unread (show rest) [])
 
 -- | For each constructor that only abilities with no wording hold (read off
 -- their 'node's, so two types' same-named constructors count as one), how
@@ -222,10 +238,14 @@ blockers :: [Described] -> Map.Map String (Int, Int)
 blockers pool =
   let (unworded, worded) = List.partition (null . wordings) (filter ((/= Unread) . kind) pool)
       seen = foldMap (constructors . node) worded
-      held = [Set.difference (constructors (node a)) seen | a <- unworded]
+      held = fmap (\a -> Set.difference (constructors (node a)) seen) unworded
    in Map.fromListWith
         (\(a, b) (c, d) -> (a + c, b + d))
-        [(name, (if Set.size names == 1 then 1 else 0, 1)) | names <- held, name <- Set.toList names]
+        ( do
+            names <- held
+            name <- Set.toList names
+            pure (name, (if Set.size names == 1 then 1 else 0, 1))
+        )
 
 -- | The constructor names in a value 'show' wrote, its string literals
 -- skipped.
@@ -295,13 +315,23 @@ triggered context creature t
       -- Free: a triggered ability's opening draw leaves out its "you" or keeps
       -- it (Insight), and a draw step's draws "an additional card" (Howling
       -- Mine).
-      kept <- stated : [Text.pack "You " <> Prose.decapitalise stated | Text.isPrefixOf (Text.pack "Draw ") stated]
-      effect <- kept : [Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept | Trigger.drawStep (TriggeredAbility.condition t)]
+      kept <-
+        stated : do
+          Monad.guard (Text.isPrefixOf (Text.pack "Draw ") stated)
+          pure (Text.pack "You " <> Prose.decapitalise stated)
+      effect <-
+        kept : do
+          Monad.guard (Trigger.drawStep (TriggeredAbility.condition t))
+          pure (Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept)
       let named' = Text.isPrefixOf (Target.self after) effect && Target.self after /= Text.pack "it"
       -- An ability word heads an ability whose effect ends in its condition
       -- (Old-Growth Educator's Infusion), as it heads an intervening "if".
       worded <- if Text.null gate then trailingWord effect else [word]
-      heading <- worded : [opened | Text.null worded, opened <- Trigger.openingWord (Trigger.opening e) <> Trigger.effectWord effect]
+      heading <-
+        worded : do
+          Monad.guard (Text.null worded)
+          opened <- Trigger.openingWord (Trigger.opening e) <> Trigger.effectWord effect
+          pure opened
       [heading <> Trigger.opening e <> gate <> Text.pack ", " <> (if named' then effect else Prose.decapitalise effect)]
   | otherwise = []
 
@@ -314,12 +344,12 @@ trailingWord effect = case conditions of
   _ -> concatMap Trigger.abilityWord conditions
   where
     conditions =
-      [ c
-      | joint <- [Text.pack " if ", Text.pack " unless "],
-        let (before, condition) = Text.Extra.breakOnEnd joint effect,
-        not (Text.null before),
+      do
+        joint <- [Text.pack " if ", Text.pack " unless "]
+        let (before, condition) = Text.Extra.breakOnEnd joint effect
+        Monad.guard (not (Text.null before))
         Just c <- [Text.stripSuffix (Text.pack ".") condition]
-      ]
+        pure c
 
 -- | An activated ability: "[Cost]: [Effect.]" (CR 602.1a), and after it the
 -- restrictions on activating it (CR 602.5), "Activate only as a sorcery." An
@@ -341,7 +371,9 @@ activated context a
       -- "{3}, {T}, Sacrifice an artifact or discard a nonland card" (Bullseye,
       -- Death Dealer). A cost of nothing else prints no {0} before it.
       choices <- traverse (fmap (Prose.capitalise . fst) . Cost.paymentChoice (Target.self context) (Target.keyword context) . CostChoice.unwrap) (ActivatedAbility.costChoices a)
-      let shared = [printed | null choices || not (null components) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a))]
+      let shared = do
+            Monad.guard (null choices || not (null components) || maybe False (not . null . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost a)))
+            [printed]
           cost = Text.intercalate (Text.pack ", ") (shared <> choices)
       after <- if any Cost.namesSelf components then [context {Target.self = Text.pack "it"}, context] else [context]
       effect <- Effect.modal after (ActivatedAbility.modal a)
@@ -356,10 +388,10 @@ activated context a
       -- exiling its card from a graveyard (Rot-Curse Rakshasa).
       word <-
         Text.empty
-          : [ Text.pack "Renew \8212 "
-            | elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)) components,
-              elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)
-            ]
+          : do
+            Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)) components)
+            Monad.guard (elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a))
+            pure (Text.pack "Renew \8212 ")
       [word <> cost <> Text.pack ": " <> effect <> rider]
   | otherwise = []
 
@@ -398,5 +430,8 @@ restriction r = case r of
   ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step phase) scope) ->
     fmap (Text.pack . ("during " <>)) (Trigger.step (StepBegins.MkStepBegins phase Nothing scope))
       -- Free: "during any upkeep step" (Tolaria).
-      <> [Text.pack "during any upkeep step" | phase == Phase.Beginning BeginningStep.Upkeep, scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)]
+      <> do
+        Monad.guard (phase == Phase.Beginning BeginningStep.Upkeep)
+        Monad.guard (scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))
+        pure (Text.pack "during any upkeep step")
   _ -> []

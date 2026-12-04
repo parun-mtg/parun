@@ -21,6 +21,7 @@ module Parun.EffectLintSpec where
 -- triggered ability's effects (Card.allEffects only reaches the spell).
 -- whole card written by somebody else and so an independent witness to the
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import Data.List ((\\))
@@ -938,7 +939,13 @@ beginningPhaseOutsideWindow value
   | value == beginningPhaseJson = 1
   | otherwise = case value of
       Value.Array a -> sum (fmap beginningPhaseOutsideWindow (Array.unwrap a))
-      Value.Object o -> sum [beginningPhaseOutsideWindow (Pair.value p) | p <- Object.unwrap o, String.unwrap (Pair.name p) /= Text.pack "window"]
+      Value.Object o ->
+        sum
+          ( do
+              p <- Object.unwrap o
+              Monad.guard (String.unwrap (Pair.name p) /= Text.pack "window")
+              pure (beginningPhaseOutsideWindow (Pair.value p))
+          )
       Value.String _ -> 0
       Value.Null _ -> 0
       Value.Boolean _ -> 0
@@ -1821,10 +1828,17 @@ effectObjectRefs effect =
           ConjureCards.Reference {} -> []
         -- Twilight Diviner's "a copy of one of them" and I Am Never Alone's
         -- "your commander" (CR 702.124e), asked by Resolve.Common.askingObjects.
-        Effect.CreateCopy (CreateCopy.MkCreateCopy _ original _ _ _ _ _ _) -> [([CardFromAmong, ChosenAmong], ref) | CopyOriginal.OfObject ref <- [original]]
+        Effect.CreateCopy (CreateCopy.MkCreateCopy _ original _ _ _ _ _ _) -> do
+          CopyOriginal.OfObject ref <- [original]
+          pure ([CardFromAmong, ChosenAmong], ref)
         -- Volatile Chimera's "choose a card at random" and Olag, Ludevic's
         -- Hubris's "a creature card exiled with it", the original alone.
-        Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject _ _ _) -> [([RandomAmong, ChosenAmong], ref) | CopyOriginal.OfObject ref <- [original]] <> read_ [subject]
+        Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject _ _ _) ->
+          ( do
+              CopyOriginal.OfObject ref <- [original]
+              pure ([RandomAmong, ChosenAmong], ref)
+          )
+            <> read_ [subject]
         Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets _ _ _ _) -> read_ (ref : CardSpec.copyTargetsRefs targets)
         Effect.SetX (SetX.MkSetX _ ref) -> read_ [ref]
         Effect.Replace {} -> []
@@ -1978,7 +1992,11 @@ effectObjectRefs effect =
 -- printed; at an asking one, the combination is one no gameplay test reaches.
 inertChoosers :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [ObjectRef.ObjectRef]
 inertChoosers effect =
-  [ref | (allowed, ref) <- effectObjectRefs effect, Just question <- [questionOf ref], question `notElem` allowed]
+  do
+    (allowed, ref) <- effectObjectRefs effect
+    Just question <- [questionOf ref]
+    Monad.guard (question `notElem` allowed)
+    pure ref
 
 -- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
 -- loop's, a damage instruction's, a destruction's, a shuffle-in's, a
@@ -2109,9 +2127,18 @@ isMeld card = case Card.Type.layout card of
 -- Answers each meld card's name whose counterpart does not name it back.
 unpairedMelds :: [Card.Type.Card] -> [CardName.CardName]
 unpairedMelds cards =
-  let counterparts = Map.fromList [(S.nameOf card, c) | card <- cards, Layout.Meld c <- [Card.Type.layout card]]
+  let counterparts =
+        Map.fromList
+          ( do
+              card <- cards
+              Layout.Meld c <- [Card.Type.layout card]
+              pure (S.nameOf card, c)
+          )
       paired name c = Map.lookup c counterparts == Just name
-   in [name | (name, c) <- Map.toList counterparts, not (paired name c)]
+   in do
+        (name, c) <- Map.toList counterparts
+        Monad.guard (not (paired name c))
+        pure name
 
 -- A MINTED face's own SourceHostFramed filters, for the effect that mints it.
 -- They come through effectFilters -- Effect.Create's arm ends
@@ -2131,7 +2158,10 @@ mintedOwn :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Ty
 mintedOwn effect = Set.fromList $ do
   e <- CardSpec.effectWithNested effect
   (_, face) <- CardSpec.effectMintedFaces e
-  [g | (CardSpec.SourceHostFramed, g) <- CardSpec.cardFilters face]
+  ( do
+      (CardSpec.SourceHostFramed, g) <- CardSpec.cardFilters face
+      pure g
+    )
 
 -- The SourceHostFramed filters a face's resolution effects reach through the
 -- Filter traversal, each effect's minted faces subtracted from that effect's own
@@ -2215,7 +2245,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- graveyard instance is gone by the time its Creatures one is gained.
   Spec.it s "every card's enchant pools nest" $ do
     ps <- S.allPrintings s corpus
-    let lost c = [slot | Modification.LoseEnchant slot <- CardSpec.grantedModifications c]
+    let lost c = do
+          Modification.LoseEnchant slot <- CardSpec.grantedModifications c
+          pure slot
         live c = filter (`notElem` lost c) (CardSpec.enchantSlots c)
         offends c = not (null (live c)) && Maybe.isNothing (Card.poolMeet (fmap TargetSlot.pool (live c)))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
@@ -2497,7 +2529,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- clause leg clashesIn folds in below.
         slotsReadSinglyIn refs = do
           ref <- refs
-          [k | (k, SlotArity.One) <- Map.toList (Resolve.playerRefSlots ref)]
+          ( do
+              (k, SlotArity.One) <- Map.toList (Resolve.playerRefSlots ref)
+              pure k
+            )
         -- The reading side's fifth carrier: a NUMBER. Resolve.quantitySlots'
         -- SlotArity.One entries are exactly the Quantity.AgainstSlot arms, which
         -- aim an inner number at the object a slot names and so reach
@@ -2516,8 +2551,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         readSinglyInQuantities effects = do
           effect <- effects
           quantity <- effectQuantities effect
-          slot <- [k | (k, SlotArity.One) <- Map.toList (Resolve.quantitySlots quantity)]
-          [slot | Just slot /= dealerOf effect]
+          slot <- do
+            (k, SlotArity.One) <- Map.toList (Resolve.quantitySlots quantity)
+            pure k
+          ( do
+              Monad.guard (Just slot /= dealerOf effect)
+              pure slot
+            )
         dealerOf effect = case effect of
           Effect.DealDamage damage -> DealDamage.dealer damage
           _ -> Nothing
@@ -3073,7 +3113,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let viaRefs card = Set.fromList $ do
           (_, ref) <- concatMap effectObjectRefs (CardSpec.cardResolutionEffects card)
-          [g | (CardSpec.SourceHostFramed, g) <- CardSpec.frame CardSpec.SourceHostFramed (CardSpec.objectRefFilters ref)]
+          ( do
+              (CardSpec.SourceHostFramed, g) <- CardSpec.frame CardSpec.SourceHostFramed (CardSpec.objectRefFilters ref)
+              pure g
+            )
         offenders = filter (CardSpec.anyFace (\card -> viaFilters card /= viaRefs card) . Printing.card) ps
     Spec.assertEqWith s "the two ObjectRef traversals agree" (fmap (S.nameOf . Printing.card) offenders) []
     -- The subtraction is PER EFFECT, and this is what says so. Both sides are
@@ -3343,7 +3386,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- Or for a loop member drawn only from Auras that were attached to a
         -- host: Cass, Hand of Vengeance's "Aura cards that were attached to
         -- it".
-        auraLoopSlots face = [ForEach.slot loop | Effect.ForEach loop <- CardSpec.cardResolutionEffects face, attachedAuras (ForEach.ref loop)]
+        auraLoopSlots face = do
+          Effect.ForEach loop <- CardSpec.cardResolutionEffects face
+          Monad.guard (attachedAuras (ForEach.ref loop))
+          pure (ForEach.slot loop)
         attachedAuras ref = case ref of
           ObjectRef.AttachedToBound bound -> requiresAura (AttachedToBound.filter bound)
           _ -> False
@@ -3379,7 +3425,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The rejecting side for a copy token's host: Peacekeeper Avatar's random
     -- host passes, and the same rider chosen by its creator does not.
     peacekeeper <- Printing.card <$> S.printingOf s registry "Peacekeeper Avatar"
-    let peacekeeperCopies = [c | Effect.CreateCopy c <- concatMap CardSpec.cardResolutionEffects (Card.Type.faces peacekeeper)]
+    let peacekeeperCopies = do
+          Effect.CreateCopy c <- concatMap CardSpec.cardResolutionEffects (Card.Type.faces peacekeeper)
+          pure c
         withSelection selection c = case EntryRiders.attachedTo (CreateCopy.riders c) of
           Just (EntryHost.Chosen _ chooser filter_) -> Effect.CreateCopy c {CreateCopy.riders = (CreateCopy.riders c) {EntryRiders.attachedTo = Just (EntryHost.Chosen selection chooser filter_)}}
           _ -> Effect.CreateCopy c
@@ -4166,7 +4214,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- special action off a face-up plane alone.
   Spec.it s "only a plane grants a sorcery-timed special action" $ do
     ps <- S.allPrintings s corpus
-    let grants c = not (null [() | SpecialAction.PerformAsASorcery _ <- Face.specialActions c])
+    let grants c =
+          not
+            ( null
+                ( do
+                    SpecialAction.PerformAsASorcery _ <- Face.specialActions c
+                    pure ()
+                )
+            )
         offends c = grants c && not (Set.member CardType.Plane (TypeLine.types (Face.typeLine c)))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card in the pool but a plane grants a sorcery-timed special action" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4283,7 +4338,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           name <- Set.toList (Card.combinedNames card)
           face <- Maybe.maybeToList (Card.faceNamed name card)
           pure (name, face)
-        held = Map.fromListWith (flip (<>)) [(Face.name face, [face]) | card <- cards, face <- alternativesOf card]
+        held =
+          Map.fromListWith
+            (flip (<>))
+            ( do
+                card <- cards
+                face <- alternativesOf card
+                pure (Face.name face, [face])
+            )
         shared = do
           (name, faces) <- Map.toList held
           case (Map.lookup name owned, faces) of
@@ -4291,7 +4353,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Nothing, first : rest) -> fmap (\face -> (face, first)) rest
             (Nothing, []) -> []
         unprinted face = face {Face.oracleText = fmap (Text.strip . Normalise.withoutReminders) (Face.oracleText face)}
-        offenders = [Face.name alternative | (alternative, real) <- shared, unprinted alternative /= unprinted real]
+        offenders = do
+          (alternative, real) <- shared
+          Monad.guard (unprinted alternative /= unprinted real)
+          pure (Face.name alternative)
     Spec.assertBool s (any (`Map.member` owned) (Map.keys held)) "the pool has an alternative face named for a card"
     Spec.assertBool s (any ((> 1) . length) (Map.elems (Map.withoutKeys held (Map.keysSet owned)))) "and one two cards share"
     Spec.assertEqWith s "every such face restates its card" offenders []
@@ -4475,7 +4540,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let restate exception = case exception of
           CopyException.SetPowerToughness _ -> CopyException.SetPowerToughness CopyPowerToughness.Own
           _ -> exception
-        restated = [Effect.CreateCopy e {CreateCopy.exceptions = fmap restate (CreateCopy.exceptions e)} | Effect.CreateCopy e <- concatMap CardSpec.cardAuthoredEffects (Card.Type.faces (Printing.card geometry))]
+        restated = do
+          Effect.CreateCopy e <- concatMap CardSpec.cardAuthoredEffects (Card.Type.faces (Printing.card geometry))
+          pure (Effect.CreateCopy e {CreateCopy.exceptions = fmap restate (CreateCopy.exceptions e)})
         planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList restated)}
     Spec.assertBool s (not (CardSpec.anyFace ownPowerToughnessOffends (Printing.card geometry))) "the real Applied Geometry is accepted"
     Spec.assertBool s (ownPowerToughnessOffends planted) "a token copy taking its own power and toughness is rejected"
@@ -4624,7 +4691,9 @@ thatCombatPhaseOffends card =
       armedAfter effect = case effect of
         Effect.ArmDelayedTrigger arm | Onset.FromThatCombatPhase anchor <- ArmDelayedTrigger.onset arm -> [anchor]
         _ -> []
-      during = [PhaseAnchor.ThisPhase | CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase") card /= 0]
+      during = do
+        Monad.guard (CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase") card /= 0)
+        [PhaseAnchor.ThisPhase]
    in any (\anchor -> not (any (addsCombatAfter anchor) effects)) (during <> foldMap armedAfter effects)
 
 -- CR 611.2a: a "during X's next turn" duration arms a window that
@@ -4796,11 +4865,19 @@ hiddenMoveCountOffendsIn effects encoded = any (\slot -> FilterPositionLintSpec.
 -- a revealed slot's.
 hiddenMoveSlots :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [SlotName.SlotName]
 hiddenMoveSlots effects =
-  let revealed = [slot | Effect.Reveal r <- effects, Just slot <- [Reveal.slot r]]
+  let revealed = do
+        Effect.Reveal r <- effects
+        Just slot <- [Reveal.slot r]
+        pure slot
       unrevealed ref = case ref of
         ObjectRef.InSlot slot -> notElem slot revealed
         _ -> True
-   in [slot | Effect.MoveToZone m <- effects, Game.isHiddenZone (MoveToZone.zone m), unrevealed (MoveToZone.ref m), Just slot <- [MoveToZone.slot m]]
+   in do
+        Effect.MoveToZone m <- effects
+        Monad.guard (Game.isHiddenZone (MoveToZone.zone m))
+        Monad.guard (unrevealed (MoveToZone.ref m))
+        Just slot <- [MoveToZone.slot m]
+        pure slot
 
 -- Scope.OverBound's AsBound reading of a slot, encoded, as a needle.
 asBound :: SlotName.SlotName -> Value.Value
@@ -5111,7 +5188,12 @@ cardMovesOntoGroupUnasked face =
         CardSpec.faceModals face
           <> fmap ActivatedAbility.modal (CardSpec.grantedActivatedAbilities face)
           <> fmap TriggeredAbility.modal (CardSpec.grantedTriggeredAbilities face)
-      targeted = [slot | modal <- modals, mode <- Foldable.toList (Modal.modes modal), (slot, targetSlot) <- Map.toList (Mode.targetSlots mode), SlotCount.plural (TargetSlot.count targetSlot)]
+      targeted = do
+        modal <- modals
+        mode <- Foldable.toList (Modal.modes modal)
+        (slot, targetSlot) <- Map.toList (Mode.targetSlots mode)
+        Monad.guard (SlotCount.plural (TargetSlot.count targetSlot))
+        pure slot
       plural = Set.fromList (targeted <> concatMap boundPlurally effects)
       unasked kinds = case kinds of
         MovedKinds.Every -> False

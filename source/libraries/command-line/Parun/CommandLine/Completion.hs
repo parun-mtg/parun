@@ -86,20 +86,36 @@ within formats command = go 0
       _ -> False
     -- The option a long name means, as GetOpt reads one: the name exactly,
     -- else the one option it begins the name of.
-    longOption named = case [option | option@(GetOpt.Option _ ls _ _) <- Command.options command, elem named ls] of
+    longOption named = case ( do
+                                option@(GetOpt.Option _ ls _ _) <- Command.options command
+                                Monad.guard (elem named ls)
+                                pure option
+                            ) of
       option : _ -> Just option
-      [] -> case [option | option@(GetOpt.Option _ ls _ _) <- Command.options command, any (List.isPrefixOf named) ls] of
+      [] -> case ( do
+                     option@(GetOpt.Option _ ls _ _) <- Command.options command
+                     Monad.guard (any (List.isPrefixOf named) ls)
+                     pure option
+                 ) of
         [option] -> Just option
         _ -> Nothing
     valueOf (GetOpt.Option _ ls _ _) = Maybe.fromMaybe Value.MkOpaque (Maybe.listToMaybe (Maybe.mapMaybe (`lookup` Command.values command) ls))
-    optionWords = [w | GetOpt.Option cs ls _ _ <- Command.options command, w <- fmap (\c -> ['-', c]) cs <> fmap ("--" <>) ls]
+    optionWords = do
+      GetOpt.Option cs ls _ _ <- Command.options command
+      fmap (\c -> ['-', c]) cs <> fmap ("--" <>) ls
 
 -- | The reply for a word, after this prefix of it, completing to a value,
 -- these the shipped formats.
 answer :: [String] -> Value.Value -> String -> String -> Reply.Reply
 answer formats v prefix word = case v of
   Value.MkFiles -> Reply.MkFiles prefix
-  Value.MkChoices choices -> Reply.MkCandidates [prefix <> choice | choice <- choices, List.isPrefixOf word choice]
+  Value.MkChoices choices ->
+    Reply.MkCandidates
+      ( do
+          choice <- choices
+          Monad.guard (List.isPrefixOf word choice)
+          pure (prefix <> choice)
+      )
   Value.MkFormats -> answer formats (Value.MkChoices formats) prefix word
   Value.MkSeated seats inner -> case break (== '=') word of
     (seat, '=' : after) | elem seat seats -> answer formats inner (prefix <> seat <> "=") after

@@ -4,6 +4,7 @@
 -- goes on from the request pending (Parun.Web.Link.remote).
 module Parun.Web.Rejoin where
 
+import qualified Control.Monad as Monad
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
@@ -65,13 +66,21 @@ view screen =
     [ Element.el "h1" [] [] [Element.string (case side screen of MkHost who -> Text.unpack who <> "\x2019s connection dropped"; MkGuest -> "The connection to the host dropped")],
       Element.keyed "section" ["join-status"] [Element.attr "aria-label" (Text.pack "Connection")] steps
     ]
-      <> [Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p] | p <- Maybe.maybeToList (problem screen)]
+      <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (problem screen))
       <> [Element.button ["give-up"] MkGiveUp [Element.string (case side screen of MkHost _ -> "Give the game up"; MkGuest -> "Home")]]
   where
     -- Each step's boxes are keyed apart, and the host's reply box by its
     -- link: a box kept across steps would keep the text pasted into it.
     box name = [Element.attr "id" (Text.pack name), Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "spellcheck" (Text.pack "false"), Element.on "input" MkTyped]
-    connect label = Element.el "button" ["primary", "connect"] ([Element.attr "type" (Text.pack "button"), Element.on "click" MkConnect] <> [Element.attr "disabled" Text.empty | Text.null (Text.strip (typed screen))]) [Element.string label]
+    connect label =
+      Element.el
+        "button"
+        ["primary", "connect"]
+        ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkConnect] <> do
+            Monad.guard (Text.null (Text.strip (typed screen)))
+            pure (Element.attr "disabled" Text.empty)
+        )
+        [Element.string label]
     steps = case (side screen, code screen) of
       (MkHost _, Nothing) -> [(Text.pack "making", Element.el "p" ["invite-step"] [] [Element.string "Making a new link\x2026"])]
       (MkHost _, Just url) ->

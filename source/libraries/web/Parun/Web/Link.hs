@@ -147,7 +147,13 @@ placeLabels places =
   zipWith
     onTeam
     places
-    (Name.labels [if yours p then (Text.pack "You", Nothing) else (Wording.player Wording.unnamed pid, who p >>= Name.listed) | (n, p) <- zip [0 :: Natural.Type.Natural ..] places, let pid = PlayerId.MkPlayerId n])
+    ( Name.labels
+        ( do
+            (n, p) <- zip [0 :: Natural.Type.Natural ..] places
+            let pid = PlayerId.MkPlayerId n
+            pure (if yours p then (Text.pack "You", Nothing) else (Wording.player Wording.unnamed pid, who p >>= Name.listed))
+        )
+    )
   where
     onTeam p label = case team p of
       Nothing -> label
@@ -170,7 +176,7 @@ deckLabel called pid d = case d of
 encode :: Text.Text -> Message -> Text.Text
 encode build message =
   let (tag, fields) = case message of
-        MkHello name contents -> ("hello", [Value.pair "name" (Value.text t) | t <- Maybe.maybeToList (name >>= Name.onList)] <> [Value.pair "list" (Value.text (DeckList.unnamed c)) | c <- Maybe.maybeToList contents])
+        MkHello name contents -> ("hello", fmap (\t -> Value.pair "name" (Value.text t)) (Maybe.maybeToList (name >>= Name.onList)) <> fmap (\c -> Value.pair "list" (Value.text (DeckList.unnamed c))) (Maybe.maybeToList contents))
         MkMatchup places options -> ("matchup", [Value.pair "seats" (Value.array (fmap place places)), Value.pair "options" (Codec.encode (Common.list (Common.tuple Common.text Common.text)) options)])
         MkReady on -> ("ready", [Value.pair "ready" (Value.boolean on)])
         MkStart seat seen' -> ("start", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "seen" (seenValue seen')])
@@ -268,7 +274,7 @@ seenValue :: Ending.Seen -> Value.Value
 seenValue seen' =
   Value.object
     [ Value.pair "marks" (Codec.encode marks (Map.toAscList (Ending.marks seen'))),
-      Value.pair "logged" (Value.array [Value.array [Codec.encode Codec.PlayerId.codec seat, Value.array (fmap entryValue (Foldable.toList entries))] | (seat, entries) <- Map.toAscList (Ending.logged seen')]),
+      Value.pair "logged" (Value.array (fmap (\(seat, entries) -> Value.array [Codec.encode Codec.PlayerId.codec seat, Value.array (fmap entryValue (Foldable.toList entries))]) (Map.toAscList (Ending.logged seen')))),
       Value.pair "lives" (Codec.encode trail (Foldable.toList (Ending.sampledLives seen')))
     ]
 
@@ -519,7 +525,13 @@ saved build game =
   let seat (name, contents) = Value.object [Value.pair "deck" (Value.text name), Value.pair "list" (Value.text contents)]
       begun = case origin game of
         MkLobby dealt ->
-          let slots sitting = Value.array [Value.integer (toInteger i) | (i, how) <- Map.toList (locals dealt), how == sitting]
+          let slots sitting =
+                Value.array
+                  ( do
+                      (i, how) <- Map.toList (locals dealt)
+                      Monad.guard (how == sitting)
+                      pure (Value.integer (toInteger i))
+                  )
            in [ Value.pair "seats" (Value.array (fmap seat (NonEmpty.toList (seats dealt)))),
                 Value.pair "names" (namesValue (names dealt)),
                 Value.pair "invited" (Value.array (fmap (Value.integer . toInteger) (invited dealt))),
@@ -531,7 +543,7 @@ saved build game =
         MkReplayed game' ->
           [ Value.pair "replay" (Value.text (Route.render (Route.MkReplay Route.MkPlayingOn (replayed game') (position game')))),
             Value.pair "host" (Codec.encode Codec.PlayerId.codec (host game')),
-            Value.pair "fillings" (Value.array [Value.object [Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat'), Value.pair "filling" (Value.text (fillingToken filling))] | (seat', filling) <- Map.toList (fillings game')]),
+            Value.pair "fillings" (Value.array (fmap (\(seat', filling) -> Value.object [Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat'), Value.pair "filling" (Value.text (fillingToken filling))]) (Map.toList (fillings game')))),
             Value.pair "names" (namesValue (seatNames game')),
             Value.pair "clock" (Codec.encode (Common.maybe Common.natural) (minutes game'))
           ]
@@ -539,7 +551,14 @@ saved build game =
         Value.object
           ( [ Value.pair "build" (Value.text build),
               Value.pair "seed" (Value.text (Key.toHex (seed game))),
-              Value.pair "bots" (Value.array [Value.object [Value.pair "slot" (Value.integer (toInteger i)), Value.pair "difficulty" (Value.string (fst (Opponent.difficultyName level))), Value.pair "persona" (Value.string (fst (Opponent.personaName style)))] | (i, (level, style)) <- Map.toList (bots game)])
+              Value.pair
+                "bots"
+                ( Value.array
+                    ( do
+                        (i, (level, style)) <- Map.toList (bots game)
+                        pure (Value.object [Value.pair "slot" (Value.integer (toInteger i)), Value.pair "difficulty" (Value.string (fst (Opponent.difficultyName level))), Value.pair "persona" (Value.string (fst (Opponent.personaName style)))])
+                    )
+                )
             ]
               <> begun
           )

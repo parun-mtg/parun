@@ -329,11 +329,11 @@ spec s registry = Spec.describe s "Meld" $ do
             placed = S.runPure S.identityAnswer resolved Engine.settleForPriority
             after = S.runPure S.identityAnswer placed Stack.resolveTop
             movesBetween from to =
-              [ m
-              | GameEvent.Moved m <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn resolved))),
-                ZoneChange.from (Moved.change m) == from,
-                ZoneChange.to (Moved.change m) == to
-              ]
+              do
+                GameEvent.Moved m <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn resolved)))
+                Monad.guard (ZoneChange.from (Moved.change m) == from)
+                Monad.guard (ZoneChange.to (Moved.change m) == to)
+                pure m
             entries = movesBetween Zone.Exile Zone.Battlefield
             -- CR 400.7: the incarnations the printed "exile them" minted, which
             -- are what the meld then takes out of exile.
@@ -703,9 +703,12 @@ spec s registry = Spec.describe s "Meld" $ do
       Nothing -> Spec.assertFailure s "expected the melding ability to put one permanent onto the battlefield"
       Just meldedId -> do
         let dead = S.runPure S.identityAnswer board (Event.destroy Settle.none Regenerability.Regenerable [meldedId])
-            reported = [(fmap S.nameOf (Game.cardOf oid dead), change) | c <- Foldable.toList (Ante.ownershipChanges dead), let oid = OwnershipChange.object c; change = (OwnershipChange.startingOwner c, OwnershipChange.owner c)]
+            reported = do
+              c <- Foldable.toList (Ante.ownershipChanges dead)
+              let oid = OwnershipChange.object c; change = (OwnershipChange.startingOwner c, OwnershipChange.owner c)
+              pure (fmap S.nameOf (Game.cardOf oid dead), change)
         Spec.assertEqWith s "CR 108.3 only the Garrison changed owner, bob's to begin and alice's now" reported [(Just (CardName.MkCardName (Text.pack "Hanweir Garrison")), (S.bob, S.alice))]
-        let whileMelded = [(fmap (S.nameOf . Printing.card) (Game.printingOf (OwnershipChange.card c) board), OwnershipChange.object c) | c <- Foldable.toList (Ante.ownershipChanges board)]
+        let whileMelded = fmap (\c -> (fmap (S.nameOf . Printing.card) (Game.printingOf (OwnershipChange.card c) board), OwnershipChange.object c)) (Foldable.toList (Ante.ownershipChanges board))
         Spec.assertEqWith s "CR 108.3/701.42a and so it is while melded, a card of the one permanent" whileMelded [(Just (CardName.MkCardName (Text.pack "Hanweir Garrison")), meldedId)]
         Spec.assertEqWith
           s
@@ -1087,12 +1090,13 @@ designatingComponent :: ObjectId.ObjectId -> PrintingId.PrintingId -> GameState.
 designatingComponent oid pid gs =
   let identities =
         Set.fromList
-          [ identity
-          | obj <- Maybe.maybeToList (Game.lookupObject oid gs),
-            card <- Maybe.mapMaybe Game.cardOfComponent (Foldable.toList (Game.componentsOf (Object.source obj))),
-            ComponentCard.printing card == pid,
-            Just identity <- [ComponentCard.identity card]
-          ]
+          ( do
+              obj <- Maybe.maybeToList (Game.lookupObject oid gs)
+              card <- Maybe.mapMaybe Game.cardOfComponent (Foldable.toList (Game.componentsOf (Object.source obj)))
+              Monad.guard (ComponentCard.printing card == pid)
+              Just identity <- [ComponentCard.identity card]
+              pure identity
+          )
    in gs {GameState.players = Map.adjust (\p -> p {Player.commander = identities}) S.alice (GameState.players gs)}
 
 componentPrintings :: Source.Source -> Seq.Seq PrintingId.PrintingId

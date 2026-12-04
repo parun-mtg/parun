@@ -11,6 +11,7 @@
 -- (Parun.Engine.Damage's life pass, CR 120.4c).
 module Parun.Engine.Ledger where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import Data.Sequence ((|>))
@@ -79,7 +80,10 @@ tapping before after logged =
          in (next, if idling then idle |> Discrepancy.MkIdleEvent event else idle)
       (replayed, idles) = Foldable.foldl' turn (statuses before, Seq.empty) logged
       differing = Map.intersectionWith (,) replayed (statuses after)
-   in Foldable.toList idles <> [Discrepancy.MkTapState oid expected actual | (oid, (expected, actual)) <- Map.toList differing, expected /= actual]
+   in Foldable.toList idles <> do
+        (oid, (expected, actual)) <- Map.toList differing
+        Monad.guard (expected /= actual)
+        pure (Discrepancy.MkTapState oid expected actual)
 
 -- | One entry of `tapping`'s replay: the statuses after it, and whether it
 -- reported a change that did not happen (CR 603.2e).
@@ -117,7 +121,10 @@ life before after logged =
       totalsOf = fmap Player.life . GameState.players
       (replayed, idles) = Foldable.foldl' change (totalsOf before, Seq.empty) logged
       differing = Map.intersectionWith (,) replayed (totalsOf after)
-   in Foldable.toList idles <> [Discrepancy.MkLife pid expected actual | (pid, (expected, actual)) <- Map.toList differing, expected /= actual]
+   in Foldable.toList idles <> do
+        (pid, (expected, actual)) <- Map.toList differing
+        Monad.guard (expected /= actual)
+        pure (Discrepancy.MkLife pid expected actual)
 
 -- | CR 122.1, 122.6: each object's count of each counter kind, over the objects
 -- in both states, an absent kind reading as 0 (Parun.Engine.Damage stores the 0
@@ -134,8 +141,12 @@ counting before after logged =
               | not (Map.member oid (GameState.objects before)) = (held, found)
               | otherwise =
                   let reached = Map.findWithDefault 0 (oid, kind) held
-                      broken = [Discrepancy.MkCounters oid kind reached from | reached /= from]
-                      idle = [Discrepancy.MkIdleEvent event | if rising then to <= from else to >= from]
+                      broken = do
+                        Monad.guard (reached /= from)
+                        [Discrepancy.MkCounters oid kind reached from]
+                      idle = do
+                        Monad.guard (if rising then to <= from else to >= from)
+                        [Discrepancy.MkIdleEvent event]
                    in (Map.insert (oid, kind) to held, found <> Seq.fromList (broken <> idle))
          in case event of
               GameEvent.CountersPut placed -> moved (CountersPlaced.object placed) (CountersPlaced.kind placed) (CountersPlaced.before placed) (CountersPlaced.after placed) True
@@ -145,12 +156,21 @@ counting before after logged =
       actual = countsOf after
       shared = Map.keysSet (Map.intersection (GameState.objects before) (GameState.objects after))
       keys = Set.filter ((`Set.member` shared) . fst) (Map.keysSet replayed <> Map.keysSet actual)
-      pairs = [(key, Map.findWithDefault 0 key replayed, Map.findWithDefault 0 key actual) | key <- Set.toList keys]
+      pairs = fmap (\key -> (key, Map.findWithDefault 0 key replayed, Map.findWithDefault 0 key actual)) (Set.toList keys)
    in Foldable.toList breaks
-        <> [Discrepancy.MkCounters oid kind expected found | ((oid, kind), expected, found) <- pairs, expected /= found]
+        <> do
+          ((oid, kind), expected, found) <- pairs
+          Monad.guard (expected /= found)
+          pure (Discrepancy.MkCounters oid kind expected found)
 
 countsOf :: GameState.GameState -> Map.Map (ObjectId.ObjectId, CounterKind.CounterKind Keyword.Keyword) Natural.Natural
-countsOf gs = Map.fromList [((oid, kind), n) | (oid, obj) <- Map.toList (GameState.objects gs), (kind, n) <- Map.toList (Object.counters obj)]
+countsOf gs =
+  Map.fromList
+    ( do
+        (oid, obj) <- Map.toList (GameState.objects gs)
+        (kind, n) <- Map.toList (Object.counters obj)
+        pure ((oid, kind), n)
+    )
 
 -- | CR 701.3a, 701.3d: what each permanent is attached to, over the objects in
 -- both states. An attachment to the host it already has is no event (CR 701.3b),
@@ -171,7 +191,10 @@ attaching before after logged =
               _ -> (held, idle)
       (replayed, idles) = Foldable.foldl' move (hostsOf before, Seq.empty) logged
       differing = Map.intersectionWith (,) replayed (hostsOf after)
-   in Foldable.toList idles <> [Discrepancy.MkAttachment oid expected actual | (oid, (expected, actual)) <- Map.toList differing, expected /= actual]
+   in Foldable.toList idles <> do
+        (oid, (expected, actual)) <- Map.toList differing
+        Monad.guard (expected /= actual)
+        pure (Discrepancy.MkAttachment oid expected actual)
 
 -- Phased-out objects left out, for `attaching`'s CR 702.26j reason.
 hostsOf :: GameState.GameState -> Map.Map ObjectId.ObjectId (Maybe Recipient.Recipient)

@@ -94,21 +94,34 @@ gaining pcs gs =
     -- (Plane.planarYous): the team's permanents count, and each member gets
     -- the mark.
     planar =
-      [ (Plane.planarYous oid (Plane.commandControllerOf oid obj gs) gs, Projection.keywordsOf oid gs)
-      | oid <- Set.toAscList (GameState.command gs),
-        Plane.isPlanarCard oid gs,
+      do
+        oid <- Set.toAscList (GameState.command gs)
+        Monad.guard (Plane.isPlanarCard oid gs)
         Just obj <- [Game.lookupObject oid gs]
-      ]
-    carriers = [([c], PC.keywords pc) | (oid, c) <- controlled, Just pc <- [Map.lookup oid pcs]] <> planar
-    counted matches pid = length [() | (oid, c) <- controlled, c == pid, maybe False matches (Map.lookup oid pcs)]
+        pure (Plane.planarYous oid (Plane.commandControllerOf oid obj gs) gs, Projection.keywordsOf oid gs)
+    carriers =
+      ( do
+          (oid, c) <- controlled
+          Just pc <- [Map.lookup oid pcs]
+          pure ([c], PC.keywords pc)
+      )
+        <> planar
+    counted matches pid =
+      length
+        ( do
+            (oid, c) <- controlled
+            Monad.guard (c == pid)
+            Monad.guard (maybe False matches (Map.lookup oid pcs))
+            pure ()
+        )
     holds pid mark = maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))
     owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
     owed kw mark threshold matches =
-      [ (pid, mark)
-      | pid <- Map.keys (GameState.players gs),
-        not (holds pid mark),
-        any (\(yous, kws) -> elem pid yous && Map.member kw kws && sum (fmap (counted matches) yous) >= threshold) carriers
-      ]
+      do
+        pid <- Map.keys (GameState.players gs)
+        Monad.guard (not (holds pid mark))
+        Monad.guard (any (\(yous, kws) -> elem pid yous && Map.member kw kws && sum (fmap (counted matches) yous) >= threshold) carriers)
+        pure (pid, mark)
 
 -- | CR 702.195a's filter: "permanents that are artifacts, Sagas, and\/or
 -- legendary". A disjunction over three different characteristics -- a card type,
@@ -165,7 +178,13 @@ ascendOnSpellResolution oid controller = do
   Monad.when (ascends && unblessed && controls gs >= citysBlessingThreshold) $
     State.modify' (grant controller PlayerDesignation.CitysBlessing)
   where
-    controls gs = length [() | oid' <- Set.toList (GameState.battlefield gs), Projection.controllerOf oid' gs == Just controller]
+    controls gs =
+      length
+        ( do
+            oid' <- Set.toList (GameState.battlefield gs)
+            Monad.guard (Projection.controllerOf oid' gs == Just controller)
+            pure ()
+        )
 
 -- | CR 702.131a's and CR 702.131b's shared "ten or more permanents". One constant
 -- so the spell half and the static half cannot drift apart.

@@ -1639,7 +1639,9 @@ karplusanMinotaurSpec s registry =
       runUpkeep face gs =
         let settled = snd (Engine.runGamePure (minotaurAnswer face) (steppedTo S.alice gs) Engine.settleForPriority)
          in snd (Engine.runGamePure (minotaurAnswer face) settled Engine.priorityLoop)
-      flips gs = [flipped | GameEvent.CoinFlipped flipped <- S.eventsOf gs]
+      flips gs = do
+        GameEvent.CoinFlipped flipped <- S.eventsOf gs
+        pure flipped
    in Spec.describe s "FlipsCoin" $ do
         -- CR 705.2: the call did not match the face, so alice lost the flip her
         -- own cumulative upkeep paid, and only the losing trigger fires.
@@ -2850,7 +2852,12 @@ nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
          in S.board
               ( (S.battlefield S.alice (fmap S.permanent ["Island", "Swamp", "Swamp", "Swamp"]))
                   { Seat.hand = Seq.fromList (if castIt then [zombify, summoner] else [zombify]),
-                    Seat.graveyard = Seq.fromList [summoner | not castIt]
+                    Seat.graveyard =
+                      Seq.fromList
+                        ( do
+                            Monad.guard (not castIt)
+                            pure summoner
+                        )
                   }
                   :| [S.hand S.bob [S.cardSetup "Hill Giant"], S.hand S.carol [S.cardSetup "Grizzly Bears"]]
               )
@@ -2971,7 +2978,12 @@ uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
          in S.board
               ( (S.battlefield S.alice (fmap S.permanent ["Island", "Swamp", "Swamp", "Island", "Island", "Island"]))
                   { Seat.hand = Seq.fromList (if castIt then [zombify, uldaros] else [zombify]),
-                    Seat.graveyard = Seq.fromList (S.cardSetup "Shock" : [uldaros | not castIt])
+                    Seat.graveyard =
+                      Seq.fromList
+                        ( S.cardSetup "Shock" : do
+                            Monad.guard (not castIt)
+                            pure uldaros
+                        )
                   }
                   :| [S.playerSetup S.bob, S.playerSetup S.carol]
               )

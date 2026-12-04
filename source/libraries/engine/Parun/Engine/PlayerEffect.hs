@@ -26,6 +26,7 @@
 -- Parun.Engine.Interchangeable.Mentions both run.
 module Parun.Engine.PlayerEffect where
 
+import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -492,10 +493,10 @@ ownActivationRows :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameSta
 ownActivationRows pid oid gs = case Game.lookupObject oid gs of
   Nothing -> []
   Just object ->
-    [ (source, effect)
-    | (_, source, _, reaches, effect) <- rowsOf gs [] oid pid (fmap ((,) (Object.timestamp object)) (filter (\ability -> ownRider ability && not (functionsIn oid gs ability)) (playerAbilitiesOf oid gs))),
-      reaches pid
-    ]
+    do
+      (_, source, _, reaches, effect) <- rowsOf gs [] oid pid (fmap ((,) (Object.timestamp object)) (filter (\ability -> ownRider ability && not (functionsIn oid gs ability)) (playerAbilitiesOf oid gs)))
+      Monad.guard (reaches pid)
+      pure (source, effect)
   where
     ownRider ability = case PlayerStaticAbility.effect ability of
       PlayerEffect.ModifyCost modifier -> case CostModifier.subject modifier of
@@ -1212,7 +1213,16 @@ prohibitsSearching pid owner causeController gs =
 -- other control effects.
 searchingController :: PlayerId.PlayerId -> GameState.GameState -> Maybe (PlayerId.PlayerId, Timestamp.Timestamp)
 searchingController pid gs =
-  Maybe.listToMaybe (reverse [(you, Object.timestamp o) | (source, PlayerEffect.ControlledWhileSearching) <- applying pid gs, Just oid <- [RowSource.object source], Just you <- [Projection.controllerOf oid gs], Just o <- [Game.lookupObject oid gs]])
+  Maybe.listToMaybe
+    ( reverse
+        ( do
+            (source, PlayerEffect.ControlledWhileSearching) <- applying pid gs
+            Just oid <- [RowSource.object source]
+            Just you <- [Projection.controllerOf oid gs]
+            Just o <- [Game.lookupObject oid gs]
+            pure (you, Object.timestamp o)
+        )
+    )
 
 -- CR 508.1a / 509.1a / 613.11: the stored row changing how `pid` declares
 -- attackers or blockers -- handing the declaration to its controller, CR
@@ -1240,7 +1250,10 @@ declarationRow effect pid gs =
 -- cards' owner chooses one (CR 616.1) -- the searcher, or whoever controls them.
 exilersWhileSearching :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 exilersWhileSearching pid gs =
-  [oid | (source, PlayerEffect.ExilesFoundWhileSearching) <- applying pid gs, Just oid <- [RowSource.object source]]
+  do
+    (source, PlayerEffect.ExilesFoundWhileSearching) <- applying pid gs
+    Just oid <- [RowSource.object source]
+    pure oid
 
 -- CR 101.2 with CR 122.1: does an effect in force right now say that `pid` CAN'T
 -- GET counters of `kind`? Solemnity's first sentence and Melira, Sylvok
@@ -1437,7 +1450,13 @@ isChaosRoll pid face gs = case face of
 -- to `pid` an active player stands in (Teferi, Who Slows the Sunset's emblem).
 -- Parun.Engine.Engine's draw step is the reader.
 drawStepDraws :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
-drawStepDraws pid gs = Natural.length [relation | (_, PlayerEffect.DrawsDuringDrawSteps relation) <- applying pid gs, any (PlayerRelation.holds (Game.teams gs) relation pid) (Turn.activePlayers gs)]
+drawStepDraws pid gs =
+  Natural.length
+    ( do
+        (_, PlayerEffect.DrawsDuringDrawSteps relation) <- applying pid gs
+        Monad.guard (any (PlayerRelation.holds (Game.teams gs) relation pid) (Turn.activePlayers gs))
+        pure relation
+    )
 
 -- | CR 101.4: do static abilities reverse the turn order right now (Topsy
 -- Turvy)? Its sentence names no player, so each row counts once however many
@@ -1445,7 +1464,13 @@ drawStepDraws pid gs = Natural.length [relation | (_, PlayerEffect.DrawsDuringDr
 -- out. 'sampleTurnOrder' is the reader.
 turnOrderReversedByStatic :: GameState.GameState -> Bool
 turnOrderReversedByStatic gs =
-  let sources = Set.fromList [source | pid <- Game.stillPlaying gs, (source, PlayerEffect.TurnOrderReversed) <- applying pid gs]
+  let sources =
+        Set.fromList
+          ( do
+              pid <- Game.stillPlaying gs
+              (source, PlayerEffect.TurnOrderReversed) <- applying pid gs
+              pure source
+          )
    in odd (Set.size sources)
 
 -- | CR 101.4 / 611.3a: 'turnOrderReversedByStatic', sampled into
@@ -2120,7 +2145,11 @@ admitsAtManaValue pid permission oid manaValue gs = case permission of
   Just (sid, grant) ->
     let view = (Projection.viewOfObject oid gs) {Filter.manaValue = Just manaValue}
         admits source = Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)
-        rows = [source | (source, PlayerEffect.CastFrom granted) <- applying pid gs, RowSource.object source == Just sid, granted == grant]
+        rows = do
+          (source, PlayerEffect.CastFrom granted) <- applying pid gs
+          Monad.guard (RowSource.object source == Just sid)
+          Monad.guard (granted == grant)
+          pure source
      in if null rows then admits (liveSource (Just sid)) else any admits rows
 
 -- CR 613.11 / 601.2f: the cost increases, the cost reductions and the additional
@@ -2154,7 +2183,11 @@ specialActionCostAdjustments action pid oid gs =
         CostModifier.subject modifier == CostSubject.SpecialActions action
           && matchesObjectFrom source (CostModifier.matching modifier) oid gs
    in modifierAdjustments
-        [(source, modifier) | (source, PlayerEffect.ModifyCost modifier) <- applying pid gs, reaches source modifier]
+        ( do
+            (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
+            Monad.guard (reaches source modifier)
+            pure (source, modifier)
+        )
         (\_ _ -> False)
         (\_ _ -> 0)
         (perEachCount pid oid gs)
@@ -2179,17 +2212,20 @@ specialActionCostAdjustments action pid oid gs =
 modifierAdjustments :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> Bool) -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> CostAdjustments.CostAdjustments
 modifierAdjustments rows aims counted each =
   let applying' =
-        [ (source, modifier, maybe 1 (counted source) (CostModifier.perTarget modifier) * maybe 1 (each source (CostModifier.countedAgainst modifier)) (CostModifier.perEach modifier))
-        | (source, modifier) <- rows,
-          maybe True (aims source) (CostModifier.whichTargets modifier)
-        ]
+        do
+          (source, modifier) <- rows
+          Monad.guard (maybe True (aims source) (CostModifier.whichTargets modifier))
+          pure (source, modifier, maybe 1 (counted source) (CostModifier.perTarget modifier) * maybe 1 (each source (CostModifier.countedAgainst modifier)) (CostModifier.perEach modifier))
    in CostAdjustments.MkCostAdjustments
-        { CostAdjustments.increases = [ManaCost.MkManaCost (concat (List.genericReplicate times (ManaCost.unwrap amount))) | (_, modifier, times) <- applying', CostChange.Increase amount <- [CostModifier.change modifier]],
+        { CostAdjustments.increases = do
+            (_, modifier, times) <- applying'
+            CostChange.Increase amount <- [CostModifier.change modifier]
+            pure (ManaCost.MkManaCost (concat (List.genericReplicate times (ManaCost.unwrap amount)))),
           CostAdjustments.reductions =
-            [ reduction {AppliedReduction.amount = ManaCost.MkManaCost (concat (List.genericReplicate times (ManaCost.unwrap (AppliedReduction.amount reduction))))}
-            | (_, modifier, times) <- applying',
+            do
+              (_, modifier, times) <- applying'
               CostChange.Reduce reduction <- [CostModifier.change modifier]
-            ],
+              pure (reduction {AppliedReduction.amount = ManaCost.MkManaCost (concat (List.genericReplicate times (ManaCost.unwrap (AppliedReduction.amount reduction))))}),
           -- A spell's own PRINTED additional costs are NOT among these: those are
           -- card text and arrive through Parun.Engine.Cost.plus at CR 601.2b. What
           -- is gathered here is CR 118.8's other half, a cost applied from
@@ -2197,12 +2233,12 @@ modifierAdjustments rows aims counted each =
           -- An OPTIONAL addition is not owed, so it is not among them either:
           -- spellOptionalAdditions offers it at CR 601.2b.
           CostAdjustments.components =
-            [ (CostAddition.scale addition, component)
-            | (_, modifier, times) <- applying',
-              CostChange.Add addition <- [CostModifier.change modifier],
-              Maybe.isNothing (CostAddition.optional addition),
+            do
+              (_, modifier, times) <- applying'
+              CostChange.Add addition <- [CostModifier.change modifier]
+              Monad.guard (Maybe.isNothing (CostAddition.optional addition))
               component <- concat (List.genericReplicate times (CostAddition.components addition))
-            ]
+              pure (CostAddition.scale addition, component)
         }
 
 -- CR 613.11 / 601.2f: the ModifyCost rows that reach `pid` casting `oid` --
@@ -2220,7 +2256,10 @@ spellCostRows pid oid gs =
         -- activationCostAdjustmentsGiven below (#90).
         CostSubject.Activations _ -> False
         CostSubject.SpecialActions _ -> False
-   in [(source, modifier) | (source, PlayerEffect.ModifyCost modifier) <- applying pid gs, reaches source modifier]
+   in do
+        (source, PlayerEffect.ModifyCost modifier) <- applying pid gs
+        Monad.guard (reaches source modifier)
+        pure (source, modifier)
 
 -- CR 118.8a / 601.2b: the optional additional costs effects offer `pid`
 -- casting `oid`, one per row, each with the reduction paying it brings
@@ -2229,11 +2268,11 @@ spellCostRows pid oid gs =
 -- is per target or per each.
 spellOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostAddition.CostAddition, AppliedReduction.AppliedReduction)]
 spellOptionalAdditions pid oid gs =
-  [ (addition, reduction)
-  | (_, modifier) <- spellCostRows pid oid gs,
-    CostChange.Add addition <- [CostModifier.change modifier],
+  do
+    (_, modifier) <- spellCostRows pid oid gs
+    CostChange.Add addition <- [CostModifier.change modifier]
     Just reduction <- [CostAddition.optional addition]
-  ]
+    pure (addition, reduction)
 
 -- Whether a cost change applying to `pid` casting `oid` reads the spell's
 -- targets (`whichTargets` or `perTarget`), so a gate standing before CR 601.2c
@@ -2534,7 +2573,11 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
         CostSubject.SpecialActions _ -> False
       gathered =
         modifierAdjustments
-          [(source, modifier) | (source, PlayerEffect.ModifyCost modifier) <- effects <> ownActivationRows pid srcId gs, reaches source modifier]
+          ( do
+              (source, PlayerEffect.ModifyCost modifier) <- effects <> ownActivationRows pid srcId gs
+              Monad.guard (reaches source modifier)
+              pure (source, modifier)
+          )
           (\source wanted -> not (null (matchingTargets source wanted)))
           (\source perTarget -> sum (fmap (perTargetTimes pid source gs perTarget . Just) (matchingTargets source (PerTarget.matching perTarget))))
           (perEachCount pid srcId gs)
@@ -2545,9 +2588,9 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
       -- Parun.ActivateSpec's "Power-up (CR 702.193)" group proves it.
       ruleReduction
         | any Keyword.reducesByManaCostOnEntry stamp && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
-            [ AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing
-            | manaCost <- Maybe.maybeToList (PC.manaCost (Projection.project srcId gs))
-            ]
+            do
+              manaCost <- Maybe.maybeToList (PC.manaCost (Projection.project srcId gs))
+              pure (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing)
         | otherwise = []
    in gathered {CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered}
 
@@ -2615,7 +2658,11 @@ mayForetellDuringAnyTurn pid gs = any ((== PlayerEffect.MayForetellDuringAnyTurn
 playAsCopyPermissions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
 playAsCopyPermissions effects pid oid gs
   | oid `notElem` Game.zoneMembers Zone.Hand pid gs = []
-  | otherwise = [(src, permission) | (source, PlayerEffect.PlayAsCopy permission) <- effects, matchesObjectFrom source (PlayAsCopy.cards permission) oid gs, Just src <- [RowSource.object source]]
+  | otherwise = do
+      (source, PlayerEffect.PlayAsCopy permission) <- effects
+      Monad.guard (matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
+      Just src <- [RowSource.object source]
+      pure (src, permission)
 
 -- CR 602.5: the clauses of its rider that grants let `pid` activate an ability
 -- under this rule-702 keyword of `srcId` past -- Leonin Shikari's "equip
@@ -2633,11 +2680,11 @@ keywordRiderGrants stamp pid srcId gs = keywordRiderGrantsGiven (applying pid gs
 -- window (Parun.Engine.Cost.manaActivationsOn) has already gathered.
 keywordRiderGrantsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> [RiderClause.RiderClause]
 keywordRiderGrantsGiven effects stamp srcId gs =
-  [ KeywordRiderGrant.relaxes grant
-  | (source, PlayerEffect.KeywordRiderGrant grant) <- effects,
-    any (Keyword.designates (KeywordRiderGrant.abilities grant)) stamp,
-    matchesObjectFrom source (KeywordRiderGrant.permanents grant) srcId gs
-  ]
+  do
+    (source, PlayerEffect.KeywordRiderGrant grant) <- effects
+    Monad.guard (any (Keyword.designates (KeywordRiderGrant.abilities grant)) stamp)
+    Monad.guard (matchesObjectFrom source (KeywordRiderGrant.permanents grant) srcId gs)
+    pure (KeywordRiderGrant.relaxes grant)
 
 -- CR 606.3: the clauses of the rule that grants let `pid` relax for the
 -- loyalty abilities of `srcId`, one per grant -- The Wandering Emperor's window,
@@ -2646,10 +2693,10 @@ keywordRiderGrantsGiven effects stamp srcId gs =
 -- abilities".
 loyaltyGrants :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [LoyaltyClause.LoyaltyClause]
 loyaltyGrants pid srcId gs =
-  [ LoyaltyGrant.relaxes grant
-  | (source, PlayerEffect.LoyaltyGrant grant) <- applying pid gs,
-    matchesObjectFrom source (LoyaltyGrant.permanents grant) srcId gs
-  ]
+  do
+    (source, PlayerEffect.LoyaltyGrant grant) <- applying pid gs
+    Monad.guard (matchesObjectFrom source (LoyaltyGrant.permanents grant) srcId gs)
+    pure (LoyaltyGrant.relaxes grant)
 
 -- CR 116.2c: the life the player may pay for mana now, each beside an object the effect
 -- came from, one per distinct price and mana: two Channels offer one action, since
@@ -2661,7 +2708,11 @@ lifeForMana :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> [(ObjectId.
 lifeForMana effects =
   ListUtils.nubOrdOn
     (\(_, life, mana) -> (life, mana))
-    [(oid, life, mana) | (source, PlayerEffect.MayPayLifeForMana life mana) <- effects, oid <- Maybe.maybeToList (RowSource.object source)]
+    ( do
+        (source, PlayerEffect.MayPayLifeForMana life mana) <- effects
+        oid <- Maybe.maybeToList (RowSource.object source)
+        pure (oid, life, mana)
+    )
 
 -- CR 602.2's exception granted by an effect rather than printed on the object
 -- (Piracy): the CR 106.6 restriction of each grant letting `pid` tap `oid` for
@@ -2670,8 +2721,13 @@ lifeForMana effects =
 -- every permanent shares one filter of it.
 tapForManaGrants :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> GameState.GameState -> ObjectId.ObjectId -> [Maybe ManaRestriction.ManaRestriction]
 tapForManaGrants effects gs =
-  let grants = [(source, grant) | (source, PlayerEffect.MayTapForMana grant) <- effects]
-   in \oid -> [TapForMana.restriction grant | (source, grant) <- grants, matchesObjectFrom source (TapForMana.permanents grant) oid gs]
+  let grants = do
+        (source, PlayerEffect.MayTapForMana grant) <- effects
+        pure (source, grant)
+   in \oid -> do
+        (source, grant) <- grants
+        Monad.guard (matchesObjectFrom source (TapForMana.permanents grant) oid gs)
+        pure (TapForMana.restriction grant)
 
 -- One row of `applying`, asked whether the grant `grantOf` reads off it reaches
 -- `oid`: CR 601.3b's first sentence through matchesObjectFrom, and its second --
@@ -2846,9 +2902,9 @@ choiceCouldApply src criterion oid gs =
 -- Projection.project on `gs`.
 prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
 prototypedReading here oid gs =
-  [ gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}
-  | not (null (Keyword.prototypes (Map.keysSet (PC.keywords here))))
-  ]
+  do
+    Monad.guard (not (null (Keyword.prototypes (Map.keysSet (PC.keywords here)))))
+    pure (gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)})
 
 -- choiceCouldApply's X half: could some X the candidate lets its caster announce
 -- (CR 107.3b fixes it at 0 under FixedAtZero) make `criterion` name `oid`?
@@ -2968,12 +3024,12 @@ mayCastFrom pid zone oid gs = not (null (castPermissionsFrom pid (CastOrigin.Fro
 -- Parun.Engine.Event.offerOutside.
 outsideGrants :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 outsideGrants pid gs =
-  [ sid
-  | (source, effect) <- applying pid gs,
-    Just grant <- [castFromGrantOf effect],
-    CastFromZone.outsideTheGame grant,
+  do
+    (source, effect) <- applying pid gs
+    Just grant <- [castFromGrantOf effect]
+    Monad.guard (CastFromZone.outsideTheGame grant)
     Just sid <- [RowSource.object source]
-  ]
+    pure sid
 
 -- CR 601.3e: mayCastFrom on the card as printed or as a prototyped spell
 -- (prototypedReading), for a gate asked before the candidate is chosen.
@@ -3192,10 +3248,19 @@ castPermissionOptions rides open own pid origin oid gs =
 -- included: whose use is spent shows once the other leaves the battlefield.
 permissionOptions :: (ObjectId.ObjectId -> Bool) -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 permissionOptions rides open usable =
-  let rows = [(sid, grant) | (Just sid, grant) <- usable]
+  let rows = do
+        (Just sid, grant) <- usable
+        pure (sid, grant)
       (unlimited, limited) = List.partition ((== PermissionLimit.Unlimited) . CastFromZone.limit . snd) rows
       key option = (permissionSpent option, option >>= \(sid, _) -> if rides sid then Just sid else Nothing, permissionCosts option, permissionReductions option, permissionAlternative option, permissionSpending option, option >>= CastFromZone.entersWith . snd, any (CastFromZone.exiledInstead . snd) option, foldMap (CastFromZone.creatureTypes . snd) option)
-   in ListUtils.nubOrdOn key ([Nothing | open] <> fmap Just (unlimited <> limited))
+   in ListUtils.nubOrdOn
+        key
+        ( ( do
+              Monad.guard open
+              pure Nothing
+          )
+            <> fmap Just (unlimited <> limited)
+        )
 
 -- CR 118.8: the additional costs a cast made under `option` pays on top of its
 -- other costs -- none for a cast made under no permission.
@@ -3208,11 +3273,11 @@ permissionCosts = foldMap (CastFromZone.additionalCosts . snd)
 -- under no permission.
 permissionReductions :: Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> [AppliedReduction.AppliedReduction]
 permissionReductions option =
-  [ AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic n]) 0 Nothing
-  | Just (_, grant) <- [option],
-    let n = CastFromZone.reduction grant,
-    n > 0
-  ]
+  do
+    Just (_, grant) <- [option]
+    let n = CastFromZone.reduction grant
+    Monad.guard (n > 0)
+    pure (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic n]) 0 Nothing)
 
 -- CR 118.9: the alternative cost a spell cast under `option` may pay rather
 -- than its mana cost -- none for a cast made under no permission.
@@ -3275,12 +3340,12 @@ landPermissionsFrom pid origin oid gs = filter (\(_, grant) -> CastFromZone.verb
 -- `effects` is `pid`'s `applying` list on `gs`.
 playPermissionPiles :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
 playPermissionPiles effects pid gs =
-  [ (InZone.zone inZone, owner)
-  | (_, PlayerEffect.CastFrom grant) <- effects,
-    CastFromZone.verb grant == PermissionVerb.Play,
-    Just inZone <- [CastFromZone.from grant],
+  do
+    (_, PlayerEffect.CastFrom grant) <- effects
+    Monad.guard (CastFromZone.verb grant == PermissionVerb.Play)
+    Just inZone <- [CastFromZone.from grant]
     owner <- zoneOwners pid (InZone.player inZone) gs
-  ]
+    pure (InZone.zone inZone, owner)
 
 -- CR 305.1 / 400.7i: the ways a play of the land `oid` can be made, asked of
 -- the PRE-MOVE state for castPermissionOptions' reason. Open without any
@@ -3368,11 +3433,11 @@ permissionHolds oid gs permission = case permission of
 -- `effects` is `pid`'s `applying` list on `gs`.
 plotPiles :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
 plotPiles effects pid gs =
-  [ (InZone.zone inZone, owner)
-  | (_, PlayerEffect.PlotFrom grant) <- effects,
-    let inZone = PlotFromZone.from grant,
+  do
+    (_, PlayerEffect.PlotFrom grant) <- effects
+    let inZone = PlotFromZone.from grant
     owner <- zoneOwners pid (InZone.player inZone) gs
-  ]
+    pure (InZone.zone inZone, owner)
 
 -- CR 702.170f: does some PlotFrom grant let plot function for `oid` in `zone`
 -- for `pid`? The zone and its owner are opensZoneOf's, the criterion
@@ -3381,10 +3446,13 @@ plotPiles effects pid gs =
 mayPlotFrom :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayPlotFrom pid zone oid gs =
   or
-    [ opensZoneOf pid zone oid (PlotFromZone.from grant) gs
-        && matchesObjectFrom source (PlotFromZone.matching grant) oid gs
-    | (source, PlayerEffect.PlotFrom grant) <- applying pid gs
-    ]
+    ( do
+        (source, PlayerEffect.PlotFrom grant) <- applying pid gs
+        pure
+          ( opensZoneOf pid zone oid (PlotFromZone.from grant) gs
+              && matchesObjectFrom source (PlotFromZone.matching grant) oid gs
+          )
+    )
 
 -- CR 118.9 / Omniscience, Dream Halls, Leyline of Mutation: what may `pid` pay
 -- rather than `oid`'s mana cost, because an EFFECT applies that alternative
@@ -4934,7 +5002,13 @@ prohibitsMore :: LimitedAct.LimitedAct -> Natural.Type.Natural -> PlayerId.Playe
 prohibitsMore act count pid gs =
   let done = case act of
         LimitedAct.Draw -> maybe 0 Natural.length (Map.lookup pid (Turn.drawsThisTurn gs))
-        LimitedAct.Venture -> Natural.length [() | GameEvent.VentureMarkerEntered entered <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)), VentureMarkerEntered.player entered == pid]
+        LimitedAct.Venture ->
+          Natural.length
+            ( do
+                GameEvent.VentureMarkerEntered entered <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+                Monad.guard (VentureMarkerEntered.player entered == pid)
+                pure ()
+            )
       reaches forbidden = case forbidden of
         ForbiddenAct.MoreThanEachTurn limited limit -> limited == act && done + count > limit
         ForbiddenAct.GainLife -> False
@@ -4995,7 +5069,10 @@ prohibitsBeingCausedTo act pid causeController gs =
 -- Partially applied: the rows are gathered once for every permanent asked.
 forbiddenSacrifices :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> Maybe (ObjectId.ObjectId -> Bool)
 forbiddenSacrifices subject pid gs =
-  let rows = [(source, criterion) | (source, PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing criterion) which)) <- applying pid gs, paymentReaches which subject]
+  let rows = do
+        (source, PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing criterion) which)) <- applying pid gs
+        Monad.guard (paymentReaches which subject)
+        pure (source, criterion)
    in case rows of
         [] -> Nothing
         _ -> Just (\oid -> any (\(source, criterion) -> matchesObjectFor pid source criterion oid gs) rows)
@@ -5100,7 +5177,12 @@ precludes outcome pid gs =
         PlayerEffect.Cant _ -> False
         PlayerEffect.Shows _ -> False
       team = Game.teams gs
-      members = pid : [other | GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)), other <- GameState.seating gs, Teams.sameTeam team pid other]
+      members =
+        pid : do
+          Monad.guard (GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)))
+          other <- GameState.seating gs
+          Monad.guard (Teams.sameTeam team pid other)
+          pure other
    in any (\member -> any (says . snd) (applying member gs)) members
 
 -- CR 609.4b / 613.11: the clauses saying what this player may spend their mana
@@ -5236,7 +5318,10 @@ spendManaAsThoughCasting here pid oid gs =
         SpendScope.EveryPayment -> True
         SpendScope.Casting spell -> Filter.matches context view spell
         SpendScope.Activating _ -> False
-   in [clause | (source, clause) <- spendManaAsThoughRows pid gs, namesSpell (contextFor (Just pid) source gs) clause]
+   in do
+        (source, clause) <- spendManaAsThoughRows pid gs
+        Monad.guard (namesSpell (contextFor (Just pid) source gs) clause)
+        pure clause
         <> filter (namesSpell (Filter.contextIn gs (Just pid) Nothing)) (PC.grantedSpendManaAsThough here)
 
 -- CR 609.4b / 602.2b: the clauses among `rows` (spendManaAsThoughRows' own
@@ -6078,7 +6163,11 @@ castUse effect = case effect of
 -- CR 611.2f: the keywords the spent rows give the spell spending them, one per
 -- row and keyword, so two Dark Apostles' rows give two cascades.
 spellKeywordsOf :: [ActivePlayerEffect.ActivePlayerEffect] -> [Keyword.Type.Keyword]
-spellKeywordsOf spent = [keyword | row <- spent, PlayerEffect.NextSpell _ keywords <- [ActivePlayerEffect.effect row], keyword <- keywords]
+spellKeywordsOf spent = do
+  row <- spent
+  PlayerEffect.NextSpell _ keywords <- [ActivePlayerEffect.effect row]
+  keyword <- keywords
+  pure keyword
 
 -- CR 611.2a / 601.1a's other half: the rows `pid` would spend by playing `oid`
 -- as a land. Asked of the pre-move state by Parun.Engine.Engine's Play arm for

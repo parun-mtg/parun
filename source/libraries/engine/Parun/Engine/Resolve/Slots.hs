@@ -535,7 +535,7 @@ playerRefSlots ref = case ref of
   -- owner or host.
   PlayerRef.HolderOfBound _ _ slot -> Map.singleton slot SlotArity.One
   -- Read at arity MANY: the plural of the arm above.
-  PlayerRef.HoldersOfBound _ _ slots -> Map.fromList [(slot, SlotArity.Many) | slot <- NonEmpty.toList slots]
+  PlayerRef.HoldersOfBound _ _ slots -> Map.fromList (fmap (\slot -> (slot, SlotArity.Many)) (NonEmpty.toList slots))
   -- Read at arity one for that arm's reason: a slot naming several objects
   -- names no one source a pile is linked to.
   PlayerRef.OwnersOfExiledBy _ slot -> Map.singleton slot SlotArity.One
@@ -599,7 +599,7 @@ objectRefSlots :: ObjectRef.ObjectRef -> Map.Map SlotName.SlotName SlotArity.Slo
 objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRefs ref))) $ case ref of
   ObjectRef.InSlot slot -> Map.singleton slot SlotArity.Many
   -- InSlot's read of the slot, never a target (CR 115.10a).
-  ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere slot among _) -> Map.fromList [(named, SlotArity.Many) | named <- slot : Foldable.toList among]
+  ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere slot among _) -> Map.fromList (fmap (\named -> (named, SlotArity.Many)) (slot : Foldable.toList among))
   -- Rain of Daggers' "all creatures target opponent controls": the sweep's
   -- HeldByBound is the only read of its target slot.
   ObjectRef.EachMatching filter_ -> filterSlotsOf filter_
@@ -700,7 +700,11 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   -- The Filters over the source and over a permanent dealt the damage, the
   -- arm above's reason.
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) by) ->
-    joinSlots (filterSlotsOf by : [filterSlotsOf qualifier | DamageRecipient.Permanent _ qualifier <- Set.toList recipients])
+    joinSlots
+      ( filterSlotsOf by : do
+          DamageRecipient.Permanent _ qualifier <- Set.toList recipients
+          pure (filterSlotsOf qualifier)
+      )
   -- Every ref's own reads; the PlayerRefs are objectRefPlayerRefs', which recurses.
   ObjectRef.AllOf refs -> joinSlots (fmap objectRefSlots (NonEmpty.toList refs))
 
@@ -824,7 +828,9 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.AttackedBy _ -> []
   ObjectRef.LastDamagerController _ -> []
   -- The players a recipient names, the damage's own read.
-  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) _) -> [player | DamageRecipient.Player player <- Set.toList recipients]
+  ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) _) -> do
+    DamageRecipient.Player player <- Set.toList recipients
+    pure player
   ObjectRef.FromAnywhere _ -> []
   ObjectRef.AllOf refs -> concatMap objectRefPlayerRefs refs
 

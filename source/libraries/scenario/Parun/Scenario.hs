@@ -413,7 +413,11 @@ replay registry kept stop scenario = maybe (fresh registry kept stop scenario) p
 goOn :: Kept -> Natural.Type.Natural -> Maybe (Kept, Either Failure.ScenarioFailure Stop.Stop)
 goOn kept at = do
   let start = maybe 0 fst (Map.lookupLE at (keptSteps kept))
-      candidates = [(from, paused) | (from, paused) <- keptPauses kept <> Maybe.maybeToList (Map.lookupLE at (keptMarks kept)), from <= at, from >= start]
+      candidates = do
+        (from, paused) <- keptPauses kept <> Maybe.maybeToList (Map.lookupLE at (keptMarks kept))
+        Monad.guard (from <= at)
+        Monad.guard (from >= start)
+        pure (from, paused)
   (from, MkPausedAt reached here rest) <- Maybe.listToMaybe (List.sortOn (Ord.Down . fst) candidates)
   let others = filter ((/= from) . fst) (keptPauses kept)
       remember taken paused = take pausesKept ((taken, paused) : others)
@@ -677,9 +681,34 @@ stage registry board =
                     GameSettings.singlePlanarDeck = False,
                     GameSettings.format = Nothing,
                     GameSettings.grandMelee = False,
-                    GameSettings.teams = Teams.MkTeams (Map.fromList [(pid, team) | (seat, pid) <- NonEmpty.toList seated, Just team <- [Seat.team seat]]),
-                    GameSettings.rangeOfInfluence = RangeOfInfluence.MkRangeOfInfluence (Map.fromList [(pid, range) | (seat, pid) <- NonEmpty.toList seated, Just range <- [Seat.range seat]]),
-                    GameSettings.emperors = Emperors.MkEmperors (Map.fromList [(team, pid) | (seat, pid) <- NonEmpty.toList seated, Seat.emperor seat, Just team <- [Seat.team seat]])
+                    GameSettings.teams =
+                      Teams.MkTeams
+                        ( Map.fromList
+                            ( do
+                                (seat, pid) <- NonEmpty.toList seated
+                                Just team <- [Seat.team seat]
+                                pure (pid, team)
+                            )
+                        ),
+                    GameSettings.rangeOfInfluence =
+                      RangeOfInfluence.MkRangeOfInfluence
+                        ( Map.fromList
+                            ( do
+                                (seat, pid) <- NonEmpty.toList seated
+                                Just range <- [Seat.range seat]
+                                pure (pid, range)
+                            )
+                        ),
+                    GameSettings.emperors =
+                      Emperors.MkEmperors
+                        ( Map.fromList
+                            ( do
+                                (seat, pid) <- NonEmpty.toList seated
+                                Monad.guard (Seat.emperor seat)
+                                Just team <- [Seat.team seat]
+                                pure (team, pid)
+                            )
+                        )
                   }
               base = Setup.gameWith settings (fmap snd seated)
               misseat = Seating.misseated base >>= \pid -> fmap (Seat.name . fst) (List.find ((== pid) . snd) (NonEmpty.toList seated))
@@ -699,7 +728,13 @@ stage registry board =
                           TurnRegisters.remaining = Seq.drop 1 (Seq.dropWhileL (/= Board.phase board) (Seq.fromList Turn.allPhases))
                         },
                     GameState.turnsBegun = Map.singleton TurnKind.AnyTurn (turnsBegunBy base active (Board.turn board)),
-                    GameState.manaPool = Map.fromList [(pid, Mana.Type.MkMana (fmap plainUnit (Seat.manaPool seat))) | (seat, pid) <- NonEmpty.toList seated, not (null (Seat.manaPool seat))],
+                    GameState.manaPool =
+                      Map.fromList
+                        ( do
+                            (seat, pid) <- NonEmpty.toList seated
+                            Monad.guard (not (null (Seat.manaPool seat)))
+                            pure (pid, Mana.Type.MkMana (fmap plainUnit (Seat.manaPool seat)))
+                        ),
                     GameState.players = Map.mapWithKey (\pid p -> p {Player.life = Map.findWithDefault (Player.life p) pid lives, Player.counters = Map.findWithDefault (Player.counters p) pid counters, Player.graveyardOrder = Map.findWithDefault (Player.graveyardOrder p) pid orders, Player.draftNotes = Map.findWithDefault (Player.draftNotes p) pid notes, Player.speed = Map.findWithDefault (Player.speed p) pid speeds, Player.eventTeam = Map.findWithDefault (Player.eventTeam p) pid eventTeams}) (GameState.players base),
                     GameState.monarch = monarch
                   }
@@ -718,7 +753,7 @@ turnsBegunBy :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
 turnsBegunBy gs active turn =
   let order = GameState.seating gs
       -- One seat per turn of the rotation: the first of each sharing group.
-      takers = [p | p <- order, List.find (Turn.sharesTurn gs p) order == Just p]
+      takers = filter (\p -> List.find (Turn.sharesTurn gs p) order == Just p) order
       rotation = Natural.length takers
       indexOf p = fmap Int.toNaturalSaturating (List.findIndex (Turn.sharesTurn gs p) takers)
       position = Maybe.fromMaybe 0 (indexOf active)
@@ -726,7 +761,12 @@ turnsBegunBy gs active turn =
       count index =
         let back = (position + rotation - index) `mod` rotation
          in if back < turn then (turn - 1 - back) `div` rotation + 1 else 0
-   in Map.fromList [(p, count index) | p <- order, Just index <- [indexOf p]]
+   in Map.fromList
+        ( do
+            p <- order
+            Just index <- [indexOf p]
+            pure (p, count index)
+        )
 
 -- | CR 103.4 / 119.1: each seat's starting life total, as setup would have
 -- recorded it from the board's settings, seat count and command zone.
@@ -743,9 +783,18 @@ settleStartingLife board =
 recordOutsideCards :: (Monad m) => Registry.Registry m -> [(Seat.Seat, PlayerId.PlayerId)] -> Staged.Staged -> m (Either Failure.ScenarioFailure Staged.Staged)
 recordOutsideCards registry seated board = Monad.foldM record (Right board) (decks <> outside <> dungeons)
   where
-    decks = [(pid, name, \printingId p -> p {Player.startingDeck = Map.insertWith (+) printingId count (Player.startingDeck p)}) | (seat, pid) <- seated, (name, count) <- Map.toAscList (Seat.startingDeck seat)]
-    outside = [(pid, name, \printingId p -> p {Player.outsideTheGame = Map.insertWith (+) printingId count (Player.outsideTheGame p)}) | (seat, pid) <- seated, (name, count) <- Map.toAscList (Seat.outsideTheGame seat)]
-    dungeons = [(pid, name, \printingId p -> p {Player.dungeons = Set.insert printingId (Player.dungeons p)}) | (seat, pid) <- seated, name <- Set.toAscList (Seat.dungeons seat)]
+    decks = do
+      (seat, pid) <- seated
+      (name, count) <- Map.toAscList (Seat.startingDeck seat)
+      pure (pid, name, \printingId p -> p {Player.startingDeck = Map.insertWith (+) printingId count (Player.startingDeck p)})
+    outside = do
+      (seat, pid) <- seated
+      (name, count) <- Map.toAscList (Seat.outsideTheGame seat)
+      pure (pid, name, \printingId p -> p {Player.outsideTheGame = Map.insertWith (+) printingId count (Player.outsideTheGame p)})
+    dungeons = do
+      (seat, pid) <- seated
+      name <- Set.toAscList (Seat.dungeons seat)
+      pure (pid, name, \printingId p -> p {Player.dungeons = Set.insert printingId (Player.dungeons p)})
     record next (pid, name, stamp) = case next of
       Left failure -> pure (Left failure)
       Right sofar -> do
@@ -848,7 +897,7 @@ zonesOf seat =
     (Zone.Command, Nothing, Seat.command seat),
     (Zone.Ante, Nothing, Seat.ante seat)
   ]
-    <> [(Zone.Command, Just kind, placements) | (kind, placements) <- Map.toAscList (Seat.sideDecks seat)]
+    <> fmap (\(kind, placements) -> (Zone.Command, Just kind, placements)) (Map.toAscList (Seat.sideDecks seat))
 
 boardFailure :: Map.Map Label.Label PlayerId.PlayerId -> Board.Board -> Maybe Failure.ScenarioFailure
 boardFailure ids board =
@@ -2281,7 +2330,12 @@ resolveObject ref gs = case ref of
   where
     onStack source sourceOf = do
       wanted <- sourceObject source
-      case [oid | oid <- TurnRegisters.stack (GameState.turn gs), Just from <- [Game.lookupObject oid gs >>= sourceOf], from == wanted] of
+      case ( do
+               oid <- TurnRegisters.stack (GameState.turn gs)
+               Just from <- [Game.lookupObject oid gs >>= sourceOf]
+               Monad.guard (from == wanted)
+               pure oid
+           ) of
         oid : _ -> pure oid
         [] -> failWith (Failure.MkUnknownObject ref False)
     -- The source may have left the game since (CR 113.7a), so a label is read
@@ -2296,12 +2350,12 @@ resolveObject ref gs = case ref of
 -- first: each move onto the stack that the card departed for.
 castsOf :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 castsOf card gs =
-  [ ZoneChange.object moved
-  | logged <- Foldable.toList (TurnRegisters.events (GameState.turn gs)),
-    Just moved <- [Event.Trigger.movedOf (LoggedEvent.event logged)],
-    ZoneChange.departed moved == card,
-    ZoneChange.to moved == Zone.Stack
-  ]
+  do
+    logged <- Foldable.toList (TurnRegisters.events (GameState.turn gs))
+    Just moved <- [Event.Trigger.movedOf (LoggedEvent.event logged)]
+    Monad.guard (ZoneChange.departed moved == card)
+    Monad.guard (ZoneChange.to moved == Zone.Stack)
+    pure (ZoneChange.object moved)
 
 -- | A seat (Left) or an object (Right), for a reference that may name either.
 resolveEither :: Reference.Reference -> GameState.GameState -> Run (Either PlayerId.PlayerId ObjectId.ObjectId)
@@ -2404,13 +2458,15 @@ knownSlots gs key verb asking chosen = case Game.lookupObject asking gs of
 offersAll :: GameState.GameState -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run Bool
 offersAll gs offered chosen =
   fmap and . sequence $
-    [ do
-        target <- resolveEither ref gs
-        pure (any (matchesRecipient target) candidates)
-    | (slot, refs) <- Map.toList chosen,
-      Just (_, candidates) <- [Map.lookup slot offered],
+    do
+      (slot, refs) <- Map.toList chosen
+      Just (_, candidates) <- [Map.lookup slot offered]
       ref <- Foldable.toList refs
-    ]
+      pure
+        ( do
+            target <- resolveEither ref gs
+            pure (any (matchesRecipient target) candidates)
+        )
 
 -- | How many targets each offered slot's entry names, within CR 601.2c's range.
 announceSlots :: When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName Natural.Type.Natural)
@@ -2518,7 +2574,11 @@ referenceTo labels gs oid = case List.find ((== oid) . snd) (Map.toAscList label
     Nothing -> case fmap Object.source (Game.lookupObject oid gs) of
       Just (Source.OfTrigger trigger) -> Reference.TriggerOf (sourceOf (TriggeredAbilitySource.source trigger))
       Just (Source.OfAbility ability) -> Reference.AbilityOf (sourceOf (ActivatedAbilitySource.source ability))
-      _ -> case [label | (label, card) <- Map.toAscList labels, elem oid (castsOf card gs)] of
+      _ -> case ( do
+                    (label, card) <- Map.toAscList labels
+                    Monad.guard (elem oid (castsOf card gs))
+                    pure label
+                ) of
         label : _ -> Reference.SpellOf (Reference.Labelled label)
         [] -> maybe (unreached oid) (printed Existence.Departed) (Game.cardOfWithLastKnown oid gs)
     Just card -> printed Existence.Live card
@@ -2624,7 +2684,7 @@ renderView gs asked viewIs =
           pid <- needPlayer
           let dealt = foldMap (Map.toList . Player.commanderDamage) (Map.lookup pid (GameState.players gs))
               nameOf identity = maybe (Text.pack "unknown") CardName.unwrap (Commander.designatedName identity gs)
-          pure (ReplyType.Array [ReplyType.Array [ReplyType.Text (nameOf identity), ReplyType.Number (toInteger amount)] | (identity, amount) <- dealt])
+          pure (ReplyType.Array (fmap (\(identity, amount) -> ReplyType.Array [ReplyType.Text (nameOf identity), ReplyType.Number (toInteger amount)]) dealt))
         View.RingBearer -> do
           oid <- needObject
           maybe (pure ReplyType.Null) (named . labelOf) (Game.lookupObject oid gs >>= Object.ringBearerFor)
@@ -2643,7 +2703,7 @@ renderView gs asked viewIs =
           pure (ReplyType.Array rows)
         View.Seers -> do
           oid <- needObject
-          let seers = [pid | pid <- GameState.seating gs, Visibility.sees pid oid gs == Visibility.Type.Visible]
+          let seers = filter (\pid -> Visibility.sees pid oid gs == Visibility.Type.Visible) (GameState.seating gs)
           labels <- mapM labelOf seers
           pure (ReplyType.Array (fmap (ReplyType.Text . Label.unwrap) labels))
         View.Asked -> do
@@ -2677,7 +2737,7 @@ renderView gs asked viewIs =
                 GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
                 GameEvent.ChoiceRevealed c -> secretly " revealed " c
                 _ -> pure []
-          texts (concat <$> mapM shown [logged | logged <- Foldable.toList (TurnRegisters.events (GameState.turn gs)), Visibility.witnessed pid logged == Visibility.Type.Visible])
+          texts (concat <$> mapM shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) (Foldable.toList (TurnRegisters.events (GameState.turn gs)))))
 
 -- | A value as its codec writes it, for a View to compare.
 encoded :: Codec.Codec a -> a -> ReplyType.Reply
@@ -2773,7 +2833,15 @@ renderWhen key = renderLocation (When.depth key) (When.turn key) (When.phase key
 -- (CR 730.1a).
 renderLocation :: Natural.Type.Natural -> Natural.Type.Natural -> Phase.Phase -> Maybe Label.Label -> Text.Text
 renderLocation nesting turn step decider =
-  Text.intercalate (Text.pack ", ") ([Text.pack ("depth " <> show nesting) | nesting > 0] <> [Text.pack ("turn " <> show turn), Text.pack (Codec.Phase.flatName step)] <> foldMap (pure . Label.unwrap) decider)
+  Text.intercalate
+    (Text.pack ", ")
+    ( ( do
+          Monad.guard (nesting > 0)
+          pure (Text.pack ("depth " <> show nesting))
+      )
+        <> [Text.pack ("turn " <> show turn), Text.pack (Codec.Phase.flatName step)]
+        <> foldMap (pure . Label.unwrap) decider
+    )
 
 renderMove :: Move.Move -> Text.Text
 renderMove = Common.render . Codec.encode Codec.Move.codec

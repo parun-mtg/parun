@@ -714,7 +714,18 @@ aggregate quantityOf evaluated aggregation members = case aggregation of
   where
     memberValues quantity = fmap (\(identity, view) -> Maybe.fromMaybe 0 (quantityOf identity view quantity)) members
     largestGroup :: (Ord a) => (Filter.View -> Set.Set a) -> Integer
-    largestGroup valuesOf = Foldable.foldl' max 0 (Map.fromListWith (+) [(value, 1 :: Integer) | (_, view) <- members, value <- Set.toList (valuesOf view)])
+    largestGroup valuesOf =
+      Foldable.foldl'
+        max
+        0
+        ( Map.fromListWith
+            (+)
+            ( do
+                (_, view) <- members
+                value <- Set.toList (valuesOf view)
+                pure (value, 1 :: Integer)
+            )
+        )
 
 -- CR 400.1: whose copy of the zone -- and, for Parun.Engine.ManaCount, whose
 -- mana pool, which CR 106.4 attaches to a player the same way. Nothing when the
@@ -1528,8 +1539,13 @@ blockPartnersThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [(AttackWin
 blockPartnersThisTurn oid gs =
   let partnered (window, event) = case event of
         GameEvent.BecameBlocking b ->
-          [(window, BlockRole.Blocker, BecameBlocking.attackerSnapshot b) | BecameBlocking.blocker b == oid, BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield]
-            <> [(window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b) | BecameBlocking.attacker b == oid]
+          do
+            Monad.guard (BecameBlocking.blocker b == oid)
+            Monad.guard (BecameBlocking.producer b /= BlockProducer.PutOntoBattlefield)
+            pure (window, BlockRole.Blocker, BecameBlocking.attackerSnapshot b)
+            <> do
+              Monad.guard (BecameBlocking.attacker b == oid)
+              pure (window, BlockRole.Attacker, BecameBlocking.blockerSnapshot b)
         _ -> []
    in foldMap partnered (windowedEventsThisTurn gs)
 
@@ -1547,10 +1563,10 @@ declaredThisCombat gs =
   List.reverse (ListUtils.nubOrdOn AttackerDeclared.attacker (List.reverse declared))
   where
     declared =
-      [ d
-      | GameEvent.AttackerDeclared d <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)),
-        Set.member (AttackerDeclared.attacker d) (Combat.declaredAttackers (TurnRegisters.combat (GameState.turn gs)))
-      ]
+      do
+        GameEvent.AttackerDeclared d <- fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
+        Monad.guard (Set.member (AttackerDeclared.attacker d) (Combat.declaredAttackers (TurnRegisters.combat (GameState.turn gs))))
+        pure d
 
 -- CR 508.1a-d: could this object have been declared as an attacker in one of
 -- this turn's declare attackers steps? The record those steps wrote as each
@@ -1599,7 +1615,19 @@ leftLibraryThisTurn oid gs =
       milled = any (milledIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
       drawn = any (Foldable.elem oid) (Turn.drawsThisTurn gs)
       drawnLast = any (\draws -> Seq.lookup (Seq.length draws - 1) draws == Just oid) (Turn.drawsThisTurn gs)
-   in Set.fromList ([LibraryDeparture.Milled | milled] <> [LibraryDeparture.Drawn | drawn] <> [LibraryDeparture.LastDrawn | drawnLast])
+   in Set.fromList
+        ( ( do
+              Monad.guard milled
+              pure LibraryDeparture.Milled
+          )
+            <> ( do
+                   Monad.guard drawn
+                   pure LibraryDeparture.Drawn
+               )
+            <> do
+              Monad.guard drawnLast
+              pure LibraryDeparture.LastDrawn
+        )
 
 -- CR 120.1 / 608.2i: was this object dealt damage this turn? Never
 -- Object.damage -- CR 120.6 removes the marks on a regeneration, CR 701.69a heals
@@ -1612,11 +1640,11 @@ dealtDamageThisTurn oid = damageThisTurn ((== Just oid) . Game.damagedObject)
 -- object's or a player's Filter.dealtDamageThisTurn.
 damageThisTurn :: (GameEvent.GameEvent -> Bool) -> GameState.GameState -> [DamageEvent.DamageEvent]
 damageThisTurn admits gs =
-  [ ev
-  | logged <- Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing gs),
-    admits (LoggedEvent.event logged),
+  do
+    logged <- Foldable.toList (Game.turnLog WhichTurn.ThisTurn Nothing gs)
+    Monad.guard (admits (LoggedEvent.event logged))
     GameEvent.DamageDealt ev <- [LoggedEvent.event logged]
-  ]
+    pure ev
 
 -- CR 700.10: was this object the source of an ability activated this turn?
 -- Every logged activation counts, resolved or not, whoever activated it and
@@ -1692,7 +1720,12 @@ dealtDamageTo oid gs =
 -- is damage by this object.
 dealtDamageEarlier :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType)
 dealtDamageEarlier oid gs =
-  Set.fromList [(DamageEvent.target ev, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev) | ev <- Foldable.toList (Game.damageBeforeThisTurn gs), DamageEvent.source ev == oid]
+  Set.fromList
+    ( do
+        ev <- Foldable.toList (Game.damageBeforeThisTurn gs)
+        Monad.guard (DamageEvent.source ev == oid)
+        pure (DamageEvent.target ev, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev)
+    )
 
 -- CR 702.51c: which spells did this object convoke, and which permanents did
 -- those spells become? GameEvent.Convoked is written as the cast's cost is paid
@@ -1724,24 +1757,28 @@ convokedThisTurn oid gs =
 -- has since left is still one (Quantity.Convokers).
 convokersOf :: ObjectId.ObjectId -> [GameEvent.GameEvent] -> Set.Set ObjectId.ObjectId
 convokersOf oid events =
-  Set.unions [Convoking.convokedBy convoked | GameEvent.Convoked convoked <- events, let spell = Convoking.spell convoked, spell == oid || elem oid (becamePermanents spell events)]
+  Set.unions
+    ( do
+        GameEvent.Convoked convoked <- events
+        let spell = Convoking.spell convoked
+        Monad.guard (spell == oid || elem oid (becamePermanents spell events))
+        pure (Convoking.convokedBy convoked)
+    )
 
 -- CR 400.7d's "the spell that became that permanent", asked the other way
 -- round: the permanents one object became by resolving off the stack, read
 -- off the move log. A list rather than a Maybe for CR 713.8's several arrivals,
 -- which no permanent spell reaches today.
 becamePermanents :: ObjectId.ObjectId -> [GameEvent.GameEvent] -> [ObjectId.ObjectId]
-becamePermanents spell events =
-  [ arrival
-  | GameEvent.Moved m <- events,
-    let zc = Moved.change m,
-    ZoneChange.departed zc == spell,
-    ZoneChange.to zc == Zone.Battlefield,
-    -- "as it resolved": a countered card put onto the battlefield instead
-    -- (Desertion) is not the permanent the spell became.
-    Moved.duringResolution m,
-    arrival <- Foldable.toList (Moved.arrivals m)
-  ]
+becamePermanents spell events = do
+  GameEvent.Moved m <- events
+  let zc = Moved.change m
+  Monad.guard (ZoneChange.departed zc == spell)
+  Monad.guard (ZoneChange.to zc == Zone.Battlefield)
+  -- "as it resolved": a countered card put onto the battlefield instead
+  -- (Desertion) is not the permanent the spell became.
+  Monad.guard (Moved.duringResolution m)
+  Foldable.toList (Moved.arrivals m)
 
 -- CR 602.1: every activated ability a set of characteristics gives,
 -- Keyword.activatedAbilitiesOf over the projection's own list and rule 702's
@@ -1796,12 +1833,14 @@ activationMeets criteria past =
 insetFramesOf :: PC.ProjectedCharacteristics -> Set.Set Layout.Layout
 insetFramesOf pc =
   Set.fromList
-    ( [ layout
-      | half <- Maybe.maybeToList (PC.alternativeSpell pc),
-        (spellType, layout) <- [(Subtype.Type.Adventure, Layout.Adventure), (Subtype.Type.Omen, Layout.Omen)],
-        elem spellType (TypeLine.subtypes (Face.typeLine half))
-      ]
-        <> [Layout.Preparation | Maybe.isJust (PC.prepare pc)]
+    ( do
+        half <- Maybe.maybeToList (PC.alternativeSpell pc)
+        (spellType, layout) <- [(Subtype.Type.Adventure, Layout.Adventure), (Subtype.Type.Omen, Layout.Omen)]
+        Monad.guard (elem spellType (TypeLine.subtypes (Face.typeLine half)))
+        pure layout
+        <> do
+          Monad.guard (Maybe.isJust (PC.prepare pc))
+          pure Layout.Preparation
     )
 
 -- The Filter.View a recorded snapshot yields, shared by every arm of

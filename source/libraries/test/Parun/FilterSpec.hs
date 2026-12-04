@@ -610,7 +610,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- CR 608.2d: blackCreature is object 7 with power 2. Its own entry in the
     -- pool is skipped, which is what lets a strict comparison hold at all.
     Spec.it s "OfEachOtherCandidate compares against every other candidate" $ do
-      let pooled entries = self {Filter.candidateMeasures = Just (Map.fromList [(ObjectId.MkObjectId oid, blackCreature {Filter.power = Just n}) | (oid, n) <- entries])}
+      let pooled entries = self {Filter.candidateMeasures = Just (Map.fromList (fmap (\(oid, n) -> (ObjectId.MkObjectId oid, blackCreature {Filter.power = Just n})) entries))}
           greatest = power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate))
           strictly = power Comparison.GreaterThan (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate))
       Spec.assertBool s (Filter.matches (pooled [(7, 2), (8, 1), (9, 2)]) blackCreature greatest) "tied for the greatest"
@@ -622,7 +622,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- "Among creatures that player controls": blackCreature is player 0's, so
     -- player 1's greater creature is not compared against.
     Spec.it s "OfEachOtherCandidate SameController compares within the candidate's controller" $ do
-      let pooled entries = self {Filter.candidateMeasures = Just (Map.fromList [(ObjectId.MkObjectId oid, blackCreature {Filter.power = Just n, Filter.controller = PlayerId.MkPlayerId <$> holder}) | (oid, n, holder) <- entries])}
+      let pooled entries = self {Filter.candidateMeasures = Just (Map.fromList (fmap (\(oid, n, holder) -> (ObjectId.MkObjectId oid, blackCreature {Filter.power = Just n, Filter.controller = PlayerId.MkPlayerId <$> holder})) entries))}
           greatest scope = power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power scope))
           pool = pooled [(7, 2, Just 0), (8, 1, Just 0), (9, 3, Just 1)]
       Spec.assertBool s (Filter.matches pool blackCreature (greatest CandidateScope.SameController)) "player 1's 3 is not its controller's"

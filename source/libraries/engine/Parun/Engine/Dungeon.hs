@@ -121,11 +121,11 @@ roomAbility room dungeonRoom =
 -- resolves against itself.
 abilities :: GameState.GameState -> [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 abilities gs =
-  [ (TriggerSource.OfObject oid, Object.owner obj, roomAbility (RoomIndex.MkRoomIndex index) room)
-  | oid <- Set.toList (GameState.command gs),
-    obj <- Maybe.maybeToList (Game.lookupObject oid gs),
+  do
+    oid <- Set.toList (GameState.command gs)
+    obj <- Maybe.maybeToList (Game.lookupObject oid gs)
     (index, room) <- zip [0 ..] (Foldable.toList (roomsOf oid gs))
-  ]
+    pure (TriggerSource.OfObject oid, Object.owner obj, roomAbility (RoomIndex.MkRoomIndex index) room)
 
 -- | CR 704.5t \/ 309.6: the dungeon cards whose owner must remove them from the
 -- game -- marker on the bottommost room, with no room ability of theirs still
@@ -214,7 +214,13 @@ enter pid quality = do
   let owned = maybe Set.empty Player.dungeons (Map.lookup pid (GameState.players gs0))
       -- CR 309.2a's "from outside the game": a card of the supply already in
       -- the command zone is not, whatever it is now.
-      inGame = Set.fromList [printingId | oid <- Game.zoneMembers Zone.Command pid gs0, Just (Source.OfCard printingId) <- [fmap Object.source (Game.lookupObject oid gs0)]]
+      inGame =
+        Set.fromList
+          ( do
+              oid <- Game.zoneMembers Zone.Command pid gs0
+              Just (Source.OfCard printingId) <- [fmap Object.source (Game.lookupObject oid gs0)]
+              pure printingId
+          )
       eligible = Set.filter (enterable quality gs0) (Set.difference owned inGame)
   picked <- Game.chooseAmong Prompt.ChooseDungeon pid (Set.toAscList eligible)
   Monad.forM_ picked $ \printingId -> do

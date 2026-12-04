@@ -5,6 +5,7 @@
 -- the same Projection alias.
 module Parun.Engine.Projection where
 
+import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -295,7 +296,10 @@ wordSwapsOf :: ObjectId.ObjectId -> GameState.GameState -> Modification.Modifica
 wordSwapsOf src gs m = case m of
   Modification.ChangeWord swap -> [swap]
   Modification.ChosenColorWord -> case fmap Set.toList (Game.currentChoice Chosen.Colors src gs) of
-    Just [chosen] -> [ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen) | c <- [minBound .. maxBound], c /= chosen]
+    Just [chosen] -> do
+      c <- [minBound .. maxBound]
+      Monad.guard (c /= chosen)
+      pure (ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen))
     _ -> []
   _ -> []
 
@@ -632,7 +636,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               lent card = let copied = lenderOf card in filter (lendsKind only loyalty) (intrinsicManaAbilitiesOf copied <> filter (AbilityZone.grantFunctionsIn Zone.Battlefield (PC.delayedAbilities copied) zone) (PC.activatedAbilities copied))
               gained = foldMap (\card -> fmap (named card) (lent card)) cards
               restricted a = a {ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
-              keywords card = [LentKeyword.MkLentKeyword k n (Binding.acquiredFrom card Nothing) triggered extra | (k, n) <- Map.toAscList (PC.keywords (lenderOf card)), Keyword.lends triggered k n, not (barred (PC.barredKeywords pc) k)]
+              keywords card = do
+                (k, n) <- Map.toAscList (PC.keywords (lenderOf card))
+                Monad.guard (Keyword.lends triggered k n)
+                Monad.guard (not (barred (PC.barredKeywords pc) k))
+                pure (LentKeyword.MkLentKeyword k n (Binding.acquiredFrom card Nothing) triggered extra)
               fired = if triggered then foldMap (\card -> fst (lentTriggersOf card (lenderOf card))) cards else []
               armable card = snd (lentTriggersOf card (lenderOf card))
            in pc {PC.activatedAbilities = PC.activatedAbilities pc <> fmap restricted gained, PC.triggeredAbilities = PC.triggeredAbilities pc <> fired, PC.delayedAbilities = Map.union (PC.delayedAbilities pc) (foldMap armable cards), PC.lentKeywords = PC.lentKeywords pc <> foldMap keywords cards}
@@ -655,7 +663,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                 if not (Seq.null (Object.stickers obj)) && maybe False (\view -> Filter.matches context view stickered) (viewOf sid)
                   then Foldable.toList (Object.stickers obj) <> rest
                   else rest
-              granted = [grant | p <- Map.foldrWithKey holding [] (GameState.objects gs), Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker p) gs], grant <- stickerGrants sticker]
+              granted = do
+                p <- Map.foldrWithKey holding [] (GameState.objects gs)
+                Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker p) gs]
+                grant <- stickerGrants sticker
+                pure grant
            in List.foldl' (flip (applyModification textBoxOf viewOf src stamp gs oid unitTypes affected)) pc granted
         -- CR 604.3: a CDA is a static ability, so this loses it too.
         --
@@ -1409,7 +1421,14 @@ effectSourcesOn :: [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.Objec
 effectSourcesOn oids gs =
   let cands = gather gs
       applies oid c = affects (gSource c) oid (gAffected c) (project oid gs) gs
-   in ListUtils.nubOrd [gSource c | oid <- oids, Maybe.isJust (Map.lookup oid (GameState.objects gs)), c <- cands, applies oid c]
+   in ListUtils.nubOrd
+        ( do
+            oid <- oids
+            Monad.guard (Maybe.isJust (Map.lookup oid (GameState.objects gs)))
+            c <- cands
+            Monad.guard (applies oid c)
+            pure (gSource c)
+        )
 
 -- CR 400.7b: the parts OTHER objects' static abilities apply to `oid` right
 -- now, each with its source and the timestamp CR 613.7a gave it -- what a
@@ -1418,12 +1437,12 @@ effectSourcesOn oids gs =
 staticPartsOn :: ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, Timestamp.Timestamp, Rewrite.Modification)]
 staticPartsOn oid gs =
   let pc = project oid gs
-   in [ (src, gTimestamp c, gModification c)
-      | c <- gather gs,
-        Just (src, _) <- [gEffect c],
-        src /= oid,
-        affects src oid (gAffected c) pc gs
-      ]
+   in do
+        c <- gather gs
+        Just (src, _) <- [gEffect c]
+        Monad.guard (src /= oid)
+        Monad.guard (affects src oid (gAffected c) pc gs)
+        pure (src, gTimestamp c, gModification c)
 
 -- CR 611.2c / 613: does the effect from `source` apply to `oid`, given the
 -- PARTIAL projection built by the layers below this one? CR 109.5: an
@@ -1696,12 +1715,13 @@ framedBySlots gs recipients context =
         _ -> Nothing
       measures =
         Map.fromList
-          [ ((slot, measure), n)
-          | (slot, named) <- Map.toList objects,
-            Just oid <- [oneObject named],
-            Just view <- [lastKnown oid],
-            (measure, n) <- Map.toList (Filter.measuresOf view)
-          ]
+          ( do
+              (slot, named) <- Map.toList objects
+              Just oid <- [oneObject named]
+              Just view <- [lastKnown oid]
+              (measure, n) <- Map.toList (Filter.measuresOf view)
+              pure ((slot, measure), n)
+          )
    in context
         { Filter.slotObjects = objects,
           Filter.slotPlayers = Binding.playersBySlot recipients,
@@ -1714,7 +1734,7 @@ framedBySlots gs recipients context =
           Filter.slotHostControllers = fmap (foldMap hostController . objectsOf) recipients,
           -- CR 120.1: by id, as withCharacteristicsOf fills the source's, so a
           -- departed target still answers.
-          Filter.slotDealtDamage = fmap (\named -> [(oid, Count.dealtDamageTo oid gs, Count.dealtDamageEarlier oid gs) | oid <- Set.toList (objectsOf named)]) recipients,
+          Filter.slotDealtDamage = fmap (\named -> fmap (\oid -> (oid, Count.dealtDamageTo oid gs, Count.dealtDamageEarlier oid gs)) (Set.toList (objectsOf named))) recipients,
           -- CR 614.12: less a batch still entering (Scratch.enteringBeside),
           -- Resolve.Slots.battlefieldMatching's reading.
           Filter.battlefieldViews = fmap (viewsOf gs) (Seq.fromList (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))),
@@ -2122,7 +2142,11 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- the context's perspective (Figure of Fable). CR 702.16k: "that
         -- player" is locked in as the one player its slot names (Eon Frolicker).
         Modification.GainKeyword k ->
-          let related relation = [q | you <- Foldable.toList (Filter.perspective context), q <- Game.stillPlaying gs, PlayerRelation.holds (Filter.teams context) relation you q]
+          let related relation = do
+                you <- Foldable.toList (Filter.perspective context)
+                q <- Game.stillPlaying gs
+                Monad.guard (PlayerRelation.holds (Filter.teams context) relation you q)
+                pure q
               bound slot = case fmap Set.toList (Map.lookup slot (Filter.slotPlayers context)) of
                 Just [pid] -> Just pid
                 _ -> Nothing
@@ -2528,11 +2552,11 @@ liveGiven functioning setEffs oid gs = \n -> not (any (notElem (oid, Just n)) st
     -- Each applied setter that strips `oid`, as the setters applied up to and
     -- including it, and the abilities of `oid`'s own it spares.
     strippers =
-      [ fmap key upTo <> spared first src aff
-      | upTo@((src, _, aff) : _) <- fmap reverse (drop 1 (List.inits applied)),
-        let first = firstOf src aff,
-        reaches (fmap fst first) src aff
-      ]
+      do
+        upTo@((src, _, aff) : _) <- fmap reverse (drop 1 (List.inits applied))
+        let first = firstOf src aff
+        Monad.guard (reaches (fmap fst first) src aff)
+        pure (fmap key upTo <> spared first src aff)
     key (src, n, _) = (src, n)
     -- CR 613.8a/613.8b: the other layer-4 effects that apply before this setter.
     -- One the setter would strip (a rules-text ability of a land it reaches)
@@ -2564,12 +2588,27 @@ liveGiven functioning setEffs oid gs = \n -> not (any (notElem (oid, Just n)) st
     -- characteristic-defining ability that applied first"), Stonework
     -- Packbeast's.
     spared first src aff =
-      let own = Set.toList (Set.fromList [k | (c, Just k) <- first, gSource c == oid])
-          partsOf k = [c | (c, Just k') <- first, gSource c == oid, k' == k]
+      let own =
+            Set.toList
+              ( Set.fromList
+                  ( do
+                      (c, Just k) <- first
+                      Monad.guard (gSource c == oid)
+                      pure k
+                  )
+              )
+          partsOf k = do
+            (c, Just k') <- first
+            Monad.guard (gSource c == oid)
+            Monad.guard (k' == k)
+            pure c
           appliedFirst k = case partsOf k of
             [] -> False
             ps@(c : _) -> any gDefining ps || movesSetBy ps (gSource c) (gAffected c) src aff gs
-       in [(oid, Just k) | k <- own, appliedFirst k]
+       in do
+            k <- own
+            Monad.guard (appliedFirst k)
+            pure (oid, Just k)
 
 -- Every layer-4 part of an effect that sets no land's subtype, for liveGiven's CR
 -- 613.8a question. Walked as setLandSubtypeEffectsGiven walks the setters: stored
@@ -2595,7 +2634,10 @@ typeChangersGiven functioning gs =
       keeps sa = not (any setsLandSubtype (StaticAbility.modifications sa)) && View.functionsFromZone Zone.Battlefield sa
       fromStored eff =
         let m = ContinuousEffect.modification eff
-         in [(part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) False m, Nothing) | layer m == Layer.Type, not (setsLandSubtype m)]
+         in do
+              Monad.guard (layer m == Layer.Type)
+              Monad.guard (not (setsLandSubtype m))
+              pure (part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) False m, Nothing)
       fromPerm permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just obj ->
@@ -2604,12 +2646,12 @@ typeChangersGiven functioning gs =
               printedOf n sa =
                 let parts = staticParts changes sa
                  in if keeps sa && staticLives (functioning permId) changes (minimum (fmap layer parts)) sa
-                      then [(part permId ts (Rewrite.rewriteAffected changes (StaticAbility.affected sa)) (StaticAbility.characteristicDefining sa) m, Just n) | m <- typeParts parts]
+                      then fmap (\m -> (part permId ts (Rewrite.rewriteAffected changes (StaticAbility.affected sa)) (StaticAbility.characteristicDefining sa) m, Just n)) (typeParts parts)
                       else []
               grantedOf (grantTs, sa) =
                 let parts = staticParts [] sa
                  in if keeps sa && staticLives (functioning permId) [] (minimum (fmap layer parts)) sa
-                      then [(part permId (max (Object.timestamp obj) grantTs) (StaticAbility.affected sa) False m, Nothing) | m <- typeParts parts]
+                      then fmap (\m -> (part permId (max (Object.timestamp obj) grantTs) (StaticAbility.affected sa) False m, Nothing)) (typeParts parts)
                       else []
            in concat (zipWith printedOf [0 ..] (View.staticAbilitiesOf permId gs)) <> concatMap grantedOf (View.grantedStaticAbilitiesOf permId gs)
    in concatMap fromStored (StoredEffects.continuousEffects (GameState.stored gs)) <> concatMap fromPerm (View.abilitySources gs)
@@ -2775,11 +2817,25 @@ setterPartsOf statics src aff gs =
             gModification = m
           }
       changes = textChangesGiven statics src gs
-      stored = [ContinuousEffect.modification eff | eff <- StoredEffects.continuousEffects (GameState.stored gs), ContinuousEffect.source eff == src, ContinuousEffect.affected eff == aff]
+      stored = do
+        eff <- StoredEffects.continuousEffects (GameState.stored gs)
+        Monad.guard (ContinuousEffect.source eff == src)
+        Monad.guard (ContinuousEffect.affected eff == aff)
+        pure (ContinuousEffect.modification eff)
       setting sa = any setsLandSubtype (StaticAbility.modifications sa)
       typeParts sa = filter ((== Layer.Type) . layer) (NonEmpty.toList (StaticAbility.modifications sa))
-      printed = [m | sa <- View.staticAbilitiesOf src gs, setting sa, Rewrite.rewriteAffected changes (StaticAbility.affected sa) == aff, m <- typeParts sa]
-      granted = [m | (_, sa) <- View.grantedStaticAbilitiesOf src gs, setting sa, StaticAbility.affected sa == aff, m <- typeParts sa]
+      printed = do
+        sa <- View.staticAbilitiesOf src gs
+        Monad.guard (setting sa)
+        Monad.guard (Rewrite.rewriteAffected changes (StaticAbility.affected sa) == aff)
+        m <- typeParts sa
+        pure m
+      granted = do
+        (_, sa) <- View.grantedStaticAbilitiesOf src gs
+        Monad.guard (setting sa)
+        Monad.guard (StaticAbility.affected sa == aff)
+        m <- typeParts sa
+        pure m
    in fmap part (filter setsLandSubtype stored <> printed <> granted)
 
 -- CR 612.1: the word swaps the rules text `oid` carries has taken, as one
@@ -2891,22 +2947,24 @@ textChangeStaticsGiven functioning gs =
         Nothing -> []
         Just permObj ->
           let lives sa = staticLives (functioning permId) (textChangesGiven [] permId gs) (minimum (fmap layer (StaticAbility.modifications sa))) sa
-           in [ MkGathered
-                  { gEffect = Nothing,
-                    gSource = permId,
-                    gAffected = StaticAbility.affected sa,
-                    gLayer = Layer.Text,
-                    gLowest = Layer.Text,
-                    gTimestamp = View.staticTimestampOf permId permObj gs,
-                    gDefining = False,
-                    gModification = m
-                  }
-              | sa <- View.staticAbilitiesOf permId gs,
-                View.functionsFromZone Zone.Battlefield sa,
-                m <- NonEmpty.toList (StaticAbility.modifications sa),
-                not (null (wordSwapsOf permId gs m)),
-                lives sa
-              ]
+           in do
+                sa <- View.staticAbilitiesOf permId gs
+                Monad.guard (View.functionsFromZone Zone.Battlefield sa)
+                m <- NonEmpty.toList (StaticAbility.modifications sa)
+                Monad.guard (not (null (wordSwapsOf permId gs m)))
+                Monad.guard (lives sa)
+                pure
+                  ( MkGathered
+                      { gEffect = Nothing,
+                        gSource = permId,
+                        gAffected = StaticAbility.affected sa,
+                        gLayer = Layer.Text,
+                        gLowest = Layer.Text,
+                        gTimestamp = View.staticTimestampOf permId permObj gs,
+                        gDefining = False,
+                        gModification = m
+                      }
+                  )
    in concatMap partsOf (View.abilitySources gs)
 
 -- The CR 612 word swap a modification makes, for CR 613.8a's exact test between
@@ -3679,7 +3737,14 @@ namedAbilityRemoval :: GameState.GameState -> Maybe AbilityName.AbilityName -> O
 namedAbilityRemoval gs =
   let (gated, applied) = removalsApplied gs
       wiped = any (\c -> wipesAbilities (gModification c) && applied c) gated
-      named = Set.fromList [n | c <- gated, applied c, Modification.LoseNamedAbility n <- [gModification c]]
+      named =
+        Set.fromList
+          ( do
+              c <- gated
+              Monad.guard (applied c)
+              Modification.LoseNamedAbility n <- [gModification c]
+              pure n
+          )
    in -- Almost every board has no ability-removing effect, and then no projection
       -- is spent on the question.
       \name ->
@@ -3733,7 +3798,14 @@ namedAbilityRemovalAfter :: GameState.GameState -> Maybe AbilityName.AbilityName
 namedAbilityRemovalAfter gs =
   let (gated, applied) = removalsApplied gs
       wiped = any (\c -> wipesAbilities (gModification c) && applied c) gated
-      named = Set.fromList [n | c <- gated, applied c, Modification.LoseNamedAbility n <- [gModification c]]
+      named =
+        Set.fromList
+          ( do
+              c <- gated
+              Monad.guard (applied c)
+              Modification.LoseNamedAbility n <- [gModification c]
+              pure n
+          )
    in \name ->
         if wiped || maybe False (`Set.member` named) name
           then \ts -> abilitiesRemovedBy name (\c -> gTimestamp c > ts && applied c) gated gs
@@ -3778,11 +3850,12 @@ grantedRuleAbilities gs =
         Just obj
           | not (Seq.null (Object.stickers obj)) ->
               mconcat
-                [ heldBy oid (StickerPlacement.timestamp placement, Set.singleton oid, rules)
-                | placement <- Foldable.toList (Object.stickers obj),
-                  Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker placement) gs],
-                  GrantedAbility.Rules rules <- AbilitySticker.abilities sticker
-                ]
+                ( do
+                    placement <- Foldable.toList (Object.stickers obj)
+                    Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker placement) gs]
+                    GrantedAbility.Rules rules <- AbilitySticker.abilities sticker
+                    pure (heldBy oid (StickerPlacement.timestamp placement, Set.singleton oid, rules))
+                )
         _ -> mempty
       -- The fold already took any grant a later removal reaches (CR 613.7).
       pcs = projectAll gs
@@ -4017,18 +4090,38 @@ waitsOnRemoval sa lowest = lowest == Layer.Ability && any removesAbilities (stat
 removerWaits :: [Gathered] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, Natural.Type.Natural)
 removerWaits cands gs =
   let removers = filter (removesAbilities . gModification) cands
-      deciding = Set.fromList [k | c <- removers, gLowest c == Layer.Ability, Just k <- [gEffect c]]
+      deciding =
+        Set.fromList
+          ( do
+              c <- removers
+              Monad.guard (gLowest c == Layer.Ability)
+              Just k <- [gEffect c]
+              pure k
+          )
       reaches keep (src, _) = abilitiesRemovedBy Nothing keep cands gs src
       started c = maybe True (`Set.notMember` deciding) (gEffect c)
       pending = Set.filter (not . reaches started) deciding
       deps = Map.fromSet (\k -> Set.filter (\k' -> k' /= k && reaches ((== Just k') . gEffect) k) pending) pending
       depsIn alive k = Set.intersection alive (Map.findWithDefault Set.empty k deps)
       settle alive =
-        let loops = fmap Graph.flattenSCC (Graph.stronglyConnComp [(k, k, Set.toList (depsIn alive k)) | k <- Set.toList alive])
-            loopOf = Map.fromList [(k, Set.fromList l) | l <- loops, k <- l]
+        let loops = fmap Graph.flattenSCC (Graph.stronglyConnComp (fmap (\k -> (k, k, Set.toList (depsIn alive k))) (Set.toList alive)))
+            loopOf =
+              Map.fromList
+                ( do
+                    l <- loops
+                    k <- l
+                    pure (k, Set.fromList l)
+                )
             outside k = Set.difference (depsIn alive k) (Map.findWithDefault Set.empty k loopOf)
             -- A loop depending on nothing outside it applies.
-            applies = Set.fromList [k | l <- loops, all (Set.null . outside) l, k <- l]
+            applies =
+              Set.fromList
+                ( do
+                    l <- loops
+                    Monad.guard (all (Set.null . outside) l)
+                    k <- l
+                    pure k
+                )
             waits = Set.filter (not . Set.disjoint applies . outside) alive
          in if Set.null waits then alive else settle (Set.difference alive waits)
    in Set.difference deciding (settle pending)
@@ -4180,9 +4273,9 @@ stickerGathered gs =
           )
       parts oid placement = case Game.stickerContent (StickerPlacement.sticker placement) gs of
         Just (StickerContent.Name ws) ->
-          [ at oid placement Layer.Text (itself oid) (Modification.InsertNameWords NameInsertion.MkNameInsertion {NameInsertion.word = ws, NameInsertion.after = k})
-          | Just k <- [StickerPlacement.position placement]
-          ]
+          do
+            Just k <- [StickerPlacement.position placement]
+            pure (at oid placement Layer.Text (itself oid) (Modification.InsertNameWords NameInsertion.MkNameInsertion {NameInsertion.word = ws, NameInsertion.after = k}))
         Just (StickerContent.Ability sticker) -> fmap (at oid placement Layer.Ability (itself oid)) (stickerGrants sticker)
         Just (StickerContent.PowerToughness pt) ->
           [at oid placement Layer.SetPT setsPT (Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Type.Literal (PowerToughnessSticker.power pt))) (Just (Quantity.Type.Literal (PowerToughnessSticker.toughness pt)))))]
@@ -4194,7 +4287,13 @@ stickerGathered gs =
       stickered oid obj rest =
         if Seq.null (Object.stickers obj)
           then rest
-          else [part | placement <- Foldable.toList (Object.stickers obj), part <- parts oid placement] <> rest
+          else
+            ( do
+                placement <- Foldable.toList (Object.stickers obj)
+                part <- parts oid placement
+                pure part
+            )
+              <> rest
    in Map.foldrWithKey stickered [] (GameState.objects gs)
 
 -- CR 123.7 / 613.1f: an ability sticker's abilities as layer-6 grants, one per
@@ -4482,18 +4581,20 @@ designationGathered gs =
 castGrantGathered :: GameState.GameState -> [Gathered]
 castGrantGathered gs =
   let fromObject oid obj =
-        [ MkGathered
-            { gEffect = Nothing,
-              gSource = oid,
-              gAffected = Affected.TheseObjects (Set.singleton oid),
-              gLayer = Layer.Ability,
-              gLowest = Layer.Ability,
-              gTimestamp = Object.timestamp obj,
-              gDefining = False,
-              gModification = Modification.GainKeyword keyword
-            }
-        | keyword <- Object.castGrants obj
-        ]
+        do
+          keyword <- Object.castGrants obj
+          pure
+            ( MkGathered
+                { gEffect = Nothing,
+                  gSource = oid,
+                  gAffected = Affected.TheseObjects (Set.singleton oid),
+                  gLayer = Layer.Ability,
+                  gLowest = Layer.Ability,
+                  gTimestamp = Object.timestamp obj,
+                  gDefining = False,
+                  gModification = Modification.GainKeyword keyword
+                }
+            )
       onStack oid obj rest = if Object.zone obj == Zone.Stack then fromObject oid obj <> rest else rest
    in Map.foldrWithKey onStack [] (GameState.objects gs)
 
@@ -6636,9 +6737,20 @@ keywordInstances keyword oid gs =
       grants keyed c = case gModification c of
         Modification.GainKeyword k -> k == keyword && keyed (gSource c, gTimestamp c)
         _ -> False
-      origins = Set.toAscList (Set.fromList [(gSource c, gTimestamp c) | c <- cands, grants (const True) c])
+      origins =
+        Set.toAscList
+          ( Set.fromList
+              ( do
+                  c <- cands
+                  Monad.guard (grants (const True) c)
+                  pure (gSource c, gTimestamp c)
+              )
+          )
       shareOf origin = Natural.minusSaturating total (held (filter (not . grants (== origin)) cands))
-      granted = [KeywordInstance.Granted src ts n | (src, ts) <- origins, n <- [1 .. shareOf (src, ts)]]
+      granted = do
+        (src, ts) <- origins
+        n <- [1 .. shareOf (src, ts)]
+        pure (KeywordInstance.Granted src ts n)
    in fmap KeywordInstance.Own [1 .. Natural.minusSaturating total (Natural.length granted)] <> granted
 
 -- CR 105.2 / 613.1e: an object's colours after the layer fold. The sole read

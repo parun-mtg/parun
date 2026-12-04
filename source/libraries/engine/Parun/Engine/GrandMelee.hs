@@ -3,6 +3,7 @@
 -- markers' turns at once (CR 807.4b), each over its own stack (CR 807.5).
 module Parun.Engine.GrandMelee where
 
+import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -34,7 +35,7 @@ setUp gs =
             { MatchScope.settings =
                 (MatchScope.settings (GameState.match gs))
                   { GameSettings.grandMelee = True,
-                    GameSettings.rangeOfInfluence = RangeOfInfluence.MkRangeOfInfluence (Map.fromList [(pid, 1) | pid <- GameState.seating gs]),
+                    GameSettings.rangeOfInfluence = RangeOfInfluence.MkRangeOfInfluence (Map.fromList (fmap (\pid -> (pid, 1)) (GameState.seating gs))),
                     GameSettings.attackOption = Just AttackOption.Leftward,
                     GameSettings.deployCreatures = False
                   }
@@ -52,7 +53,14 @@ handOut gs
   | otherwise =
       let seats = case List.break (== TurnRegisters.activePlayer (GameState.turn gs)) (Game.stillPlayingInOrder gs) of
             (before, after) -> after <> before
-          holders = take (Natural.toIntSaturating (markersFor (Natural.length seats))) [pid | (i, pid) <- zip [0 :: Int ..] seats, mod i 4 == 0]
+          holders =
+            take
+              (Natural.toIntSaturating (markersFor (Natural.length seats)))
+              ( do
+                  (i, pid) <- zip [0 :: Int ..] seats
+                  Monad.guard (mod i 4 == 0)
+                  pure pid
+              )
           marker n pid =
             TurnMarker.MkTurnMarker
               { TurnMarker.number = n,

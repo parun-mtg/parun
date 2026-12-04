@@ -1327,7 +1327,10 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     board <- supplementaryBoard s registry planes planes
     before <- withShahrazad s registry (S.runPure S.identityAnswer board (Planechase.setStartingPlane Nothing S.alice))
     let ((_, after), asks) = State.runState (Engine.runGameAsked recordAsked before Engine.priorityLoop) []
-        subStates = [g | (depth, g, _) <- asks, depth == 1]
+        subStates = do
+          (depth, g, _) <- asks
+          Monad.guard (depth == 1)
+          pure g
         up = cardNames (Planechase.faceUp before) before
         down = cardNames (Planechase.deckOf S.alice before) before
     Spec.assertEqWith s "the main game has one plane face up and one in the deck" (length up, length down) (1, 1)
@@ -1335,8 +1338,26 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     Spec.assertEqWith s "CR 730.5a it is back in alice's planar deck" (cardNames (Planechase.deckOf S.alice after) after) down
     Spec.assertEqWith s "and the main game's plane never left" (cardNames (Planechase.faceUp after) after) up
     Spec.assertEqWith s "and bob's planar deck is back whole" (List.sort (cardNames (Planechase.deckOf S.bob after) after)) ["Academy at Tolaria West", "Tazeem"]
-    Spec.assertBool s (elem (Set.fromList (Planechase.deckOf S.bob before)) [Set.fromList ids | (1, _, ids) <- asks]) "CR 730.2a bob shuffled it in the subgame"
-    Spec.assertBool s (elem (Set.fromList (Planechase.deckOf S.bob after)) [Set.fromList ids | (0, _, ids) <- asks]) "CR 730.5a and again in the main game"
+    Spec.assertBool
+      s
+      ( elem
+          (Set.fromList (Planechase.deckOf S.bob before))
+          ( do
+              (1, _, ids) <- asks
+              pure (Set.fromList ids)
+          )
+      )
+      "CR 730.2a bob shuffled it in the subgame"
+    Spec.assertBool
+      s
+      ( elem
+          (Set.fromList (Planechase.deckOf S.bob after))
+          ( do
+              (0, _, ids) <- asks
+              pure (Set.fromList ids)
+          )
+      )
+      "CR 730.5a and again in the main game"
     Spec.assertEqWith s "CR 730.5 no plane went into a library" (length (Game.zoneMembers Zone.Library S.alice after), length (Game.zoneMembers Zone.Library S.bob after)) (10, 10)
 
   -- CR 901.15c / 730.5a: under the single planar deck option alice turned up
@@ -1349,7 +1370,10 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     board <- supplementaryBoardWith communalPlanes s registry (\d -> d {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.singleton academy 1)}) (\d -> d {Deck.sideDecks = Map.singleton SideDeck.Planar (Map.fromList [(tazeem, 1), (caldaia, 1)])})
     before <- withShahrazad s registry (S.runPure S.identityAnswer board (Planechase.setStartingPlane Nothing S.alice))
     let ((_, after), asks) = State.runState (Engine.runGameAsked recordAsked before Engine.priorityLoop) []
-        subStates = [g | (depth, g, _) <- asks, depth == 1]
+        subStates = do
+          (depth, g, _) <- asks
+          Monad.guard (depth == 1)
+          pure g
     Spec.assertEqWith s "the main game turned up alice's Academy" (cardNames (Planechase.faceUp before) before) ["Academy at Tolaria West"]
     Spec.assertEqWith s "CR 730.2a the subgame turned up a plane from the communal deck" (fmap (length . Planechase.faceUp) (Maybe.listToMaybe (reverse subStates))) (Just 1)
     Spec.assertEqWith s "CR 730.5a both are back in the communal deck" (List.sort (cardNames (Planechase.deckOf S.alice after) after)) ["Tazeem", "The Caldaia"]
@@ -1363,13 +1387,25 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     board <- supplementaryBoard s registry (\d -> d {Deck.sideDecks = Map.singleton SideDeck.Scheme (Map.fromList [(look, 2), (soil, 1)])}) id
     before <- withShahrazad s registry (turnUp "The Very Soil Shall Shake" board)
     let ((_, after), asks) = State.runState (Engine.runGameAsked recordAsked before Engine.priorityLoop) []
-        subStates = [g | (depth, g, _) <- asks, depth == 1]
+        subStates = do
+          (depth, g, _) <- asks
+          Monad.guard (depth == 1)
+          pure g
         faceUpNames g = cardNames (Archenemy.faceUp g) g
     Spec.assertEqWith s "CR 103.4e the subgame starts alice at 40 and bob at 20" (fmap (\g -> (S.lifeOf S.alice g, S.lifeOf S.bob g)) (Maybe.listToMaybe subStates)) (Just (Just 40, Just 20))
     Spec.assertBool s (any (\g -> faceUpNames g == ["Look Skyward and Despair"]) subStates) "CR 904.9 alice sets a Look Skyward and Despair in motion in the subgame"
     Spec.assertBool s (all (notElem "The Very Soil Shall Shake" . faceUpNames) subStates) "CR 730.2a the main game's face-up Very Soil is not in the subgame"
     Spec.assertEqWith s "CR 730.5a both Look Skywards are back in alice's scheme deck" (cardNames (Archenemy.deckOf S.alice after) after) ["Look Skyward and Despair", "Look Skyward and Despair"]
-    Spec.assertBool s (elem (Set.fromList (Archenemy.deckOf S.alice after)) [Set.fromList ids | (0, _, ids) <- asks]) "and alice shuffled it in the main game"
+    Spec.assertBool
+      s
+      ( elem
+          (Set.fromList (Archenemy.deckOf S.alice after))
+          ( do
+              (0, _, ids) <- asks
+              pure (Set.fromList ids)
+          )
+      )
+      "and alice shuffled it in the main game"
     Spec.assertEqWith s "and Very Soil is still face up in the main game" (cardNames (Archenemy.faceUp after) after) ["The Very Soil Shall Shake"]
     Spec.assertEqWith s "CR 730.5 no scheme went into a library" (length (Game.zoneMembers Zone.Library S.alice after)) 10
 
@@ -1400,7 +1436,14 @@ sideboardConspiracySpec s registry = Spec.describe s "conspiracies from the side
         ((_, taken), offers) = run True
         ((_, declined), _) = run False
     Spec.assertEqWith s "setup: bob's command zone starts empty" (Game.zoneMembers Zone.Command S.bob before) []
-    Spec.assertEqWith s "CR 315.2 bob is offered Power Play alone, any number up to one" [o | o@Offered {} <- offers] [Offered 0 S.bob ["Power Play"] 0 1]
+    Spec.assertEqWith
+      s
+      "CR 315.2 bob is offered Power Play alone, any number up to one"
+      ( do
+          o@Offered {} <- offers
+          pure o
+      )
+      [Offered 0 S.bob ["Power Play"] 0 1]
     Spec.assertEqWith s "taken, it is in his command zone" (cardNames (Game.zoneMembers Zone.Command S.bob taken) taken) ["Power Play"]
     Spec.assertEqWith s "CR 103.1c so bob starts the new game" (GameState.seating taken) [S.bob, S.alice]
     Spec.assertEqWith s "CR 400.11b and his sideboard holds only the Mountain" (poolNames S.bob taken) [("Mountain", 1)]
@@ -1416,8 +1459,20 @@ sideboardConspiracySpec s registry = Spec.describe s "conspiracies from the side
     let run taking = State.runState (Engine.runGameAsked (conspiring taking castAnswer) before Engine.priorityLoop) []
         ((_, after), asked) = run True
         (_, declinedAsked) = run False
-        firstInSubgame log' = Maybe.listToMaybe [pid | Declared 1 pid <- log']
-    Spec.assertEqWith s "CR 315.2 bob is offered Power Play as the subgame starts" [o | o@Offered {} <- asked] [Offered 1 S.bob ["Power Play"] 0 1]
+        firstInSubgame log' =
+          Maybe.listToMaybe
+            ( do
+                Declared 1 pid <- log'
+                pure pid
+            )
+    Spec.assertEqWith
+      s
+      "CR 315.2 bob is offered Power Play as the subgame starts"
+      ( do
+          o@Offered {} <- asked
+          pure o
+      )
+      [Offered 1 S.bob ["Power Play"] 0 1]
     Spec.assertEqWith s "CR 103.1c / 103.5 taken, bob starts the subgame and declares first" (firstInSubgame asked) (Just S.bob)
     Spec.assertEqWith s "declined, alice does" (firstInSubgame declinedAsked) (Just S.alice)
     Spec.assertEqWith s "CR 730.5 / 400.11a after the subgame, his sideboard holds it again" (poolNames S.bob after) [("Mountain", 1), ("Power Play", 1)]
@@ -1442,8 +1497,16 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
               )
               (S.addCounter CounterKind.Loyalty 14 karnId withKarn)
           )
-      offersOf asked = [o | o@OfferedExile {} <- asked]
-      linkedAt depth asked = Maybe.listToMaybe [linked | Linked d linked <- asked, d == depth]
+      offersOf asked = do
+        o@OfferedExile {} <- asked
+        pure o
+      linkedAt depth asked =
+        Maybe.listToMaybe
+          ( do
+              Linked d linked <- asked
+              Monad.guard (d == depth)
+              pure linked
+          )
 
   -- CR 728.1: Karn Liberated's restart follows rule 103, so each Arcane Savant
   -- in alice's new deck may be revealed again (its ruling of 2016-08-23).
@@ -1538,9 +1601,27 @@ exiling pick answer asked =
    in case Asked.prompt asked of
         Prompt.ChooseFromOutsideTheGame _ pid offered least most -> do
           State.modify' (<> [OfferedExile depth pid (List.sort (fmap (named . fst) (NonEmpty.toList offered))) least most])
-          pure [card | (card, n) <- NonEmpty.toList offered, pick (named card), _ <- [1 .. n]]
+          pure
+            ( do
+                (card, n) <- NonEmpty.toList offered
+                Monad.guard (pick (named card))
+                _ <- [1 .. n]
+                pure card
+            )
         Prompt.DeclareMulligan {} -> do
-          State.modify' (<> [Linked depth (List.sort [(name, Text.unpack (CardName.unwrap link)) | (oid, link) <- Map.toList (GameState.exiledBeforeGame gs), name <- cardNames [oid] gs])])
+          State.modify'
+            ( <>
+                [ Linked
+                    depth
+                    ( List.sort
+                        ( do
+                            (oid, link) <- Map.toList (GameState.exiledBeforeGame gs)
+                            name <- cardNames [oid] gs
+                            pure (name, Text.unpack (CardName.unwrap link))
+                        )
+                    )
+                ]
+            )
           pure MulliganDecision.Keep
         p -> pure (answer p)
 
@@ -1555,10 +1636,11 @@ conspiracyBoard s registry = do
 poolNames :: PlayerId.PlayerId -> GameState.GameState -> [(String, Natural.Natural)]
 poolNames pid gs =
   List.sort
-    [ (Text.unpack (CardName.unwrap (S.nameOf card)), n)
-    | (printingId, n) <- Map.toList (maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))),
-      Just card <- [Game.cardOfPrinting printingId gs]
-    ]
+    ( do
+        (printingId, n) <- Map.toList (maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs)))
+        Just card <- [Game.cardOfPrinting printingId gs]
+        pure (Text.unpack (CardName.unwrap (S.nameOf card)), n)
+    )
 
 -- What `conspiring` saw, each with how deep it was asked: CR 315.2's offer, to
 -- whom, its cards by name and its bounds; and a CR 103.5 mulligan declaration.

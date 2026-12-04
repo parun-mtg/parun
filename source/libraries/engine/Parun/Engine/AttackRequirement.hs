@@ -11,6 +11,7 @@
 -- which card produced one, nor which carrier.
 module Parun.Engine.AttackRequirement where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map as Map
 import qualified Data.Sequence as Seq
@@ -277,7 +278,9 @@ gathering candidates targets gs =
           -- (CR 905.2b) are read; a noted player who has left the game or is
           -- not a defending player this combat is pruned by membership like
           -- the arms above, so the requirement is obeyed by no declaration.
-          let noted pid = [player | DraftNote.Player player <- Foldable.toList (maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (Map.lookup pid (GameState.players gs)))]
+          let noted pid = do
+                DraftNote.Player player <- Foldable.toList (maybe Seq.empty (Map.findWithDefault Seq.empty card . Player.draftNotes) (Map.lookup pid (GameState.players gs)))
+                pure player
            in case Projection.controllerOf source gs of
                 Nothing -> []
                 Just you -> filter (\target -> any (\pid -> target == AttackTarget.OfPlayer pid) (noted you)) targets
@@ -387,7 +390,9 @@ gathering candidates targets gs =
             fmap (\target -> (creature, target)) targets
               <> fmap (\target -> (creature, target)) (filter (\target -> target /= AttackTarget.OfPlayer goader && isPlayer target) targets),
           [],
-          [creature | not (Set.null (Goad.goadedBy creature gs))]
+          do
+            Monad.guard (not (Set.null (Goad.goadedBy creature gs)))
+            pure creature
         )
       isPlayer target = case target of
         AttackTarget.OfPlayer _ -> True

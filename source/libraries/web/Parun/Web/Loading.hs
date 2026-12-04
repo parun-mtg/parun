@@ -41,7 +41,7 @@ new = MkLoading Set.empty Set.empty []
 chunksOf :: Need -> [Text.Text]
 chunksOf need = fmap Text.pack $ case need of
   MkDecks -> ["decks"]
-  MkCards -> ["cards-" <> show k | k <- [0 :: Int .. 3]]
+  MkCards -> fmap (\k -> "cards-" <> show k) [0 :: Int .. 3]
   MkRules -> ["rules"]
   MkScenarios -> ["scenarios"]
 
@@ -133,13 +133,16 @@ stepList listed =
     "ol"
     ["steps", "panel"]
     [Element.attr "aria-label" (Text.pack "Loading progress")]
-    [ Element.el
-        "li"
-        [stateClass step]
-        []
-        [Element.el "span" ["dot"] [Element.attr "aria-hidden" (Text.pack "true")] [], Element.el "span" ["label"] [] [Element.string label], Element.el "span" ["state"] [] [Element.string (said step)]]
-    | (label, step) <- listed
-    ]
+    ( do
+        (label, step) <- listed
+        pure
+          ( Element.el
+              "li"
+              [stateClass step]
+              []
+              [Element.el "span" ["dot"] [Element.attr "aria-hidden" (Text.pack "true")] [], Element.el "span" ["label"] [] [Element.string label], Element.el "span" ["state"] [] [Element.string (said step)]]
+          )
+    )
   where
     stateClass step = case step of
       MkDone -> "done"

@@ -50,7 +50,7 @@ spec s = Spec.describe s "Parun.Play.Fit" $ do
     Spec.it s "weighs each game 1 in all, merging a position it holds twice, from each seat's side" $ do
       let at life = Position.MkPosition {Position.turn = 1, Position.features = Map.fromList [(one, Features.MkFeatures life 0 0 0 0 0), (two, Features.MkFeatures 20 0 0 0 0 0)]}
           rows = [(Text.pack "a", one, at 18), (Text.pack "a", one, at 18), (Text.pack "b", two, at 15)]
-      Spec.assertEq s (List.sort [(w, won) | (w, won, _) <- Fit.samplesOf Fit.plain rows]) [(1, False), (1, False), (1, True), (1, True)]
+      Spec.assertEq s (List.sort (fmap (\(w, won, _) -> (w, won)) (Fit.samplesOf Fit.plain rows))) [(1, False), (1, False), (1, True), (1, True)]
 
   Spec.describe s "weighted" $ do
     Spec.it s "scores a unit of the fit's sum half a win, as a cut-off playout's expected result rises where a win is even odds" $ do
@@ -71,7 +71,7 @@ spec s = Spec.describe s "Parun.Play.Fit" $ do
       let game k =
             let (mine, ahead) = if even k then (Features.MkFeatures 20 5 0 0 1 1, if mod k 10 == 0 then two else one) else (Features.MkFeatures 20 2 0 0 1 4, if mod k 10 == 1 then one else two)
                 position = Position.MkPosition {Position.turn = 1, Position.features = Map.fromList [(one, mine), (two, Features.MkFeatures 20 2 0 0 1 1)]}
-             in [(Text.pack ("game" <> show k), ahead, position) | _ <- [1 .. 3 :: Integer]]
+             in fmap (\_ -> (Text.pack ("game" <> show k), ahead, position)) [1 .. 3 :: Integer]
       case Fit.fit (concatMap game [1 .. 40 :: Integer]) of
         Left problem -> Spec.assertFailure s (Text.unpack problem)
         Right fitted -> do

@@ -42,7 +42,7 @@ nameOf root path =
 placesOf :: Maybe History.Game -> Scenario.Type.Scenario -> [Text.Text]
 placesOf played scenario = case (played, Scenario.Type.start scenario) of
   (Just game, _) | length (History.seats game) == length labels -> fmap History.deck (History.seats game)
-  (_, Start.FromDecks _ entrants _) -> [Maybe.fromMaybe (Label.unwrap (Entrant.name entrant)) (DeckList.nameOf (Text.unlines (Entrant.deck entrant))) | entrant <- Foldable.toList entrants]
+  (_, Start.FromDecks _ entrants _) -> fmap (\entrant -> Maybe.fromMaybe (Label.unwrap (Entrant.name entrant)) (DeckList.nameOf (Text.unlines (Entrant.deck entrant)))) (Foldable.toList entrants)
   _ -> fmap (\label -> Label.unwrap label <> Text.pack ", as the board stands") labels
   where
     labels = Scenario.seatsOf scenario
@@ -55,7 +55,7 @@ importedOf :: Integer -> Integer -> Text.Text -> Scenario.Type.Scenario -> Histo
 importedOf at ahead build scenario =
   let lastTurn = maybe 0 (When.turn . Timed.when) (Seq.lookup (Seq.length timeline - 1) timeline)
       timeline = Scenario.Type.timeline scenario
-   in History.MkGame at ahead build Ending.MkStopped lastTurn [] [History.MkSeat History.MkPerson deck Nothing Set.empty Nothing | deck <- placesOf Nothing scenario] Nothing True
+   in History.MkGame at ahead build Ending.MkStopped lastTurn [] (fmap (\deck -> History.MkSeat History.MkPerson deck Nothing Set.empty Nothing) (placesOf Nothing scenario)) Nothing True
 
 -- | Each seat and the name the scenario gives it, in seating order.
 seatsOf :: Scenario.Type.Scenario -> [(PlayerId.PlayerId, Text.Text)]

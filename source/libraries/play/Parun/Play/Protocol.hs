@@ -266,7 +266,7 @@ playOrDraw send seat seats = go Nothing
   where
     (kind, choices, expected)
       | length seats <= 2 = (Text.pack "PlayOrDraw", [(Text.pack "Play", seat), (Text.pack "Draw", next)], Text.pack "expected Play or Draw")
-      | otherwise = (Text.pack "ChooseStarter", [(Text.pack (show (PlayerId.unwrap pid)), pid) | pid <- NonEmpty.toList seats], Text.pack "expected a seat's id")
+      | otherwise = (Text.pack "ChooseStarter", fmap (\pid -> (Text.pack (show (PlayerId.unwrap pid)), pid)) (NonEmpty.toList seats), Text.pack "expected a seat's id")
     next = nextSeat seat seats
     question = Question.MkQuestion seat kind (R.Array (fmap (R.Text . fst) choices)) Nothing Nothing
     go problem = do
@@ -291,8 +291,13 @@ nextSeat seat seats = case drop 1 (NonEmpty.dropWhile (/= seat) seats) of
 amountLeaves :: R.Reply -> [([Either Natural.Type.Natural R.Reply], Natural.Type.Natural)]
 amountLeaves reply = case reply of
   R.Array items
-    | all (Maybe.isJust . naturalOf) items -> [([Left i], n) | (i, Just n) <- zip [0 ..] (fmap naturalOf items)]
-    | otherwise -> [(Right key : path, n) | R.Array [key, value] <- items, (path, n) <- amountLeaves value]
+    | all (Maybe.isJust . naturalOf) items -> do
+        (i, Just n) <- zip [0 ..] (fmap naturalOf items)
+        pure ([Left i], n)
+    | otherwise -> do
+        R.Array [key, value] <- items
+        (path, n) <- amountLeaves value
+        pure (Right key : path, n)
   _ -> foldMap (\n -> [([], n)]) (naturalOf reply)
 
 -- | An answer's amounts in the order amountLeaves lists the offer's `caps`,
@@ -302,7 +307,7 @@ amountsIn :: R.Reply -> R.Reply -> Maybe [Natural.Type.Natural]
 amountsIn caps answer =
   let paths = fmap fst (amountLeaves caps)
       given = amountLeaves answer
-   in if all ((`elem` paths) . fst) given then Just [Maybe.fromMaybe 0 (lookup path given) | path <- paths] else Nothing
+   in if all ((`elem` paths) . fst) given then Just (fmap (\path -> Maybe.fromMaybe 0 (lookup path given)) paths) else Nothing
 
 -- | Whether amounts, one per item of the offer's @"amounts"@ in amountLeaves'
 -- order, fit the offer (amounts): each at most its cap and at least its floor,
@@ -316,7 +321,10 @@ amountsFit offer typed =
       floorOf path = Maybe.fromMaybe 0 (lookup path floors)
       supply = foldMap (Maybe.mapMaybe entryOf) (field "counters" offer >>= arrayOf)
       oneKind = field "oneKind" offer >>= naturalOf
-      chosen = [(path, n) | ((path, _), n) <- zip leaves typed, n > 0]
+      chosen = do
+        ((path, _), n) <- zip leaves typed
+        Monad.guard (n > 0)
+        pure (path, n)
       spent = sum typed
       kinds = ListUtils.nubOrd (Maybe.mapMaybe (lastKey . fst) chosen)
       firstKey path = case path of
@@ -331,7 +339,17 @@ amountsFit offer typed =
         && all (spent <=) (field "most" offer >>= naturalOf)
         && (field "fromOne" offer /= Just (R.Boolean True) || length (ListUtils.nubOrd (Maybe.mapMaybe (firstKey . fst) chosen)) <= 1)
         && all (\n -> case kinds of [kind] -> spent == min n (maybe 0 snd (List.find ((== kind) . fst) supply)); _ -> False) oneKind
-        && all (\(kind, held) -> sum [n | (path, n) <- chosen, lastKey path == Just kind] <= held) supply
+        && all
+          ( \(kind, held) ->
+              sum
+                ( do
+                    (path, n) <- chosen
+                    Monad.guard (lastKey path == Just kind)
+                    pure n
+                )
+                <= held
+          )
+          supply
 
 field :: String -> R.Reply -> Maybe R.Reply
 field key reply = case reply of

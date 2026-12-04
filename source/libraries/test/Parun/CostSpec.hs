@@ -4740,7 +4740,13 @@ pileDrawSpec s registry =
         -- One pile, both cards filed under the first one's stamp (CR 406.4).
         faceDown =
           (Foldable.foldl' turnDown faceUp [giantA, giantB])
-            { GameState.exilePiles = Map.fromList [(oid, Object.timestamp obj) | Just obj <- [Game.lookupObject giantA faceUp], oid <- [giantA, giantB]]
+            { GameState.exilePiles =
+                Map.fromList
+                  ( do
+                      Just obj <- [Game.lookupObject giantA faceUp]
+                      oid <- [giantA, giantB]
+                      pure (oid, Object.timestamp obj)
+                  )
             }
         discard = CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.And []) CardSelection.ByChoice)
         exiled = CostComponent.PutExiledIntoGraveyard (Filter.Type.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.Opponent))
@@ -4761,7 +4767,13 @@ pileDrawSpec s registry =
         (theirs, h2) = S.addExiledCard giant S.bob h1
         mixed =
           (Foldable.foldl' turnDown h2 [mine, theirs])
-            { GameState.exilePiles = Map.fromList [(oid, Object.timestamp obj) | Just obj <- [Game.lookupObject mine h2], oid <- [mine, theirs]]
+            { GameState.exilePiles =
+                Map.fromList
+                  ( do
+                      Just obj <- [Game.lookupObject mine h2]
+                      oid <- [mine, theirs]
+                      pure (oid, Object.timestamp obj)
+                  )
             }
         ((outcome, afterMixed), _) = State.runState (Engine.runGame recordingDiscards mixed (Cost.payComponents S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice helmId [exiled])) []
     Spec.assertEqWith s "CR 406.4 a drawn card the criterion refuses leaves the cost unpaid" outcome Payment.Unpaid
@@ -5406,7 +5418,12 @@ veneratedLoxodonSpec s registry = Spec.describe s "Venerated Loxodon" $ do
             }
         -- The entry naming one colored tap and two generic taps per keyword;
         -- the improvise prompt is the one offering no Piker.
-        tapCounts candidate = List.sort [n | CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ _ _) <- Cost.Type.components candidate]
+        tapCounts candidate =
+          List.sort
+            ( do
+                CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ _ _) <- Cost.Type.components candidate
+                pure n
+            )
         answer :: Prompt.Prompt r -> r
         answer p = case p of
           Prompt.ChooseCost _ _ _ candidates _ _ -> Cost.firstOffered (filter ((\c -> Cost.Type.mana c == Just (ManaCost.MkManaCost []) && tapCounts c == [1, 2, 2]) . CandidateCost.cost) candidates)
@@ -6551,7 +6568,7 @@ targetCostSpec s registry =
           giant <- S.printingOf s registry "Hill Giant"
           library <- traverse (S.printingOf s registry) ["Lightning Bolt", "Unsummon"]
           let (buryId, giants, gs) = targetCostBoard island lands bury [giant, giant] library
-              attackers = if attacking then Map.fromList [(oid, AttackTarget.OfPlayer S.alice) | oid <- take 1 giants] else Map.empty
+              attackers = if attacking then Map.fromList (fmap (\oid -> (oid, AttackTarget.OfPlayer S.alice)) (take 1 giants)) else Map.empty
           pure
             ( buryId,
               giants,

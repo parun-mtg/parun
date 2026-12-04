@@ -1143,7 +1143,14 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             otherBindings = concatMap Map.elems (Map.elems (Map.delete member made))
             others = ListUtils.nubOrd (concatMap boundBy otherBindings)
             otherPlayers = foldMap playersBy otherBindings
-            parts = [Binding.toObjects (Seq.fromList others) | not (null others)] <> [Binding.toPlayers otherPlayers | not (Set.null otherPlayers)]
+            parts =
+              ( do
+                  Monad.guard (not (null others))
+                  pure (Binding.toObjects (Seq.fromList others))
+              )
+                <> do
+                  Monad.guard (not (Set.null otherPlayers))
+                  pure (Binding.toPlayers otherPlayers)
          in case parts of
               [] -> Map.empty
               first : rest -> Map.singleton Binding.chosenForOthers (List.foldl' Common.joinAcross first rest)
@@ -1517,11 +1524,12 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
       -- so a seat drawing first cannot change what a later seat draws.
       instructed =
         Map.fromList
-          [ (pid, n)
-          | pid <- named,
-            Just n <- [Common.evaluateForRecipient viewOf context gs resolving source pid quantity],
-            n > 0
-          ]
+          ( do
+              pid <- named
+              Just n <- [Common.evaluateForRecipient viewOf context gs resolving source pid quantity]
+              Monad.guard (n > 0)
+              pure (pid, n)
+          )
       drawers = filter (`Map.member` instructed) (Game.apnapOrder gs)
   -- CR 121.2d: the active team's drawers in the order that team likes.
   let tallies = TurnRegisters.drawsThisTurn . GameState.turn
@@ -1828,11 +1836,16 @@ surveil settle resolving source controller legal (Surveil.MkSurveil ref quantity
         -- it. CR 701.25b's extra cards join the ones looked at, each grant's
         -- "may" asked on its own, read off the board the surveil begins on.
         Just n | n > 0 -> do
-          extras <- Monad.forM [(grant, grantEffect, count) | (grant, grantEffect@(PlayerEffect.Type.AdditionalSurveilCards count)) <- PlayerEffect.offeredExtras pid gs] $ \(grant, grantEffect, count) -> do
-            answer <- Game.choose (Prompt.OfferedExtra (Decide.deciderFor pid gs) pid grant grantEffect)
-            case answer of
-              OptionalDecision.Exercises -> pure count
-              OptionalDecision.Declines -> pure 0
+          extras <- Monad.forM
+            ( do
+                (grant, grantEffect@(PlayerEffect.Type.AdditionalSurveilCards count)) <- PlayerEffect.offeredExtras pid gs
+                pure (grant, grantEffect, count)
+            )
+            $ \(grant, grantEffect, count) -> do
+              answer <- Game.choose (Prompt.OfferedExtra (Decide.deciderFor pid gs) pid grant grantEffect)
+              case answer of
+                OptionalDecision.Exercises -> pure count
+                OptionalDecision.Declines -> pure 0
           fmap Just (Common.decideSurveil (n + toInteger (sum extras)) pid)
         _ -> pure Nothing
   arrivals <- Monad.mapM (Common.applySurveil settle) decided
@@ -2177,7 +2190,15 @@ exchangeLifeTotals settle resolving source controller legal (LifeExchange.MkLife
           else Event.simultaneously $ do
             thisChange <- Common.changeLifeByDelta settle this (thatLife - thisLife)
             thatChange <- Common.changeLifeByDelta settle that (thisLife - thatLife)
-            pure (sum [negate change | (pid, change) <- [(this, thisChange), (that, thatChange)], pid == controller, change < 0])
+            pure
+              ( sum
+                  ( do
+                      (pid, change) <- [(this, thisChange), (that, thatChange)]
+                      Monad.guard (pid == controller)
+                      Monad.guard (change < 0)
+                      pure (negate change)
+                  )
+              )
       tallied lost
     -- CR 701.12a: if the entire exchange can't be completed, no part of it
     -- occurs.
@@ -2320,7 +2341,14 @@ winGame resolving source controller legal ref = do
   gs <- State.get
   let limited winner = Maybe.isJust (RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) winner)
       winners = filter (\pid -> pid `elem` Game.stillPlaying gs && (limited pid || not (PlayerEffect.precludes GameOutcome.Win pid gs))) (Slots.playerRefPlayers legal resolving source controller gs ref)
-      losers = Set.fromList [pid | winner <- winners, pid <- Players.offer winner gs PlayerRelation.Opponent, not (limited winner && PlayerEffect.precludes GameOutcome.Lose pid gs)]
+      losers =
+        Set.fromList
+          ( do
+              winner <- winners
+              pid <- Players.offer winner gs PlayerRelation.Opponent
+              Monad.guard (not (limited winner && PlayerEffect.precludes GameOutcome.Lose pid gs))
+              pure pid
+          )
   Departure.leaveGameTogether (all limited winners) Departure.Type.Lost (filter (`Set.member` losers) (Game.apnapOrder gs))
 
 -- CR 104.4c with CR 801.15: the game is a draw for the controller and each
@@ -2380,7 +2408,13 @@ redistributeLifeTotals settle source controller = do
           GT -> not (PlayerEffect.prohibitsGainingLife taker gs)
           LT -> not (PlayerEffect.prohibitsLosingLife taker gs)
           EQ -> True
-        oneEach = and [taker == other || notElem other (Game.lifeSharers taker gs) | taker <- Set.toList takers, other <- Set.toList takers]
+        oneEach =
+          and
+            ( do
+                taker <- Set.toList takers
+                other <- Set.toList takers
+                pure (taker == other || notElem other (Game.lifeSharers taker gs))
+            )
     -- CR 608.2f's bracket, the ExchangeLifeTotals arm's: one redistribution is
     -- one action taken on every seat it names, so the whole permutation's gains
     -- and losses share one Parun.Types.EventGroup.
@@ -2562,11 +2596,16 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       -- its own and its ballots cast at once, still before the next seat votes.
       ballotsOf ask voter = do
         own <- Monad.replicateM (Natural.toIntSaturating (PlayerEffect.votesAllowed voter gs)) (ask voter)
-        offered <- Monad.forM [(grant, grantEffect, count) | (grant, grantEffect@(PlayerEffect.Type.AdditionalVotes (ExtraVotes.Optional count))) <- PlayerEffect.offeredExtras voter gs] $ \(grant, grantEffect, count) -> do
-          answer <- Game.choose (Prompt.OfferedExtra (Decide.deciderFor voter gs) voter grant grantEffect)
-          case answer of
-            OptionalDecision.Exercises -> Monad.replicateM (Natural.toIntSaturating count) (ask voter)
-            OptionalDecision.Declines -> pure []
+        offered <- Monad.forM
+          ( do
+              (grant, grantEffect@(PlayerEffect.Type.AdditionalVotes (ExtraVotes.Optional count))) <- PlayerEffect.offeredExtras voter gs
+              pure (grant, grantEffect, count)
+          )
+          $ \(grant, grantEffect, count) -> do
+            answer <- Game.choose (Prompt.OfferedExtra (Decide.deciderFor voter gs) voter grant grantEffect)
+            case answer of
+              OptionalDecision.Exercises -> Monad.replicateM (Natural.toIntSaturating count) (ask voter)
+              OptionalDecision.Declines -> pure []
         pure (own <> concat offered)
       -- Game.chooseAmong's none / one / ask / check, rule 701.38a stating no
       -- way to abstain. Card text that does ("up to one", Vote.upToOne) makes
@@ -2617,7 +2656,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
               -- Each voted-for object's tally, for a later Effect.ForEach over
               -- the slot to read as that member's amount: Trap the
               -- Trespassers' "put that many stun counters on it".
-              tallies = Map.fromList [(Recipient.ToObject oid, Natural.length (filter (== Just (BallotChoice.ForObject oid)) ballots)) | oid <- voted]
+              tallies = Map.fromList (fmap (\oid -> (Recipient.ToObject oid, Natural.length (filter (== Just (BallotChoice.ForObject oid)) ballots))) voted)
           State.modify' (Common.bindObjectsSlot resolving (VoteObjects.slot objects) (Seq.fromList bound))
           State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just tallies}) (VoteObjects.slot objects)))
     -- CR 701.38b's words. No sweep and no empty case: the listed choices are
@@ -2645,8 +2684,11 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       -- cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks
       -- proves it.
       Foldable.for_ voteWords $ \word -> do
-        let votedFor = [voter | (voter, Just (BallotChoice.ForWord chosen)) <- ballots, chosen == word]
-            perVoter = Map.fromList [(Recipient.ToPlayer voter, Natural.length (filter (== voter) votedFor)) | voter <- voters]
+        let votedFor = do
+              (voter, Just (BallotChoice.ForWord chosen)) <- ballots
+              Monad.guard (chosen == word)
+              pure voter
+            perVoter = Map.fromList (fmap (\voter -> (Recipient.ToPlayer voter, Natural.length (filter (== voter) votedFor))) voters)
         State.modify' (Common.bindAmountSlot resolving source word (Natural.length votedFor))
         State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just perVoter}) word))
     -- CR 701.38b's players: every player still in the game, less the voter

@@ -43,6 +43,7 @@
 -- api.scryfall.com 2026-11-14, paper printing `cn2`) is CR 702.106f's card.
 module Parun.ConspiracySpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -187,10 +188,14 @@ started pick matchup =
    in (gs, reverse asked)
 
 declarers :: [Asked] -> [PlayerId.PlayerId]
-declarers asked = [pid | DeclaredBy pid <- asked]
+declarers asked = do
+  DeclaredBy pid <- asked
+  pure pid
 
 draws :: [Asked] -> [[PlayerId.PlayerId]]
-draws asked = [pids | DrewFrom pids <- asked]
+draws asked = do
+  DrewFrom pids <- asked
+  pure pids
 
 -- Run the upkeep of the given turn, with the given player active.
 upkeep :: PlayerId.PlayerId -> Natural.Natural -> GameState.GameState -> GameState.GameState
@@ -213,11 +218,12 @@ upkeep active turn gs =
 constructsControlledBy :: PlayerId.PlayerId -> GameState.GameState -> Int
 constructsControlledBy pid gs =
   length
-    [ oid
-    | oid <- Set.toList (GameState.battlefield gs),
-      fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Construct Token")),
-      Projection.controllerOf oid gs == Just pid
-    ]
+    ( do
+        oid <- Set.toList (GameState.battlefield gs)
+        Monad.guard (fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Construct Token")))
+        Monad.guard (Projection.controllerOf oid gs == Just pid)
+        pure oid
+    )
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Conspiracy" $ do
@@ -352,7 +358,14 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       plan <- S.printingOf s registry "Backup Plan"
       gerrard <- S.printingOf s registry "Gerrard"
       let (_, asked) = startedKeeping 0 ((S.alice, (deckOf mountain [plan]) {Deck.vanguard = Just gerrard}) :| [(S.bob, deckOf mountain [])])
-      Spec.assertEqWith s "a hand of three and a hand of seven" [fmap length hands | KeptAmong _ hands <- asked] [[3, 7]]
+      Spec.assertEqWith
+        s
+        "a hand of three and a hand of seven"
+        ( do
+            KeptAmong _ hands <- asked
+            pure (fmap length hands)
+        )
+        [[3, 7]]
 
     -- CR 704.5b, and Backup Plan's 2014-05-29 ruling: ten cards cannot fill two
     -- hands of seven.
@@ -361,7 +374,14 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       plan <- S.printingOf s registry "Backup Plan"
       let short = (Deck.fromCards (Map.singleton mountain 10)) {Deck.conspiracies = Map.singleton plan 1}
           (gs, asked) = startedKeeping 0 ((S.alice, short) :| [(S.bob, deckOf mountain [])])
-      Spec.assertEqWith s "the second hand is the three cards left" [fmap length hands | KeptAmong _ hands <- asked] [[7, 3]]
+      Spec.assertEqWith
+        s
+        "the second hand is the three cards left"
+        ( do
+            KeptAmong _ hands <- asked
+            pure (fmap length hands)
+        )
+        [[7, 3]]
       Spec.assertEqWith s "alice drew from an empty library" (GameState.drewFromEmpty gs) (Set.singleton S.alice)
       Spec.assertEqWith s "and loses when state-based actions are checked" (fmap Player.status (Map.lookup S.alice (GameState.players (S.settleSba gs)))) (Just (Status.Departed Departure.Type.Lost))
 
@@ -425,7 +445,9 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       action <- S.printingOf s registry "Immediate Action"
       let (gs, _) = started 0 ((S.alice, deckOf mountain []) :| [(S.bob, deckOf mountain []), (S.carol, deckOf mountain [action])])
           concede board = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.carol)
-          revealsIn board = [(Revealed.player r, Revealed.card r) | GameEvent.Revealed r <- S.eventsOf board]
+          revealsIn board = do
+            GameEvent.Revealed r <- S.eventsOf board
+            pure (Revealed.player r, Revealed.card r)
       case commandCard S.carol gs of
         Nothing -> Spec.assertFailure s "setup: Immediate Action is not alone in carol's command zone"
         Just agenda -> do
@@ -440,7 +462,9 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       action <- S.printingOf s registry "Immediate Action"
       let (gs, _) = started 0 ((S.alice, deckOf mountain [action]) :| [(S.bob, deckOf mountain [])])
           ended board = S.runPure S.identityAnswer board (Departure.leaveGame Departure.Type.Conceded S.bob)
-          revealsIn board = [(Revealed.player r, Revealed.card r) | GameEvent.Revealed r <- S.eventsOf board]
+          revealsIn board = do
+            GameEvent.Revealed r <- S.eventsOf board
+            pure (Revealed.player r, Revealed.card r)
       case commandCard S.alice gs of
         Nothing -> Spec.assertFailure s "setup: Immediate Action is not alone in alice's command zone"
         Just agenda -> do

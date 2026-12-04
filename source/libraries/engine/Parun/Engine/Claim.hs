@@ -1,5 +1,6 @@
 module Parun.Engine.Claim where
 
+import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -64,7 +65,12 @@ countable = fillable (const 1)
 fillable :: (Ord r) => (r -> Natural.Type.Natural) -> [(Set.Set r, Natural.Type.Natural)] -> Bool
 fillable capacity entries =
   let indexed = zip [0 :: Int ..] entries
-      reachOf = Map.fromList [(index, Set.filter ((> 0) . capacity) reach) | (index, (reach, _)) <- indexed]
+      reachOf =
+        Map.fromList
+          ( do
+              (index, (reach, _)) <- indexed
+              pure (index, Set.filter ((> 0) . capacity) reach)
+          )
       everything = Set.unions (Map.elems reachOf)
       held holders = sum (Map.elems holders)
       move resource from to =
@@ -101,7 +107,12 @@ fillable capacity entries =
           Nothing -> False
           Just grown -> go grown ((index, k - 1) : rest)
    in sum (fmap snd entries) <= sum (fmap capacity (Set.toList everything))
-        && go Map.empty [(index, count) | (index, (_, count)) <- indexed]
+        && go
+          Map.empty
+          ( do
+              (index, (_, count)) <- indexed
+              pure (index, count)
+          )
 
 -- The exact question for one axis holding a claim with a selection: pick each
 -- of its selections, a group of objects it admits, and ask Hall's condition of
@@ -119,36 +130,64 @@ fillable capacity entries =
 assignable :: [Claim.Claim] -> Bool
 assignable claims =
   let shared = objectsWantedTwice (fmap Claim.pool claims)
-      selective = [(selection, Claim.pool claim, Claim.count claim) | claim <- claims, Just selection <- [Claim.selection claim]]
+      selective = do
+        claim <- claims
+        Just selection <- [Claim.selection claim]
+        pure (selection, Claim.pool claim, Claim.count claim)
       counted =
         zip [0 :: Int ..]
           . Map.toList
           $ Map.fromListWith
             (+)
-            [ (Claim.pool claim, Claim.count claim)
-            | claim <- claims,
-              Maybe.isNothing (Claim.selection claim),
-              not (Set.disjoint (Claim.pool claim) shared)
-            ]
+            ( do
+                claim <- claims
+                Monad.guard (Maybe.isNothing (Claim.selection claim))
+                Monad.guard (not (Set.disjoint (Claim.pool claim) shared))
+                pure (Claim.pool claim, Claim.count claim)
+            )
       featureFor oid (selection, pool, _) = if Set.member oid pool then Just (featureOf oid selection) else Nothing
-      keyOf oid = (fmap (featureFor oid) selective, Set.fromList [position | (position, (pool, _)) <- counted, Set.member oid pool])
+      keyOf oid =
+        ( fmap (featureFor oid) selective,
+          Set.fromList
+            ( do
+                (position, (pool, _)) <- counted
+                Monad.guard (Set.member oid pool)
+                pure position
+            )
+        )
       objects = Set.unions (fmap (\(_, pool, _) -> pool) selective <> fmap (fst . snd) counted)
-      classes = zip [0 :: Int ..] (Map.toList (Map.fromListWith (+) [(keyOf oid, 1 :: Natural.Type.Natural) | oid <- Set.toList objects]))
-      initial = Map.fromList [(index, n) | (index, (_, n)) <- classes]
+      classes = zip [0 :: Int ..] (Map.toList (Map.fromListWith (+) (fmap (\oid -> (keyOf oid, 1 :: Natural.Type.Natural)) (Set.toList objects))))
+      initial =
+        Map.fromList
+          ( do
+              (index, (_, n)) <- classes
+              pure (index, n)
+          )
       -- Each class a selection could draw on, with its feature there and how
       -- many of it remain.
       candidatesOf position remaining =
-        [ (index, feature, held)
-        | (index, ((features, _), _)) <- classes,
-          (at, Just feature) <- zip [0 :: Int ..] features,
-          at == position,
-          let held = Map.findWithDefault 0 index remaining,
-          held > 0
-        ]
+        do
+          (index, ((features, _), _)) <- classes
+          (at, Just feature) <- zip [0 :: Int ..] features
+          Monad.guard (at == position)
+          let held = Map.findWithDefault 0 index remaining
+          Monad.guard (held > 0)
+          pure (index, feature, held)
       countedFits remaining =
         fillable
           (\index -> Map.findWithDefault 0 index remaining)
-          [(Set.fromList [index | (index, ((_, members), _)) <- classes, Set.member position members], count) | (position, (_, count)) <- counted]
+          ( do
+              (position, (_, count)) <- counted
+              pure
+                ( Set.fromList
+                    ( do
+                        (index, ((_, members), _)) <- classes
+                        Monad.guard (Set.member position members)
+                        pure index
+                    ),
+                  count
+                )
+          )
       go owed bound remaining = case owed of
         [] -> countedFits remaining
         (_, _, 0) : rest -> go rest Nothing remaining
@@ -156,7 +195,13 @@ assignable claims =
           any
             (\chosen -> go ((position, selection, k - 1) : rest) (Just chosen) (Map.unionWith (-) remaining (Map.fromList chosen)))
             (filter (\chosen -> maybe True (chosen <=) bound) (selections selection (candidatesOf position remaining)))
-   in go [(position, selection, n) | (position, (selection, _, n)) <- zip [0 ..] selective] Nothing initial
+   in go
+        ( do
+            (position, (selection, _, n)) <- zip [0 ..] selective
+            pure (position, selection, n)
+        )
+        Nothing
+        initial
 
 -- What one object is to one selection: what it adds towards a total, or the
 -- values it holds.
@@ -178,12 +223,43 @@ featureOf oid selection = case selection of
 selections :: Selection.Selection -> [(Int, Feature, Natural.Type.Natural)] -> [[(Int, Natural.Type.Natural)]]
 selections selection candidates = case selection of
   Selection.Reaching threshold ->
-    reaching (Threshold.total threshold) (List.sortOn (\(_, amount, _) -> negate amount) [(index, amount, held) | (index, Amount amount, held) <- candidates, amount > 0])
-  Selection.KeptApart n _ -> apart n [(index, values, held) | (index, Apart values, held) <- candidates]
+    reaching
+      (Threshold.total threshold)
+      ( List.sortOn
+          (\(_, amount, _) -> negate amount)
+          ( do
+              (index, Amount amount, held) <- candidates
+              Monad.guard (amount > 0)
+              pure (index, amount, held)
+          )
+      )
+  Selection.KeptApart n _ ->
+    apart
+      n
+      ( do
+          (index, Apart values, held) <- candidates
+          pure (index, values, held)
+      )
   -- One type at a time; two types can admit the same group, counted once.
   Selection.SharingOne n _ ->
-    let typed = [(index, types, held) | (index, Sharing types, held) <- candidates]
-     in Set.toList (Set.fromList [chosen | subtype <- Set.toList (Set.unions [types | (_, types, _) <- typed]), chosen <- apart n [(index, Set.empty :: Set.Set (), held) | (index, types, held) <- typed, Set.member subtype types]])
+    let typed = do
+          (index, Sharing types, held) <- candidates
+          pure (index, types, held)
+     in Set.toList
+          ( Set.fromList
+              ( do
+                  subtype <- Set.toList (Set.unions (fmap (\(_, types, _) -> types) typed))
+                  chosen <-
+                    apart
+                      n
+                      ( do
+                          (index, types, held) <- typed
+                          Monad.guard (Set.member subtype types)
+                          pure (index, Set.empty :: Set.Set (), held)
+                      )
+                  pure chosen
+              )
+          )
 
 -- Every way to take `need` objects out of these classes, no two sharing a
 -- value (CR 201.2b). A class holding a value gives at most one, since its
@@ -196,7 +272,12 @@ apart need candidates
       (index, values, held) : rest ->
         let most = min need (if Set.null values then held else min held 1)
             compatible = filter (\(_, others, _) -> Set.disjoint values others) rest
-         in [(index, k) : more | k <- reverse [1 .. most], more <- apart (need - k) compatible] <> apart need rest
+         in ( do
+                k <- reverse [1 .. most]
+                more <- apart (need - k) compatible
+                pure ((index, k) : more)
+            )
+              <> apart need rest
 
 -- Every MINIMAL way to reach `need` out of these classes, each an index, its
 -- amount and how many it holds, the largest amount first: as a number per
@@ -208,10 +289,12 @@ reaching need candidates
   | otherwise = case candidates of
       [] -> []
       (index, amount, held) : rest
-        | sum [a * toInteger n | (_, a, n) <- candidates] < need -> []
+        | sum (fmap (\(_, a, n) -> a * toInteger n) candidates) < need -> []
         | otherwise ->
             let enough = div (need + amount - 1) amount
-                finishing = [[(index, Integer.toNaturalSaturating enough)] | enough <= toInteger held]
+                finishing = do
+                  Monad.guard (enough <= toInteger held)
+                  [[(index, Integer.toNaturalSaturating enough)]]
                 partial = do
                   taken <- [0 .. min (toInteger held) (enough - 1)]
                   completion <- reaching (need - taken * amount) rest

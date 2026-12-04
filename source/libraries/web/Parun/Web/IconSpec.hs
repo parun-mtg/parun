@@ -1,5 +1,6 @@
 module Parun.Web.IconSpec where
 
+import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
@@ -16,5 +17,12 @@ spec s = Spec.describe s "Parun.Web.Icon"
   $ do
     page <- ByteString.readFile "source/web/index.html" >>= either (fail . show) pure . Encoding.decodeUtf8'
     let drawn :: Set.Set Text.Text
-        drawn = Set.fromList [name | rest <- drop 1 (Text.Extra.splitOn ('<' :| "symbol id=\"") page), let name = Text.takeWhile (/= '"') rest, Text.pack "ui-" `Text.isPrefixOf` name]
+        drawn =
+          Set.fromList
+            ( do
+                rest <- drop 1 (Text.Extra.splitOn ('<' :| "symbol id=\"") page)
+                let name = Text.takeWhile (/= '"') rest
+                Monad.guard (Text.pack "ui-" `Text.isPrefixOf` name)
+                pure name
+            )
     Spec.assertEq s drawn (Set.fromList (fmap Icon.iconId [minBound .. maxBound]))

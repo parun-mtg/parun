@@ -4,6 +4,7 @@
 -- and that nothing a seat may not see reaches its lines.
 module Parun.ProtocolSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Either as Either
 import qualified Data.List as List
@@ -165,7 +166,14 @@ spec s registry = Spec.describe s "Protocol" $ do
           Driver.drive [] checking 100000 (pure . (>= 10) . (TurnRegisters.turnNumber . GameState.turn)) gs
         checks = State.execState played []
     Spec.assertBool s (Set.fromList (fmap Text.pack ["Concede", "DeclareMulligan", "ChooseAction", "ChooseManaSource", "ChooseDiscard"]) `Set.isSubsetOf` Set.fromList (fmap fst checks)) "reached"
-    Spec.assertEqWith s "all survive" [kind | (kind, False) <- checks] []
+    Spec.assertEqWith
+      s
+      "all survive"
+      ( do
+          (kind, False) <- checks
+          pure kind
+      )
+      []
   Spec.it s "attacks, blocks and targets survive the protocol's encode and decode" $ do
     let survives :: Prompt.Prompt r -> r -> Bool
         survives prompt answer = fmap (Replay.encode prompt) (Protocol.decodeAnswer prompt (Protocol.encodeAnswer prompt answer)) == Right (Replay.encode prompt answer)
@@ -200,7 +208,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         activate i = R.Object [(Text.pack "action", R.Text (Text.pack "Activate")), (Text.pack "object", PromptOffer.object Protocol.namer oid), (Text.pack "ability", R.Number i)]
     Spec.assertEqWith s "offer" offered (R.Array [activate 0, activate 1])
   Spec.it s "a scenario names an offer by its action and object, then only the fields telling it from its action's other offers" $ do
-    let offer kind extra = R.Object ((Text.pack "action", R.Text (Text.pack kind)) : [(Text.pack key, value) | (key, value) <- extra])
+    let offer kind extra = R.Object ((Text.pack "action", R.Text (Text.pack kind)) : fmap (\(key, value) -> (Text.pack key, value)) extra)
         on label = ("object", R.Text (Text.pack label))
         named name = ("name", R.Text (Text.pack name))
         offers =
@@ -226,14 +234,14 @@ spec s registry = Spec.describe s "Protocol" $ do
         cost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []
         ban = AbilityName.MkAbilityName (Text.pack "search ban")
         offered = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.TurnFaceUp oid TurnUpProcedure.Manifest, Action.Ignore oid ban, Action.Plot oid cost])
-        acting kind extra = R.Object ([(Text.pack "action", R.Text (Text.pack kind)), (Text.pack "object", PromptOffer.object Protocol.namer oid)] <> [(Text.pack key, value) | (key, value) <- extra])
+        acting kind extra = R.Object ([(Text.pack "action", R.Text (Text.pack kind)), (Text.pack "object", PromptOffer.object Protocol.namer oid)] <> fmap (\(key, value) -> (Text.pack key, value)) extra)
     Spec.assertEqWith s "offer" offered (R.Array [acting "TurnFaceUp" [("procedure", R.Text (Text.pack "Manifest"))], acting "Ignore" [("abilityName", R.Text (Text.pack "search ban"))], acting "Plot" [("cost", PromptOffer.payment Protocol.namer cost)]])
   Spec.it s "CR 305.1 / 708.6 a land play is a PlayLand, and a face-down cast is offered with its reason" $ do
     let oid = ObjectId.MkObjectId 7
         gs = Setup.emptyGame S.bothPlayers
         name = CardName.MkCardName (Text.pack "Ainok Tracker")
         offered = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Play oid Nothing, Action.Cast oid name Facing.FaceUp, Action.Cast oid name (Facing.FaceDown (FaceDownState.defaultFor FaceDownReason.Morphed))])
-        acting kind extra = R.Object ([(Text.pack "action", R.Text (Text.pack kind)), (Text.pack "object", PromptOffer.object Protocol.namer oid)] <> [(Text.pack key, value) | (key, value) <- extra])
+        acting kind extra = R.Object ([(Text.pack "action", R.Text (Text.pack kind)), (Text.pack "object", PromptOffer.object Protocol.namer oid)] <> fmap (\(key, value) -> (Text.pack key, value)) extra)
         casting = ("name", R.Text (Text.pack "Ainok Tracker"))
     Spec.assertEqWith s "offer" offered (R.Array [acting "PlayLand" [], acting "Cast" [casting], acting "Cast" [casting, ("faceDown", R.Text (Text.pack "Morphed"))]])
 
@@ -303,7 +311,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     vane <- S.printingOf s registry "Arcum's Weathervane"
     let (oid, gs) = S.addPermanent vane S.alice (Setup.emptyGame S.bothPlayers)
         costs = fmap ActivatedAbility.cost (Projection.abilitiesOf oid gs)
-        offers = [PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseToPay (Decider.MkDecider S.bob) S.bob oid (PayOffer.AtClause (ModeIndex.MkModeIndex 0) (ClauseIndex.MkClauseIndex 0)) cost mempty) | cost <- costs]
+        offers = fmap (\cost -> PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseToPay (Decider.MkDecider S.bob) S.bob oid (PayOffer.AtClause (ModeIndex.MkModeIndex 0) (ClauseIndex.MkClauseIndex 0)) cost mempty)) costs
         decodedCost offer = fmap (\c -> Common.parse (Common.render (Codec.Reply.toValue c)) >>= Codec.decode (Codec.Cost.codec Codec.Keyword.codec)) (field "cost" offer)
     Spec.assertEqWith s "cost" (fmap decodedCost offers) (fmap (Just . Right) costs)
     Spec.assertEqWith s "source" (fmap (field "source") offers) (fmap (const (Just (PromptOffer.object Protocol.namer oid))) costs)
@@ -506,7 +514,19 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 702.132a an assist from none to the pool's most" (bounds (Prompt.ChooseAssistAmount alice S.alice o7 3)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 3)]
     Spec.assertEqWith s "CR 107.14 energy from none to the player's" (bounds (Prompt.ChoosePaidEnergy alice S.alice o7 5)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 0), Just (R.Number 5)]
     Spec.assertEqWith s "CR 715.3b a chapter from one to the final" (bounds (Prompt.ChooseReadAheadChapter alice S.alice o7 3)) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 1), Just (R.Number 3)]
-    Spec.assertEqWith s "CR 706.2b each die either way, then none" options (Right ([Just (index, adjustment) | index <- [0, 1], adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]] <> [Nothing]))
+    Spec.assertEqWith
+      s
+      "CR 706.2b each die either way, then none"
+      options
+      ( Right
+          ( ( do
+                index <- [0, 1]
+                adjustment <- [RollAdjustment.Increase, RollAdjustment.Decrease]
+                pure (Just (index, adjustment))
+            )
+              <> [Nothing]
+          )
+      )
     Spec.assertEqWith s "beside the results, unclamped, and the amount" (fmap (\key -> field key (PromptOffer.offerOf Protocol.namer gs adjust)) ["results", "amount", "cost"]) [Just (R.Array [R.Number 4, R.Number (-1)]), Just (R.Number 2), Nothing]
     Spec.assertBool s (all (Scenario.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3)) [0, 3] && not (Scenario.withinOffer (Prompt.ChooseAssistAmount alice S.alice o7 3) 4)) "the bounds are the offer's"
 
@@ -612,7 +632,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     gs <- started s registry
     let logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging client)) chance) 10000 (pure . (>= 5) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
         sent = linesWithState logged
-        to pid = [(at, line) | (at, line) <- sent, fmap (Question.seat . Request.question) (requestOf line) == Just pid]
+        to pid = filter (\(at, line) -> fmap (Question.seat . Request.question) (requestOf line) == Just pid) sent
         leaks (at, line) =
           let hidden = hiddenOf S.alice at
               names = Set.unions (fmap (`Projection.namesOf` at) hidden) `Set.difference` seenBy S.bob at
@@ -637,7 +657,10 @@ spec s registry = Spec.describe s "Protocol" $ do
   Spec.it s "an answer naming what the prompt does not offer is asked again" $ do
     gs <- started s registry
     let strayed = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging stray)) chance) 10000 (pure . (>= 3) . (TurnRegisters.turnNumber . GameState.turn)) gs) []
-        discards = [Request.problem request | Just request <- fmap (requestOf . snd) (linesWithState strayed), Question.kind (Request.question request) == Text.pack "ChooseDiscard"]
+        discards = do
+          Just request <- fmap (requestOf . snd) (linesWithState strayed)
+          Monad.guard (Question.kind (Request.question request) == Text.pack "ChooseDiscard")
+          pure (Request.problem request)
     case discards of
       first : second : _ -> do
         Spec.assertEqWith s "first" first Nothing
@@ -654,7 +677,12 @@ spec s registry = Spec.describe s "Protocol" $ do
         logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging stopsOnce)) chance) 10000 (pure . (>= 4) . (TurnRegisters.turnNumber . GameState.turn)) board) []
         sent = fmap snd (linesWithState logged)
         afterStop = drop 1 (dropWhile (not . List.isInfixOf "\"kind\":\"ChooseManaSource\"") sent)
-        undone = [PlayerView.undone view | Just request <- fmap requestOf afterStop, Question.seat (Request.question request) == S.alice, Question.kind (Request.question request) == Text.pack "ChooseAction", Just view <- [Request.view request]]
+        undone = do
+          Just request <- fmap requestOf afterStop
+          Monad.guard (Question.seat (Request.question request) == S.alice)
+          Monad.guard (Question.kind (Request.question request) == Text.pack "ChooseAction")
+          Just view <- [Request.view request]
+          pure (PlayerView.undone view)
     case undone of
       next : later -> do
         Spec.assertEqWith s "the next priority says the cost was not paid" next (Just Undoing.UnpaidCost)
@@ -768,7 +796,11 @@ spec s registry = Spec.describe s "Protocol" $ do
     assertWithdrawn s "ChooseX" card lands board
     -- The count is asked first (CR 601.2b), and a withdrawal there exiles nothing.
     let logged = State.execState (Driver.drive [observer] (Protocol.over trusting (Protocol.viaLines (exchanging (withdrawsOnce (Text.pack "ChooseX") card))) chance) 10000 (pure . (>= 2) . (TurnRegisters.turnNumber . GameState.turn)) board) []
-        withdrawnAt = [Question.offer (Request.question request) | (_, line) <- linesWithState logged, Just request <- [requestOf line], Maybe.isJust (Question.withdraw (Request.question request))]
+        withdrawnAt = do
+          (_, line) <- linesWithState logged
+          Just request <- [requestOf line]
+          Monad.guard (Maybe.isJust (Question.withdraw (Request.question request)))
+          pure (Question.offer (Request.question request))
     Spec.assertEqWith s "the withdrawal is offered at the count" (take 1 withdrawnAt >>= Maybe.maybeToList . field "variable") [R.Text (Text.pack "exiledCount")]
     Spec.assertEqWith s "and the black card stays in hand" (fmap (\(_, (final, _)) -> Game.zoneMembers Zone.Hand S.alice final `List.intersect` [exilable]) (List.unsnoc (linesWithState logged))) (Just [exilable])
   Spec.it s "CR 734.1 no withdrawal is offered at a mana ability's X its payment asks" $ do
@@ -955,7 +987,10 @@ overTheLine replies gs game =
 
 -- The problem each line of this kind was sent with.
 problemsOf :: String -> [String] -> [Maybe Text.Text]
-problemsOf kind sent = [Request.problem request | Just request <- fmap requestOf sent, Question.kind (Request.question request) == Text.pack kind]
+problemsOf kind sent = do
+  Just request <- fmap requestOf sent
+  Monad.guard (Question.kind (Request.question request) == Text.pack kind)
+  pure (Request.problem request)
 
 -- Every prompt's state before its answer, and every line sent, in order.
 type Log = [Either GameState.GameState String]
@@ -1021,7 +1056,12 @@ assertWithdrawn s kind card lands board = do
       withdrawable line = case requestOf line of
         Just request -> Question.kind (Request.question request) == Text.pack kind && Maybe.isJust (Question.withdraw (Request.question request))
         Nothing -> False
-      after = [gs' | (gs', line) <- drop 1 (dropWhile (not . withdrawable . snd) sent), Just request <- [requestOf line], Question.seat (Request.question request) == S.alice, Question.kind (Request.question request) == Text.pack "ChooseAction"]
+      after = do
+        (gs', line) <- drop 1 (dropWhile (not . withdrawable . snd) sent)
+        Just request <- [requestOf line]
+        Monad.guard (Question.seat (Request.question request) == S.alice)
+        Monad.guard (Question.kind (Request.question request) == Text.pack "ChooseAction")
+        pure gs'
   case (filter (withdrawable . snd) sent, after) of
     (_ : _, next : _) -> do
       Spec.assertEqWith s "the card is back in alice's hand" (Game.zoneMembers Zone.Hand S.alice next `List.intersect` [card]) [card]
@@ -1057,10 +1097,30 @@ withdrawsOnce kind card line = do
           pure (Common.render (Codec.Reply.toValue least))
       | Question.kind question == Text.pack "AnnounceTargets",
         Just slots <- field "recipients" (Question.offer question) >>= arrayOf ->
-          pure (Common.render (Codec.Reply.toValue (R.Array [R.Array [slot, R.Number (List.genericLength recipients)] | R.Array [slot, R.Array recipients] <- slots])))
+          pure
+            ( Common.render
+                ( Codec.Reply.toValue
+                    ( R.Array
+                        ( do
+                            R.Array [slot, R.Array recipients] <- slots
+                            pure (R.Array [slot, R.Number (List.genericLength recipients)])
+                        )
+                    )
+                )
+            )
       | Question.kind question == Text.pack "ChooseTargets",
         Just slots <- field "slots" (Question.offer question) >>= arrayOf ->
-          pure (Common.render (Codec.Reply.toValue (R.Array [R.Array [slot, R.Array (List.genericTake n recipients)] | R.Array [slot, R.Array [R.Number n, R.Array recipients]] <- slots])))
+          pure
+            ( Common.render
+                ( Codec.Reply.toValue
+                    ( R.Array
+                        ( do
+                            R.Array [slot, R.Array [R.Number n, R.Array recipients]] <- slots
+                            pure (R.Array [slot, R.Array (List.genericTake n recipients)])
+                        )
+                    )
+                )
+            )
       | Question.kind question == Text.pack "ChooseAction",
         not withdrawn,
         R.Array actions <- Question.offer question,
@@ -1118,7 +1178,10 @@ hiddenOf pid gs = Game.zoneMembers Zone.Hand pid gs <> Game.zoneMembers Zone.Lib
 -- Every name a seat may see: its own hand and every public zone.
 seenBy :: PlayerId.PlayerId -> GameState.GameState -> Set.Set CardName.CardName
 seenBy pid gs =
-  let public = [Game.zoneMembers zone owner gs | owner <- [S.alice, S.bob], zone <- [Zone.Battlefield, Zone.Graveyard, Zone.Exile, Zone.Stack]]
+  let public = do
+        owner <- [S.alice, S.bob]
+        zone <- [Zone.Battlefield, Zone.Graveyard, Zone.Exile, Zone.Stack]
+        pure (Game.zoneMembers zone owner gs)
    in Set.unions (fmap (`Projection.namesOf` gs) (Game.zoneMembers Zone.Hand pid gs <> concat public))
 
 redGreen :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))

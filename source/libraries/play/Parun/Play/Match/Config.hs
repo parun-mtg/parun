@@ -92,7 +92,7 @@ perSeatOf parse update s budgets = case seated s of
 weighedOf :: (String -> Maybe (Either Persona.Persona FilePath)) -> String -> Map.Map Natural.Natural (Either Persona.Persona FilePath) -> Maybe (Map.Map Natural.Natural (Either Persona.Persona FilePath))
 weighedOf parse s weighing = case seated s of
   Just (n, value) | Just x <- parse value -> Just (Map.insert n x weighing)
-  _ -> fmap (\x -> Map.fromList [(n, x) | n <- seats]) (parse s)
+  _ -> fmap (\x -> Map.fromList (fmap (\n -> (n, x)) seats)) (parse s)
 
 -- | The playout policy a `--playout` value names.
 playoutNamed :: String -> Maybe Playout.Playout

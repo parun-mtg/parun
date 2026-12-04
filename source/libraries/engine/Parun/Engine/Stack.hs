@@ -707,15 +707,25 @@ settlePromises oid gs = case Game.lookupObject oid gs of
   Just obj ->
     let acquisition = Game.acquisitionOf oid gs
         promises = Maybe.fromMaybe Map.empty (Game.currentChoice Chosen.Players oid gs)
-        gifts = [something | Keyword.Type.Gift something <- Map.keys (Object.paidCosts obj)]
+        gifts = do
+          Keyword.Type.Gift something <- Map.keys (Object.paidCosts obj)
+          pure something
         settle (paid, kept) something =
           let keyword = Keyword.Type.Gift something
               live = Projection.keywordInstances keyword oid gs
               promisedTo which = Map.lookup (PlayerChoice.Promised something which) promises
-              promised = [(which, opponent) | which <- live, Just opponent <- [promisedTo which]]
-              settled = Map.fromList [(which, 1 :: Natural.Natural) | (which, _) <- promised]
+              promised = do
+                which <- live
+                Just opponent <- [promisedTo which]
+                pure (which, opponent)
+              settled = Map.fromList (fmap (\(which, _) -> (which, 1 :: Natural.Natural)) promised)
               unpromised = Map.filterWithKey (\key _ -> not (isPromiseOf something key)) kept
-              rekeyed = Map.fromList [(PlayerChoice.Promised something (KeywordInstance.Own i), opponent) | (i, (_, opponent)) <- zip [1 ..] promised]
+              rekeyed =
+                Map.fromList
+                  ( do
+                      (i, (_, opponent)) <- zip [1 ..] promised
+                      pure (PlayerChoice.Promised something (KeywordInstance.Own i), opponent)
+                  )
               settledPaid = if any (> 0) settled then Map.insert keyword settled paid else Map.delete keyword paid
            in (settledPaid, Map.union rekeyed unpromised)
         isPromiseOf something key = case key of
