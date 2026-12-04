@@ -34,8 +34,16 @@ jobs:
             --semaphore
       - run: nix develop .#ci --command cabal build all
       # A push to main is a commit the queue already tested; it only feeds the cache.
-      - if: github.event_name != 'push'
-        run: nix develop .#ci --command cabal run parun -- test --timeout=120s
+      - id: test
+        if: github.event_name != 'push'
+        run: nix develop .#ci --command cabal run parun -- test --timeout=120s --json=test-results.json
+      # A failing run's report is the one most worth reading.
+      - if: always() && steps.test.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-results.json
+          if-no-files-found: warn
       # A cache saved from a queue's temporary ref could never be restored.
       - if: github.event_name != 'merge_group' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

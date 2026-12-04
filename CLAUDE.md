@@ -70,6 +70,11 @@ to agents as written. What it doesn't say:
   unprofiled build. A fix that is neutral there still ships: clearing a
   hotspot from the profile reveals the next.
 
+- CI's `build` job uploads each run's per-case timings as the
+  `test-results-<sha>-<attempt>` artifact: list a run's with `gh api
+  repos/parun-mtg/parun/actions/runs/<id>/artifacts`, and `jq '.cases |
+  sort_by(-.nanoseconds) | .[:20]' test-results.json` lists the 20 slowest.
+
 - Derive against `origin/main`, not the working checkout: `git fetch`, then
   `git show origin/main:<path>` or a worktree cut from it. Grep for
   identifiers; line numbers in issue bodies are stale.
