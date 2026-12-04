@@ -322,6 +322,9 @@ static context attached enchants a
     quality f = case f of
       Filter.Type.HasSupertype s -> Just (Filter.supertype s)
       Filter.Type.HasColor c -> Just (Filter.color c)
+      -- Free: a creature type, which the article makes a noun ("As long as
+      -- enchanted creature is a Human, it has trample." -- Equestrian Skill).
+      Filter.Type.HasSubtype s | name : _ <- Filter.subtype s -> Just (Prose.article name <> Text.pack " " <> name)
       _ -> Nothing
 
 -- | A face's static abilities and combat restrictions, an unconditional
