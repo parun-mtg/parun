@@ -12,6 +12,7 @@ codec =
     [ Arm.nullary "Sacrifice" RestrictedAction.Sacrifice,
       Arm.nullary "TurnFaceUp" RestrictedAction.TurnFaceUp,
       Arm.nullary "PhaseIn" RestrictedAction.PhaseIn,
+      Arm.nullary "Transform" RestrictedAction.Transform,
       Arm.payload "BecomeDesignated" Designation.codec RestrictedAction.BecomeDesignated (\x -> case x of RestrictedAction.BecomeDesignated y -> Just y; _ -> Nothing)
     ]
 
@@ -20,4 +21,5 @@ tagOf x = case x of
   RestrictedAction.Sacrifice {} -> "Sacrifice"
   RestrictedAction.TurnFaceUp {} -> "TurnFaceUp"
   RestrictedAction.PhaseIn {} -> "PhaseIn"
+  RestrictedAction.Transform {} -> "Transform"
   RestrictedAction.BecomeDesignated {} -> "BecomeDesignated"

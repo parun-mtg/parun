@@ -27,6 +27,12 @@ spec s = Spec.describe s "Parun.Codec.RestrictedAction" $ do
       RestrictedAction.codec
       RestrictedAction.PhaseIn
       " {\"type\":\"PhaseIn\"} "
+  Spec.it s "Transform" $
+    Common.assertCodec
+      s
+      RestrictedAction.codec
+      RestrictedAction.Transform
+      " {\"type\":\"Transform\"} "
   Spec.it s "BecomeDesignated" $
     Common.assertCodec
       s
