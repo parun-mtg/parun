@@ -28,6 +28,30 @@
             ],
             "mana": []
           },
+          "maximumX": [
+            {
+              "type": "Count",
+              "value": {
+                "aggregation": {
+                  "type": "Members"
+                },
+                "filter": {
+                  "type": "And",
+                  "value": []
+                },
+                "scope": {
+                  "type": "InZone",
+                  "value": {
+                    "player": {
+                      "type": "Relative",
+                      "value": "You"
+                    },
+                    "zone": "Hand"
+                  }
+                }
+              }
+            }
+          ],
           "modal": {
             "modes": [
               {
@@ -48,17 +72,14 @@
                 ],
                 "targetSlots": {
                   "target": {
-                    "amount": {
-                      "type": "InSlot",
-                      "value": "X"
-                    },
                     "filter": {
                       "type": "Measures",
                       "value": {
                         "comparison": "Exactly",
                         "measure": "ManaValue",
                         "operand": {
-                          "type": "EnclosingAmount"
+                          "type": "AmountInSlot",
+                          "value": "X"
                         }
                       }
                     },

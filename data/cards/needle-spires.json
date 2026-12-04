@@ -133,8 +133,8 @@
                             "type": "Colors",
                             "value": {
                               "colors": [
-                                "Red",
-                                "White"
+                                "White",
+                                "Red"
                               ],
                               "mode": "Replace"
                             }
