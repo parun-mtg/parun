@@ -637,11 +637,7 @@ manaRewrites gs =
       outcomes applying n =
         let indexed = zip [0 :: Int ..] applying
             current amount factor = Maybe.fromMaybe n amount * factor
-            open (applied, _, amount, factor) = do
-              (i, row) <- indexed
-              Monad.guard (Set.notMember i applied)
-              Monad.guard (all (<= current amount factor) (ManaR.atLeast row))
-              pure (i, row)
+            open (applied, _, amount, factor) = fmap (\(i, row) -> (i, row)) (filter (\(i, row) -> Set.notMember i applied && all (<= current amount factor) (ManaR.atLeast row)) indexed)
             step state@(applied, manaType, amount, factor) =
               do
                 (i, row) <- open state
@@ -660,18 +656,10 @@ manaRewrites gs =
               let (done, going) = List.partition (null . open) states
                in done <> if null going then [] else settle (ListUtils.nubOrd (concatMap step going))
          in ListUtils.nubOrd
-              ( do
-                  (applied, manaType, amount, factor) <- settle [(Set.empty, Nothing, Nothing, 1)]
-                  Monad.guard (not (Set.null applied))
-                  pure (manaType, amount, factor)
-              )
+              (fmap (\(_, manaType, amount, factor) -> (manaType, amount, factor)) (filter (\(applied, _, _, _) -> not (Set.null applied)) (settle [(Set.empty, Nothing, Nothing, 1)])))
    in \oid ->
         outcomes
-          ( do
-              (candidate, row) <- rows
-              Monad.guard (matchesFiltered viewOf gs candidate (ManaR.matching row) oid)
-              pure row
-          )
+          (fmap snd (filter (\(candidate, row) -> matchesFiltered viewOf gs candidate (ManaR.matching row) oid) rows))
 
 -- CR 614.1: does this instance apply to this proposed event? The arms must agree
 -- on the EVENT CLASS -- which the type already rules out for the impossible
@@ -4403,10 +4391,7 @@ preventable viewOf gs de = not (any (\(src, pat) -> matchesDamagePattern viewOf 
 -- effect once per seat.
 dealtAsThough :: GameState.GameState -> DamageEvent.DamageEvent -> [Keyword.Type.Keyword]
 dealtAsThough gs de =
-  do
-    (src, pat, keyword) <- Set.toList (Set.fromList (PlayerEffect.damageAsThough gs))
-    Monad.guard (matchesDamagePattern (Projection.viewsOf gs) gs (patternContext gs src) pat de)
-    pure keyword
+  fmap (\(_, _, keyword) -> keyword) (filter (\(src, pat, _) -> matchesDamagePattern (Projection.viewsOf gs) gs (patternContext gs src) pat de) (Set.toList (Set.fromList (PlayerEffect.damageAsThough gs))))
 
 -- CR 109.5's Context for a CR 613.10/613.11 pattern: the perspective is the
 -- controller of the effect's own source, derived off the board rather than
@@ -4908,13 +4893,7 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
     DamageRewrite.PreventAllBut surviving ->
       let through =
             sum
-              ( do
-                  (by, earlier) <- passed
-                  Monad.guard (by == ReplacementCandidate.identity candidate)
-                  Monad.guard (DamageEvent.source earlier == DamageEvent.source de)
-                  Monad.guard (DamageEvent.target earlier == DamageEvent.target de)
-                  pure (DamageEvent.amount earlier)
-              )
+              (fmap (\(_, earlier) -> DamageEvent.amount earlier) (filter (\(by, earlier) -> (by == ReplacementCandidate.identity candidate) && (DamageEvent.source earlier == DamageEvent.source de) && (DamageEvent.target earlier == DamageEvent.target de)) passed))
        in Just (surviving - min surviving through)
     DamageRewrite.PreventAll -> Nothing
     DamageRewrite.PreventRemovingShieldCounter -> Nothing

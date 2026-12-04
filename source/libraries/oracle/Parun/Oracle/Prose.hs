@@ -6,7 +6,6 @@
 -- renderer decides with it.
 module Parun.Oracle.Prose where
 
-import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.List as List
 import qualified Data.Text as Text
@@ -42,10 +41,7 @@ cardinal n = case n of
 -- | A position spelled out, as Oracle text counts places in a library:
 -- "second from the top". Past tenth it is not spelled out here.
 ordinal :: Integer -> [Text.Text]
-ordinal n = do
-  (i, word) <- zip [1 ..] ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]
-  Monad.guard (i == n)
-  pure (Text.pack word)
+ordinal n = fmap (\(_, word) -> Text.pack word) (filter (\(i, _) -> i == n) (zip [1 ..] ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]))
 
 -- | The indefinite article before a word, as it is said: "a +1/+1 counter",
 -- "an indestructible counter", "an 8/8 token".

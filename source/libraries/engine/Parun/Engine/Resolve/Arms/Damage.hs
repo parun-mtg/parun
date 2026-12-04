@@ -175,9 +175,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
       dealers = case dealer of
         Nothing -> [(source, Slots.effectContext gs resolving controller source legal bindings)]
         Just slot ->
-          do
-            oid <- ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs (Maybe.fromMaybe (ObjectRef.InSlot slot) sweep))
-            pure (oid, Slots.effectContextNaming slot oid gs resolving controller source legal bindings)
+          fmap (\oid -> (oid, Slots.effectContextNaming slot oid gs resolving controller source legal bindings)) (ListUtils.nubOrd (Slots.objectRefObjects legal resolving controller source gs (Maybe.fromMaybe (ObjectRef.InSlot slot) sweep)))
   (dealtEvents, excessDealt) <- do
     -- HOW MUCH, read ONCE PER RECIPIENT off the clause that named it: Acidic
     -- Soil's "damage to each player equal to the number of lands they
@@ -1279,11 +1277,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- are the proof.
         let readLibraries =
               ListUtils.nubOrd
-                ( do
-                    (_, owner, chosenZones, _, _, _) <- decisions
-                    Monad.guard (Set.member Zone.Library chosenZones)
-                    pure owner
-                )
+                (fmap (\(_, owner, _, _, _, _) -> owner) (filter (\(_, _, chosenZones, _, _, _) -> Set.member Zone.Library chosenZones) decisions))
             shuffled
               | not (Common.shufflesAfter destination) = []
               | otherwise = readLibraries
@@ -1740,10 +1734,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
       breakTies contenders current =
         let standing = filter (\(roller, _) -> roller `elem` contenders) (usedBy current)
             lowest = case fmap minimum (NonEmpty.nonEmpty (fmap snd standing)) of
-              Just low -> do
-                (roller, n) <- standing
-                Monad.guard (n == low)
-                pure roller
+              Just low -> fmap fst (filter (\(_, n) -> n == low) standing)
               Nothing -> []
          in if length lowest > 1
               then do
@@ -1761,10 +1752,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
     State.modify' (Common.bindAmountSlot resolving source (RollDie.slot rollDie) (maximum results))
     Foldable.for_ (RollDie.extreme rollDie) $ \(RollExtreme.MkRollExtreme end slot) -> do
       let extremes = case end of
-            RollEnd.Highest -> do
-              (roller, m) <- kept
-              Monad.guard (m == maximum results)
-              pure roller
+            RollEnd.Highest -> fmap fst (filter (\(_, m) -> m == maximum results) kept)
             RollEnd.LowestBreakingTies -> lowest
       State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList extremes))
   -- CR 706.1: each roller's total, filed against the rolling ability for

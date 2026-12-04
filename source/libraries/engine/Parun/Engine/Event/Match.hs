@@ -321,11 +321,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
                     Just count ->
                       reachesFloor
                         count
-                        ( do
-                            d <- declared
-                            Monad.guard (Event.Binding.admitsAttacker board gs bearer you (AttackCount.filter count) (AttackerDeclared.attacker d))
-                            pure (stampedPower d)
-                        )
+                        (fmap stampedPower (filter (Event.Binding.admitsAttacker board gs bearer you (AttackCount.filter count) . AttackerDeclared.attacker) declared))
                in length (filter qualifies (declarationsBy attacker gs)) <= 1
           -- As the Attacker arm's: asked of the game the event left, never re-checked
           -- (CR 603.4). data/scenarios's
@@ -1596,9 +1592,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 DamageTrigger.recipients =
                   Set.fromList
                     ( DamageRecipient.Player (PlayerRef.Relative (PermanentsDealDamageToPlayer.recipient p))
-                        : do
-                          Monad.guard (PermanentsDealDamageToPlayer.orBattle p)
-                          [DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])]
+                        : (Monad.guard (PermanentsDealDamageToPlayer.orBattle p) *> [DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])])
                     ),
                 DamageTrigger.atLeast = 0,
                 DamageTrigger.frequency = TriggerFrequency.EveryTime,

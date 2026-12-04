@@ -145,20 +145,12 @@ view screen =
               <> fmap (\on -> Element.el "span" ["slot-ready"] [] [Element.string (if on then "Ready" else "Not ready")]) (Maybe.maybeToList (Link.ready p))
           )
       option (label, value) = Element.el "li" ["place"] [] [Element.el "span" ["slot-title"] [] [Element.text label], Element.el "span" ["slot-deck"] [] [Element.text value]]
-      optionsList = do
-        Monad.guard (not (null (options screen)))
-        [Element.el "ul" ["places", "told-options"] [Element.attr "aria-label" (Text.pack "Game options")] (fmap option (options screen))]
+      optionsList = Monad.guard (not (null (options screen))) *> [Element.el "ul" ["places", "told-options"] [Element.attr "aria-label" (Text.pack "Game options")] (fmap option (options screen))]
       readyButton =
         Element.el
           "button"
-          ( ["primary", "start", "ready"] <> do
-              Monad.guard (isReady screen)
-              ["is-ready"]
-          )
-          ( [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if isReady screen then "true" else "false")), Element.on "click" MkReady] <> do
-              Monad.guard (not (connected screen) || Maybe.isNothing (yourDeck screen) || null (places screen))
-              [Element.attr "disabled" Text.empty]
-          )
+          (["primary", "start", "ready"] <> (Monad.guard (isReady screen) *> ["is-ready"]))
+          ([Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if isReady screen then "true" else "false")), Element.on "click" MkReady] <> (Monad.guard (not (connected screen) || Maybe.isNothing (yourDeck screen) || null (places screen)) *> [Element.attr "disabled" Text.empty]))
           [Element.string (if isReady screen then "Ready \x2713 \x00b7 waiting for every player" else "Ready")]
    in Element.keyed
         "main"
@@ -185,10 +177,7 @@ view screen =
                         Element.el
                           "button"
                           ["primary", "make-reply"]
-                          ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkMakeReply] <> do
-                              Monad.guard (not (canReply screen))
-                              [Element.attr "disabled" Text.empty]
-                          )
+                          ([Element.attr "type" (Text.pack "button"), Element.on "click" MkMakeReply] <> (Monad.guard (not (canReply screen)) *> [Element.attr "disabled" Text.empty]))
                           [Element.string "Make my reply code"]
                       ]
                     Just code ->

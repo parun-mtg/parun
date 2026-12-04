@@ -453,11 +453,7 @@ loyaltyActivatedThisTurn srcId gs = any (loyaltyOf . LoggedEvent.event) (Turn.ev
 graceUsed :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Int
 graceUsed pid srcId gs =
   let activators =
-        do
-          past <- Foldable.toList (Turn.activationsThisTurn gs)
-          Monad.guard (ObjectSnapshot.object (PastActivation.source past) == srcId)
-          Monad.guard (any (Loyalty.isLoyaltyCost . ActivatedAbility.cost) (PastActivation.ability past))
-          pure (PastActivation.activator past)
+        fmap PastActivation.activator (filter (\past -> (ObjectSnapshot.object (PastActivation.source past) == srcId) && any (Loyalty.isLoyaltyCost . ActivatedAbility.cost) (PastActivation.ability past)) (Foldable.toList (Turn.activationsThisTurn gs)))
       theirs = length (filter (== pid) activators)
    in case activators of
         first : _ | first == pid -> theirs - 1
@@ -691,11 +687,7 @@ criterionReadsX cost = not (all (null . CostAmount.Engine.criterionReadsOfX) (Co
 gateXs :: Maybe Natural.Type.Natural -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural]
 gateXs mCeiling floorX pid srcId gs cost =
   let compared = fmap (Filter.measureOf . Measures.measure) (concatMap CostAmount.Engine.criterionReadsOfX (Cost.Type.components cost))
-      totals = do
-        x <- Cost.totallingXs pid srcId gs cost
-        Monad.guard (x > floorX)
-        Monad.guard (all (x <=) mCeiling)
-        pure x
+      totals = filter (\x -> (x > floorX) && all (x <=) mCeiling) (Cost.totallingXs pid srcId gs cost)
    in floorX : Set.toAscList (Set.fromList (breakpointXs [0, 1] mCeiling floorX gs compared <> totals))
 
 -- The values of X, past the floor and up to CR 101.1's ceiling, lying at one of

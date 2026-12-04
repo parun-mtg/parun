@@ -64,10 +64,7 @@ jsonFiles dir = do
       then jsonFiles path
       else
         pure
-          ( do
-              Monad.guard (List.isSuffixOf ".json" entry)
-              [path]
-          )
+          (Monad.guard (List.isSuffixOf ".json" entry) *> [path])
 
 loadFile :: FilePath -> IO (FilePath, Either Text.Text Scenario.Type.Scenario)
 loadFile path = fmap (\bytes -> (path, parse bytes)) (ByteString.readFile path)

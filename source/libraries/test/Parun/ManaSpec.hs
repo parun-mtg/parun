@@ -2701,11 +2701,7 @@ collectWorthThree :: Prompt.Prompt r -> r
 collectWorthThree p = case p of
   Prompt.ChooseExilesTotalling _ _ _ _ candidates _ _ _ ->
     Set.fromList
-      ( do
-          (candidate, value) <- candidates
-          Monad.guard (value == 3)
-          pure candidate
-      )
+      (fmap fst (filter (\(_, value) -> value == 3) candidates))
   _ -> S.identityAnswer p
 
 -- Alice's Cryptex and two Islands, Bloodbraid Elf and the named card in her

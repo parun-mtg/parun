@@ -43,7 +43,6 @@
 -- api.scryfall.com 2026-11-14, paper printing `cn2`) is CR 702.106f's card.
 module Parun.ConspiracySpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -218,12 +217,7 @@ upkeep active turn gs =
 constructsControlledBy :: PlayerId.PlayerId -> GameState.GameState -> Int
 constructsControlledBy pid gs =
   length
-    ( do
-        oid <- Set.toList (GameState.battlefield gs)
-        Monad.guard (fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Construct Token")))
-        Monad.guard (Projection.controllerOf oid gs == Just pid)
-        pure oid
-    )
+    (filter (\oid -> (fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Construct Token"))) && (Projection.controllerOf oid gs == Just pid)) (Set.toList (GameState.battlefield gs)))
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Conspiracy" $ do

@@ -250,21 +250,13 @@ playersLeft before pids = do
       isPlane oid = maybe False (not . Plane.isPhenomenonFace) (Game.faceOf oid before)
       ceases = GrandMelee.cost pids before > 0
       departing = maybe False (`List.elem` pids)
-      lapsing = do
-        Monad.guard ceases
-        m <- GameState.turnMarkers before
-        Monad.guard (departing (Plane.markerController m before))
-        pure (TurnMarker.number m)
+      lapsing = fmap TurnMarker.number (filter (\m -> ceases && departing (Plane.markerController m before)) (GameState.turnMarkers before))
       unheld gs n = maybe False (\m -> List.notElem (TurnMarker.holder m) (Game.stillPlaying gs)) (GrandMelee.markerNumbered n gs)
   -- CR 901.14b: "first ceases to be a planar controller". A marker already
   -- passed on (CR 807.4c) carries its new holder's.
   State.modify' (\gs -> List.foldl' (flip GrandMelee.lapse) gs (filter (unheld gs) lapsing))
   stayed <- State.gets faceUp
-  let ceased = do
-        Monad.guard ceases
-        oid <- stayed
-        Monad.guard (departing (controllerOfFaceUp oid before))
-        pure oid
+  let ceased = filter (\oid -> ceases && departing (controllerOfFaceUp oid before)) stayed
   bottomAll ceased
   Monad.unless (null left) $ do
     Monad.when (any isPlane left) (State.modify' ceasePlaneswalking)
@@ -432,10 +424,7 @@ rollCost pid gs =
         { Cost.Type.mana =
             Just
               ( ManaCost.MkManaCost
-                  ( do
-                      Monad.guard (n > 0)
-                      [ManaSymbol.Generic n]
-                  )
+                  (Monad.guard (n > 0) *> [ManaSymbol.Generic n])
               ),
           Cost.Type.components = []
         }

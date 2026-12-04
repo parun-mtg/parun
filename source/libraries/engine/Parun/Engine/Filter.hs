@@ -1065,10 +1065,7 @@ spentTagColors :: Mana.Mana -> Map.Map ProductionTag.ProductionTag (Set.Set Colo
 spentTagColors spent =
   Map.unionsWith
     Set.union
-    ( do
-        unit <- Mana.unwrap spent
-        pure (Map.fromSet (const (foldMap Set.singleton (ManaSymbolText.colorOfManaType (ManaUnit.manaType unit)))) (ManaUnit.tags unit))
-    )
+    (fmap (\unit -> Map.fromSet (const (foldMap Set.singleton (ManaSymbolText.colorOfManaType (ManaUnit.manaType unit)))) (ManaUnit.tags unit)) (Mana.unwrap spent))
 
 -- The view of a PLAYER candidate: no card types, no colours, no controller --
 -- a player is not an object (CR 109.1) and has none of those. The player's own
@@ -2462,11 +2459,7 @@ someSubsetMeets comparison t fewest values
       Set.union
         seen
         ( Set.fromList
-            ( do
-                (total, count) <- Set.toList seen
-                Monad.guard (total + value <= t)
-                pure (total + value, min fewest (count + 1))
-            )
+            (fmap (\(total, count) -> (total + value, min fewest (count + 1))) (filter (\(total, _) -> total + value <= t) (Set.toList seen)))
         )
 
 -- The subsets `someSubsetMeets` asks after, each in the items' order, one
@@ -2476,10 +2469,7 @@ meetingSubsets comparison t fewest = go 0 0
   where
     bounded = comparison `notElem` [Comparison.AtLeast, Comparison.GreaterThan]
     go total count items = case items of
-      [] -> do
-        Monad.guard (count >= fewest)
-        Monad.guard (compares comparison total t)
-        [[]]
+      [] -> Monad.guard ((count >= fewest) && compares comparison total t) *> [[]]
       (item, value) : later ->
         let taken = if bounded && total + value > t then [] else fmap (item :) (go (total + value) (count + 1 :: Natural.Natural) later)
          in taken <> go total count later

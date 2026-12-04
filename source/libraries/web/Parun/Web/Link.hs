@@ -527,11 +527,7 @@ saved build game =
         MkLobby dealt ->
           let slots sitting =
                 Value.array
-                  ( do
-                      (i, how) <- Map.toList (locals dealt)
-                      Monad.guard (how == sitting)
-                      pure (Value.integer (toInteger i))
-                  )
+                  (fmap (\(i, _) -> Value.integer (toInteger i)) (filter (\(_, how) -> how == sitting) (Map.toList (locals dealt))))
            in [ Value.pair "seats" (Value.array (fmap seat (NonEmpty.toList (seats dealt)))),
                 Value.pair "names" (namesValue (names dealt)),
                 Value.pair "invited" (Value.array (fmap (Value.integer . toInteger) (invited dealt))),

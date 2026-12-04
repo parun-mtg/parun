@@ -1662,22 +1662,14 @@ withOpenness unlocked card =
 lockedPositions :: Set.Set RoomHalf.RoomHalf -> Card.Card -> Set.Set RoomHalf.RoomHalf
 lockedPositions unlocked card =
   Set.fromList
-    ( do
-        (position, _) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card))
-        Monad.guard (not (Set.member position unlocked))
-        pure position
-    )
+    (fmap fst (filter (\(position, _) -> not (Set.member position unlocked)) (zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)))))
 
 -- CR 709.5c: the name of the half at `position` on this card, halfPositionOf
 -- below's inverse. Nothing for a card with no face there.
 halfNameAt :: RoomHalf.RoomHalf -> Card.Card -> Maybe CardName.CardName
 halfNameAt position card =
   Maybe.listToMaybe
-    ( do
-        (at, face) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card))
-        Monad.guard (at == position)
-        pure (Face.name face)
-    )
+    (fmap (\(_, face) -> Face.name face) (filter (\(at, _) -> at == position) (zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)))))
 
 -- CR 709.5c: the position of the half named `name` on this card, which is how
 -- an unlock or a lock -- chosen by the half's name (CR 709.4a) -- becomes a
@@ -1685,11 +1677,7 @@ halfNameAt position card =
 halfPositionOf :: CardName.CardName -> Card.Card -> Maybe RoomHalf.RoomHalf
 halfPositionOf name card =
   Maybe.listToMaybe
-    ( do
-        (position, face) <- zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card))
-        Monad.guard (Face.name face == name)
-        pure position
-    )
+    (fmap fst (filter (\(_, face) -> Face.name face == name) (zip [minBound .. maxBound] (NonEmpty.toList (Card.faces card)))))
 
 -- CR 709.4a / 709.5: the names a Room permanent has -- one per UNLOCKED door,
 -- since the shared type line's static abilities take a locked half's name away.

@@ -762,11 +762,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
           (Mana.MkMana [])
           shareOf
           ( Maybe.listToMaybe
-              ( do
-                  (offered, priced) <- manaRepricingsGiven Map.empty (setPool pid pool gs) pcs oid gs
-                  Monad.guard (offered == option)
-                  pure priced
-              )
+              (fmap snd (filter (\(offered, _) -> offered == option) (manaRepricingsGiven Map.empty (setPool pid pool gs) pcs oid gs)))
           )
       probeUnit manaType =
         ManaUnit.MkManaUnit
@@ -820,27 +816,17 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                                 pure (yield, Set.singleton candidate)
                             )
                         narrowed candidates = activations {Activations.claims = fmap (\other -> if other == claim then other {Claim.Type.pool = candidates} else other) (Activations.claims activations)}
-                     in do
-                          (yield, candidates) <- Map.toList byYield
-                          Monad.guard (not (null (unitsOf yield)))
-                          pure (activations, plainYield yield, manaCost, narrowed candidates)
+                     in fmap (\(yield, candidates) -> (activations, plainYield yield, manaCost, narrowed candidates)) (filter (\(yield, _) -> not (null (unitsOf yield))) (Map.toList byYield))
               _ -> case removable option of
                 Just amounts ->
-                  do
-                    yield <- ListUtils.nubOrd (concatMap (pricedRemoving option) amounts)
-                    Monad.guard (not (null (unitsOf yield)))
-                    pure (activations, plainYield yield, manaCost, activations)
+                  fmap (\yield -> (activations, plainYield yield, manaCost, activations)) (filter (not . null . unitsOf) (ListUtils.nubOrd (concatMap (pricedRemoving option) amounts)))
                 Nothing
                   | announcedByComponent option ->
                       ( do
                           (x, fixed) <- takeWhile ((> 0) . Activations.times . snd) (fmap (\x -> (x, measuredAt x option)) [1 .. componentCeiling])
                           yield <-
                             ListUtils.nubOrd
-                              ( do
-                                  (offered, priced) <- manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs
-                                  Monad.guard (offered == option)
-                                  pure (shareOf priced)
-                              )
+                              (fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
                           Monad.guard (not (null (unitsOf yield)))
                           pure (activations, plainYield yield, manaCost, fixed)
                       )
@@ -849,11 +835,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                           x <- [0 .. xCeiling]
                           yield <-
                             ListUtils.nubOrd
-                              ( do
-                                  (offered, priced) <- manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs
-                                  Monad.guard (offered == option)
-                                  pure (plainYield (shareOf priced))
-                              )
+                              (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Map.singleton Binding.variableX (Binding.toAmount x)) gs pcs oid gs)))
                           pure (activations, yield {yieldX = Just x}, manaCost, activations)
                       )
                   | otherwise -> [(activations, share, manaCost, activations)]
@@ -924,10 +906,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                   carried candidate = case which of
                     WhichCounters.OfKind kind -> Map.findWithDefault 0 kind (foldMap Object.counters (Game.lookupObject candidate gs))
                     WhichCounters.OfAnyKind -> sum (foldMap Object.counters (Game.lookupObject candidate gs))
-                  carriers = do
-                    candidate <- Set.toList (GameState.battlefield gs)
-                    Monad.guard (maybe False (\view -> Filter.matches context view criterion) (Projection.fullView gs candidate))
-                    pure (carried candidate)
+                  carriers = fmap carried (filter (maybe False (\view -> Filter.matches context view criterion) . Projection.fullView gs) (Set.toList (GameState.battlefield gs)))
                in Just $ case spread of
                     CounterSpread.FromAmongAtLeast -> [floor_ .. sum carriers]
                     CounterSpread.FromAmong -> [floor_]
@@ -935,10 +914,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                     -- Refused by Parun.Codec.CountersFromPermanents.
                     CounterSpread.FromAmongAtMost -> []
         _ -> Nothing
-      pricedRemoving option n = do
-        (offered, priced) <- manaRepricingsGiven (Map.singleton Binding.removedCounters (Binding.toAmount n)) gs pcs oid gs
-        Monad.guard (offered == option)
-        pure (shareOf priced)
+      pricedRemoving option n = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (manaRepricingsGiven (Map.singleton Binding.removedCounters (Binding.toAmount n)) gs pcs oid gs))
       choosable option =
         Map.fromList $
           do
@@ -964,9 +940,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- to the payer's pool rides with the route, after any borrowed
       -- restriction, which narrows only the route's own mana (CR 106.6).
       triggered option (activations, yield, manaCost, own) =
-        do
-          bonus <- triggeredYields watch pid (choosable option) oid option (yieldMana yield) gs
-          pure (activations, yield {yieldMana = Mana.MkMana (unitsOf (yieldMana yield) <> unitsOf bonus)}, manaCost, own)
+        fmap (\bonus -> (activations, yield {yieldMana = Mana.MkMana (unitsOf (yieldMana yield) <> unitsOf bonus)}, manaCost, own)) (triggeredYields watch pid (choosable option) oid option (yieldMana yield) gs)
       -- CR 613.1f: each yield says which card lent its ability, so the
       -- collapse below never merges a lent ability's yield with another's.
       lent option (activations, yield, manaCost, own) = (activations, yield {yieldLender = Binding.acquiredSource =<< ActivatedAbility.name =<< ManaOption.ability option}, manaCost, own)
@@ -1051,10 +1025,7 @@ triggeredYields watch pid chosen oid option share gs =
   let made = yieldUnits option
       types = Set.fromList (fmap ManaUnit.manaType (made <> unitsOf share))
       tapped =
-        do
-          Monad.guard (List.elem CostComponent.TapThis (Cost.components (ManaOption.cost option)) && not (Set.null types))
-          snapshot <- Maybe.maybeToList (Projection.objectSnapshot oid gs)
-          pure (GameEvent.TappedForMana (TappedForMana.MkTappedForMana {TappedForMana.permanent = oid, TappedForMana.mana = types, TappedForMana.player = pid, TappedForMana.snapshot = snapshot}))
+        fmap (\snapshot -> GameEvent.TappedForMana (TappedForMana.MkTappedForMana {TappedForMana.permanent = oid, TappedForMana.mana = types, TappedForMana.player = pid, TappedForMana.snapshot = snapshot})) (filter (\_ -> List.elem CostComponent.TapThis (Cost.components (ManaOption.cost option)) && not (Set.null types)) (Maybe.maybeToList (Projection.objectSnapshot oid gs)))
       added =
         do
           (ref, mana) <- Map.toList (ManaOption.yield option)
@@ -1334,11 +1305,7 @@ pricedOptionsVisiting visited rewritesOf paid poolBoard pcs oid gs =
                           ( \(i, (clause, _)) ->
                               ( clause,
                                 pooled
-                                  ( do
-                                      (j, part) <- parts
-                                      Monad.guard (j == i)
-                                      pure part
-                                  )
+                                  (fmap snd (filter (\(j, _) -> j == i) parts))
                               )
                           )
                           indexed
@@ -1452,11 +1419,7 @@ resized n option =
         final : _ -> take (Natural.toIntSaturating n) (tagged <> repeat final)
       shareOf i ref =
         Mana.MkMana
-          ( do
-              (at, unit) <- kept
-              Monad.guard (at == (i, ref))
-              pure unit
-          )
+          (fmap snd (filter (\(at, _) -> at == (i, ref)) kept))
       steps = do
         (i, (clause, shares)) <- zip [0 ..] (ManaOption.steps option)
         pure (clause, Map.mapWithKey (\ref _ -> shareOf i ref) shares)
@@ -3306,10 +3269,7 @@ plainSupplies clauses oid routes = case ListUtils.nubOrd (fmap (\(activations, _
          in if all ((<= 1) . length) yields
               then
                 Just
-                  ( do
-                      Monad.guard (not (null units))
-                      [(supply units, times)]
-                  )
+                  (Monad.guard (not (null units)) *> [(supply units, times)])
               else case yields of
                 [only] -> Just (fmap (\unit -> (supply [unit], times)) only)
                 _ -> Nothing
@@ -3354,20 +3314,13 @@ plainPayable subject spending costClauses swept pid committed committedEnergy cl
     withheld = Map.restrictKeys (sourcePlain swept) (Set.unions (fmap Claim.Type.pool claimed))
     lessen total less = if total > less then Just (total - less) else Nothing
     sourced = Map.differenceWith lessen (sourcePlainTotal swept) (Map.fromListWith (+) (concat (Map.elems withheld)))
-    pooled = do
-      unit <- unitsOf (Game.poolOf pid gs)
-      Monad.guard (admitsUnder subject pid gs unit)
-      pure (rewriteSupply clauses (supplyOf (const Set.empty) unit))
+    pooled = fmap (rewriteSupply clauses . supplyOf (const Set.empty)) (filter (admitsUnder subject pid gs) (unitsOf (Game.poolOf pid gs)))
     supplies = Map.toList (Map.unionWith (+) sourced (Map.fromListWith (+) (fmap (\supply -> (supply, 1)) pooled)))
     payable (demands, generic, life) =
       let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
           couldServe subset =
             sum
-              ( do
-                  (supply, n) <- supplies
-                  Monad.guard (any (servesCost supply) subset)
-                  pure n
-              )
+              (fmap snd (filter (\(supply, _) -> any (servesCost supply) subset) supplies))
           demandedIn subset = Natural.length (filter (`elem` subset) wanted_)
        in sourceLifePayable swept (committed + life)
             && all (\subset -> demandedIn subset <= couldServe subset) (List.subsequences (Set.toList (Set.fromList wanted_)))
@@ -3397,11 +3350,7 @@ data Ceiling = MkCeiling
 ceilingProfile :: [SpendManaAsThough.SpendManaAsThough] -> (GroupKey, [([ManaUnit.ManaUnit], Activations.Activations, Maybe Natural.Type.Natural)]) -> ([[Supply]], Natural.Type.Natural, Map.Map ManaType.ManaType [Supply])
 ceilingProfile clauses ((activations, _, doubling, _, _), entries) =
   ( ListUtils.nubOrd
-      ( do
-          (units, _, _) <- entries
-          Monad.guard (not (null units))
-          pure (List.sort (fmap (ceilingSupply clauses) units))
-      ),
+      (fmap (\(units, _, _) -> List.sort (fmap (ceilingSupply clauses) units)) (filter (\(units, _, _) -> not (null units)) entries)),
     Activations.times activations,
     fmap (fmap (ceilingSupply clauses)) doubling
   )
@@ -3419,11 +3368,7 @@ ceilingOf :: [SpendManaAsThough.SpendManaAsThough] -> [(ObjectId.ObjectId, Natur
 ceilingOf clauses lifeForMana supplies atOne = do
   let announces (_, _, _, announcing, _) = announcing
       profiles = fmap (ceilingProfile clauses) (concatMap (filter (not . announces . fst) . groupsOf) supplies)
-      converting = do
-        (activations, yield, _, _) <- concat atOne
-        Monad.guard (yieldX yield == Just 1)
-        Monad.guard (Activations.times activations > 0)
-        pure (unitsOf (yieldMana yield))
+      converting = fmap (\(_, yield, _, _) -> unitsOf (yieldMana yield)) (concatMap (filter (\(activations, yield, _, _) -> (yieldX yield == Just 1) && (Activations.times activations > 0))) atOne)
   Monad.guard (all ((<= 1) . length) converting)
   pure
     MkCeiling
@@ -3431,11 +3376,7 @@ ceilingOf clauses lifeForMana supplies atOne = do
         ceilingDoubling =
           Map.unionsWith
             (<>)
-            ( do
-                (_, times, doubling) <- profiles
-                Monad.guard (times > 0)
-                pure doubling
-            ),
+            (fmap (\(_, _, doubling) -> doubling) (filter (\(_, times, _) -> times > 0) profiles)),
         ceilingLifeForMana = ListUtils.nubOrd (fmap (\(_, _, manaType) -> ceilingSupply clauses (lifeForManaUnit manaType)) lifeForMana),
         ceilingConverters = ListUtils.nubOrd (fmap (ceilingSupply clauses) (concat converting))
       }
@@ -3674,22 +3615,14 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               let types = Set.unions (fmap Set.fromList (Set.toList multisets))
                in List.genericReplicate n (rewriteSupply clauses MkSupply {supplyTypes = types, supplyMade = types, supplyTags = ManaUnit.tags unit, supplyAdmits = admits, supplyGeneric = paysGeneric unit})
             spreads = Map.filterWithKey complete families
-            apart = do
-              units <- wide
-              Monad.guard (maybe True (`Map.notMember` spreads) (alike units))
-              pure (fmap (rewriteSupply clauses . supplyOf admitting) units)
+            apart = fmap (fmap (rewriteSupply clauses . supplyOf admitting)) (filter (maybe True (`Map.notMember` spreads) . alike) wide)
          in case ListUtils.nubOrd (filter (not . null) (unions <> fmap spread (Map.toList spreads) <> apart)) of
               [] -> [[]]
               some -> some
       optionsFor group@((activations, manaCost, doubling, announcing, _), xEntries) =
         let twin = Just (shapeOf group)
             rivals =
-              concat
-                ( do
-                    (shape, held) <- board
-                    Monad.guard (shape /= twin)
-                    pure held
-                )
+              concatMap snd (filter (\(shape, _) -> shape /= twin) board)
             entries = fmap (\(units, own, _) -> (units, own)) xEntries
             claims = Activations.claims activations
             life = Activations.life activations
@@ -3815,12 +3748,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
             -- selection tells its objects apart, so it names this one.
             signature (axis, oid) =
               Set.fromList
-                ( do
-                    (i, rival) <- zip [0 :: Int ..] rivals
-                    Monad.guard (Claim.Type.axis rival == axis)
-                    Monad.guard (Set.member oid (Claim.Type.pool rival))
-                    pure (i, if Maybe.isJust (Claim.Type.selection rival) then Just oid else Nothing)
-                )
+                (fmap (\(i, rival) -> (i, if Maybe.isJust (Claim.Type.selection rival) then Just oid else Nothing)) (filter (\(_, rival) -> (Claim.Type.axis rival == axis) && Set.member oid (Claim.Type.pool rival)) (zip [0 :: Int ..] rivals)))
             widened = zipWith (\x y -> x {Claim.Type.pool = Set.union (Claim.Type.pool x) (Claim.Type.pool y)})
          in do
               described <- traverse (\(units, own) -> fmap (\(amount, rest, types) candidates -> ((amount, rest), (own, Map.singleton types units, candidates))) (single units) <*> candidatesOf own) raw
@@ -3851,9 +3779,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                   -- Every set of k candidates no outside one dominates, as how
                   -- many of each cell.
                   closed left chosen pending = case pending of
-                    [] -> do
-                      Monad.guard (left == 0)
-                      [reverse chosen]
+                    [] -> Monad.guard (left == 0) *> [reverse chosen]
                     cell : more -> do
                       Monad.guard (left <= sum (fmap sizeOf pending))
                       m <- reverse [0 .. min left (sizeOf cell)]
@@ -3885,11 +3811,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                           take
                             1
                             ( reverse
-                                ( do
-                                    (i, amount) <- offering
-                                    Monad.guard (amount >= need)
-                                    pure i
-                                )
+                                (fmap fst (filter (\(_, amount) -> amount >= need) offering))
                             )
                         short = filter (\(_, amount) -> amount < need) offering
                         partial picked total = case picked of
@@ -3987,10 +3909,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                 && case (uniform better, uniform worse) of
                   (Just (typesB, anyB, tagsB, admitsB), Just (typesW, anyW, tagsW, admitsW)) -> anyB == anyW && tagsB == tagsW && admitsB == admitsW && Set.isProperSubsetOf typesW typesB
                   _ -> False
-         in do
-              alternative <- merged
-              Monad.guard (not (any (`dominates` alternative) merged))
-              pure (alternative, Claim.repeats (snd alternative))
+         in fmap (\alternative -> (alternative, Claim.repeats (snd alternative))) (filter (\alternative -> not (any (`dominates` alternative) merged)) merged)
       collapsed (admits, generic) units =
         if null units
           then []
@@ -4238,11 +4157,7 @@ supplySourcesGiven capacity grants pcs off pid gs =
               clauses
               lifeForMana
               supplies
-              ( do
-                  (oid, routes) <- zip ids supplies
-                  Monad.guard (any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes)
-                  pure (manaSuppliesGiven 1 capacity watch rewritesOf pcs pid (borrowed oid) oid gs)
-              ),
+              (fmap (\(oid, _) -> manaSuppliesGiven 1 capacity watch rewritesOf pcs pid (borrowed oid) oid gs) (filter (\(_, routes) -> any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes) (zip ids supplies))),
           sourceLifeForMana = lifeForMana,
           sourceLifePayable = Event.lifePayable pid gs
         }
@@ -4440,13 +4355,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       -- Cost.greatestPayableX's climb, demandBound growing with X, so lifting
       -- both loops it; lifting one takeWhile changes nothing.
       lifeForManaOptions =
-        do
-          (oid, life, mana) <- sourceLifeForMana swept
-          pure
-            ( do
-                k <- takeWhile (affordable . (* life)) [0 .. demandBound]
-                pure ((oid, Nothing), MkSourceOption {optionSupplies = List.genericReplicate k (rewriteSupply clauses (supplyOf admitting (lifeForManaUnit mana))), optionDemands = [], optionClaims = [], optionLife = k * life, optionEnergy = 0, optionDoublings = []})
-            )
+        fmap (\(oid, life, mana) -> fmap (\k -> ((oid, Nothing), MkSourceOption {optionSupplies = List.genericReplicate k (rewriteSupply clauses (supplyOf admitting (lifeForManaUnit mana))), optionDemands = [], optionClaims = [], optionLife = k * life, optionEnergy = 0, optionDoublings = []})) (takeWhile (affordable . (* life)) [0 .. demandBound])) (sourceLifeForMana swept)
       options = lifeForManaOptions <> concat (zipWith (\oid supplies -> fmap (\(lender, each) -> fmap ((,) (oid, lender)) each) (sourceOptions clauses (admitting . producedDuring subject) (Claim.contends contested) board demandBound typedNeeds supplies)) sources suppliesPer)
       -- One option taken from each group, appended to the pool: `sequenceA` over
       -- the list applicative is that product, and it is [[]] -- one board, the
@@ -4552,11 +4461,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
       takesOf claims =
         Map.fromListWith
           (+)
-          ( do
-              claim <- claims
-              Monad.guard (Claim.contends reach [claim])
-              pure (Claim.Type.axis claim, Claim.objectsOf claim)
-          )
+          (fmap (\claim -> (Claim.Type.axis claim, Claim.objectsOf claim)) (filter (\claim -> Claim.contends reach [claim]) claims))
       within taken = and (Map.intersectionWith (<=) taken room)
       weighed = fmap (fmap (\(_, option) -> (option, takesOf (optionClaims option)))) options
       -- CR 119.4's floor, asked of every board: the player effects walked once.
@@ -4599,11 +4504,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                   -- 2^n (#9226).
                   servers wanted =
                     Set.fromList
-                      ( do
-                          (index, supply) <- zip [0 :: Int ..] supplies
-                          Monad.guard (admits supply wanted)
-                          pure index
-                      )
+                      (fmap fst (filter (\(_, supply) -> admits supply wanted) (zip [0 :: Int ..] supplies)))
                   hallHolds = Claim.fillable (const 1) (fmap (Bifunctor.first servers) (Map.toList (Map.fromListWith (+) (fmap (\each -> (each, 1 :: Natural.Type.Natural)) wanted_))))
                in affordable (committed + life + spent)
                     -- A cheap necessary condition, and nothing more: Hall's own
@@ -4695,11 +4596,7 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                           List.foldl'
                             (serve k)
                             pools
-                            ( do
-                                (at, demand) <- eaten
-                                Monad.guard (at == k)
-                                pure demand
-                            )
+                            (fmap snd (filter (\(at, _) -> at == k) eaten))
                      in Set.fromList
                           ( do
                               pool <- Set.toList served
@@ -4707,18 +4604,10 @@ payableResolutionsGiven subject spending costClauses swept pcs pid committed com
                                 Monad.foldM
                                   double
                                   pool
-                                  ( do
-                                      (at, doubling) <- doublings
-                                      Monad.guard (at == k)
-                                      pure doubling
-                                  )
+                                  (fmap snd (filter (\(at, _) -> at == k) doublings))
                               pure
                                 ( List.sort
-                                    ( doubled <> do
-                                        (at, supply) <- supplies
-                                        Monad.guard (at == k)
-                                        pure supply
-                                    )
+                                    (doubled <> fmap snd (filter (\(at, _) -> at == k) supplies))
                                 )
                           )
                   start =

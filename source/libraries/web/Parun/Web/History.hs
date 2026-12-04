@@ -5,7 +5,6 @@
 -- newest 'cap' of them, as rows for the home screen and the replays.
 module Parun.Web.History where
 
-import qualified Control.Monad as Monad
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -242,10 +241,7 @@ title game =
         if sided
           then
             ( " versus ",
-              do
-                (seat, label) <- zip (seats game) called
-                Monad.guard (who seat /= MkYou)
-                pure label
+              fmap snd (filter (\(seat, _) -> who seat /= MkYou) (zip (seats game) called))
             )
           else (" between ", called)
    in maybe (Text.pack "Game") (\f -> DeckBrowser.formatTitle f <> Text.pack " game") (format game) <> Text.pack word <> Wording.listing named

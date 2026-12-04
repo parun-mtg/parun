@@ -225,10 +225,7 @@ view naming frame =
       logged = snd (readOn naming (earlier frame) (Maybe.maybeToList (board frame)))
    in Element.el
         "main"
-        ( ["game", "replay"] <> do
-            Monad.guard (playing frame && position frame < positions frame)
-            ["autoplaying"]
-        )
+        (["game", "replay"] <> (Monad.guard (playing frame && position frame < positions frame) *> ["autoplaying"]))
         []
         $ foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming readOnly (written frame) b]) (board frame))]
@@ -306,15 +303,10 @@ controls naming frame =
               Element.attr "title" (Text.pack (hint <> " (" <> key <> ")")),
               Element.on "click" (MkStep way)
             ]
-              <> do
-                Monad.guard (not enabled)
-                [Element.attr "disabled" Text.empty]
+              <> (Monad.guard (not enabled) *> [Element.attr "disabled" Text.empty])
           )
           [ Icon.icon
-              ( do
-                  Monad.guard back
-                  ["back"]
-              )
+              (Monad.guard back *> ["back"])
               icon,
             Element.el "span" [] [] [Element.string caption]
           ]
@@ -326,10 +318,7 @@ controls naming frame =
               Element.el "p" ["replay-description"] [] (Mana.rich (description frame))
             ]
               -- Hidden until the end, so it does not spoil the replay.
-              <> do
-                Monad.guard (at >= count)
-                Monad.guard (not (Text.null (outcome frame)))
-                [Element.el "p" ["replay-outcome"] [] [Element.text (outcome frame)]]
+              <> (Monad.guard ((at >= count) && not (Text.null (outcome frame))) *> [Element.el "p" ["replay-outcome"] [] [Element.text (outcome frame)]])
           ),
         Element.el
           "div"
@@ -368,10 +357,7 @@ controls naming frame =
                       Element.attr "title" (Text.pack (if on then "Stop playing (P)" else "Step on by itself, a step a second (P)")),
                       Element.on "click" (MkPlay (not on))
                     ]
-                      <> do
-                        Monad.guard (not on)
-                        Monad.guard (at >= count)
-                        [Element.attr "disabled" Text.empty]
+                      <> (Monad.guard (not on && (at >= count)) *> [Element.attr "disabled" Text.empty])
                   )
                   [Icon.icon [] (if on then Icon.MkPause else Icon.MkStep), Element.el "span" [] [] [Element.string (if on then "Pause" else "Play")]]
           ],
@@ -394,10 +380,7 @@ controls naming frame =
               pure
                 ( Element.el
                     "button"
-                    ( do
-                        Monad.guard (pid == viewer frame)
-                        ["on"]
-                    )
+                    (Monad.guard (pid == viewer frame) *> ["on"])
                     [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if pid == viewer frame then "true" else "false")), Element.on "click" (MkSeat pid)]
                     [Element.text (if label == table then label else label <> Text.pack " (" <> table <> Text.pack ")")]
                 )
@@ -449,10 +432,7 @@ seatName frame pid = maybe (Wording.player Wording.unnamed pid) snd (List.find (
 turnStarts :: [Timed.Timed] -> [Natural.Type.Natural]
 turnStarts timed =
   let turned = fmap (When.turn . Timed.when) timed
-   in do
-        (i, t, before) <- zip3 [0 ..] turned (Nothing : fmap Just turned)
-        Monad.guard (Just t /= before)
-        pure i
+   in fmap (\(i, _, _) -> i) (filter (\(_, t, before) -> Just t /= before) (zip3 [0 ..] turned (Nothing : fmap Just turned)))
 
 -- | A timeline entry in a line, its seat named as `names` names it by its
 -- label, else by the label, saying what the entry does as the question
@@ -552,10 +532,7 @@ picker shown listedScenarios =
             pure
               ( Element.el
                   "button"
-                  ( ["tab"] <> do
-                      Monad.guard on
-                      ["on"]
-                  )
+                  (["tab"] <> (Monad.guard on *> ["on"]))
                   [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "tab"), Element.attr "aria-selected" (Text.pack (if on then "true" else "false")), Element.on "click" (MkShow which)]
                   [Element.string label]
               )
@@ -636,10 +613,7 @@ importView shown =
              [ Element.el
                  "button"
                  ["primary"]
-                 ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkImport] <> do
-                     Monad.guard (Text.null (Text.strip (pasted shown)))
-                     [Element.attr "disabled" Text.empty]
-                 )
+                 ([Element.attr "type" (Text.pack "button"), Element.on "click" MkImport] <> (Monad.guard (Text.null (Text.strip (pasted shown))) *> [Element.attr "disabled" Text.empty]))
                  [Element.string "Import"]
              ]
          ]

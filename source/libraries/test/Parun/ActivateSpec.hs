@@ -5126,10 +5126,7 @@ isCraftAbility ability = case ActivatedAbility.keyword ability of
 -- The projected power of every Mastercraft Raptor on alice's battlefield: the
 -- crafted permanent is a new object (CR 400.7), so it is found by its name.
 mastercraftPower :: GameState.GameState -> [Maybe Integer]
-mastercraftPower gs = do
-  o <- Game.zoneMembers Zone.Battlefield S.alice gs
-  Monad.guard (Set.member (CardName.MkCardName (Text.pack "Mastercraft Raptor")) (Projection.namesOf o gs))
-  pure (Projection.powerOf o gs)
+mastercraftPower gs = fmap (\o -> Projection.powerOf o gs) (filter (\o -> Set.member (CardName.MkCardName (Text.pack "Mastercraft Raptor")) (Projection.namesOf o gs)) (Game.zoneMembers Zone.Battlefield S.alice gs))
 
 craftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 craftSpec s registry = Spec.describe s "Craft (CR 702.167)" $ do

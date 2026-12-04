@@ -139,10 +139,7 @@ view home =
              ["tiles"]
              [Element.attr "aria-label" (Text.pack "What to do")]
              [ tile
-                 ( do
-                     Monad.guard (Maybe.isNothing (paused home))
-                     ["lead"]
-                 )
+                 (Monad.guard (Maybe.isNothing (paused home)) *> ["lead"])
                  (MkNewGame Nothing)
                  "New game"
                  "Pick your deck, then add a seat for each bot or player, or play alone.",
@@ -186,14 +183,7 @@ pausedView game =
         "dl"
         ["lives"]
         []
-        ( do
-            (who, deck, life) <- lives game
-            pure
-              ( Element.el "div" ["seat-life"] [] $
-                  [Element.el "dt" ["eyebrow"] [] [Element.text who], Element.el "dd" [] [] [Element.string (show life)]]
-                    <> fmap (\d -> Element.el "dd" ["seat-deck", "muted"] [] [Element.text d]) (Maybe.maybeToList deck)
-              )
-        ),
+        (fmap (\(who, deck, life) -> Element.el "div" ["seat-life"] [] $ [Element.el "dt" ["eyebrow"] [] [Element.text who], Element.el "dd" [] [] [Element.string (show life)]] <> fmap (\d -> Element.el "dd" ["seat-deck", "muted"] [] [Element.text d]) (Maybe.maybeToList deck)) (lives game)),
       Element.button ["primary", "resume"] MkResume [Element.string "Resume"]
     ]
 

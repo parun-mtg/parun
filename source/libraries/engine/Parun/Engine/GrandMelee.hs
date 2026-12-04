@@ -3,7 +3,6 @@
 -- markers' turns at once (CR 807.4b), each over its own stack (CR 807.5).
 module Parun.Engine.GrandMelee where
 
-import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -56,11 +55,7 @@ handOut gs
           holders =
             take
               (Natural.toIntSaturating (markersFor (Natural.length seats)))
-              ( do
-                  (i, pid) <- zip [0 :: Int ..] seats
-                  Monad.guard (mod i 4 == 0)
-                  pure pid
-              )
+              (fmap snd (filter (\(i, _) -> mod i 4 == 0) (zip [0 :: Int ..] seats)))
           marker n pid =
             TurnMarker.MkTurnMarker
               { TurnMarker.number = n,

@@ -312,11 +312,7 @@ assemble results =
       gather want =
         Map.fromListWith
           (+)
-          ( do
-              (section, printing, count) <- found
-              Monad.guard (section `elem` want)
-              pure (printing, count)
-          )
+          (fmap (\(_, printing, count) -> (printing, count)) (filter (\(section, _, _) -> section `elem` want) found))
       once want = Map.keysSet (gather [want])
       sideDecks = Map.filter (not . Map.null) (Map.fromList (fmap (\sideDeck -> (sideDeck, gather [Supplementary sideDeck])) [minBound .. maxBound]))
    in MkListed

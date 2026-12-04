@@ -3,6 +3,7 @@ module Parun.Engine.Target where
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -1339,14 +1340,9 @@ aimingsBy referent signature ranges slots =
       -- count its range admits.
       draws name =
         let (lo, hi) = Map.findWithDefault (1, 1) name ranges
-            open = do
-              (i, members) <- classes
-              Monad.guard (legalIn name i)
-              pure (i, length members)
+            open = fmap (Bifunctor.second length) (filter (\(i, _) -> legalIn name i) classes)
             split k avail = case avail of
-              [] -> do
-                Monad.guard (k == 0)
-                [Map.empty]
+              [] -> Monad.guard (k == 0) *> [Map.empty]
               (i, n) : rest -> do
                 j <- [0 .. min k n]
                 m <- split (k - j) rest
@@ -1402,10 +1398,7 @@ poolSplits legalUnder ranges slots sets =
           && maybe False (not . dependsOnSlot . TargetSlot.pool) (Map.lookup name slots)
       split = Set.filter splittable (Set.fromList (Maybe.mapMaybe namedBy (Map.elems slots)))
       answers name =
-        ( do
-            Monad.guard (maybe False ((== 0) . fst) (Map.lookup name ranges))
-            [Set.empty]
-        )
+        (Monad.guard (maybe False ((== 0) . fst) (Map.lookup name ranges)) *> [Set.empty])
           <> fmap Set.singleton (Set.toList (Map.findWithDefault Set.empty name sets))
       poolOnly = Set.null . siblingReads declared
       narrowed chosen =
@@ -1541,23 +1534,14 @@ pickApart demand candidates =
       packings used counts pending = case pending of
         [] -> [(used, counts, [])]
         (k, shared, a) : more ->
-          ( do
-              Monad.guard (Set.disjoint shared used)
-              Monad.guard (Map.findWithDefault 0 k counts < asked k)
-              (used', counts', picked) <- packings (Set.union shared used) (Map.insertWith (+) k 1 counts) more
-              pure (used', counts', a : picked)
-          )
+          fmap (\(used', counts', picked) -> (used', counts', a : picked)) (filter (\(_, _, _) -> Set.disjoint shared used && (Map.findWithDefault 0 k counts < asked k)) (packings (Set.union shared used) (Map.insertWith (+) k 1 counts) more))
             <> packings used counts more
       complete (used, counts, picked) =
         let residual k = asked k - Map.findWithDefault 0 k counts
             freeTaken k =
               List.genericTake
                 (residual k)
-                ( do
-                    (k', _, a) <- free
-                    Monad.guard (k' == k)
-                    pure a
-                )
+                (fmap (\(_, _, a) -> a) (filter (\(k', _, _) -> k' == k) free))
             unmet k = residual k - Natural.length (freeTaken k)
             options =
               Map.fromListWith
@@ -1569,10 +1553,7 @@ pickApart demand candidates =
                     pure ((k, v), a)
                 )
             units = Map.fromList (zip [0 :: Int ..] (concatMap (\k -> List.genericReplicate (unmet k) k) (Map.keys demand)))
-            adjacency k = do
-              (k', v) <- Map.keys options
-              Monad.guard (k' == k)
-              pure v
+            adjacency k = fmap snd (filter (\(k', _) -> k' == k) (Map.keys options))
             matchedTo matching = Maybe.mapMaybe (\(v, unit) -> Map.lookup unit units >>= \k -> Map.lookup (k, v) options) (Map.toList matching)
          in fmap (\matching -> picked <> concatMap freeTaken (Map.keys demand) <> matchedTo matching) (matchAll (fmap adjacency (Map.elems units)))
    in Maybe.listToMaybe (Maybe.mapMaybe complete (packings Set.empty Map.empty several))
@@ -1679,10 +1660,7 @@ jointSignature gs valueOf legalUnder apart matched slots sets =
             weights = do
               Just (TotalCap.MkTotalCap weight _) <- fmap TargetSlot.total (Map.elems heldSlots)
               pure (weighing gs weight r)
-            counted = do
-              (_, slot, gauge) <- gauges
-              Monad.guard (Set.member gauge held)
-              pure (valueOf slot (Map.singleton gauge (Binding.toRecipients (Set.singleton r))))
+            counted = fmap (\(_, slot, gauge) -> valueOf slot (Map.singleton gauge (Binding.toRecipients (Set.singleton r)))) (filter (\(_, _, gauge) -> Set.member gauge held) gauges)
             legality = do
               (reader, _, _) <- gauges
               Monad.guard (Set.member reader held)
@@ -3229,11 +3207,7 @@ boundCopies :: Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName TargetSlot
 boundCopies bound =
   let copies = Maybe.mapMaybe Modal.Engine.perPlayerOf (Set.toList bound)
    in splitPerPlayer
-        ( \slot _ -> do
-            (base, pid) <- copies
-            Monad.guard (base == slot)
-            pure pid
-        )
+        (\slot _ -> fmap snd (filter (\(base, _) -> base == slot) copies))
 
 -- Every perPlayer slot as its copies, one per player `playersOf` names. Every
 -- other slot unchanged.
@@ -3243,10 +3217,7 @@ splitPerPlayer playersOf =
         Nothing -> Map.singleton name slot
         Just each ->
           Map.fromList
-            ( do
-                pid <- playersOf name each
-                pure (Modal.Engine.perPlayerSlot name pid, bakePerPlayer (PlayerSlot.slot each) pid slot)
-            )
+            (fmap (\pid -> (Modal.Engine.perPlayerSlot name pid, bakePerPlayer (PlayerSlot.slot each) pid slot)) (playersOf name each))
    in Map.unions . Map.mapWithKey split
 
 -- One copy of a perPlayer slot, its "that player" baked to `pid`: bakeSlot's

@@ -406,19 +406,11 @@ curveOf lines' =
           n <- [0 .. 5]
           pure
             ( sum
-                ( do
-                    l <- spells
-                    Monad.guard (value l == n)
-                    pure (copies l)
-                )
+                (fmap copies (filter (\l -> value l == n) spells))
             )
       )
         <> [ sum
-               ( do
-                   l <- spells
-                   Monad.guard (value l >= 6)
-                   pure (copies l)
-               )
+               (fmap copies (filter (\l -> value l >= 6) spells))
            ]
 
 -- | A curve as bars, each labelled with its mana value, an empty one drawing
@@ -480,10 +472,7 @@ colourToggle :: Bool -> msg -> Color.Color -> Html.Html msg
 colourToggle on msg c =
   Element.el
     "button"
-    ( ["toggle"] <> do
-        Monad.guard on
-        ["on"]
-    )
+    (["toggle"] <> (Monad.guard on *> ["on"]))
     [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack (colourName c)), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" msg]
     [Mana.symbol (Text.pack (Web.Card.letterUpper c))]
 
@@ -531,10 +520,7 @@ shelvesView browser =
       let on = shelf browser == which
        in Element.el
             "button"
-            ( ["tab"] <> do
-                Monad.guard on
-                ["on"]
-            )
+            (["tab"] <> (Monad.guard on *> ["on"]))
             [Element.attr "type" (Text.pack "button"), Element.attr "role" (Text.pack "tab"), Element.attr "aria-selected" (Text.pack (if on then "true" else "false")), Element.on "click" (MkShelf which)]
             [Element.string (shelfTitle which)]
 
@@ -566,10 +552,7 @@ filtersView wrap extra browser =
       Element.el
         "option"
         []
-        ( [Element.attr "value" value'] <> do
-            Monad.guard (chosen == if Text.null value' then Nothing else Just value')
-            [Element.attr "selected" Text.empty]
-        )
+        ([Element.attr "value" value'] <> (Monad.guard (chosen == if Text.null value' then Nothing else Just value') *> [Element.attr "selected" Text.empty]))
         [Element.text label']
 
 -- | Those of the decks `offered` shown, as tiles, each sending `pick` with
@@ -600,15 +583,10 @@ tile :: (Text.Text -> msg) -> Bool -> DeckBrowser -> Text.Text -> Html.Html msg
 tile pick picked browser name =
   let own = snd (describe (titles browser) name)
       format =
-        fmap (\f -> Element.el "span" ["deck-format"] [] [Element.text (formatTitle f)]) (Maybe.maybeToList (Map.lookup name (formats browser))) <> do
-          Monad.guard (Map.member name (illegal browser))
-          [Element.el "span" ["not-legal"] [] [Element.string "Not legal"]]
+        fmap (\f -> Element.el "span" ["deck-format"] [] [Element.text (formatTitle f)]) (Maybe.maybeToList (Map.lookup name (formats browser))) <> (Monad.guard (Map.member name (illegal browser)) *> [Element.el "span" ["not-legal"] [] [Element.string "Not legal"]])
    in Element.el
         "button"
-        ( ["deck"] <> do
-            Monad.guard picked
-            ["picked"]
-        )
+        (["deck"] <> (Monad.guard picked *> ["picked"]))
         [Element.attr "type" (Text.pack "button"), Element.on "click" (pick name), Element.attr "aria-pressed" (Text.pack (if picked then "true" else "false"))]
         ( [ Element.el "span" ["deck-top"] [] (fmap (\badge -> Element.el "span" ["set-badge"] [] [Element.text badge]) (Maybe.maybeToList (provenance browser name)) <> [pips (Map.findWithDefault Set.empty name (palette browser))]),
             Element.el "span" ["deck-name"] [] [Element.text own]
@@ -650,32 +628,7 @@ detailBody browser name =
             "dl"
             ["panel", "kinds"]
             []
-            ( do
-                (title, k) <- kinds
-                pure
-                  ( Element.el
-                      "div"
-                      []
-                      []
-                      [ Element.el "dt" [] [] [Element.string title],
-                        Element.el
-                          "dd"
-                          ["muted"]
-                          []
-                          [ Element.string
-                              ( show
-                                  ( sum
-                                      ( do
-                                          l <- lines'
-                                          Monad.guard (kind l == k)
-                                          pure (copies l)
-                                      )
-                                  )
-                              )
-                          ]
-                      ]
-                  )
-            ),
+            (fmap (\(title, k) -> Element.el "div" [] [] [Element.el "dt" [] [] [Element.string title], Element.el "dd" ["muted"] [] [Element.string (show (sum (fmap copies (filter (\l -> kind l == k) lines'))))]]) kinds),
           Element.el
             "details"
             ["deck-preview"]
@@ -688,11 +641,7 @@ detailBody browser name =
                     ( "See all "
                         <> show
                           ( sum
-                              ( do
-                                  l <- lines'
-                                  Monad.guard (inDeck l)
-                                  pure (copies l)
-                              )
+                              (fmap copies (filter inDeck lines'))
                           )
                         <> " cards"
                         <> foldMap
@@ -702,11 +651,7 @@ detailBody browser name =
                                 <> "\x2019s "
                                 <> show
                                   ( sum
-                                      ( do
-                                          l <- lines'
-                                          Monad.guard (kind l == MkBeside part)
-                                          pure (copies l)
-                                      )
+                                      (fmap copies (filter (\l -> kind l == MkBeside part) lines'))
                                   )
                           )
                           (besides lines')
@@ -751,10 +696,7 @@ importView panel =
              [ Element.el
                  "button"
                  ["primary"]
-                 ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkSubmitImport] <> do
-                     Monad.guard (checking panel)
-                     [Element.attr "disabled" Text.empty]
-                 )
+                 ([Element.attr "type" (Text.pack "button"), Element.on "click" MkSubmitImport] <> (Monad.guard (checking panel) *> [Element.attr "disabled" Text.empty]))
                  [Element.string (if checking panel then "Checking\x2026" else "Import")],
                Element.button [] MkCloseImport [Element.string "Cancel"]
              ]

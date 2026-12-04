@@ -849,10 +849,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (hand, g2) = into Zone.Hand g1
         (source, gs) = S.addPermanent bridge S.alice g2
         card n = List.genericIndex library (n :: Natural.Type.Natural)
-        labels request = do
-          b <- Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank)
-          Monad.guard (Html.content b `elem` fmap Text.pack ["Shock", "Air Elemental", "Mountain"])
-          pure (Html.content b)
+        labels request = fmap Html.content (filter (\b -> Html.content b `elem` fmap Text.pack ["Shock", "Air Elemental", "Mountain"]) (Html.elements (Text.pack "button") (Question.Web.view Wording.unnamed request Question.Web.blank)))
         says request note = Text.isInfixOf (Text.pack note) (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))
         search = requestFor gs (Prompt.Search (Decider.MkDecider S.alice) S.alice library 1)
         discard = requestFor gs (Prompt.ChooseDiscard (Decider.MkDecider S.alice) S.alice hand 1 Seq.empty)
@@ -1726,10 +1723,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
   Spec.it s "CR 731.2e / 708.5 a face-down card merged under a face-up one is named to its controller alone" $ do
     -- Entry 7 follows Cubwarden's mutate over a face-down Misthoof Kirin.
     stop <- replayed dataRoot s registry "mutate/cr-731-2e-a-merge-over-a-face-down-permanent-leaves-the-topmost-component-s-face" 6
-    let mergedFor seat = do
-          o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop))
-          Monad.guard (not (null (ObjectView.merged o)))
-          pure (ObjectView.merged o)
+    let mergedFor seat = fmap ObjectView.merged (filter (not . null . ObjectView.merged) (PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop))))
     Spec.assertEqWith s "alice" (mergedFor S.alice) [Seq.singleton (Just (CardName.MkCardName (Text.pack "Misthoof Kirin")))]
     Spec.assertEqWith s "bob" (mergedFor S.bob) [Seq.singleton Nothing]
     sheet <- sheetText s registry stop "Cubwarden"
@@ -1791,10 +1785,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     sheet <- sheetWhere s registry stop "the face-down pile" (\_ o -> not (null (ObjectView.merged o)))
     let printedOf = foldMap Text.lines . Face.oracleText . NonEmpty.head . Card.Type.faces . Printing.card
     Spec.assertEqWith s "the sheet" sheet ([Text.pack "Cubwarden:"] <> printedOf cubwarden <> [Text.pack "Thragtusk (merged under it):"] <> printedOf thragtusk)
-    let mergedFor seat = do
-          o <- PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop))
-          Monad.guard (not (null (ObjectView.merged o)))
-          pure (ObjectView.merged o)
+    let mergedFor seat = fmap ObjectView.merged (filter (not . null . ObjectView.merged) (PlayerView.Type.battlefield (PlayerView.viewFor seat (Stop.state stop))))
     Spec.assertEqWith s "bob" (mergedFor S.bob) [Seq.singleton Nothing]
 
   Spec.it s "CR 903.10a every seat sees the combat damage a commander dealt, beside the seat's life" $ do
@@ -1826,9 +1817,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         -- Each seat's section of carol's table, by its label, in page order.
         sections :: GameState.GameState -> [(Text.Text, Text.Text)]
         sections gs =
-          do
-            section <- drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol gs))))
-            pure (Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.Extra.breakOn label section))), section)
+          fmap (\section -> (Text.takeWhile (/= '"') (Text.drop (Text.length label) (snd (Text.Extra.breakOn label section))), section)) (drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (Html.toText (Board.view Wording.unnamed marks Map.empty (PlayerView.viewFor S.carol gs)))))
         label = Text.pack "aria-label=\""
         order gs = fmap fst (sections gs)
         labelled = Board.name Wording.unnamed

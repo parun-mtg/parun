@@ -7,7 +7,6 @@
 -- machinery.
 module Parun.BoardEffectSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -2198,11 +2197,7 @@ archfiendOfDepravitySpec s registry =
           State.modify (<> [(Decider.unwrap decider, candidates, atMost)])
           pure
             ( Set.fromList
-                ( do
-                    (i, c) <- zip [0 :: Int ..] candidates
-                    Monad.guard (i /= 1)
-                    pure c
-                )
+                (fmap snd (filter (\(i, _) -> i /= 1) (zip [0 :: Int ..] candidates)))
             )
         _ -> pure (S.identityAnswer p)
    in Spec.describe s "ArchfiendOfDepravity"
@@ -2251,10 +2246,7 @@ covetousElegySpec s registry =
           State.modify (<> [(Decider.unwrap decider, candidates, Foldable.toList earlier)])
           pure (Set.fromList (kept candidates))
         _ -> pure (S.identityAnswer p)
-      kept ids = do
-        (i, c) <- zip [0 :: Int ..] ids
-        Monad.guard (i /= 1)
-        pure c
+      kept ids = fmap snd (filter (\(i, _) -> i /= 1) (zip [0 :: Int ..] ids))
       tappedTokens gs = length (filter (\t -> fmap Object.tapped (Game.lookupObject t gs) == Just TapState.Tapped) (S.tokensOf gs))
       -- alice's lone Goblin Piker, three each for bob and carol, and the Elegy
       -- in alice's hand with six lands to cast it.

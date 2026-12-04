@@ -326,10 +326,7 @@ putCounters resolving source controller legal chosen (PutCounters.MkPutCounters 
       | not (null placements) -> Event.simultaneously . fmap concat . Monad.forM placements $ \(target, placedKind, n) -> do
           settled <- Event.putCountersWithin totalAtMost cause target placedKind n
           pure
-            ( do
-                Monad.guard (settled > 0)
-                [(target, settled)]
-            )
+            (Monad.guard (settled > 0) *> [(target, settled)])
     _ -> pure []
   -- PutCounters.slot: the recipients the funnel settled at least one counter
   -- on, so a placement CR 614 or CR 101.2 brought to none is not among them,
@@ -493,10 +490,7 @@ chooseCardName resolving source controller legal (ChooseCardName.MkChooseCardNam
     members <- Common.fromAmongMembers legal resolving legal slot
     g <- State.get
     let context = Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)
-        nameable card = do
-          face <- NonEmpty.toList (Card.Type.faces card)
-          Monad.guard (Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card}) restriction)
-          pure (Face.name face)
+        nameable card = fmap Face.name (filter (\face -> Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card}) restriction) (NonEmpty.toList (Card.Type.faces card)))
     pure (Set.toList (Set.fromList (foldMap nameable (Maybe.mapMaybe (`Game.cardOf` g) (Common.stillPresent g members)))))
   -- CR 101.4b: each chooser is told the names the choosers before them chose.
   -- Conundrum Sphinx drives three choosers through this arm, but no test reads

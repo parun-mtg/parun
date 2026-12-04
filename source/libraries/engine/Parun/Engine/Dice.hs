@@ -6,7 +6,6 @@
 -- 706 lives here.
 module Parun.Engine.Dice where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -249,10 +248,7 @@ ignoreLowest :: (Ord k) => PlayerId.PlayerId -> (a -> Integer) -> (a -> k) -> (a
 ignoreLowest roller valueOf keyOf shownOf n rolls = case NonEmpty.nonEmpty rolls of
   Just held | n > 0 -> do
     let low = minimum (fmap valueOf held)
-        tied = do
-          (i, roll) <- zip [0 :: Int ..] rolls
-          Monad.guard (valueOf roll == low)
-          pure i
+        tied = fmap fst (filter (\(_, roll) -> valueOf roll == low) (zip [0 :: Int ..] rolls))
         firstOfEach seen indices = case indices of
           [] -> []
           i : rest -> case drop i rolls of

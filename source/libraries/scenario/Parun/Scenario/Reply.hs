@@ -497,10 +497,7 @@ shapeOf prompt = case prompt of
   -- withdrawal, the unpayable cost (Parun.Play.Protocol.withdrawalOf).
   Prompt.ChooseCost _ _ _ offered _ step ->
     indexed
-      ( offered <> do
-          Monad.guard (step == CostStep.Announcement)
-          [CandidateCost.unpayable]
-      )
+      (offered <> (Monad.guard (step == CostStep.Announcement) *> [CandidateCost.unpayable]))
   Prompt.ChoosePlayPermission {} -> maybeOf (pairOf object (viaCodec Codec.CastFromZone.codec))
   Prompt.ChooseHeldPermission _ _ _ offered -> indexed (NonEmpty.toList offered)
   Prompt.OrderCostComponents {} -> list natural

@@ -1345,10 +1345,7 @@ entersSlots t = case EntersTrigger.permanent t of
   ActingPermanent.Matching f -> case EntersTrigger.batching t of
     Batching.EachOccurrence ->
       ( Set.fromList
-          ( Binding.became : Binding.triggerPlayer : do
-              Monad.guard (entersAttacking t f)
-              [Binding.attackingCreature]
-          ),
+          (Binding.became : Binding.triggerPlayer : (Monad.guard (entersAttacking t f) *> [Binding.attackingCreature])),
         Set.empty
       )
     Batching.OneOrMore -> (Set.singleton Binding.became, Set.empty)
@@ -1817,10 +1814,7 @@ eventBindingSlots cond = case cond of
                  Monad.guard (not (PermanentsDealDamageToPlayer.anyController p))
                  [Binding.damagersController]
              )
-          <> do
-            Monad.guard (not (PermanentsDealDamageToPlayer.oneOrMorePlayers p))
-            Monad.guard (not (PermanentsDealDamageToPlayer.orBattle p))
-            [Binding.triggerPlayer]
+          <> (Monad.guard (not (PermanentsDealDamageToPlayer.oneOrMorePlayers p) && not (PermanentsDealDamageToPlayer.orBattle p)) *> [Binding.triggerPlayer])
       )
   -- CR 726.2's damaging creature, and CR 727.2's with its controller beside it:
   -- both unconditional given a match, which admits only a creature in the
@@ -2204,17 +2198,10 @@ damageSlots watched =
                  Monad.guard (not permanents)
                  [Binding.triggerPlayer]
              )
-          <> do
-            Monad.guard permanents
-            Monad.guard (not players)
-            [Binding.became]
+          <> (Monad.guard (permanents && not players) *> [Binding.became])
       ),
     Set.fromList
-      ( do
-          Monad.guard players
-          Monad.guard permanents
-          [Binding.triggerPlayer, Binding.became]
-      )
+      (Monad.guard (players && permanents) *> [Binding.triggerPlayer, Binding.became])
   )
   where
     (players, permanents) = namesRecipients watched

@@ -137,9 +137,7 @@ data Face = MkFace
 -- this many milliseconds since the Unix epoch.
 faces :: Double -> Integer -> Clocks -> [Face]
 faces at epoch clocks =
-  do
-    (s, l) <- Map.toList (banks at clocks)
-    pure (MkFace s l (if fmap fst (running clocks) == Just s then Just (epoch + round (l * 1000)) else Nothing))
+  fmap (\(s, l) -> MkFace s l (if fmap fst (running clocks) == Just s then Just (epoch + round (l * 1000)) else Nothing)) (Map.toList (banks at clocks))
 
 -- | Time left as minutes and seconds, a part second counted whole, so a
 -- clock shows 0:00 only once out.
@@ -165,9 +163,7 @@ view naming viewer seatNamed shown =
                      Monad.guard (Maybe.isJust (ends face))
                      ["running"]
                  )
-              <> do
-                Monad.guard (remaining face < 60)
-                ["low"]
+              <> (Monad.guard (remaining face < 60) *> ["low"])
           )
           ([Element.attr "role" (Text.pack "timer"), Element.attr "title" (if yours then Text.pack "Your clock" else who <> Text.pack "'s clock")] <> foldMap (\e -> [Element.attr "data-ends" (Text.pack (show e))]) (ends face))
           [Element.el "span" ["clock-who"] [] [Html.text who], Element.el "span" ["clock-time"] [] [Element.string (shownTime (remaining face))]]

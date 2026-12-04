@@ -58,9 +58,7 @@ keywords schema = case schema of
              Monad.guard (count > 0)
              [Value.pair "minItems" . Value.integer $ toInteger count]
          )
-      <> do
-        Monad.guard unique
-        [Value.pair "uniqueItems" $ Value.boolean True]
+      <> (Monad.guard unique *> [Value.pair "uniqueItems" $ Value.boolean True])
   Tuple ss ->
     let count = Value.integer . toInteger $ length ss
      in [ typeIs "array",

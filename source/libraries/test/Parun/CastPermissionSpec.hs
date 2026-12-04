@@ -336,10 +336,7 @@ untimelyAlurenSpec s registry =
               CastProhibitionSpec.flashBoard
                 forest
                 hydra
-                ( do
-                    Monad.guard withAluren
-                    [aluren]
-                )
+                (Monad.guard withAluren *> [aluren])
         pure (oid, gs)
    in Spec.describe s "UntimelyAluren" $ do
         -- CR 601.3b's second sentence over X: the pair differs in the Aluren.

@@ -218,14 +218,8 @@ adjectiveText number qs = do
   let (negated, plain) = List.partition (Text.isPrefixOf (Text.pack "non")) as
       ordered = List.sortOn (\a -> elem (Text.drop 3 a) (fmap color [minBound .. maxBound])) negated
       plain' = List.sortOn (/= Text.pack "other") plain
-      negated' = do
-        Monad.guard (not (null ordered))
-        [Text.intercalate (Text.pack ", ") ordered]
-  [plain' <> negated'] <> do
-    Monad.guard (not (null plain'))
-    Monad.guard (not (null negated'))
-    Monad.guard (notElem (Text.pack "other") plain')
-    [negated' <> plain']
+      negated' = Monad.guard (not (null ordered)) *> [Text.intercalate (Text.pack ", ") ordered]
+  [plain' <> negated'] <> (Monad.guard (not (null plain') && not (null negated') && notElem (Text.pack "other") plain') *> [negated' <> plain'])
 
 empty :: Phrase
 empty = MkPhrase [] [] []

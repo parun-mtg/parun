@@ -390,9 +390,7 @@ gathering candidates targets gs =
             fmap (\target -> (creature, target)) targets
               <> fmap (\target -> (creature, target)) (filter (\target -> target /= AttackTarget.OfPlayer goader && isPlayer target) targets),
           [],
-          do
-            Monad.guard (not (Set.null (Goad.goadedBy creature gs)))
-            [creature]
+          Monad.guard (not (Set.null (Goad.goadedBy creature gs))) *> [creature]
         )
       isPlayer target = case target of
         AttackTarget.OfPlayer _ -> True

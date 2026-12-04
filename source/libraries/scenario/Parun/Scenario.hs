@@ -413,11 +413,7 @@ replay registry kept stop scenario = maybe (fresh registry kept stop scenario) p
 goOn :: Kept -> Natural.Type.Natural -> Maybe (Kept, Either Failure.ScenarioFailure Stop.Stop)
 goOn kept at = do
   let start = maybe 0 fst (Map.lookupLE at (keptSteps kept))
-      candidates = do
-        (from, paused) <- keptPauses kept <> Maybe.maybeToList (Map.lookupLE at (keptMarks kept))
-        Monad.guard (from <= at)
-        Monad.guard (from >= start)
-        pure (from, paused)
+      candidates = fmap (\(from, paused) -> (from, paused)) (filter (\(from, _) -> (from <= at) && (from >= start)) (keptPauses kept <> Maybe.maybeToList (Map.lookupLE at (keptMarks kept))))
   (from, MkPausedAt reached here rest) <- Maybe.listToMaybe (List.sortOn (Ord.Down . fst) candidates)
   let others = filter ((/= from) . fst) (keptPauses kept)
       remember taken paused = take pausesKept ((taken, paused) : others)
@@ -730,11 +726,7 @@ stage registry board =
                     GameState.turnsBegun = Map.singleton TurnKind.AnyTurn (turnsBegunBy base active (Board.turn board)),
                     GameState.manaPool =
                       Map.fromList
-                        ( do
-                            (seat, pid) <- NonEmpty.toList seated
-                            Monad.guard (not (null (Seat.manaPool seat)))
-                            pure (pid, Mana.Type.MkMana (fmap plainUnit (Seat.manaPool seat)))
-                        ),
+                        (fmap (\(seat, pid) -> (pid, Mana.Type.MkMana (fmap plainUnit (Seat.manaPool seat)))) (filter (\(seat, _) -> not (null (Seat.manaPool seat))) (NonEmpty.toList seated))),
                     GameState.players = Map.mapWithKey (\pid p -> p {Player.life = Map.findWithDefault (Player.life p) pid lives, Player.counters = Map.findWithDefault (Player.counters p) pid counters, Player.graveyardOrder = Map.findWithDefault (Player.graveyardOrder p) pid orders, Player.draftNotes = Map.findWithDefault (Player.draftNotes p) pid notes, Player.speed = Map.findWithDefault (Player.speed p) pid speeds, Player.eventTeam = Map.findWithDefault (Player.eventTeam p) pid eventTeams}) (GameState.players base),
                     GameState.monarch = monarch
                   }
@@ -2463,10 +2455,7 @@ offersAll gs offered chosen =
       Just (_, candidates) <- [Map.lookup slot offered]
       ref <- Foldable.toList refs
       pure
-        ( do
-            target <- resolveEither ref gs
-            pure (any (matchesRecipient target) candidates)
-        )
+        (fmap (\target -> any (matchesRecipient target) candidates) (resolveEither ref gs))
 
 -- | How many targets each offered slot's entry names, within CR 601.2c's range.
 announceSlots :: When.When -> Move.Move -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Seq.Seq Reference.Reference) -> Run (Map.Map SlotName.SlotName Natural.Type.Natural)

@@ -297,10 +297,7 @@ withLentTriggers gs lenders card =
   let lent lender =
         let pc = Projection.copiableCharacteristics lender gs
          in ( Projection.lentTriggersOf lender pc,
-              do
-                (k, n) <- Map.toAscList (PC.keywords pc)
-                Monad.guard (not (null (Keyword.abilitiesFor k n)))
-                pure (LentKeyword.MkLentKeyword k n (Binding.acquiredFrom lender Nothing) True [])
+              fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom lender Nothing) True []) (filter (\(k, n) -> not (null (Keyword.abilitiesFor k n))) (Map.toAscList (PC.keywords pc)))
             )
       ((triggers, delayeds), keywords) = foldMap lent lenders
       onFace face = face {Face.triggeredAbilities = Face.triggeredAbilities face <> triggers, Face.delayedAbilities = Map.union (Face.delayedAbilities face) delayeds, Face.lentKeywords = Face.lentKeywords face <> keywords}
@@ -1016,11 +1013,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         -- 707.10e's single map for the target the effect states. The list's
         -- LENGTH is how both of the latter two say "a copy isn't created".
         planned <- each
-          ( do
-              Monad.guard (not (cantBeCopied original obj kind gs))
-              _ <- [1 .. copies]
-              pure ()
-          )
+          (Monad.void (filter (\_ -> not (cantBeCopied original obj kind gs)) [1 .. copies]))
           $ \() -> case targets of
             CopyTargets.Copied -> pure [Map.empty]
             CopyTargets.ChosenByController -> pure [Map.empty]

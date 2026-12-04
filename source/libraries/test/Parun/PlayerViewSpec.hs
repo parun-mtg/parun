@@ -563,15 +563,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
     let (spell, staged) = S.addHandCard killer S.alice (S.landsFor forest S.alice 5 (Setup.emptyGame S.bothPlayers))
         resolved = S.runPure S.identityAnswer (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
         gs = Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.empty}) resolved
-        chosen = do
-          o <- Map.elems (GameState.objects gs)
-          Monad.guard (Object.zone o == Zone.Battlefield)
-          Monad.guard (not (Map.null (Object.chosenPlayers o)))
-          pure (Object.chosenSubtype o)
-        shown pid g = do
-          o <- PlayerView.Type.battlefield (PlayerView.viewFor pid g)
-          Monad.guard (not (Map.null (ObjectView.chosenPlayers o)))
-          pure (ObjectView.chosenSubtype o)
+        chosen = fmap Object.chosenSubtype (filter (\o -> (Object.zone o == Zone.Battlefield) && not (Map.null (Object.chosenPlayers o))) (Map.elems (GameState.objects gs)))
+        shown pid g = fmap ObjectView.chosenSubtype (filter (not . Map.null . ObjectView.chosenPlayers) (PlayerView.Type.battlefield (PlayerView.viewFor pid g)))
         row =
           PlayerControl.MkPlayerControl
             { PlayerControl.decider = Decider.MkDecider S.bob,
@@ -593,15 +586,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (spell, staged) = S.addHandCard servant S.alice (S.landsFor mountain S.alice 2 (Setup.emptyGame S.bothPlayers))
         gs = S.runPure S.identityAnswer (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
-        chosen = do
-          o <- Map.elems (GameState.objects gs)
-          Monad.guard (Object.zone o == Zone.Battlefield)
-          Monad.guard (not (Map.null (Object.chosenColors o)))
-          pure (Object.chosenColors o)
-        shown pid = do
-          o <- PlayerView.Type.battlefield (PlayerView.viewFor pid gs)
-          Monad.guard (not (Map.null (ObjectView.chosenColors o)))
-          pure (ObjectView.chosenColors o)
+        chosen = fmap Object.chosenColors (filter (\o -> (Object.zone o == Zone.Battlefield) && not (Map.null (Object.chosenColors o))) (Map.elems (GameState.objects gs)))
+        shown pid = fmap ObjectView.chosenColors (filter (not . Map.null . ObjectView.chosenColors) (PlayerView.Type.battlefield (PlayerView.viewFor pid gs)))
     Spec.assertEqWith s "the Servant chose a colour" (length chosen) 1
     Spec.assertEqWith s "alice sees it" (shown S.alice) chosen
     Spec.assertEqWith s "bob sees it" (shown S.bob) chosen

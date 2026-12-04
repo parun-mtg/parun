@@ -164,11 +164,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
       ( fmap
           ( \pile ->
               Set.fromList
-                ( do
-                    (at, creature) <- assigned
-                    Monad.guard (at == pile)
-                    pure creature
-                )
+                (fmap snd (filter (\(at, _) -> at == pile) assigned))
           )
           (List.genericTake count [0 ..])
       )
@@ -519,9 +515,7 @@ someOf items = do
 -- own.
 allocations :: [Natural.Type.Natural] -> Natural.Type.Natural -> [[Natural.Type.Natural]]
 allocations caps amount = case caps of
-  [] -> do
-    Monad.guard (amount == 0)
-    [[]]
+  [] -> Monad.guard (amount == 0) *> [[]]
   cap : rest -> do
     share <- [0 .. min cap amount]
     fmap (share :) (allocations rest (amount - share))
@@ -529,9 +523,7 @@ allocations caps amount = case caps of
 -- | Every way to divide an amount among the keys, zero shares left out.
 divisions :: (Ord k) => [k] -> Natural.Type.Natural -> [Map.Map k Natural.Type.Natural]
 divisions keys amount = case keys of
-  [] -> do
-    Monad.guard (amount == 0)
-    [Map.empty]
+  [] -> Monad.guard (amount == 0) *> [Map.empty]
   key : rest -> do
     share <- [0 .. amount]
     fmap (if share == 0 then id else Map.insert key share) (divisions rest (amount - share))

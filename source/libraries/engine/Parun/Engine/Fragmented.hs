@@ -539,9 +539,7 @@ readers gs =
                Monad.guard (any (Maybe.isJust . Player.speed) (GameState.players gs))
                [HistoryRead.Triggers]
            )
-        <> do
-          Monad.guard (Maybe.isJust (GameState.daytime gs))
-          [HistoryRead.Casts]
+        <> (Monad.guard (Maybe.isJust (GameState.daytime gs)) *> [HistoryRead.Casts])
     )
     <> foldMap (Mentions.cardNames historyReads . Printing.card) (Bookkeeping.printings (GameState.bookkeeping gs))
 
@@ -753,17 +751,10 @@ forbidden here gs pid loopTrail =
           acted (_, _, action, _) = action /= Action.Pass
           involved = Set.fromList (fmap (\(_, who, _, _) -> who) (filter acted (Foldable.toList (Seq.drop firstSeen choices))))
           named = List.find (`Set.member` involved) (Game.turnOrderFrom (TurnRegisters.activePlayer (GameState.turn gs)) gs)
-          made = do
-            (there, who, action, completed) <- Maybe.mapMaybe (`Seq.lookup` choices) occurrences
-            Monad.guard (who == pid)
-            pure (there, action, completed)
+          made = fmap (\(there, _, action, completed) -> (there, action, completed)) (filter (\(_, who, _, _) -> who == pid) (Maybe.mapMaybe (`Seq.lookup` choices) occurrences))
           taken =
             Set.fromList
-              ( do
-                  (there, action, _) <- made
-                  Monad.guard (choiceless action)
-                  pure (choiceKey there action)
-              )
+              (fmap (\(there, action, _) -> choiceKey there action) (filter (\(_, action, _) -> choiceless action) made))
           completedWith =
             Set.fromList
               ( do

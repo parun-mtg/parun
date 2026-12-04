@@ -757,9 +757,7 @@ chosenPermanents purpose legal resolving controller source choice = do
       -- value with those before it, chooseCardFromAmong's bounds.
       apart taken oid = length (differing differentIn gs (oid : taken)) == length taken + 1
       bounds =
-        Foldable.toList (fmap (withinTotal weighs amount) (ChosenPermanents.total choice)) <> do
-          Monad.guard (not (Set.null differentIn))
-          [apart]
+        Foldable.toList (fmap (withinTotal weighs amount) (ChosenPermanents.total choice)) <> (Monad.guard (not (Set.null differentIn)) *> [apart])
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
   case ChosenPermanents.selection choice of
     -- Randomness asks no seat: chooseCardFromAmong's AtRandom, the count's
@@ -1178,9 +1176,7 @@ chosenCardsInGraveyard legal resolving controller source (ChosenCardInGraveyard.
       -- Ultimatum scenarios.
       apart taken oid = length (differing differentIn gs (oid : taken)) == length taken + 1
       bounds =
-        Foldable.toList (fmap (withinTotal (Quantity.evaluateFor viewOf context gs resolving) amount) total) <> do
-          Monad.guard (not (Set.null differentIn))
-          [apart]
+        Foldable.toList (fmap (withinTotal (Quantity.evaluateFor viewOf context gs resolving) amount) total) <> (Monad.guard (not (Set.null differentIn)) *> [apart])
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
       -- `made` is every card this pass has taken so far, beside
       -- who took it: CR 101.4b lets a later chooser know them.
@@ -2500,9 +2496,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
       oneEach = onePerAdmits legal resolving source controller gs
       apart taken oid = length (differing differentIn gs (oid : taken)) == length taken + 1
       bounds =
-        Foldable.toList (fmap (withinTotal weighs amount) total) <> Foldable.toList (fmap oneEach onePer) <> do
-          Monad.guard (not (Set.null differentIn))
-          [apart]
+        Foldable.toList (fmap (withinTotal weighs amount) total) <> Foldable.toList (fmap oneEach onePer) <> (Monad.guard (not (Set.null differentIn)) *> [apart])
       admits = if null bounds then Nothing else Just (\taken oid -> all (\bound -> bound taken oid) bounds)
       pick purpose = case selection of
         CardSelection.AtRandom -> \pool -> Game.drawDistinct Prompt.RandomObject (maybe (List.genericLength pool) amount (HowMany.quantity count)) pool
@@ -2943,11 +2937,7 @@ copyStatedTargets controller copier resolving source legal unminted newRef = do
     _ ->
       take
         1
-        ( do
-            (new, slots) <- picks
-            Monad.guard (Recipient.objectOf new == chosen)
-            pure slots
-        )
+        (fmap snd (filter (\(new, _) -> Recipient.objectOf new == chosen) picks))
 
 -- The objects an Effect.CopyStackObject names: objectRefObjects' live answer,
 -- plus CR 608.2h's last known information for the ABILITY'S OWN SOURCE where the
@@ -3384,12 +3374,7 @@ changeDivisions chooser oid bindings picked =
               _ -> False
             canTake y =
               Set.fromList
-                ( do
-                    (x, part) <- olds
-                    Monad.guard (not (Recipient.sameReferent x y))
-                    Monad.guard (not (leftOver x y))
-                    pure part
-                )
+                (fmap snd (filter (\(x, _) -> not (Recipient.sameReferent x y) && not (leftOver x y)) olds))
             single s = case Set.toList s of
               [part] -> Just part
               _ -> Nothing
@@ -3543,10 +3528,7 @@ clauseIsImpossible asked resolving source controller legal gs clause =
       dependent defined effect =
         let refs = Slots.effectObjectRefs effect
          in not (null refs) && all (Map.null . Slots.playerRefSlots) (Slots.effectPlayerRefs effect) && all (readsOnly defined) refs
-      independent = do
-        (defined, effect) <- zip definedBefore effects
-        Monad.guard (not (dependent defined effect))
-        pure effect
+      independent = fmap snd (filter (\(defined, effect) -> not (dependent defined effect)) (zip definedBefore effects))
    in any (offersForbiddenDraw resolving source controller legal gs) effects
         || (not (null independent) && all (effectIsImpossible asked resolving source controller legal gs) independent)
 
@@ -4389,9 +4371,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
     let lenders = Slots.battlefieldMatching legal resolving controller source gs among
         named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom resolving (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
         withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) oid gs (ActivatedAbility.modal a)}
-        recorded keyword count restrictions = do
-          Monad.guard (Keyword.lends False keyword count)
-          [LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving Nothing) False (restrictions <> extra)]
+        recorded keyword count restrictions = Monad.guard (Keyword.lends False keyword count) *> [LentKeyword.MkLentKeyword keyword count (Binding.acquiredFrom resolving Nothing) False (restrictions <> extra)]
         lent oid =
           let pc = Projection.project oid gs
               abilities = filter (Projection.lendsKind only loyalty) (Projection.intrinsicManaAbilitiesOf pc <> PC.activatedAbilities pc)
@@ -4854,10 +4834,7 @@ matchDescriptions fits descriptions
   | otherwise = go []
   where
     indexed = zip [0 :: Int ..] (Foldable.toList descriptions)
-    fitting oid = do
-      (i, d) <- indexed
-      Monad.guard (fits oid d)
-      pure i
+    fitting oid = fmap fst (filter (\(_, d) -> fits oid d) indexed)
     go kept [] = reverse kept
     go kept (oid : rest)
       | distinctlyAssigned (fmap fitting (oid : kept)) = go (oid : kept) rest

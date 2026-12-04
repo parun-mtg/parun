@@ -93,9 +93,7 @@ tile naming view cue o = case ObjectView.characteristics o of
                  Monad.guard (sickNow view o)
                  ["sick"]
              )
-          <> do
-            Monad.guard (not (null (targetedBy view (ObjectView.object o))))
-            ["targeted"]
+          <> (Monad.guard (not (null (targetedBy view (ObjectView.object o)))) *> ["targeted"])
       )
       ([Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (summary view cue o), Element.on "click" (tap cue)] <> peeking cue)
       [ Element.el "span" ["top"] [] $ [Element.el "span" ["name"] [] [Element.text (Wording.nameOf view o)]] <> foldMap (pure . Mana.cost) (ObjectView.characteristics o >>= ProjectedCharacteristics.manaCost),
@@ -114,9 +112,7 @@ combat view o =
           Monad.guard (Map.member oid (PlayerView.attackers view))
           ["attacking"]
       )
-        <> do
-          Monad.guard (any (Set.member oid) (PlayerView.blockers view))
-          ["blocking"]
+        <> (Monad.guard (any (Set.member oid) (PlayerView.blockers view)) *> ["blocking"])
 
 -- | Whether the object is summoning sick where that can matter (CR 302.6):
 -- on its controller's turn, when it could attack, and otherwise only while
@@ -164,10 +160,7 @@ states naming view o =
 -- covers (CR 707.2) and a commander's tax (CR 903.8).
 marked :: Naming.Naming -> ObjectView.ObjectView -> [(String, String)]
 marked naming o =
-  ( do
-      Monad.guard (Maybe.isJust (ObjectView.ringBearerFor o))
-      [("Ring-bearer", "The Ring-bearer: legendary, and harder to block (CR 701.54)")]
-  )
+  (Monad.guard (Maybe.isJust (ObjectView.ringBearerFor o)) *> [("Ring-bearer", "The Ring-bearer: legendary, and harder to block (CR 701.54)")])
     <> ( do
            Just p <- [ObjectView.protector o]
            pure ("Protected by " <> Text.unpack (Wording.player naming p), "Its protector, who may block for it and whom it can't attack (CR 310.9)")
@@ -213,9 +206,7 @@ chosen naming view o =
         ObjectView.chosenColors
         ( \cs ->
             let w = joined (fmap (Text.unpack . Oracle.Filter.colorWord) (Set.toList cs))
-             in do
-                  Monad.guard (not (Set.null cs))
-                  [(w, "Chosen color: " <> w)]
+             in (Monad.guard (not (Set.null cs)) *> [(w, "Chosen color: " <> w)])
         )
       <> each ObjectView.chosenColorless (const [("Colorless", "Chosen: colorless")])
       <> each ObjectView.chosenCardType (\t -> let w = Text.unpack (Oracle.Filter.cardTypeWord t) in [(w, "Chosen card type: " <> w)])
@@ -225,10 +216,7 @@ chosen naming view o =
       <> each ObjectView.chosenNumberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
       <> each
         ObjectView.chosenObjects
-        ( \ids -> do
-            Monad.guard (not (Set.null ids))
-            [("Chose " <> objects ids, "Chosen: " <> objects ids)]
-        )
+        (\ids -> Monad.guard (not (Set.null ids)) *> [("Chose " <> objects ids, "Chosen: " <> objects ids)])
   where
     -- Every acquisition's choice of one kind.
     each :: (ObjectView.ObjectView -> Map.Map k a) -> (a -> [(String, String)]) -> [(String, String)]
@@ -339,10 +327,7 @@ linkedTo view oid =
 
 -- | What on the stack targets the player, by name.
 targetingPlayer :: PlayerView.PlayerView -> PlayerId.PlayerId -> [Text.Text]
-targetingPlayer view pid = do
-  item <- PlayerView.stack view
-  Monad.guard (Recipient.ToPlayer pid `elem` ObjectView.targets item)
-  pure (Wording.nameOf view item)
+targetingPlayer view pid = fmap (Wording.nameOf view) (filter (\item -> Recipient.ToPlayer pid `elem` ObjectView.targets item) (PlayerView.stack view))
 
 -- | The keyword abilities the object has now, as Oracle text prints each;
 -- granted ones included.
@@ -370,10 +355,7 @@ summary view cue o =
         Just c | Just p <- ProjectedCharacteristics.power c, Just t <- ProjectedCharacteristics.toughness c -> [Text.pack (show p <> "/" <> show t)]
         _ -> []
       doing =
-        ( do
-            Monad.guard (ObjectView.tapped o == TapState.Tapped)
-            [Text.pack "tapped"]
-        )
+        (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "tapped"])
           <> ( do
                  Monad.guard (elem "attacking" (combat view o))
                  [Text.pack "attacking"]
@@ -391,9 +373,7 @@ summary view cue o =
                  Monad.guard (not (null by))
                  [Text.pack "targeted by " <> Wording.listing by]
              )
-          <> do
-            Monad.guard (ObjectView.damage o > 0)
-            [Text.pack (show (ObjectView.damage o) <> " damage")]
+          <> (Monad.guard (ObjectView.damage o > 0) *> [Text.pack (show (ObjectView.damage o) <> " damage")])
       action
         | elem "playable" (marks cue) = [Text.pack "you can play or use it"]
         | elem "auto-next" (marks cue) = [Text.pack "can be chosen, and paying automatically taps it next"]
@@ -402,10 +382,7 @@ summary view cue o =
         | elem "choosable" (marks cue) = [Text.pack "can be chosen"]
         | otherwise = []
       typed =
-        ( do
-            Monad.guard (isLegendary o)
-            [Text.pack "legendary"]
-        )
+        (Monad.guard (isLegendary o) *> [Text.pack "legendary"])
           <> [typeLine o]
       kind = case tileKeywords o of
         [] -> typed
@@ -413,9 +390,7 @@ summary view cue o =
    in Text.intercalate (Text.pack ", ") ([Wording.nameOf view o] <> kind <> pt <> doing <> action)
 
 tapped :: ObjectView.ObjectView -> [String]
-tapped o = do
-  Monad.guard (ObjectView.tapped o == TapState.Tapped)
-  ["tapped"]
+tapped o = Monad.guard (ObjectView.tapped o == TapState.Tapped) *> ["tapped"]
 
 -- | The colour class: one per colour, "multi" for two or more, and for
 -- none "land" or "colorless".
@@ -447,9 +422,7 @@ isLegendary = any (Set.member Supertype.Legendary . ProjectedCharacteristics.sup
 -- | A crown ahead of a legendary tile's type line, which leaves out the
 -- supertype (CR 205.4d).
 legendMark :: ObjectView.ObjectView -> [Html.Html msg]
-legendMark o = do
-  Monad.guard (isLegendary o)
-  [Element.el "span" ["legend"] [Element.attr "title" (Text.pack "Legendary (CR 205.4d)")] [Icon.icon [] Icon.MkCrown]]
+legendMark o = Monad.guard (isLegendary o) *> [Element.el "span" ["legend"] [Element.attr "title" (Text.pack "Legendary (CR 205.4d)")] [Icon.icon [] Icon.MkCrown]]
 
 -- | The type line, short: subtypes where there are any, else card types.
 typeLine :: ObjectView.ObjectView -> Text.Text
@@ -472,15 +445,8 @@ subtypeWords c = fmap Subtype.subtypeWord (Subtype.inPrintedOrder c)
 -- | Damage marked and counters, each a small badge.
 badges :: ObjectView.ObjectView -> [Html.Html msg]
 badges o =
-  ( do
-      Monad.guard (ObjectView.damage o > 0)
-      [Element.el "span" ["badge", "damage"] [Element.attr "title" (Text.pack "Damage")] [Element.string (show (ObjectView.damage o) <> " dmg")]]
-  )
-    <> do
-      (kind, n) <- Map.toList (ObjectView.counters o)
-      Monad.guard (n > 0)
-      Monad.guard (not (cornered kind))
-      pure (Element.el "span" ["badge", "counter"] [] [Element.text (Text.pack (show n <> " ") <> Wording.counterName kind)])
+  (Monad.guard (ObjectView.damage o > 0) *> [Element.el "span" ["badge", "damage"] [Element.attr "title" (Text.pack "Damage")] [Element.string (show (ObjectView.damage o) <> " dmg")]])
+    <> fmap (\(kind, n) -> Element.el "span" ["badge", "counter"] [] [Element.text (Text.pack (show n <> " ") <> Wording.counterName kind)]) (filter (\(kind, n) -> (n > 0) && not (cornered kind)) (Map.toList (ObjectView.counters o)))
   where
     -- The corner shows these (stats).
     cornered kind = case (kind, ObjectView.characteristics o) of
@@ -559,18 +525,12 @@ oracle lookUp o = do
         | Set.member (Face.name f) names || null shown = ":"
         | otherwise = " (other face):"
       lines' f =
-        ( do
-            Monad.guard (length faces > 1 || not (null under))
-            [CardName.unwrap (Face.name f) <> Text.pack (heading f)]
-        )
+        (Monad.guard (length faces > 1 || not (null under)) *> [CardName.unwrap (Face.name f) <> Text.pack (heading f)])
           <> body f
       -- Faces it has whose abilities differ say them once, under their names.
       body' = case whole of
         Just (MkWorded worded) ->
-          ( do
-              Monad.guard (not (null had))
-              [Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) had) <> Text.pack ":"]
-          )
+          (Monad.guard (not (null had)) *> [Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) had) <> Text.pack ":"])
             <> said (MkWorded worded) []
             <> concatMap lines' (filter (`notElem` had) faces)
         Just MkUnworded -> said MkUnworded (concatMap lines' faces)
@@ -692,9 +652,7 @@ abilityLines c =
   let self = CardName.MkCardName (Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c))))
       bare = Oracle.Face.bare self Nothing Nothing Set.empty TypeLine.empty Nothing Nothing Map.empty
       worded = Oracle.faceAbilities (current c bare)
-   in concatMap (take 1) worded <> do
-        Monad.guard (any null worded)
-        [Text.pack "It has abilities this can't word yet."]
+   in concatMap (take 1) worded <> (Monad.guard (any null worded) *> [Text.pack "It has abilities this can't word yet."])
 
 -- | What the sheet shows of the object it reads.
 data Reading = MkReading
@@ -736,11 +694,7 @@ sheet naming texts view o reading actions close =
                             "div"
                             ["oracle"]
                             []
-                            ( do
-                                line <- text reading
-                                Monad.guard (not (Text.null line))
-                                pure (Element.el "p" [] [] (Mana.rich line))
-                            )
+                            (fmap (Element.el "p" [] [] . Mana.rich) (filter (not . Text.null) (text reading)))
                         )
                   )
                <> ( do
@@ -752,9 +706,7 @@ sheet naming texts view o reading actions close =
                       Monad.guard (not (null actions))
                       [Element.el "div" ["sheet-actions"] [] actions]
                   )
-               <> do
-                 Monad.guard (pinned reading)
-                 [Element.button ["close"] close [Element.string "Close"]]
+               <> (Monad.guard (pinned reading) *> [Element.button ["close"] close [Element.string "Close"]])
          ]
 
 -- | The full type line: supertypes, card types, a dash, then subtypes.
@@ -774,10 +726,7 @@ fullType o = case (ObjectView.ability o, ObjectView.characteristics o) of
 -- the card behind a face-down one.
 status :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 status naming texts view o =
-  ( do
-      Monad.guard (ObjectView.tapped o == TapState.Tapped)
-      [Text.pack "Tapped"]
-  )
+  (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "Tapped"])
     <> ( do
            Monad.guard (Map.member (ObjectView.object o) (PlayerView.attackers view))
            [Text.pack "Attacking"]
@@ -842,9 +791,7 @@ quoted texts view o =
     pure (Text.pack "\"" <> maybe t (\source -> asShown texts view source t) (AbilityView.source a) <> Text.pack "\"")
 
 targeting :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
-targeting naming view o = do
-  Monad.guard (not (null (ObjectView.targets o)))
-  [Text.pack "Targeting " <> Wording.listing (fmap (Wording.recipientName naming view) (ObjectView.targets o))]
+targeting naming view o = Monad.guard (not (null (ObjectView.targets o))) *> [Text.pack "Targeting " <> Wording.listing (fmap (Wording.recipientName naming view) (ObjectView.targets o))]
 
 faceDown :: ObjectView.ObjectView -> [Text.Text]
 faceDown o = fmap (\f -> Text.pack "Face down; you may look at it: " <> Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names f)))) (Maybe.maybeToList (ObjectView.face o))

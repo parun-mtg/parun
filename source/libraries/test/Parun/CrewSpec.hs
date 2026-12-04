@@ -50,7 +50,6 @@
 -- watching one resolution.
 module Parun.CrewSpec where
 
-import qualified Control.Monad as Monad
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -236,11 +235,7 @@ strongest :: Prompt.Prompt r -> r
 strongest p = case p of
   Prompt.ChooseTapsForTotalPower _ _ _ candidates _ ->
     Set.fromList
-      ( do
-          (candidate, power) <- candidates
-          Monad.guard (power >= 3)
-          pure candidate
-      )
+      (fmap fst (filter (\(_, power) -> power >= 3) candidates))
   _ -> S.identityAnswer p
 
 -- CR 702.122a's effect, and what CR 301.7b and CR 302.6 then say about the

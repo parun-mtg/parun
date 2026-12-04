@@ -197,10 +197,7 @@ perPlayerMark = Text.pack "#player"
 chosenModes :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [(ModeInstance.ModeInstance, Mode.Mode card ability)]
 chosenModes chosen m =
   let modeAt mi = fmap ((,) mi) (modeAtIndex (ModeInstance.index mi) m)
-      shared = do
-        Monad.guard (not (Seq.null (Modal.shared m)))
-        Monad.guard (not (Seq.null chosen))
-        [(sharedInstance m, sharedMode m)]
+      shared = Monad.guard (not (Seq.null (Modal.shared m)) && not (Seq.null chosen)) *> [(sharedInstance m, sharedMode m)]
    in Maybe.mapMaybe modeAt (instancesOf chosen) <> shared
 
 -- The chosen indices numbered by occurrence, sorted (CR 608.2c). Split out

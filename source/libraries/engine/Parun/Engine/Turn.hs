@@ -146,10 +146,7 @@ isActive gs = sharesTurn gs (TurnRegisters.activePlayer (GameState.turn gs))
 -- number; that one turn outside Grand Melee.
 runningTurns :: GameState.GameState -> [(PlayerId.PlayerId, Phase.Phase)]
 runningTurns gs =
-  ( do
-      Monad.guard (null (GameState.turnMarkers gs) || Maybe.isJust (workedMarker gs))
-      [(TurnRegisters.activePlayer (GameState.turn gs), TurnRegisters.phase (GameState.turn gs))]
-  )
+  (Monad.guard (null (GameState.turnMarkers gs) || Maybe.isJust (workedMarker gs)) *> [(TurnRegisters.activePlayer (GameState.turn gs), TurnRegisters.phase (GameState.turn gs))])
     <> fmap (\r -> (TurnRegisters.activePlayer r, TurnRegisters.phase r)) (Map.elems (GameState.parkedTurns gs))
 
 -- | CR 807.4b: the Grand Melee marker whose turn is GameState.turn --

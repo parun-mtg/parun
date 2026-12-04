@@ -414,10 +414,7 @@ translate dataRoot mtgishPath candidatesPath out set requested = do
       name <- Common.field "name" fields >>= Common.asText
       sets <- maybe (Right []) (Common.asArray >=> traverse Common.asText) (Common.optionalField "printings" fields)
       pure
-        ( do
-            Monad.guard (elem code sets)
-            [name]
-        )
+        (Monad.guard (elem code sets) *> [name])
 
 -- A file's text, or an exit naming it when it is not UTF-8.
 readUtf8 :: FilePath -> IO Text.Text
@@ -552,11 +549,7 @@ syncUnrendered dataRoot cards = do
   let listed = Map.fromList (fmap (\file -> (maybe file Text.unpack (Text.stripSuffix (Text.pack ".txt") (Text.pack file)), file)) files)
       unrendered =
         Set.fromList
-          ( do
-              card <- cards
-              Monad.guard (Maybe.isNothing (Oracle.render card))
-              pure (Text.unpack (Slug.unwrap (Registry.filedAs card)))
-          )
+          (fmap (Text.unpack . Slug.unwrap . Registry.filedAs) (filter (Maybe.isNothing . Oracle.render) cards))
       added = Set.toList (Set.difference unrendered (Map.keysSet listed))
       removed = Map.withoutKeys listed unrendered
   mapM_ (\slug -> writeFile (directory <> "/" <> slug <> ".txt") "") added

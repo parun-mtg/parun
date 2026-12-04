@@ -493,10 +493,7 @@ ownActivationRows :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameSta
 ownActivationRows pid oid gs = case Game.lookupObject oid gs of
   Nothing -> []
   Just object ->
-    do
-      (_, source, _, reaches, effect) <- rowsOf gs [] oid pid (fmap ((,) (Object.timestamp object)) (filter (\ability -> ownRider ability && not (functionsIn oid gs ability)) (playerAbilitiesOf oid gs)))
-      Monad.guard (reaches pid)
-      pure (source, effect)
+    fmap (\(_, source, _, _, effect) -> (source, effect)) (filter (\(_, _, _, reaches, _) -> reaches pid) (rowsOf gs [] oid pid (fmap ((,) (Object.timestamp object)) (filter (\ability -> ownRider ability && not (functionsIn oid gs ability)) (playerAbilitiesOf oid gs)))))
   where
     ownRider ability = case PlayerStaticAbility.effect ability of
       PlayerEffect.ModifyCost modifier -> case CostModifier.subject modifier of
@@ -2212,10 +2209,7 @@ specialActionCostAdjustments action pid oid gs =
 modifierAdjustments :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> Bool) -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> CostAdjustments.CostAdjustments
 modifierAdjustments rows aims counted each =
   let applying' =
-        do
-          (source, modifier) <- rows
-          Monad.guard (maybe True (aims source) (CostModifier.whichTargets modifier))
-          pure (source, modifier, maybe 1 (counted source) (CostModifier.perTarget modifier) * maybe 1 (each source (CostModifier.countedAgainst modifier)) (CostModifier.perEach modifier))
+        fmap (\(source, modifier) -> (source, modifier, maybe 1 (counted source) (CostModifier.perTarget modifier) * maybe 1 (each source (CostModifier.countedAgainst modifier)) (CostModifier.perEach modifier))) (filter (\(source, modifier) -> maybe True (aims source) (CostModifier.whichTargets modifier)) rows)
    in CostAdjustments.MkCostAdjustments
         { CostAdjustments.increases = do
             (_, modifier, times) <- applying'
@@ -2588,10 +2582,7 @@ activationCostAdjustmentsGiven effects pid targets stamp named kind loyalty srcI
       -- Parun.ActivateSpec's "Power-up (CR 702.193)" group proves it.
       ruleReduction
         | any Keyword.reducesByManaCostOnEntry stamp && matchesObjectFrom (liveSource (Just srcId)) (Filter.Type.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Battlefield, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False}) srcId gs =
-            ( do
-                manaCost <- Maybe.maybeToList (PC.manaCost (Projection.project srcId gs))
-                pure (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing)
-            )
+            fmap (\manaCost -> AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost (filter (/= ManaSymbol.Variable) (ManaCost.unwrap manaCost))) 0 Nothing) (Maybe.maybeToList (PC.manaCost (Projection.project srcId gs)))
         | otherwise = []
    in gathered {CostAdjustments.reductions = ruleReduction <> CostAdjustments.reductions gathered}
 
@@ -2725,10 +2716,7 @@ tapForManaGrants effects gs =
   let grants = do
         (source, PlayerEffect.MayTapForMana grant) <- effects
         pure (source, grant)
-   in \oid -> do
-        (source, grant) <- grants
-        Monad.guard (matchesObjectFrom source (TapForMana.permanents grant) oid gs)
-        pure (TapForMana.restriction grant)
+   in \oid -> fmap (\(_, grant) -> TapForMana.restriction grant) (filter (\(source, grant) -> matchesObjectFrom source (TapForMana.permanents grant) oid gs) grants)
 
 -- One row of `applying`, asked whether the grant `grantOf` reads off it reaches
 -- `oid`: CR 601.3b's first sentence through matchesObjectFrom, and its second --
@@ -2903,9 +2891,7 @@ choiceCouldApply src criterion oid gs =
 -- Projection.project on `gs`.
 prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
 prototypedReading here oid gs =
-  do
-    Monad.guard (not (null (Keyword.prototypes (Map.keysSet (PC.keywords here)))))
-    [gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}]
+  Monad.guard (not (null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [gs {GameState.objects = Map.adjust (\o -> o {Object.prototyped = True}) oid (GameState.objects gs)}]
 
 -- choiceCouldApply's X half: could some X the candidate lets its caster announce
 -- (CR 107.3b fixes it at 0 under FixedAtZero) make `criterion` name `oid`?
@@ -5179,11 +5165,7 @@ precludes outcome pid gs =
         PlayerEffect.Shows _ -> False
       team = Game.teams gs
       members =
-        pid : do
-          Monad.guard (GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)))
-          other <- GameState.seating gs
-          Monad.guard (Teams.sameTeam team pid other)
-          pure other
+        pid : filter (\other -> GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && Teams.sameTeam team pid other) (GameState.seating gs)
    in any (\member -> any (says . snd) (applying member gs)) members
 
 -- CR 609.4b / 613.11: the clauses saying what this player may spend their mana

@@ -222,9 +222,7 @@ amounts context q = case q of
     -- Kingpin's "put a +1/+1 counter on it, then create ... equal to Krenko's
     -- power").
     whose <-
-      self context : do
-        Monad.guard (self context == Text.pack "it")
-        [ownName context]
+      self context : (Monad.guard (self context == Text.pack "it") *> [ownName context])
     [MkAmount (EqualTo (possessive whose <> Text.pack " " <> word)) []]
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot s (Quantity.Measure m)) -> do
     word <- measure m
@@ -238,9 +236,7 @@ amounts context q = case q of
           Just Pool.Creatures -> [MkAmount (EqualTo (Text.pack "that creature's " <> word)) []]
           _ -> []
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
-  _ -> do
-    Monad.guard (not (null (amount q)))
-    [MkAmount (Stated q) []]
+  _ -> Monad.guard (not (null (amount q))) *> [MkAmount (Stated q) []]
 
 -- | A characteristic's name (CR 208.1, CR 202.3).
 measure :: Measure.Measure -> [Text.Text]
@@ -284,10 +280,7 @@ counting context c = case (Count.aggregation c, Count.scope c) of
                   ( Filter.MkPhrase
                       []
                       []
-                      ( do
-                          Monad.guard nowhere
-                          [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield")]
-                      )
+                      (Monad.guard nowhere *> [Filter.MkQualifier (Text.pack "on the battlefield") (Text.pack "on the battlefield")])
                   ),
                 permanent,
                 []
@@ -482,9 +475,7 @@ object context determiner ref = case ref of
             if bare
               then [Text.pack "all " <> text, text]
               else
-                [text] <> do
-                  Monad.guard adjectival
-                  [Text.pack "all " <> text]
+                [text] <> (Monad.guard adjectival *> [Text.pack "all " <> text])
           pure (MkReference w [] Filter.Plural [])
         )
   ObjectRef.EachCardInGraveyard e

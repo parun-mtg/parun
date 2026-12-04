@@ -160,10 +160,7 @@ losing asOf replacing reason named = do
                 (Departure.Lost, pid) <- fallen
                 pure pid
             )
-              <> do
-                Monad.guard (reason == Departure.Lost)
-                (_, pid) <- team
-                pure pid
+              <> fmap snd (filter (\(_, _) -> reason == Departure.Lost) team)
           )
       )
   -- In Two-Headed Giant a team loses only as a team (CR 810.8a), so a replaced
@@ -238,12 +235,7 @@ teamFallsWith reason leaving gs =
         Departure.Drew -> []
         _
           | GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) ->
-              ( do
-                  pid <- GameState.seating gs
-                  Monad.guard (List.elem pid (Game.stillPlaying gs))
-                  Monad.guard (followed pid)
-                  pure (Departure.Lost, pid)
-              )
+              fmap (\pid -> (Departure.Lost, pid)) (filter (\pid -> List.elem pid (Game.stillPlaying gs) && followed pid) (GameState.seating gs))
           | otherwise -> []
 
 -- CR 800.4: a multiplayer game can continue after players leave, and CR 800.1

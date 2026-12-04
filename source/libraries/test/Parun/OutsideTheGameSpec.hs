@@ -1103,10 +1103,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           _ -> S.castAnswer p
         after = snd (Engine.runGamePure answer traded Engine.priorityLoop)
     let report = Ante.ownershipChanges after
-        reportFor printing = do
-          c <- Foldable.toList report
-          Monad.guard (Game.printingOfObject (OwnershipChange.object c) after == Just printing)
-          pure (OwnershipChange.startingOwner c, OwnershipChange.owner c)
+        reportFor printing = fmap (\c -> (OwnershipChange.startingOwner c, OwnershipChange.owner c)) (filter (\c -> Game.printingOfObject (OwnershipChange.object c) after == Just printing) (Foldable.toList report))
     Spec.assertEqWith s "CR 108.3 the report names bob as the Sign in Blood's first owner and alice as its owner" (reportFor signInBlood) [(S.bob, S.alice)]
     Spec.assertEqWith s "and the Efreet the other way" (reportFor efreet) [(S.alice, S.bob)]
     Spec.assertEqWith s "CR 407.2 and alice, who won the subgame, took bob's subgame ante card" (reportFor mountain) [(S.bob, S.alice)]
@@ -1343,10 +1340,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         settled = S.runPure S.identityAnswer resolved Engine.settleForPriority
         resolveAll gs = if null (TurnRegisters.stack (GameState.turn gs)) then gs else resolveAll (S.runPure S.identityAnswer gs Stack.resolveTop)
         after = resolveAll settled
-        handPT name gs = do
-          oid <- Game.zoneMembers Zone.Hand S.alice gs
-          Monad.guard (fmap S.nameOf (Game.cardOf oid gs) == Just name)
-          pure (S.powerToughnessOf oid gs)
+        handPT name gs = fmap (\oid -> S.powerToughnessOf oid gs) (filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just name) (Game.zoneMembers Zone.Hand S.alice gs))
     Spec.assertEqWith s "CR 608.2c bob chose Anafenza and Ambassador Laquatus" (namesIn Zone.Hand S.alice resolved) (turtleNames ["Ambassador Laquatus", "Anafenza, the Foremost"])
     Spec.assertEqWith s "CR 603.2 Volatile Rift triggered once, for the card from her library" (length (TurnRegisters.stack (GameState.turn settled))) 1
     Spec.assertEqWith s "and Anafenza perpetually got +2/+0 for the Rift's two colors" (handPT (CardName.MkCardName (Text.pack "Anafenza, the Foremost")) after) [Just (6, 4)]

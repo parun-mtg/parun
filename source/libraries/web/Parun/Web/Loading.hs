@@ -133,16 +133,7 @@ stepList listed =
     "ol"
     ["steps", "panel"]
     [Element.attr "aria-label" (Text.pack "Loading progress")]
-    ( do
-        (label, step) <- listed
-        pure
-          ( Element.el
-              "li"
-              [stateClass step]
-              []
-              [Element.el "span" ["dot"] [Element.attr "aria-hidden" (Text.pack "true")] [], Element.el "span" ["label"] [] [Element.string label], Element.el "span" ["state"] [] [Element.string (said step)]]
-          )
-    )
+    (fmap (\(label, step) -> Element.el "li" [stateClass step] [] [Element.el "span" ["dot"] [Element.attr "aria-hidden" (Text.pack "true")] [], Element.el "span" ["label"] [] [Element.string label], Element.el "span" ["state"] [] [Element.string (said step)]]) listed)
   where
     stateClass step = case step of
       MkDone -> "done"

@@ -184,9 +184,7 @@ described face =
       host = do
         word <- Maybe.maybeToList attached
         slot' <-
-          Face.enchant face <> do
-            Monad.guard (null (Face.enchant face))
-            [TargetSlot.required Pool.Creatures Nothing]
+          Face.enchant face <> (Monad.guard (null (Face.enchant face)) *> [TargetSlot.required Pool.Creatures Nothing])
         -- Free: a later reference leaves out what the enchant ability asks of
         -- the creature's controller (Aquitect's Defenses).
         (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
@@ -199,9 +197,7 @@ described face =
       subtypes = Set.fromList (TypeLine.subtypes (Face.typeLine face))
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
-      spell = do
-        Monad.guard (Face.spell face /= Face.defaultSpell)
-        [spellText]
+      spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
       spellText = do
         stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
         heading <- Text.empty : Trigger.effectWord stated
@@ -224,9 +220,7 @@ described face =
         <> each Activated (activated context) (Face.activatedAbilities face)
         <> each Triggered (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (Face.triggeredAbilities face)
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
-        <> do
-          Monad.guard unread
-          [MkDescribed Unread (show rest) []]
+        <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
 
 -- | For each constructor that only abilities with no wording hold (read off
 -- their 'node's, so two types' same-named constructors count as one), how
@@ -315,13 +309,9 @@ triggered context creature t
       -- it (Insight), and a draw step's draws "an additional card" (Howling
       -- Mine).
       kept <-
-        stated : do
-          Monad.guard (Text.isPrefixOf (Text.pack "Draw ") stated)
-          [Text.pack "You " <> Prose.decapitalise stated]
+        stated : (Monad.guard (Text.isPrefixOf (Text.pack "Draw ") stated) *> [Text.pack "You " <> Prose.decapitalise stated])
       effect <-
-        kept : do
-          Monad.guard (Trigger.drawStep (TriggeredAbility.condition t))
-          [Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept]
+        kept : (Monad.guard (Trigger.drawStep (TriggeredAbility.condition t)) *> [Text.Extra.replace (' ' :| "a card") (Text.pack " an additional card") kept])
       let named' = Text.isPrefixOf (Target.self after) effect && Target.self after /= Text.pack "it"
       -- An ability word heads an ability whose effect ends in its condition
       -- (Old-Growth Educator's Infusion), as it heads an intervening "if".
@@ -386,10 +376,7 @@ activated context a
       -- exiling its card from a graveyard (Rot-Curse Rakshasa).
       word <-
         Text.empty
-          : do
-            Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)) components)
-            Monad.guard (elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a))
-            [Text.pack "Renew \8212 "]
+          : (Monad.guard (elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard GraveyardCostDestination.Exile)) components && elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)) *> [Text.pack "Renew \8212 "])
       [word <> cost <> Text.pack ": " <> effect <> rider]
   | otherwise = []
 
@@ -428,8 +415,5 @@ restriction r = case r of
   ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase (PhaseSelector.Step phase) scope) ->
     fmap (Text.pack . ("during " <>)) (Trigger.step (StepBegins.MkStepBegins phase Nothing scope))
       -- Free: "during any upkeep step" (Tolaria).
-      <> do
-        Monad.guard (phase == Phase.Beginning BeginningStep.Upkeep)
-        Monad.guard (scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))
-        [Text.pack "during any upkeep step"]
+      <> (Monad.guard ((phase == Phase.Beginning BeginningStep.Upkeep) && (scope == TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))) *> [Text.pack "during any upkeep step"])
   _ -> []

@@ -139,12 +139,7 @@ assignable claims =
           . Map.toList
           $ Map.fromListWith
             (+)
-            ( do
-                claim <- claims
-                Monad.guard (Maybe.isNothing (Claim.selection claim))
-                Monad.guard (not (Set.disjoint (Claim.pool claim) shared))
-                pure (Claim.pool claim, Claim.count claim)
-            )
+            (fmap (\claim -> (Claim.pool claim, Claim.count claim)) (filter (\claim -> Maybe.isNothing (Claim.selection claim) && not (Set.disjoint (Claim.pool claim) shared)) claims))
       featureFor oid (selection, pool, _) = if Set.member oid pool then Just (featureOf oid selection) else Nothing
       keyOf oid =
         ( fmap (featureFor oid) selective,
@@ -251,11 +246,7 @@ selections selection candidates = case selection of
                   subtype <- Set.toList (Set.unions (fmap (\(_, types, _) -> types) typed))
                   apart
                     n
-                    ( do
-                        (index, types, held) <- typed
-                        Monad.guard (Set.member subtype types)
-                        pure (index, Set.empty :: Set.Set (), held)
-                    )
+                    (fmap (\(index, _, held) -> (index, Set.empty :: Set.Set (), held)) (filter (\(_, types, _) -> Set.member subtype types) typed))
               )
           )
 
@@ -290,9 +281,7 @@ reaching need candidates
         | sum (fmap (\(_, a, n) -> a * toInteger n) candidates) < need -> []
         | otherwise ->
             let enough = div (need + amount - 1) amount
-                finishing = do
-                  Monad.guard (enough <= toInteger held)
-                  [[(index, Integer.toNaturalSaturating enough)]]
+                finishing = Monad.guard (enough <= toInteger held) *> [[(index, Integer.toNaturalSaturating enough)]]
                 partial = do
                   taken <- [0 .. min (toInteger held) (enough - 1)]
                   completion <- reaching (need - taken * amount) rest

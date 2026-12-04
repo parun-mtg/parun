@@ -165,10 +165,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "a whole goldfish game, both seats played by the one person at the screen: never handed over, each question naming its seat" $ do
     (outcome, inOrder, _) <- onOneScreen s registry
     let seats = fmap (Question.seat . Request.question) inOrder
-        named seat = do
-          request <- inOrder
-          Monad.guard (Question.seat (Request.question request) == seat)
-          pure (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.seatNamed = True}))
+        named seat = fmap (\request -> Html.content (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.seatNamed = True})) (filter (\request -> Question.seat (Request.question request) == seat) inOrder)
     Spec.assertBool s (case outcome of Right (Result.Won _, _) -> True; _ -> False) ("finished: " <> show (fmap fst outcome))
     Spec.assertEqWith s "both seats asked on the one page" (ListUtils.nubOrd seats) [S.alice, S.bob]
     Spec.assertEqWith s "no hand-off" (length (handedOver (Set.fromList [S.alice, S.bob]) inOrder)) 0
@@ -259,11 +256,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     Spec.assertEqWith
       s
       "Player 3 is asked its concession question again, and nothing after"
-      ( do
-          (seat, kind, _) <- after
-          Monad.guard (seat == S.carol)
-          pure (seat, kind)
-      )
+      (fmap (\(seat, kind, _) -> (seat, kind)) (filter (\(seat, _, _) -> seat == S.carol) after))
       [(S.carol, "Concede")]
     Spec.assertEqWith s "Player 1's priority is asked again, in the turn Player 3 left in" (take 1 actions) (fmap ((,) S.alice) (Maybe.maybeToList left))
     Spec.assertBool s (S.bob `elem` fmap fst actions) "Player 2 plays on"
@@ -378,11 +371,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       s
       "searches only the bot's decisions after them"
       (reverse (searches resumed))
-      ( do
-          n <- reverse (searches whole)
-          Monad.guard (n >= k)
-          pure (n - k)
-      )
+      (fmap (\n -> n - k) (reverse (filter (\n -> n >= k) (searches whole))))
     Spec.assertEqWith s "keeps only the replies made after them, the bot's among them" (take k replies <> reverse (kept resumed)) replies
 
 -- A game between these seats, every seat in `guests` played from its own
@@ -427,11 +416,7 @@ wholeGame s matchup guests = do
       ("guest " <> show g <> " is told of every other seat")
       (Set.fromList toldOf)
       ( Set.fromList
-          ( do
-              (pid, _) <- NonEmpty.toList matchup
-              Monad.guard (pid /= g)
-              pure pid
-          )
+          (fmap fst (filter (\(pid, _) -> pid /= g) (NonEmpty.toList matchup)))
       )
     -- Not the board of the last request it was asked, which the game has
     -- moved on from (#9704).
@@ -450,10 +435,7 @@ onOneScreen s registry = do
 -- The requests of these, in order, before which the screen is handed
 -- over, the person at it playing `yours` (Question.Web.handsOver).
 handedOver :: Set.Set PlayerId.PlayerId -> [Request.Request] -> [Request.Request]
-handedOver yours requests = do
-  (before, request) <- zip (fmap (Question.seat . Request.question) requests) (drop 1 requests)
-  Monad.guard (Question.Web.handsOver yours (Just before) (Question.seat (Request.question request)))
-  pure request
+handedOver yours requests = fmap snd (filter (\(before, request) -> Question.Web.handsOver yours (Just before) (Question.seat (Request.question request))) (zip (fmap (Question.seat . Request.question) requests) (drop 1 requests)))
 
 -- Every page and the channels between them: the lines the host has yet to
 -- read from each guest, the seat of each request each page (Nothing for the

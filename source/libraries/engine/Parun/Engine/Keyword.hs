@@ -1735,9 +1735,7 @@ perInstance minted = concat . perPayment (const minted)
 -- cast from a graveyard, granted only when the face is an instant or sorcery.
 castFromGraveyardIfInstantOrSorcery :: Set.Set CardType.CardType -> [CastingPermission.CastingPermission]
 castFromGraveyardIfInstantOrSorcery cardTypes =
-  do
-    Monad.guard (Set.member CardType.Instant cardTypes || Set.member CardType.Sorcery cardTypes)
-    [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing False]
+  Monad.guard (Set.member CardType.Instant cardTypes || Set.member CardType.Sorcery cardTypes) *> [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing False]
 
 -- CR 702.70b: multiple instances of poisonous each trigger separately, so this
 -- returns one ability PER INSTANCE -- `Poisonous 1` twice is two abilities and two
@@ -2659,9 +2657,7 @@ activatedAbilitiesOf deploys keywords abilities =
   abilities
     <> handAbilitiesOf keywords
     <> graveyardAbilitiesOf keywords
-    <> do
-      Monad.guard deploys
-      [Deploy.ability]
+    <> (Monad.guard deploys *> [Deploy.ability])
 
 -- The activated abilities one keyword, held `count` times, states on the
 -- battlefield, stamped.
@@ -2824,10 +2820,7 @@ tapsCounted counts power toughness
 -- Helmsman stations Spacecraft, so not a Planet, proved by the scenario
 -- `sulu-heroic-helmsman-stations-a-planet-with-his-power-untripled`.
 tapCountsOn :: (Filter.Filter Keyword.Keyword -> Bool) -> TapKeyword.TapKeyword -> Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)] -> [TapCount.TapCount]
-tapCountsOn paying keyword counts = do
-  (permanent, count) <- Map.findWithDefault [] keyword counts
-  Monad.guard (paying permanent)
-  pure count
+tapCountsOn paying keyword counts = fmap snd (filter (\(permanent, _) -> paying permanent) (Map.findWithDefault [] keyword counts))
 
 -- CR 702.184a's whole ability, crew's neighbour above and levelUp's below.
 --
@@ -4478,9 +4471,7 @@ castFromGraveyardExile =
 -- to tell them apart by. WHICH one applied is asked once the row has, by
 -- Parun.Engine.Event.discardReturning (`madnessChoice`).
 handReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
-handReplacementsOf keywords = do
-  Monad.guard (not (null (madnessCosts keywords)))
-  [madnessDiscardExile]
+handReplacementsOf keywords = Monad.guard (not (null (madnessCosts keywords))) *> [madnessDiscardExile]
 
 -- | The replacement effects rule 702 mints for a card in a GRAVEYARD, off the
 -- keyword set it is handed -- `handReplacementsOf`'s sibling one zone over, and rule
@@ -7937,10 +7928,7 @@ graveyardTriggeredAbilitiesOf types keywords =
         Keyword.Recover cost -> Just cost
         _ -> Nothing
    in fmap recover (Maybe.mapMaybe costOf (Set.toAscList keywords))
-        <> do
-          Monad.guard (Set.member Keyword.Haunt keywords)
-          Monad.guard (isSpellCard types)
-          [hauntSpell]
+        <> (Monad.guard (Set.member Keyword.Haunt keywords && isSpellCard types) *> [hauntSpell])
 
 -- CR 702.55a's own division of its two sentences: the second governs an INSTANT
 -- OR SORCERY spell and the first every other object with haunt. A classification
@@ -8114,10 +8102,7 @@ paidSpellCopies keyword quantity exceptions ordinal =
 -- starting loyalty X").
 casualtyExceptions :: Casualty.Casualty -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)]
 casualtyExceptions casualty =
-  ( do
-      Monad.guard (not (Set.null (Casualty.copyLoses casualty)))
-      [CopyException.RemoveSupertypes (Casualty.copyLoses casualty)]
-  )
+  (Monad.guard (not (Set.null (Casualty.copyLoses casualty))) *> [CopyException.RemoveSupertypes (Casualty.copyLoses casualty)])
     <> foldMap (pure . CopyException.SetLoyalty) (Casualty.copyLoyalty casualty)
 
 -- CR 702.40a: "When you cast this spell, copy it for each other spell that was

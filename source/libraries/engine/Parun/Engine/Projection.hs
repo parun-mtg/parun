@@ -296,10 +296,7 @@ wordSwapsOf :: ObjectId.ObjectId -> GameState.GameState -> Modification.Modifica
 wordSwapsOf src gs m = case m of
   Modification.ChangeWord swap -> [swap]
   Modification.ChosenColorWord -> case fmap Set.toList (Game.currentChoice Chosen.Colors src gs) of
-    Just [chosen] -> do
-      c <- [minBound .. maxBound]
-      Monad.guard (c /= chosen)
-      pure (ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen))
+    Just [chosen] -> fmap (\c -> ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen)) (filter (\c -> c /= chosen) [minBound .. maxBound])
     _ -> []
   _ -> []
 
@@ -636,11 +633,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               lent card = let copied = lenderOf card in filter (lendsKind only loyalty) (intrinsicManaAbilitiesOf copied <> filter (AbilityZone.grantFunctionsIn Zone.Battlefield (PC.delayedAbilities copied) zone) (PC.activatedAbilities copied))
               gained = foldMap (\card -> fmap (named card) (lent card)) cards
               restricted a = a {ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
-              keywords card = do
-                (k, n) <- Map.toAscList (PC.keywords (lenderOf card))
-                Monad.guard (Keyword.lends triggered k n)
-                Monad.guard (not (barred (PC.barredKeywords pc) k))
-                pure (LentKeyword.MkLentKeyword k n (Binding.acquiredFrom card Nothing) triggered extra)
+              keywords card = fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom card Nothing) triggered extra) (filter (\(k, n) -> Keyword.lends triggered k n && not (barred (PC.barredKeywords pc) k)) (Map.toAscList (PC.keywords (lenderOf card))))
               fired = if triggered then foldMap (\card -> fst (lentTriggersOf card (lenderOf card))) cards else []
               armable card = snd (lentTriggersOf card (lenderOf card))
            in pc {PC.activatedAbilities = PC.activatedAbilities pc <> fmap restricted gained, PC.triggeredAbilities = PC.triggeredAbilities pc <> fired, PC.delayedAbilities = Map.union (PC.delayedAbilities pc) (foldMap armable cards), PC.lentKeywords = PC.lentKeywords pc <> foldMap keywords cards}
@@ -2605,10 +2598,7 @@ liveGiven functioning setEffs oid gs = \n -> not (any (notElem (oid, Just n)) st
           appliedFirst k = case partsOf k of
             [] -> False
             ps@(c : _) -> any gDefining ps || movesSetBy ps (gSource c) (gAffected c) src aff gs
-       in do
-            k <- own
-            Monad.guard (appliedFirst k)
-            pure (oid, Just k)
+       in fmap (\k -> (oid, Just k)) (filter appliedFirst own)
 
 -- Every layer-4 part of an effect that sets no land's subtype, for liveGiven's CR
 -- 613.8a question. Walked as setLandSubtypeEffectsGiven walks the setters: stored
@@ -2634,10 +2624,7 @@ typeChangersGiven functioning gs =
       keeps sa = not (any setsLandSubtype (StaticAbility.modifications sa)) && View.functionsFromZone Zone.Battlefield sa
       fromStored eff =
         let m = ContinuousEffect.modification eff
-         in do
-              Monad.guard (layer m == Layer.Type)
-              Monad.guard (not (setsLandSubtype m))
-              [(part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) False m, Nothing)]
+         in (Monad.guard ((layer m == Layer.Type) && not (setsLandSubtype m)) *> [(part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) False m, Nothing)])
       fromPerm permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just obj ->
@@ -2817,11 +2804,7 @@ setterPartsOf statics src aff gs =
             gModification = m
           }
       changes = textChangesGiven statics src gs
-      stored = do
-        eff <- StoredEffects.continuousEffects (GameState.stored gs)
-        Monad.guard (ContinuousEffect.source eff == src)
-        Monad.guard (ContinuousEffect.affected eff == aff)
-        pure (ContinuousEffect.modification eff)
+      stored = fmap ContinuousEffect.modification (filter (\eff -> (ContinuousEffect.source eff == src) && (ContinuousEffect.affected eff == aff)) (StoredEffects.continuousEffects (GameState.stored gs)))
       setting sa = any setsLandSubtype (StaticAbility.modifications sa)
       typeParts sa = filter ((== Layer.Type) . layer) (NonEmpty.toList (StaticAbility.modifications sa))
       printed = do
@@ -4577,20 +4560,7 @@ designationGathered gs =
 castGrantGathered :: GameState.GameState -> [Gathered]
 castGrantGathered gs =
   let fromObject oid obj =
-        do
-          keyword <- Object.castGrants obj
-          pure
-            ( MkGathered
-                { gEffect = Nothing,
-                  gSource = oid,
-                  gAffected = Affected.TheseObjects (Set.singleton oid),
-                  gLayer = Layer.Ability,
-                  gLowest = Layer.Ability,
-                  gTimestamp = Object.timestamp obj,
-                  gDefining = False,
-                  gModification = Modification.GainKeyword keyword
-                }
-            )
+        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gModification = Modification.GainKeyword keyword})) (Object.castGrants obj)
       onStack oid obj rest = if Object.zone obj == Zone.Stack then fromObject oid obj <> rest else rest
    in Map.foldrWithKey onStack [] (GameState.objects gs)
 
@@ -6736,11 +6706,7 @@ keywordInstances keyword oid gs =
       origins =
         Set.toAscList
           ( Set.fromList
-              ( do
-                  c <- cands
-                  Monad.guard (grants (const True) c)
-                  pure (gSource c, gTimestamp c)
-              )
+              (fmap (\c -> (gSource c, gTimestamp c)) (filter (grants (const True)) cands))
           )
       shareOf origin = Natural.minusSaturating total (held (filter (not . grants (== origin)) cands))
       granted = do

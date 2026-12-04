@@ -983,11 +983,7 @@ slipping budget resting scored = do
         fmap
           maximum
           ( NonEmpty.nonEmpty
-              ( do
-                  (total, option) <- NonEmpty.toList scored
-                  Monad.guard (resting option)
-                  pure total
-              )
+              (fmap fst (filter (\(_, option) -> resting option) (NonEmpty.toList scored)))
           )
       above total = maybe True (total >=) passing
   slipped <- mistaken budget
@@ -998,18 +994,10 @@ slipping budget resting scored = do
               top
               maximum
               ( NonEmpty.nonEmpty
-                  ( do
-                      (total, _) <- NonEmpty.toList scored
-                      Monad.guard (total < top)
-                      Monad.guard (above total)
-                      pure total
-                  )
+                  (fmap fst (filter (\(total, _) -> (total < top) && above total) (NonEmpty.toList scored)))
               )
           else top
-      tied = do
-        (total, option) <- NonEmpty.toList scored
-        Monad.guard (total == aim)
-        pure option
+      tied = fmap snd (filter (\(total, _) -> total == aim) (NonEmpty.toList scored))
   case (List.find resting tied, NonEmpty.nonEmpty tied) of
     (Just option, _) -> pure option
     (Nothing, Just drawn) -> Generator.pick drawn
@@ -1255,11 +1243,7 @@ blocks candidates
           offered blocker attacker = maybe False (elem attacker) (lookup blocker candidates)
           declared pairs =
             Map.fromList
-              ( do
-                  (blocker, attacker) <- pairs
-                  Monad.guard (offered blocker attacker)
-                  pure (blocker, Set.singleton attacker)
-              )
+              (fmap (Bifunctor.second Set.singleton) (filter (uncurry offered) pairs))
           rotated k = foldMap (drop k . NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty attacked)
        in ListUtils.nubOrd
             ( Map.empty
@@ -1360,11 +1344,7 @@ evaluate weights pid gs =
           0
           maximum
           ( NonEmpty.nonEmpty
-              ( do
-                  other <- Map.keys position
-                  Monad.guard (other /= pid)
-                  pure (weighed Weights.theirs other)
-              )
+              (fmap (weighed Weights.theirs) (filter (\other -> other /= pid) (Map.keys position)))
           )
 
 -- | Every player's 'features' in `played` as it stands once this turn's effects
@@ -1478,10 +1458,7 @@ classifiedModes chooser oid gs legal selection =
         Nothing -> []
         Just some ->
           let top = maximum (fmap fst some)
-           in do
-                (worth, modes) <- scored
-                Monad.guard (worth == top)
-                pure modes
+           in fmap snd (filter (\(worth, _) -> worth == top) scored)
 
 -- | Whether `payer` takes the CR 118.12 offer the resolving `oid` makes at
 -- `clause` of `mode`, Nothing where the classification does not separate the

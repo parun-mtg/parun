@@ -111,11 +111,7 @@ answer formats v prefix word = case v of
   Value.MkFiles -> Reply.MkFiles prefix
   Value.MkChoices choices ->
     Reply.MkCandidates
-      ( do
-          choice <- choices
-          Monad.guard (List.isPrefixOf word choice)
-          pure (prefix <> choice)
-      )
+      (fmap (prefix <>) (filter (List.isPrefixOf word) choices))
   Value.MkFormats -> answer formats (Value.MkChoices formats) prefix word
   Value.MkSeated seats inner -> case break (== '=') word of
     (seat, '=' : after) | elem seat seats -> answer formats inner (prefix <> seat <> "=") after

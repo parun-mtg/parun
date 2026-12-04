@@ -76,10 +76,7 @@ view screen =
       Element.el
         "button"
         ["primary", "connect"]
-        ( [Element.attr "type" (Text.pack "button"), Element.on "click" MkConnect] <> do
-            Monad.guard (Text.null (Text.strip (typed screen)))
-            [Element.attr "disabled" Text.empty]
-        )
+        ([Element.attr "type" (Text.pack "button"), Element.on "click" MkConnect] <> (Monad.guard (Text.null (Text.strip (typed screen))) *> [Element.attr "disabled" Text.empty]))
         [Element.string label]
     steps = case (side screen, code screen) of
       (MkHost _, Nothing) -> [(Text.pack "making", Element.el "p" ["invite-step"] [] [Element.string "Making a new link\x2026"])]

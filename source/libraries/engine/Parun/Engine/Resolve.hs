@@ -272,11 +272,7 @@ resolvingMode oid idx gs = case fmap Object.source (Game.lookupObject oid gs) of
   where
     spell =
       Maybe.listToMaybe
-        ( do
-            (mi, mode) <- modesOf oid gs
-            Monad.guard (ModeInstance.index mi == idx)
-            pure mode
-        )
+        (fmap snd (filter (\(mi, _) -> ModeInstance.index mi == idx) (modesOf oid gs)))
 
 -- CR 405.4: who controls a SPELL on the stack -- both CR 608.2b's legality
 -- perspective and the effects' execution, which must name the same player. The

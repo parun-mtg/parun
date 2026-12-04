@@ -1325,10 +1325,7 @@ throwSettled runSubgame roll perDie = do
       prefixed byNumber thrower natural (by, number, faces, pending) =
         ( by,
           number,
-          ( do
-              Monad.guard byNumber
-              [(thrower, natural)]
-          )
+          (Monad.guard byNumber *> [(thrower, natural)])
             <> faces,
           pending
         )
@@ -1603,9 +1600,7 @@ throwSettled runSubgame roll perDie = do
               then [GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice by number)]
               else [GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice by), GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by Nothing PlanarRollCause.Instruction)]
           over landed = fmap (\event -> (event, landed))
-          settled by face landed = do
-            Monad.guard numbered
-            [(Common.settledResult RollReading.FinalResult by face, landed)]
+          settled by face landed = Monad.guard numbered *> [(Common.settledResult RollReading.FinalResult by face, landed)]
           groups seen entries = case entries of
             [] -> []
             (_, _, Left event, landed) : rest -> (event, landed) : groups seen rest
@@ -1896,10 +1891,7 @@ throwSettled runSubgame roll perDie = do
           foldMap (\(came, _) -> [Common.settledResult RollReading.NaturalResult by came]) face
             <> fmap (uncurry (Common.settledResult RollReading.NaturalResult)) rolls
             <> fmap (\(_, _, entry, _) -> either id (uncurry (Common.settledResult RollReading.NaturalResult)) entry) pending,
-          do
-            (place, stamp) <- zip [1 ..] made
-            Monad.guard (any (\(carried, _, _, _) -> carried == stamp) pending)
-            pure place
+          fmap fst (filter (\(_, stamp) -> any (\(carried, _, _, _) -> carried == stamp) pending) (zip [1 ..] made))
         )
   (thrownFaces, landed, dice) <- throwing roll
   kept <- offeringAll (0 :: Natural.Type.Natural) dice >>= settling True roll perDie thrownFaces landed
@@ -2421,11 +2413,7 @@ jointOffer resolving source controller offer legal committed gate team = do
                     pure (c, Cost.tapPower keyword payer source c gs)
                   total picked =
                     sum
-                      ( do
-                          (c, power) <- powers
-                          Monad.guard (Set.member c picked)
-                          pure power
-                      )
+                      (fmap snd (filter (\(c, _) -> Set.member c picked) powers))
                   part picked = CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed (Natural.length picked)) (Filter.Type.And [criterion, among picked]) False TapState.Tapped)
               offered (sum (fmap (max 0 . snd) powers) >= toInteger n) $ do
                 chosen <- Game.choose (Prompt.ChooseTapsForTotalPower decider asker source powers n)
@@ -2478,11 +2466,7 @@ loopOffers runSubgame resolving source controller slot legal members gate = do
         (slots, options) <- State.gets (Common.gateCostOf resolving source controller (legalFor member) gate)
         let earlier =
               Seq.fromList
-                ( do
-                    (p, m, taken) <- Foldable.toList acc
-                    Monad.guard (m == member)
-                    pure (p, maybe PayerAnswer.Declined (\(_, cost) -> PayerAnswer.Paid cost Set.empty) taken)
-                )
+                (fmap (\(p, _, taken) -> (p, maybe PayerAnswer.Declined (\(_, cost) -> PayerAnswer.Paid cost Set.empty) taken)) (filter (\(_, m, _) -> m == member) (Foldable.toList acc)))
             teammates = do
               (p, _, Just (_, cost)) <- Foldable.toList acc
               Monad.guard (p /= payer)
@@ -2524,11 +2508,7 @@ loopOffers runSubgame resolving source controller slot legal members gate = do
   State.modify' (Common.foldPaid resolving (foldr Binding.mergePaid Map.empty paid))
   let askedAbout member =
         Map.fromList
-          ( do
-              (p, m, taken) <- Foldable.toList answered
-              Monad.guard (m == member)
-              pure (p, Maybe.isJust taken && Map.member p paid)
-          )
+          (fmap (\(p, _, taken) -> (p, Maybe.isJust taken && Map.member p paid)) (filter (\(_, m, _) -> m == member) (Foldable.toList answered)))
   pure (filter (not . Set.null . Common.branchSelects (PayGate.branch gate) . askedAbout) members)
 
 -- One player's answer to one gate. The cost is the PRINTED one with CR 107.3's X

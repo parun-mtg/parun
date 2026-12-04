@@ -96,10 +96,7 @@ entryOf c
             colours = Lobby.cardColours c,
             types = kindsOf,
             typeLine = typeWords (Face.typeLine front),
-            rules = do
-              face <- faces
-              Monad.guard (Maybe.isJust (Face.oracleText face))
-              pure (CardName.unwrap (Face.name face), foldMap Text.lines (Face.oracleText face)),
+            rules = fmap (\face -> (CardName.unwrap (Face.name face), foldMap Text.lines (Face.oracleText face))) (filter (Maybe.isJust . Face.oracleText) faces),
             folded = Text.toCaseFold (Text.unlines (named <> fmap (typeWords . Face.typeLine) faces <> said)),
             choices =
               Set.fromList

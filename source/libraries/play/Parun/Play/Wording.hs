@@ -178,18 +178,12 @@ describe naming view o =
         t <- ProjectedCharacteristics.toughness c
         pure (Text.pack (" " <> show p <> "/" <> show t))
       status =
-        ( do
-            Monad.guard (ObjectView.tapped o == TapState.Tapped)
-            [Text.pack "tapped"]
-        )
+        (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "tapped"])
           <> ( do
                  Monad.guard (ObjectView.damage o > 0)
                  [Text.pack (show (ObjectView.damage o) <> " damage")]
              )
-          <> do
-            (kind, n) <- Map.toList (ObjectView.counters o)
-            Monad.guard (n > 0)
-            pure (counters n kind)
+          <> fmap (\(kind, n) -> counters n kind) (filter (\(_, n) -> n > 0) (Map.toList (ObjectView.counters o)))
       targeting = case ObjectView.targets o of
         [] -> Text.empty
         targets -> Text.pack " targeting " <> listing (fmap (recipientName naming view) targets)
@@ -260,10 +254,7 @@ details naming lookUp view o = do
   looked <- traverse lookUp (Set.toList names)
   let faces = concatMap (filter ((`Set.member` names) . Face.name) . Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
       oracle f =
-        ( do
-            Monad.guard (length faces > 1)
-            [CardName.unwrap (Face.name f) <> Text.pack ":"]
-        )
+        (Monad.guard (length faces > 1) *> [CardName.unwrap (Face.name f) <> Text.pack ":"])
           <> foldMap Text.lines (Face.oracleText f)
   pure $
     [describe naming view o]
@@ -284,18 +275,13 @@ details naming lookUp view o = do
 -- (Parun.Engine.Subtype.inPrintedOrder).
 characteristicLines :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
 characteristicLines c =
-  ( do
-      Monad.guard (not (null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c))
-      [Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c))]
-  )
+  (Monad.guard (not (null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c)) *> [Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c))])
     <> [Text.unwords (supertypes <> types <> if null subtypes then [] else Text.pack "\8212" : subtypes)]
     <> foldMap (\(p, t) -> [Text.pack (show p <> "/" <> show t)]) ((,) <$> ProjectedCharacteristics.power c <*> ProjectedCharacteristics.toughness c)
     <> foldMap (\l -> [Text.pack "Loyalty " <> loyalty l]) (ProjectedCharacteristics.loyalty c)
     <> foldMap (\d -> [Text.pack ("Defense " <> show (Defense.unwrap d))]) (ProjectedCharacteristics.defense c)
   where
-    title = do
-      Monad.guard (not (Set.null (ProjectedCharacteristics.names c)))
-      [Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c)))]
+    title = Monad.guard (not (Set.null (ProjectedCharacteristics.names c))) *> [Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList (ProjectedCharacteristics.names c)))]
     supertypes = fmap Oracle.Filter.supertypeWord (Set.toList (ProjectedCharacteristics.supertypes c))
     types = fmap Oracle.Filter.cardTypeWord (Set.toList (ProjectedCharacteristics.cardTypes c))
     subtypes = fmap Subtype.subtypeWord (Subtype.inPrintedOrder c)

@@ -221,11 +221,7 @@ colorIdentitySpec s registry = Spec.describe s "Color identity" $ do
 -- The objects named as `printing` is in `zone`, in id order.
 namedIn :: Printing.Printing -> Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
 namedIn printing zone gs =
-  do
-    oid <- Map.keys (GameState.objects gs)
-    Monad.guard (Game.zoneOf oid gs == Just zone)
-    Monad.guard (fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing)))
-    pure oid
+  filter (\oid -> (Game.zoneOf oid gs == Just zone) && (fmap S.nameOf (Game.cardOf oid gs) == Just (S.nameOf (Printing.card printing)))) (Map.keys (GameState.objects gs))
 
 -- CR 903.4b / 607.2p: the colour chosen for a commander before the game.
 chosenColorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()

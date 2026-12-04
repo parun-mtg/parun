@@ -823,11 +823,7 @@ startGameFromCards perform exemptions = do
       -- (Archenemy.isArchenemy).
       decksOf old pool =
         Map.fromList
-          ( do
-              pid <- owners
-              Monad.guard (Map.member pid old || not (Seq.null (ownedIn pool pid)))
-              pure (pid, ownedIn pool pid)
-          )
+          (fmap (\pid -> (pid, ownedIn pool pid)) (filter (\pid -> Map.member pid old || not (Seq.null (ownedIn pool pid))) owners))
       -- CR 103.2a / 702.139b: the new game's starting deck is the deck it is
       -- built from -- every card headed for the library plus the commander
       -- held back from it. That is CR 728.2's every involved card, a wished-in

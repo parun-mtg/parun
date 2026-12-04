@@ -317,9 +317,7 @@ static context attached enchants a
               -- turn" (Blood Burglar) or "As long as it's your turn" (Faithful
               -- Pikemaster).
               let openings =
-                    [Text.pack "As long as " <> words' <> Text.pack ", "] <> do
-                      Monad.guard (words' == Text.pack "it's your turn")
-                      [Text.pack "During your turn, "]
+                    [Text.pack "As long as " <> words' <> Text.pack ", "] <> (Monad.guard (words' == Text.pack "it's your turn") *> [Text.pack "During your turn, "])
               fmap (\opening -> word <> opening <> opened <> Text.pack ".") openings <> fmap (\closed -> word <> Prose.sentence (closed <> Text.pack " as long as " <> after)) (full : alsos)
   | otherwise = []
   where
@@ -409,9 +407,7 @@ defining context power toughness pt = do
   -- "artifacts and/or enchantments you control").
   let sentence = Prose.sentence (Target.possessive (Target.self context) <> Text.pack " " <> subject <> Text.pack " equal to " <> e)
   let alternative = Text.Extra.replace ('a' :| "rtifacts and enchantments") (Text.pack "artifacts and/or enchantments") sentence
-  sentence : do
-    Monad.guard (alternative /= sentence)
-    [alternative]
+  sentence : (Monad.guard (alternative /= sentence) *> [alternative])
 
 -- | Static abilities restricting how permanents attack and block (CR
 -- 508.1c, CR 509.1b): "This creature can't block.", "Creatures can't

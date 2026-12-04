@@ -24,7 +24,6 @@
 -- second are both resolved here, so neither crosses into Parun.Engine.Combat.
 module Parun.Engine.CombatRestriction where
 
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -166,11 +165,7 @@ cantBeAttacked targets gs =
         restrictedIn
           (filter (not . lifted (Just seat) gs) rows)
           unattackable
-          ( do
-              (oid, at) <- targets
-              Monad.guard (at == seat)
-              pure oid
-          )
+          (fmap fst (filter (\(_, at) -> at == seat) targets))
           gs
    in Set.unions (fmap forSeat (Set.toList (Set.fromList (fmap snd targets))))
 
