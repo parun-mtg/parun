@@ -224,7 +224,12 @@ legalActions pid = fst . legalMenu pid
 -- castability walk, so a grant whose player holds an untapped mana source
 -- learns it has a choice without casting-checking its hand.
 legalMenu :: PlayerId.PlayerId -> GameState.GameState -> ([Action.Action], Bool)
-legalMenu pid gs =
+legalMenu pid gs = legalMenuGiven (Snapshot.whole gs) pid gs
+
+-- | legalMenu over `snapshot`, a Snapshot.whole of `gs` or of a state that
+-- differs from `gs` in no field a snapshot reads (Engine.priorityDecision).
+legalMenuGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([Action.Action], Bool)
+legalMenuGiven snapshot pid gs =
   let -- CR 305.3: "a player can't play a land, for any reason, if it isn't their
       -- turn." The one conjunct of CR 116.2a's window that CR 702.8a does NOT
       -- lift, which is why it is asked here, per PLAYER, while the phase and the
@@ -377,7 +382,8 @@ legalMenu pid gs =
       -- #316). The board is a snapshot of this one `gs` and this is a pure
       -- function of it, so nothing can move between the projection and its
       -- uses. Threaded into the cost and target gates too, which used to hoist
-      -- a board apiece per call and so per permanent (#716).
+      -- a board apiece per call and so per permanent (#716). The caller takes
+      -- it (legalMenuGiven), so consecutive grants can share one.
       --
       -- Not implemented: nothing asserts that line. An allocation guard held it
       -- with a fixture per depth of the gate chain -- a mana ability stops at
@@ -390,8 +396,9 @@ legalMenu pid gs =
       -- walks every source, and a mode whose slots read each other builds
       -- every slot's whole legal set. The benchmark's `legal actions N signet`
       -- and `joint modes` legs measure both against their controls.
-      grants = Projection.controlGrants gs
-      (pcs, offBoard) = Projection.projectBoard gs
+      grants = Snapshot.grants snapshot
+      pcs = Snapshot.projected snapshot
+      offBoard = Snapshot.offBoard snapshot
       -- ONE mana-source sweep of each kind for the whole enumeration. Each is a
       -- walk of everything this player controls, asking each what mana routes it
       -- offers, and neither depends on which permanent's ability is being gated
@@ -429,7 +436,6 @@ legalMenu pid gs =
       -- (Target.Pools), so building one per slot per ability walked the
       -- battlefield once per permanent. Lazy per pool, so an enumeration that
       -- targets only creatures pays for the creature walk alone (#1073).
-      snapshot = Snapshot.given pcs offBoard grants gs
       pools = Target.poolsOf snapshot gs
       -- ONE gather of this player's CR 613.10 rows for every group of the menu
       -- that reads them on `gs`, off the snapshot's one printed-row walk.

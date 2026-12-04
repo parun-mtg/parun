@@ -33,6 +33,7 @@ import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
@@ -392,12 +393,14 @@ data View = MkView
     -- the recursion hazard that field records.
     --
     -- The roles that carry no partner; `blocksThisTurn` answers those that do.
-    declaredThisTurn :: Set.Set (DeclaredRole.DeclaredRole Void.Void),
+    -- Each beside the narrowest window its declaration falls in (`windowReaches`).
+    declaredThisTurn :: Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole Void.Void),
     -- CR 509.3b / 509.3d / 608.2i: each block this candidate was part of this
     -- turn, by its role in it, with the partner as it stood at the block
-    -- (Parun.Engine.Count.blocksThisTurn). LAZY for `declaredThisTurn`'s
-    -- reason, and in its spine for `attachedViews`'.
-    blocksThisTurn :: [(BlockRole.BlockRole, View)],
+    -- (Parun.Engine.Count.blocksThisTurn), beside the narrowest window the
+    -- block falls in. LAZY for `declaredThisTurn`'s reason, and in its spine
+    -- for `attachedViews`'.
+    blocksThisTurn :: [(AttackWindow.AttackWindow, BlockRole.BlockRole, View)],
     -- CR 508.1a-d: could this candidate have been declared as an attacker in
     -- one of this turn's declare attackers steps? Membership of
     -- TurnRegisters.couldAttackThisTurn.
@@ -3134,12 +3137,16 @@ matches context view predicate = case predicate of
   -- cannot stop being true within a turn -- nothing removes a GameEvent -- so a
   -- creature removed from combat (CR 506.4) still attacked, which is what
   -- Relentless Assault's "creatures that attacked this turn" means.
-  Filter.DeclaredThisTurn role -> case role of
-    DeclaredRole.Attacked kind -> Set.member (DeclaredRole.Attacked kind) (declaredThisTurn view)
-    DeclaredRole.Blocked Nothing -> Set.member (DeclaredRole.Blocked Nothing) (declaredThisTurn view)
+  -- ThisCombat keeps only what the combat phase in progress logged (CR 511.3).
+  Filter.DeclaredThisTurn window role -> case role of
+    DeclaredRole.Attacked kind -> declared (DeclaredRole.Attacked kind)
+    DeclaredRole.Blocked Nothing -> declared (DeclaredRole.Blocked Nothing)
     -- The partner under the unchanged context, DealtDamageThisTurn's posture.
-    DeclaredRole.Blocked (Just partner) -> any (\(r, v) -> r == BlockRole.Blocker && matches context v partner) (blocksThisTurn view)
-    DeclaredRole.BlockedBy partner -> any (\(r, v) -> r == BlockRole.Attacker && matches context v partner) (blocksThisTurn view)
+    DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker partner
+    DeclaredRole.BlockedBy partner -> partnered BlockRole.Attacker partner
+    where
+      declared r = any (\(w, r') -> r' == r && windowReaches window w) (declaredThisTurn view)
+      partnered side partner = any (\(w, r, v) -> r == side && windowReaches window w && matches context v partner) (blocksThisTurn view)
   -- CR 508.1a-d: the record each declare attackers step wrote as it began, so
   -- a creature that arrived later, or a turn with no combat, answers False.
   Filter.CouldAttackThisTurn -> couldAttackThisTurn view
@@ -3930,7 +3937,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsAttackingBattle _ -> []
   Filter.IsBlocking f -> foldMap manaValueThresholds f
   Filter.HasBlockStatus _ -> []
-  Filter.DeclaredThisTurn role -> foldMap manaValueThresholds (blockPartner role)
+  Filter.DeclaredThisTurn _ role -> foldMap manaValueThresholds (blockPartner role)
   Filter.CouldAttackThisTurn -> []
   Filter.DeclaredAttackerThisCombat -> []
   Filter.DeclaredAttackedThisCombat _ -> []
@@ -4134,7 +4141,7 @@ statesAQuality predicate = case predicate of
   Filter.IsAttackingBattle _ -> True
   Filter.IsBlocking _ -> True
   Filter.HasBlockStatus _ -> True
-  Filter.DeclaredThisTurn _ -> True
+  Filter.DeclaredThisTurn _ _ -> True
   Filter.CouldAttackThisTurn -> True
   Filter.DeclaredAttackerThisCombat -> True
   Filter.DeclaredAttackedThisCombat _ -> True
@@ -4331,7 +4338,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsAttackingBattle _ -> False
   Filter.IsBlocking f -> any readsSourceValues f
   Filter.HasBlockStatus _ -> False
-  Filter.DeclaredThisTurn role -> any readsSourceValues (blockPartner role)
+  Filter.DeclaredThisTurn _ role -> any readsSourceValues (blockPartner role)
   Filter.CouldAttackThisTurn -> False
   Filter.DeclaredAttackerThisCombat -> False
   Filter.DeclaredAttackedThisCombat _ -> False
@@ -4689,6 +4696,11 @@ manaCostKey cost =
         ManaSymbol.Generic n -> Just n
         _ -> Nothing
    in (sum (Maybe.mapMaybe generic symbols), List.sort (filter (Maybe.isNothing . generic) symbols))
+
+-- CR 506.1 / 511.3: whether a query over the first window reaches a
+-- declaration whose narrowest window is the second.
+windowReaches :: AttackWindow.AttackWindow -> AttackWindow.AttackWindow -> Bool
+windowReaches query entry = query == AttackWindow.ThisTurn || entry == AttackWindow.ThisCombat
 
 -- CR 509.3f: the filter a DeclaredThisTurn role asks of a block partner, if any.
 blockPartner :: DeclaredRole.DeclaredRole partner -> Maybe partner

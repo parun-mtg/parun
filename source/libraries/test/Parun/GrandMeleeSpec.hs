@@ -317,7 +317,7 @@ spec s registry = Spec.describe s "GrandMelee" $ do
     let main = untilPhase Phase.PrecombatMain (melee forest 8)
         (_, withAnkh) = S.addPermanent ankh (seat 3) main
         (_, staged) = S.addHandCard forest (seat 4) (holdingTwoWindows (Engine.workOn 2 withAnkh))
-        ((_, played), asked) = State.runState (Engine.runGame chooseLast staged (Engine.priorityDecision LoopTrail.empty)) []
+        ((_, played), asked) = State.runState (Engine.runGame chooseLast staged (Engine.priorityDecision Nothing LoopTrail.empty)) []
     Spec.assertEqWith s "seat 4's turn is worked" (Turn.workedMarker staged) (Just 2)
     Spec.assertEqWith s "CR 807.5b seat 3 is asked" asked [(seat 3, [2, 1])]
     Spec.assertEqWith s "CR 807.5b the trigger is on seat 0's stack" (stackSizes played) (Map.fromList [(1, 1), (2, 0)])
@@ -335,7 +335,7 @@ spec s registry = Spec.describe s "GrandMelee" $ do
         (_, withAnkh) = S.addPermanent ankh (seat 3) main
         (_, withSentry) = S.addPermanent sentry (seat 3) withAnkh
         (_, staged) = S.addHandCard growth (seat 4) (S.landsFor forest (seat 4) 2 (holdingTwoWindows (Engine.workOn 2 withSentry)))
-        ((_, cast), castAsked) = State.runState (Engine.runGame chooseLast staged (Engine.priorityDecision LoopTrail.empty)) []
+        ((_, cast), castAsked) = State.runState (Engine.runGame chooseLast staged (Engine.priorityDecision Nothing LoopTrail.empty)) []
         resolveTop = Stack.resolveTopWith Engine.playSubgame >> Engine.settleForPriority
         ((_, resolved), resolveAsked) = State.runState (Engine.runGame chooseLast cast (resolveTop >> resolveTop)) []
     Spec.assertEqWith s "CR 807.5b Mogg Sentry's trigger is on seat 4's stack, unasked" (castAsked, stackSizes cast) ([], Map.fromList [(1, 0), (2, 2)])

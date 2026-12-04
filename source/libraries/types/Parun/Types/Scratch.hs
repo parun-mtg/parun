@@ -146,6 +146,10 @@ data Scratch = MkScratch
     -- not pushed: LeavesTrigger.whileActivating names a CR 702 keyword, and
     -- none is a mana ability.
     activating :: ![AbilityWasActivated.AbilityWasActivated],
+    -- | CR 601.2: the spells being cast, innermost first, each with its caster
+    -- (Parun.Engine.Event.casting), which PermanentWasSacrificed.whileCasting
+    -- records. Empty outside a cast.
+    casting :: ![(PlayerId.PlayerId, ObjectId.ObjectId)],
     -- | CR 607.5: the acquisition each source's abilities had as the effects a
     -- replacement it generated began to run (Parun.Engine.Resolve.Effect's
     -- runDamageRewriteEffect), which those effects read its links under

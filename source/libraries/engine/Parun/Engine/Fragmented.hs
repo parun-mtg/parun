@@ -29,6 +29,7 @@ import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Extra.Int as Int
+import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Acquisition as Acquisition
@@ -165,7 +166,7 @@ digest gs =
         Affected.TheseObjects oids -> Just oids
         _ -> Nothing
       unkeyed = show unlinked {GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}}
-      linked = Set.fromList (fmap ObjectId.MkObjectId (Map.keys (ranked objectIdTag unkeyed)))
+      linked = rankedIds unkeyed
       watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
       exiled = Map.restrictKeys (GameState.exiledWith unlinked) linked
       entered = Map.restrictKeys (GameState.enteredWith unlinked) linked
@@ -179,7 +180,7 @@ digest gs =
       live row = maybe True (not . Set.disjoint linked) (fixedTo row)
       trimmed = unlinked {GameState.movedUntil = watched, GameState.exiledWith = exiled, GameState.enteredWith = entered, GameState.counteredWith = countered, GameState.notes = noted, GameState.notedCards = notedCards, GameState.namedCopyChoices = named, GameState.haunting = haunts, GameState.encoded = encodings, GameState.exilePiles = piles, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter live effects}}
       shown = unkeyed <> show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedCards, named, haunts, encodings, piles)
-      held = Set.fromList (fmap ObjectId.MkObjectId (Map.keys (ranked objectIdTag shown)))
+      held = rankedIds shown
       -- What the log says of each held id, as the readers keyed by one ask it
       -- (`readers`), so a renamed id is the same object only where the
       -- history answers for it as for the one it renames.
@@ -233,6 +234,10 @@ objectIdTag = "MkObjectId {unwrap = "
 
 timestampTag :: String
 timestampTag = "MkTimestamp {unwrap = "
+
+-- The object ids `rendered` shows. Each was rendered from an id, so each fits.
+rankedIds :: String -> Set.Set ObjectId.ObjectId
+rankedIds = Set.fromList . fmap ObjectId.MkObjectId . Maybe.mapMaybe Natural.toWord64 . Map.keys . ranked objectIdTag
 
 -- Each number `tag` precedes in `rendered`, by its rank among them.
 ranked :: String -> String -> Map.Map Natural.Natural Int

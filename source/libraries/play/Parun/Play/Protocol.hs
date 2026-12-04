@@ -245,7 +245,7 @@ resolve needs = case needs of
   Reply.Done a -> Right a
   Reply.Failed problem -> Left problem
   Reply.NeedObject reference k -> case reference of
-    Reference.Labelled label | Just n <- idOf label -> resolve (k (ObjectId.MkObjectId n))
+    Reference.Labelled label | Just n <- idOf label >>= Natural.toWord64 -> resolve (k (ObjectId.MkObjectId n))
     _ -> Left (Text.pack "expected $ and an object's id but got " <> Codec.Reference.toText reference)
   Reply.NeedPlayer label k -> case idOf label of
     Just n -> resolve (k (PlayerId.MkPlayerId n))

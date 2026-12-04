@@ -15,6 +15,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
@@ -501,8 +502,14 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.DeclaredThisTurn (DeclaredRole.Blocked Nothing))
+      (Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Blocked Nothing))
       " {\"type\":\"DeclaredThisTurn\",\"value\":{\"type\":\"Blocked\"}} "
+  Spec.it s "DeclaredThisCombat" $
+    Common.assertCodec
+      s
+      codec
+      (Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.BlockedBy (Filter.IsBound (SlotName.MkSlotName (Text.pack "target")))))
+      " {\"type\":\"DeclaredThisCombat\",\"value\":{\"type\":\"BlockedBy\",\"value\":{\"type\":\"IsBound\",\"value\":\"target\"}}} "
   Spec.it s "CouldAttackThisTurn" $
     Common.assertCodec
       s
@@ -1097,7 +1104,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
         -- Synthetic Bulwark Snare's whole target filter, the composite this atom
         -- ships in.
         bulwarkSnare = Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingBattle PlayerRelation.You]
-        relentlessAssault = Filter.DeclaredThisTurn (DeclaredRole.Attacked Nothing)
+        relentlessAssault = Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing)
         -- Break Open's whole target filter, the composite the new atom actually
         -- ships in.
         breakOpen = Filter.And [Filter.IsFaceDown, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]

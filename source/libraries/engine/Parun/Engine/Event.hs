@@ -119,6 +119,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
+import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CausedBy as CausedBy
@@ -11743,7 +11744,10 @@ sacrificeIn settle cause asOf victims = simultaneously $ do
           -- of Tales). The cause is the live one (Scratch.causing).
           | causedActProhibited CausedAct.Sacrifice pid live gs -> pure ()
           | otherwise -> do
-              State.modify' (recordEvent (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed pid oid cause)))
+              -- CR 601.2: the casts under way, each spell's keywords read
+              -- now, the moment the sacrifice happens.
+              let underWay = fmap (\(caster, spell) -> CastUnderWay.MkCastUnderWay caster (Map.keysSet (Projection.keywordsOf spell live))) (Scratch.casting (GameState.scratch live))
+              State.modify' (recordEvent (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed pid oid cause underWay)))
               changeZoneInBatch settle gs oid Zone.Graveyard
         Zone.Library -> pure ()
         Zone.Hand -> pure ()
@@ -13268,6 +13272,20 @@ activating body = do
   outer <- State.gets (Scratch.activating . GameState.scratch)
   result <- body
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.activating = outer}})
+  pure result
+
+-- CR 601.2's window: run `body` as `pid`'s casting of the spell `sid`, so a
+-- sacrifice made during it records it (PermanentWasSacrificed.whileCasting).
+-- The casts under way as it began are restored when `body` returns, whether
+-- or not the spell became cast: one reversed (CR 734.1) was still under way
+-- while it lasted (docs/decisions.md, "Whether a reversed craft activation
+-- fires Market Gnome").
+casting :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
+casting pid sid body = do
+  outer <- State.gets (Scratch.casting . GameState.scratch)
+  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.casting = (pid, sid) : outer}})
+  result <- body
+  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.casting = outer}})
   pure result
 
 -- CR 602.2: `activation` is under way, innermost (`activating`'s window).

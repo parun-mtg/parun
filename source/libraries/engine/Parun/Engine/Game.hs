@@ -16,6 +16,7 @@ import qualified Data.Ord as Ord
 import Data.Sequence (ViewR ((:>)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Word as Word
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -26,6 +27,7 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
@@ -354,7 +356,7 @@ freshHiddenId gs = case Map.lookupMax (GameState.objects gs) of
 
 -- `freshHiddenId`'s least id: 2^52, under 2^53 so a client reading ids as
 -- doubles still tells them apart.
-hiddenIdFloor :: Natural.Type.Natural
+hiddenIdFloor :: Word.Word64
 hiddenIdFloor = 2 ^ (52 :: Int)
 
 freshTimestamp :: GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
@@ -601,6 +603,7 @@ blankScratch =
       Scratch.rethrowRequested = False,
       Scratch.rerolling = Set.empty,
       Scratch.activating = [],
+      Scratch.casting = [],
       Scratch.replacementAcquisitions = Map.empty,
       Scratch.substituting = Map.empty
     }
@@ -1315,7 +1318,7 @@ pileHolderIn hint oid piles = case hint of
 -- | CR 108.3: a card's identity as it is first minted under `oid`, owned by
 -- `pid` -- the player who started the game with it or brought it in.
 mintIdentity :: ObjectId.ObjectId -> PlayerId.PlayerId -> CardIdentity.CardIdentity
-mintIdentity oid pid = CardIdentity.MkCardIdentity {CardIdentity.serial = ObjectId.unwrap oid, CardIdentity.startingOwner = pid}
+mintIdentity oid pid = CardIdentity.MkCardIdentity {CardIdentity.serial = Word64.toNatural (ObjectId.unwrap oid), CardIdentity.startingOwner = pid}
 
 -- | A card's object as it first exists under `oid`, owned by `pid`, before
 -- anything has happened to it: Object.new with the card's identity minted.
@@ -2644,7 +2647,7 @@ flipsOver oid gs = Set.member oid (GameState.battlefield gs) && hasFlipHalf oid 
 -- HERE rather than beside its main caller
 -- (Parun.Engine.Projection.View.stampedSnapshotOf) so that `hasFlipHalf` below
 -- answers the same question the projection does, both through
--- `lookupLayerOne`. The readers of Binding.copyOf
+-- `storedLayerOneOf`. The readers of Binding.copyOf
 -- that hold an Object and no GameState -- copiableOf and resolveFaceFor's
 -- arms -- reach it through `lookupLayerOne` below.
 storedCopyOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
@@ -2755,11 +2758,13 @@ storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Obj
 -- the row. Parun.RoomSpec's "CR 709.5b a creature Mirrorweave makes a copy of an
 -- animated Room has its halves" proves it.
 lookupLayerOne :: ObjectId.ObjectId -> GameState.GameState -> Maybe Object.Object
-lookupLayerOne oid gs = withStoredCopy <$> lookupObject oid gs
-  where
-    withStoredCopy obj = case storedCopyOf oid gs of
-      Nothing -> obj
-      Just stored -> obj {Object.bindings = Binding.setCopy stored (Object.bindings obj)}
+lookupLayerOne oid gs = (\obj -> Maybe.fromMaybe obj (storedLayerOneOf oid gs obj)) <$> lookupObject oid gs
+
+-- `lookupLayerOne` for a caller already holding the object `oid` names, and
+-- Nothing where no row covers it. A Maybe rather than the object itself, so
+-- that GHC's CPR never rebuilds the whole record at a caller.
+storedLayerOneOf :: ObjectId.ObjectId -> GameState.GameState -> Object.Object -> Maybe Object.Object
+storedLayerOneOf oid gs obj = fmap (\stored -> obj {Object.bindings = Binding.setCopy stored (Object.bindings obj)}) (storedCopyOf oid gs)
 
 -- CR 613.7: a copy effect stamped now is later than every stored row covering
 -- these objects, and a copy effect replaces copiable values rather than adding

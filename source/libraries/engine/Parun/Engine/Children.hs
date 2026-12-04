@@ -691,7 +691,7 @@ filterChildren children predicate = case predicate of
   Filter.DeclaredBlockerThisCombat -> pure predicate
   Filter.HadToAttackThisCombat -> pure predicate
   Filter.IsGoaded -> pure predicate
-  Filter.DeclaredThisTurn role -> fmap Filter.DeclaredThisTurn $ case role of
+  Filter.DeclaredThisTurn window role -> fmap (Filter.DeclaredThisTurn window) $ case role of
     DeclaredRole.Attacked kind -> pure (DeclaredRole.Attacked kind)
     DeclaredRole.Blocked partner -> fmap DeclaredRole.Blocked (traverse (nest children) partner)
     DeclaredRole.BlockedBy partner -> fmap DeclaredRole.BlockedBy (nest children partner)
@@ -1835,7 +1835,7 @@ triggerConditionChildren c condition = case condition of
     CrewRole.Vehicle frequency -> fmap (TriggerCondition.Crews . CrewRole.Vehicle) (triggerFrequency c HistoryRead.Crews frequency)
     CrewRole.Crewer _ -> pure condition
     CrewRole.Enlister -> pure condition
-  TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause) -> fmap (\renamed -> TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger renamed batching cause)) (playerActsOnChildren c acts)
+  TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger acts batching cause whileCasting) -> fmap TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger <$> playerActsOnChildren c acts <*> pure batching <*> pure cause <*> traverse (triggerDesignator c) whileCasting)
   TriggerCondition.AbilityWatch _ -> pure condition
   TriggerCondition.PlayerBecomesMonarch _ -> pure condition
   TriggerCondition.LosesControl subject -> case subject of

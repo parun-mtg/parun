@@ -3107,7 +3107,8 @@ canPay capacity pid = canPayCommitting PaymentSubject.ForNeither capacity ManaSp
 canPayCommitting :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
 canPayCommitting subject capacity spending pid committed committedEnergy claimed cost gs =
   let (pcs, off) = Projection.projectBoard gs
-   in canPayCommittingGiven subject spending (supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs) pcs pid committed committedEnergy claimed cost gs
+      sources = supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs
+   in canPayCommittingGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pcs pid committed committedEnergy claimed cost gs
 
 -- The same question given a board already walked -- see payableResolutionsGiven
 -- for what `sources` and `pcs` are and why handing them in changes no answer.
@@ -3130,13 +3131,15 @@ canPayCommitting subject capacity spending pid committed committedEnergy claimed
 -- subjects and their own life. data/scenarios/cant-pay-life proves it. The
 -- board is read as the cast is proposed, not after the window (docs/decisions.md,
 -- "Whether a mana ability that would remove Karn's Sylex reopens the life route").
-canPayCommittingGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
-canPayCommittingGiven subject spending sources pcs pid committed committedEnergy claimed cost gs
+--
+-- `costClauses` is costClausesFor's answer for the subject on `gs`.
+canPayCommittingGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
+canPayCommittingGiven subject spending costClauses sources pcs pid committed committedEnergy claimed cost gs
   | committed > 0 && PlayerEffect.prohibitsPayingLife subject pid gs = False
   | any demandsNothing (resolutions spending cost) = activatingNothing pid committed committedEnergy claimed gs
-  | plainPayable subject spending sources pid committed committedEnergy claimed cost gs = True
-  | not (ceilingAdmits subject spending sources pid cost gs) = False
-  | otherwise = not (null (payableResolutionsGiven subject spending sources pcs pid committed committedEnergy claimed cost gs))
+  | plainPayable subject spending costClauses sources pid committed committedEnergy claimed cost gs = True
+  | not (ceilingAdmits spending costClauses sources pid cost gs) = False
+  | otherwise = not (null (payableResolutionsGiven subject spending costClauses sources pcs pid committed committedEnergy claimed cost gs))
   where
     demandsNothing (demands, generic, life) = null demands && generic == 0 && life == 0
 
@@ -3192,15 +3195,16 @@ plainSupplies clauses oid routes = case ListUtils.nubOrd [activations | (activat
 -- alone. A subject narrowing its mana (ActivationRestriction.SpendOnly,
 -- AlternativeCost.spendOnly) is left to the walk. Parun.ManaSpec's "plain sources" group pins this to
 -- the walk's answer.
-plainPayable :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Sources -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
-plainPayable subject spending swept pid committed committedEnergy claimed cost gs =
+--
+-- `costClauses` is costClausesFor's answer for the subject on `gs`.
+plainPayable :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
+plainPayable subject spending costClauses swept pid committed committedEnergy claimed cost gs =
   narrowingOf subject == ManaNarrowing.none
     && Claim.satisfiable claimed
     && committedEnergy <= Game.energyOf pid gs
     && any payable (resolutions spending cost)
   where
     clauses = sourceClauses swept
-    costClauses = costClausesFor spending clauses pid subject gs
     servesCost
       | costClauses == clauses = serves
       | otherwise = serves . rewriteSupply costClauses
@@ -3286,13 +3290,14 @@ ceilingOf clauses lifeForMana supplies atOne = do
 -- shape, payableResolutionsGiven's `xCeiling` assumption too; ceilingOf
 -- decides nothing past it. Parun.ManaSpec's "mana ceiling" group pins this to
 -- the walk's answer.
-ceilingAdmits :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Sources -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
-ceilingAdmits subject spending swept pid cost gs = case sourceCeiling swept of
+--
+-- `costClauses` is costClausesFor's answer for the subject on `gs`.
+ceilingAdmits :: ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
+ceilingAdmits spending costClauses swept pid cost gs = case sourceCeiling swept of
   Nothing -> True
   Just ceiling_ -> any (reachable ceiling_) (resolutions spending cost)
   where
     clauses = sourceClauses swept
-    costClauses = costClausesFor spending clauses pid subject gs
     servesCost
       | costClauses == clauses = serves
       | otherwise = serves . rewriteSupply costClauses
@@ -3860,7 +3865,8 @@ distinctOrderings entries =
 payableResolutions :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 payableResolutions subject capacity spending pid committed committedEnergy claimed cost gs =
   let (pcs, off) = Projection.projectBoard gs
-   in payableResolutionsGiven subject spending (supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs) pcs pid committed committedEnergy claimed cost gs
+      sources = supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs
+   in payableResolutionsGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pcs pid committed committedEnergy claimed cost gs
 
 -- A supply sweep's sources, with what every payment walk over them measures
 -- the same: the per-source supplies (manaSuppliesGiven at no announced X) and
@@ -3966,8 +3972,8 @@ supplySourcesGiven capacity grants pcs off pid gs =
 -- additional cost, not both
 -- (#1134). It is the whole cost's claims and not the remainder's, which is
 -- exact: `Cost.canPay` asks this before any part of the cost is paid.
-payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
-payableResolutionsGiven subject spending swept pcs pid committed committedEnergy claimed cost gs =
+payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
+payableResolutionsGiven subject spending costClauses swept pcs pid committed committedEnergy claimed cost gs =
   let sources = sourceIds swept
       capacity = sourceCapacity swept
       -- EVERY payment a board can hold, and not just the one this walk is for:
@@ -4010,7 +4016,8 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
       -- own (`Parun.Engine.Cost.pay`'s subject there), so they serve the cost's
       -- position alone. data/scenarios'
       -- vizier-of-the-menagerie-does-not-pay-a-mana-ability-s-own-cost is the proof.
-      costClauses = costClausesFor spending clauses pid subject gs
+      -- `costClauses` is costClausesFor's answer for them, which the caller
+      -- takes once for every question about one payment (#10847).
       servesCost
         | costClauses == clauses = serves
         | otherwise = serves . rewriteSupply costClauses
@@ -4350,6 +4357,15 @@ payableResolutionsGiven subject spending swept pcs pid committed committedEnergy
 -- gates' job (Parun.Engine.Cost.canPay); all this picks is which resolution the
 -- mana is spent under.
 lifeNeeded :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
-lifeNeeded subject capacity spending pid cost gs = case payableResolutions subject capacity spending pid 0 0 [] cost gs of
-  (_, _, life) : _ -> Just life
-  [] -> Nothing
+lifeNeeded subject capacity spending pid cost gs =
+  let (pcs, off) = Projection.projectBoard gs
+   in lifeNeededGiven subject capacity spending (Projection.controlGrants gs) pcs off pid cost gs
+
+-- `lifeNeeded` over the grant list, board and off-battlefield map the caller
+-- already took of this same `gs`.
+lifeNeededGiven :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
+lifeNeededGiven subject capacity spending grants pcs off pid cost gs =
+  let sources = supplySourcesGiven capacity grants pcs off pid gs
+   in case payableResolutionsGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pcs pid 0 0 [] cost gs of
+        (_, _, life) : _ -> Just life
+        [] -> Nothing

@@ -204,7 +204,7 @@ restrictionMet pid srcId ability gs restriction = case restriction of
   -- somewhere it offers abilities from.
   ActivationRestriction.TimesEachTurn limit -> case ability of
     Nothing -> False
-    Just this -> unspent limit srcId this (Map.findWithDefault Map.empty srcId (Turn.keyedThisTurn (Map.unionWith (+)) TurnRegisters.activatedThisTurn gs)) gs
+    Just this -> unspent limit srcId this (spentThisTurn srcId gs) gs
   -- Goblin Bookie's "any time it makes sense": while a die is being rolled or a
   -- coin has just been flipped, or while a permanent is a die to reroll -- Pippa,
   -- Duchess of Dice's rulings let a Die creature be rerolled at any time -- and
@@ -320,6 +320,45 @@ unspent limit srcId this spent gs = case Map.findWithDefault 0 (Projection.print
   n
     | n < limit -> True
     | otherwise -> n < limit * max 1 (List.genericLength (filter (== this) (Projection.abilitiesOf srcId gs)))
+
+-- CR 602.5b: how many more times the counted riders let `ability` of `srcId`
+-- be activated, each grant reaching it relaxing them as `riderOk` does, or
+-- Nothing where no counted rider stands. Exact where `unspent` answers only
+-- whether one is left: Parun.Engine.Cost.manaActivationsOn caps a mana
+-- ability's repeats with it, which data/scenarios/
+-- ronin-shadow-stalker-makes-mana-once-so-offers-no-three-mana-equipment.json
+-- proves. No relaxation adds a counted rider, so `grants` is forced only where
+-- one is printed.
+activationsLeft :: ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> [ActivationRestriction.ActivationRestriction] -> [RiderClause.RiderClause] -> GameState.GameState -> Maybe Natural.Natural
+activationsLeft srcId ability printed grants gs = case ability of
+  Just this
+    | any counted printed ->
+        let standing = if null grants then printed else Maybe.mapMaybe (\r -> Monad.foldM (flip relaxedBy) r grants) printed
+            leftUnder restriction = case restriction of
+              ActivationRestriction.TimesEver limit -> fmap (\object -> timesLeft limit srcId this (Object.activatedOnce object) gs) (Game.lookupObject srcId gs)
+              ActivationRestriction.TimesEachTurn limit -> Just (timesLeft limit srcId this (spentThisTurn srcId gs) gs)
+              _ -> Nothing
+         in case Maybe.mapMaybe leftUnder standing of
+              [] -> Nothing
+              lefts -> Just (minimum lefts)
+  _ -> Nothing
+  where
+    counted restriction = case restriction of
+      ActivationRestriction.TimesEver _ -> True
+      ActivationRestriction.TimesEachTurn _ -> True
+      _ -> False
+
+-- `unspent`'s count rather than its answer: `limit` times the copies the source
+-- bears, less those spent.
+timesLeft :: Natural.Natural -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural -> GameState.GameState -> Natural.Natural
+timesLeft limit srcId this spent gs =
+  let used = Map.findWithDefault 0 (Projection.printedActivatedAbility srcId gs this) spent
+      allowed = limit * max 1 (List.genericLength (filter (== this) (Projection.abilitiesOf srcId gs)))
+   in if used >= allowed then 0 else allowed - used
+
+-- CR 602.5b: this turn's activations of each of `srcId`'s counted abilities.
+spentThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural
+spentThisTurn srcId gs = Map.findWithDefault Map.empty srcId (Turn.keyedThisTurn (Map.unionWith (+)) TurnRegisters.activatedThisTurn gs)
 
 -- CR 602.5b: record that THIS ability of this source has now been activated,
 -- for whichever counted rider it prints. The writer both readers above are

@@ -2778,8 +2778,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 122.5's move onto a group: the corpus half. Synthetic Ancient
   -- Redistributor's group moves are the arms distributePair does ask about.
   Spec.it s "no card moves counters onto a group under a kinds arm the distribution cannot ask" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted cardMovesOntoGroupUnasked . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted cardMovesOntoGroupUnasked . snd) pool)
     Spec.assertEqWith s "no unasked group move" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction: the unasked arm onto a group, whether named
   -- outright, by a slot several targets fill or by a slot a plural move bound,
@@ -2829,22 +2828,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Engine.Keyword's CR 702.82a row may carry (CR 702.82b). The printed
   -- card that writes either deletes its lint.
   Spec.it s "no card narrows a sacrifice trigger to ordinary sacrifices" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted (sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)) . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)) . snd) pool)
     -- Guards against a vacuous sweep: Kresh the Bloodbraided Avatar's trigger
     -- names a cause.
-    Spec.assertBool s (any (CardSpec.anyFaceOrMinted (sacrificeTriggerCaused Maybe.isJust) . Printing.card) ps) "the pool has a sacrifice trigger naming a cause"
+    Spec.assertBool s (any (CardSpec.anySurveyedOrMinted (sacrificeTriggerCaused Maybe.isJust) . snd) pool) "the pool has a sacrifice trigger naming a cause"
     Spec.assertEqWith s "no ordinary-only sacrifice trigger" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "no card writes a devour sacrifice" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted (sacrificeAnyNumberCaused (== SacrificeCause.Devour)) . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (sacrificeAnyNumberCaused (== SacrificeCause.Devour)) . snd) pool)
     -- Guards against a vacuous sweep: Shimatsu the Bloodcloaked writes an
     -- ordinary one.
-    Spec.assertBool s (any (CardSpec.anyFaceOrMinted (sacrificeAnyNumberCaused (== SacrificeCause.Ordinary)) . Printing.card) ps) "the pool writes a sacrifice-any-number"
+    Spec.assertBool s (any (CardSpec.anySurveyedOrMinted (sacrificeAnyNumberCaused (== SacrificeCause.Ordinary)) . snd) pool) "the pool writes a sacrifice-any-number"
     Spec.assertEqWith s "no card-written devour sacrifice" (fmap (S.nameOf . Printing.card) offenders) []
   Spec.it s "the sacrifice-cause lints catch an unprinted cause" $ do
     let creature = CardSpec.spellLine CardType.Creature Set.empty []
-        sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause)
+        sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause Nothing)
         triggering condition = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (CardSpec.youDraw 1)]}
         entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.SacrificeAnyNumber (SacrificeAnyNumber.MkSacrificeAnyNumber (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) cause)))) Set.empty Nothing]}
         ordinaryOnly = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)
@@ -2860,8 +2857,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- one on a permission reaching a graveyard. The printed card that does
   -- builds them and deletes this lint.
   Spec.it s "no play permission outside exile carries keywords, a budget or an unwaived increase" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted (any nonExileRidersOffend . CardSpec.cardResolutionEffects) . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (any nonExileRidersOffend . CardSpec.cardResolutionEffects) . snd) pool)
         riders effect = case effect of
           Effect.GrantPlayFromExile grant -> GrantPlayFromExile.zone grant == GrantZone.Exile && exileOnlyRiders grant
           _ -> False
@@ -4451,7 +4447,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 611.2a, swept over the pool. See untilUsedOffends.
   Spec.it s "CR 611.2a no card writes UntilUsed where nothing uses it up" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace untilUsedOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any untilUsedOffends . snd) pool)
     Spec.assertBool s (any (CardSpec.anyFace ((/= 0) . spendableUntilUseds) . Printing.card) ps) "the pool has a card writing a spendable UntilUsed"
     Spec.assertEqWith s "UntilUsed sits only on a player effect a cast, a land play or an adapt uses up, or a delayed trigger" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces rather than card files: one
@@ -4465,9 +4461,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
         prohibition = Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) PlayerEffect.CantCastSpells)
         pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget (Duration.UntilUsed Nothing) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
-    Spec.assertBool s (not (CardSpec.anyFace untilUsedOffends (Printing.card berserker))) "the real Hardened Berserker is accepted"
-    Spec.assertBool s (untilUsedOffends (planted prohibition)) "a prohibition no cast uses up is rejected"
-    Spec.assertBool s (untilUsedOffends (planted pump)) "a continuous effect on an object is rejected"
+    Spec.assertBool s (not (CardSpec.anyFace (untilUsedOffends . CardSpec.survey) (Printing.card berserker))) "the real Hardened Berserker is accepted"
+    Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted prohibition)) "a prohibition no cast uses up is rejected"
+    Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted pump)) "a continuous effect on an object is rejected"
   -- CR 707.9b, swept over the pool. See ownPowerToughnessOffends.
   Spec.it s "CR 707.9b no card writes an own power and toughness on a copy with no earlier object" $ do
     ps <- S.allPrintings s corpus
@@ -4485,8 +4481,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (ownPowerToughnessOffends planted) "a token copy taking its own power and toughness is rejected"
   -- CR 120.1, swept over the pool. See damageRecipientOffends.
   Spec.it s "CR 120.1 no card writes a damage tally's recipient players beside DealtTo" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace damageRecipientOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any damageRecipientOffends . snd) pool)
     Spec.assertEqWith s "a damage tally names recipient players only beside DealtBy" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the same tally both ways.
   Spec.it s "the lint itself catches a damage tally's recipient players beside DealtTo" $ do
@@ -4495,13 +4490,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)))) Nothing Nothing)))
             }
-    Spec.assertBool s (not (damageRecipientOffends (planted DamageDirection.DealtBy))) "recipient players beside DealtBy are accepted"
-    Spec.assertBool s (damageRecipientOffends (planted DamageDirection.DealtTo)) "recipient players beside DealtTo are rejected"
+    Spec.assertBool s (not ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtBy))) "recipient players beside DealtBy are accepted"
+    Spec.assertBool s ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtTo)) "recipient players beside DealtTo are rejected"
   -- CR 608.2i, swept over the pool. See tallyWindowOffends.
   Spec.it s "CR 608.2i no card writes a tally window nothing prints" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace tallyWindowOffends . Printing.card) ps
-    Spec.assertBool s (any (CardSpec.anyFace writesGameDiscardTally . Printing.card) ps) "the pool has a card writing a discard tally this game"
+    let offenders = fmap fst (filter (any tallyWindowOffends . snd) pool)
+    Spec.assertBool s (any (any writesGameDiscardTally . snd) pool) "the pool has a card writing a discard tally this game"
     Spec.assertEqWith s "every tally reads a window a printing words" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: each tally over each turn.
   Spec.it s "the lint itself catches a tally window nothing prints" $ do
@@ -4516,17 +4510,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap tallyWindowOffends [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame])
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame])
       [False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
-      (fmap tallyWindowOffends [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn])
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn])
       [True, True, True, True, True, True, True, True, True, True, True, True]
   -- CR 611.2a, swept over the pool. See oncePerEffectOffends.
   Spec.it s "CR 611.2a no card writes OncePerEffect where no stored row carries it" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace oncePerEffectOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any oncePerEffectOffends . snd) pool)
     Spec.assertBool s (any (CardSpec.anyFace ((/= 0) . storedOncePerEffects) . Printing.card) ps) "the pool has a card writing a stored OncePerEffect"
     Spec.assertEqWith s "OncePerEffect sits only on a permission a resolution stores" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Johann's static permission, restated.
@@ -4537,13 +4531,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           PlayerEffect.CastFrom grant -> PlayerEffect.CastFrom grant {CastFromZone.limit = PermissionLimit.OncePerEffect}
           _ -> effect
         planted face = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = restate (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
-    Spec.assertBool s (not (CardSpec.anyFace oncePerEffectOffends (Printing.card raphael))) "the real Raphael is accepted"
-    Spec.assertBool s (not (CardSpec.anyFace oncePerEffectOffends (Printing.card johann))) "the real Johann is accepted"
-    Spec.assertBool s (CardSpec.anyFace (oncePerEffectOffends . planted) (Printing.card johann)) "a static permission budgeted per effect is rejected"
+    Spec.assertBool s (not (CardSpec.anyFace (oncePerEffectOffends . CardSpec.survey) (Printing.card raphael))) "the real Raphael is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace (oncePerEffectOffends . CardSpec.survey) (Printing.card johann))) "the real Johann is accepted"
+    Spec.assertBool s (CardSpec.anyFace (oncePerEffectOffends . CardSpec.survey . planted) (Printing.card johann)) "a static permission budgeted per effect is rejected"
   -- CR 611.2a, swept over the pool. See windowOffends.
   Spec.it s "CR 611.2a no card writes a next-turn window where nothing asks whether it began" $ do
     ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace windowOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any windowOffends . snd) pool)
     Spec.assertBool s (any (CardSpec.anyFace ((/= 0) . begunWindows) . Printing.card) ps) "the pool has a card writing a window"
     Spec.assertEqWith s "a window sits only on a carrier that asks Expiry.begun" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the evasion and the
@@ -4555,10 +4549,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         creatures = Filter.Type.HasCardType CardType.Creature
         evasion = Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked Duration.DuringYourNextTurn creatures creatures)
         pump = Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.DuringYourNextTurn (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching creatures) Nothing)
-    Spec.assertBool s (not (CardSpec.anyFace windowOffends (Printing.card taunt))) "the real Taunt is accepted"
-    Spec.assertBool s (not (CardSpec.anyFace windowOffends (Printing.card relay))) "the real Galvanic Relay is accepted"
-    Spec.assertBool s (windowOffends (planted evasion)) "an evasion is rejected"
-    Spec.assertBool s (windowOffends (planted pump)) "a continuous effect on an object is rejected"
+    Spec.assertBool s (not (CardSpec.anyFace (windowOffends . CardSpec.survey) (Printing.card taunt))) "the real Taunt is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace (windowOffends . CardSpec.survey) (Printing.card relay))) "the real Galvanic Relay is accepted"
+    Spec.assertBool s ((windowOffends . CardSpec.survey) (planted evasion)) "an evasion is rejected"
+    Spec.assertBool s ((windowOffends . CardSpec.survey) (planted pump)) "a continuous effect on an object is rejected"
   -- Swept over the pool. See combatPhaseSeatOffends.
   Spec.it s "no card counts a combat-phase window against a seat" $ do
     ps <- S.allPrintings s corpus
@@ -4575,29 +4569,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (combatPhaseSeatOffends planted) "a window counted against an opponent is rejected"
   -- CR 500.8, swept over the pool. See thatCombatPhaseOffends.
   Spec.it s "CR 500.8 no card writes during or at that combat phase without adding one" $ do
-    ps <- S.allPrintings s corpus
-    let writes = (/= 0) . FilterPositionLintSpec.jsonAtoms (Text.pack "DuringThatCombatPhase") . CardSpec.encodeFace
-        offenders = filter (CardSpec.anyFace thatCombatPhaseOffends . Printing.card) ps
-    Spec.assertBool s (any (CardSpec.anyFace writes . Printing.card) ps) "the pool has a card writing the duration"
+    let writes = (/= 0) . CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase")
+        offenders = fmap fst (filter (any thatCombatPhaseOffends . snd) pool)
+    Spec.assertBool s (any (any writes . snd) pool) "the pool has a card writing the duration"
     Spec.assertEqWith s "the duration follows an added combat phase" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Bumi's restriction with no phase added.
   Spec.it s "the lint itself catches that combat phase with no phase added after its anchor" $ do
     bumi <- S.printingOf s registry "Bumi, Unleashed"
     let restriction = Effect.ForbidAttack (ForbidAttack.MkForbidAttack Duration.DuringThatCombatPhase (RestrictedCreatures.Matching (Filter.Type.HasCardType CardType.Creature)) Nothing)
         planted = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton restriction)}
-    Spec.assertBool s (not (CardSpec.anyFace thatCombatPhaseOffends (Printing.card bumi))) "the real Bumi, Unleashed is accepted"
-    Spec.assertBool s (thatCombatPhaseOffends planted) "a restriction naming no added phase is rejected"
+    Spec.assertBool s (not (CardSpec.anyFace (thatCombatPhaseOffends . CardSpec.survey) (Printing.card bumi))) "the real Bumi, Unleashed is accepted"
+    Spec.assertBool s ((thatCombatPhaseOffends . CardSpec.survey) planted) "a restriction naming no added phase is rejected"
     war <- S.printingOf s registry "World at War"
     let arm = Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger (AbilityName.MkAbilityName (Text.pack "that combat")) (Onset.FromThatCombatPhase PhaseAnchor.SecondMainPhase) Nothing Nothing Nothing)
         hereOnly = Effect.AddPhases (AddPhases.MkAddPhases PhaseAnchor.ThisPhase [ExtraPhase.ExtraCombat, ExtraPhase.ExtraMain] PhaseGrant.ThereIs)
         misanchored = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList [hereOnly, arm])}
-    Spec.assertBool s (not (CardSpec.anyFace thatCombatPhaseOffends (Printing.card war))) "the real World at War is accepted"
-    Spec.assertBool s (thatCombatPhaseOffends misanchored) "an onset naming a combat phase added after another anchor is rejected"
+    Spec.assertBool s (not (CardSpec.anyFace (thatCombatPhaseOffends . CardSpec.survey) (Printing.card war))) "the real World at War is accepted"
+    Spec.assertBool s ((thatCombatPhaseOffends . CardSpec.survey) misanchored) "an onset naming a combat phase added after another anchor is rejected"
 
   -- CR 400.7j / 608.2h, swept over the pool. See hiddenMoveCountOffends.
   Spec.it s "CR 400.7j no card counts a slot an unrevealed move put into a hidden zone as bound" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace hiddenMoveCountOffends . Printing.card) ps
+    let offenders = fmap fst (filter (any hiddenMoveCountOffends . snd) pool)
     Spec.assertEqWith s "no unrevealed hidden arrival is counted as bound" (fmap (S.nameOf . Printing.card) offenders) []
   -- Both directions on real cards: Dark Confidant reveals what it puts into its
   -- hand, and Nurturing Pixie reads its returned permanent as it was; the same
@@ -4607,8 +4599,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     pixie <- S.printingOf s registry "Nurturing Pixie"
     let face = S.combinedFace pixie
         slots = hiddenMoveSlots (CardSpec.cardAuthoredEffects face)
-    Spec.assertBool s (not (CardSpec.anyFace hiddenMoveCountOffends (Printing.card confidant))) "the real Dark Confidant is accepted"
-    Spec.assertBool s (not (hiddenMoveCountOffends face)) "the real Nurturing Pixie is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace (hiddenMoveCountOffends . CardSpec.survey) (Printing.card confidant))) "the real Dark Confidant is accepted"
+    Spec.assertBool s (not ((hiddenMoveCountOffends . CardSpec.survey) face)) "the real Nurturing Pixie is accepted"
     Spec.assertBool s (not (null slots)) "Nurturing Pixie binds its unrevealed return"
     Spec.assertBool s (hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
 
@@ -4623,16 +4615,16 @@ spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
 -- ExtraCombat would name another combat phase, and offends. The duration's
 -- anchor is the phase under way. Counted against the ENCODED face for
 -- untilUsedOffends' reason.
-thatCombatPhaseOffends :: Face.Face Card.Type.Card -> Bool
+thatCombatPhaseOffends :: CardSpec.Surveyed -> Bool
 thatCombatPhaseOffends card =
-  let effects = CardSpec.cardAuthoredEffects card
+  let effects = CardSpec.surveyedAuthoredEffects card
       addsCombatAfter anchor effect = case effect of
         Effect.AddPhases added -> AddPhases.after added == anchor && elem ExtraPhase.ExtraCombat (AddPhases.phases added)
         _ -> False
       armedAfter effect = case effect of
         Effect.ArmDelayedTrigger arm | Onset.FromThatCombatPhase anchor <- ArmDelayedTrigger.onset arm -> [anchor]
         _ -> []
-      during = [PhaseAnchor.ThisPhase | FilterPositionLintSpec.jsonAtoms (Text.pack "DuringThatCombatPhase") (CardSpec.encodeFace card) /= 0]
+      during = [PhaseAnchor.ThisPhase | CardSpec.surveyedAtoms (Text.pack "DuringThatCombatPhase") card /= 0]
    in any (\anchor -> not (any (addsCombatAfter anchor) effects)) (during <> foldMap armedAfter effects)
 
 -- CR 611.2a: a "during X's next turn" duration arms a window that
@@ -4641,15 +4633,13 @@ thatCombatPhaseOffends card =
 -- permissions, a skip's floating replacement and object prohibitions -- so a window on any other
 -- would apply from the moment it is stored, and offends. Counted against the ENCODED face for untilUsedOffends'
 -- reason.
-windowOffends :: Face.Face Card.Type.Card -> Bool
-windowOffends card =
-  let encoded = CardSpec.encodeFace card
-   in sum (fmap (\tag -> FilterPositionLintSpec.jsonAtoms (Text.pack tag) encoded) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows card
+windowOffends :: CardSpec.Surveyed -> Bool
+windowOffends card = sum (fmap (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows (CardSpec.surveyedFace card)
 
 -- Unprinted: a Quantity.DamageDealtThisTurn naming recipient players
 -- (Parun.Types.ObjectDamage's to) beside DealtTo, where the tallied object is
 -- itself the recipient.
-damageRecipientOffends :: Face.Face Card.Type.Card -> Bool
+damageRecipientOffends :: CardSpec.Surveyed -> Bool
 damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> case quantity of
   Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _)) -> True
   _ -> False
@@ -4658,7 +4648,7 @@ damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> c
 -- printing words (Scryfall, 2026-11-29): a draw or life tally since your last
 -- turn; any tally but a discard tally this game; a discard tally last turn or
 -- since your last turn, or counting madness's exiles.
-tallyWindowOffends :: Face.Face Card.Type.Card -> Bool
+tallyWindowOffends :: CardSpec.Surveyed -> Bool
 tallyWindowOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
   Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> which == WhichTurn.SinceOwnLastTurn || which == WhichTurn.ThisGame
   Quantity.Type.LifeChanged tally -> LifeTally.turn tally == WhichTurn.SinceOwnLastTurn || LifeTally.turn tally == WhichTurn.ThisGame
@@ -4670,15 +4660,15 @@ tallyWindowOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", 
 
 -- Does the face write a discard tally this game? The accepting direction's
 -- witness.
-writesGameDiscardTally :: Face.Face Card.Type.Card -> Bool
+writesGameDiscardTally :: CardSpec.Surveyed -> Bool
 writesGameDiscardTally = writesQuantity ["CardsDiscarded"] $ \quantity -> case quantity of
   Quantity.Type.Tallied (TurnTally.CardsDiscarded tally) _ -> DiscardTally.turn tally == WhichTurn.ThisGame
   _ -> False
 
 -- Does the face write a quantity, encoded under one of these tags, that
 -- `offends` holds of? Read off the encoding, so every position is swept.
-writesQuantity :: [String] -> (Quantity.Type.Quantity -> Bool) -> Face.Face Card.Type.Card -> Bool
-writesQuantity tags offends = sweep . CardSpec.encodeFace
+writesQuantity :: [String] -> (Quantity.Type.Quantity -> Bool) -> CardSpec.Surveyed -> Bool
+writesQuantity tags offends card = any (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card /= 0) tags && sweep (CardSpec.surveyedEncoding card)
   where
     tagged o = any (\tag -> elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)) tags
     here value = either (const False) offends (Codec.decode Quantity.Codec.codec value)
@@ -4738,8 +4728,8 @@ discardsThese ref = Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard r
 -- a CastFrom a resolution stores; on a static ability's permission or a
 -- die-roll modifier it has none, and offends. Counted against the ENCODED face
 -- for jsonAtoms' reason.
-oncePerEffectOffends :: Face.Face Card.Type.Card -> Bool
-oncePerEffectOffends card = FilterPositionLintSpec.jsonAtoms (Text.pack "OncePerEffect") (CardSpec.encodeFace card) /= storedOncePerEffects card
+oncePerEffectOffends :: CardSpec.Surveyed -> Bool
+oncePerEffectOffends card = CardSpec.surveyedAtoms (Text.pack "OncePerEffect") card /= storedOncePerEffects (CardSpec.surveyedFace card)
 
 -- How many OncePerEffect budgets this face writes on a stored permission.
 storedOncePerEffects :: Face.Face Card.Type.Card -> Int
@@ -4770,8 +4760,8 @@ ownPowerToughnessOffends card =
 -- would last until cleanup, so it offends. Counted against the ENCODED face for
 -- jsonAtoms' reason: a carrier cardAuthoredEffects misses is an offence rather
 -- than a blind spot.
-untilUsedOffends :: Face.Face Card.Type.Card -> Bool
-untilUsedOffends card = FilterPositionLintSpec.jsonAtoms (Text.pack "UntilUsed") (CardSpec.encodeFace card) /= spendableUntilUseds card
+untilUsedOffends :: CardSpec.Surveyed -> Bool
+untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds (CardSpec.surveyedFace card)
 
 -- How many UntilUsed durations this face writes where a cast, a land play, an
 -- adapt or a delayed trigger's firing uses them up.
@@ -4794,8 +4784,8 @@ spendableUntilUseds card =
 -- hand or library always reads nothing; "returned this way" is
 -- BoundReading.BeforeMove's last known information (Nurturing Pixie). A move
 -- whose ref is a revealed slot's is exempt: Dark Confidant.
-hiddenMoveCountOffends :: Face.Face Card.Type.Card -> Bool
-hiddenMoveCountOffends card = hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects card) (CardSpec.encodeFace card)
+hiddenMoveCountOffends :: CardSpec.Surveyed -> Bool
+hiddenMoveCountOffends card = hiddenMoveCountOffendsIn (CardSpec.surveyedAuthoredEffects card) (CardSpec.surveyedEncoding card)
 
 -- hiddenMoveCountOffends over a face's effects and its encoding, which is
 -- where a clause condition's Count is reached too.

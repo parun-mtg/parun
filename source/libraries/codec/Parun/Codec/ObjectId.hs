@@ -5,4 +5,4 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.ObjectId as ObjectId
 
 codec :: Codec.Codec ObjectId.ObjectId
-codec = Common.wrapper Common.natural ObjectId.MkObjectId ObjectId.unwrap
+codec = Common.wrapper Common.word64 ObjectId.MkObjectId ObjectId.unwrap
